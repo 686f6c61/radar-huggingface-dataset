@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`sac-winged-bat/caissa-wasi-adapted` es un modelo publicado en Hugging Face por el usuario `sac-winged-bat`. El repositorio no incluye model card descriptiva: el README se limita a declarar la licencia MIT, sin informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades. El nombre sugiere una adaptacion del modelo Caissa (probablemente un modelo de ajedrez, dado el nombre) a un dominio o tarea identificada como "wasi", pero esta interpretacion no esta confirmada por ninguna fuente del repositorio.
+`caissa-wasi-adapted` es un modelo publicado en Hugging Face por el usuario `sac-winged-bat` bajo licencia MIT, con un tamaño de repositorio de aproximadamente 0,1 GB. La model card es mínima: únicamente declara la licencia y un crédito que indica que el modelo es un espejo ("mirrored") de `ratchet-chess/wasi-adapted`. No se documenta arquitectura, número de parámetros, contexto ni datos de entrenamiento.
 
-El modelo no registra descargas ni interacciones en el momento de la consulta (0 descargas, 0 likes) y fue creado y actualizado en la misma fecha (10 de diciembre de 2026), lo que indica una publicacion sin mantenimiento posterior ni documentacion adicional. No se dispone de informacion sobre parametros, contexto, tokenizador, formato de pesos ni pipeline de inferencia.
+El nombre sugiere un modelo adaptado a WASI (WebAssembly System Interface), probablemente orientado a ejecución en entornos WebAssembly, pero esta interpretación no está confirmada por ninguna información técnica en la ficha. El repositorio no registra descargas ni "likes" en el momento de la consulta, y no tiene pipeline asignado.
 
-Dada la ausencia total de especificaciones tecnicas y de artefactos documentados, esta ficha se limita a reflejar los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de idoneidad para produccion requeriria inspeccionar directamente los archivos del repositorio.
+Dado que el tamaño del repositorio es de 0,1 GB, es plausible que se trate de un modelo pequeño o de pesos cuantizados, pero no hay datos que permitan determinarlo con rigor. Esta ficha recoge toda la información disponible y marca explícitamente como "no disponible" todo aquello que la fuente no documenta.
 
 ## Especificaciones tecnicas
 
@@ -19,61 +19,59 @@ Dada la ausencia total de especificaciones tecnicas y de artefactos documentados
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (tamaño de repo: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El repositorio no contiene model card tecnica, no referencia ningun paper y no describe el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un SSM, ni se documentan el número de capas, la dimensión de los estados ocultos o el mecanismo de atención.
 
-El sufijo "adapted" en el nombre sugiere un ajuste fino (fine-tuning) sobre un modelo base llamado Caissa, pero no se especifica cual es el checkpoint de partida, que metodo de adaptacion se uso (full fine-tuning, LoRA, QLoRA u otro) ni sobre que datos. Tampoco se indica si el modelo conserva la tokenizacion o la configuracion original del supuesto modelo base.
+Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del corpus, uso de RLHF, DPO u otras técnicas de alineación. La única referencia técnica es el crédito a `ratchet-chess/wasi-adapted`, lo que indica que este repositorio es un espejo de otro modelo; se desconoce si se han aplicado ajustes adicionales durante el espejado.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes o razonamiento multi-paso.
-- No se confirma capacidad multilingue ni idiomas cubiertos.
-- No se documentan modos especiales (thinking, vision, audio).
+- No se documentan capacidades específicas en la información disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta soporte multilingüe declarado.
+- No consta modo de razonamiento extendido (etiquetas think), visión, audio ni otras modalidades.
+- El nombre del modelo sugiere una posible adaptación a WASI, pero no hay confirmación técnica de ello.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades del modelo. Los siguientes escenarios son hipoteticos y requeririan validacion previa contra los artefactos del repositorio:
-
-- Evaluacion exploratoria: descargar los pesos e inspeccionar la configuracion para determinar arquitectura y tamano antes de cualquier uso.
-- Pruebas de inferencia en local: cargar el modelo con `transformers` o `llama.cpp` (segun el formato de pesos real) para verificar que genera texto coherente.
-- Analisis de linaje: comparar sus pesos con los del modelo Caissa original para determinar que se adapto y como.
-- Investigacion de fine-tuning: usar el repositorio como referencia de un ajuste publicado sin documentacion, para estudiar practicas de publicacion.
-- Verificacion de licencia: al ser MIT, podria integrarse en proyectos comerciales, pero solo tras confirmar que los pesos distribuidos son efectivamente originales del autor.
-- Benchmark interno: incluirlo en una bateria de evaluacion propia para medir su rendimiento frente a modelos documentados de la misma categoria.
+- Evaluación de modelos espejo: el repositorio permite verificar la integridad de una copia de `ratchet-chess/wasi-adapted` y comparar pesos o metadatos frente al original, útil para estudios de trazabilidad de artefactos en Hugging Face.
+- Experimentación en entornos WebAssembly: si la adaptación a WASI es real, el modelo podría probarse en runtimes como Wasmtime o Wasmer para inferencia aislada, aunque no hay documentación que lo respalde.
+- Pruebas de carga y despliegue: con 0,1 GB de pesos, el repositorio puede servir para validar pipelines de descarga, caché y servido de modelos en infraestructura propia.
+- Auditoría de licencias: al estar bajo MIT y ser un espejo, puede utilizarse como caso de estudio para revisiones de cumplimiento en cadenas de redistribución de modelos.
+- Integración en prototipos de bajo coste: si el modelo resulta ser pequeño, podría emplearse en pruebas de concepto locales, siempre que se verifique previamente su funcionamiento real.
+- Referencia para replicación: investigadores que necesiten reproducir el modelo original pueden usar este espejo como punto de partida, verificando hashes frente al repositorio de origen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende de un tamano de parametros desconocido).
+- VRAM estimada para inferencia: no disponible. Con un repositorio de 0,1 GB, el modelo cabría previsiblemente en cualquier GPU consumer, pero no hay datos de arquitectura ni de cuantización que permitan confirmarlo.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no documentadas; habria que determinar el formato de pesos del repositorio antes de elegir entre vLLM, llama.cpp, Ollama o TGI.
+- Compatibilidad con GPU consumer: no confirmada; el tamaño del repositorio sugiere que sí, pero es una inferencia no verificada.
+- Opciones de despliegue: no disponible. No consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable sin conocer la categoria, el tamano y las capacidades del modelo. El supuesto modelo base Caissa no se ha confirmado como referencia en la informacion proporcionada.
+No disponible. No se han identificado modelos comparables en la información proporcionada, y el único vínculo conocido es el repositorio de origen `ratchet-chess/wasi-adapted`, del que este es un espejo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, paper ni descripcion de uso.
-- Imposible verificar sesgos, alucinacion o calidad de generacion sin evaluacion directa.
-- Se desconoce el modelo base y, por tanto, las restricciones de licencia heredadas que pudieran aplicarse pese a la etiqueta MIT.
-- Sin descargas ni validacion comunitaria: no hay evidencia externa de que los pesos funcionen o esten completos.
-- El repositorio no declara idiomas soportados, lo que impide garantizar un rendimiento aceptable en castellano.
-- No apto para produccion sin una auditoria previa de los archivos, la configuracion y el comportamiento del modelo.
-- La fecha de creacion (2026) y la ausencia de actualizaciones sugieren un experimento puntual mas que un modelo mantenido.
+- La model card no documenta arquitectura, parámetros, contexto ni idiomas, lo que impide evaluar el modelo con rigor.
+- No hay resultados de benchmarks ni evaluaciones publicadas; no se puede estimar su calidad.
+- El repositorio no registra descargas ni "likes", lo que sugiere ausencia de validación por parte de la comunidad.
+- Al ser un espejo de `ratchet-chess/wasi-adapted`, la procedencia y la integridad de los pesos no están verificadas en la información disponible.
+- La licencia MIT permite uso comercial, pero conviene revisar la licencia y las condiciones del repositorio original antes de redistribuir.
+- No se conocen sesgos, riesgos de alucinación ni limitaciones idiomáticas por falta de documentación.
+- No se recomienda su uso en producción sin una evaluación previa propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sac-winged-bat/caissa-wasi-adapted
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/sac-winged-bat/caissa-wasi-adapted
+- Repositorio de origen citado en la model card: `ratchet-chess/wasi-adapted` (no se proporciona URL directa en la información disponible)

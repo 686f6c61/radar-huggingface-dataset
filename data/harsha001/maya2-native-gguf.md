@@ -2,96 +2,81 @@
 
 ## Resumen
 
-Maya2 Native GGUF es la conversion a formato GGUF de maya-research/maya2-native, un modelo de sintesis de voz (text-to-speech) multilingue orientado a lenguas indicas y al ingles. Lo publica el usuario Harsha001 y esta pensado para ejecutarse sobre ROCmFPX, un fork de llama.cpp con runtime nativo en C++ (ggml), sin dependencias de Python ni PyTorch, lo que permite inferencia en CPU, Vulkan (AMD Strix Halo y otras GPU) y CUDA.
+Maya2-Native-GGUF es una cuantización en formato GGUF del modelo maya-research/maya2-native, un sistema de síntesis de voz (text-to-speech) multilingüe orientado a lenguas índicas, publicado por el usuario Harsha001. El paquete está pensado para ejecutarse con ROCmFPX, un fork de llama.cpp con runtime nativo en C++ (ggml), sin dependencias de Python ni PyTorch, y funciona sobre CPU, Vulkan (incluida la iGPU AMD Strix Halo) y CUDA.
 
-El modelo genera audio a 24 kHz a partir de texto en doce idiomas (asames, bengali, ingles, gujarati, hindi, kannada, malayalam, marati, oriya, punyabi, tamil y telugu) y ofrece 20 voces predefinidas. Su relevancia actual radica en que lleva un modelo TTS de arquitectura basada en codec neuronal (Mimi de Kyutai) a un runtime ligero y portable, con cuantizaciones de 4 a 8 bits y precision completa, y con verificaciones de fidelidad frente a la referencia en PyTorch.
+El modelo base tiene 1.812.042.752 parámetros y una arquitectura en tres piezas: un backbone tipo Qwen3 de 28 capas que predice el primer código de cada trama de audio, un decodificador de profundidad con 44 capas transformer pequeñas agrupadas en 11 grupos que predice los códigos 1 a 31, y el decodificador de audio Mimi de Kyutai que convierte los 32 códigos por trama en audio a 24 kHz. Soporta 12 idiomas (asamés, bengalí, inglés, guyaratí, hindi, canarés, malabar, maratí, oriya, panyabí, tamil y telugu) y 20 voces con nombre propio.
 
-El repositorio ocupa 13,6 GB e incluye varios backbones y dos proyecciones multimodales (mmproj) que contienen el decodificador de profundidad y el decodificador de audio Mimi. La licencia del modelo es Apache 2.0, aunque el decodificador de audio Mimi esta bajo CC-BY 4.0.
+Su relevancia práctica radica en que permite desplegar TTS multilingüe en hardware modesto, incluidos portátiles con iGPU AMD, manteniendo una fidelidad numérica muy alta respecto a la referencia en PyTorch (coseno de 0,9997 en logits del backbone con Q8_0) y una velocidad de unas 3,2 veces tiempo real en una NVIDIA GB10 con CUDA y cuantización Q4_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone tipo Qwen3 de 28 capas + decodificador de profundidad (44 capas transformer en 11 grupos) + codec de audio Mimi (Kyutai) |
+| Arquitectura | Backbone transformer Qwen3 (28 capas) + decodificador de profundidad (44 capas pequeñas en 11 grupos) + decodificador de audio Mimi (Kyutai) |
 | Parametros totales | 1.812.042.752 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_0 (ROCmFP4-FAST con atencion y salida en 8 bits), Q4_K_M (archivos previos al 20 de noviembre) |
-| Idiomas soportados | as, bn, en, gu, hi, kn, ml, mr, or, pa, ta, te |
-| Licencia | Apache 2.0 (modelo); Mimi CC-BY 4.0; runtime ROCmFPX sobre llama.cpp MIT |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_0 (ROCmFP4-FAST para Strix Halo con atención y salida en 8 bits), Q4_K_M (archivos previos al 20 de noviembre) |
+| Idiomas soportados | as, bn, en, gu, hi, kn, ml, mr, or, pa, ta, te (12 idiomas) |
+| Licencia | Apache 2.0 (modelo); decodificador Mimi bajo CC-BY 4.0; runtime ROCmFPX/llama.cpp bajo MIT |
 | Formato de pesos | GGUF (backbone y mmproj separados) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres piezas encadenadas. El backbone, basado en Qwen3 con 28 capas, lee el texto de entrada y predice el codigo 0 de cada trama de audio. El decodificador de profundidad, formado por 44 capas transformer pequenas organizadas en 11 grupos, predice los codigos 1 a 31 de cada trama. Finalmente, el codec Mimi de Kyutai convierte los 32 codigos por trama en audio a 24 kHz. El muestreo y la regla de parada siguen al motor de referencia.
+El sistema sigue un esquema de generación de audio por tokens discretos. El backbone, basado en Qwen3 con 28 capas, lee el texto de entrada y predice el código 0 de cada trama de audio. Un decodificador de profundidad, compuesto por 44 capas transformer pequeñas organizadas en 11 grupos, predice los códigos 1 a 31 de la misma trama de forma condicionada al código 0. Finalmente, el códec Mimi de Kyutai transforma los 32 códigos por trama en una señal de audio a 24 kHz. El muestreo y la regla de parada replican los del motor de referencia.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. Si se documenta el proceso de cuantizacion y su fidelidad frente a la referencia en PyTorch mediante teacher forcing sobre una frase de prueba en ingles de 54 tramas: F32/F32 alcanza una coseno de logits de backbone de 0,9999998 y 55/55 coincidencias en la eleccion top; BF16/BF16 obtiene 0,999997 y 55/55; Q8_0/Q8_0 obtiene 0,9997 y 54/55; y Q4_K_M/Q8_0 obtiene 0,986 y 50/55. En generacion libre, Whisper transcribe la salida de todas las cuantizaciones palabra por palabra en ingles.
+La cuantización se ha validado con teacher forcing frente a la referencia en PyTorch sobre una frase de prueba en inglés de 54 tramas. Con BF16/BF16 el coseno de logits del backbone es 0,999997, el del decodificador de profundidad 0,99999 y el del audio 0,9999995, con 55 de 55 coincidencias en la elección top. Con Q8_0/Q8_0 el coseno del backbone baja a 0,9997 y las coincidencias a 54 de 55; con Q4_K_M/Q8_0 el coseno del backbone es 0,986 y las coincidencias 50 de 55, manteniendo el coseno de audio en 0,99999. Whisper transcribe palabra por palabra la salida libre de todas las cuantizaciones en inglés. En los backbones ROCmFPX añadidos el 20 de noviembre no se repitió la tabla de teacher forcing; en pruebas con Whisper small sobre CPU y semilla 1, las variantes BF16, 6 bits y 4 bits para Strix Halo se transcribieron palabra por palabra, mientras que la de 8 bits produjo un error en 2 de 37 palabras. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz multilingue en doce idiomas: asames, bengali, ingles, gujarati, hindi, kannada, malayalam, marati, oriya, punyabi, tamil y telugu.
-- Seleccion de voz mediante prefijo en el prompt (`{Nombre}:`), con 20 voces disponibles: Ahana, Vaidehi, Malini, Charvi, Jahnavi, Anirban, Nakul, Vasant, Siddhant, Satvik, Abhay, Nivedita, Ishwari, Ritvik, Vrinda, Sreekar, Kayal, Shaunak, Akshat y Tanushree. La voz por defecto es Ahana.
-- Generacion determinista reproducible mediante semilla (`-s <seed>`).
-- Salida de audio a 24 kHz en formato WAV.
-- Ejecucion nativa en C++ sobre ggml, sin Python ni PyTorch, en CPU, Vulkan y CUDA.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento extendido.
+- Síntesis de voz multilingüe en 12 idiomas índicos e inglés, con selección de idioma mediante el parámetro `--tts-lang`.
+- 20 voces con nombre propio seleccionables al inicio del prompt: Ahana (por defecto), Vaidehi, Malini, Charvi, Jahnavi, Anirban, Nakul, Vasant, Siddhant, Satvik, Abhay, Nivedita, Ishwari, Ritvik, Vrinda, Sreekar, Kayal, Shaunak, Akshat y Tanushree.
+- Generación determinista opcional mediante semilla (`-s <seed>`), que reproduce el mismo audio en cada ejecución.
+- Ejecución nativa en C++ sobre ggml, sin Python ni PyTorch, en CPU, Vulkan y CUDA.
+- Soporte de cuantizaciones de 4, 6 y 8 bits, incluida una variante ROCmFP4-FAST optimizada para la iGPU AMD Strix Halo.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Audiolibros y narracion en lenguas indicas: el modelo sintetiza texto en hindi, tamil, telugu, bengali y otras ocho lenguas con voces diferenciadas, lo que permite producir narraciones largas sin depender de servicios en la nube.
-- Atencion al cliente por voz en India: con doce idiomas y veinte voces se pueden generar avisos y respuestas habladas para call centers o IVR en la lengua del usuario, ejecutando el modelo en local sobre hardware modesto.
-- Accesibilidad y lectura de pantalla: integrado en un lector que convierta notificaciones o articulos en audio en tiempo real; el rendimiento de unas 3,2 veces tiempo real en una GB10 con CUDA lo hace viable para lectura interactiva.
-- Generacion de contenido para video y redes: producir locuciones con voces concretas (por ejemplo Vaidehi o Anirban) y semilla fija para mantener consistencia entre tomas.
-- Sistemas embebidos y equipos AMD Strix Halo: al ejecutarse sobre Vulkan con cuantizaciones de 4 a 8 bits, cabe en un mini-PC con GPU integrada sin GPU dedicada ni stack de Python.
-- Prototipado de asistentes conversacionales multilingues: combinado con un LLM que genere el texto de respuesta, el TTS cierra el bucle de voz en entornos sin conectividad o con requisitos de privacidad.
-- Evaluacion e investigacion en TTS indico: los archivos GGUF permiten reproducir la referencia en PyTorch con un runtime ligero y comparar fidelidad entre cuantizaciones.
+- Locución de contenidos en lenguas índicas: generación de audiolibros, noticias leídas o material formativo en hindi, tamil, telugu, bengalí y el resto de idiomas soportados, usando la voz adecuada por idioma y semilla fija para mantener consistencia entre capítulos.
+- Atención al cliente con respuestas de voz: integración en sistemas de IVR o asistentes telefónicos que necesiten responder en la lengua del usuario, aprovechando las 20 voces disponibles para asignar una voz distinta a cada canal o marca.
+- Accesibilidad y lectura de pantalla: conversión de texto a voz en aplicaciones de lectura para personas con discapacidad visual en regiones donde predominan lenguas índicas, ejecutándose en portátiles con iGPU AMD gracias a las variantes ROCmFP4 y Q4_0.
+- Doblaje y localización de vídeo: generación de pistas de voz para vídeos cortos o tutoriales en varios idiomas, con la posibilidad de regenerar tomas idénticas mediante semilla para sincronizar con el montaje.
+- Prototipado en estaciones de trabajo sin GPU dedicada: uso del backbone Q4_0 o Q6_K con decodificador de audio en Q8_0 sobre CPU o Vulkan, con un consumo de memoria que ronda los 2 a 3 GB sumando backbone y mmproj.
+- Evaluación e investigación en TTS: reproducción de experimentos de síntesis con fidelidad numérica verificada frente a la referencia en PyTorch, útil para comparar cuantizaciones o estudiar el efecto del muestreo en la inteligibilidad.
+- Generación de avisos y anuncios automatizados: mensajes de megafonía o notificaciones en múltiples lenguas índicas con una latencia de aproximadamente 3,2 veces tiempo real en hardware como la NVIDIA GB10 con CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo aporta metricas de fidelidad de cuantizacion y velocidad:
-
-| Backbone / mmproj | Coseno logits backbone | Coseno logits profundidad | Coseno audio | Coincidencias top |
-|---|---|---|---|---|
-| F32 / F32 | 0,9999998 | 0,9999999 | 0,9999999 | 55 / 55 |
-| BF16 / BF16 | 0,999997 | 0,99999 | 0,9999995 | 55 / 55 |
-| Q8_0 / Q8_0 | 0,9997 | 0,9995 | 0,99999 | 54 / 55 |
-| Q4_K_M / Q8_0 | 0,986 | 0,994 | 0,99999 | 50 / 55 |
-
-En velocidad, sobre una NVIDIA GB10 con CUDA y Q4_K_M se alcanzan aproximadamente 40 tramas por segundo, unas 3,2 veces mas rapido que tiempo real (el modelo genera 12,5 tramas por segundo de audio). No hay cifras oficiales para Vulkan en Strix Halo; la model card indica que provienen de la comunidad.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente métricas de fidelidad de cuantización frente a la referencia en PyTorch (coseno de logits y coincidencias top) y una medida de velocidad: unas 40 tramas por segundo en una NVIDIA GB10 con CUDA y Q4_K_M, lo que equivale a 3,2 veces tiempo real dado que el modelo produce 12,5 tramas por segundo de audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1,3 GB (Q4_0 con mmproj Q8_0) y unos 5,1 GB en BF16 (backbone de 3,6 GB mas mmproj de 1,5 GB). La combinacion recomendada Q8_0 mas mmproj Q8_0 ronda los 2,7 GB.
-- GPU recomendadas: NVIDIA GB10 (medida oficial con CUDA), cualquier GPU AMD con soporte Vulkan (incluida la iGPU Strix Halo) y GPU NVIDIA con CUDA. No se publican cifras para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, gracias a las cuantizaciones de 4 y 8 bits; el archivo Q4_0 de 1,3 GB mas el mmproj Q8_0 de 0,8 GB caben en practicamente cualquier GPU moderna y en CPU.
-- Opciones de despliegue: ROCmFPX (fork de llama.cpp con el binario `llama-tts`), compilado con `-DGGML_VULKAN=ON` para Vulkan o con CUDA. Los backbones ROCmFPX con escalas por tensor requieren ese fork; los archivos BF16 y Q8_0/Q4_K_M previos al 20 de noviembre pueden usarse con llama.cpp estandar.
-- Latencia y throughput: unas 40 tramas por segundo en GB10 con CUDA y Q4_K_M (3,2 veces tiempo real). No hay datos de latencia para CPU ni para Vulkan.
+- VRAM estimada: entre 1,3 y 1,9 GB para el backbone según cuantización (Q4_0 ROCmFP4 1,3 GB, Q6_K 1,5 GB, Q8_0 1,9 GB, BF16 3,6 GB) más 0,8 GB del mmproj en Q8_0 o 1,5 GB en BF16; en total, aproximadamente 2,1 a 3,4 GB en las configuraciones recomendadas.
+- GPU recomendadas: NVIDIA GB10 (medición oficial con CUDA y Q4_K_M a 3,2 veces tiempo real); iGPU AMD Strix Halo mediante Vulkan con las variantes ROCmFPX; cualquier GPU con soporte CUDA o Vulkan.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM, y también en iGPU AMD Strix Halo con las variantes ROCmFP4-FAST.
+- Opciones de despliegue: ROCmFPX (fork de llama.cpp con el binario `llama-tts`), compilado con `-DGGML_VULKAN=ON` para Vulkan o con soporte CUDA; también funciona sobre CPU.
+- Latencia y throughput: unas 40 tramas por segundo en NVIDIA GB10 con CUDA y Q4_K_M (3,2 veces tiempo real); no hay cifras oficiales para Strix Halo Vulkan, que proceden de la comunidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Maya2 Native GGUF | 1,81 mil millones | no disponible | 12 (indic + ingles) | Apache 2.0 (Mimi CC-BY 4.0) | GGUF |
-| maya-research/maya2-native | 1,81 mil millones | no disponible | 12 (indic + ingles) | Apache 2.0 | PyTorch (referencia) |
-| Kokoro TTS | no disponible | no disponible | varios | Apache 2.0 | ONNX / PyTorch |
-| XTTS-v2 (Coqui) | no disponible | no disponible | 17 | Coqui Public Model License (no comercial) | PyTorch |
-
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada. La ventaja diferencial de Maya2 Native GGUF frente a la referencia en PyTorch es la ejecucion sin Python ni PyTorch y el soporte de Vulkan/CUDA en un runtime C++; frente a alternativas como XTTS-v2, la licencia Apache 2.0 del modelo evita restricciones no comerciales, aunque el decodificador Mimi mantiene CC-BY 4.0.
+No se dispone de datos comparativos con otros modelos TTS en la información proporcionada. Como referencia estructural, el propio paquete depende del códec Mimi de Kyutai (CC-BY 4.0) y del modelo base maya-research/maya2-native (Apache 2.0), pero no se han publicado métricas de calidad subjetiva (MOS) ni comparativas frente a alternativas como XTTS, Bark o modelos TTS índicos de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de robustez; al ser un modelo entrenado para lenguas indicas, la cobertura y calidad pueden variar entre idiomas.
-- Riesgo de alucinacion o artefactos en la sintesis: la propia model card senala que el habla es muestreada y que distintos archivos producen muestras distintas incluso con la misma semilla; en la prueba con Whisper sobre el archivo de 8 bits se oyo "With a quick brown fox" en lugar de "The quick brown fox" (2 de 37 palabras).
-- La tabla de fidelidad por teacher forcing no se ha repetido para los archivos ROCmFPX del 20 de noviembre, por lo que su calidad solo esta verificada de forma cualitativa.
-- Los backbones ROCmFPX (Q8_0, Q6_K, Q4_0) requieren el fork ROCmFPX y no funcionan en llama.cpp estandar.
-- Licencia: el modelo es Apache 2.0, pero el decodificador de audio Mimi es CC-BY 4.0 y exige atribucion; el runtime ROCmFPX hereda la licencia MIT de llama.cpp.
-- No hay datos publicados de longitud de contexto, composicion del dataset de entrenamiento ni evaluaciones formales de calidad (MOS, WER) por idioma.
-- El repositorio incluye en la model card una promocion de otro modelo (DeepSeek-V4.1-Flash-1214) sin relacion tecnica con este; debe ignorarse como fuente de especificaciones.
+- La salida es muestreada: dos ejecuciones con el mismo archivo pueden producir audios distintos si no se fija la semilla con `-s`.
+- En la variante ROCmFPX de 8 bits se observó un error de transcripción en 2 de 37 palabras en inglés con Whisper small; no se ha repetido la validación por teacher forcing para los archivos ROCmFPX.
+- Los backbones ROCmFPX (Q8_0, Q6_K y Q4_0 ROCmFP4) requieren el fork ROCmFPX de llama.cpp, no el llama.cpp estándar, por sus escalas por tensor.
+- La licencia Apache 2.0 del modelo convive con la CC-BY 4.0 del decodificador Mimi de Kyutai, que exige atribución; conviene revisar ambas antes de un uso comercial.
+- No hay información sobre sesgos, cobertura de acentos o variedades dialectales dentro de cada idioma, ni sobre el dataset de entrenamiento.
+- No se documentan límites de longitud de texto de entrada ni de duración máxima de audio generado.
+- El rendimiento en Strix Halo Vulkan no está medido oficialmente; las cifras proceden de la comunidad.
+- El repositorio incluye una nota promocional sobre otro modelo (DeepSeek-V4.1-Flash-1214) sin relación con esta ficha; no debe interpretarse como parte de las especificaciones de Maya2.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Maya2-Native-GGUF
 - Modelo base: https://huggingface.co/maya-research/maya2-native
-- Runtime ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
+- Runtime ROCmFPX: https://github.com/HV3002/ROCmFPX
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Codec Mimi (Kyutai): https://huggingface.co/kyutai/mimi
+- Decodificador de audio Mimi: https://huggingface.co/kyutai/mimi

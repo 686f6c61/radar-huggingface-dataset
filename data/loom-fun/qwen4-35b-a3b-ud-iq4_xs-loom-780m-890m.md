@@ -2,113 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-UD-IQ4_XS-Loom-780M-890M es un paquete de despliegue del modelo Qwen4-35B-A3B en cuantizacion UD-IQ4_XS, empaquetado por el autor loom-fun para el runtime Loom (del proyecto ROCm/hrx-system). No es un modelo nuevo: es un envoltorio optimizado del GGUF original de unsloth/Qwen4-35B-A3B-GGUF que permite ejecutar el modelo en GPUs integradas AMD Radeon 780M (gfx1103) y 890M (gfx1150) mediante streaming de pesos desde el checkpoint en lugar de mantenerlos residentes en VRAM.
+Qwen4-35B-A3B-UD-IQ4_XS-Loom-780M-890M es un paquete de despliegue de Loom creado por loom-fun que empaqueta el GGUF sin modificar `unsloth/Qwen4-35B-A3B-GGUF` en su cuantizacion UD-IQ4_XS. No es un modelo nuevo: es una distribucion optimizada para ejecutar el modelo base Qwen4-35B-A3B (arquitectura MoE con 35B parametros totales y 3B activos) sobre GPU integradas AMD Radeon 780M (gfx1103) y 890M (gfx1150) mediante el runtime Loom, que utiliza la memoria del sistema a traves del GTT.
 
-El modelo base Qwen4-35B-A3B es un modelo de arquitectura MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (segun la nomenclatura A3B), lo que lo hace adecuado para hardware con memoria limitada si se gestiona bien el presupuesto de memoria. Loom consigue servir hasta 32.768 tokens de contexto por peticion dentro de un presupuesto de 25 GB, con decodificacion especulativa MTP activada por defecto y soporte de tool calling en formato OpenAI.
+La relevancia practica del paquete es que permite servir un modelo MoE de 35B en un equipo de 32 GB de RAM sin GPU dedicada, con una ventana de 32.768 tokens por peticion dentro de un presupuesto de memoria de 25 GB (23,3 GiB). Incluye decodificacion especulativa con MTP a profundidad 3 activada por defecto, API compatible con OpenAI, soporte de tool calling y modo de razonamiento configurable.
 
-Su relevancia practica es que demuestra que un MoE de 35B puede ejecutarse en un portatil con 32 GB de RAM y GPU integrada AMD, con velocidades de decodificacion de 33,7 a 40,1 tokens por segundo y prefill de 631 a 673 tokens por segundo. Las mediciones se realizaron solo en la 890M; la 780M no ha sido probada todavia.
+Los datos de rendimiento publicados corresponden unicamente a la Radeon 890M (Ryzen AI 9 HX 375, 32 GB LPDDR5X-7500, Ubuntu 26.04, Linux 7.0, hrx-loom 0.3.0); el autor indica explicitamente que el paquete no se ha ejecutado todavia en una 780M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), modelo base Qwen4-35B-A3B |
-| Parametros totales | 35B (aproximado, segun nomenclatura del modelo base) |
-| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
+| Arquitectura | no disponible (modelo base Qwen4-35B-A3B, MoE segun el nombre del modelo) |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
 | Longitud de contexto | 32.768 tokens por peticion |
-| Tipos de cuantizacion | UD-IQ4_XS (GGUF); drafter MTP en Q4_K |
+| Tipos de cuantizacion | UD-IQ4_XS (GGUF); borrador MTP en Q4_K |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado como programas y pesos .loom para Loom) |
+| Formato de pesos | GGUF (el checkpoint se descarga desde unsloth/Qwen4-35B-A3B-GGUF @ 3260a77); el paquete incluye programas Loom (`program/*.loom`, `*weights.loom`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura MoE de 35B parametros totales y 3B activos, del que no se dispone informacion detallada sobre datos de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. El paquete Loom no modifica los pesos: usa el GGUF original de unsloth y lo ejecuta mediante un runtime propio que hace streaming de los pesos desde el checkpoint (10,7 GiB de tabla n-gram) en lugar de mantener residentes los 29,8 GiB completos que ocupa el GGUF.
+El paquete no modifica los pesos del modelo base: el checkpoint GGUF (29,8 GiB en disco, 10,7 GiB de tabla n-grama que Loom transmite en streaming) y el borrador MTP (`mtp-Qwen4-35B-A3B-Q4_K.gguf`) se obtienen de `unsloth/Qwen4-35B-A3B-GGUF` en el commit `3260a77`. La arquitectura interna del modelo base (tipo de transformer, composicion del dataset de entrenamiento, numero de tokens, uso de RLHF o DPO) no se detalla en la informacion disponible.
 
-La innovacion tecnica principal del paquete es la decodificacion especulativa con MTP (multi-token prediction) a profundidad 3, activada por defecto, usando el drafter `mtp-Qwen4-35B-A3B-Q4_K.gguf` de unsloth. Loom tambien implementa un modo de razonamiento configurable (`enable_thinking`, `reasoning_effort` con valores low, high, xhigh) y un servidor compatible con la API de OpenAI. El runtime usa la memoria del sistema a traves del GTT de la GPU AMD, lo que permite servir el modelo en maquinas con 32 GB de RAM.
+La innovacion tecnica del paquete es el runtime Loom: ejecuta el modelo sobre GPU integradas AMD usando memoria del sistema a traves del GTT, con slabs de estado (8 MiB) y de pesos (64 MiB) y un pool con respaldo elastico. La decodificacion especulativa con MTP a profundidad 3 viene activada por defecto, y una de las puertas de verificacion (`spec`) comprueba que la salida con decodificacion especulativa activada coincide exactamente con la obtenida desactivandola.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activado por defecto, desactivable por peticion.
-- Tool calling en formato OpenAI (`tools` y `tool_calls`), con soporte multi-turno verificado en las pruebas del autor.
-- Razonamiento multi-paso y uso como agente, con `reasoning_effort` ajustable entre low, high y xhigh.
-- Decodificacion especulativa MTP a profundidad 3 para acelerar la generacion.
-- Concurrencia de 4 peticiones simultaneas y hasta 64 pendientes.
-- Parametros de muestreo configurables: temperature, top_p, top_k, seed, min_p, presence_penalty, frequency_penalty, repeat_penalty.
-- Entrada de imagenes: el modelo base la soporta, pero Loom no la implementa.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Modo de razonamiento activado por defecto, desactivable con `chat_template_kwargs: {"enable_thinking": false}`; niveles de `reasoning_effort` low, high y xhigh (por defecto high).
+- Tool calling al estilo OpenAI (`tools` y `tool_calls`), verificado con la puerta `agent` en conversaciones multi-turno con razonamiento activado y desactivado.
+- Decodificacion especulativa con MTP (profundidad 3) activada por defecto.
+- Concurrencia de 4 peticiones simultaneas con hasta 64 pendientes.
+- Parametros de muestreo: temperature (por defecto 1.0), top_p (0.95), top_k (20), seed, min_p, presence_penalty, frequency_penalty y repeat_penalty.
+- Entrada de imagen no soportada por Loom, aunque el modelo original si la admite.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en portatil con GPU integrada AMD: el modelo puede generar codigo y usar tool calling dentro de un presupuesto de 25 GB de memoria, lo que permite ejecutarlo en un Ryzen AI 9 HX 375 con 32 GB de RAM sin GPU dedicada.
-- Agente conversacional multi-turno con herramientas: soporta tool calling en formato OpenAI y razonamiento multi-paso, adecuado para flujos de agente que encadenan llamadas a funciones con contexto de hasta 32.768 tokens.
-- Procesamiento de documentos largos: el prefill de 631 a 673 tokens por segundo permite analizar documentos de 8k a 16k tokens en un tiempo razonable, y admite prompts de hasta 31.027 tokens dentro del presupuesto de 25 GB.
-- Servicio de chat concurrente de baja escala: con 4 peticiones concurrentes y 66,1 tokens por segundo agregados en decodificacion, es viable para equipos pequenos o entornos de desarrollo compartido.
-- Prototipado y evaluacion de modelos MoE en hardware de consumo: permite probar un 35B-A3B en una maquina de 32 GB con GPU integrada, algo que llama.cpp ROCm no consigue porque mantiene residentes los 29,8 GiB del GGUF.
-- Razonamiento con esfuerzo configurable: el parametro `reasoning_effort` (low, high, xhigh) permite ajustar el coste computacional segun la tarea, util para clasificacion rapida o analisis complejo en el mismo despliegue.
-- Integracion en pipelines con API OpenAI: el endpoint `/v1/chat/completions` es compatible con clientes OpenAI, lo que facilita sustituir un servicio en la nube por uno local sin cambiar el codigo cliente.
+- Asistente conversacional local en un portatil o mini-PC con Ryzen AI y 32 GB de RAM: el paquete sirve un modelo MoE de 35B sin GPU dedicada usando el GTT, con hasta 32.768 tokens por peticion, lo que permite mantener conversaciones largas en local sin enviar datos a la nube.
+- Procesamiento de documentos largos: la puerta de rendimiento confirma que un prompt de 31.027 tokens se completa dentro del presupuesto de 25 GB (pico de uso de GTT de 24,85 GB), con velocidades de prefill de 631 a 673 tokens/s para documentos de 1k a 16k, adecuado para resumen y analisis de contratos, informes o expedientes.
+- Agentes con tool calling en entornos de desarrollo: la API compatible con OpenAI y el soporte de `tools`/`tool_calls` verificado en multi-turno permiten integrar el modelo en frameworks de agentes existentes sin adaptadores propios.
+- Razonamiento con esfuerzo configurable: los niveles `reasoning_effort` (low, high, xhigh) permiten ajustar el coste computacional por consulta, util para clasificacion y triaje rapido (low) frente a analisis complejos (xhigh).
+- Servicio multi-cliente en local: con 4 peticiones concurrentes y 66,1 tokens/s de decodificacion agregada, puede atender a un pequeno equipo de desarrollo o un laboratorio con varios usuarios compartiendo el mismo servidor.
+- Evaluacion e investigacion de decodificacion especulativa: el paquete incluye `REPORT.md` e `info.json` con cada ejecucion y sus comandos, y puertas de verificacion reproducibles (`golden`/`compare`, `spec`, `sampling`), lo que lo convierte en una base practica para estudiar MTP y decodificacion especulativa en hardware integrado.
+- Despliegue en equipos con GPU integrada AMD sin CUDA: para entornos donde llama.cpp ROCm no cabe en memoria (mantiene residente el GGUF completo de 29,8 GiB), Loom ofrece una alternativa que si cabe en 32 GB.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Radeon 890M (Ryzen AI 9 HX 375, 32 GB LPDDR5X-7500, Ubuntu 26.04, Linux 7.0, hrx-loom 0.3.0, 2026-12-15), mediana de 3 sesiones:
+Radeon 890M (Ryzen AI 9 HX 375, 32 GB LPDDR5X-7500), tokens por segundo, mediana de 3 sesiones, medido el 2026-12-15:
 
 | Metrica | Loom |
 |---|---|
-| Decodificacion, prompt corto | 33,7 tok/s |
-| Decodificacion tras 2k de contexto | 40,1 tok/s |
-| Prefill, documento de 1k | 631 tok/s |
-| Prefill, documento de 8k | 673 tok/s |
-| Prefill, documento de 16k | 632 tok/s |
-| Decodificacion agregada, 4 streams | 66,1 tok/s |
+| Decode, prompt corto | 33,7 |
+| Decode tras 2k de contexto | 40,1 |
+| Prefill, documento de 1k | 631 |
+| Prefill, documento de 8k | 673 |
+| Prefill, documento de 16k | 632 |
+| 4 streams, decode agregado | 66,1 |
 
-Resultados de las puertas de correccion del autor:
+Resultados de las puertas de correccion (ejecutadas en la Radeon 890M contra referencias de llama.cpp b1397 registradas en un Strix Halo con el mismo GGUF):
 
 | Puerta | Que comprueba | Resultado |
 |---|---|---|
-| golden / compare | Salida greedy frente a llama.cpp con el mismo GGUF, token a token | Pasa en 13 de 14 prompts (divergencias en empates cercanos) |
-| spec | Decodificacion especulativa activada da exactamente la misma salida que desactivada | Pasa |
-| agent | Tool calling multi-turno con thinking activado y desactivado | Pasa |
-| sampling | Parametros de muestreo y distribucion del primer token frente a llama.cpp | Pasa |
-| consistency | Peticiones concurrentes coinciden con las mismas ejecutadas en solitario | Falla: tras peticiones concurrentes, 2 de 4 prompts pueden elegir una palabra con empate cercano distinta |
-| kernel_tests, kl, logits | | No ejecutadas |
+| `golden` / `compare` | Salida greedy frente a llama.cpp token a token | pasa en 13 de 14 prompts |
+| `spec` | Decodificacion especulativa activada da exactamente la misma salida que desactivada | pasa |
+| `agent` | Tool calling multi-turno con razonamiento activado y desactivado | pasa |
+| `sampling` | Parametros de muestreo y distribucion del primer token frente a llama.cpp | pasa |
+| `consistency` | Peticiones concurrentes coinciden con las mismas ejecutadas en solitario | falla: tras peticiones concurrentes, en 2 de 4 prompts una peticion posterior en solitario puede elegir una palabra casi empatada distinta (diferencia de log-prob en llama.cpp de 0,04 a 0,53) |
+| `kernel_tests`, `kl`, `logits` | | no ejecutadas |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Maquina con 32 GB de RAM como minimo (requisito explicito del autor).
-- GPU integrada AMD Radeon 890M (gfx1150) o Radeon 780M (gfx1103); las mediciones solo se han hecho en la 890M.
-- Presupuesto de memoria de 25 GB (`--memory_bytes=25000000000`) para el preset `chat-25gb`; pico de uso de GTT de 24,85 GB con un prompt de 31.027 tokens.
-- Es necesario elevar el limite de GTT a 24 GiB (`sudo amd-ttm --set 24`) y desbloquear el limite de memoria bloqueada (`memlock unlimited`).
-- No cabe en GPUs consumer dedicadas de gama media por el tamano del GGUF (29,8 GiB residentes en llama.cpp), aunque Loom lo hace viable mediante streaming.
-- Despliegue mediante `hrx-loom` 0.3.0 (`pipx install "hrx-loom[hf]==0.3.0"`), con `loom-fetch` y `loom-serve`.
-- Latencia y throughput: los valores de la tabla de benchmarks (33,7 a 40,1 tok/s en decodificacion, 631 a 673 tok/s en prefill).
+- Memoria: equipo de 32 GB de RAM; presupuesto de memoria de 25 GB (23,3 GiB) para el preset `chat-25gb`. Pico de uso de GTT de 24,85 GB con un prompt de 31.027 tokens.
+- GPU: AMD Radeon 890M (gfx1150) y Radeon 780M (gfx1103). Medido solo en la 890M; no se ha ejecutado en la 780M.
+- Configuracion del sistema necesaria: limite de GTT a 24 GiB (`sudo amd-ttm --set 24`, paquete Ubuntu `amd-debug-tools`, requiere reinicio) y limite de memoria bloqueada ilimitado (`echo '* - memlock unlimited' | sudo tee /etc/security/limits.d/90-memlock.conf`, requiere cerrar sesion).
+- Despliegue: runtime Loom (`pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` y `loom-serve`). llama.cpp ROCm b1397 no cabe en esta maquina porque mantiene residente el GGUF completo de 29,8 GiB.
+- Latencia y throughput: 33,7 tokens/s en decode con prompt corto, 40,1 tokens/s tras 2k de contexto, 631-673 tokens/s en prefill y 66,1 tokens/s de decode agregado con 4 streams.
+- No cabe en GPU consumer con VRAM dedicada por el tamano del peso; el enfoque del paquete es precisamente la ejecucion sobre GPU integrada con memoria del sistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en hardware similar | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-UD-IQ4_XS-Loom-780M-890M | 35B totales, 3B activos | 32.768 tokens | 33,7-40,1 tok/s decodificacion en 890M | MIT | Hugging Face (loom-fun) |
-| unsloth/Qwen4-35B-A3B-GGUF (modelo base) | 35B totales, 3B activos | no disponible | Requiere runtime compatible con GGUF; llama.cpp ROCm no cabe en 32 GB | MIT (segun el paquete) | Hugging Face (unsloth) |
-| llama.cpp ROCm b1397 con el mismo GGUF | 35B totales, 3B activos | no disponible | No cabe en la maquina de 32 GB: mantiene 29,8 GiB residentes | MIT | GitHub (llama.cpp) |
-
-No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
+| Aspecto | Qwen4-35B-A3B (Loom, UD-IQ4_XS) | Qwen4-35B-A3B (llama.cpp ROCm b1397) | Qwen4-35B-A3B (unsloth GGUF, sin empaquetar) |
+|---|---|---|---|
+| Parametros | 35B totales, 3B activos | 35B totales, 3B activos | 35B totales, 3B activos |
+| Contexto | 32.768 tokens por peticion | no disponible | no disponible |
+| Memoria residente | 25 GB de presupuesto, GTT con streaming de la tabla n-grama de 10,7 GiB | 29,8 GiB (GGUF completo residente) | depende del runtime |
+| Encaje en 32 GB con GPU integrada | si (medido en 890M) | no cabe en la maquina medida | depende del runtime |
+| Decodificacion especulativa | MTP, profundidad 3, por defecto | no disponible | no disponible |
+| Licencia | MIT | MIT (modelo base) | MIT (modelo base) |
+| Disponibilidad | paquete Loom en Hugging Face (153 descargas) | runtime publico | GGUF publico en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El paquete solo se ha medido en la Radeon 890M; la 780M no ha sido probada, aunque el autor indica que el mismo paquete y comandos sirven para ambas.
-- La puerta de consistencia falla: tras peticiones concurrentes, 2 de 4 prompts pueden elegir una palabra con empate cercano distinta que en un servidor fresco. Es un caveat relevante para produccion con concurrencia.
-- En la puerta golden, 1 de 14 prompts diverge de llama.cpp en un empate cercano (diferencia de log-prob de 2,0 a 3,4); llama.cpp tampoco es exacto en este modelo.
-- No se ejecutaron las puertas `kernel_tests`, `kl` ni `logits`, por lo que la correccion numerica no esta completamente verificada.
-- La entrada de imagenes no esta soportada por Loom aunque el modelo base la tenga.
-- Requiere configuracion previa del sistema (limite de GTT a 24 GiB, memlock unlimited) y 32 GB de RAM; no funciona en maquinas con menos memoria.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible en la informacion proporcionada.
-- Licencia MIT, sin restricciones conocidas para uso comercial, pero el modelo base es de Qwen y conviene verificar los terminos del modelo original.
+- La puerta `consistency` falla: tras peticiones concurrentes, una peticion posterior en solitario puede elegir una palabra casi empatada distinta (diferencia de log-prob en llama.cpp de 0,04 a 0,53) respecto a un servidor recien iniciado. Relevante para cargas con concurrencia y requisitos de reproducibilidad estricta.
+- En la puerta `golden`, 1 de 14 prompts diverge de llama.cpp ("Write a haiku about compilers."): Loom escribe "juxtaposition." donde llama.cpp escribe "juxtaposition/cutting" (diferencia de log-prob en llama.cpp de 2,0 a 3,4). El propio autor senala que llama.cpp tampoco es exacto en la cuantizacion Q4_K_M (desviacion de hasta 3,4 en sus peores posiciones).
+- Las puertas `kernel_tests`, `kl` y `logits` no se ejecutaron.
+- No medido en Radeon 780M; el rendimiento en gfx1103 es desconocido.
+- La entrada de imagen no esta soportada por Loom aunque el modelo original si la admite.
+- Requiere ajustes del sistema (limite de GTT a 24 GiB y memlock ilimitado) que implican reinicio y cierre de sesion; sin ellos el paquete no funciona correctamente.
+- Riesgo de alucinacion y sesgos del modelo base: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
+- Licencia MIT, sin restricciones conocidas para uso comercial segun la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/loom-fun/Qwen4-35B-A3B-UD-IQ4_XS-Loom-780M-890M
-- Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Herramientas loom-skills: https://github.com/loom-fun/loom-skills
+- Modelo base GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
+- Herramienta loom-skills: https://github.com/loom-fun/loom-skills
+- Evidencia de mediciones: REPORT.md e info.json incluidos en el repositorio del paquete

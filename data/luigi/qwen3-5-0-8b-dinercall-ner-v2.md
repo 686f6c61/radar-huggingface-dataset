@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-dinercall-ner-v2 es un ajuste fino (fine-tune) de Qwen/Qwen3.5-0.8B realizado por el usuario Luigi, especializado en extracción de entidades nombradas (NER) sobre transcripciones de buzón de voz para reservas de restaurante. El modelo resuelve una tarea muy concreta: extraer exactamente tres entidades (`num_people`, `reservation_date` y `phone_num`) a partir de mensajes de voz transcritos, siguiendo el contrato de prompt y el `StructuredOutputParser` de LangChain del proyecto `PESI/baho` sin modificar el pipeline.
+Qwen3.5-0.8B-dinercall-ner-v2 es un ajuste fino del modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario Luigi, especializado en una tarea muy concreta de extraccion de entidades nombradas (NER) sobre mensajes de voz de reservas de restaurante en el ecosistema PESI/baho. El modelo extrae exactamente tres entidades: el numero de comensales en su forma literal (por ejemplo, "兩大一小", "十三位" o "5位"), la fecha de reserva y un numero de movil taiwanes estricto de 10 digitos con formato 09XXXXXXXX (o cadena vacia si no aparece). El pipeline objetivo es el prompt sin modificar de PESI/baho junto con StructuredOutputParser.
 
-El modelo se distribuye en tres artefactos: un checkpoint BF16 de referencia (1,75 GB, 488 tensores multimodales), un checkpoint QAT `Q4_0` repackado al mismo esquema de 488 tensores (1,75 GB) y un GGUF cuantizado `Q4_0` de 427 MB destinado a despliegue en Jetson Nano Gen1 (4 GB, `sm_53`). El autor reporta una métrica `joint3` de 0,9671 en BF16 y 0,9651 en `Q4_0` QAT sobre el conjunto `test_v2`, con 30/30 en un conjunto OOD sellado y 0,0 % de fallos de parseo.
+El modelo se distribuye en varias variantes: un checkpoint BF16 fusionado en safetensors con la arquitectura multimodal completa (tensores de lenguaje y de vision), un checkpoint Q4_0 obtenido mediante QAT con STE (straight-through estimator) y empaquetado en el mismo esquema de 488 tensores, y ejecutables autocontenidos de un solo fichero en formato pulsarfile (estilo llamafile) para aarch64 (Jetson Nano) y x86_64 AVX2, con el GGUF Q4_0 embebido en el propio binario y un servidor HTTP compatible con OpenAI escrito en C99.
 
-Su relevancia radica en ser un ejemplo de ajuste fino orientado a producción sobre hardware muy restringido (408 MiB en una Jetson Nano), combinando cuantización consciente de cuantización (QAT) con un formato de salida estricto y verificable.
+Su relevancia radica en que demuestra un caso de despliegue extremo en el borde: un modelo de 0,8B con cuantizacion Q4_0 QAT que cabe en 408-509 MiB de RAM y ejecuta la tarea completa en una Jetson Nano Gen1 de 4 GB (sm_53) sin Python en tiempo de ejecucion, con una tasa de fallo de parseo del 0,0 % y un joint3 de 0,9671 en BF16 y 0,9651 en Q4_0 QAT sobre el conjunto test_v2 cerrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5), con módulo de visión (`model.visual.*`) y MTP; 488 tensores en total |
-| Parametros totales | 0,8B (según el nombre del modelo base; no verificado) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, `Q4_0` (QAT, STE), GGUF `Q4_0` |
-| Idiomas soportados | zh (chino, con variante zh-TW en la tarea), en |
+| Arquitectura | Transformer multimodal (Qwen3.5), con torre de vision (`model.visual.*`) y modelo de lenguaje (`model.language_model.*`); 488 tensores en el checkpoint fusionado |
+| Parametros totales | 0,8B (segun el nombre del modelo base Qwen/Qwen3.5-0.8B); el recuento de parametros del repo no esta verificado |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2048 tokens por defecto en el ejecutable pulsarfile (`--ctx 2048`); no se especifica la longitud maxima nativa del modelo base |
+| Tipos de cuantizacion | BF16 (checkpoint fusionado), Q4_0 via QAT con STE, GGUF Q4_0 |
+| Idiomas soportados | zh (incluye zh-TW), en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 y QAT `Q4_0`), GGUF (`Q4_0`) |
+| Formato de pesos | safetensors (BF16 y Q4_0 QAT), GGUF (Q4_0, embebido en pulsarfile) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer multimodal con torre de visión (`model.visual.*`) y cabezas MTP (multi-token prediction), según la estructura de 488 tensores descrita en la model card (320 tensores de lenguaje, 153 de visión y 15 de MTP). El ajuste fino se realizó sobre el dataset `Luigi/dinercall-ner-surface` para la tarea `PESI/baho` de NER sobre buzones de voz de reservas de restaurante.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer multimodal de 0,8B de parametros con torre de vision y modelo de lenguaje. El ajuste fino se realizo sobre el dataset Luigi/dinercall-ner-surface para la tarea de NER de mensajes de voz de reserva de restaurante del proyecto PESI/baho. El checkpoint raiz corresponde a la fase 2a, epoca 3, en BF16 fusionado, con los 488 tensores completos (lenguaje y vision) mas todos los ficheros de configuracion, tokenizador, plantilla de chat y preprocesador.
 
-El entrenamiento incluye una fase de QAT (quantization-aware training) con straight-through estimator (STE) para el formato `Q4_0`. El checkpoint QAT se repackó al mismo esquema de 488 tensores del checkpoint BF16: 284 tensores de lenguaje son bit-idénticos, 36 tensores pequeños (`A_log`/`norm`) se promovieron de BF16 a F32 sin cambiar valores, y los 168 tensores no lingüísticos (visión y MTP) se copiaron sin cambios del checkpoint BF16. El GGUF final contiene 320 tensores (151 en `Q4_0` y 169 en F32). El autor indica que se debe usar `enable_thinking=False` al aplicar la plantilla de chat de Qwen3.5, ya que las trazas de razonamiento rompen el contrato del parser.
+La variante Q4_0 se obtuvo mediante QAT (quantization-aware training) con STE en una epoca, y se reempaqueto al mismo esquema de 488 tensores: 320 tensores del modelo de lenguaje provienen del QAT (284 bit-identicos y 36 tensores pequenos de `A_log`/`norm` reescalados a BF16). El tokenizador es ByteLevel BPE de Qwen3.5, con paridad verificada de 1.550/1.550 IDs exactos frente a `pure_tokenizer.py` (1.520 enunciados de test_v2, 30 prompts completos de Baho y casos limite). El motor de inferencia `fwd35_cpu` (NEON/AVX2) y `fwd35q` (CUDA, solo bajo peticion explicita con `--backend cuda`) muestran paridad greedy de 10/10 frente a la referencia.
 
 ## Capacidades
 
-- Extracción de entidades nombradas (NER) restringida a tres campos: `num_people`, `reservation_date` y `phone_num`.
-- Normalización de números de teléfono móvil taiwaneses: conversión dígito a dígito de numerales chinos (零/〇=0, 一/么=1, 二/兩=2, 三=3, 四=4, 五=5, 六=6, 七=7, 八=8, 九=9), eliminación de separadores (espacios, `-`, `,`, `.`) y validación estricta de 10 dígitos con prefijo `09`; cualquier otro formato devuelve cadena vacía.
-- Extracción literal (verbatim) de superficies para `num_people` y `reservation_date`, sin colapsar a enteros ni reformatear.
-- Generación de salida JSON en bloque cercado ```` ```json ```` compatible con el `StructuredOutputParser` de LangChain 0.3.
-- Soporte multilingüe limitado a chino (incluida variante zh-TW) e inglés.
-- Capacidad multimodal heredada del modelo base (torre de visión presente en los pesos), aunque la tarea ajustada es exclusivamente textual.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso en la información disponible.
+- Extraccion de entidades nombradas (NER) restringida a tres campos: `num_people` en forma literal, `reservation_date` y `phone_num` con formato estricto de movil taiwanes de 10 digitos (`09XXXXXXXX`, o cadena vacia).
+- Generacion de texto conversacional y salida estructurada compatible con StructuredOutputParser.
+- Soporte multilingue limitado a chino (incluido zh-TW) e ingles.
+- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque el ajuste fino se centra en texto.
+- Ejecucion como servidor HTTP/1.1 compatible con la API de OpenAI desde un unico binario, con prefijo de prompt precalentado (701 tokens) y cache de prefijo (30/30 aciertos en las pruebas).
+- Modo CUDA opt-in en Jetson Nano aarch64 mediante `memfd_create` + `execveat`, lanzado solo con `--backend cuda` o `PULSAR_BACKEND=cuda`; el modo CPU no carga CUDA (`GR3D_FREQ 0%`).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Atención al cliente telefónica automatizada: el modelo procesa la transcripción de un buzón de voz y devuelve un JSON con comensales, fecha y teléfono, listo para insertarse en un sistema de reservas sin post-procesado adicional.
-- Integración en pipelines LangChain existentes: al respetar el contrato de prompt y el `StructuredOutputParser` de `PESI/baho`, puede sustituir al modelo anterior sin cambiar el código de la aplicación.
-- Despliegue en dispositivos edge con recursos limitados: el GGUF `Q4_0` de 427 MB cabe en una Jetson Nano Gen1 de 4 GB (408 MiB en ejecución) mediante el motor PULSAR-ASM con CUDA `sm_53`, lo que permite ejecutar la extracción localmente sin conexión a la nube.
-- Normalización de teléfonos en formularios de reserva: la lógica de conversión de numerales chinos a dígitos arábigos y la validación estricta de 10 dígitos con prefijo `09` reducen errores de entrada en sistemas de atención en Taiwán.
-- Procesamiento por lotes de buzones de voz: al tener un formato de salida fijo y 0,0 % de fallos de parseo reportados, es adecuado para pipelines batch donde se requiere fiabilidad en la estructura de salida.
-- Prototipado de asistentes de reserva multilingües zh/en: el modelo cubre ambos idiomas y puede servir como base para experimentos de extracción de entidades en dominios similares (hoteles, citas médicas) antes de escalar a modelos mayores.
+- Atencion telefonica automatizada de reservas: el modelo convierte transcripciones de buzon de voz en campos estructurados (comensales, fecha, telefono) listos para insertar en el sistema de reservas, con una tasa de fallo de parseo del 0,0 % sobre el conjunto OOD de 30 filas.
+- Despliegue en el borde en Jetson Nano Gen1 de 4 GB: el binario pulsarfile aarch64 ejecuta el modelo completo en CPU con 2 hilos y 509 MiB de VmHWM, sin Python ni dependencias en tiempo de ejecucion, lo que permite integrarlo en dispositivos con recursos muy limitados.
+- Servidor local compatible con OpenAI en x86_64 AVX2: el binario estatico expone la API en el puerto 18083 con arranque en 0,056 s y latencia caliente p50 de 4,946 s, adecuado para entornos sin acceso a la nube.
+- Validacion de datos de reservas: el modelo actua como extractor determinista de telefono y fecha para auditar o normalizar registros existentes, aplicando la regla estricta de 10 digitos.
+- Integracion en pipelines PESI/baho: el modelo es un drop-in con la configuracion `configs/integration/baho_qwen35_q4_qat_pulsar.yaml` de la release `v2.0-pulsar-baho`, por lo que sustituye al modelo anterior sin cambiar el prompt ni el parser.
+- Prototipado de NER de bajo coste: el checkpoint BF16 en safetensors sirve como referencia o profesor en transformers para comparar fidelidad frente a la variante Q4_0 QAT.
+- Modo CUDA opt-in en Nano: cuando se necesita menor latencia, el mismo binario puede lanzar el motor CUDA con `--backend cuda` (extracciones en caliente de 7,0 s frente a 23,17 s en CPU).
 
 ## Benchmarks y rendimiento
 
-| Metrica | BF16 | QAT `Q4_0` |
-|---|---|---|
-| `joint3` en `test_v2` (métrica principal, normalización entera) | 0,9671 | 0,9651 |
-| Conjunto OOD sellado (30 casos) | 30/30 | 30/30 |
-| Tasa de fallos de parseo | 0,0 % | 0,0 % |
+| Host / modo | joint3 (int) | joint3_surface | parse_fail | p50 / p95 en caliente | boot ready_in | aciertos de prefijo | VmHWM |
+|---|---:|---:|---:|---|---:|---|---:|
+| Jetson Nano aarch64, CPU-only, 2 hilos, nucleos 2-3 | 30/30 = 1,0000 | 27/30 = 0,9000 | 0/30 | 23,17 s / 30,12 s | 0,190 s | 30/30 (21.030 tok) | 509 MiB |
+| Jetson Nano aarch64, `--backend cuda` manual | 3/3 extracciones validas (frio 42,9 s, captura 39,8 s, caliente 7,0 s) | no disponible | 0 | no disponible | 0,206 s | no disponible | no disponible |
+| x86_64 AVX2, CPU-only 2 hilos (binario estatico) | 30/30 = 1,0000 | 27/30 = 0,9000 | 0/30 | 4,946 s / 6,492 s | 0,056 s | 30/30 (21.030 tok) | 508 MiB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores corresponden exclusivamente a la tarea NER de reservas de restaurante evaluada a través del pipeline `PESI/baho`.
+Resultados del modelo sobre el conjunto test_v2 cerrado: joint3 de 0,9671 en BF16 y 0,9651 en Q4_0 QAT, OOD sellado 30/30 y fallo de parseo del 0,0 %. El modelo ocupa 408 MiB en Nano. La paridad del motor greedy es de 10/10 exactos frente a la referencia en `pulsar-gguf/qwen35_v2_qat_q4_0.gguf` (Nano CPU, referencia, CUDA y x86 AVX2).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 408 MiB en el GGUF `Q4_0` (según el autor), ejecutando en Jetson Nano Gen1 de 4 GB.
-- GPU recomendadas: Jetson Nano Gen1 (`sm_53`, CUDA) para el artefacto GGUF con PULSAR-ASM; para el checkpoint BF16 se requiere hardware con al menos ~2 GB de VRAM (no confirmado en la información disponible).
-- Cabe en GPU de consumo: sí, el GGUF `Q4_0` de 427 MB es apto para GPUs de gama baja y dispositivos embebidos; el BF16 de 1,75 GB cabe en GPUs de consumo con 4 GB o más.
-- Opciones de despliegue: PULSAR-ASM (`baho-v2-jetson-nano`) para Jetson Nano; `transformers` para los checkpoints BF16 y QAT `Q4_0`; el GGUF es compatible con motores basados en llama.cpp (no confirmado explícitamente en la información disponible).
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para inferencia: 408 MiB en Nano con el GGUF Q4_0; VmHWM de 509 MiB en Nano y 508 MiB en x86_64 para el proceso completo del servidor pulsarfile. El checkpoint BF16 fusionado ocupa 1.746.942.632 bytes (aproximadamente 1,63 GiB) en disco.
+- GPU recomendadas: Jetson Nano Gen1 de 4 GB (sm_53) como objetivo principal, con CUDA opcional; en x86_64 el binario AVX2 funciona solo en CPU. No se documentan requisitos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en el sentido de que el binario aarch64 con motor CUDA dormido esta pensado para la Jetson Nano de 4 GB; no se proporcionan datos para GPUs de consumo x86.
+- Opciones de despliegue: ejecutables pulsarfile autocontenidos (aarch64 y x86_64 AVX2) con servidor HTTP/1.1 compatible con OpenAI, checkpoint safetensors para transformers, GGUF Q4_0 para motores compatibles con llama.cpp, y plantillas systemd incluidas en la release `v2.0-pulsar-baho`.
+- Latencia y throughput: p50/p95 en caliente de 23,17 s / 30,12 s en Nano CPU y 4,946 s / 6,492 s en x86_64 AVX2; arranque listo en 0,190 s (Nano) y 0,056 s (x86_64); CUDA en Nano con 7,0 s en caliente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-dinercall-ner-v2 (este) | 0,8B | No disponible | `joint3` 0,9671 (BF16) / 0,9651 (Q4_0 QAT) | Apache 2.0 | Hugging Face |
-| Gemma-3-270M v2 (`Luigi/gemma-3-270m-qat-dinercall-ner-v2`) | 270M | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face |
-| Gemma-3-270M-it v1 (`Luigi/gemma-3-270m-it-dinercall-ner`) | 270M | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face |
-
-Los dos modelos comparables son ajustes finos del mismo autor para la misma tarea `PESI/baho`, con un tamaño menor (270M frente a 0,8B). No se dispone de datos de rendimiento de esos modelos en la información proporcionada para establecer una comparación cuantitativa.
+| Qwen3.5-0.8B-dinercall-ner-v2 | 0,8B | 2048 por defecto en pulsarfile | joint3 0,9671 (BF16) / 0,9651 (Q4_0 QAT); OOD 30/30 | Apache 2.0 | Hugging Face, pulsarfile aarch64 y x86_64 |
+| Luigi/gemma-3-270m-qat-dinercall-ner-v2 | 270M | no disponible | no disponible en la informacion proporcionada | no disponible | Hugging Face |
+| Luigi/gemma-3-270m-it-dinercall-ner | 270M | no disponible | no disponible en la informacion proporcionada | no disponible | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | no disponible para la tarea NER de Baho | no disponible en la informacion proporcionada | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo está ajustado para una tarea y un contrato de prompt muy específicos; cambiar la plantilla de prompt o el parser puede degradar gravemente el rendimiento.
-- Es obligatorio pasar `enable_thinking=False` en la plantilla de chat de Qwen3.5; las trazas de razonamiento rompen el contrato del `StructuredOutputParser`.
-- La extracción de `phone_num` solo acepta móviles taiwaneses de 10 dígitos con prefijo `09`; teléfonos fijos, números de 9 u 11 dígitos y prefijos como `0800` se devuelven como cadena vacía, lo que puede ser una limitación si se necesita cubrir otros formatos.
-- El modelo devuelve cadenas vacías `""` en lugar de `null` o claves omitidas para campos ausentes; los consumidores deben manejar este contrato.
-- Riesgo de alucinación en la extracción literal de superficies: al copiar fragmentos verbatim, un error de transcripción en la entrada se propaga a la salida.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
-- El modelo está orientado a chino (zh-TW) e inglés; no se documenta soporte para otros idiomas.
-- El recuento de parámetros (0,8B) no está verificado según la propia información de Hugging Face; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Tarea muy restringida: el modelo esta ajustado para extraer exactamente tres entidades de mensajes de voz de reserva de restaurante; su uso fuera de ese dominio no esta validado.
+- El numero de telefono debe ser un movil taiwanes de 10 digitos con prefijo 09; cualquier otro formato devuelve cadena vacia, lo que puede descartar telefonos validos de otros paises o formatos.
+- Idiomas limitados a chino (incluido zh-TW) e ingles; no se garantiza comportamiento en castellano ni en otras lenguas.
+- Contexto por defecto de 2048 tokens en el ejecutable pulsarfile; mensajes mas largos requieren ajustar `--ctx` y no se documenta el maximo nativo.
+- Riesgo de alucinacion en la extraccion literal de `num_people` y `reservation_date`: el modelo puede producir formas que no aparecen en la transcripcion; el joint3_surface de 27/30 en OOD indica que la coincidencia literal exacta no es perfecta.
+- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios; no se imponen restricciones adicionales conocidas.
+- El checkpoint Q4_0 QAT no es bit-identico al BF16: 36 tensores pequenos (`A_log`/`norm`) se reescalaron a BF16, por lo que puede haber diferencias menores de fidelidad.
+- El modo CUDA en Jetson Nano es opt-in manual y no se activa automaticamente; el modo CPU no carga CUDA.
+- El recuento de parametros del repositorio no esta verificado; no deben inferirse tamanos de pesos ni VRAM a partir de el.
+- El modelo base Qwen/Qwen3.5-0.8B incluye torre de vision, pero el ajuste fino se centra en texto y no se documenta el rendimiento en tareas de imagen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Luigi/Qwen3.5-0.8B-dinercall-ner-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Dataset: https://huggingface.co/datasets/Luigi/dinercall-ner-surface
 - Modelo hermano Gemma-3-270M v2: https://huggingface.co/Luigi/gemma-3-270m-qat-dinercall-ner-v2
-- Modelo v1 Gemma-3-270M-it: https://huggingface.co/Luigi/gemma-3-270m-it-dinercall-ner
-- Motor PULSAR-ASM (Jetson Nano): https://github.com/vieenrose/PULSAR-ASM
-- Aplicación `PESI/baho`: alojada en Gitea (no se proporciona URL directa en la información disponible)
+- Modelo v1: https://huggingface.co/Luigi/gemma-3-270m-it-dinercall-ner
+- Motor PULSAR-ASM para Jetson Nano: https://github.com/vieenrose/PULSAR-ASM
+- Release `v2.0-pulsar-baho` (configuracion de integracion y plantillas systemd): https://primesw.pesi.com.tw:6152/gitea/PESI/baho-ner-ft/releases/tag/v2.0-pulsar-baho
+- Ejecutable aarch64: https://huggingface.co/Luigi/Qwen3.5-0.8B-dinercall-ner-v2/resolve/main/pulsarfile/pulsar-baho-qwen35-linux-aarch64-nano
+- Ejecutable x86_64 AVX2: https://huggingface.co/Luigi/Qwen3.5-0.8B-dinercall-ner-v2/resolve/main/pulsarfile/pulsar-baho-qwen35-linux-x86_64-avx2

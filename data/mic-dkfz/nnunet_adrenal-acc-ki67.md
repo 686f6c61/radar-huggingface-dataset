@@ -2,94 +2,103 @@
 
 ## Resumen
 
-nnUNet_adrenal-acc-ki67 es un modelo de segmentación de imágenes médicas entrenado con el framework nnU-Net v2 sobre el conjunto de datos Adrenal-ACC-Ki67-Seg del TCIA. Su tarea es delimitar a nivel de vóxel el carcinoma adrenocortical (ACC) en tomografías computarizadas abdominales con contraste. Lo desarrolla el grupo MIC-DKFZ (División de Imágenes Médicas Computacionales del German Cancer Research Center), el mismo equipo que mantiene nnU-Net.
+nnUNet_adrenal-acc-ki67 es un modelo de segmentación de imagen médica publicado por MIC-DKFZ (División de Imagen Médica Computarizada del Centro Alemán de Investigación del Cáncer, DKFZ). Concretamente, es un modelo nnU-Net entrenado sobre el dataset Dataset138_Adrenal-ACC-Ki67-Seg para segmentar carcinoma adrenocortical (ACC) en TC abdominal con contraste. No es un modelo de lenguaje: es una red neuronal convolucional 3D de la familia U-Net/ResEnc U-Net especializada en una única tarea de segmentación binaria (tumor frente a fondo).
 
-El modelo corresponde a la configuración `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` entrenada con las cinco particiones (fold_all) y test-time mirroring. Se distribuye como un repositorio de pesos nnU-Net listo para inferencia mediante la API `nnunetv2.hub`, con un tamaño de repositorio de 2,9 GB. Es relevante para investigadores que necesiten una línea base reproducible de segmentación tumoral en CT abdominal, ya que incluye las predicciones de validación cruzada y los ficheros de particiones junto a los pesos.
+El modelo se distribuye a través de la librería `nnunet` y del hub de nnU-Net v2, con tres variantes (U-Net por defecto, ResEnc M y ResEnc L), todas con planes 3D full-resolution y pesos entrenados con validación cruzada de 5 folds. El repositorio ocupa 2,9 GB e incluye los pesos, las predicciones de validación de cada fold, los splits y el `summary.json` con métricas por caso y por etiqueta.
 
-El conjunto de entrenamiento es pequeño (52 estudios, uno por paciente) y procede de una única institución (MD Anderson Cancer Center), lo que condiciona su generalización. La licencia CC-BY-4.0 permite uso comercial con atribución, tanto de los pesos como de los datos de origen.
+Su relevancia radica en que proporciona una línea base reproducible y bien documentada para una tarea clínica concreta (segmentación de ACC adrenocortical), con métricas de validación cruzada publicadas (Dice CV de hasta 0,8915) y licencia CC-BY-4.0 tanto para pesos como para datos de entrenamiento, lo que facilita su reutilización en investigación y en pipelines de imagen médica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2, variante ResEnc UNet (nnUNetResEncUNetLPlans), 3d_fullres |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación 3D por vóxeles, no lingüístico) |
-| Tipos de cuantizacion | no disponible (pesos en precisión nativa del framework nnU-Net) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | checkpoint nativo nnU-Net v2 (repositorio de 2,9 GB); entrada en NIfTI `.nii.gz` |
+| Arquitectura | nnU-Net 3D full-resolution (U-Net por defecto; variantes ResEnc M y ResEnc L) |
+| Parametros totales | 31 M (U-Net por defecto) / 102 M (ResEnc M y ResEnc L) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de segmentación de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (entrada de imagen, no texto) |
+| Licencia | CC-BY-4.0 (pesos y datos de entrenamiento) |
+| Formato de pesos | Pesos nnU-Net (checkpoint de la librería `nnunet`); entrada/salida en NIfTI `.nii.gz` |
+
+Datos adicionales de las variantes:
+
+| Variante | Red | Patch (vóxeles) | Espaciado (mm) | Parámetros | Mirroring en test |
+|---|---|---|---|---|---|
+| `nnUNetTrainer__nnUNetPlans__3d_fullres` | U-Net (por defecto) | 96 x 160 x 160 | 1.25 x 0.7598 x 0.7598 | 31 M | ejes 0, 1, 2 |
+| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` | ResEnc L | 128 x 256 x 224 | 1.25 x 0.7598 x 0.7598 | 102 M | ejes 0, 1, 2 |
+| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | ResEnc M | 96 x 160 x 160 | 1.25 x 0.7598 x 0.7598 | 102 M | ejes 0, 1, 2 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una red neuronal convolucional 3D en configuración U-Net con bloques residuales (ResEnc UNet), generada automáticamente por el planificador de nnU-Net a partir de las propiedades del dataset (espaciado, tamaño de parche, normalización e intensidades). La inferencia se ejecuta en resolución completa 3D (`3d_fullres`) con espejo en tiempo de test (test-time mirroring) y agregación de las cinco particiones mediante `fold_all`.
+El modelo sigue la metodología nnU-Net, un framework de segmentación biomédica auto-configurable. La red es una U-Net 3D que procesa parches volumétricos de 96 x 160 x 160 o 128 x 256 x 224 vóxeles, con la imagen reescalada a un espaciado de 1,25 x 0,7598 x 0,7598 mm. Las variantes ResEnc M y ResEnc L sustituyen el bloque U-Net clásico por bloques residuales con encoder de mayor capacidad (102 M de parámetros frente a 31 M del U-Net por defecto). La salida se escribe en la geometría del volumen de entrada.
 
-El entrenamiento se realizó sobre 52 TC abdominales con contraste de pacientes con carcinoma adrenocortical confirmado patológicamente, procedentes de la colección TCIA Adrenal-ACC-Ki67-Seg (versión 1, actualizada el 15/05/2023). Se seleccionó un TC por paciente (el estudio con segmentación tumoral), se eliminaron componentes tumorales de menos de 30 vóxeles y se excluyó al paciente 014 por pérdida de la etiqueta en el preprocesado. No se menciona en la información disponible el uso de RLHF, DPO ni aumentos de datos específicos más allá del pipeline estándar de nnU-Net.
+El entrenamiento se realizó sobre 52 TC (una por paciente) procedentes de la colección TCIA Adrenal-ACC-Ki67-Seg (versión 1, actualizada el 15/05/2023), con segmentación del tumor adrenocortical (una lesión por estudio). Se eliminaron componentes tumorales menores de 30 vóxeles y se excluyó al paciente 014 porque su etiqueta no pudo convertirse. La validación es cruzada de 5 folds; las predicciones de validación de todos los folds se agregan y se reportan en el repositorio junto con los splits y el `summary.json`. El modelo por defecto (`ResEnc L`) se ejecuta con `fold_all` y sin test-time mirroring; la opción `--tta` añade mirroring en los ejes 0, 1 y 2, con resultados ligeramente mejores pero hasta 8 veces más lento.
+
+No se dispone de información sobre número de tokens (no aplica), composición detallada del dataset más allá de lo indicado, ni sobre uso de RLHF/DPO (no aplica a un modelo de segmentación).
 
 ## Capacidades
 
-- Segmentación binaria a nivel de vóxel de carcinoma adrenocortical en TC abdominal con contraste (etiqueta 1 = lesión, 0 = fondo).
-- Procesamiento volumétrico 3D completo en formato NIfTI (`.nii.gz`), con un único canal de entrada (CT).
-- Inferencia mediante CLI (`nnUNetv2_hub predict adrenal-acc-ki67 -i image.nii.gz -o seg.nii.gz`) o API Python (`from nnunetv2.hub import load`).
-- Ejecución del mejor modelo del dataset en el hub o del repositorio concreto con `fold_all` y test-time mirroring.
-- Salida como array NumPy con los valores de etiqueta definidos en `dataset.json`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión médica.
+- Segmentación binaria de carcinoma adrenocortical (etiqueta 1 = lesión, etiqueta 0 = fondo) en TC abdominal con contraste.
+- Procesamiento de volúmenes 3D en formato NIfTI (`.nii.gz`) con un único canal de entrada (TC).
+- Predicción a nivel de vóxel con salida en la geometría del volumen de entrada.
+- Tres variantes de red intercambiables (U-Net, ResEnc M, ResEnc L) con distintos compromisos de precisión y coste computacional.
+- Test-time mirroring opcional (`--tta`) en los ejes 0, 1 y 2.
+- Inferencia mediante CLI (`nnUNetv2_hub predict`) y API de Python (`nnunetv2.hub.load`).
+- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento (no aplica a este tipo de modelo).
 
 ## Casos de uso
 
-- Investigación en oncología radiómica: extraer la máscara tumoral de TC abdominales para calcular características de forma, textura e intensidad y correlacionarlas con la expresión de Ki-67 u otros marcadores.
-- Línea base reproducible en benchmarks de segmentación 3D: el repositorio incluye predicciones de validación de las cinco particiones y `summary.json`, lo que permite comparar nuevos métodos contra un resultado publicado (CV Dice 0,8915).
-- Preetiquetado asistido en flujos de anotación: usar las predicciones como inicialización que un radiólogo revise y corrija, reduciendo el tiempo de delineación manual en estudios de carcinoma adrenocortical.
-- Seguimiento volumétrico de lesiones: aplicar el modelo a TC de distintos momentos temporales del mismo paciente para medir cambios de volumen tumoral, siempre que el dominio de imagen sea compatible con el de entrenamiento.
-- Docencia y validación de pipelines: emplear el modelo como ejemplo funcional de despliegue de nnU-Net v2 vía hub en entornos clínicos de investigación.
-- Evaluación de robustez ante cambios de dominio: comparar su rendimiento en TC de otras instituciones o protocolos frente al CV Dice reportado para cuantificar la degradación por dominio.
+- Segmentación automática de tumores adrenocorticales en TC abdominal: el modelo delimita la lesión (etiqueta 1) en volúmenes NIfTI, lo que permite cuantificar volumen tumoral y servir de apoyo a la planificación quirúrgica o al seguimiento en investigación oncológica.
+- Línea base para benchmarks de segmentación médica 3D: al publicarse las predicciones de validación de los 5 folds, los splits y el `summary.json`, el modelo sirve como referencia reproducible para comparar nuevos métodos de segmentación en el dataset Adrenal-ACC-Ki67-Seg.
+- Preprocesado en pipelines de imagen médica: la salida puede alimentar etapas posteriores de análisis (extracción de radiómica, cálculo de volúmenes, registro con otras modalidades) al escribir la segmentación en la geometría del volumen de entrada.
+- Evaluación de métodos de segmentación interactiva: el dataset se seleccionó según el benchmark RadioActive de segmentación interactiva, por lo que el modelo puede usarse como referencia automática frente a métodos que incorporan correcciones del usuario.
+- Investigación en cuantificación de Ki-67 y caracterización de ACC: la segmentación del tumor permite aislar la región de interés para estudios de expresión de Ki-67 y análisis de imagen asociados a la colección TCIA.
+- Despliegue en entornos de investigación con GPU modesta: la variante U-Net por defecto (31 M de parámetros) ofrece un compromiso razonable para inferencia en estaciones de trabajo con GPU de gama media, mientras que ResEnc L se reserva para cuando se prioriza precisión.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación cruzada publicados en la model card (CV Dice de nnU-Net, agrupando las predicciones de las cinco particiones):
+Resultados de validación cruzada publicados en la model card (CV Dice de nnU-Net; las predicciones de validación de los 5 folds se agregan, cada caso de entrenamiento cuenta una vez; el Dice se calcula por caso y se promedia; no es comparable con métricas de challenge como lesion-wise Dice):
 
 | Variante | CV Dice | fold_all |
 |---|---|---|
-| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto) | 0,8915 | sí |
-| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0,8884 | sí |
-| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0,8697 | sí |
+| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto) | 0.8915 | sí |
+| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0.8884 | sí |
+| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0.8697 | sí |
 
-La métrica CV Dice de nnU-Net no es comparable con métricas de reto como el Dice por lesión. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
+No se han publicado en la información disponible resultados de benchmarks externos (MMLU, HumanEval, GSM8K u otros) porque no aplican a un modelo de segmentación de imagen médica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,9 GB y la inferencia 3D completa requiere memoria proporcional al volumen y al tamaño de parche planificado por nnU-Net.
-- GPU recomendadas: no especificadas en la información disponible; el pipeline nnU-Net estándar se ejecuta habitualmente en GPU con suficiente memoria para parches 3D (por ejemplo, A100, H100 o RTX 4090).
-- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada; depende del tamaño de parche y del espaciado del volumen de entrada.
-- Opciones de despliegue: CLI `nnUNetv2_hub predict` y API Python `nnunetv2.hub.load`, ambas del framework nnU-Net v2.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, los parches de 96 x 160 x 160 o 128 x 256 x 224 vóxeles en 3D full-resolution implican volúmenes de activación considerables; se recomienda GPU con al menos 16-24 GB de VRAM para las variantes ResEnc, aunque el dato exacto no está publicado en la model card.
+- GPU recomendadas: no disponible de forma explícita. Por el tamaño de los parches y el número de parámetros, GPUs de gama alta (A100, H100) son adecuadas para entrenamiento y para inferencia con TTA; GPUs de consumo como RTX 4090 pueden ser suficientes para inferencia de la variante U-Net por defecto.
+- Cabe en GPU de consumo: no confirmado en la documentación; la variante U-Net (31 M) es la candidata más plausible para GPUs de consumo, pero no hay datos de VRAM publicados.
+- Opciones de despliegue: `nnUNetv2_hub predict` (CLI), API de Python `nnunetv2.hub.load`, y la librería `nnunet` (nnU-Net v2). No se mencionan vLLM, llama.cpp, Ollama ni TGI porque no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card indica que `--tta` (test-time mirroring en los ejes 0, 1 y 2) es hasta 8 veces más lento que la inferencia sin TTA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Datos de entrenamiento | Métrica reportada | Licencia |
-|---|---|---|---|---|
-| nnUNet_adrenal-acc-ki67 (este) | ResEnc UNet 3D, nnU-Net v2 | 52 TC, TCIA Adrenal-ACC-Ki67-Seg | CV Dice 0,8915 | CC-BY-4.0 |
-| nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres | ResEnc UNet 3D, variante M | mismo dataset | CV Dice 0,8884 | CC-BY-4.0 |
-| nnUNetTrainer__nnUNetPlans__3d_fullres | UNet 3D estándar nnU-Net | mismo dataset | CV Dice 0,8697 | CC-BY-4.0 |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| nnUNet_adrenal-acc-ki67 (ResEnc L, por defecto) | nnU-Net 3D (ResEnc L) | 102 M | Parche 128 x 256 x 224 vóxeles, TC 3D | CV Dice 0.8915 | CC-BY-4.0 | Hugging Face (MIC-DKFZ) |
+| nnUNet_adrenal-acc-ki67 (ResEnc M) | nnU-Net 3D (ResEnc M) | 102 M | Parche 96 x 160 x 160 vóxeles, TC 3D | CV Dice 0.8884 | CC-BY-4.0 | Hugging Face (MIC-DKFZ) |
+| nnUNet_adrenal-acc-ki67 (U-Net por defecto) | nnU-Net 3D (U-Net) | 31 M | Parche 96 x 160 x 160 vóxeles, TC 3D | CV Dice 0.8697 | CC-BY-4.0 | Hugging Face (MIC-DKFZ) |
 
-No se dispone en la información proporcionada de comparaciones con otros modelos de segmentación de carcinoma adrenocortical de terceros; ese dato figura como no disponible.
+No se dispone en la información proporcionada de modelos comparables de otros autores entrenados específicamente sobre el dataset Adrenal-ACC-Ki67-Seg, por lo que la comparativa se limita a las tres variantes del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Dataset muy pequeño (52 estudios de una sola institución), lo que limita la generalización a otros escáneres, protocolos de contraste y poblaciones.
-- El CV Dice de nnU-Net no es directamente comparable con métricas de reto (por ejemplo, Dice por lesión); no debe presentarse como equivalente.
-- Solo segmenta una clase tumoral (lesión) sobre TC; no detecta otros órganos ni patologías.
-- Requiere entrada en NIfTI `.nii.gz` y un único canal de imagen CT; no acepta otras modalidades sin reentrenamiento.
-- Riesgo de falsos positivos o negativos en lesiones pequeñas o de bajo contraste, dado que se eliminaron componentes de menos de 30 vóxeles durante el preprocesado.
-- No es un dispositivo médico: no está validado para uso clínico diagnóstico y no sustituye la lectura de un radiólogo.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es obligatorio citar nnU-Net y el dataset según la model card.
-- El paciente 014 no está incluido en el entrenamiento por pérdida de etiqueta, lo que puede introducir un sesgo de cobertura mínimo pero no cuantificado.
+- Sesgos conocidos: no se documentan sesgos específicos en la model card; el entrenamiento procede de una única institución (MD Anderson Cancer Center) y de una colección TCIA concreta, lo que puede limitar la generalización a otros escáneres, protocolos de contraste o poblaciones.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de falsos positivos y falsos negativos en la segmentación; el CV Dice de 0,89 no garantiza precisión clínica en casos fuera de distribución.
+- Limitaciones de contexto o idioma: el modelo procesa un único canal de entrada (TC) y una única etiqueta (lesión); no soporta otras modalidades, múltiples lesiones por estudio ni texto.
+- Restricciones de licencia para uso comercial: los pesos y los datos de entrenamiento están bajo CC-BY-4.0, que permite uso comercial con atribución; es necesario citar nnU-Net y el dataset según la model card. No se indica ninguna restricción adicional de uso clínico, pero el modelo no está declarado como dispositivo médico.
+- Caveats para producción: el modelo se entrenó con 52 TC (una por paciente) y excluyó al paciente 014 por pérdida de etiqueta; el CV Dice no es comparable con métricas de challenge como lesion-wise Dice; la opción `--tta` mejora ligeramente los resultados pero es hasta 8 veces más lenta; el repositorio ocupa 2,9 GB y la inferencia requiere GPU con VRAM suficiente para parches 3D de gran tamaño (dato exacto de VRAM no publicado).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_adrenal-acc-ki67
-- Dataset en TCIA: https://www.cancerimagingarchive.net/collection/adrenal-acc-ki67-seg/
+- Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_adrenal-acc-ki67
+- Dataset TCIA Adrenal-ACC-Ki67-Seg: https://www.cancerimagingarchive.net/collection/adrenal-acc-ki67-seg/
 - DOI del dataset: https://doi.org/10.7937/1FPG-VM46
-- Paper nnU-Net (Nature Methods, 2021): Isensee et al., https://doi.org/10.1038/s41592-020-01008-z
-- Paper nnU-Net Revisited (MICCAI 2024): Isensee et al.
+- Paper nnU-Net (Nature Methods, 2021): Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods, 18(2), 203-211.
+- Paper nnU-Net Revisited (MICCAI 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation. MICCAI 2024.
+- Cita del dataset: Moawad AW, Ahmed AA, ElMohr M, Eltaher M, Habra MA, Fisher S, Perrier N, Zhang M, Fuentes D, Elsayes K (2023). Voxel-level segmentation of pathologically-proven Adrenocortical carcinoma with Ki-67 expression (Adrenal-ACC-Ki67-Seg) [Data set]. The Cancer Imaging Archive.

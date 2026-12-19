@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Tiny Voice Anon TR es un modelo ONNX de anonimización de voz para turco, desarrollado por el usuario ekremcet, que combina un cuello de botella acústico libre de hablante con un renderizador TTS sintético. El sistema elimina la huella biométrica del hablante (voiceprint) y sustituye la información personal hablada (PII) por un tono de censura de 1 kHz, de modo que el audio resultante no es vinculable con la persona original. Está pensado para el cumplimiento del reglamento turco de protección de datos (KVKK), que clasifica la voz cruda como dato personal biométrico.
+Tiny Voice Anon TR (`ekremcet/tiny-voice-anon-tr`) es un anonimizador de voz biométrico y redactor de PII hablada para turco, orientado al cumplimiento de la KVKK (ley turca de protección de datos personales). Lo desarrolla el autor ekremcet y se distribuye como un encoder Conformer de 10 capas en ONNX cuantizado a INT8 de 14,71 MB, con 13,31 millones de parámetros. Su función es eliminar la huella biométrica del hablante y sustituir la información personal pronunciada (teléfonos, TCKN, IBAN, matrículas, direcciones) por un tono de censura de 1 kHz.
 
-El componente principal es un encoder Conformer de 10 capas con 13,31 millones de parámetros, cuantizado a INT8 en un archivo ONNX de 14,71 MB, que predice fonemas IPA turcos, acentuación léxica y máscaras de PII a 25 Hz en una sola pasada. La reconstrucción del audio se delega en el modelo TTS externo `wite-tech/clarvia-tts-tiny` (20 MB ONNX), que sintetiza una voz genérica entre diez disponibles (cinco masculinas y cinco femeninas). El conjunto corre a 102,8 veces tiempo real en CPU, lo que lo hace viable en navegador y dispositivos edge.
+El modelo resuelve un problema concreto: enmascarar solo los datos hablados no basta si la voz original sigue siendo identificable. Para evitarlo, el encoder proyecta el audio en un cuello de botella acústico de fonemas IPA discretos (56 símbolos turcos más el blank de CTC), de modo que ni el timbre ni la línea base de tono del hablante atraviesan la salida. La reconstrucción se delega en un TTS sintético externo (`wite-tech/clarvia-tts-tiny`), con voces genéricas sin huella real.
 
-Su relevancia actual radica en que ofrece anonimización biométrica real (no solo bleeping de palabras) con un coste computacional mínimo y licencia Apache 2.0, un perfil poco común en el ecosistema de privacidad del habla, dominado por soluciones propietarias o mucho más pesadas.
+Es relevante por su tamaño extremadamente reducido y su velocidad en CPU: 397,4× tiempo real en el encoder y 102,8× en el pipeline completo, lo que permite despliegue en navegador o dispositivos edge sin GPU. El repo ocupa 0,3 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder) de 10 capas Macaron + TTS externo para renderizado |
+| Arquitectura | Conformer (Macaron) de 10 capas, encoder acústico con salida multi-cabecera (fonemas, acento léxico, máscara de PII) |
 | Parametros totales | 13,31 M (encoder) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa audio en ventanas; sin límite de contexto textual documentado) |
-| Tipos de cuantizacion | INT8/UINT8 (encoder_quantized.onnx, encoder_int8.onnx), FP32 (encoder.onnx) |
-| Idiomas soportados | Turco (tr) |
+| Longitud de contexto | No disponible (modelo de audio por frames; ventana de 25 Hz de salida) |
+| Tipos de cuantizacion | INT8 dinámica (14,71 MB) y FP32 (52,40 MB) |
+| Idiomas soportados | Turco (`tr`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`onnx/encoder_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El encoder es un Conformer de 10 capas con dimensión oculta d=256, convoluciones depthwise Conv1d de kernel 15 y regularización CTC intermedia. Recibe características Log-Mel de 80 bins con CMVN a 16 kHz y hop de 160, y produce tres salidas sincronizadas a 25 Hz: logits de fonemas (57 clases: 56 símbolos IPA turcos más el blank de CTC), logits de acento léxico (2 clases) y logits de máscara PII a nivel de frame (2 clases). La clave del diseño es el cuello de botella discreto de fonemas: al forzar la representación a símbolos IPA discretos, no atraviesan ni el timbre del hablante, ni el tracto vocal, ni la línea base de tono. El renderizado posterior lo realiza `wite-tech/clarvia-tts-tiny`, que sintetiza una voz genérica a 24 kHz a partir de los fonemas y el acento, sin necesidad de G2P textual ni de Pyodide.
+El encoder es un Conformer Macaron de 10 capas con dimensión `d=256` y convoluciones depthwise `Conv1d` de kernel 15. Toma características Log-Mel de 80 bins con CMVN a 16 kHz y `hop=160`, y produce en una sola pasada tres salidas sincronizadas a 25 Hz: `phone_logits` (`[B, T, 57]`, 56 símbolos IPA turcos más blank de CTC), `stress_logits` (`[B, T, 2]` para acento léxico) y `pii_logits` (`[B, T, 2]` para máscara de PII a nivel de frame). La innovación principal es el cuello de botella de fonemas discretos: al no propagar timbre ni tono, la identidad del hablante se destruye por diseño.
 
-El entrenamiento utilizó 355.676 clips únicos de voz turca de fuentes públicas abiertas (FLEURS-TR train, Common Voice TR, ISSAI Turkish, YODAS2 TR, MediaSpeech TR, Alania CC-BY TR y Antalia TR), combinados con clips sintéticos multivotz de PII hablada con fronteras alineadas al milisegundo. Se aplicaron perturbaciones de velocidad y tono (0,88–1,12×), simulación de bandlimit telefónico a 8 kHz, ruido de fondo real (SNR 6–24 dB) y SpecAugment. No se usó audio privado ni de clientes.
+El pipeline completo empareja el encoder con `wite-tech/clarvia-tts-tiny` (20 MB ONNX, 10 voces sintéticas `male_1..5` / `female_1..5`), que recibe los segmentos seguros de fonemas y acento y genera audio anonimizado a 24 kHz. Los tramos de PII se sustituyen por un tono de censura de 1 kHz. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Existe un modo híbrido de alta precisión que encadena `ekremcet/moonshine-tiny-tr` → `ekremcet/tiny-pii-tr` → `clarvia-tts-tiny`.
 
 ## Capacidades
 
-- Anonimización biométrica de voz: elimina la huella del hablante mediante un cuello de botella de fonemas discretos, con EER biométrico que pasa de 20,83 % a 80,00 % tras la anonimización.
-- Detección y censura de PII hablada: enmascara a nivel de frame las categorías PERSON, TCKN, PHONE, ADDRESS, PLATE, DATE_OF_BIRTH, ACCOUNT_NO y SECRET, sustituyéndolas por un tono de censura de 1 kHz.
-- Reconocimiento fonético turco: salida de fonemas IPA a partir de audio, con Phone Error Rate del 7,15 % en FLEURS-TR test.
-- Predicción de acento léxico turco alineado a frame.
-- Generación de audio anonimizado a 24 kHz mediante TTS sintético con diez voces genéricas (male_1..5, female_1..5).
-- Ejecución en navegador y edge: formato ONNX con runtime ligero, sin dependencia de GPU.
-- Sin soporte de tool calling, agentes, visión ni audio de entrada distinto del habla turca.
+- Anonimización biométrica de voz: elimina la huella del hablante mediante cuello de botella de fonemas IPA.
+- Redacción de PII hablada en turco: `PERSON`, `TCKN`, `PHONE`, `ADDRESS`, `PLATE`, `DATE_OF_BIRTH`, `ACCOUNT_NO`, `SECRET`, sustituidos por tono de 1 kHz.
+- Predicción de acento léxico turco a nivel de frame.
+- Reconocimiento acústico a fonemas IPA (Phone Error Rate del 7,15% en FLEURS-TR test).
+- Ejecución en CPU y en navegador (ONNX, sin GPU, sin Pyodide ni G2P de texto).
+- Salida de audio anonimizado a 24 kHz mediante TTS sintético externo.
+- No dispone de tool calling, agentes ni capacidades multimodales más allá del audio.
 
 ## Casos de uso
 
-- Cumplimiento KVKK en centros de atención telefónica: el modelo procesa grabaciones de llamadas y devuelve audio anonimizado con voz sintética y PII censurada, de modo que las grabaciones almacenadas dejan de ser dato biométrico y pueden retenerse o compartir con menor exposición legal.
-- Publicación de datasets de voz turca: permite liberar corpus de habla sin exponer la identidad de los hablantes, sustituyendo la voz original por una de las diez voces sintéticas y eliminando nombres, TCKN y teléfonos hablados.
-- Transcripción con privacidad en pipelines ASR: al eliminar la PII hablada antes de cualquier proceso posterior, se reduce el riesgo en la cadena de transcripción y en el envío de audio a servicios externos.
-- Procesamiento en navegador para aplicaciones de salud o banca: al correr a 102,8× tiempo real en CPU y en formato ONNX, puede integrarse en el cliente sin enviar audio crudo al servidor.
-- Anonimización de material para investigación lingüística: investigadores pueden compartir muestras de habla turca con fonética preservada (los fonemas se mantienen) pero sin voiceprint, útil para estudios fonéticos y de acento.
-- Enmascarado de PII en asistentes de voz y kioscos: el modelo puede insertarse en la ruta de audio de un asistente para censurar datos sensibles antes de que el audio se almacene o se reenvíe.
-- Modo híbrido de alta precisión: para grabaciones ruidosas, encadenar `ekremcet/moonshine-tiny-tr` → `ekremcet/tiny-pii-tr` → `wite-tech/clarvia-tts-tiny` para maximizar fidelidad de transcripción y precisión de 12 clases KVKK.
+- Cumplimiento KVKK en centros de atención telefónica: el pipeline anonimiza grabaciones de llamadas antes de almacenarlas o enviarlas a terceros, eliminando voz biométrica y PII hablada en una sola pasada.
+- Redacción de grabaciones para entrenamiento de ASR: permite publicar datasets de audio turco sin exponer identidades ni datos personales, manteniendo la inteligibilidad del contenido.
+- Despliegue en navegador para grabación de voz del usuario: al correr en ONNX sobre CPU a 102,8× tiempo real, puede integrarse en una web que anonimice localmente antes de subir el audio.
+- Procesamiento en edge para dispositivos de atención al cliente: con 14,71 MB INT8 cabe en dispositivos con recursos limitados y procesa audio en tiempo real sin conexión.
+- Anonimización de audios médicos o legales: los tramos con TCKN, IBAN o direcciones se censuran con tono, útil para expedientes que deben compartirse entre departamentos.
+- Filtrado previo en pipelines de transcripción: como etapa anterior a un ASR, reduce el riesgo de que datos sensibles lleguen a modelos de terceros.
+- Evaluación de privacidad en investigación: sirve como referencia para medir EER biométrico antes y después de la anonimización.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado | Notas |
 |---|---:|---|
-| Tamano encoder INT8 ONNX | 14,71 MB | 52,40 MB en FP32; paridad dinámica exacta (8,73e-05) |
-| Velocidad encoder en CPU | 397,4× RT | Pasada única Log-Mel 80 bins → fonemas + acento + PII |
-| Velocidad extremo a extremo en CPU | 102,8× RT | ~97 ms de CPU para un clip turco de 10 segundos |
-| EER espectral biometrico (orig → anon) | 20,83 % → 80,00 % | FLEURS-TR test sellado (738 clips, female_4); no vinculable |
-| Recall de spans de PII hablada | 100,00 % | 467 spans no vistos: nombres, TCKN, teléfonos, direcciones, matrículas, PINs |
-| F1 de frame de PII / FPR en limpio | 99,84 % / 0,00 % | Cero pitidos falsos en clips limpios |
-| Phone Error Rate en habla real (FLEURS-TR test) | 7,15 % | Cuello de botella CTC acústico-a-IPA directo de 13,3 M |
+| Tamano encoder INT8 ONNX | 14,71 MB | 52,40 MB FP32, paridad dinámica 8,73e-05 |
+| Velocidad encoder en CPU | 397,4× RT | Una pasada Log-Mel 80 bins → fonemas + acento + PII |
+| Velocidad extremo a extremo en CPU | 102,8× RT | ~97 ms para un clip turco de 10 s con `clarvia-tts-tiny` |
+| EER espectral biométrico (orig → anon) | 20,83% → 80,00% | FLEURS-TR test sellado (738 clips, `female_4`) |
+| Recall de tramos de PII hablada | 100,00% | 467 tramos no vistos |
+| Frame F1 de PII / FPR en audio limpio | 99,84% / 0,00% | Sin pitidos falsos en clips limpios |
+| Phone Error Rate en voz real | 7,15% | FLEURS-TR test, Conformer CTC 13,3 M |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el encoder INT8 ocupa 14,71 MB y el TTS externo 20 MB, por lo que el conjunto cabe holgadamente en memoria de cualquier dispositivo.
-- GPU recomendadas: no necesarias; el modelo está optimizado para CPU. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no aporta ventaja significativa frente a CPU para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo e incluso en CPU de gama baja y en navegador.
-- Opciones de despliegue: ONNX Runtime (Python), WebAssembly/Pyodide para navegador, integración con el helper `anonymize.py` incluido en el repo.
-- Latencia y throughput: 397,4× tiempo real en CPU para el encoder y 102,8× tiempo real extremo a extremo con el TTS; ~97 ms de CPU para un clip de 10 segundos.
+- VRAM estimada: no requiere GPU; el encoder INT8 ocupa 14,71 MB y el TTS externo 20 MB, por lo que cabe en memoria de cualquier dispositivo.
+- GPU recomendadas: no aplica; el modelo está optimizado para CPU.
+- Cabe en GPU consumer: sí, aunque no es necesario; también en CPU y navegador.
+- Opciones de despliegue: ONNX Runtime (Python), ejecución en navegador vía ONNX, despliegue en edge.
+- Latencia y throughput: ~97 ms en CPU para un clip de 10 s (102,8× tiempo real extremo a extremo); 397,4× RT solo en el encoder.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tiny-voice-anon-tr | 13,31 M (encoder) | No disponible | Anonimización biométrica + PII hablada, turco | Apache 2.0 | Hugging Face |
-| moonshine-tiny-tr | No disponible | No disponible | ASR turco ligero (modo híbrido) | No disponible | Hugging Face |
-| tiny-pii-tr | No disponible | No disponible | Detección de PII turca (modo híbrido) | No disponible | Hugging Face |
-| clarvia-tts-tiny | No disponible (20 MB ONNX) | No disponible | TTS sintético para renderizado | No disponible | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con modelos de anonimización de voz de otros autores en la información proporcionada.
+No se han identificado en la información disponible modelos comparables de anonimización de voz turca con cuantización INT8 y despliegue en edge. Como referencia del ecosistema del propio autor, el modo híbrido de alta precisión compone `ekremcet/moonshine-tiny-tr` (21,45 MB), `ekremcet/tiny-pii-tr` (13,54 MB) y `wite-tech/clarvia-tts-tiny` (20 MB), pero no se dispone de datos de benchmarks de esos componentes para compararlos directamente.
 
 ## Limitaciones y advertencias
 
-- Solo soporta turco; no hay evidencia de funcionamiento en otros idiomas.
-- El EER biométrico tras anonimización es del 80,00 %, no del 100 %; existe un margen residual de vinculabilidad que conviene evaluar en despliegues de alto riesgo.
-- El recall de PII del 100 % se midió sobre 467 spans no vistos; en dominios muy distintos (jerga, nombres poco frecuentes, acentos atípicos) el rendimiento puede degradarse.
-- El modo de alta precisión requiere encadenar tres modelos adicionales, lo que incrementa la latencia y la complejidad operativa.
-- La calidad del audio anonimizado depende del TTS externo `wite-tech/clarvia-tts-tiny`; no es una voz natural del hablante, sino una voz sintética genérica.
-- Riesgo de alucinación en la detección de PII: falsos positivos generarían pitidos de censura sobre audio limpio, aunque el FPR medido en limpio es del 0,00 %.
-- Licencia Apache 2.0 permite uso comercial, pero el cumplimiento KVKK final depende de la implementación completa y de la evaluación de riesgos del responsable del tratamiento.
-- El modelo no realiza transcripción textual ni comprensión semántica; su salida es audio anonimizado o representaciones fonéticas.
+- Entrenado y evaluado únicamente para turco; no se garantiza su funcionamiento en otros idiomas.
+- El EER biométrico tras anonimización es del 80,00%, no del 100%; existe un margen residual de vinculabilidad.
+- La reconstrucción depende de un TTS externo (`wite-tech/clarvia-tts-tiny`); sin él, el encoder solo produce fonemas, acento y máscara de PII.
+- En grabaciones ruidosas del mundo real, el autor recomienda el modo híbrido de alta precisión para máxima fidelidad y cobertura de 12 clases KVKK.
+- No se detallan sesgos conocidos ni datos de entrenamiento en la información disponible.
+- Riesgo de alucinación en la clasificación de PII: aunque el FPR en audio limpio es del 0,00%, no hay datos sobre falsos positivos en condiciones de ruido.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft.
+- El modelo tiene 0 descargas y 2 likes en el momento de la consulta; es un proyecto reciente sin adopción consolidada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ekremcet/tiny-voice-anon-tr
-- TTS de renderizado: https://huggingface.co/wite-tech/clarvia-tts-tiny
-- ASR para modo híbrido: https://huggingface.co/ekremcet/moonshine-tiny-tr
-- Detector de PII para modo híbrido: https://huggingface.co/ekremcet/tiny-pii-tr
+- Demo interactiva: https://ekrcet.com/voice-anon/
+- TTS sintético emparejado: https://huggingface.co/wite-tech/clarvia-tts-tiny
+- Componente híbrido ASR: https://huggingface.co/ekremcet/moonshine-tiny-tr
+- Componente híbrido PII: https://huggingface.co/ekremcet/tiny-pii-tr

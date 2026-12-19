@@ -2,50 +2,48 @@
 
 ## Resumen
 
-RCSB Embedding Model es una red neuronal basada en PyTorch desarrollada por el RCSB Protein Data Bank (Research Collaboratory for Structural Bioinformatics, UC San Diego) que transforma estructuras macromoleculares en 3D en embeddings vectoriales. A diferencia de los modelos de lenguaje, su entrada no es texto sino coordenadas atomicas de estructuras proteicas y otras macromoleculas, y su salida es una representacion densa en un espacio vectorial utilizable para tareas de comparacion, busqueda y aprendizaje automatico sobre datos estructurales.
+RCSB Embedding Model es una red neuronal en PyTorch desarrollada por RCSB PDB que transforma estructuras macromoleculares en 3D (o secuencias de proteínas) en vectores de embedding de longitud fija de 1.536 dimensiones. El modelo actúa como agregador sobre los embeddings por residuo del modelo de lenguaje de proteínas ESM3 (1.536 valores por residuo), devolviendo un único vector por cadena o ensamblaje para búsqueda de similitud estructural y clustering. Estructuras similares producen embeddings con alta similitud coseno.
 
-El modelo se publica en Hugging Face con un repositorio de 2,8 GB y licencia BSD 3-Clause, lo que permite uso comercial y modificacion con atribucion. La model card es extremadamente concisa: no detalla arquitectura interna, numero de parametros, dimension del embedding ni datos de entrenamiento. El codigo y la documentacion completos se distribuyen a traves del repositorio de GitHub del proyecto.
-
-Es relevante para la comunidad de bioinformatica estructural porque ofrece una via estandarizada y mantenida por una institucion de referencia (el PDB) para obtener representaciones vectoriales de estructuras, un paso previo habitual en tareas de clustering, anotacion funcional o recuperacion de estructuras similares a escala del PDB.
+Los pesos se utilizan a través de FoldMatch (`pip install foldmatch`), que calcula los embeddings de residuos con ESM3, ejecuta el agregador y proporciona búsqueda con FAISS y clustering. Existe una implementación web en RCSB.org bajo la función "3D Similarity". El repositorio contiene tres ficheros de pesos: el modelo original, la versión actual PO43 (capa de salida lineal) y un modelo experimental solo-secuencia de julio de 2026. El tamaño del repositorio es de 2,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | red neuronal en PyTorch (detalle interno no disponible) |
+| Arquitectura | Agregador sobre ESM3: 6 capas de transformer encoder (12 cabezas, anchura feed-forward 3.072), suma enmascarada sobre residuos, 12 bloques residuales y capa lineal final |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (entrada: estructura 3D, no secuencia de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos; la entrada es estructural, no linguistica) |
-| Licencia | BSD 3-Clause |
-| Formato de pesos | no disponible (repositorio de 2,8 GB; formato concreto no especificado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch state dict, sin cuantizacion publicada) |
+| Idiomas soportados | en (etiqueta de la model card; el modelo opera sobre estructuras y secuencias de proteínas) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch state dict (`.pt`, carga con `torch.load(path, weights_only=True)`) |
 
 ## Arquitectura y entrenamiento
 
-La model card unicamente indica que se trata de una red neuronal basada en PyTorch que convierte estructuras macromoleculares 3D en embeddings vectoriales. No se especifica si la arquitectura es un transformer sobre grafos atomicos, una red de convolucion sobre voxels, un modelo tipo equivariante o cualquier otra familia. Tampoco se documentan el numero de capas, la dimension del espacio de embedding, la funcion de perdida ni el esquema de entrenamiento (supervisado, contrastivo o autosupervisado).
+El modelo es un agregador de embeddings de residuos: recibe las representaciones por residuo de ESM3 (1.536 valores por residuo, calculadas a partir de la estructura 3D o de la secuencia sola) y devuelve un vector de 1.536 dimensiones por cadena o ensamblaje. La arquitectura consta de 6 capas de transformer encoder con 12 cabezas de atención y anchura feed-forward de 3.072, una suma enmascarada sobre los residuos, 12 bloques residuales y una capa lineal final. Los tres ficheros del repositorio comparten los mismos 170 tensores y formas; difieren en los pesos y, en el caso de PO43, en la ausencia de la ReLU final.
 
-No hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset (por ejemplo, subconjuntos del PDB), el uso de RLHF o DPO (no aplicable en este dominio) ni innovaciones tecnicas destacables. Cualquier detalle adicional debe consultarse en el repositorio de GitHub enlazado por el autor.
+El entrenamiento se realizó sobre los dominios de CATH v4.3 S40 y SCOPe 2.08, usando puntuaciones TM-align como objetivos de similitud. PO43 mantiene la misma arquitectura y los mismos dominios de entrenamiento que el modelo original, pero sustituye la capa de salida ReLU por una capa lineal. Los embeddings generados por ficheros distintos no son comparables: un índice de búsqueda o clustering construido con un modelo debe reconstruirse para usar otro, y las puntuaciones de similitud de PO43 están en una escala diferente a las del modelo original.
 
 ## Capacidades
 
-- Generacion de embeddings vectoriales a partir de estructuras macromoleculares en 3D.
-- Representacion de estructuras proteicas para tareas de similitud y recuperacion.
-- Base para clustering y agrupamiento de estructuras por similitud geometrica o topologica.
-- Utilizable como extractor de caracteristicas en pipelines de aprendizaje automatico downstream.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No es un modelo multilingue ni generativo de texto.
-- No dispone de modo thinking, vision ni audio en el sentido de los modelos de lenguaje.
+- Generación de embeddings de longitud fija (1.536 dimensiones) a partir de estructuras macromoleculares en 3D o de secuencias de proteínas.
+- Búsqueda de similitud estructural mediante similitud coseno entre embeddings.
+- Clustering de estructuras proteicas.
+- Procesamiento de cadenas individuales o ensamblajes completos.
+- Integración con FAISS para búsqueda vectorial a gran escala a través de FoldMatch.
+- Funcionamiento en modo estructura (a partir de coordenadas 3D) o en modo solo-secuencia (sin estructura experimental).
+- No dispone de tool calling, generación de texto, visión ni capacidades de agente; es un modelo de representación, no generativo.
 
 ## Casos de uso
 
-- Busqueda de estructuras similares en el PDB: generar embeddings de un conjunto de estructuras y usar busqueda vectorial (por ejemplo, FAISS) para recuperar las mas proximas a una consulta, aprovechando que el modelo esta mantenido por el propio RCSB.
-- Clustering de estructuras macromoleculares: agrupar miles de entradas del PDB por similitud en el espacio de embeddings para detectar familias estructurales o duplicados.
-- Anotacion funcional asistida: usar la proximidad en el espacio de embeddings como senal complementaria para inferir funcion proteica a partir de vecinos estructurales ya anotados.
-- Deteccion de anomalias estructurales: comparar embeddings de estructuras experimentales frente a modelos predichos para identificar desviaciones significativas.
-- Preprocesado para modelos downstream: emplear los embeddings como entrada de clasificadores o regresores entrenados para tareas especificas (por ejemplo, prediccion de propiedades fisicoquimicas).
-- Integracion en pipelines de bioinformatica: incorporar el modelo como etapa de vectorizacion en flujos de trabajo que ya procesan ficheros de estructura (PDB/mmCIF) y necesitan representaciones numericas compactas.
+- Búsqueda de similitud estructural en bases de datos de proteínas: el modelo permite indexar estructuras del PDB con FAISS y recuperar las más similares a una consulta mediante similitud coseno, gracias a que los embeddings de estructuras homólogas presentan alta similitud.
+- Clustering de proteínas a escala de proteoma: los embeddings de 1.536 dimensiones sirven para agrupar miles de estructuras por similitud estructural sin necesidad de alineamientos por pares, reduciendo el coste computacional frente a TM-align exhaustivo.
+- Anotación funcional por similitud estructural: dada una estructura de función desconocida, recuperar estructuras con embeddings cercanos y transferir anotaciones funcionales de las mismas.
+- Búsqueda en modo solo-secuencia: para proteínas sin estructura experimental resuelta, el modelo puede generar embeddings a partir de la secuencia (mediante ESM3) y buscar estructuras similares en el índice, aunque con menor precisión en cadenas muy cortas (péptidos de menos de 30 residuos) en la versión PO43.
+- Detección de plegamientos novedosos: estructuras cuyos embeddings quedan lejos de todos los clústeres conocidos pueden señalar pliegues no descritos previamente.
+- Integración en pipelines de bioinformática: FoldMatch descarga automáticamente el fichero de pesos correcto del repositorio y fija cada versión por revisión de Hugging Face y sha256, lo que permite reproducibilidad en flujos de análisis estructural.
+- Clasificación de dominios y familias: los embeddings pueden alimentar clasificadores supervisados para asignar dominios CATH o SCOPe a estructuras nuevas.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 2,8 GB, lo que sugiere que el modelo puede cargarse en GPUs consumer de gama media-alta, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: probable por el tamano del repositorio, sin confirmacion oficial.
-- Opciones de despliegue: inferencia via PyTorch segun el codigo del repositorio de GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,8 GB y contiene tres ficheros de pesos, por lo que cada fichero individual es sustancialmente menor. La inferencia requiere además ejecutar ESM3 para obtener los embeddings por residuo, cuyo coste de memoria depende del tamaño de la proteína y de la versión de ESM3 utilizada.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: FoldMatch (`pip install foldmatch`), que gestiona la descarga de pesos, el cálculo de embeddings con ESM3, la búsqueda con FAISS y el clustering. El modelo también puede cargarse directamente como state dict de PyTorch.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RCSB Embedding Model | no disponible | no aplica | no disponible | BSD 3-Clause | Hugging Face + GitHub |
-| Alternativas de embedding estructural (p. ej. ESM, GearNet, FoldSeek) | no disponible en la informacion proporcionada | no aplica | no disponible | varian | varian |
+| Modelo | Tipo | Dimension del embedding | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| RCSB Embedding Model | Agregador sobre ESM3 para similitud estructural | 1.536 | MIT | Hugging Face + FoldMatch |
+| ESM3 (EvolutionaryScale) | Modelo de lenguaje de proteínas multimodal | 1.536 por residuo | no disponible en la información | GitHub de EvolutionaryScale |
+| FoldMatch | Herramienta de búsqueda y clustering (no es un modelo) | no aplica | MIT | pip install foldmatch |
 
-No se dispone de datos comparativos verificables en la informacion proporcionada; se recomienda evaluar directamente contra las alternativas del ecosistema de embeddings estructurales.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es minima: no documenta arquitectura, parametros, dimension del embedding ni datos de entrenamiento, lo que dificulta evaluar su idoneidad sin revisar el codigo fuente.
-- No hay benchmarks publicados, por lo que no es posible comparar su calidad frente a alternativas sin una evaluacion propia.
-- El modelo esta disenado exclusivamente para estructuras macromoleculares 3D; no procesa texto ni secuencias en el sentido de un modelo de lenguaje.
-- El campo de idiomas ("en") es un artefacto de los metadatos de Hugging Face y no refleja una capacidad linguistica real.
-- Riesgo de sesgo derivado de la composicion del PDB (sobrerrepresentacion de ciertas familias proteicas y sesgo hacia estructuras cristalograficas bien resueltas), aunque no se documenta explicitamente.
-- Licencia BSD 3-Clause permite uso comercial con atribucion, pero exige conservar el aviso de copyright y no usar los nombres de los contribuyentes para promocionar derivados sin permiso.
-- El repositorio se actualizo en diciembre de 2026, lo que sugiere mantenimiento activo, pero no hay garantia de compatibilidad entre versiones de pesos.
+- Los embeddings generados por ficheros distintos (PO43, modelo original, modelo solo-secuencia) no son comparables entre sí; cualquier índice o clustering debe reconstruirse al cambiar de fichero.
+- Las puntuaciones de similitud de PO43 están en una escala diferente a las del modelo original.
+- Con entrada solo-secuencia, PO43 es menos preciso que el modelo original en cadenas muy cortas (péptidos de menos de 30 residuos).
+- El modelo depende de ESM3 para calcular los embeddings por residuo; su rendimiento y requisitos están condicionados por ese modelo externo.
+- Es un modelo de representación, no generativo: no produce texto, código ni respuestas.
+- Riesgo de sesgo: no se documentan sesgos específicos en la información disponible, aunque el entrenamiento se limita a dominios de CATH v4.3 S40 y SCOPe 2.08, lo que puede sesgar la representación hacia pliegues presentes en esas bases.
+- Licencia MIT: permite uso comercial, modificación y redistribución con la condición de incluir el aviso de copyright y la licencia.
+- El modelo experimental solo-secuencia (julio de 2026) no está integrado en ninguna versión de FoldMatch.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rcsb/rcsb-embedding-model
-- Repositorio GitHub: https://github.com/rcsb/rcsb-embedding-model
+- FoldMatch (GitHub): https://github.com/rcsb/foldmatch
+- ESM3 (GitHub): https://github.com/evolutionaryscale/esm
+- Artículo de referencia: https://doi.org/10.1093/bioinformatics/btag058
+- Código de entrenamiento: https://github.com/bioinsilico/rcsb-embedding-search
+- Búsqueda 3D Similarity en RCSB.org: https://www.rcsb.org/search/advanced
+- RCSB PDB: https://www.rcsb.org/
+- RCSB PDB Data API: https://data.rcsb.org/
+- PDB-101: https://pdb101.rcsb.org/

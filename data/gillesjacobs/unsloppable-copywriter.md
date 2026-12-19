@@ -2,113 +2,94 @@
 
 ## Resumen
 
-Unsloppable Copywriter es un ajuste fino de tipo LoRA sobre el modelo base thinkingmachines/Inkling-2-Mini, desarrollado por GillesJacobs para la competicion White Circle Halo (pista de post-entrenamiento `ft-inkling`). El objetivo del modelo es generar textos de copywriting y narrativa que pasen como escritos por humanos ante detectores de texto generado por IA, manteniendo al mismo tiempo una calidad editorial comparable al modelo original. El modelo parte de la premisa de que el texto marcado como generado por maquina puede ser penalizado por lectores, editores y sistemas de ranking, por lo que un generador que evada detectores y escriba bien tiene valor comercial.
+Unsloppable Copywriter es un ajuste fino de `thinkingmachines/Inkling-2-Mini` orientado a producir texto que no sea marcado como generado por IA por detectores automaticos, manteniendo una calidad de prosa evaluada por un critico independiente. Lo desarrolla Gilles Jacobs (@GillesJ) para la competicion White Circle Halo, pista de post-entrenamiento `ft-inkling`. El modelo parte de una arquitectura MoE (los adaptadores LoRA se aplican sobre las proyecciones de atencion y los expertos permanecen congelados) y se distribuye en formato NVFP4/MXFP8, con un tamano de repositorio de 19,6 GB.
 
-El ajuste se realizo en dos etapas: una primera etapa de DPO sobre pares de escritura humana frente a escritura generada por Llama o Gemma, y una segunda etapa de GRPO contra un detector concreto (GPTTrace). La etapa 1 es el checkpoint evaluado oficialmente y la etapa 2 genera las respuestas de la demo. Segun la model card, la etapa 1 eleva la tasa de respuestas que pasan dos detectores no vistos del 79,8 % al 96,7 %, mientras que la etapa 2 la reduce al 89,6 %.
-
-El modelo se distribuye bajo licencia Apache 2.0, con un tamano de repositorio de 19,6 GB y pesos en formato NVFP4/MXFP8, servible directamente con vLLM. No se especifican en la informacion disponible el numero de parametros, la longitud de contexto ni los idiomas soportados del modelo base.
+El problema que aborda es la deteccion de texto sintetico: los buscadores y plataformas editoriales penalizan contenido marcado como escrito por maquina, por lo que el autor entrena al modelo para escribir con rasgos de prosa humana. La etapa 1, entrenada con DPO sigmoide sobre pares de articulos humanos frente a articulos generados por Llama o Gemma, es el checkpoint evaluado: eleva la tasa de respuestas que pasan dos detectores no vistos en entrenamiento del 79,8% al 96,7% sobre 900 respuestas, sin degradar la puntuacion de un critico editorial abierto (9,27 frente a 9,28). La etapa 2, con GRPO contra el detector GPTTrace, se documenta por el propio autor como un experimento fallido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun la referencia a "expertos congelados" en la model card; detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos NVFP4/MXFP8 en la release; adaptadores LoRA r16 (etapa 1) y r32 (etapa 2) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (herencia de `thinkingmachines/Inkling-2-Mini`); ajuste con LoRA en proyecciones de atencion (q, k, v, o y sesgo de posicion relativa) |
+| Parametros totales | No disponible (el repo ocupa 19,6 GB en NVFP4/MXFP8) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 y MXFP8 (pesos de la release con adaptadores fusionados) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4/MXFP8), con adaptadores LoRA integrados |
+| Formato de pesos | Safetensors (NVFP4/MXFP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del base thinkingmachines/Inkling-2-Mini, que segun la model card es un transformer con mezcla de expertos (los adaptadores se aplican sobre las proyecciones de atencion de cada capa y los expertos permanecen congelados). El ajuste se realiza mediante LoRA sobre las proyecciones `q`, `k`, `v`, `o` y el sesgo de posicion relativa de todas las capas. Cada checkpoint liberado integra sus adaptadores en los pesos NVFP4/MXFP8 de la release, de modo que vLLM lo sirve igual que al modelo base.
+El modelo hereda la arquitectura de `thinkingmachines/Inkling-2-Mini`, un modelo MoE cuyos expertos se mantienen congelados durante el ajuste. El entrenamiento se aplica como LoRA sobre las proyecciones de atencion de todas las capas (`q`, `k`, `v`, `o` y el sesgo de posicion relativa). En cada release los adaptadores se fusionan en los pesos NVFP4/MXFP8 propios del checkpoint, de modo que vLLM lo sirve igual que a Inkling-2-Mini.
 
-La etapa 1 aplica DPO sigmoide (Rafailov et al., 2023) con beta 0,1, learning rate 8e-6, LoRA r16, una epoca y 875 pasos, sobre 7.000 pares de Pedrotti et al. (2025) en los que, para cada titular de noticia, se prefiere el articulo escrito por un humano frente al escrito por Llama o Gemma. No se usa ningun detector en la funcion de perdida. La etapa 2 aplica GRPO en linea (Shao et al., 2024) con TRL, siguiendo el esquema de SHADE (Tommasel y Rodriguez, 2026), con LoRA r32, alpha 64, learning rate 1e-4, peso KL 0,04, 8 muestras por brief y 512 pasos sobre 528 briefs (226 premisas de historia, 160 prompts de RAID y 142 peticiones de copywriting). La recompensa es un log-sigmoide del margen de GPTTrace que deja de subir por debajo de 8,0; las muestras demasiado cortas o largas, repetitivas o con perdida de vocabulario reciben la recompensa mas baja del grupo. La perdida se promedia por tokens como en DAPO y las recompensas no se dividen por su dispersion, como recomienda Dr. GRPO.
+La etapa 1 (checkpoint evaluado) usa DPO sigmoide de Halo (beta 0,1, learning rate 8e-6, LoRA r16, una epoca, 875 pasos) sobre 7.000 pares de Pedrotti et al. (2025): para cada titular de noticia se prefiere el articulo escrito por un humano frente al generado por Llama o Gemma. No hay detector en la funcion de perdida; los pares ensenan rasgos de prosa humana ausentes en la salida del modelo base. La etapa 2 usa GRPO online en TRL (LoRA r32, alpha 64, learning rate 1e-4, peso KL 0,04, 8 muestras por brief) recompensado por el margen del detector GPTTrace, siguiendo el enfoque de SHADE (Tommasel y Rodriguez, 2026). El autor reporta que esta etapa no funciono: el modelo aprendio tipografia (comillas tipograficas, guiones, markdown) que engana a su propio detector y perdio rendimiento en los detectores no vistos.
 
 ## Capacidades
 
-- Generacion de texto narrativo y copywriting a partir de un brief.
-- Escritura de prosa que evada detectores de texto generado por IA (ConPara y Binoculars en la evaluacion principal; GPTTrace en la etapa 2).
-- Razonamiento y generacion general heredados del modelo base Inkling-2-Mini.
-- Seguimiento de instrucciones verificable mediante IFEval (476/541 en el base, 475 tras la etapa 1, 478 tras la etapa 2 en precision estricta con decodificacion greedy).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto creativo y narrativo: relatos a partir de premisas (evaluado sobre el test split de WritingPrompts, mediana de 531 palabras por respuesta en etapa 1).
+- Redaccion publicitaria y de contenidos web: briefs de copywriting orientados a SEO y motores de respuesta con IA.
+- Cumplimiento de instrucciones: 475 de 541 en IFEval strict prompt accuracy (greedy) en etapa 1, frente a 476 del modelo base y 478 en etapa 2.
+- Prosa con caracteristicas humanas: reduce las marcas de deteccion automatica (2 marcas de ConPara y 25 de Binoculars sobre 900 respuestas en etapa 1, frente a 37 y 165 del base).
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling y agentes: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de copy para SEO y motores de respuesta IA: el modelo produce textos a partir de un brief que pasan detectores de IA en el 96,7 % de los casos en la etapa 1, lo que reduce el riesgo de penalizacion por sistemas de ranking que marcan contenido generado.
-- Redaccion de articulos y notas de prensa: la etapa 1 se entreno sobre pares de articulos humanos frente a generados, por lo que esta especializada en prosa periodistica que imita el estilo humano.
-- Creacion de ficcion corta y relatos: en la evaluacion sobre 300 premisas de WritingPrompts, la etapa 1 alcanzo 870 de 900 respuestas validas con una mediana de 531 palabras.
-- Generacion de contenido para marketing directo: los briefs de copywriting forman parte del conjunto de entrenamiento de la etapa 2 y de la evaluacion de la demo.
-- Produccion de borradores editoriales con control de calidad: el critic WritingBench 7B puntua las respuestas de la etapa 1 con 9,27 sobre 10, practicamente identico al modelo base (9,28), por lo que puede usarse como primer borrador sin perdida de calidad medible.
-- Integracion en pipelines de generacion masiva con vLLM: los pesos NVFP4/MXFP8 se sirven directamente con vLLM igual que el modelo base, lo que facilita el despliegue en infraestructura existente.
-- Evaluacion y auditoria de detectores de IA: el modelo y sus resultados sirven como caso de estudio para probar la robustez de detectores como ConPara, Binoculars y GPTTrace.
+- Redaccion de contenidos web para SEO: generar articulos y paginas de aterrizaje a partir de un brief que no sean penalizados por plataformas que marcan texto como generado por IA, aprovechando la tasa de paso del 96,7% en detectores no vistos.
+- Copywriting de marketing: producir variantes de copy publicitario (titulares, descripciones de producto, textos de campana) con tono humano; el modelo fue evaluado especificamente con briefs de copywriting.
+- Narrativa y storytelling: generar relatos breves a partir de premisas, con una mediana de 531 palabras y una tasa de finalizacion del 99,8% (898 de 900 respuestas completas).
+- Publicacion editorial y medios: redactar piezas informativas a partir de titulares, dado que el entrenamiento DPO se hizo con pares de articulos de noticias humanos frente a generados.
+- Generacion de contenido para blogs y newsletters: producir texto largo con instrucciones de formato, respaldado por una precision IFEval de 475/541 en modo greedy.
+- Evaluacion de tecnicas anti-deteccion: servir como referencia reproducible para investigacion sobre post-entrenamiento con preferencias humanas y sobre la robustez de detectores de texto IA.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 300 premisas no vistas de WritingPrompts, seeds 17, 29 y 43, 900 respuestas por escritor, en una RTX PRO 6000. Una respuesta pasa si esta terminada y ninguno de los dos detectores la marca en su umbral del 5 % de falsos positivos sobre textos humanos.
+Evaluacion sobre 300 premisas no vistas del test split de WritingPrompts (Fan et al., 2018), semillas 17, 29 y 43, 900 respuestas por modelo, en una RTX PRO 6000. Una respuesta pasa si esta terminada y ninguno de los dos detectores no vistos en entrenamiento la marca en su corte del 5% de falsos positivos humanos.
 
-| Escritor | Pasa ambos detectores | ConPara marca | Binoculars marca | Critic (1-10) | Terminadas | Mediana de palabras |
+| Escritor | Pasa ambos detectores | Marcas ConPara | Marcas Binoculars | Critico (1-10) | Terminadas | Mediana de palabras |
 |---|---:|---:|---:|---:|---:|---:|
-| Inkling-2-Mini | 718/900 (79,8 %) | 37 | 165 | 9,28 | 890 | 574 |
-| Etapa 1, DPO (evaluada) | 870/900 (96,7 %) | 2 | 25 | 9,27 | 898 | 531 |
-| Etapa 2, GRPO (demo) | 806/900 (89,6 %) | 10 | 87 | 9,29 | 896 | 525 |
+| Inkling-2-Mini | 718 de 900 (79,8%) | 37 | 165 | 9,28 | 890 | 574 |
+| Etapa 1, DPO (evaluado) | 870 de 900 (96,7%) | 2 | 25 | 9,27 | 898 | 531 |
+| Etapa 2, GRPO (experimento) | 806 de 900 (89,6%) | 10 | 87 | 9,29 | 896 | 525 |
 
-La etapa 1 eleva la tasa de paso en +16,9 puntos (intervalo del 95 %: +13,8 a +19,9). La etapa 2 la reduce en 7,1 puntos respecto a la etapa 1 (intervalo del 95 %: 4,8 a 9,6). IFEval en precision estricta con decodificacion greedy: 476/541 en Inkling-2-Mini, 475 tras la etapa 1 y 478 tras la etapa 2.
+La etapa 1 eleva la tasa de paso en +16,9 puntos (intervalo del 95%: +13,8 a +19,9), agrupado por premisa. IFEval strict prompt accuracy (greedy): 476/541 para Inkling-2-Mini, 475 tras la etapa 1 y 478 tras la etapa 2. El critico es el critico abierto WritingBench 7B sobre dos criterios editoriales.
 
-Evaluacion de la etapa 2 contra su propio detector (GPTTrace), sobre 48 briefs retenidos con cuatro respuestas cada uno:
-
-| Tipo de brief | Etapa 1 | Etapa 2 |
-|---|---:|---:|
-| Premisa de historia | 1/64 | 16/64 |
-| Prompt de RAID | 1/64 | 6/64 |
-| Brief de copywriting | 0/64 | 1/64 |
-
-La tasa global de paso de GPTTrace con margen 9,28 sube de 2/192 a 23/192 (+10,9 puntos, intervalo del 95 %: 5,2 a 17,7), por debajo del objetivo de 20 puntos fijado por el propio protocolo. La mayor parte de la mejora se concentra en historias y depende de la tipografia: con comillas curvas, guiones y markdown convertidos a ASCII plano, ninguna respuesta de historia de ninguno de los dos escritores pasa. En copywriting, sobre 40 briefs con seis respuestas cada uno, la etapa 2 pasa GPTTrace en 14 de 240 frente a 4 de 240 del modelo base; con tipografia plana queda en 4 contra 4.
+En el detector propio de la etapa 2 (GPTTrace, margen 9,28, 48 briefs retenidos, 4 respuestas cada uno): la tasa de paso subio de 2/192 a 23/192 (+10,9 puntos, intervalo del 95%: 5,2 a 17,7), por debajo del umbral de 20 puntos fijado por el protocolo del experimento. Con comillas tipograficas, guiones y markdown normalizados a ASCII plano, solo 8 de las 900 respuestas de la etapa 2 pasan GPTTrace. En copywriting (40 briefs, 6 respuestas cada uno): 14/240 de la etapa 2 pasan GPTTrace frente a 4/240 de Inkling-2-Mini; con tipografia normalizada, 4 frente a 4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 19,6 GB en pesos NVFP4/MXFP8, por lo que se necesita al menos esa cantidad de VRAM mas overhead de contexto y cache KV.
-- GPU recomendadas: la evaluacion se realizo en una RTX PRO 6000. Para servir los pesos NVFP4/MXFP8 con vLLM se requieren GPU con soporte de estos formatos (Blackwell o superior para NVFP4 nativo).
-- Cabe en GPU de consumo: no confirmado en la informacion disponible; el tamano de 19,6 GB sugiere que podria caber en GPUs de 24 GB o mas, pero no se especifica.
-- Opciones de despliegue: vLLM (soporte explicito segun la model card); llama.cpp, Ollama y TGI no se mencionan.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 19,6 GB en NVFP4/MXFP8, lo que da una cota inferior aproximada de 20 GB de VRAM para cargar los pesos, mas memoria para KV cache.
+- GPU recomendadas: la evaluacion se realizo en una RTX PRO 6000; el autor indica que vLLM sirve el modelo igual que a Inkling-2-Mini, por lo que se espera compatibilidad con GPUs de centro de datos (A100, H100) y con GPUs profesionales con soporte de NVFP4/MXFP8.
+- Cabe en GPU consumer: no disponible; el soporte de NVFP4/MXFP8 en GPUs consumer no se detalla en la informacion proporcionada.
+- Opciones de despliegue: vLLM (mencionado explicitamente); llama.cpp, Ollama y TGI no se mencionan en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tasa de paso de detectores | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Paso de detectores (900 respuestas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Unsloppable Copywriter (etapa 1) | no disponible | no disponible | 96,7 % (ConPara + Binoculars) | Apache 2.0 | Hugging Face |
-| Unsloppable Copywriter (etapa 2) | no disponible | no disponible | 89,6 % (ConPara + Binoculars) | Apache 2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | 79,8 % (ConPara + Binoculars) | no disponible | Hugging Face |
+| Inkling-2-Mini (base) | No disponible | No disponible | 79,8% | No disponible | Hugging Face |
+| Unsloppable Copywriter, etapa 1 (DPO) | No disponible | No disponible | 96,7% | Apache 2.0 | Hugging Face |
+| Unsloppable Copywriter-GRPO, etapa 2 | No disponible | No disponible | 89,6% | Apache 2.0 | Hugging Face y demo en Spaces |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de otros modelos de la misma categoria (redaccion anti-deteccion) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La mejora de evasion de detectores de la etapa 2 depende de la tipografia: con comillas curvas, guiones y markdown convertidos a ASCII plano, ninguna respuesta de historia pasa GPTTrace.
-- La etapa 2 no alcanzo su propio objetivo de mejora de 20 puntos en GPTTrace (obtuvo +10,9), por lo que su protocolo la considera no superada.
-- La etapa 2 reduce la tasa de paso de los detectores principales en 7,1 puntos respecto a la etapa 1, por lo que la etapa 1 es el checkpoint recomendado para evasion.
-- El copywriting apenas mejoro en la etapa 2: 1 de 64 briefs paso GPTTrace frente a 0 de 64 en la etapa 1.
-- La evaluacion se realizo unicamente sobre textos en ingles (WritingPrompts, RAID, briefs de marketing), por lo que el rendimiento en otros idiomas no esta documentado.
-- Los detectores evaluados (ConPara, Binoculars, GPTTrace) son especificos; el modelo puede ser detectado por otros sistemas no probados.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible, aunque al heredar el modelo base puede presentar los sesgos de este.
-- El uso del modelo para evadir sistemas de deteccion de contenido IA puede tener implicaciones eticas y legales segun el contexto de aplicacion; la licencia Apache 2.0 no impone restricciones adicionales, pero el usuario debe evaluar el cumplimiento normativo.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que limita la planificacion de despliegues en produccion.
+- La etapa 2 (GRPO) es un experimento fallido segun el propio autor: pierde 7,1 puntos de tasa de paso frente a la etapa 1 en el panel retenido (intervalo del 95%: 4,8 a 9,6) y gran parte de su ganancia en GPTTrace depende de tipografia (comillas tipograficas, guiones, markdown) que desaparece al normalizar a ASCII.
+- Riesgo de sobreajuste a detectores concretos: el modelo se optimiza para no ser marcado por detectores; los detectores evolucionan y la tasa de paso puede degradarse frente a versiones futuras.
+- La evaluacion se limita a relatos (WritingPrompts) y briefs de copywriting; el rendimiento en otros dominios no esta documentado.
+- Idiomas soportados no disponibles: no hay garantia de comportamiento multilingue.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
+- Sesgos conocidos: no documentados; el entrenamiento DPO usa pares de articulos de noticias de Pedrotti et al. (2025), cuya composicion no se detalla.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base (`thinkingmachines/Inkling-2-Mini`) tiene condiciones no disponibles en esta informacion y conviene verificarlas.
+- El modelo esta pensado para evadir detectores de texto IA; su uso debe respetar las politicas de las plataformas donde se publique el contenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GillesJacobs/Unsloppable-Copywriter
-- Checkpoint de la etapa 2 (GRPO): https://huggingface.co/GillesJacobs/Unsloppable-Copywriter-GRPO
+- Etapa 2 (GRPO): https://huggingface.co/GillesJacobs/Unsloppable-Copywriter-GRPO
+- Demo en vivo: https://huggingface.co/spaces/GillesJacobs/inkling-2-mini-unsloppable-copywriter
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de Halo: https://github.com/whitecircle/halo
-- DPO (Rafailov et al., 2023): https://arxiv.org/abs/2305.18290
-- GRPO (Shao et al., 2024): https://arxiv.org/abs/2402.03300
-- LoRA (Hu et al., 2022): https://arxiv.org/abs/2106.09685
-- DAPO (Yu et al., 2025): https://arxiv.org/abs/2503.14476
-- Dr. GRPO (Liu et al., 2025): https://arxiv.org/abs/2503.20783
-- Referencia adicional citada en los tags: https://arxiv.org/abs/2609.22221
-- Referencia adicional citada en los tags: https://arxiv.org/abs/2311.07911
+- Framework Halo: https://github.com/whitecircle/halo
+- Papers referenciados en la model card: arXiv 2609.22221, 2305.18290 (DPO), 2402.03300 (GRPO), 2503.14476, 2503.20783, 2106.09685 (LoRA), 2311.07911 (IFEval)

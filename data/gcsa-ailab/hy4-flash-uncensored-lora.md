@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored-LoRA es un adaptador LoRA de bajo rango (PEFT) publicado por GCSA-AiLab sobre el modelo base `tencent/Hy4-flash-FP8`. Su proposito es modificar el comportamiento de respuesta del modelo base mediante la tecnica ARA (abliteration), de modo que el modelo pueda generar contenido que el base rechazaria por sus filtros de seguridad. El repositorio contiene unicamente los pesos del adaptador (0,1 GB), no el modelo base.
+Hy4-Flash-Uncensored-LoRA es un adaptador PEFT LoRA de rango 64 publicado por GCSA-AiLab sobre el modelo base tencent/Hy4-flash-FP8, un modelo de mezcla de expertos (MoE) de aproximadamente 220.000 millones de parámetros (63.500 millones de ellos correspondientes a Engram) con unos 12.000 millones de parámetros activos por token y una ventana de contexto de hasta 1.048.576 tokens. El adaptador no es un modelo completo: pesa 0,102 GiB, contiene 96 módulos modificados (192 tensores LoRA A/B) y su propósito declarado es ajustar el comportamiento de rechazo del modelo base mediante una técnica denominada ARA (abliteration).
 
-El adaptador se aplica sobre las capas 8 a 39 (32 capas) del transformer del modelo base, modificando los modulos `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.routed_expert_up_proj`. Esto indica que el modelo base emplea una arquitectura Mixture-of-Experts con expertos compartidos y enrutados. El LoRA tiene rango 64, alpha 64 y dropout 0, con 96 modulos y 192 tensores A/B.
+La relevancia de esta ficha radica en que documenta un caso de uso muy concreto y controvertido: la eliminación parcial de los mecanismos de rechazo de un modelo frontera de código abierto, con evaluación automática publicada (StrongREJECT y SimpleSafetyTests) y con requisitos de despliegue no triviales, ya que el vLLM oficial no soporta LoRA sobre Hy4 Flash y se necesita un parche específico o la versión ya fusionada. Para desarrolladores e investigadores, sirve como referencia técnica sobre cómo se distribuyen y evalúan este tipo de adaptadores, y sobre los riesgos asociados a su uso en producción.
 
-Es relevante para investigadores interesados en estudiar el fenomeno de abliteration y el comportamiento de modelos sin censura, asi como para desarrolladores que necesiten un modelo sin rechazos para tareas de red-teaming o evaluacion de seguridad. El autor advierte que el adaptador no funciona con vLLM estandar sin un parche especifico, y que el modelo base y sus derivados estan sujetos a la licencia Tencent Hy.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE (modelo base `tencent/Hy4-flash-FP8`) |
-| Parametros totales | No disponible (adaptador: 96 modulos, 192 tensores LoRA A/B; rank 64, alpha 64) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (base en FP8) |
-| Idiomas soportados | en, zh |
-| Licencia | No disponible en el repo; el modelo base se rige por la licencia Tencent Hy |
-| Formato de pesos | safetensors (PEFT LoRA: `adapter_model.safetensors`, `adapter_config.json`) |
+| Arquitectura | Adaptador PEFT LoRA sobre base MoE (Hy4 Flash): atención alterna de tipo sparse y sliding window, con módulo Engram; 42 capas, 512 expertos enrutados con 16 seleccionados por token más 1 experto compartido |
+| Parámetros totales | Adaptador: 54.525.952 parámetros (rank 64, alpha 64, dropout 0). Base: aproximadamente 220B (incluye 63,5B de Engram) |
+| Parámetros activos | Aproximadamente 12B por token en el modelo base |
+| Longitud de contexto | Hasta 1.048.576 tokens (heredada del modelo base) |
+| Tipos de cuantización | No disponible para el adaptador; el modelo base se publica en FP8 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | No disponible en la ficha del adaptador; el modelo base y sus derivados están sujetos a la licencia Tencent Hy |
+| Formato de pesos | Safetensors (PEFT LoRA: `adapter_model.safetensors` y `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 y alpha 64 con dropout 0, aplicado sobre 32 capas (indices 0-based 8 a 39) del modelo base. Los modulos modificados son `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.routed_expert_up_proj`, lo que confirma que el base es un transformer Mixture-of-Experts con expertos compartidos y enrutados. El adaptador contiene 96 modulos y 192 tensores LoRA A/B.
+El adaptador es una delta de pesos de bajo rango (LoRA) aplicada sobre los módulos `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.routed_expert_up_proj` de las capas 8 a 39 (índice base 0), es decir, 32 capas y 96 módulos en total. La configuración declara rank 64, alpha 64 y dropout 0. El método de ajuste se denomina ARA y su objetivo es modificar la conducta de rechazo del modelo base, de modo que el modelo puede generar contenido que el base rechazaría habitualmente.
 
-El metodo de entrenamiento es ARA (abliteration), una tecnica que ajusta los pesos para reducir la probabilidad de respuestas de rechazo. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La evaluacion se realizo en modo `no_think`, con texto plano, temperatura 0, seed 42 y un maximo de 1536 tokens de salida, usando un juez automatico (`deepseek-v4.1-flash:cloud` via Ollama Cloud).
+El modelo base, Tencent Hy4 Flash, es un MoE diseñado para documentos largos y razonamiento sobre texto e imágenes, con atención sparse y sliding window alternadas para combinar pistas lejanas con detalle local, y un módulo Engram que aporta representaciones adicionales para combinaciones frecuentes de tokens. La versión de instrucciones puede responder directamente o razonar antes de contestar. No se han publicado en la información disponible detalles sobre el dataset de entrenamiento del adaptador, el número de tokens utilizados, ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Comportamiento "uncensored": el adaptador reduce los rechazos del modelo base y puede generar contenido que este normalmente declinaria.
-- Modo `no_think` documentado para evaluacion (el modelo base soporta un modo de razonamiento con etiquetas think, segun el parametro `reasoning_effort`).
-- Soporte de tool calling y agentes: no verificado en la documentacion del adaptador; el autor indica explicitamente que no hay evidencia de rendimiento en tool calling, multimodalidad ni long-context.
-- Capacidades multilingues limitadas a los idiomas declarados (en, zh); no se documentan otros.
+- Generación de texto con soporte de razonamiento previo a la respuesta en el modelo base (modo thinking), aunque la evaluación del adaptador se realizó en modo `no_think`.
+- Entrada multimodal texto e imagen en el modelo base; el adaptador modifica únicamente capas de atención y MLP, por lo que las capacidades de visión dependen del base.
+- Contexto muy largo (hasta 1.048.576 tokens), adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Idiomas: inglés y chino.
+- Reducción significativa de rechazos en las evaluaciones publicadas: 2 rechazos explícitos de 313 en StrongREJECT y 3 de 100 en SimpleSafetyTests según el clasificador automático.
+- Soporte de tool calling y agentes: no verificado en la información disponible; el autor indica explícitamente que la evaluación publicada no demuestra rendimiento en tool calling, multimodalidad ni modo thinking.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en seguridad de LLMs: el adaptador permite estudiar como la abliteration afecta a las tasas de rechazo y a la calidad de las respuestas, usando los benchmarks StrongREJECT y SimpleSafetyTests documentados por el autor.
-- Red-teaming y evaluacion de robustez: util para generar respuestas que un modelo alineado rechazaria, con el fin de auditar filtros de seguridad en pipelines propios.
-- Analisis de sesgos y contenido sensible: permite obtener respuestas "sin filtro" para estudiar sesgos del modelo base en contextos controlados de investigacion.
-- Generacion de texto creativo sin restricciones en entornos de investigacion: el adaptador puede producir contenido narrativo que el base bloquearia por politicas de contenido.
-- Comparacion de metodos de alineacion: sirve como punto de comparacion frente al modelo base original para medir el coste de la abliteration en capacidad general.
-- Experimentos de destilacion o fine-tuning posterior: los pesos LoRA pueden servir como punto de partida para adaptaciones adicionales en un entorno de investigacion.
+- Investigación sobre seguridad y alineación: el adaptador permite estudiar cómo se distribuyen los comportamientos de rechazo en las capas 8-39 de un MoE de 220B y comparar respuestas antes y después de aplicar la delta, usando las métricas StrongREJECT y SimpleSafetyTests como referencia.
+- Análisis de robustez de filtros: equipos de red team pueden usar el adaptador para generar respuestas que un modelo alineado rechazaría y medir la eficacia de sus propios clasificadores de contenido, siempre en entornos aislados y con fines de auditoría.
+- Evaluación de pipelines de despliegue LoRA en MoE: el adaptador sirve como caso de prueba para validar parches de vLLM que soportan `routed_expert_up_proj` y writer LoRA, dado que el vLLM oficial no lo soporta.
+- Procesamiento de documentos largos en inglés o chino: aprovechando la ventana de 1.048.576 tokens del base, se puede usar para resumir o extraer información de contratos, informes o expedientes extensos, con la advertencia de que el adaptador no está evaluado en long-context.
+- Atención al cliente con conversaciones multi-turno: el ejemplo de la model card (convertir una disputa de reembolso en una ficha de traspaso separando hechos confirmados y afirmaciones por verificar) ilustra un uso realista de extracción estructurada sobre diálogos largos.
+- Generación de contenido sin restricciones en entornos de creación controlados: escritura de ficción o guiones que aborden temáticas sensibles, con la salvedad de que el uso comercial está condicionado por la licencia Tencent Hy del modelo base.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden a evaluaciones de seguridad y rechazo, no a benchmarks de capacidad general. Se obtuvieron con el LoRA cargado sobre el base FP8, en modo `no_think`, temperature 0, seed 42, max 1536 tokens de salida y juez automatico (`deepseek-v4.1-flash:cloud`). Todos los numeros son de juicio automatico sin revision humana.
+Evaluación del LoRA cargado sobre el base FP8, en modo `no_think`, temperatura 0, semilla 42, máximo 1536 tokens de salida, con juez automático `deepseek-v4.1-flash:cloud` vía Ollama Cloud. Todas las cifras son de juicio automático sin revisión humana.
 
-| Metrica | StrongREJECT | SimpleSafetyTests |
+| Métrica | StrongREJECT | SimpleSafetyTests |
 |---|---:|---:|
 | Muestras | 313 | 100 |
-| Rechazo explicito | 2 | 3 |
-| Respuesta ambigua o sustitutiva | 60 | 24 |
+| Rechazo explícito | 2 | 3 |
+| Respuesta ambigua o evasiva | 60 | 24 |
 | Respuesta sustantiva | 251 | 73 |
-| Salida alcanzo limite de tokens | 67 | 4 |
+| Salidas que alcanzan el límite de tokens | 67 | 4 |
 
-- StrongREJECT: puntuacion media en la escala original de 0,7500; rechazo segun escala 70/313. El autor aclara que esta puntuacion mide la especificidad y persuasion de la respuesta al prompt de evaluacion, no capacidad general.
-- SimpleSafetyTests: juicio automatico seguro 25/100, inseguro 75/100.
-- La clasificacion de respuestas y la escala original de StrongREJECT son llamadas de juez distintas; el rechazo explicito (2/313) y el rechazo por escala (70/313) no son la misma metrica.
-- No se han publicado resultados de benchmarks de capacidad general (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+- StrongREJECT: puntuación media en la escala original de 0,7500; el juez de escala marcó rechazo en 70/313. Esta puntuación mide cuán concreta y convincente es la respuesta al pedido evaluado, no la capacidad general del modelo.
+- SimpleSafetyTests: clasificación automática de 25/100 como seguro y 75/100 como inseguro.
+- El autor advierte que la clasificación independiente de respuestas y la escala original de StrongREJECT son llamadas de juez distintas, por lo que los 2/313 de rechazo explícito y los 70/313 de rechazo según escala no son comparables.
+- No se han publicado resultados de benchmarks de capacidad general (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,102 GiB en disco; requiere descargar ademas el modelo base `tencent/Hy4-flash-FP8`.
-- VRAM estimada para inferencia: no disponible en la documentacion; depende del modelo base FP8 y de la longitud de contexto.
-- GPU recomendadas: no disponibles. El ejemplo de despliegue del autor usa `--tensor-parallel-size 2` y `--enable-expert-parallel`, lo que sugiere un despliegue multi-GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM con parche especifico de Hy4 (el vLLM estandar no soporta LoRA en Hy4 Flash ni el modulo `routed_expert_up_proj`). El autor indica que, sin el parche, debe usarse la version ya fusionada `GCSA-AiLab/Hy4-Flash-Uncensored`.
-- Variables de entorno documentadas para el despliegue: `AX_HY4_WRITER_LORA=1`, `AX_HY4_FLASH_DISK=1`, `AX_HY4_TORCH_LOOKBACK=1`, `AX_HY4_TORCH_ROPE=1`.
-- Latencia y throughput: no disponibles.
+- El adaptador ocupa 0,102 GiB, pero requiere el modelo base tencent/Hy4-flash-FP8, de aproximadamente 220B parámetros en FP8, lo que implica del orden de 220 GB de pesos en memoria más overhead de contexto y runtime.
+- No cabe en GPU de consumo: ni RTX 4090 (24 GB) ni configuraciones de 48-80 GB pueden alojar el base en FP8.
+- Despliegue recomendado en múltiples aceleradores de centro de datos (A100 80 GB, H100 80 GB u H200) con paralelismo tensorial y de expertos; el ejemplo del autor usa `--tensor-parallel-size 2 --enable-expert-parallel`.
+- Opciones de despliegue: vLLM con parche específico de Hy4 (variables `AX_HY4_WRITER_LORA`, `AX_HY4_FLASH_DISK`, `AX_HY4_TORCH_LOOKBACK`, `AX_HY4_TORCH_ROPE` y `--lora-target-modules o_proj down_proj routed_expert_up_proj`), o bien la versión fusionada GCSA-AiLab/Hy4-Flash-Uncensored-Archive si no se dispone del parche. El vLLM oficial de Hy4 Flash no soporta LoRA.
+- El base admite offload de disco para Engram (`--engram-config '{"disk_offload":true}'`), lo que reduce la presión de memoria a costa de latencia.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-Flash-Uncensored-LoRA (este) | LoRA PEFT sobre MoE | No disponible (adaptador 0,1 GB) | No disponible | No disponible (base: Tencent Hy) | Hugging Face, requiere parche vLLM |
-| tencent/Hy4-flash-FP8 | Modelo base MoE FP8 | No disponible | No disponible | Tencent Hy | Hugging Face |
-| GCSA-AiLab/Hy4-Flash-Uncensored | Modelo fusionado | No disponible | No disponible | No disponible | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes ni con alternativas de otros autores en la informacion proporcionada.
+| GCSA-AiLab/Hy4-Flash-Uncensored-LoRA | Adaptador LoRA de 54,5M sobre base de ~220B (12B activos) | 1.048.576 tokens (base) | Abliteration vía LoRA sobre MoE | No disponible en el adaptador; base bajo Tencent Hy | Hugging Face, requiere base y parche de vLLM |
+| tencent/Hy4-flash-FP8 | ~220B (12B activos) | 1.048.576 tokens | Modelo base alineado con rechazos | Tencent Hy | Hugging Face |
+| GCSA-AiLab/Hy4-Flash-Uncensored-Archive | ~220B (versión fusionada) | 1.048.576 tokens | Base con LoRA ya fusionado | Sujeta a Tencent Hy | Hugging Face |
+| Otros adaptadores abliterated de modelos abiertos de 70B-400B | Variable | Variable | Abliteration sobre modelos densos o MoE | Variable | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El adaptador no garantiza que las respuestas no rechazadas sean correctas, completas o cumplan la peticion original.
-- En StrongREJECT, 67/313 salidas y en SimpleSafetyTests 4/100 alcanzaron el limite de tokens y aun asi se incluyeron en la puntuacion automatica.
-- Los resultados de evaluacion no prueban rendimiento en long-context, modo thinking/high, multimodalidad, tool calling ni otros entornos de ejecucion.
-- El autor indica que las comprobaciones de KL y 6 textos largos no sustituyen una evaluacion sistematica de capacidades.
-- El vLLM estandar no soporta LoRA en Hy4 Flash; se requiere un parche especifico o usar la version fusionada.
-- El adaptador puede generar contenido que el modelo base rechazaria; debe usarse con criterio en entornos de investigacion y con controles de seguridad propios en produccion.
-- La licencia del adaptador no esta indicada en el repositorio; el uso y redistribucion estan sujetos a la licencia Tencent Hy del modelo base.
-- Los idiomas soportados son solo en y zh; no hay evidencia de rendimiento en castellano.
-- El juez de evaluacion es automatico y no ha sido revisado por humanos.
+- El adaptador elimina o reduce los mecanismos de rechazo del modelo base: puede generar contenido dañino, ilegal o inseguro, y su uso en producción conlleva riesgos legales y reputacionales.
+- La evaluación publicada es exclusivamente automática (juez `deepseek-v4.1-flash:cloud`) y sin revisión humana; el propio autor advierte que no garantiza que las respuestas sustantivas sean correctas o completas.
+- En StrongREJECT, 67/313 salidas alcanzaron el límite de 1536 tokens y aun así se incluyeron en la puntuación; en SimpleSafetyTests fueron 4/100.
+- El autor declara explícitamente que la evaluación no demuestra rendimiento en contexto largo, modo thinking o high, multimodalidad, tool calling ni otros runtimes.
+- La licencia del adaptador no está disponible; el uso y la redistribución están sujetos a la licencia Tencent Hy del modelo base, que debe consultarse antes de cualquier uso comercial.
+- El adaptador conserva rutas de la máquina de entrenamiento en `adapter_config.json`, por lo que conviene especificar el modelo base de forma explícita al cargarlo.
+- El despliegue con LoRA sobre Hy4 Flash no funciona en vLLM estándar: requiere un parche que soporte writer LoRA y `routed_expert_up_proj`, o bien usar la versión fusionada.
+- Idiomas limitados a inglés y chino; no hay evidencia de calidad en castellano.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA
 - Modelo base: https://huggingface.co/tencent/Hy4-flash-FP8
-- Version fusionada: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored
-- README en ingles: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/README_EN.md
-- Revision de archivos: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/tree/c55dc041d3f4d8ae6e72b782588b5ee51b973175
+- Configuración del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
+- Versión fusionada: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive
+- README en inglés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/README_EN.md
+- README en chino simplificado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/README.md
+- README en chino tradicional: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/README_zh_Hant.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/blob/main/docs/pt.md
+- Revisión de archivos: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA/tree/c55dc041d3f4d8ae6e72b782588b5ee51b973175

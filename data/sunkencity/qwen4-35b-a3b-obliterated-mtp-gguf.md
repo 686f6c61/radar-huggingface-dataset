@@ -1,92 +1,90 @@
 # sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-OBLITERATED-MTP-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B en su variante "abliterated" (sin censura), publicada por el usuario sunkencity a partir del modelo base OBLITERATUS/Qwen4-35B-A3B-OBLITERATED. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos, orientado a tareas multimodales de imagen-texto a texto, segun la etiqueta de pipeline image-text-to-text.
 
-Qwen4-35B-A3B-OBLITERATED-MTP-GGUF es una cuantizacion en formato GGUF de un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, derivado de Qwen/Qwen4-35B-A3B. Lo publica el usuario sunkencity y su rasgo diferencial es que restaura la cabeza de prediccion multi-token (MTP / NextN) que la version abliterada original habia eliminado, lo que permite usar decodificacion especulativa nativa en llama.cpp.
+Lo distintivo de este repositorio es que incluye el cabezal oficial de prediccion multi-token (MTP / NextN) de Qwen, lo que permite usar la decodificacion especulativa nativa de llama.cpp (`--spec-type draft-mtp`). El autor afirma que, en su primera publicacion, era el unico GGUF sin censura de Qwen4-35B-A3B en el Hub que incluia los tensores MTP. El repositorio se reconstruyo el 17 de diciembre de 2026 con el cabezal MTP actualizado de Qwen, publicado los dias 7 y 8 de diciembre de 2026.
 
-El modelo parte de OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, una version abliterada (sin comportamientos de rechazo) del Qwen4-35B-A3B oficial, y le injerta los tensores MTP extraidos de la release oficial Qwen/Qwen4-35B-A3B-FP8. Segun el autor, es el unico GGUF abliterado de Qwen4-35B-A3B en el Hub que incluye los tensores MTP, lo que habilita la decodificacion especulativa en llama.cpp y acelera la generacion sin alterar la distribucion de salida del tronco abliterado.
-
-Se distribuye en dos cuantizaciones (Q8_0 y Q4_K_M) mas un proyector de vision separado (`mmproj`), con licencia Apache 2.0 y soporte de entrada de imagen y texto.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en GGUF y un proyector de vision separado (mmproj). Esta pensado para ejecutarse en llama.cpp y LM Studio, con soporte de vision y de decodificacion especulativa.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con cabeza MTP / NextN; torre de vision CLIP en fichero `mmproj` separado |
-| Parametros totales | ~35B (35.000 millones) |
-| Parametros activos | ~3B por token (A3B) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 32768`) |
-| Tipos de cuantizacion | Q8_0 (~56 GB) y Q4_K_M (~34 GB); proyector de vision en Q8_0 (~0,6 GB) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | MoE (Mixture of Experts) tipo transformer, con cabezal MTP (NextN) incluido |
+| Parametros totales | 35B (segun el nombre del modelo; el recuento no esta verificado) |
+| Parametros activos | 3B (A3B, segun el nombre del modelo) |
+| Longitud de contexto | no disponible (las pruebas de velocidad usan una ventana de 16.384 tokens) |
+| Tipos de cuantizacion | Q8_0 (8,51 bits por peso) y Q4_K_M (5,12 bits por peso); proyector de vision en Q8_0 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo de 96,7 GB |
+| Formato de pesos | GGUF (llama.cpp, LM Studio) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura del propio nombre. Incluye un bloque MTP completo (`blk.40.*`, 30 tensores, entre ellos `blk.40.nextn.*` con eh_proj, enorm, hnorm y los pesos del cabezal de hyper-connection), convertido y cuantizado junto con el tronco por una version actual de llama.cpp. Este cabezal MTP permite decodificacion especulativa: el cabezal propone los siguientes tokens y el modelo principal los verifica en una sola pasada.
 
-El modelo es un transformer MoE de 35B parametros totales con unos 3B activos por token, lo que le confiere una velocidad de decodificacion propia de un modelo de 3B pese a su tamano total. Incluye una torre de vision (arquitectura CLIP, ~0,4B parametros) que en GGUF vive en un fichero `mmproj` separado y que, segun el autor, es byte-identica a la del Qwen4-35B-A3B oficial (los 333 tensores `model.visual.*` coinciden en SHA-256 con los del modelo base sin abliterar).
-
-El proceso de construccion consistio en de-cuantizar la cabeza MTP (1.565 tensores `mtp.*`, una capa MoE completa con 256 expertos) desde la release oficial Qwen/Qwen4-35B-A3B-FP8 (block-FP8 a BF16, bloques de 128x128), injertarla en el tronco BF16 abliterado, fusionar el indice safetensors y convertir con `convert_hf_to_gguf.py` de llama.cpp (con exportacion nativa de tensores MTP/NextN para Qwen4-MoE). Despues se cuantizo a Q8_0 y Q4_K_M con `llama-quantize`. No hubo finetuning ni edicion de pesos mas alla del injerto.
-
-La justificacion tecnica del injerto es que la decodificacion especulativa es "draft-then-verify": la cabeza MTP solo propone tokens y el tronco abliterado los verifica y rechaza lo que no habria generado, de modo que la distribucion de salida es matematicamente identica a la del tronco solo. El autor reporta validacion en el build hermano en vLLM (sunkencity/Qwen4-35B-A3B-OBLITERATED-FP8-MTP): una bateria de 12 tareas y una prueba de rechazos pasaron igual con y sin la cabeza injertada, mientras la velocidad de decodificacion paso de 174 a 242,7 tok/s.
+La variante "abliterated" proviene del modelo base OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, que a su vez deriva de Qwen4-35B-A3B. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El autor indica que la reconstruccion del 17 de diciembre de 2026 incorpora el cabezal MTP actualizado de Qwen, con una tasa de aceptacion de tokens redactados del 81 al 88% en codigo para el archivo Q8_0, frente al 61-64% con el cabezal anterior. El tronco principal del archivo Q8_0 es identico bit a bit a la primera version.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en ingles.
-- Capacidad multimodal de imagen a texto (image-text-to-text): descripcion de imagenes y capturas de pantalla, localizacion de elementos de interfaz.
-- Decodificacion especulativa mediante la cabeza MTP / NextN en llama.cpp (opcional; los builds sin soporte MTP ignoran los tensores).
-- Modelo abliterado: sin comportamientos de rechazo, responde a peticiones que los modelos alineados rechazan.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, modo de razonamiento extendido ni audio.
+- Generacion de texto y razonamiento, con modo de pensamiento (thinking) activado por defecto y opcion de desactivarlo.
+- Generacion de codigo: el autor reporta pruebas con modulos Python y tests, y velocidad de escritura de codigo de hasta 106 tokens por segundo con MTP en Q8_0.
+- Capacidades multimodales de imagen-texto a texto: requiere el proyector de vision `mmproj-Qwen4-35B-A3B-Q8_0.gguf` para entrada de imagenes.
+- Decodificacion especulativa nativa mediante el cabezal MTP (`--spec-type draft-mtp` en llama.cpp).
+- Procesamiento de documentos largos: las pruebas incluyen un documento tecnico de 9.200 tokens con resumen.
+- Modelo "abliterated" / "uncensored": se ha eliminado la censura del modelo base, lo que amplia el rango de respuestas generadas.
+- No se menciona soporte de tool calling ni de agentes en la informacion disponible.
 
 ## Casos de uso
-
-- **Asistente multimodal en local**: describir capturas de pantalla, diagramas o imagenes y responder preguntas sobre ellas usando el proyector `mmproj` junto con el GGUF cuantizado; adecuado para Macs con memoria unificada grande o GPUs de 48 GB o mas.
-- **Automatizacion de pruebas de interfaz**: localizar elementos de interfaz en capturas (capacidad reportada como probada en LM Studio sobre Apple Silicon con el fichero Q8_0) para construir flujos de automatizacion visual.
-- **Despliegue en llama.cpp con decodificacion especulativa**: usar `llama-server` con `--spec-type mtp` para obtener mayor throughput (el autor reporta 242,7 tok/s en el build FP8 hermano) manteniendo la misma distribucion de salida del tronco.
-- **Inferencia en Apple Silicon**: el Q8_0 (~56 GB) cabe en Macs de 128 GB de memoria unificada dejando margen para contexto; el Q4_K_M (~34 GB) esta pensado para maquinas de 48 GB.
-- **Generacion de texto sin filtros en entornos de investigacion**: evaluar comportamientos de modelos abliterados o generar contenido que modelos alineados rechazan, bajo responsabilidad del usuario.
-- **Integracion en LM Studio**: cargar el GGUF y el `mmproj` en la misma carpeta para obtener un asistente local multimodal; si la version de LM Studio no expone MTP, el modelo funciona igualmente como MoE rapido de 3B activos.
+- Generacion de codigo asistida en local: con MTP activado, el archivo Q8_0 alcanza 105,7 tokens por segundo en un modulo Python con tests (frente a 68,8 sin MTP), lo que lo hace adecuado para autocompletado y generacion de codigo en estaciones de trabajo con 64 GB de memoria unificada o GPUs grandes.
+- Resumen de documentacion tecnica larga: el modelo procesa prompts de 9.200 tokens y genera resumenes a 87-98,9 tokens por segundo con MTP, util para pipelines de analisis documental.
+- Analisis de imagenes en local: con el proyector mmproj Q8_0, el modelo acepta entrada de imagen y texto, adecuado para tareas de descripcion o extraccion de informacion de imagenes sin depender de la nube.
+- Investigacion sobre decodificacion especulativa: el repositorio incluye scripts de reproduccion y resultados brutos, lo que lo convierte en una referencia practica para medir el impacto de MTP en distintos tipos de texto.
+- Despliegue en Apple Silicon: el autor recomienda los builds MLX para Mac (106 tokens por segundo en M4 Max frente a 69 del Q8_0 GGUF), lo que lo hace util para desarrollo local en portatiles con memoria unificada.
+- Experimentacion con modelos sin censura: para equipos que necesitan evaluar el comportamiento de un modelo abliterated en tareas de red teaming o generacion de contenido sin filtros, con la advertencia de las implicaciones eticas y legales.
+- Inferencia en maquinas con 48 GB: el archivo Q4_K_M (36,08 GB) esta pensado para equipos de 48 GB, lo que permite ejecutar un MoE de 35B en hardware de gama alta de consumo.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica mediciones de velocidad en un MacBook Pro con Apple M4 Max (128 GB, macOS 27.2.1) con llama.cpp:
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la velocidad de decodificacion del build hermano en vLLM (sunkencity/Qwen4-35B-A3B-OBLITERATED-FP8-MTP): 174 tok/s sin la cabeza MTP y 242,7 tok/s con ella, con paridad respecto a la release FP8 oficial censurada.
+| Archivo | Decodificacion | Ensayo (tok/s) | Modulo Python (tok/s) | Documento largo (tok/s) |
+|---|---|---|---|---|
+| Q8_0 | plano | 68,8 | 68,8 | 67,2 |
+| Q8_0 | MTP | 65,6 (0,95x) | 105,7 (1,54x) | 87,0 |
+| Q4_K_M | plano | 82,9 | 82,8 | 80,6 |
+| Q4_K_M | MTP | 74,7 (0,90x) | 126,3 (1,53x) | 98,9 |
+
+Lectura de prompt: 985-1.121 tok/s; tiempo hasta el primer token: 8,22-9,35 s. Tasa de aceptacion de tokens redactados con MTP: 81-88% en codigo Python (Q8_0, thinking off), frente a 61-64% con el cabezal anterior.
 
 ## Requisitos de hardware
-
-- VRAM / memoria estimada: Q8_0 ~56 GB de pesos; Q4_K_M ~34 GB; proyector de vision ~0,6 GB adicional.
-- GPUs recomendadas: GPUs de 64 GB o mas para Q8_0; GPUs de 48 GB para Q4_K_M.
-- Apple Silicon: Q8_0 en Mac de 128 GB de memoria unificada es el punto optimo segun el autor; Q4_K_M para maquinas de 48 GB.
-- No cabe en GPUs de consumo de 24 GB o menos en estas cuantizaciones (no se ofrecen cuantizaciones menores en el repo).
-- Despliegue: llama.cpp (`llama-server` con `--spec-type mtp -ngl 99 -c 32768` y `--mmproj` para vision), LM Studio; el autor menciona un build hermano en vLLM en FP8.
-- Latencia y throughput: ~3B parametros activos por token, decodificacion rapida incluso sin especulacion; con MTP, el autor reporta 242,7 tok/s en el build FP8 hermano.
+- VRAM/memoria estimada: Q8_0 ocupa 59,99 GB (55,9 GiB) y Q4_K_M ocupa 36,08 GB (33,6 GiB), mas 0,61 GB del proyector de vision.
+- GPU recomendadas: GPUs grandes para Q8_0 (el autor menciona Macs con 64 GB o mas de memoria unificada y GPUs grandes); el Q4_K_M esta pensado para maquinas de 48 GB.
+- En GPU de consumo: el Q4_K_M (36,08 GB) puede caber en GPUs de 48 GB como la RTX A6000 o configuraciones multi-GPU; no se indica compatibilidad con GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp (con soporte MTP via `--spec-type draft-mtp`), LM Studio; el autor recomienda builds MLX en Apple Silicon para mayor velocidad.
+- Latencia y throughput estimados: en M4 Max con llama.cpp, 65,6-126,3 tok/s segun archivo, modo y tarea; lectura de prompt de 985-1.121 tok/s; tiempo hasta el primer token de 8,22-9,35 s en los escenarios medidos.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-GGUF | 35B totales / ~3B activos | no disponible | Si (mmproj) | Apache 2.0 | GGUF en HF |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B / ~3B activos | no disponible | Si | Apache 2.0 | BF16 en HF, sin tensores MTP |
-| Qwen/Qwen4-35B-A3B | 35B / ~3B activos | no disponible | Si | Apache 2.0 | Release oficial (BF16/FP8) |
-| ggml-org/Qwen4-35B-A3B-GGUF | 35B / ~3B activos | no disponible | Si | Apache 2.0 | GGUF oficial (fuente del mmproj) |
+| Qwen4-35B-A3B-OBLITERATED-MTP-GGUF (este) | 35B totales / 3B activos | no disponible | 105,7 tok/s en codigo (M4 Max, Q8_0 MTP) | Apache 2.0 | GGUF en Hugging Face |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED (modelo base) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face (sin MTP en sus GGUF, segun el autor) |
+| Qwen4-35B-A3B-OBLITERATED-MTP-MLX-oQ6e | 35B totales / 3B activos | no disponible | 106 tok/s (M4 Max, MLX) | Apache 2.0 | Hugging Face (build MLX del mismo autor) |
 
-La diferencia clave frente al resto es la combinacion de abliteracion y cabeza MTP restaurada, que ningun otro GGUF abliterado de esta familia incluye segun el autor.
+Los datos de comparacion disponibles son limitados; no se dispone de benchmarks de calidad ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo abliterado: sus comportamientos de rechazo han sido eliminados y cumplira peticiones que los modelos alineados rechazan; el usuario es responsable de su uso.
-- Solo soporta ingles segun la etiqueta de idioma del repo.
-- Riesgo de alucinacion no evaluado en la informacion disponible; no hay benchmarks publicados.
-- El Q4_K_M no ha sido probado con imagenes segun el autor; solo el Q8_0 se valido con entrada visual.
-- La decodificacion especulativa MTP depende de que la version de llama.cpp o LM Studio la exponga; en caso contrario los tensores MTP se ignoran y el modelo funciona como MoE normal.
-- La longitud de contexto no esta documentada; el ejemplo de uso emplea 32.768 tokens.
-- La insignia automatica de Hugging Face muestra "0.4B params / clip" porque detecta el fichero `mmproj` en lugar del modelo principal; no debe interpretarse como el tamano real.
-- El repo ocupa 96,7 GB, por lo que la descarga y el almacenamiento requieren planificacion.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada la responsabilidad legal y etica al desplegador.
+- El modelo es una variante "abliterated" / "uncensored": se ha eliminado la censura del modelo base, lo que implica riesgo de generar contenido inapropiado, inseguro o no alineado con politicas de uso.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos de evaluacion de fiabilidad en la informacion disponible.
+- Soporte de idiomas limitado al ingles segun la etiqueta `language: en`.
+- El contexto maximo no esta documentado; las pruebas de velocidad usan 16.384 tokens, pero no se confirma como limite oficial.
+- La cuantizacion Q4_K_M se aleja de forma medible del archivo de 8 bits, y con MTP activado su texto difiere de la decodificacion sin MTP.
+- MTP no siempre acelera: en texto de ensayo con thinking off la velocidad baja a 0,90-0,95x respecto a la decodificacion plana; solo ayuda en texto predecible como codigo.
+- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated en produccion.
+- El modelo base no incluye los tensores MTP en sus GGUF (segun el autor, comprobado el 17 de diciembre de 2026), por lo que este repositorio es necesario para usar la decodificacion especulativa.
 
 ## Enlaces
-
-- Repo Hugging Face: https://huggingface.co/sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-GGUF
-- Modelo base abliterado: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Modelo oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release oficial FP8 (donante de la cabeza MTP): https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- GGUF oficial (fuente del proyector de vision): https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Build hermano en vLLM (FP8 con MTP): https://huggingface.co/sunkencity/Qwen4-35B-A3B-OBLITERATED-FP8-MTP
+- Repositorio Hugging Face: https://huggingface.co/sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-GGUF
+- Modelo base: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Build MLX recomendado para Apple Silicon: https://huggingface.co/sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-MLX-oQ6e
+- Revision primera publicacion: https://huggingface.co/sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-GGUF/tree/8442de4372ad6417af4eaec2eb93348788b64d83
+- Resultados brutos: https://huggingface.co/sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-GGUF/tree/main/results
+- Scripts de reproduccion: https://huggingface.co/sunkencity/Qwen4-35B-A3B-OBLITERATED-MTP-GGUF/tree/main/reproduce

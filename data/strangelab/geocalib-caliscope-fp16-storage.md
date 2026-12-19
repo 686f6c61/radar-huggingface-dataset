@@ -2,96 +2,95 @@
 
 ## Resumen
 
-`strangelab/geocalib-caliscope-fp16-storage` es un grafo ONNX compacto de 60,65 MB que sustituye a la red de campos de 118,22 MB utilizada por Caliscope 0.12.0 para la estimacion de la direccion vertical (gravedad) en procesos de calibracion de camaras. El modelo deriva del export ONNX deterministico de la red pinhole de GeoCalib publicado por el autor de Caliscope (`mprib/geocalib-fields-onnx`) y ha sido reempaquetado por el usuario strangelab almacenando los pesos de mayor tamano en float16 y restaurandolos a float32 durante el computo.
+`geocalib-caliscope-fp16-storage` es una version compacta en ONNX del modelo de estimacion de gravedad y calibracion de camara GeoCalib, empaquetada especificamente para su uso dentro de Caliscope 0.12.0. Lo publica el usuario `strangelab` como modelo derivado y cuantizado de `mprib/geocalib-fields-onnx`, el export ONNX determinista del autor original de Caliscope. No es un modelo de lenguaje: es una red neuronal de vision que estima la direccion "hacia arriba" (vertical) en imagenes de camaras ya calibradas focalmente.
 
-La relevancia de esta variante es practica: reduce aproximadamente a la mitad el espacio en disco del modelo original sin alterar de forma medible el resultado de la estimacion. Segun la model card, sobre cuatro videos Pose2Sim capturados con una plataforma calibrada Qualisys, las estimaciones compacta y original difirieron como maximo 0,0024 grados entre las cuatro camaras, con un error de entre 0,8 y 1,8 grados frente a la referencia independiente.
+El problema que resuelve es el tamano del fichero de pesos. La red "field" original ocupa 118,22 MB; esta version la reduce a 60,65 MB almacenando los pesos grandes en float16 y restaurandolos a float32 durante la computacion. Segun las mediciones del autor, la estimacion vertical resultante difiere como maximo 0,0024 grados respecto a los pesos originales en cuatro camaras de un rig calibrado con Qualisys, con un error frente a la referencia independiente de aproximadamente 0,8 a 1,8 grados en ambos formatos.
 
-No se trata de un modelo de lenguaje ni de un modelo generativo: es una red neuronal especializada en vision por computador para calibracion de camaras, empaquetada como artefacto ONNX listo para integrarse en el ecosistema Caliscope. El repositorio ocupa 0,1 GB y se distribuye bajo licencia Apache 2.0.
+Su relevancia es practica: permite sustituir el fichero `geocalib_fields.onnx` dentro de una instalacion de Caliscope sin tocar codigo, reduciendo a la mitad la descarga del modelo en pipelines de captura de movimiento multi-camara.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal GeoCalib (pinhole) exportada a ONNX; pesos grandes almacenados en float16 y restaurados a float32 en computo |
+| Arquitectura | Red neuronal de vision GeoCalib (modulo "field" para estimacion de gravedad), exportada a ONNX; no es un transformer de lenguaje |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | Almacenamiento float16 con computo en float32 |
-| Idiomas soportados | no aplica |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`geocalib_fields.onnx`) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | float16 para almacenamiento de pesos grandes, con restauracion a float32 para computo |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (fichero `geocalib_fields.onnx`, 60,65 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportacion ONNX de la red de campos de GeoCalib, un sistema de calibracion de camaras basado en optimizacion differentiable que estima parametros intrinsecos y la direccion de la gravedad a partir de una sola imagen. La variante aqui publicada corresponde a la red pinhole utilizada por Caliscope para la ruta de estimacion vertical con focales ya calibradas. No se dispone de informacion sobre el numero de parametros, el volumen de datos de entrenamiento ni la composicion del dataset en la informacion proporcionada.
+El modelo es una exportacion ONNX determinista de la red GeoCalib de GeoCalib (cvg/GeoCalib), concretamente el modulo "field" de la red pinhole. GeoCalib aborda la calibracion de camara desde una perspectiva de optimizacion: en lugar de predecir parametros de camara de forma directa, la red estima un campo de direcciones de gravedad que un solver posterior explota junto con la calibracion focal existente para determinar cual es la direccion vertical de la escena.
 
-La innovacion tecnica de este artefacto concreto es el esquema de almacenamiento mixto: los tensores de mayor tamano se guardan en float16 para reducir el peso del fichero de 118,22 MB a 60,65 MB, y se convierten a float32 antes de las operaciones, de modo que el computo se mantiene en precision completa. El export original procede del autor de Caliscope y es deterministico. No consta informacion sobre RLHF, DPO ni tecnicas de decodificacion especulativa, que no aplican a este tipo de modelo.
+Esta variante no reentrena la red: parte del export ONNX de `mprib/geocalib-fields-onnx` y aplica un reempaquetado de precision donde los pesos de mayor tamano se guardan en float16 y se convierten de vuelta a float32 en tiempo de ejecucion. El resultado es un grafo ONNX de 60,65 MB frente a los 118,22 MB del original, con una diferencia maxima de 0,0024 grados en la estimacion vertical sobre el conjunto de prueba del autor. No se dispone de informacion sobre datos de entrenamiento, numero de tokens o proceso de ajuste, ya que el modelo hereda el entrenamiento del GeoCalib original y esta ficha no documenta esos detalles.
 
 ## Capacidades
 
-- Estimacion de la direccion vertical (gravedad) en imagenes de calibracion de camaras.
-- Estimacion de parametros intrinsecos de camara en el marco de GeoCalib (red pinhole).
-- Integracion directa con la API `estimate_vertical` de Caliscope 0.12.0.
-- Ejecucion via ONNX Runtime, sin dependencia de frameworks de deep learning completos.
-- Compatibilidad con el flujo de calibracion multi-camara de Caliscope.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No dispone de modo thinking, vision general, audio ni generacion de texto.
+- Estimacion de la direccion vertical (gravedad) en imagenes de camaras con longitud focal conocida.
+- Integracion directa con el solver de Caliscope 0.12.0 mediante la API Python `estimate_vertical`.
+- Ejecucion en ONNX Runtime, con soporte para almacenamiento en float16 y computo en float32.
+- Sustitucion drop-in del fichero de pesos original sin modificar el codigo de Caliscope.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es un modelo puramente de vision para calibracion.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Calibracion de plataformas multi-camara en captura de movimiento: el modelo estima la direccion vertical de cada camara a partir de las focales ya calibradas, integrandose en el pipeline de Caliscope para rigs de varias camaras.
-- Analisis biomecanico con Pose2Sim: al reducir el peso del artefacto a la mitad, se simplifica el despliegue en entornos donde el espacio de almacenamiento o el ancho de banda de distribucion es limitado.
-- Despliegue en contenedores o imagenes Docker de calibracion: el fichero ONNX de 60,65 MB se incorpora facilmente a imagenes ligeras que ejecutan Caliscope con ONNX Runtime.
-- Validacion cruzada de calibraciones: la baja discrepancia (maximo 0,0024 grados) frente a los pesos originales permite sustituir el modelo sin recalibrar ni reajustar umbrales del solver.
-- Procesado por lotes de videos de calibracion: la inferencia ONNX puede ejecutarse en CPU o GPU dentro de pipelines automatizados que procesan conjuntos de videos de referencia.
-- Reproducibilidad en investigacion: al ser un export deterministico con licencia Apache 2.0, facilita la replicacion de experimentos de calibracion en publicaciones y auditorias.
-- Entornos con restricciones de descarga: el menor tamano del fichero reduce el coste de distribucion a equipos remotos o de campo.
+- Captura de movimiento multi-camara con Caliscope: sustituir el fichero `geocalib_fields.onnx` en la carpeta de modelos para reducir el tamano de descarga de 118,22 MB a 60,65 MB sin cambiar el pipeline de estimacion vertical.
+- Despliegue en entornos con ancho de banda limitado: alojar el modelo en un servidor interno o en un rig de captura con conectividad reducida, donde ahorrar casi 60 MB por instalacion es relevante.
+- Procesamiento por lotes de videos Pose2Sim: ejecutar `estimate_vertical` sobre grabaciones de varias camaras en un rig calibrado, aprovechando que el error frente a la referencia independiente (0,8 a 1,8 grados) es equivalente al de los pesos originales.
+- Validacion de calibracion en laboratorio: usar la estimacion vertical como comprobacion cruzada de la orientacion de camaras en un rig calibrado con Qualisys u otro sistema de referencia.
+- Contenedores y despliegues reproducibles: incluir el modelo en una imagen Docker o en un paquete de instalacion de Caliscope con un fichero de pesos mas ligero y verificable.
+- Pruebas de regresion de software: comparar las salidas de esta version compacta con los pesos originales para detectar cambios en el solver de Caliscope entre versiones.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una validacion sobre cuatro videos Pose2Sim de una plataforma calibrada con Qualisys:
+Datos declarados por el autor del modelo en el model-index de la model card (no verificados):
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Diferencia maxima compacto vs. original (4 camaras) | 0,0024 grados |
-| Error frente a referencia independiente (ambos formatos) | 0,8 a 1,8 grados |
-| Tamano del fichero compacto | 60,65 MB |
-| Tamano del fichero original | 118,22 MB |
+| Field network (MB) | 60,65 |
+| Reference Field network (MB) | 118,22 |
+| Largest vertical deviation from stock (degrees) | 0,0024 |
+| Error frente a referencia independiente, ambos formatos | aproximadamente 0,8 a 1,8 grados |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no aplican a este tipo de modelo.
+Tarea evaluada: `camera-calibration`. Conjunto de prueba: `strangelab-caliscope-vertical`, descrito como "Strange Lab test — Caliscope 0.12.0 vertical estimation with known focal length. Four cameras on one calibrated rig." Fuente: "Strange Lab measurements and limitations".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el fichero ONNX ocupa 60,65 MB, por lo que la huella de memoria es muy reducida y compatible con practicamente cualquier GPU.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (CUDA); tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna e incluso en equipos sin GPU dedicada mediante ejecucion en CPU.
-- Opciones de despliegue: ONNX Runtime (via Caliscope 0.12.0), integracion mediante el downloader de Caliscope o instalacion manual del fichero en `MODELS_DIR`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el fichero de pesos ocupa 60,65 MB, por lo que el consumo de memoria es bajo y cabe en cualquier GPU consumer.
+- GPU recomendadas: no disponible; al ser un modelo ONNX de vision de ~60 MB, puede ejecutarse en CPU o en GPU consumer (por ejemplo, RTX 3060 o superiores) sin problemas.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con soporte ONNX Runtime, e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime dentro de Caliscope 0.12.0; el modelo se carga como fichero `geocalib_fields.onnx` en la carpeta `MODELS_DIR` de Caliscope.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Uso |
+| Modelo | Tamano | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| strangelab/geocalib-caliscope-fp16-storage | ONNX fp16/float32 | 60,65 MB | Apache 2.0 | Caliscope (vertical con focales calibradas) |
-| mprib/geocalib-fields-onnx | ONNX float32 | 118,22 MB | no disponible en la informacion | Caliscope (modelo base original) |
-| GeoCalib (cvg/GeoCalib) | Red original (PyTorch) | no disponible | no disponible en la informacion | Calibracion general de camaras |
+| `strangelab/geocalib-caliscope-fp16-storage` | 60,65 MB (ONNX) | Estimacion vertical con focal conocida (Caliscope) | apache-2.0 | Hugging Face |
+| `mprib/geocalib-fields-onnx` | 118,22 MB (ONNX) | Estimacion vertical con focal conocida (Caliscope) | apache-2.0 | Hugging Face |
+| GeoCalib original (cvg/GeoCalib) | no disponible | Calibracion de camara y gravedad | no disponible | GitHub |
 
-La comparativa se limita al linaje directo del modelo, ya que no se dispone de datos de otras alternativas especializadas en la misma tarea dentro de la informacion proporcionada.
+La diferencia principal frente al modelo base es el tamano (60,65 MB frente a 118,22 MB) con una desviacion maxima de 0,0024 grados. No se dispone de comparativas con otros modelos de calibracion de camara en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La validacion reportada cubre unicamente la ruta de estimacion vertical con focales calibradas; no se ha verificado el comportamiento en otras rutas de calibracion.
-- El error frente a la referencia independiente (0,8 a 1,8 grados) es el mismo que el del modelo original, por lo que la sustitucion no mejora la precision, solo reduce el tamano.
-- El instalador oficial de Caliscope sigue apuntando a los pesos originales; la sustitucion requiere instalar el fichero manualmente en `MODELS_DIR` con el nombre `geocalib_fields.onnx`.
-- Si se restaura el modelo original o se elimina el reemplazo, es necesario volver a ejecutar la estimacion vertical.
-- No se dispone de informacion sobre sesgos, riesgos de alucinacion (no aplica a un modelo de vision) ni limitaciones de idioma.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de GeoCalib upstream antes de redistribuir.
-- El repositorio no registra descargas ni likes, por lo que no existe evidencia de uso en produccion por parte de la comunidad.
+- Las mediciones de rendimiento (0,0024 grados de desviacion maxima y 0,8 a 1,8 grados de error frente a la referencia) estan declaradas por el autor y marcadas como no verificadas.
+- La evaluacion cubre unicamente el camino de estimacion vertical con focal calibrada de Caliscope 0.12.0; no se documentan otros modos de uso.
+- El conjunto de prueba se limita a cuatro camaras de un unico rig calibrado con Qualisys, por lo que la generalizacion a otros rigs o condiciones no esta demostrada.
+- La sustitucion del fichero de pesos es manual: hay que localizar la carpeta de modelos de Caliscope y reemplazar `geocalib_fields.onnx`; el descargador oficial sigue apuntando a los pesos originales.
+- No es un modelo de lenguaje: no tiene capacidades de texto, codigo, agentes ni multilingues, y no debe evaluarse con benchmarks como MMLU o HumanEval.
+- La licencia apache-2.0 permite uso comercial, pero se recomienda revisar las referencias upstream incluidas en el paquete (GeoCalib y el export ONNX de Caliscope).
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de idioma, ya que el modelo no procesa texto.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/strangelab/geocalib-caliscope-fp16-storage)
-- [Modelo base ONNX (mprib/geocalib-fields-onnx)](https://huggingface.co/mprib/geocalib-fields-onnx/tree/c4982590dedf8e532a37db7174289e90fa53b6a6)
-- [GeoCalib y paper (GitHub cvg/GeoCalib)](https://github.com/cvg/GeoCalib)
-- [Guia de scripting de Caliscope](https://mprib.github.io/caliscope/scripting/)
-- [Videos de prueba y referencia Pose2Sim](https://github.com/perfanalytics/pose2sim/tree/main/Pose2Sim/Demo_SinglePerson)
+- Hugging Face: https://huggingface.co/strangelab/geocalib-caliscope-fp16-storage
+- Modelo base ONNX: https://huggingface.co/mprib/geocalib-fields-onnx/tree/c4982590dedf8e532a37db7174289e90fa53b6a6
+- GeoCalib y paper: https://github.com/cvg/GeoCalib
+- Guia de scripting de Caliscope: https://mprib.github.io/caliscope/scripting/
+- Videos de prueba y referencia Pose2Sim: https://github.com/perfanalytics/pose2sim/tree/main/Pose2Sim/Demo_SinglePerson
+- Mediciones y limitaciones del autor: https://huggingface.co/strangelab/geocalib-caliscope-fp16-storage/blob/6e97150235a76997e6a0ae17b6958e017ba2000e/README.md

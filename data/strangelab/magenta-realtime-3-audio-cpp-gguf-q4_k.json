@@ -1,0 +1,124 @@
+{
+  "schema": 2,
+  "id": "strangelab/Magenta-RealTime-3-audio.cpp-GGUF-Q4_K",
+  "slug": "strangelab-magenta-realtime-3-audio-cpp-gguf-q4_k",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Magenta-RealTime-3-audio.cpp-GGUF-Q4_K",
+  "created_at": "2026-12-19T00:18:38.000Z",
+  "updated_at": "2026-12-19T00:27:23.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "audio.cpp",
+  "languages": [],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "magenta-realtime-3",
+    "music-generation",
+    "accompaniment",
+    "audio-to-audio",
+    "bass",
+    "metal",
+    "base_model:google/magenta-realtime-3",
+    "base_model:quantized:google/magenta-realtime-3",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2582965736,
+  "parameters_human": "2.58B",
+  "storage_bytes": 2460582048,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": "google/magenta-realtime-3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q8_0 GGUF download in bytes",
+      "value": 3594652384
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q8_0 intervals in chord out of 192",
+      "value": 101
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q8_0 intervals on chord root out of 192",
+      "value": 44
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q8_0 seconds for six clips including startup",
+      "value": 160.4
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q8_0 seconds of audio returned",
+      "value": 47.76
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q8_0 samples at or above 0.9999 absolute amplitude",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q4_K GGUF download in bytes",
+      "value": 2460582048
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q4_K intervals in chord out of 192",
+      "value": 116
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q4_K intervals on chord root out of 192",
+      "value": 48
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q4_K seconds for six clips including startup",
+      "value": 118.68
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q4_K seconds of audio returned",
+      "value": 47.76
+    },
+    {
+      "task": null,
+      "dataset": "Six GuitarSet performances, one eight-second excerpt per player. 192 quarter-second intervals. Spectral proxy only. Apple M4, Metal, audio.cpp v0.9.8. Offline, one process per clip.",
+      "metric": "Q4_K samples at or above 0.9999 absolute amplitude",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

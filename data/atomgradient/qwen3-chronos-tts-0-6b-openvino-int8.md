@@ -2,48 +2,55 @@
 
 ## Resumen
 
-Qwen3-Chronos-TTS-0.6B-OpenVINO-INT8 es un paquete de sintesis de voz (text-to-speech) derivado de los pesos de Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, adaptado por el usuario AtomGradient para ejecutarse sobre el runtime Intel OpenVINO en formato IR cuantizado a INT8. El modelo esta pensado para inferencia on-device en CPU x86_64, y se distribuye como un paquete compatible con el SDK chronos-infer en su version 0.6.15.
+Qwen3-Chronos-TTS-0.6B-OpenVINO-INT8 es un paquete de sintesis de voz (text-to-speech) derivado de los pesos de Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice y adaptado por el usuario AtomGradient para ejecutarse mediante el runtime de Intel OpenVINO en formato IR cuantizado a INT8 sobre arquitecturas x86_64. El modelo base pertenece a la familia Qwen3-TTS de Alibaba/Qwen, con 0,6 mil millones de parametros y una tasa de generacion de audio de 12 Hz, disenada para sintesis de voz personalizable con voces predefinidas.
 
-El paquete ocupa 1,9 GB en el repositorio e incluye un manifest con los ficheros requeridos, sus tamanos y checksums SHA-256. La API expuesta permite sintetizar texto indicando un identificador de voz (por ejemplo, "serena") y un idioma (por ejemplo, "english"), devolviendo muestras PCM y la frecuencia de muestreo. La relevancia de esta variante radica en que permite desplegar TTS de 0,6B parametros en equipos sin GPU dedicada, a coste de una posible perdida de calidad por la cuantizacion INT8.
+La relevancia de este paquete concreto reside en su enfoque on-device: al convertir los pesos a OpenVINO IR en INT8, el modelo puede ejecutarse en CPU Intel sin necesidad de GPU dedicada, lo que lo hace adecuado para despliegues en portatiles, equipos de escritorio y dispositivos edge. Se distribuye a traves del SDK chronos-infer (version 0.6.16) con una API de sesion TTS que acepta texto, identificador de voz e idioma.
 
-No se dispone de informacion sobre el pipeline declarado, la licencia, los idiomas soportados ni datos de entrenamiento en la informacion proporcionada.
+El repositorio ocupa 1,9 GB e incluye un manifiesto con tamanos y sumas SHA-256 de los ficheros requeridos por el SDK. No se dispone de informacion publicada sobre licencia, idiomas soportados ni benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de Qwen3-TTS-12Hz-0.6B-CustomVoice) |
-| Parametros totales | 0,6B (segun el nombre del paquete) |
-| Parametros activos | No disponible |
+| Arquitectura | No disponible (modelo TTS derivado de Qwen3-TTS-12Hz-0.6B-CustomVoice) |
+| Parametros totales | 0,6 B (segun nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | INT8 (OpenVINO IR) |
-| Idiomas soportados | No disponible (la API acepta un parametro `language`, con "english" como ejemplo) |
+| Idiomas soportados | No disponible (la API acepta parametro `language`, con ejemplo en ingles) |
 | Licencia | No disponible |
-| Formato de pesos | OpenVINO IR (INT8), empaquetado con manifest y checksums SHA-256 |
+| Formato de pesos | OpenVINO IR (INT8) |
+| Tamano del repositorio | 1,9 GB |
+| Plataforma objetivo | Intel OpenVINO, x86_64 |
+| SDK requerido | chronos-infer==0.6.16 |
+| Tasa de generacion de audio | 12 Hz (segun nombre del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo. Por el nombre y el origen declarado, se trata de una adaptacion de los pesos de Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, un modelo de sintesis de voz de 0,6B parametros con una tasa de 12 Hz, convertido a formato OpenVINO IR y cuantizado a INT8 para su ejecucion en CPU x86_64 mediante el runtime de Intel OpenVINO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. El nombre del modelo base, Qwen3-TTS-12Hz-0.6B-CustomVoice, indica que se trata de un sistema de sintesis de voz de la familia Qwen3 con 0,6 B de parametros y una frecuencia de generacion de tokens de audio de 12 Hz. El paquete distribuido por AtomGradient no entrena un modelo nuevo, sino que adapta los pesos originales al formato OpenVINO IR y los cuantiza a INT8 para su ejecucion en CPU Intel.
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineamiento como RLHF o DPO, ni innovaciones tecnicas concretas mas alla de la propia conversion a OpenVINO IR y la cuantizacion INT8. El paquete incluye un fichero NOTICE.md con la atribucion de los pesos originales.
+Tampoco se detallan los datos de entrenamiento, la composicion del dataset, ni si el modelo base empleo tecnicas de RLHF o DPO. La model card unicamente documenta el proceso de adaptacion de pesos y el procedimiento de ejecucion mediante el SDK chronos-infer.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en un idioma indicado mediante el parametro `language`.
-- Seleccion de voz mediante el parametro `voice_id` (el ejemplo de la model card usa "serena").
-- Salida de audio en formato PCM con frecuencia de muestreo reportada por el SDK (`audio.sample_rate_hz`).
-- Ejecucion on-device en CPU x86_64 mediante OpenVINO, sin requerir GPU.
-- Integracion con el SDK chronos-infer 0.6.15 a traves de la clase `TTSSession` y el metodo `open_openvino`.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo de pensamiento.
+- Sintesis de voz (text-to-speech) a partir de texto en lenguaje natural.
+- Seleccion de voz mediante el parametro `voice_id` (el ejemplo de la model card usa `serena`).
+- Seleccion de idioma mediante el parametro `language` (el ejemplo usa `english`).
+- Generacion de audio PCM con tasa de muestreo devuelta por la API (`sample_rate_hz`).
+- Ejecucion on-device en CPU Intel x86_64 mediante OpenVINO.
+- Integracion programatica a traves del SDK chronos-infer con contexto gestor (`with TTSSession.open_openvino(...)`).
+- Verificacion de integridad de ficheros mediante manifiesto con sumas SHA-256.
+- No se documentan capacidades de vision, tool calling, agentes ni razonamiento multi-paso; se trata exclusivamente de un modelo TTS.
 
 ## Casos de uso
 
-- **Lectura de notificaciones en aplicaciones de escritorio**: el modelo puede sintetizar mensajes cortos como "Your parcel has arrived." en CPU, lo que permite integrar avisos por voz en aplicaciones de escritorio sin depender de servicios en la nube ni de GPU.
-- **Asistentes de voz locales en equipos x86_64**: al ejecutarse sobre OpenVINO en CPU, encaja en estaciones de trabajo, mini-PC o portatiles sin GPU dedicada donde se requiera privacidad y funcionamiento offline.
-- **Sistemas de megafonia y avisos en entornos industriales**: la API sincrona de `TTSSession` facilita generar locuciones puntuales para paneles de control o sistemas de alertas en planta.
-- **Prototipado rapido de interfaces conversacionales**: el SDK chronos-infer permite abrir una sesion y sintetizar texto en pocas lineas, adecuado para validar experiencias de voz antes de invertir en infraestructura mayor.
-- **Accesibilidad en aplicaciones web o de escritorio**: lectura en voz alta de contenido para usuarios con discapacidad visual, ejecutandose localmente y sin coste por peticion.
-- **Generacion de locuciones para contenidos internos**: creacion de audios para tutoriales, demos o documentacion corporativa donde no se requiere calidad de estudio sino disponibilidad y control local.
+- Sintesis de voz on-device en portatiles y equipos de escritorio Intel: el modelo se ejecuta en CPU mediante OpenVINO IR INT8, sin requerir GPU dedicada, lo que permite integrar TTS en aplicaciones de escritorio con requisitos de privacidad (el texto no sale del equipo).
+- Asistentes de voz locales para aplicaciones de accesibilidad: lectura de texto en pantalla, notificaciones o documentos para usuarios con discapacidad visual, aprovechando la ejecucion local y la API sencilla de `synthesize`.
+- Generacion de avisos y locuciones en sistemas embebidos o edge con CPU x86_64: mensajes de estado, alertas de sistemas industriales o kioscos interactivos donde no hay GPU disponible.
+- Prototipado rapido de funcionalidades TTS en Python: el SDK chronos-infer permite abrir una sesion con `TTSSession.open_openvino` y sintetizar frases en pocas lineas, adecuado para validar ideas antes de invertir en infraestructura.
+- Integracion en pipelines de generacion de contenido de audio: narracion de articulos, resumenes o guiones con seleccion de voz e idioma por parametro, siempre que el entorno de ejecucion sea x86_64 con OpenVINO.
+- Pruebas de conformidad y verificacion de integridad en despliegues: el manifiesto con SHA-256 permite validar que los ficheros de pesos no se han corrompido antes de cargar el modelo en produccion.
+- Evaluacion comparativa de cuantizacion INT8 en TTS: util para medir el impacto de la cuantizacion OpenVINO en calidad de audio y latencia frente a los pesos originales en punto flotante.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +58,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: no aplica en el backend OpenVINO, que ejecuta en CPU x86_64; el paquete ocupa 1,9 GB en disco.
-- **GPU recomendadas**: no disponibles; el backend documentado es Intel OpenVINO sobre CPU x86_64.
-- **Compatibilidad con GPU de consumo**: no se documenta soporte para GPU de consumo (RTX 4090, etc.) en la informacion disponible.
-- **Opciones de despliegue**: SDK chronos-infer 0.6.15 con soporte OpenVINO; descarga mediante `hf download`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles.
+- VRAM: no aplica para el backend OpenVINO en CPU; el modelo esta disenado para ejecucion en CPU Intel x86_64. El repositorio ocupa 1,9 GB en disco.
+- GPU recomendadas: no se documentan; el paquete esta orientado a CPU Intel con OpenVINO. No se especifica compatibilidad con GPU Intel (iGPU/dGPU) en la informacion proporcionada.
+- Cabe en consumer GPU: no aplica segun la documentacion; el objetivo declarado es ejecucion on-device en x86_64 con OpenVINO.
+- Opciones de despliegue: SDK chronos-infer 0.6.16 con backend OpenVINO (`TTSSession.open_openvino`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requisito de plataforma: x86_64 con runtime OpenVINO instalado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-Chronos-TTS-0.6B-OpenVINO-INT8 | 0,6B | No disponible | No disponible | No disponible | Hugging Face (OpenVINO IR INT8) |
-| Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | 0,6B | No disponible | No disponible | No disponible | Hugging Face (pesos originales) |
+| Qwen3-Chronos-TTS-0.6B-OpenVINO-INT8 | 0,6 B | No disponible | OpenVINO IR INT8 | No disponible | Adaptacion on-device de Qwen3-TTS para CPU Intel |
+| Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | 0,6 B | No disponible | No disponible | No disponible | Modelo base original del que derivan los pesos |
+| Otras alternativas TTS open source | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-No se dispone de informacion sobre otros modelos comparables en la misma categoria (TTS de ~0,6B en formato OpenVINO INT8) en la informacion proporcionada.
+La unica comparativa documentada con certeza es frente al modelo base Qwen3-TTS-12Hz-0.6B-CustomVoice, del cual este paquete adapta los pesos a OpenVINO IR INT8. No se dispone de informacion suficiente para comparar con otros sistemas TTS como Piper, Coqui XTTS o Kokoro.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en la informacion disponible; antes de un uso comercial es necesario consultar el fichero NOTICE.md y la licencia del modelo original Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice.
-- La cuantizacion INT8 puede introducir degradacion en la calidad de la voz sintetizada respecto a los pesos originales en precision completa; no se documentan evaluaciones objetivas (MOS, WER) que lo cuantifiquen.
-- El paquete esta restringido a CPU x86_64 con runtime OpenVINO; no se documenta soporte para ARM, GPU NVIDIA ni Apple Silicon.
-- No se especifican los idiomas realmente soportados; la API acepta un parametro `language`, pero solo se muestra "english" como ejemplo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un paquete recien publicado y sin validacion comunitaria.
-- No se documenta el pipeline declarado ni el formato de audio de salida mas alla de PCM y frecuencia de muestreo.
-- Al estar empaquetado con un manifest de checksums, cualquier modificacion del layout de ficheros puede romper la carga en el SDK.
+- Licencia no disponible: no se especifica la licencia del paquete ni la del modelo base en la informacion proporcionada, por lo que no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar NOTICE.md y la licencia del modelo original antes de desplegar en produccion.
+- Idiomas soportados no documentados: la API acepta un parametro `language`, pero solo se muestra un ejemplo en ingles; no se confirma que idiomas estan realmente soportados ni su calidad.
+- Restriccion de plataforma: el paquete esta compilado para OpenVINO en x86_64; no es portable a ARM, Apple Silicon ni GPU NVIDIA sin reconversion.
+- Dependencia de SDK especifico: requiere chronos-infer==0.6.16 y el runtime OpenVINO; no es compatible con frameworks estandar como transformers, llama.cpp o vLLM.
+- Calidad de audio tras cuantizacion INT8: no se han publicado metricas (MOS, WER, similitud de hablante) que cuantifiquen el impacto de la cuantizacion frente a los pesos originales.
+- Repositorio con muy poca traccion (30 descargas, 0 likes) y sin pipeline declarado: no hay evidencia publica de validacion por la comunidad.
+- Riesgo de alucinacion en TTS: como todo sistema generativo de audio, puede producir pronunciaciones incorrectas, prosodia atipica o artefactos en textos fuera de dominio; no se documentan mecanismos de mitigacion.
+- No se documentan sesgos de voz ni diversidad de hablantes; el unico `voice_id` de ejemplo es `serena`.
+- Ausencia de benchmarks: no hay datos publicados de latencia, throughput ni calidad subjetiva, lo que dificulta evaluar su idoneidad para produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AtomGradient/Qwen3-Chronos-TTS-0.6B-OpenVINO-INT8
-- Modelo original: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-- Aviso de atribucion de pesos: NOTICE.md dentro del repositorio del paquete
+- Repositorio Hugging Face: https://huggingface.co/AtomGradient/Qwen3-Chronos-TTS-0.6B-OpenVINO-INT8
+- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+- Aviso de atribucion de pesos: NOTICE.md (referenciado en la model card, dentro del repositorio)

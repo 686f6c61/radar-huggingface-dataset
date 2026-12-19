@@ -1,106 +1,85 @@
 # ukisai/Swift-Inkling-2-Mini-GGUF
 
 ## Resumen
+Swift Inkling 2 Mini GGUF es la distribucion cuantizada en formato GGUF de Swift Inkling 2 Mini, un modelo derivado por UkisAI a partir de Inkling 2 Mini (Thinking Machines) con el objetivo de reducir el "razonamiento excesivo". Segun la model card, emplea un 58,6 % menos de tokens de pensamiento manteniendo un rendimiento casi identico (perdida inferior al 1 %) y logrando hasta 2,4 veces mas velocidad en varias tareas.
 
-Swift Inkling 2 Mini es un modelo de lenguaje multimodal (texto e imagen) desarrollado por UkisAI como derivado de Inkling 2 Mini, el modelo base de Thinking Machines. Su propuesta central es el "razonamiento eficiente": mediante una etapa de post-entrenamiento que penaliza los tokens asociados a sobrepensamiento patológico (bucles de razonamiento sin salida), el modelo reduce el consumo de tokens de pensamiento en un 58,6 % manteniendo una pérdida de rendimiento inferior al 1 % respecto al modelo original, lo que se traduce en una aceleración de hasta 2,4x en varias tareas.
+El modelo tiene 26.070.385.152 parametros totales (segun metadatos del Hub), arquitectura MoE segun las etiquetas del repositorio, y pipeline image-text-to-text, por lo que admite entrada de imagen y texto. La cuantizacion se ha generado con llama.cpp y esta pensada para ejecutarse con runtimes compatibles como llama-server.
 
-La arquitectura es de tipo Mixture of Experts (MoE), según las etiquetas del repositorio, con 26.070 millones de parámetros totales. El modelo está orientado a tareas agénticas y de razonamiento, con soporte declarado para terminal-bench, tool calling y flujos multi-paso, además de entrada image-text-to-text. La licencia es Apache 2.0, lo que facilita su uso comercial.
-
-Esta ficha corresponde específicamente a la variante cuantizada en formato GGUF publicada por el propio autor, derivada directamente del modelo en safetensors mediante llama.cpp. Está pensada para ejecutarse con runtimes compatibles como `llama-server`, lo que permite desplegar el modelo en hardware más modesto que el requerido por los pesos en BF16.
+Su relevancia actual radica en la eficiencia de tokens en tareas de razonamiento y agenticas (etiquetas agentic y terminal-bench): reducir la traza de pensamiento sin degradar la precision abarata la inferencia y disminuye bucles de sobrepensamiento sin salida. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; multimodal image-text-to-text |
-| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Arquitectura | MoE (segun etiquetas del repositorio); detalles de capas y atencion no disponibles |
+| Parametros totales | 26.070.385.152 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (multiples niveles de cuantizacion; niveles concretos no especificados) |
+| Tipos de cuantizacion | multiples niveles GGUF generados con llama.cpp (tamanos concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (derivado de safetensors via llama.cpp) |
+| Formato de pesos | GGUF (modelo base en safetensors: ukisai/Swift-Inkling-2-Mini) |
 
 ## Arquitectura y entrenamiento
+La model card indica que Swift Inkling 2 Mini es un derivado de Inkling 2 Mini (Thinking Machines) con arquitectura MoE y capacidad multimodal de entrada (image-text-to-text). El repositorio no detalla numero de capas, dimensiones, mecanismo de atencion ni parametros activos por token.
 
-El modelo base Inkling 2 Mini emplea una arquitectura Mixture of Experts, tal como indican las etiquetas del repositorio, con 26,07 mil millones de parámetros totales. La variante Swift se obtiene mediante una etapa de post-entrenamiento específica: el equipo de UkisAI identificó qué tokens estaban vinculados al sobrepensamiento patológico y los penalizó sin recompensar directamente una menor longitud de razonamiento. El modelo resultante se usó después como profesor en un proceso de destilación on-policy contextual, lo que produjo trazas de razonamiento más comprimidas manteniendo la precisión.
-
-El resultado son trazas de pensamiento más cortas y, según el autor, menos errores de sobrepensamiento (bucles de razonamiento sin salida). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni los detalles del proceso de alineación (RLHF/DPO) más allá de la descripción de la destilación. La variante GGUF se genera directamente desde los pesos del modelo base con llama.cpp, sin cambios adicionales en los pesos más allá de la cuantización.
+El enfoque de entrenamiento descrito consiste en identificar los tokens asociados a "sobrepensamiento patologico" y penalizarlos sin recompensar directamente trazas mas cortas; posteriormente se uso ese modelo como profesor para destilacion on-policy contextual, lo que produce trazas de razonamiento comprimidas manteniendo la precision. La model card reporta menos errores de sobrepensamiento (bucles de razonamiento sin salida). No se especifican volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Las cuantizaciones GGUF se derivan directamente del modelo base con llama.cpp.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso con modo de pensamiento (thinking mode) comprimido.
-- Razonamiento eficiente en tokens: trazas más cortas con pérdida de precisión inferior al 1 % frente al modelo base.
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text).
-- Soporte de tool calling / function calling, orientado a flujos agénticos.
-- Capacidades agénticas evaluadas en terminal-bench, incluyendo tareas de terminal y ejecución de comandos.
-- Reducción de bucles de razonamiento sin salida gracias al post-entrenamiento específico.
-- Conversacional multi-turno (etiqueta `conversational`).
-- Compatibilidad con endpoints (`endpoints_compatible`).
+- Generacion de texto y razonamiento con trazas de pensamiento comprimidas (etiquetas think), orientado a eficiencia de tokens.
+- Capacidad multimodal de entrada imagen-texto (pipeline image-text-to-text).
+- Razonamiento agentico y uso en entornos de terminal (etiquetas agentic y terminal-bench).
+- Generacion de codigo y resolucion de problemas de programacion (la demo de la model card usa un prompt de LiveCodeBench v6).
+- Conversacion multi-turno (etiqueta conversational).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte multilingue: no disponible.
+- Tool calling / function calling: no documentado en la informacion disponible.
 
 ## Casos de uso
-
-- Agentes de terminal y automatización de sistemas: el modelo está evaluado en terminal-bench y soporta tool calling, por lo que puede integrarse en agentes que ejecutan comandos, inspeccionan salidas y corrigen errores en un bucle multi-paso con menor coste de tokens por tarea.
-- Asistentes de código en producción: con razonamiento comprimido y soporte de function calling, encaja en pipelines de CI/CD donde el modelo analiza fallos de build, propone parches y consulta herramientas externas sin generar trazas de pensamiento excesivamente largas.
-- Atención al cliente automatizada: la etiqueta conversacional y el soporte multi-turno permiten gestionar diálogos con historial; la reducción de tokens de pensamiento baja la latencia y el coste por interacción en comparación con el modelo base.
-- Procesamiento de documentos con imagen: al aceptar entrada image-text-to-text, puede extraer información de capturas, formularios escaneados o diagramas y responder preguntas sobre ellos en un mismo flujo.
-- Razonamiento sobre datos con presupuesto de latencia ajustado: en tareas donde el modelo base generaba trazas largas, la variante Swift ofrece hasta 2,4x de aceleración con pérdida menor al 1 %, adecuado para sistemas interactivos.
-- Despliegue en hardware de gama media: la distribución en GGUF permite ejecutar el modelo con llama.cpp en equipos sin GPUs de datacenter, útil para prototipado local, entornos de desarrollo y demos.
-- Evaluación comparativa de eficiencia de razonamiento: investigadores pueden usar la variante GGUF para estudiar el efecto de la compresión de trazas sobre precisión y latencia en sus propios benchmarks.
+- Agentes de terminal y automatizacion de shell: el modelo esta etiquetado para terminal-bench y tareas agenticas, de modo que puede encadenar comandos y razonar sobre salidas de terminal con trazas mas cortas, reduciendo coste por tarea.
+- Asistentes de programacion en produccion: su capacidad de codigo y su menor consumo de tokens de pensamiento lo hacen adecuado para pipelines de revision o generacion de parches donde la latencia y el coste por llamada son criticos.
+- Razonamiento sobre capturas o diagramas: al aceptar entrada de imagen y texto, puede analizar pantallas de error, diagramas de arquitectura o capturas de interfaz junto a una pregunta textual.
+- Evaluacion y depuracion de modelos de razonamiento: sirve como referencia para estudiar la relacion entre longitud de traza y precision, gracias a su reduccion declarada del 58,6 % en tokens de pensamiento.
+- Despliegue local con llama.cpp: las cuantizaciones GGUF permiten ejecutar el modelo en estaciones de trabajo con llama-server, sin depender de APIs externas, en escenarios de prototipado o entornos con requisitos de privacidad.
+- Chat conversacional de proposito general: la etiqueta conversational y la compatibilidad con endpoints permiten integrarlo como backend de un asistente multi-turno.
+- Tareas de investigacion reproducibles: la model card enlaza protocolos de evaluacion publicos con medias sobre cinco semillas, lo que facilita replicar comparativas frente al modelo base.
 
 ## Benchmarks y rendimiento
-
-La model card incluye una tabla comparativa entre Inkling 2 Mini (base) y Swift Inkling 2 Mini con métricas de score, tokens medios y tokens medianos por benchmark, promediadas sobre cinco semillas (0–4), con resultados en BF16 y una sección aparte para modelos cuantizados. Sin embargo, en la información proporcionada la tabla aparece truncada antes de mostrar los valores numéricos de los benchmarks y las filas de resultados. Por tanto, no es posible reproducir aquí las puntuaciones concretas.
-
-Datos cualitativos sí disponibles en la información:
-
-| Metrica | Valor declarado |
-|---|---|
-| Reduccion de tokens de pensamiento | 58,6 % menos que Inkling 2 Mini |
-| Perdida de rendimiento | inferior al 1 % |
-| Aceleracion en varias tareas | hasta 2,4x |
-| Seeds de evaluacion | 5 (0–4) por modelo |
-
-No se han publicado en la información disponible los valores numéricos por benchmark (MMLU, HumanEval, GSM8K, LiveCodeBench, terminal-bench, etc.), por lo que no se incluyen cifras concretas.
+La model card incluye una tabla comparativa entre Inkling 2 Mini y Swift Inkling 2 Mini (resultados BF16, medias de cinco semillas 0-4, con protocolos de evaluacion publicados en el repositorio UkisAI/Benchmark_configs). Sin embargo, los valores numericos de esa tabla no estan disponibles en la informacion proporcionada; solo se declara el resumen agregado: 58,6 % menos tokens de pensamiento, perdida inferior al 1 % y hasta 2,4 veces mas velocidad en varias tareas. No se han publicado en la informacion disponible resultados numericos por benchmark (MMLU, HumanEval, GSM8K, etc.) ni resultados de las cuantizaciones GGUF.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con cifras concretas; con 26,07 mil millones de parámetros, los pesos en BF16 ocuparían aproximadamente 52 GB, mientras que las cuantizaciones GGUF de 4 bits rondarían los 13–15 GB, aunque el autor no publica la tabla de tamaños por nivel de cuantización.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, un modelo de 26B en cuantización de 4 bits puede caber en GPUs consumer de 16–24 GB (RTX 4080/4090) y en GPUs de datacenter (A100, H100) para los niveles de mayor precisión.
-- Cabe en GPU consumer: probablemente sí en cuantizaciones bajas, pero el dato no está confirmado en la información disponible.
-- Opciones de despliegue: llama.cpp (`llama-server`), y por extensión runtimes compatibles con GGUF como Ollama o LM Studio; no se mencionan vLLM ni TGI para esta variante.
-- Latencia y throughput estimados: no disponibles; el autor reporta una aceleración de hasta 2,4x frente al modelo base atribuida a la reducción de tokens de razonamiento, no a mejoras del runtime.
+- VRAM estimada: no disponible de forma explicita. Con 26.070.385.152 parametros, una cuantizacion de 4 bits rondaria aproximadamente 13-15 GB de pesos mas overhead de contexto y KV cache; una de 8 bits, en torno a 26-28 GB. Son estimaciones derivadas del numero de parametros, no datos publicados.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria en GPU de 24 GB (por ejemplo RTX 4090) con cuantizaciones de 4 bits, y en A100/H100 con cuantizaciones mayores.
+- GPU de consumo: previsiblemente si en tarjetas de 24 GB con cuantizacion de 4 bits; no confirmado por el autor.
+- Despliegue: llama.cpp (llama-server) es el runtime indicado; otras opciones compatibles con GGUF no se mencionan.
+- Latencia y throughput: no disponibles; la model card declara hasta 2,4 veces mas velocidad que el modelo base en varias tareas, sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift Inkling 2 Mini (GGUF) | 26,07 mil millones | no disponible | MoE multimodal con razonamiento eficiente | Apache 2.0 | GGUF |
-| Inkling 2 Mini (modelo base) | no disponible en la informacion (mismo tamano segun el autor) | no disponible | MoE multimodal con razonamiento estandar | no disponible | safetensors |
-| Swift Inkling 2 GSQ-RCO | no disponible | no disponible | Variante cuantizada GSQ-RCO del mismo modelo | Apache 2.0 (segun repositorio enlazado) | GSQ-RCO |
+| Swift Inkling 2 Mini (GGUF) | 26,07 mil millones | no disponible | MoE multimodal, razonamiento eficiente en tokens | Apache 2.0 | GGUF en Hugging Face |
+| Inkling 2 Mini (base) | no disponible | no disponible | MoE multimodal, razonamiento estandar | no disponible | safetensors en Hugging Face |
+| Swift Inkling 2 (GSQ-RCO) | no disponible | no disponible | Variante GSQ-RCO del mismo linaje | no disponible | GGUF en Hugging Face |
 
-La comparación principal es con su modelo base: Swift Inkling 2 Mini reduce tokens de pensamiento un 58,6 % con pérdida inferior al 1 % y hasta 2,4x de aceleración. No se dispone de datos de benchmarks numéricos ni de comparaciones con modelos de otros desarrolladores en la información proporcionada.
+No se dispone de datos suficientes para comparar con alternativas de otros autores (parametros, contexto y rendimiento de los modelos citados no estan en la informacion proporcionada).
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la información disponible; como todo modelo entrenado con datos web, es probable que herede sesgos, pero el autor no los detalla.
-- Riesgo de alucinación: no cuantificado en la model card; la reducción de trazas de razonamiento podría afectar a la verificación interna en tareas de alta complejidad, aunque el autor afirma que la pérdida de precisión es inferior al 1 % en sus evaluaciones.
-- Idiomas soportados: no declarados; no se puede garantizar un rendimiento multilingüe fuera del inglés sin evaluación propia.
-- Longitud de contexto: no especificada, lo que impide planificar despliegues con documentos largos o historiales extensos.
-- Parámetros activos: al ser MoE, el coste de cómputo real depende de los expertos activados, dato no publicado; las estimaciones de VRAM basadas solo en parámetros totales pueden ser conservadoras.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio y las condiciones del modelo base de Thinking Machines.
-- Madurez: el repositorio tiene 12 descargas y 11 likes en el momento de la consulta, con creación en noviembre de 2026; es un modelo reciente con poca validación externa.
-- La model card está en gran parte en HTML con estilos embebidos y la tabla de benchmarks aparece truncada en la información disponible; conviene consultar la página original para ver los números completos.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado; la reduccion de trazas de razonamiento puede afectar a tareas que requieren verificacion extensa, aunque el autor declara una perdida inferior al 1 %.
+- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingue concreto.
+- Contexto: longitud no disponible, lo que impide planificar cargas con ventanas largas.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de sus terminos; no se han identificado restricciones adicionales en la informacion disponible.
+- Caveats de produccion: el repositorio ocupa 930,2 GB por incluir multiples niveles de cuantizacion; conviene descargar solo el archivo del nivel elegido. Los resultados de benchmarks publicados corresponden a BF16 y no a las cuantizaciones GGUF, cuyo impacto en precision no se detalla. Los parametros activos del MoE no se han publicado, por lo que el coste real por token es incierto.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF
 - Modelo base en safetensors: https://huggingface.co/ukisai/Swift-Inkling-2-Mini
 - Variante GSQ-RCO: https://huggingface.co/ukisai/Swift-Inkling-2-GSQ-RCO-GGUF
-- Modelo original Inkling 2 Mini (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo original Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Web del autor: https://ukisai.com
-- Página de producto: https://ukisai.com/products/swift
-- Configuraciones de benchmark: https://github.com/UkisAI/Benchmark_configs
+- Pagina de producto: https://ukisai.com/products/swift
+- Protocolos de evaluacion: https://github.com/UkisAI/Benchmark_configs
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Licencia: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF/blob/main/LICENSE
-- Demo en vídeo: https://huggingface.co/ukisai/Swift-Inkling-2-Mini/resolve/main/swift-inkling-2-demo.mp4
+- Demo en video: https://huggingface.co/ukisai/Swift-Inkling-2-Mini/resolve/main/swift-inkling-2-demo.mp4

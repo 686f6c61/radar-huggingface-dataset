@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Bull-senuna-nemotron-3.5-lightning-cssk-NVFP4 es una version cuantizada a NVFP4 (formato de 4 bits con escalado de bloque por tensor, implementado via NVIDIA ModelOpt) del modelo BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk, un ajuste fino orientado a checo, eslovaco e ingles construido sobre la familia Nemotron. El modelo base parte de la arquitectura híbrida nemotron_h (Mamba-2 + Transformer con capas de atención), y este artefacto conserva la funcionalidad de generacion de texto conversacional del original reduciendo el peso de los pesos para despliegue en GPUs con soporte de FP4.
+BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk-NVFP4 es una version cuantizada en NVFP4 del modelo BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk, un modelo de generacion de texto basado en la arquitectura Nemotron H (familia Nemotron de NVIDIA, con atencion hibrida) y afinado para conversacion en checo, eslovaco e ingles. El autor es BullAIDestiny y el modelo se distribuye en Hugging Face con acceso restringido (gated), lo que exige aceptar las condiciones de uso antes de la descarga.
 
-El modelo tiene 16.661.042.624 parametros totales y un repositorio de 22,1 GB, lo que refleja que la cuantizacion NVFP4 se aplica a los pesos principales pero conserva componentes en mayor precision (escalas, capas no cuantizadas). El checkpoint esta publicado con acceso restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de su descarga.
+La pieza diferencial de esta variante es la cuantizacion NVFP4 (formato de 4 bits en coma flotante con bloques de escala, generado con NVIDIA ModelOpt), que reduce el peso del repositorio a 22,1 GB y permite desplegar el modelo en GPUs con menos memoria que la version en precision completa. El modelo declara compatibilidad con endpoints y la libreria transformers, con pesos en safetensors.
 
-Su relevancia practica reside en la combinacion de un modelo afinado para lenguas eslavas occidentales (checo y eslovaco) con un formato de cuantizacion de 4 bits optimizado para hardware NVIDIA Blackwell, lo que permite servir un modelo de ~16,6B parametros con un consumo de VRAM notablemente inferior al de la version en bf16, manteniendo la compatibilidad con la libreria transformers y con endpoints compatibles.
+Por su enfoque multilingue checo/eslovaco/ingles y su formato cuantizado para inferencia eficiente, resulta relevante para equipos que necesitan un modelo conversacional de calidad en lenguas eslavas occidentales y quieren servirlo en infraestructura modesta sin renunciar a la arquitectura Nemotron.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nemotron_h (hibrida Mamba-2 + Transformer con atencion) |
-| Parametros totales | 16.661.042.624 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Nemotron H (transformer hibrido, segun el tag `nemotron_h`) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado y no debe inferirse del tamano del repo) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, ModelOpt), etiquetado como 8-bit en metadatos |
+| Tipos de cuantizacion | NVFP4 (4 bits, generada con NVIDIA ModelOpt); el tag indica 8-bit como categoria general |
 | Idiomas soportados | checo (cs), eslovaco (sk), ingles (en) |
-| Licencia | openmdw-1.1 (acceso restringido/gated) |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Licencia | openmdw-1.1 (etiquetada como `license:other` en Hugging Face) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Nemotron con arquitectura nemotron_h, una diseno hibrido que combina capas de espacio de estados (Mamba-2) con capas de atencion Transformer. Esta mezcla busca reducir el coste computacional y de memoria en secuencias largas manteniendo la capacidad de modelado de dependencias globales que aporta la atencion. El checkpoint aqui descrito es un ajuste fino (fine-tune) del modelo Nemotron original, especializado para checo, eslovaco e ingles mediante entrenamiento adicional supervisado; no se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo se basa en la arquitectura Nemotron H, una familia de transformers hibridos de NVIDIA que combina capas de atencion con capas recurrentes/lineales para reducir el coste de inferencia en contextos largos. La ficha de Hugging Face no proporciona detalles sobre el numero de capas, dimensiones ocultas, regimen de atencion ni datos de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos deben considerarse no disponibles.
 
-La innovacion tecnica de este artefacto concreto es la cuantizacion NVFP4 realizada con NVIDIA ModelOpt. NVFP4 es un formato de punto flotante de 4 bits con escalado de bloque que asigna un factor de escala compartido por bloques de pesos, lo que preserva mejor la precision que una cuantizacion entera de 4 bits ingenua. El resultado es un modelo que mantiene la interfaz de transformers y la semantica del original, pero con pesos comprimidos para inferencia en GPUs con soporte nativo de FP4. No se detalla la estrategia de calibracion, el numero de muestras usadas ni si se aplico cuantizacion selectiva por capas.
+La innovacion tecnica principal de esta variante es la cuantizacion NVFP4 mediante ModelOpt: pesos en 4 bits en coma flotante con escalas por bloque, pensada para GPUs NVIDIA Blackwell y para reducir el ancho de banda de memoria sin degradar en exceso la calidad. El modelo base es BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk, sobre el que se aplica la cuantizacion; no se documenta en la informacion disponible si hubo un proceso adicional de calibracion o destilacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en checo, eslovaco e ingles.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Nemotron ajustado.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues limitadas a los tres idiomas declarados (cs, sk, en); el rendimiento fuera de ellos no esta documentado.
-- Capacidades de vision o audio: no disponibles (el pipeline es unicamente text-generation).
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en checo, eslovaco e ingles.
+- Razonamiento y respuesta multi-turno (el modelo esta etiquetado como `conversational`).
+- Compatibilidad con la libreria transformers y con endpoints de Hugging Face.
+- No se documentan capacidades de vision, audio, tool calling, function calling ni agentes en la informacion disponible.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
+- Capacidad multilingue limitada a los tres idiomas declarados (cs, sk, en).
 
 ## Casos de uso
 
-- Atencion al cliente en checo y eslovaco: el modelo puede gestionar conversaciones multi-turno en lenguas eslavas occidentales, un nicho con poca cobertura en modelos abiertos, y desplegarse con VRAM reducida gracias a NVFP4.
-- Generacion de contenido editorial localizado: redaccion y reescritura de textos en checo y eslovaco para medios o e-commerce, aprovechando el ajuste fino especifico frente a modelos genericos multilingues.
-- Asistentes internos para empresas de la region: despliegue on-premise en GPUs NVIDIA Blackwell con un modelo de 16,6B parametros cuantizado, manteniendo los datos dentro de la infraestructura.
-- Traduccion asistida checo-ingles y eslovaco-ingles: uso como motor de traduccion o como componente de un pipeline de post-edicion, dado el soporte declarado de los tres idiomas.
-- Prototipado rapido de chatbots: al ser compatible con transformers y endpoints compatibles, permite integrarse en demos y pruebas de concepto sin infraestructura de gran escala.
-- Evaluacion de cuantizacion NVFP4 en produccion: util como referencia para medir la perdida de calidad frente al modelo base en bf16 en tareas checas y eslovacas.
-- Generacion de codigo o matematicas: no recomendado de forma especifica, ya que no hay evidencia en la informacion disponible de un entrenamiento orientado a estas tareas.
+- Atencion al cliente en checo y eslovaco: el modelo puede gestionar conversaciones multi-turno en lenguas eslavas occidentales, un nicho con poca oferta de modelos abiertos de calidad; su cuantizacion NVFP4 permite servirlo en GPUs de gama media.
+- Asistentes conversacionales para mercados de Europa Central: integracion en chatbots de comercio electronico o soporte tecnico donde el usuario escribe en checo o eslovaco y se requiere baja latencia.
+- Traduccion y adaptacion de contenido entre checo, eslovaco e ingles: generacion de respuestas o resumenes en el idioma del usuario a partir de fuentes en ingles.
+- Generacion de texto en entornos con VRAM limitada: al estar cuantizado en NVFP4, puede desplegarse en GPUs consumer de gama alta o en instancias cloud con menos memoria que la version en precision completa.
+- Prototipado de aplicaciones conversacionales con endpoints de Hugging Face: el tag `endpoints_compatible` facilita el despliegue gestionado sin infraestructura propia.
+- Evaluacion de calidad de cuantizacion NVFP4 frente a la version base: util para equipos que quieren medir la degradacion introducida por la cuantizacion en tareas checo/eslovaco antes de adoptarla en produccion.
+- Fine-tuning posterior sobre el modelo cuantizado o sobre el base para dominios especificos (legal, administrativo) en checo y eslovaco.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos NVFP4 de 4 bits, el peso teorico de los 16,66B parametros ronda los 8,3 GB; el repositorio ocupa 22,1 GB, por lo que conviene reservar al menos 16-24 GB de VRAM contando overhead de activaciones y KV cache.
-- GPUs recomendadas: NVIDIA Blackwell (B200, RTX 50xx) para soporte nativo de FP4; en arquitecturas anteriores (Hopper, Ada) el formato puede requerir emulacion o de-cuantizacion y perder la ventaja de rendimiento.
-- Cabe en GPU consumer: previsiblemente si en RTX 5090 y modelos con 24 GB o mas; en RTX 4090 (24 GB) la viabilidad depende del soporte de NVFP4 en la pila de software.
-- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles; vLLM, llama.cpp, Ollama y TGI no estan confirmados para NVFP4 en la informacion disponible.
+- VRAM estimada: el repositorio ocupa 22,1 GB en NVFP4; la VRAM necesaria para inferencia sera del orden de esa cifra mas el overhead de activaciones y KV cache, pero no se dispone de una estimacion oficial verificada.
+- GPU recomendadas: no disponible. La cuantizacion NVFP4 esta disenada para GPUs NVIDIA Blackwell (serie RTX 50 y B200), aunque no se confirma en la informacion disponible el soporte en otras generaciones.
+- Cabe en GPU consumer: probablemente en GPUs de 24 GB o mas si el peso efectivo ronda los 22 GB, pero no hay confirmacion oficial; no se garantiza en GPUs de 16 GB.
+- Opciones de despliegue: transformers (libreria declarada), endpoints de Hugging Face (tag `endpoints_compatible`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Cuantizacion |
-|---|---|---|---|---|---|
-| bull-senuna-nemotron-3.5-lightning-cssk-NVFP4 | 16,66B | no disponible | cs, sk, en | openmdw-1.1 (gated) | NVFP4 |
-| bull-senuna-nemotron-3.5-lightning-cssk (base) | 16,66B | no disponible | cs, sk, en | openmdw-1.1 | bf16/fp16 |
-| Nemotron original (familia) | variable | no disponible | multilingue | no disponible | multiples |
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoria. Como referencia cualitativa, la familia Nemotron H de NVIDIA compite con modelos abiertos multilingues de tamano similar, pero no se dispone de cifras para comparar parametros, contexto, rendimiento ni licencia de forma rigurosa.
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bull-senuna-nemotron-3.5-lightning-cssk-NVFP4 | no disponible | no disponible | openmdw-1.1 | gated en Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el checkpoint es gated y requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
-- Licencia openmdw-1.1: conviene revisar los terminos antes de uso comercial, ya que impone condiciones especificas distintas de Apache 2.0 o MIT.
-- Cobertura linguistica limitada a checo, eslovaco e ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas de fidelidad factual para este checkpoint.
-- La cuantizacion NVFP4 puede degradar la calidad frente al modelo base en tareas sensibles a la precision; no se han publicado comparativas de calidad.
-- Dependencia de hardware: el maximo rendimiento de NVFP4 requiere GPUs NVIDIA Blackwell; en otras GPUs el beneficio puede desaparecer.
-- Sesgos: no se documenta ninguna evaluacion de sesgos ni de seguridad para este ajuste fino.
-- Sin datos de contexto maximo, tool calling ni benchmarks, lo que dificulta validar su idoneidad para produccion sin pruebas propias.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede bloquear automatizaciones y pipelines de CI/CD.
+- Licencia openmdw-1.1: aunque se etiqueta como `license:other`, no se detallan en la informacion disponible las restricciones concretas para uso comercial; conviene revisar el texto completo de la licencia antes de desplegar en produccion.
+- Cuantizacion NVFP4: introduce perdida de precision frente a la version en precision completa; no se han publicado evaluaciones de la degradacion en checo, eslovaco o ingles.
+- Idiomas limitados: solo se declaran cs, sk y en; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad factual ni de seguridad.
+- Sin datos de entrenamiento: no se conoce la composicion del dataset, lo que dificulta evaluar sesgos y cobertura.
+- Sin soporte documentado de tool calling ni agentes: no es adecuado para flujos que requieran function calling sin verificacion previa.
+- El recuento de parametros no esta verificado; no debe inferirse el tamano del modelo a partir del tamano del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk-NVFP4
 - Modelo base: https://huggingface.co/BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales del modelo.

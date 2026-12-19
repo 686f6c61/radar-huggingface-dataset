@@ -2,59 +2,48 @@
 
 ## Resumen
 
-`pi0_5_jax_robotwin_vanilla_b64_60k` es un modelo de vision-lenguaje-accion (VLA) para robótica, publicado por el usuario Myungkyu en Hugging Face. Se trata de un fine-tune completo del checkpoint base `lerobot/pi05_base` (la familia Pi0.5 de Physical Intelligence) sobre el conjunto de datos RoboTwin 2.0, un benchmark de manipulación robótica simulada. El modelo toma imágenes de cabeza y de ambas muñecas, un estado articular de 14 dimensiones y una instrucción en lenguaje natural, y produce objetivos articulares absolutos de 14 dimensiones.
+pi0_5_jax_robotwin_vanilla_b64_60k es un checkpoint de ajuste fino completo (fine-tune) del modelo de vision-lenguaje-accion (VLA) Pi0.5 de Physical Intelligence, entrenado en JAX sobre la implementación openpi y adaptado al banco de pruebas RoboTwin 2.0. Lo publica el usuario Myungkyu como baseline "vanilla" del leaderboard de RoboTwin 2.0, en la configuración de co-entrenamiento con 50 tareas y 50 episodios de demostración por tarea (`demo_clean`), sobre el robot Aloha-AgileX y con la exportación oficial de LeRobot.
 
-Su relevancia es doble: por un lado, sirve como baseline "vanilla" reproducible para el leaderboard de RoboTwin 2.0 en la configuración co-train (50 tareas x 50 episodios de `demo_clean` sobre el robot Aloha-AgileX); por otro, es una implementación en JAX del stack openpi, vendorizada en el adaptador Pi_05 de XPolicyLab, lo que facilita la comparación entre implementaciones JAX y PyTorch del mismo modelo base. El repositorio ocupa 12,4 GB e incluye los pesos EMA (0,99) en formato orbax.
+El modelo parte de `pi05_base` (los pesos JAX publicados por Physical Intelligence en `gs://openpi-assets/checkpoints/pi05_base`) y se entrena con la receta oficial de RoboDojo `pi05_base_aloha_full_sim_arx-x5_seed_0`, con batch 64 y 60.000 pasos. Acepta como entrada las imágenes de cabeza y de las dos muñecas, un estado articular de 14 dimensiones y la instrucción de la tarea, y produce 14 objetivos articulares absolutos.
 
-No se dispone de información sobre licencia, idiomas soportados ni resultados de benchmarks en la información proporcionada. El modelo está pensado para investigación en robótica simulada, no para despliegue comercial directo.
+Su relevancia es doble: por un lado, sirve como referencia reproducible para comparar métodos de manipulación bimanual en RoboTwin 2.0; por otro, demuestra un flujo de entrenamiento JAX/openpi con pesos en formato Orbax, poco habitual en el ecosistema Hugging Face, donde dominan los checkpoints PyTorch. El repositorio ocupa 12,4 GB y no se especifica licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) Pi0.5 sobre openpi en JAX; fine-tune completo del backbone `lerobot/pi05_base` |
+| Arquitectura | Pi0.5 (VLA, vision-lenguaje-accion) sobre openpi en JAX; backbone base `pi05_base` |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en orbax, sin versiones GGUF/cuantizadas publicadas) |
-| Idiomas soportados | no disponible (las instrucciones son texto libre; el dataset es en ingles presumiblemente, no confirmado) |
+| Tipos de cuantizacion | no disponible (pesos en Orbax sin cuantizar) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | orbax (params/ con pesos EMA 0,99); no se incluye estado del optimizador |
-| Tamano del repo | 12,4 GB |
-| Entradas | imagen de cabeza + imagenes de munecas izquierda/derecha, estado articular 14-d, instruccion de tarea |
-| Salidas | objetivos articulares absolutos 14-d (delta joints con grippers absolutos) |
-| Chunk de accion | 50 |
-| Normalizacion | quantile norm con `assets/aloha_agilex_sim/norm_stats.json` |
-| Config openpi | `pi05jax_robotwin` (openpi.json) |
-| Receta de entrenamiento | `pi05_base_aloha_full_sim_arx-x5_seed_0`, batch 64, 60 000 pasos |
-| Dataset | `TianxingChen/RoboTwin2.0` (50 tareas x 50 episodios `demo_clean`, Aloha-AgileX, export oficial LeRobot) |
-| Modelo base | `lerobot/pi05_base` |
+| Formato de pesos | Orbax (params/ con pesos EMA 0.99); configuración en openpi.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo (no LoRA ni adaptadores) del checkpoint `gs://openpi-assets/checkpoints/pi05_base` de openpi, ejecutado en JAX mediante el adaptador Pi_05 vendorizado en XPolicyLab. La arquitectura subyacente es Pi0.5, un modelo VLA que combina un backbone de vision-lenguaje con un cabezal de acciones que predice chunks de 50 pasos. La representación de acciones usa delta joints con grippers en valores absolutos, y las observaciones se normalizan por cuantiles con las estadísticas específicas del simulador Aloha-AgileX.
+El modelo es un VLA basado en Pi0.5, la arquitectura de Physical Intelligence que mapea observaciones visuales y estado propioceptivo más una instrucción en lenguaje natural a acciones continuas de robot. En esta ficha concreta, la adaptación se hace mediante el adaptador `Pi_05` de XPolicyLab con openpi vendido en JAX, y sigue la receta oficial de RoboDojo `pi05_base_aloha_full_sim_arx-x5_seed_0`. El ajuste fino es completo sobre `pi05_base`, con chunk de acción de 50 pasos, articulaciones en representación delta y pinzas en valores absolutos, y normalización por cuantiles usando `assets/aloha_agilex_sim/norm_stats.json`.
 
-El entrenamiento sigue la receta oficial de RoboDojo `pi05_base_aloha_full_sim_arx-x5_seed_0`: batch de 64, 60 000 pasos de optimizador, sobre la configuración co-train de RoboTwin 2.0 (50 tareas con 50 episodios `demo_clean` cada una). Los pesos publicados son la media exponencial (EMA 0,99) del checkpoint final, almacenados en formato orbax bajo `params/`; el estado del optimizador no se incluye, por lo que el checkpoint no está pensado para reanudar entrenamiento, sino para inferencia o evaluación. Las configuraciones referencian el backbone y el tokenizer por hub id, lo que permite cargar el modelo sin duplicar pesos del backbone base.
+El entrenamiento usa batch 64 durante 60.000 pasos sobre el dataset TianxingChen/RoboTwin2.0 (50 tareas × 50 episodios `demo_clean`, robot Aloha-AgileX). El checkpoint publicado es el final e incluye los pesos EMA con decaimiento 0,99 en `params/`, pero no el estado del optimizador. Las entradas son tres cámaras (cabeza, muñeca izquierda y muñeca derecha), un vector de estado articular de 14 dimensiones y la instrucción de la tarea; la salida es un vector de 14 objetivos articulares absolutos. No se documentan detalles sobre número de tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Control robótico por imitación: genera trayectorias de 14 articulaciones a partir de imágenes multi-cámara e instrucción en lenguaje natural.
-- Fusión multimodal: procesa simultáneamente imagen de cabeza y de ambas muñecas junto con el estado articular actual.
-- Seguimiento de instrucciones: condiciona la política de acción a una descripción textual de la tarea.
-- Predicción en chunks: emite bloques de 50 acciones, lo que reduce la frecuencia de inferencia y suaviza la ejecución.
-- Generalización dentro del benchmark: entrenado en 50 tareas de RoboTwin 2.0 sobre Aloha-AgileX en simulación.
-- Baseline reproducible: pensado para comparar variantes (co-train, fine-tune, arquitecturas alternativas) en el leaderboard de RoboTwin 2.0.
-- No se documenta soporte de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Ejecución de tareas de manipulación bimanual en simulación con el robot Aloha-AgileX, con control articular de 14 grados de libertad y pinzas absolutas.
+- Política condicionada por lenguaje: acepta una instrucción textual de tarea y produce trayectorias de acción coherentes con ella.
+- Percepción multimodal con tres vistas simultáneas (cabeza y ambas muñecas), lo que permite razonamiento espacial y coordinación entre brazos.
+- Predicción de chunks de acción de 50 pasos, orientada a control en bucle cerrado con replanificación.
+- Ajuste específico al dominio RoboTwin 2.0 en su configuración de co-entrenamiento de 50 tareas.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general fuera del dominio robótico, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Baseline de referencia en RoboTwin 2.0: usar este checkpoint como punto de partida para medir la mejora de nuevas recetas de entrenamiento (co-train, data augmentation, arquitecturas alternativas) en las mismas 50 tareas y condiciones.
-- Evaluación de implementaciones JAX frente a PyTorch: al ser un fine-tune del mismo `pi05_base` sobre openpi en JAX, permite comparar numéricamente la fidelidad de la implementación JAX con la de referencia en PyTorch/LeRobot.
-- Investigación en políticas VLA simuladas: estudiar cómo el modelo mapea instrucciones textuales a secuencias de acciones en un entorno controlado antes de transferir a hardware real.
-- Desarrollo de pipelines de evaluación: integrar el checkpoint en harnesses de evaluación automatizada de RoboTwin 2.0 para generar métricas de éxito por tarea.
-- Estudio de normalización y representación de acciones: el uso de quantile norm y delta joints con grippers absolutos permite analizar el impacto de estas decisiones en el rendimiento de la política.
-- Punto de partida para fine-tuning específico: aunque no incluye estado del optimizador, los pesos EMA pueden servir como inicialización para adaptaciones a otros robots o tareas dentro del ecosistema openpi.
-- Docencia y reproducción: al ser un baseline "vanilla" con receta pública, es adecuado para reproducir resultados y formar a nuevos investigadores en el stack openpi/JAX.
+- Baseline de referencia en el leaderboard de RoboTwin 2.0: permite medir la mejora de nuevos métodos de VLA frente a un ajuste fino "vanilla" con la receta oficial, usando exactamente las mismas 50 tareas y el mismo protocolo de evaluación.
+- Investigación en manipulación bimanual simulada: el modelo sirve para estudiar cómo el co-entrenamiento de 50 tareas afecta a la generalización entre tareas con el robot Aloha-AgileX.
+- Reproducción de experimentos en JAX/openpi: al estar los pesos en Orbax y la configuración en `openpi.json`, es útil para equipos que quieran validar pipelines de entrenamiento en JAX sin pasar por PyTorch.
+- Punto de partida para ajuste fino posterior: los pesos EMA 0.99 y la normalización por cuantiles incluida permiten continuar el entrenamiento sobre tareas nuevas del mismo dominio sin rehacer la normalización.
+- Evaluación de políticas con instrucciones en lenguaje natural: útil para probar la sensibilidad del modelo a variaciones en la redacción de la instrucción de tarea en un entorno controlado.
+- Estudio de representaciones de acción (delta de articulaciones con pinzas absolutas): el checkpoint permite analizar el efecto de esta parametrización frente a alternativas absolutas o relativas en tareas de RoboTwin.
 
 ## Benchmarks y rendimiento
 
@@ -62,37 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repo pesa 12,4 GB en orbax, lo que sugiere que los pesos en precisión completa ocupan un orden de magnitud similar. La inferencia requiere además memoria para el backbone de visión-lenguaje y el estado del entorno de simulación.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del checkpoint, es previsible que requiera GPUs de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM, pero no se confirma.
-- ¿Cabe en consumer GPU?: no confirmado. Depende de la cuantización, que no está documentada para este checkpoint.
-- Opciones de despliegue: el modelo está en JAX/orbax y depende del stack openpi con la config `pi05jax_robotwin`; no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo VLA de este tipo).
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 12,4 GB, lo que da una cota inferior del espacio en disco necesario para los pesos en precisión de entrenamiento (Orbax, sin cuantizar). No se indica el número de parámetros, por lo que no se puede estimar con precisión la VRAM de inferencia.
+- Al ser un modelo VLA con tres cámaras y un backbone tipo Pi0.5, se espera que la inferencia requiera GPU con al menos 16-24 GB de VRAM en precisión reducida, aunque este dato no está confirmado en la información disponible.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, es razonable esperar GPU de datacenter (A100, H100) para entrenamiento y GPU consumer de gama alta (RTX 4090) para inferencia, pero no hay confirmación en la ficha.
+- Opciones de despliegue: openpi en JAX (formato nativo Orbax). No se documentan conversiones a GGUF, vLLM, Ollama ni TGI; el pipeline declarado en Hugging Face es `robotics`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pi0_5_jax_robotwin_vanilla_b64_60k` (este) | no disponible | no disponible | VLA robotica, RoboTwin 2.0 | no disponible | Hugging Face, JAX/orbax |
-| `lerobot/pi05_base` | no disponible | no disponible | VLA base Pi0.5 | no disponible | Hugging Face, PyTorch/LeRobot |
-| `TianxingChen/RoboTwin2.0` (dataset) | no aplica | no aplica | Benchmark de manipulacion | no disponible | Hugging Face |
+| pi0_5_jax_robotwin_vanilla_b64_60k | no disponible | no disponible | RoboTwin 2.0, Aloha-AgileX | no disponible | Hugging Face (JAX/Orbax) |
+| lerobot/pi05_base | no disponible | no disponible | Base Pi0.5 en PyTorch | no disponible | Hugging Face |
+| pi05_base (openpi, Physical Intelligence) | no disponible | no disponible | Base Pi0.5 en JAX | no disponible | gs://openpi-assets (GCS) |
 
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas de la misma categoría. La comparación más directa es con el checkpoint base `lerobot/pi05_base`, del que este modelo es un fine-tune, y con otras variantes del leaderboard de RoboTwin 2.0, cuyos resultados no se incluyen en la información proporcionada.
+La comparación se limita a los checkpoints citados en la model card. `lerobot/pi05_base` es la versión PyTorch de Pi0.5 y no es el punto de partida de este checkpoint, aunque comparte arquitectura base. `pi05_base` de openpi es el origen real del ajuste fino. No se dispone de datos de benchmarks ni de parámetros para comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en simulación (RoboTwin 2.0, Aloha-AgileX): no hay evidencia de transferencia a hardware real ni a otros robots.
-- Sesgos del dataset: el modelo hereda las limitaciones de las 50 tareas y 50 episodios `demo_clean` por tarea; la generalización fuera de esa distribución es incierta.
-- Riesgo de sobreajuste al benchmark: al ser un baseline "vanilla" con receta fija, su rendimiento en tareas no vistas del mismo simulador no está documentado.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene verificar la licencia del modelo base `lerobot/pi05_base` y del dataset `TianxingChen/RoboTwin2.0` antes de cualquier despliegue.
-- Idiomas no documentados: no se especifica en qué idioma se esperan las instrucciones de tarea.
-- Checkpoint sin estado del optimizador: no apto para reanudar entrenamiento tal cual; solo para inferencia o inicialización.
-- Formato orbax/JAX: requiere el stack openpi y el adaptador Pi_05 de XPolicyLab; no es directamente cargable en frameworks PyTorch sin conversión.
-- Sin resultados de benchmarks publicados: no se puede evaluar su calidad relativa sin ejecutar la evaluación en RoboTwin 2.0.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
+- Sesgos conocidos: no disponible. Al estar entrenado solo con 50 tareas de RoboTwin 2.0 en simulación, se espera un sesgo fuerte hacia ese dominio y ese robot (Aloha-AgileX), aunque no se documenta explícitamente.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto; el riesgo relevante es la ejecución de acciones incorrectas o inseguras fuera del dominio de entrenamiento.
+- Limitaciones de contexto e idioma: no se especifican idiomas soportados ni longitud de contexto. Las instrucciones de tarea provienen del dataset RoboTwin 2.0, por lo que el modelo puede degradarse con instrucciones fuera de esa distribución.
+- Restricciones de licencia: la licencia no está disponible en la ficha, por lo que no se puede confirmar el uso comercial. Además, el checkpoint deriva de `pi05_base` de Physical Intelligence, cuyos términos deben consultarse por separado.
+- Caveats para producción: el checkpoint no incluye el estado del optimizador, está orientado a simulación y no se han publicado métricas de éxito en tareas. No hay evidencia de robustez en robot real ni de generalización más allá de las 50 tareas de RoboTwin 2.0.
+- El formato Orbax y la dependencia de openpi en JAX reducen la portabilidad frente a checkpoints PyTorch estándar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_robotwin_vanilla_b64_60k
-- Modelo base: https://huggingface.co/lerobot/pi05_base
-- Dataset RoboTwin 2.0: https://huggingface.co/datasets/TianxingChen/RoboTwin2.0
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo ni demos adicionales.
+- Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_robotwin_vanilla_b64_60k
+- Dataset: https://huggingface.co/datasets/TianxingChen/RoboTwin2.0
+- Modelo base en PyTorch (referencia, no origen del checkpoint): https://huggingface.co/lerobot/pi05_base
+- Pesos base openpi (JAX, origen del ajuste fino): gs://openpi-assets/checkpoints/pi05_base

@@ -2,115 +2,119 @@
 
 ## Resumen
 
-Skill Cartridges es una colección de máscaras de poda (sparse masks) entrenadas con la técnica Deletion Tuning, publicadas por el usuario austindixson en Hugging Face. No se trata de un modelo de lenguaje completo, sino de un conjunto de ficheros pequeños (entre 5 y 60 MB) que, aplicados sobre un modelo base congelado, desactivan una fracción mínima de los pesos de las proyecciones gate de las capas MLP para mejorar una habilidad concreta. La innovación clave es que la cartulina solo elimina pesos, nunca escribe valores nuevos, de modo que al expulsarla los pesos originales se restauran bit a bit.
+Skill Cartridges es un repositorio de máscaras de poda (deletion tuning) que funcionan como "cartuchos de habilidad" sobre modelos base congelados. Cada cartucho es un fichero pequeño que desactiva una fracción inferior al 1 % de los pesos de la proyección gate de las capas MLP de un modelo base, con el objetivo de mejorar una habilidad concreta (uso de herramientas, recuperación de valores, razonamiento científico, calibración de confianza). El autor es austindixson y la técnica subyacente procede de Deletion Tuning (Lu et al., arXiv:2611.10866).
 
-El trabajo se apoya en la técnica Deletion Tuning descrita por Lu, Yang, Lasby, Pote, Ioannou y Ren en el artículo *The Surprising Effectiveness of Deleting Weights in LLM Post-Training* (arXiv:2611.10866), y reutiliza datos y evaluadores de ToolAlpaca y Science procedentes de Shenfeld et al. (arXiv:2601.19897). Los cartuchos incluidos cubren tres modelos base: Qwen/Qwen3.5-9B, Qwen/Qwen3.8-27B y LiquidAI/LFM3-1.7B, con habilidades de tool use, razonamiento científico y recuperación de valores sintéticos.
-
-La relevancia actual reside en que ofrece un mecanismo de personalización ligero y reversible: en lugar de reentrenar o aplicar LoRA, se intercambian máscaras de menos del 1 % de los parámetros en tiempo de petición, con un coste de intercambio medido de 0,04 ms en Apple Silicon con MLX. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño total es de 0,2 GB.
+La relevancia del enfoque es que el cartucho solo elimina pesos: no escribe valores nuevos. Al aplicarlo en tiempo de inferencia sobre el modelo base congelado se obtiene la mejora, y al expulsarlo los pesos base vuelven bit a bit. Los cartuchos cubren varios modelos base (Qwen3.5-9B, Qwen3.8-27B, Qwen4-35B-A3B y LiquidAI/LFM3-1.7B) y se distribuyen en formato MLX/safetensors, con tamaños que van de 3,0 MB a 69,5 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Máscaras de poda sobre proyecciones gate de MLP en transformers densos (Qwen-style `mlp.gate_proj`; `feed_forward.w1` en LFM3) |
-| Parametros totales | No aplica al cartucho; depende del modelo base (Qwen3.5-9B, Qwen3.8-27B, LFM3-1.7B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Máscaras de poda (deletion tuning) sobre la proyección gate de capas MLP de modelos transformer base; no es un modelo completo |
+| Parametros totales | No aplica: los cartuchos son máscaras binarias de 3,0 MB a 69,5 MB. Los modelos base asociados van de 1,7B a 35B (MoE) |
+| Parametros activos | No disponible (el modelo base Qwen4-35B-A3B es MoE; el resto no) |
 | Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantizacion | Formatos evaluados: bf16 y MLX 4-bit; el formato de máscara es `packbits_zstd` |
+| Tipos de cuantizacion | Evaluado en bf16 y MLX 4-bit; los cartuchos se aplican sobre el modelo base en la cuantización elegida |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0-and-lfm-open-license-v1.0 (etiqueta `other` en Hugging Face) |
-| Formato de pesos | `safetensors` (máscara empaquetada con `zstd(np.packbits(keep.ravel()))`), más `config.json`, `summary.json` y `metrics.jsonl` |
+| Licencia | apache-2.0-and-lfm-open-license-v1.0 (etiqueta `other`) |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-Cada cartucho es una máscara booleana por capa decodificadora que indica qué pesos de la proyección gate del MLP se conservan (bit 1) y cuáles se eliminan (bit 0). El fichero `mask/model.safetensors` almacena, para cada capa `L`, la forma `model.layers.{L}.mlp.gate_proj.weight.shape` y el tensor `.packed`, que es el resultado de aplicar `zstd` sobre el empaquetado de bits de la máscara aplanada. El `mask/config.json` registra `total_params` y `zero_params`. La proporción de pesos eliminados oscila entre el 0,293 % y el 0,713 % según el cartucho.
+Los cartuchos se entrenan con Deletion Tuning, un método de post-entrenamiento que aprende una máscara binaria sobre los pesos de la proyección gate de las capas MLP. La máscara se inicializa con el criterio Wanda, se entrena con un schedule de sharpness y un regularizador, y el resultado es un conjunto de pesos eliminados (un 0,26 %–0,71 % del total en los casos publicados). El objetivo de entrenamiento, el formato de fichero de máscara y los ajustes de ToolAlpaca y Science provienen de Lu et al.; los datos y scorers de ToolAlpaca y Science provienen de Shenfeld et al. (arXiv:2601.19897). La combinación de máscaras por unión también es idea de esos autores.
 
-El entrenamiento sigue la receta de Deletion Tuning: inicialización Wanda, un schedule de sharpness, un regularizador y un objetivo que solo permite poner pesos a cero. Los datos y evaluadores de ToolAlpaca y Science provienen de Shenfeld et al., y la combinación de máscaras se realiza por unión. Los seeds de entrenamiento están documentados (seed 0, 2 y 3 para las variantes de ToolAlpaca; seed 0 y 2 para recall). El cartucho de Science se detuvo en el paso 330 de 400 previstos, y el run de 27B en el paso 272 sobre dos GPUs. El repositorio incluye `summary.json` con argumentos, puntuaciones y tiempos de cada job, y `metrics.jsonl` con la pérdida y la tasa de borrado por paso.
+No se trata de un modelo entrenado desde cero ni de un fine-tuning con pesos nuevos: el cartucho únicamente indica qué pesos del modelo base se ponen a cero. Por eso el tamaño es tan reducido (por ejemplo, 21,1 MB para Qwen3.5-9B en ToolAlpaca, con 10.702.823 pesos eliminados, el 0,6645 %) y por eso la aplicación y expulsión es reversible sin pérdida de precisión en los pesos base. El repositorio incluye además comparaciones con LoRA r=8 en algunas tareas (tool routing, constraint satisfaction, calibración de confianza) para contrastar el rendimiento de la poda frente a un ajuste paramétrico convencional.
 
 ## Capacidades
 
-- Tool use / function calling: los cartuchos de ToolAlpaca mejoran la precisión de invocación de herramientas sobre el modelo base congelado.
-- Razonamiento científico: el cartucho `science` eleva la puntuación en SciKnowEval Chem L-3.
-- Recuperación de valores (latest-value recall): los cartuchos `recall-seed1` y `recall-seed2` mejoran tareas sintéticas de recuperación del valor más reciente, incluida la generalización a secuencias más largas en held-out.
-- Apilamiento de habilidades: la unión de cartuchos combina mejoras (por ejemplo, tool + science conserva el 87,5 % de la ganancia en tool y el 90,8 % en science).
-- Conmutación en caliente: aplicación y expulsión de la máscara en tiempo de petición, con restauración exacta de los pesos base.
-- No soporta generación autónoma ni capacidades multimodales por sí mismo: hereda las del modelo base sobre el que se aplica.
+- Mejora de uso de herramientas (tool calling) sobre el modelo base: ToolAlpaca pasa de 42 a 69 aciertos en Qwen3.5-9B (bf16) y de 11 a 59 en LFM3-1.7B.
+- Mejora de razonamiento científico: SciKnowEval Chem L-3 sube de 120 a 316 en Qwen3.5-9B y de 130 a 302 en LFM3-1.7B.
+- Mejora de recuperación de valores (latest-value recall y multi-key recall) en tareas sintéticas: de 89 a 200 y de 87 a 199 respectivamente en Qwen3.5-9B.
+- Mejora de enrutamiento de herramientas (tool routing con menús de 35 herramientas de ToolACE): de 138 a 152 en LFM3-1.7B.
+- Mejora de satisfacción de restricciones (exact match): de 96 a 182 en LFM3-1.7B.
+- Mejora de calibración de confianza y abstención (4-way status): de 135 a 202 en LFM3-1.7B.
+- Aplicación y expulsión en tiempo de petición sobre el modelo base congelado, con reversibilidad bit a bit.
+- Compatibilidad con modelos base de distintos tamaños y arquitecturas (dense y MoE) y con cuantización 4-bit en MLX.
+- No se documentan capacidades de visión, audio ni modo thinking propias del cartucho.
 
 ## Casos de uso
 
-- Mejora de agentes con tool calling en producción: aplicar `qwen3.5-9b/toolalpaca-seed1` sobre Qwen3.5-9B para elevar la tasa de invocaciones correctas de herramientas (de 42 a 69 sobre 97 ítems en bf16) sin reentrenar el modelo ni duplicar pesos.
-- Asistentes científicos especializados: usar el cartucho `science` sobre Qwen3.5-9B para tareas de química en SciKnowEval (de 120 a 316 sobre 507 ítems), útil en pipelines de apoyo a investigación que requieren respuestas verificables en un dominio acotado.
-- Conmutación de habilidades por petición: en un servidor MLX, cargar y expulsar cartuchos según el tipo de consulta (tool use, science, recall) con un coste de intercambio de 0,04 ms, manteniendo una sola copia del modelo base en memoria.
-- Despliegue en Apple Silicon: ejecutar Qwen3.5-9B en MLX 4-bit con cartuchos de 21 MB, adecuado para estaciones de trabajo Mac con memoria unificada y para prototipado rápido sin GPUs dedicadas.
-- Investigación en poda y post-entrenamiento: comparar el efecto de eliminar menos del 1 % de pesos frente a LoRA u otras técnicas, usando `metrics.jsonl` y `summary.json` para reproducir curvas de pérdida y tasa de borrado.
-- Evaluación de olvido catastrófico: medir el impacto de un cartucho sobre tareas generales (HellaSwag, MMLU, ARC-Challenge, WinoGrande) y sobre perplejidad en WikiText-2 antes de desplegarlo, como paso previo a la validación en producción.
-- Modelos pequeños en dispositivos: aplicar `lfm3-1.7b/toolalpaca` (5,2 MB) sobre LFM3-1.7B para tool use en entornos con recursos muy limitados, con una mejora de 11 a 59 sobre 97 ítems.
+- Agentes de uso de herramientas en producción: aplicar el cartucho `toolalpaca` sobre Qwen3.5-9B o LFM3-1.7B en el momento de la petición para elevar la tasa de acierto en selección e invocación de herramientas sin reentrenar el modelo base.
+- Enrutamiento de herramientas con menús grandes: usar `lfm3-1.7b/tool-routing` en un router que deba elegir entre 35 herramientas de ToolACE, con una mejora de 138 a 152 aciertos sobre 200.
+- Asistentes con memoria de contexto: aplicar `memory-multiquery` sobre Qwen3.5-9B para tareas de recuperación de claves múltiples (4 tipos de consulta × 100), donde la tasa sube de 87 a 199.
+- Sistemas de abstención y calibración: usar `lfm3-1.7b/confidence-cal` en pipelines que necesiten decidir cuándo responder y cuándo abstenerse, con una mejora de 135 a 202 en clasificación de 4 estados.
+- Razonamiento científico asistido: aplicar `science` sobre Qwen3.5-9B o LFM3-1.7B en consultas de química (SciKnowEval Chem L-3), con incrementos de 120 a 316 y de 130 a 302 respectivamente.
+- Satisfacción de restricciones en generación estructurada: usar `lfm3-1.7b/constraint-sat` en tareas de exact match donde el modelo base falla sistemáticamente (de 96 a 182).
+- Experimentación en investigación: comparar deletion tuning frente a LoRA r=8 en las mismas tareas (los datos de LoRA están incluidos en los resúmenes de evaluación de algunos cartuchos).
+- Despliegue con memoria limitada: los cartuchos de 3–21 MB permiten cambiar de habilidad sin cargar un modelo adicional, útil en entornos con VRAM ajustada donde no cabe un segundo modelo.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y del artículo asociado. La notación "base → cartucho" compara el mismo modelo con y sin máscara sobre los mismos ítems; ganados/perdidos son emparejados y *p* corresponde a un test exacto de McNemar bilateral.
-
-| Cartucho | Modelo base | Habilidad (n) | Base → cartucho | Ganados / perdidos | Borrado | Tamano |
+| Cartucho | Modelo base | Tarea (n) | Base → cartucho | Ganados / perdidos | Eliminados | Tamaño |
 |---|---|---|---|---|---|---|
-| `qwen3.5-9b/toolalpaca-seed1` | Qwen3.5-9B | ToolAlpaca (97) | 42 → 69 (bf16); 38 → 66 (MLX 4-bit) | 27 / 0; 28 / 0 | 10.702.823 (0,6645 %) | 21,1 MB |
-| `qwen3.5-9b/toolalpaca-seed2` | Qwen3.5-9B | ToolAlpaca (97) | 42 → 71; 38 → 66 (4-bit) | 30 / 1; 28 / 0 | 10.950.222 (0,6799 %) | 21,5 MB |
-| `qwen3.5-9b/toolalpaca-seed3` | Qwen3.5-9B | ToolAlpaca (97) | 42 → 68; 38 → 61 (4-bit) | 26 / 0; 24 / 1 | 10.819.819 (0,6718 %) | 21,3 MB |
-| `qwen3.5-9b/science` | Qwen3.5-9B | SciKnowEval Chem L-3 (507) | 120 → 316 (MLX bf16) | 211 / 15 | 8.696.798 (0,5400 %) | 17,9 MB |
-| `qwen3.5-9b/recall-seed1` | Qwen3.5-9B | Latest-value recall (200) | 89 → 200; held-out largo 8 → 100 | 111 / 0; 92 / 0 | 5.078.363 (0,315 %) | 11,3 MB |
-| `qwen3.5-9b/recall-seed2` | Qwen3.5-9B | Latest-value recall (200) | 90 → 200; held-out largo 8 → 99 | no registrado por ítem | 4.719.792 (0,293 %) | 10,6 MB |
-| `qwen3.8-27b/toolalpaca-run1` | Qwen3.8-27B | ToolAlpaca (97) | 42 → 65 (bf16); 41 → 67 (MLX 4-bit) | 29 / 6; 28 / 2 | 28.730.353 (0,5037 %) | 60,0 MB |
-| `lfm3-1.7b/toolalpaca` | LFM3-1.7B | ToolAlpaca (97) | 11 → 59 | 48 / 0 | 2.690.252 (0,713 %) | 5,2 MB |
+| `qwen3.5-9b/toolalpaca-seed1` | Qwen3.5-9B | ToolAlpaca (97) | 42 → 69 (bf16); 38 → 66 (MLX 4-bit) | 27/0; 28/0 | 10.702.823 (0,6645 %) | 21,1 MB |
+| `qwen3.5-9b/toolalpaca-seed2` | Qwen3.5-9B | ToolAlpaca (97) | 42 → 71; 38 → 66 (4-bit) | 30/1; 28/0 | 10.950.222 (0,6799 %) | 21,5 MB |
+| `qwen3.5-9b/toolalpaca-seed3` | Qwen3.5-9B | ToolAlpaca (97) | 42 → 68; 38 → 61 (4-bit) | 26/0; 24/1 | 10.819.819 (0,6718 %) | 21,3 MB |
+| `qwen3.5-9b/science` | Qwen3.5-9B | SciKnowEval Chem L-3 (507) | 120 → 316 (MLX bf16) | 211/15 | 8.696.798 (0,5400 %) | 17,9 MB |
+| `qwen3.5-9b/recall-seed1` | Qwen3.5-9B | Latest-value recall (200) | 89 → 200; held-out más largo 8 → 100 | 111/0; 92/0 | 5.078.363 (0,315 %) | 11,3 MB |
+| `qwen3.5-9b/recall-seed2` | Qwen3.5-9B | Latest-value recall (200) | 90 → 200; held-out más largo 8 → 99 | no registrado por ítem | 4.719.792 (0,293 %) | 10,6 MB |
+| `qwen3.8-27b/toolalpaca-run1` | Qwen3.8-27B | ToolAlpaca (97) | 42 → 65 (bf16); 41 → 67 (MLX 4-bit) | 29/6; 28/2 | 28.730.353 (0,5037 %) | 60,0 MB |
+| `lfm3-1.7b/toolalpaca` | LFM3-1.7B | ToolAlpaca (97) | 11 → 59 | 48/0 | 2.690.252 (0,713 %) | 5,2 MB |
+| `lfm3-1.7b/science` | LFM3-1.7B | SciKnowEval Chem L-3 (507) | 130 → 302 | 202/30 | 2.623.652 (0,6950 %) | 5,1 MB |
+| `lfm3-1.7b/science-mix` | LFM3-1.7B | SciKnowEval Chem L-3 (507) | 130 → 292 | 195/33 | 2.569.733 (0,6807 %) | 5,0 MB |
+| `qwen3.5-9b/memory-multiquery-seed1` | Qwen3.5-9B | Multi-key recall (400) | 87 → 199 | 113/1 | 6.361.090 (0,3949 %) | 13,6 MB |
+| `qwen3.5-9b/memory-multiquery-seed2` | Qwen3.5-9B | Multi-key recall (400) | 87 → 200 | 113/0 | 7.123.568 (0,4423 %) | 14,9 MB |
+| `qwen3.8-27b/toolalpaca-run2` | Qwen3.8-27B | ToolAlpaca (97) | 42 → 65 (bf16) | 29/6 | 34.504.271 (0,6049 %) | 69,5 MB |
+| `qwen4-35b-a3b/toolalpaca-e32-step150` | Qwen4-35B-A3B (MLX 4-bit) | ToolAlpaca (97) | 20 → 55 | 39/4 | 3.602.754 (0,2603 %) | 8,1 MB |
+| Inkling-2-Mini-ToolCall-Cartridge | Inkling-2-Mini (MLX 4-bit) | ToolAlpaca (97) | 32 → 66 | 35/1 | 13.217.851 (0,3242 % de filas MoE enmascaradas) | 28,0 MB |
+| `lfm3-1.7b/tool-routing` | LFM3-1.7B | Tool routing, menús de 35 herramientas (200) | 138 → 152 (seed 1: 149); LoRA r=8: 153 | 24/10 | 1.950.030 (0,5166 %) | 4,1 MB |
+| `lfm3-1.7b/constraint-sat` | LFM3-1.7B | Constraint satisfaction, exact match (200) | 96 → 182 (seed 1: 174); LoRA r=8: 175 | 92/6 | 1.507.969 (0,3995 %) | 3,3 MB |
+| `lfm3-1.7b/confidence-cal` | LFM3-1.7B | Calibración y abstención, 4-way status (240) | 135 → 202 (seed 1: 196); LoRA r=8: 173 | 73/6 | 1.379.230 (0,3654 %) | 3,0 MB |
 
-Resultados adicionales reportados en la model card:
-
-- Apilamiento (unión de `toolalpaca-seed1` y `science`, MLX bf16): la ganancia en tool se mantiene al 87,5 % (45 → 69 en solitario, 66 en unión) y la de science al 90,8 % (120 → 316 en solitario, 298 en unión). La caída de 18 ítems en science no es significativa (*p* = 0,105).
-- Olvido (27B, 4-bit, subconjunto del 34 % de HellaSwag, MMLU, ARC-Challenge y WinoGrande): media de −0,76 puntos (IC 95 % bootstrap emparejado: −1,41 a −0,13); ninguna tarea baja más de 1,2. Perplejidad en WikiText-2: 7,5956 sin cartucho, 7,5712 con cartucho.
-- No incluido: un cartucho de código entrenado sobre soluciones de referencia de MBPP empeoró el 9B (MBPP 349 → 293 de 500; HumanEval 139 → 114 de 164). Se reporta en el artículo pero no se distribuye.
+Los conteos ganados/perdidos son emparejados y la *p* corresponde a un test exacto de McNemar bilateral según la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el cartucho en sí; depende del modelo base. Los cartuchos ocupan entre 5,2 MB y 60 MB en disco, por lo que el coste adicional de memoria es despreciable frente al modelo base.
-- GPU recomendadas: no se especifican en la información disponible. El run de 27B se entrenó en dos GPUs (modelo no indicado) y las evaluaciones MLX se hicieron en Apple Silicon.
-- Compatibilidad con GPU de consumo: no confirmada. La librería declarada es MLX, orientada a Apple Silicon; no se documenta soporte CUDA en la información proporcionada.
-- Opciones de despliegue: MLX (`mlx_lm` con `cartridge` y `quant_cartridge`), con funciones `apply_nearest_zero`, `eject`, `apply_dense`, `eject_dense` y `combine`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el intercambio en caliente se midió en 0,04 ms (warm swap) en Apple Silicon con MLX 4-bit; no se aportan cifras de latencia de generación ni de throughput.
+- Los cartuchos en sí ocupan entre 3,0 MB y 69,5 MB, por lo que el requisito real de VRAM lo marca el modelo base sobre el que se aplican.
+- Modelos base implicados: LFM3-1.7B (cabe en GPU de consumo de 8–12 GB en 4-bit), Qwen3.5-9B (16–24 GB en bf16, menos en 4-bit), Qwen3.8-27B (48–80 GB en bf16), Qwen4-35B-A3B (MoE, evaluado en MLX 4-bit).
+- GPU recomendadas: A100/H100 para los modelos de 27B y 35B-A3B; RTX 4090 o superior para los de 9B; GPUs de consumo con 8–12 GB para LFM3-1.7B.
+- Despliegue: la librería del repositorio es MLX, por lo que el flujo nativo es Apple Silicon (macOS). Para CUDA se requiere portar las máscaras al runtime correspondiente (no se documenta en la información disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Criterio | Skill Cartridges | LoRA / adaptadores | Fine-tuning completo | Modelo base sin modificar |
+| Enfoque | Qué modifica | Tamaño del artefacto | Reversible | Rendimiento en ToolAlpaca (Qwen3.5-9B) |
 |---|---|---|---|---|
-| Naturaleza | Máscara de poda (solo borra pesos) | Pesos nuevos de bajo rango | Actualización de todos los pesos | Pesos originales |
-| Reversibilidad | Exacta (eject restaura bit a bit) | Requiere descargar adaptador | No reversible sin checkpoint | N/A |
-| Tamaño | 5,2–60 MB | Típicamente decenas a cientos de MB | Tamaño completo del modelo | Tamaño completo del modelo |
-| Coste de intercambio | 0,04 ms (warm swap, MLX) | Recarga de adaptador | Recarga completa | N/A |
-| Combinable | Sí, por unión de máscaras | Sí, múltiples adaptadores | No trivial | N/A |
-| Baseline LoRA documentado | No disponible (caveat del autor) | N/A | N/A | N/A |
-
-No se dispone de comparaciones numéricas con LoRA u otras técnicas en la información proporcionada; el autor indica explícitamente que aún no existe baseline LoRA.
+| Skill Cartridges (deletion tuning) | Elimina pesos de la proyección gate | 21,1–21,5 MB | Sí, bit a bit | 42 → 68–71 |
+| LoRA r=8 (referencia del propio repo en otras tareas) | Añade pesos de bajo rango | No disponible | Sí (expulsión del adaptador) | No evaluado en ToolAlpaca; 153 vs 152 en tool routing, 175 vs 182 en constraint-sat, 173 vs 202 en confidence-cal |
+| Fine-tuning completo | Modifica todos los pesos | Tamaño del modelo base | No sin checkpoint del base | No disponible |
+| Máscaras originales de Deletion Tuning (Jacklu0831) | Elimina pesos | No disponible | Sí | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- ToolAlpaca tiene solo 97 ítems; parte de la ganancia en exact-match puede deberse a formato. En LFM3 esa parte es grande: la longitud mediana de respuesta cae de 1.152 a 205 caracteres.
-- La tarea de recall es sintética, por lo que la generalización a datos reales no está demostrada.
-- No hay baseline LoRA publicado; no puede afirmarse que la técnica supere a otras alternativas de post-entrenamiento.
-- El cartucho de código empeoró el modelo (MBPP y HumanEval) y no se distribuye; no debe asumirse que la técnica funcione igual en todas las habilidades.
-- El cartucho de Science se detuvo antes de completar el entrenamiento (330 de 400 pasos) y el de 27B en 272 pasos, lo que puede limitar su rendimiento máximo.
-- Las funciones de aplicación MLX apuntan a capas `mlp.gate_proj` de estilo Qwen; la compatibilidad con otras arquitecturas no está garantizada.
-- El olvido medido en el 27B es pequeño pero no nulo (−0,76 puntos de media en tareas generales), por lo que conviene validar el impacto antes de desplegar en producción.
-- Licencia `other` con nombre `apache-2.0-and-lfm-open-license-v1.0`: el uso comercial está sujeto a los términos combinados de Apache 2.0 y la LFM Open License v1.0; no se detallan restricciones adicionales en la información disponible.
-- Idiomas soportados no disponibles; se heredan del modelo base.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso en producción.
+- Los cartuchos solo eliminan pesos; no pueden añadir conocimiento nuevo ni corregir sesgos que no estén asociados a los pesos podados.
+- La mejora está acotada a la habilidad y al modelo base para los que se entrenó cada máscara; aplicar un cartucho a otro modelo base no está documentado.
+- Algunas evaluaciones muestran pérdidas emparejadas (por ejemplo, 30 ganados y 1 perdido en toolalpaca-seed2, o 202 ganados y 30 perdidos en `lfm3-1.7b/science`), por lo que la mejora no es uniforme ítem a ítem.
+- En varias tareas, LoRA r=8 iguala o supera al cartucho (tool routing 153 vs 152; constraint-sat 175 vs 182; confidence-cal 173 vs 202), lo que conviene tener en cuenta al elegir el método.
+- La licencia es `apache-2.0-and-lfm-open-license-v1.0` (etiqueta `other`): los cartuchos sobre LFM3 heredan restricciones de la licencia LFM Open License v1.0, que deben revisarse antes de uso comercial.
+- El soporte nativo es MLX (Apple Silicon); el despliegue en CUDA o en servidores Linux no está documentado en la información disponible.
+- No se publican datos de idiomas, contexto efectivo tras la poda ni latencia; la evaluación se limita a las tareas descritas (ToolAlpaca, SciKnowEval, recall sintético, tool routing, constraint satisfaction, calibración).
+- Los cartuchos marcados como nuevos (2026-12-10 y 2026-12-11) no están incluidos en el paper; sus métricas proceden de ficheros `summary.json` y `eval_summary.json` del propio repositorio.
+- Riesgo de alucinación: no se documenta una evaluación específica de alucinación tras aplicar los cartuchos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/austindixson/skill-cartridges
-- Repositorio y paper: https://github.com/austindixson/skill-cartridges
+- Repositorio en Hugging Face: https://huggingface.co/austindixson/skill-cartridges
+- Cartucho Inkling-2-Mini-ToolCall-Cartridge: https://huggingface.co/austindixson/Inkling-2-Mini-ToolCall-Cartridge
+- Código y paper: https://github.com/austindixson/skill-cartridges
 - PDF del paper: https://github.com/austindixson/skill-cartridges/blob/main/paper/skill-cartridges.pdf
-- Deletion Tuning (artículo): https://arxiv.org/abs/2611.10866
-- Deletion Tuning (código): https://github.com/agentic-learning-ai-lab/deleting-weights
+- Paper Deletion Tuning (arXiv:2611.10866): https://arxiv.org/abs/2611.10866
+- Página del proyecto Deletion Tuning: https://agenticlearning.ai/deleting-weights/
+- Código de Deletion Tuning: https://github.com/agentic-learning-ai-lab/deleting-weights
 - Máscaras originales de Deletion Tuning: https://huggingface.co/Jacklu0831/deletion-tuning-masks
-- Self-Distillation Enables Continual Learning: https://arxiv.org/abs/2601.19897
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo base LFM3-1.7B: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Modelo MLX 4-bit de referencia: https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit
+- Paper Self-Distillation Enables Continual Learning (arXiv:2601.19897): https://arxiv.org/abs/2601.19897
+- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base LiquidAI/LFM3-1.7B: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Modelo base thinkingmachines/Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini

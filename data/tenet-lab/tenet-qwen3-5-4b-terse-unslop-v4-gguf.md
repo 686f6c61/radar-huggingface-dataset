@@ -2,55 +2,58 @@
 
 ## Resumen
 
-Tenet-Qwen3.5-4B-Terse-Unslop-v4-GGUF es una compilación cuantizada del modelo Qwen3.5-4B de Alibaba (licencia Apache-2.0), publicada por el laboratorio independiente tenet-lab. No se trata de un modelo entrenado desde cero, sino de un derivado que aplica una técnica propia de calibración denominada "Atom-Column Lancet Stage-1 Terse-Unslop subspace surgery", orientada a reducir la deriva KL respecto a una línea base uniforme (según el autor, un -13,2 % de deriva KL frente al control) y a preservar la torre de visión multimodal original. El resultado se distribuye en formato GGUF con varias cuantizaciones optimizadas para ejecución local en CPU/GPU de gama baja.
+Tenet-Qwen3.5-4B-Terse-Unslop-v4-GGUF es una cuantizacion GGUF publicada por tenet-lab sobre el modelo base Qwen/Qwen3.5-4B (licencia Apache-2.0), con 4.326.350.848 parametros. El autor aplica una tecnica propia denominada "Atom-Column Lancet Stage-1 Terse-Unslop subspace surgery" (referencia H23, anchor_kl = 0.01525, con una reduccion declarada del 13,2 % de deriva KL frente a un control uniforme) y genera los pesos con una importance matrix de 10 fragmentos que cubre prosa, matematicas, AST de Python y unified diffs. El resultado es un paquete orientado a inferencia local en llama.cpp, Ollama, LM Studio, Jan y PocketPal.
 
-El modelo conserva la arquitectura del Qwen3.5-4B base (transformer denso de aproximadamente 4.326 millones de parámetros, con torre de visión para entrada image-text-to-text) e incorpora un drafter de decodificación especulativa NextN MTP, además de una matriz de importancia (imatrix) multi-dominio de 10 fragmentos que protege las cabeceras de salida y los embeddings a Q6_K/Q8_0. Su propuesta de valor es doble: por un lado, un modelo de 4B que cabe en 2,44-4,29 GiB de VRAM con velocidades declaradas de 62-66 tok/s; por otro lado, una base para el adaptador de seguridad AppSec Pro v4 (SwiGLU) orientado a parcheo de vulnerabilidades.
+El modelo conserva el torre de vision multimodal del base mediante el proyector `mmproj-model-f16.gguf` (641,3 MiB) y el drafter NextN MTP para decodificacion especulativa. Se distribuye en tres cuantizaciones principales (CKA-Q4_K_M, CKA-Q8_0 y CKA-IQ4_XS) con huellas de 2,44 a 4,29 GiB, lo que permite ejecutarlo en equipos de 4 a 16 GB de VRAM o en movil. El autor declara entre 62 y 66 tok/s y lo presenta como base para un adaptador SwiGLU de parcheo de seguridad (Tenet Edge-4B AppSec Pro v4).
 
-La relevancia actual del modelo reside en su enfoque de "edge AI" y DevSecOps: apunta a entornos con GPU de 4-8 GB, Mac y dispositivos móviles (PocketPal), y a flujos de auditoría de seguridad en air-gapped. Los benchmarks declarados por el autor (GSM8K 76,67 % en Q4_K_M, HumanEval 90,00 % en Q4_K_M) son notables para un modelo de este tamaño, aunque no están verificados de forma independiente.
+Su relevancia actual radica en el enfoque de "unslop" y calibracion de falsos rechazos: busca reducir la verbosidad y las negativas innecesarias en un modelo de 4B con vision, manteniendo un perfil de codigo competitivo (90 % pass@1 en HumanEval con la cuantizacion Q4_K_M, segun el autor).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.5-4B) con torre de vision multimodal y drafter NextN MTP para decodificacion especulativa |
-| Parametros totales | 4.326.350.848 (aprox. 4,33 mil millones) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | CKA-Q4_K_M, CKA-Q8_0, CKA-IQ4_XS; proyector de vision en F16; imatrix.dat |
-| Idiomas soportados | en, zh, ru (segun metadatos de la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), compatible con Ollama, LM Studio, Jan, PocketPal |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-4B, con drafter NextN MTP para decodificacion especulativa |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | CKA-Q4_K_M (2,62 GiB), CKA-Q8_0 (4,29 GiB), CKA-IQ4_XS (2,44 GiB); proyector de vision en F16 (641,3 MiB); imatrix.dat (6,26 MB) |
+| Idiomas soportados | Ingles, chino, ruso (segun metadatos de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con fichero mmproj separado para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del Qwen3.5-4B base, un transformer denso de aproximadamente 4,33 mil millones de parámetros con capacidad multimodal (image-text-to-text). Sobre esa base, tenet-lab aplica una intervención de calibración denominada "Atom-Column Lancet Stage-1 Terse-Unslop subspace surgery", que actúa sobre un subespacio concreto (identificado como H23, con anchor_kl = 0,01525) para reducir la deriva KL respecto a un control uniforme. No se trata de un reentrenamiento completo ni de un fine-tuning supervisado clásico, sino de una cirugía de subespacio combinada con cuantización calibrada.
+El modelo es un finetune/cuantizacion del Qwen3.5-4B de Qwen, por lo que hereda su arquitectura transformer multimodal con torre de vision y capacidad de procesamiento image-text-to-text. Sobre esa base, tenet-lab aplica una intervencion de subespacio ("Atom-Column Lancet Stage-1 Terse-Unslop subspace surgery", etiqueta H23) orientada a compactar el comportamiento verboso y a calibrar los rechazos falsos, con un valor declarado de anchor_kl = 0.01525 y una reduccion del 13,2 % de deriva KL respecto al control uniforme.
 
-La cuantización emplea una matriz de importancia (imatrix.dat) construida con 10 fragmentos multi-dominio que combinan prosa, matemáticas, código Python (AST) y diffs unificados. Las cabeceras de salida (output.weight) y los embeddings de tokens (token_embd.weight) se protegen a Q6_K/Q8_0 para preservar calidad. Se conserva el drafter NextN MTP del modelo original, lo que habilita decodificación especulativa, y la torre de visión se mantiene intacta en mmproj-model-f16.gguf. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset del modelo base.
+La cuantizacion se realiza con una importance matrix de 10 fragmentos que combina prosa, matematicas, AST de Python y unified diffs, protegiendo la cabeza de salida (`output.weight`) y los embeddings (`token_embd.weight`) en Q6_K/Q8_0. Se preserva el drafter NextN MTP del base para decodificacion especulativa y se mantiene intacta la torre de vision, servida como `mmproj-model-f16.gguf`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, chino y ruso.
-- Razonamiento matemático (GSM8K) y generación de código (HumanEval) con resultados declarados altos para su tamaño.
-- Capacidad multimodal image-text-to-text gracias a la torre de visión preservada (mmproj-model-f16.gguf).
-- Decodificación especulativa mediante el drafter NextN MTP, orientada a acelerar la inferencia.
-- Calibración de rechazos ("low-overrefusal", "false-refusal-calibration" según etiquetas del autor), pensada para reducir falsos rechazos en tareas legítimas.
-- Enfoque en coding y AppSec: sirve como base para el adaptador Tenet Edge-4B AppSec Pro v4 (SwiGLU) de parcheo de seguridad.
-- Soporte de despliegue en Ollama, LM Studio, llama.cpp, Jan y PocketPal (móvil).
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni modo thinking; las etiquetas mencionan "conversational" y "text-generation" pero no agentes.
+- Generacion de texto conversacional y razonamiento en un modelo compacto de 4B.
+- Generacion de codigo: el autor reporta 90,00 % pass@1 en HumanEval con la cuantizacion Q4_K_M y 93,33 % con Q8_0.
+- Razonamiento matematico: 76,67 % de accuracy 0-shot en GSM8K con Q4_K_M y 83,33 % con Q8_0 e IQ4_XS.
+- Capacidades multimodales de imagen a texto mediante el proyector `mmproj-model-f16.gguf`.
+- Decodificacion especulativa con el drafter NextN MTP preservado del modelo base.
+- Perfil "terse" y "unslop": respuestas mas concisas y menor tasa de rechazos innecesarios (calibracion de falsos rechazos).
+- Soporte multilingue declarado en ingles, chino y ruso.
+- Uso como base para el adaptador de seguridad Tenet Edge-4B AppSec Pro v4 (83,3 % vuln_pass@4 y 100,0 % Paired-SAFE en SecGym v0.3, segun el autor).
+- Compatibilidad con tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte explicito de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en portátil: con la cuantización Q4_K_M (2,62 GiB) el modelo cabe en una GPU integrada o de 4-8 GB y permite autocompletado, explicación y refactorización de código en local sin conexión, aprovechando su Pass@1 declarado del 90 % en HumanEval.
-- Auditoría de seguridad en entornos air-gapped: el modelo sirve como base del adaptador AppSec Pro v4 para detectar y parchear vulnerabilidades (vuln_pass@4 del 83,3 % declarado), lo que encaja en flujos DevSecOps sin exposición a internet.
-- Razonamiento matemático asistido: con GSM8K del 76,67 % (Q4_K_M) y 83,33 % (Q8_0), es adecuado para resolver problemas aritméticos de varios pasos en herramientas educativas o de cálculo en local.
-- Procesamiento de documentos con imagen: la torre de visión permite extraer información de capturas, diagramas o formularios escaneados en aplicaciones de escritorio o móviles.
-- Despliegue móvil: la cuantización IQ4_XS (2,44 GiB) está pensada para PocketPal en iOS/Android, habilitando asistentes conversacionales offline en el dispositivo.
-- Traducción y atención al cliente multilingüe: con soporte de en, zh y ru, puede gestionar conversaciones multi-turno en centros de soporte con requisitos de privacidad (datos que no salen del equipo).
-- Prototipado rápido en Mac: la variante Q8_0 (4,29 GiB) ofrece calidad cercana a BF16 en equipos Apple Silicon de 8-16 GB, útil para demos y validación de ideas antes de escalar a modelos mayores.
+- Asistente de codigo en portatil: con la cuantizacion Q4_K_M (2,62 GiB) el modelo cabe en GPUs de 4-8 GB y ofrece 90 % pass@1 en HumanEval, adecuado para autocompletado, generacion de funciones y revision de parches en un equipo de desarrollo personal.
+- Analisis de imagenes en local: el proyector `mmproj-model-f16.gguf` habilita tareas image-text-to-text (descripcion de capturas, extraccion de texto de imagenes) sin salir del equipo, util en entornos con requisitos de privacidad.
+- Revisión de seguridad de codigo (AppSec): el autor lo presenta como base del adaptador Tenet Edge-4B AppSec Pro v4, orientado a detectar y parchear vulnerabilidades en pipelines DevSecOps; el modelo base sirve para triaje inicial de hallazgos.
+- Despliegue en movil: la variante IQ4_XS (2,44 GiB) esta pensada para PocketPal en iOS y Android, permitiendo asistentes conversacionales offline en dispositivos de 4 GB.
+- Atencion al cliente con respuestas concisas: el ajuste "terse" reduce la verbosidad, lo que encaja en chats de soporte donde se busca respuesta directa y bajo coste por token.
+- Generacion de codigo en pipelines CI/CD: la combinacion de pass@1 alto en HumanEval y el formato GGUF permite integrarlo en llama.cpp dentro de runners con GPU modesta para generar tests o parches automaticos.
+- Procesamiento multilingue en ingles, chino y ruso: util para equipos que necesitan un unico modelo local cubriendo esos tres idiomas sin depender de APIs externas.
+- Prototipado de agentes con decodificacion especulativa: el drafter NextN MTP preservado acelera la generacion en llama.cpp, adecuado para iteraciones rapidas en desarrollo.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (llama.cpp CUDA, temp=0, modo no-thinking; no verificados de forma independiente):
+Datos declarados por el autor (llama.cpp CUDA, temp=0, modo non-thinking, no verificados):
 
 | Cuantizacion | Huella | GSM8K (0-shot) | HumanEval (pass@1) | Media macro |
 |---|---|---|---|---|
@@ -58,51 +61,52 @@ Datos declarados por el autor (llama.cpp CUDA, temp=0, modo no-thinking; no veri
 | CKA-Q8_0 | 4,29 GiB | 83,33 % | 93,33 % | 88,33 % |
 | CKA-IQ4_XS | 2,44 GiB | 83,33 % | 88,33 % | 85,83 % |
 
-El autor declara además una velocidad de 62-66 tok/s en las configuraciones probadas, y un rendimiento del adaptador AppSec Pro v4 de 83,3 % vuln_pass@4 y 100,0 % Paired-SAFE sobre SecGym v0.3. No se han publicado resultados independientes de MMLU, MMLU-Pro ni otros benchmarks en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, MMLU-Pro, GPQA, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,44 GiB (IQ4_XS), 2,62 GiB (Q4_K_M), 4,29 GiB (Q8_0); añadir ~641 MiB si se carga el proyector de visión F16.
-- GPU recomendadas: cualquier GPU consumer con 4-8 GB (GTX 1650, RTX 3050/4060, RTX 4090 para mayor throughput); Apple Silicon de 8-16 GB para Q8_0; A100/H100 solo si se busca máximo throughput en batch.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas de 4 GB o más con las cuantizaciones IQ4_XS y Q4_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, PocketPal (móvil); el autor menciona compatibilidad con endpoints.
-- Rendimiento declarado: 62-66 tok/s (sin especificar hardware exacto); la decodificación especulativa vía NextN MTP puede incrementar el throughput efectivo.
-- El paquete tenet-lab (pip install -U tenet-lab) ofrece comandos `tenet fit`, `tenet inspect` y `tenet compact` para dimensionar VRAM y podar checkpoints.
+- VRAM estimada: 2,44 GiB (IQ4_XS), 2,62 GiB (Q4_K_M) y 4,29 GiB (Q8_0) para los pesos; sumar el proyector de vision (641,3 MiB) si se usa multimodalidad y el overhead de contexto KV cache.
+- GPU recomendadas: el autor indica 4-8 GB para Q4_K_M (portatil, Mac, uso diario), 8-16 GB para Q8_0 (Mac o workstation) y 4 GB para IQ4_XS en movil.
+- Cabe en GPU de consumo: si, en tarjetas de 4 GB en adelante (por ejemplo, RTX 3050/4060, Apple Silicon con 8 GB unificados).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, PocketPal (iOS/Android) y el CLI `tenet-lab` (v0.3.16+).
+- Latencia y throughput: el autor declara aproximadamente 62-66 tok/s en el rango de cuantizaciones indicado; no se especifica la GPU empleada en esa medicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Tenet-Qwen3.5-4B-Terse-Unslop-v4 | ~4,33 B | no disponible | Apache-2.0 | GGUF | Multimodal, decodificacion especulativa, calibracion Terse-Unslop |
-| Qwen3.5-4B (base) | ~4,33 B | no disponible | Apache-2.0 | safetensors/GGUF | Modelo original de Alibaba; referencia de calidad |
-| Gemma-4-E4B (Tenet) | no disponible | no disponible | Apache-2.0 | GGUF | Alternativa del mismo autor, 5,0 GiB, enfocada a edge |
-| Qwen3.6-16B-A3B (Tenet Compact) | 16 B (A3B, MoE) | no disponible | no disponible | GGUF | Alternativa mayor del mismo autor, 9,7 GiB, para GPU de 4-16 GB |
+| Modelo | Parametros | Contexto | GSM8K | HumanEval | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| Tenet-Qwen3.5-4B-Terse-Unslop-v4 (Q4_K_M) | 4,33 B | No disponible | 76,67 % | 90,00 % | Apache-2.0 | GGUF |
+| Qwen/Qwen3.5-4B (base) | ~4 B | No disponible | No disponible | No disponible | Apache-2.0 | Safetensors |
+| Tenet-Gemma-4-E4B-Terse-Unslop-v4 | No disponible | No disponible | No disponible | No disponible | Apache-2.0 | GGUF |
+| Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4 | No disponible | No disponible | No disponible | No disponible | No disponible | GGUF |
 
-La comparación con modelos de otros fabricantes del mismo tamaño (p. ej. Llama-3.2-3B, Phi-3.5-mini) no está disponible en la información proporcionada.
+La comparativa se limita a los modelos de la misma familia publicados por tenet-lab y al base Qwen3.5-4B; no se han encontrado en la informacion disponible datos de benchmarks de los modelos alternativos para contrastar de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks (GSM8K, HumanEval) están declarados por el autor y marcados como no verificados; deben tomarse con cautela hasta que existan evaluaciones independientes.
-- El término "Unslop" y la calibración de falsos rechazos implican un ajuste deliberado del comportamiento de rechazo; en aplicaciones sensibles conviene validar que el modelo sigue rechazando contenido dañino.
-- La longitud de contexto no se especifica en la información disponible; no asumir ventanas largas sin comprobarlo.
-- El soporte multilingüe declarado se limita a en, zh y ru; el rendimiento en castellano no está documentado.
-- Aunque la licencia es Apache-2.0 (permisiva para uso comercial), el modelo deriva de Qwen3.5-4B y conviene revisar los términos del modelo base y de los datos de entrenamiento originales.
-- El adaptador AppSec Pro v4 se distribuye aparte (paquete de pago de 49 USD según la model card); el GGUF por sí solo no incluye esas capacidades de parcheo.
-- La cuantización IQ4_XS, pese a su menor huella, muestra en los datos del autor un GSM8K superior al de Q4_K_M (83,33 % frente a 76,67 %), lo que sugiere variabilidad en la medición; conviene replicar los benchmarks en el hardware objetivo.
-- El ecosistema de herramientas (tenet-lab, comandos fit/inspect/compact) es propio del autor y añade dependencia de su cadena de software.
+- Los benchmarks declarados (GSM8K, HumanEval) no estan verificados y proceden del propio autor; deben tomarse como indicativos.
+- El ajuste "unslop" y la calibracion de rechazos falsos pueden aumentar la probabilidad de respuestas a peticiones sensibles que otros modelos rechazarian; conviene evaluar el comportamiento en el caso de uso concreto.
+- El modelo esta disenado y evaluado principalmente en ingles, chino y ruso; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no se especifica en la informacion disponible, por lo que no se puede garantizar el comportamiento en ventanas largas.
+- La cuantizacion Q4_K_M introduce perdida de precision frente a BF16; el autor reporta caidas de 6,66 puntos en GSM8K y 3,33 puntos en HumanEval respecto a Q8_0.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B y el proyector de vision deben cumplir sus propias condiciones; conviene revisar la model card del base.
+- El modelo se distribuye solo en GGUF; para fine-tuning o despliegue con vLLM/TGI seria necesario convertir o partir del base en safetensors.
+- Riesgo de alucinacion propio de un modelo de 4B: no se han publicado evaluaciones de factualidad ni de calibracion de confianza.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tenet-lab/Tenet-Qwen3.5-4B-Terse-Unslop-v4-GGUF
+- Modelo en Hugging Face: https://huggingface.co/tenet-lab/Tenet-Qwen3.5-4B-Terse-Unslop-v4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- PyPI: https://pypi.org/project/tenet-lab/
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
 - Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
-- Informe de sistemas (DOI): https://doi.org/10.5281/zenodo.24845085
+- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
 - Sitio web: https://tenet-lab.org
+- Foundry: https://foundry.tenet-lab.org
 - Coleccion HF Tenet v4: https://huggingface.co/collections/tenet-lab/tenet-v4-compact-moe-edge-cka-gguf-and-air-gapped-appsec-6b19215fdd229aa9a132f55c
-- Modelo hermano Qwen4-16B-A3B Compact: https://huggingface.co/tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF
-- Modelo hermano Qwen3.6-16B-A3B Compact: https://huggingface.co/tenet-lab/Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF
-- Modelo hermano Gemma-4-14B-A4B Compact: https://huggingface.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF
+- Modelo hermano Qwen4-16B: https://huggingface.co/tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF
+- Modelo hermano Qwen4-12B: https://huggingface.co/tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF
+- Modelo hermano Qwen3.6-16B: https://huggingface.co/tenet-lab/Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF
+- Modelo hermano Gemma-4-14B: https://huggingface.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF
 - Modelo hermano Gemma-4-E4B: https://huggingface.co/tenet-lab/Tenet-Gemma-4-E4B-Terse-Unslop-v4-GGUF

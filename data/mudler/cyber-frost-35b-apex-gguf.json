@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mudler/Cyber-Frost-35B-APEX-GGUF",
+  "slug": "mudler-cyber-frost-35b-apex-gguf",
+  "author": "mudler",
+  "url": "https://huggingface.co/mudler/Cyber-Frost-35B-APEX-GGUF",
+  "created_at": "2026-12-18T13:09:18.000Z",
+  "updated_at": "2026-12-19T04:29:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 35414848640,
+  "storage_human": "35.4 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Muddler en bois - Pilons et pinces : Buffet Plus",
+      "url": "https://www.buffet-plus.com/muddler-en-bois.html",
+      "snippet": "Le mudler est utilisé pour presser les ingrédients, fruits et herbes, pour la préparation de cocktails, ou casser le sucre en morceaux."
+    }
+  ]
+}

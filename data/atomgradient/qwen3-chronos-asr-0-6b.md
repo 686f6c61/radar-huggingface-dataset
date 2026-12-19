@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Qwen3-Chronos-ASR-0.6B es un paquete de reconocimiento automático del habla (ASR) derivado de los pesos de Qwen/Qwen3-ASR-0.6B, adaptado por AtomGradient para su uso con el SDK Chronos 0.6.15 en dispositivos Apple (Metal / Accelerate). El modelo se distribuye en safetensors de 8 bits y está pensado para inferencia local en hardware Apple, con una huella de repositorio de aproximadamente 1,0 GB.
+Qwen3-Chronos-ASR-0.6B es un paquete de reconocimiento automatico del habla (ASR) derivado de los pesos de Qwen/Qwen3-ASR-0.6B, adaptado por AtomGradient para ejecutarse en el runtime Chronos 0.6.16 sobre Apple Metal y Accelerate. El modelo se distribuye en safetensors de 8 bits y esta pensado para inferencia on-device en hardware Apple, con un flujo de uso basado en el SDK `chronos-infer`.
 
-La relevancia de este paquete es de integración más que de investigación: no introduce una arquitectura nueva, sino que reempaqueta los pesos de un modelo ASR de 0,6 mil millones de parámetros para que funcionen con un runtime específico (chronos-infer==0.6.15) y un backend concreto (Apple Metal mediante Accelerate). El autor no publica resultados de benchmarks, licencia explícita ni lista de idiomas en la información disponible.
+El paquete no introduce un modelo nuevo: reempaqueta y cuantiza a 8 bits los pesos originales de Qwen3-ASR-0.6B para que funcionen con el backend de Chronos. La model card documenta un unico caso de uso: transcripcion de audio en ingles en formato WAV de 16 kHz, mono y PCM de 16 bits, cargado como muestras normalizadas entre -1 y 1.
 
-Al tratarse de un paquete de adaptación con cero descargas y cero likes en el momento de la consulta, debe considerarse un artefacto experimental o de nicho, no un modelo listo para producción sin validación propia.
+Su relevancia es acotada: se trata de un artefacto de adaptacion con 30 descargas y sin datos publicados de licencia, idiomas ni benchmarks. Resulta util unicamente para quienes ya trabajan con el SDK Chronos en macOS y necesitan un modelo ASR pequeno (0.6B) cuantizado a 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Qwen3-ASR (modelo ASR de tipo transformer); detalles internos no disponibles |
-| Parametros totales | 0,6B (según el nombre del modelo; alcance del recuento no verificado) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | no disponible (derivado de Qwen/Qwen3-ASR-0.6B; la model card no especifica la arquitectura interna) |
+| Parametros totales | no disponible (el nombre del paquete indica 0.6B; el recuento no esta verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | 8-bit (safetensors 8-bit) |
-| Idiomas soportados | No disponibles; el ejemplo de la model card usa `language="english"` |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (8-bit), más archivos puente `.v9rk` para funciones de memoria opcionales de Chronos |
+| Idiomas soportados | ingles (unico idioma documentado en el ejemplo de la model card) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (8-bit), con ficheros puente `.v9rk` para funciones opcionales de memoria de Chronos |
+
+Otros datos del repositorio: tamano del repo 1.0 GB, creado el 2026-12-15 y actualizado el 2026-12-16. Incluye un `manifest` con tamanos y checksums SHA-256 de los ficheros que requiere el SDK, y un fichero `NOTICE.md` con la atribucion de los pesos originales.
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento. Lo único que se indica es que el paquete adapta los pesos de Qwen/Qwen3-ASR-0.6B para el backend Apple Metal / Accelerate del SDK Chronos 0.6.15, y que los pesos se almacenan en safetensors de 8 bits. No hay información sobre número de tokens de entrenamiento, composición del dataset, ni sobre si se aplicó RLHF, DPO o algún ajuste posterior.
+La model card no describe la arquitectura interna ni el proceso de entrenamiento. Lo unico documentado es el origen: el paquete adapta los pesos de Qwen/Qwen3-ASR-0.6B al backend de Chronos 0.6.16 sobre Apple Metal / Accelerate, con cuantizacion a 8 bits en formato safetensors. No se indican datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo etapas de ajuste (RLHF, DPO u otras).
 
-El elemento técnico diferencial del paquete es el formato de distribución: incluye un manifiesto con tamaños y checksums SHA-256 de los archivos requeridos por el SDK, y archivos puente `.v9rk` que habilitan funciones opcionales de memoria de Chronos. La inferencia se realiza mediante la clase `ASRSession` del paquete `chronos-infer==0.6.15`, abriendo el modelo con `ASRSession.open_apple(...)`.
+La innovacion tecnica del paquete es de integracion, no de modelado: expone los pesos a traves de la clase `ASRSession` del SDK `chronos-infer` (metodo `ASRSession.open_apple` y `transcribe(samples, language="english")`), y anade ficheros `.v9rk` que habilitan funciones opcionales de memoria de Chronos. El pipeline de audio esperado es estricto: 16 kHz, mono, PCM de 16 bits, convertido a flotantes dividiendo por 32768.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) mediante `model.transcribe(samples, language=...)`.
-- Entrada de audio restringida a WAV PCM de 16 kHz, mono y 16 bits; el ejemplo de la model card valida explícitamente estas condiciones y lanza `ValueError` si no se cumplen.
-- Selección de idioma mediante el parámetro `language` (el ejemplo usa `"english"`; no se documenta la lista completa de idiomas).
-- Ejecución local en Apple Metal / Accelerate mediante el SDK Chronos.
-- Funciones opcionales de memoria de Chronos a través de los archivos puente `.v9rk`.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Reconocimiento automatico del habla en ingles sobre audio WAV de 16 kHz, mono y PCM de 16 bits.
+- Transcripcion de audio mediante el SDK `chronos-infer` 0.6.16 en el backend Apple Metal / Accelerate.
+- Inferencia on-device con pesos cuantizados a 8 bits.
+- Funciones opcionales de memoria de Chronos mediante los ficheros puente `.v9rk`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, razonamiento multi-paso ni multilingueismo.
 
 ## Casos de uso
 
-- Transcripción local en macOS para notas de voz: el modelo se ejecuta con `ASRSession.open_apple` sobre hardware Apple y convierte grabaciones de 16 kHz mono en texto sin enviar audio a la nube, lo que resulta adecuado para flujos con requisitos de privacidad.
-- Dictado en aplicaciones de escritorio para Apple Silicon: al integrarse como SDK Python (`chronos-infer`), puede incrustarse en utilidades de productividad que capturan audio del micrófono y muestran la transcripción en tiempo real.
-- Subtitulado de grabaciones pregrabadas en inglés: el ejemplo de la model card procesa un archivo `speech.wav` completo, por lo que encaja en pipelines por lotes de transcripción de reuniones o clases.
-- Prototipado de asistentes de voz en local: sirve como componente ASR en una cadena voz-a-texto antes de un LLM, aprovechando la huella reducida (repo de 1,0 GB) para pruebas en un portátil Apple.
-- Evaluación de la calidad de ASR en inglés para equipos que comparan modelos de 0,6B en dispositivos: el paquete permite medir latencia y precisión en Metal sin infraestructura GPU dedicada.
-- Integración en herramientas de accesibilidad: transcripción de comandos de voz o lectura de contenido hablado en aplicaciones de escritorio para usuarios con dificultades motoras.
-- Base para experimentos de memoria con Chronos: los archivos `.v9rk` permiten probar las funciones opcionales de memoria del SDK sobre un modelo ASR pequeño.
+- Transcripcion local en macOS: cargar un fichero `speech.wav` de 16 kHz mono y obtener el texto con `model.transcribe(samples, language="english").text`, sin salir del equipo.
+- Dictado en aplicaciones de escritorio para Apple Silicon: el modelo de 0.6B en 8 bits cabe en el flujo de trabajo de un portatil y se integra via `chronos-infer` en una app nativa.
+- Prototipado de pipelines ASR con Chronos: usar el paquete como modelo de referencia para validar el SDK `chronos-infer` 0.6.16 antes de desplegar otros modelos del mismo runtime.
+- Verificacion de integridad en despliegue: el `manifest` con SHA-256 permite comprobar los ficheros descargados antes de cargarlos en produccion.
+- Pruebas de cuantizacion 8-bit en ASR: comparar la salida del paquete 8-bit frente a los pesos originales de Qwen3-ASR-0.6B en el mismo audio de entrada.
+- Experimentos con funciones de memoria de Chronos: mantener los ficheros `.v9rk` junto al modelo para evaluar las capacidades opcionales de memoria del runtime.
+- Transcripcion de notas de voz o grabaciones de reuniones en ingles en entornos sin conexion, siempre que el audio se preprocese al formato exigido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: no disponible de forma oficial; el repositorio ocupa 1,0 GB en safetensors de 8 bits, por lo que la huella de pesos es del orden de 1 GB, a la que hay que sumar el overhead del runtime y del audio en memoria.
-- GPU recomendadas: hardware Apple con soporte Metal (Apple Silicon); el paquete está diseñado para `ASRSession.open_apple`, no para CUDA.
-- Compatibilidad con GPU de consumo: no se documenta soporte para RTX 4090, A100, H100 ni otras GPU NVIDIA; el backend indicado es exclusivamente Apple Metal / Accelerate.
-- Opciones de despliegue: SDK `chronos-infer==0.6.15` con `ASRSession.open_apple`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El unico dato de tamano es el del repositorio (1.0 GB) con pesos en safetensors 8-bit; no se confirma el peso real en memoria.
+- Backend soportado: Apple Metal / Accelerate, mediante `ASRSession.open_apple` del SDK `chronos-infer` 0.6.16.
+- GPU recomendadas: no disponible. El paquete esta orientado a hardware Apple con Metal; no se documenta compatibilidad con A100, H100, RTX 4090 ni otras GPU.
+- Cabe en GPU de consumo: no confirmado; el diseno on-device y la cuantizacion 8-bit apuntan a equipos Apple, pero no hay requisitos minimos publicados.
+- Opciones de despliegue: `chronos-infer==0.6.16` con el backend Apple Metal / Accelerate. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3-Chronos-ASR-0.6B | 0,6B (no verificado) | No disponible | Sin benchmarks publicados | No disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3-ASR-0.6B | 0,6B | No disponible | No disponible en esta ficha | No disponible | Hugging Face (modelo original) |
-| Otras alternativas ASR de ~0,6B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3-Chronos-ASR-0.6B | no disponible (nombre indica 0.6B) | no disponible | no disponible | Hugging Face, 30 descargas | Paquete 8-bit para Chronos en Apple Metal; solo ingles documentado |
+| Qwen/Qwen3-ASR-0.6B | no disponible | no disponible | no disponible | Hugging Face (origen) | Pesos originales de los que deriva este paquete |
+| Otras alternativas ASR de ~0.6B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
-La única comparación documentada es con el modelo original Qwen/Qwen3-ASR-0.6B, del que este paquete adapta los pesos. No se dispone de datos de rendimiento ni de licencia para establecer una comparativa cuantitativa con otras alternativas.
+La comparativa se limita al modelo de origen porque la informacion disponible no incluye especificaciones de terceros.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede confirmarse si se permite uso comercial; debe consultarse el archivo NOTICE.md y la licencia del modelo original Qwen/Qwen3-ASR-0.6B antes de cualquier despliegue.
-- El alcance del recuento de parámetros no está verificado; el tamaño de 0,6B proviene del nombre del modelo, no de una medición confirmada.
-- El ejemplo de la model card solo cubre inglés (`language="english"`); no hay lista de idiomas soportados, por lo que el multilingüismo no está garantizado.
-- La entrada de audio está restringida a WAV PCM 16 kHz mono 16 bits; cualquier otro formato requiere conversión previa.
-- Dependencia fuerte de un SDK concreto (`chronos-infer==0.6.15`) y de un backend concreto (Apple Metal / Accelerate); no hay portabilidad documentada a Linux/CUDA.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación comunitaria.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión (WER) ni de latencia.
-- Riesgo de alucinación en transcripción: como todo modelo ASR, puede generar texto plausible en audio ruidoso o silencioso; no se documentan mecanismos de mitigación.
-- Los archivos `.v9rk` habilitan funciones opcionales de memoria de Chronos; su comportamiento y requisitos no están detallados en la información disponible.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; el paquete incluye `NOTICE.md` con atribucion a Qwen/Qwen3-ASR-0.6B, pero la licencia efectiva no se indica.
+- Solo se documenta ingles; no hay evidencia de soporte multilingue.
+- El pipeline de audio es restrictivo: 16 kHz, mono, PCM de 16 bits; cualquier otra frecuencia, numero de canales o profundidad provoca un error en el codigo de ejemplo.
+- Dependencia fuerte del SDK `chronos-infer==0.6.16` y del backend Apple Metal / Accelerate; no hay ruta de despliegue documentada para Linux, CUDA u otros entornos.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir del nombre del paquete.
+- Repositorio con muy poca adopcion (30 descargas, 0 likes) y sin benchmarks publicados; no hay evidencia de calidad de transcripcion (WER) frente a los pesos originales.
+- Riesgo de alucinacion en ASR: no se documenta comportamiento ante silencios, ruido o audio fuera de dominio.
+- Los ficheros `.v9rk` son opcionales, pero deben conservarse junto al modelo si se quieren usar las funciones de memoria de Chronos.
+- Fecha de creacion del repositorio posterior a la fecha actual de referencia; tratar los metadatos con cautela.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AtomGradient/Qwen3-Chronos-ASR-0.6B
-- Modelo original: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Aviso de atribución de pesos: NOTICE.md (referenciado en la model card, sin URL directa en la información disponible)
+- Modelo de origen: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Aviso de atribucion de pesos: NOTICE.md dentro del repositorio del modelo

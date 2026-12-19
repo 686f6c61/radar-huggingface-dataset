@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Smart Turn KO v4 es un modelo de deteccion de fin de turno (end-of-turn detection) para conversaciones de voz en coreano, desarrollado por el usuario gimghoon. Se trata de un ajuste fino (fine-tuning) del modelo pipecat-ai/smart-turn-v3, que a su vez es la version 3.2 de la familia Smart Turn de Pipecat. El modelo resuelve un problema concreto en sistemas de voz interactivos: determinar si el hablante ha terminado su turno o simplemente ha hecho una pausa, lo que permite a los agentes de voz responder con una latencia natural en lugar de esperar un silencio fijo.
+Smart Turn KO v4 es un modelo de detección de fin de turno (end-of-turn) para conversaciones habladas en coreano, desarrollado por el usuario gimghoon como un fine-tuning de pipecat-ai/smart-turn-v3.2. Su funcion es recibir 8 segundos de audio a 16 kHz representados como características Whisper de 80x800 y devolver la probabilidad de que el hablante haya terminado su intervención, lo que permite a los sistemas de voz conversacionales decidir cuando tomar el turno de palabra sin cortar al usuario.
 
-Tecnicamente, el modelo recibe 8 segundos de audio a 16 kHz representados como caracteristicas Whisper de 80x800 y devuelve una probabilidad de que el hablante haya terminado. Es un reemplazo directo (drop-in replacement) de smart-turn-v3.2, con la misma interfaz de entrada y salida. El modelo se distribuye en formato ONNX y esta especializado exclusivamente en coreano, con licencia BSD-2-Clause.
+El modelo se presenta como un reemplazo directo (drop-in) de smart-turn-v3.2, con la misma interfaz de entrada y salida, y se distribuye en formato ONNX con un tamaño de repositorio de 0,1 GB. Se entrenó íntegramente con datos sintéticos: 1.465 guiones de llamadas telefónicas en coreano generados por Gemini y leídos con clonación de voz de Qwen3-TTS-12Hz-1.7B-Base, lo que da lugar a 2.268 turnos de entrenamiento tras control de calidad con Whisper.
 
-Su relevancia radica en que aborda el ajuste de turnos en un idioma concreto (coreano) mediante datos sinteticos generados con clonacion de voz, un enfoque poco habitual que permite entrenar sin publicar audio real. El modelo se creo para participar en el leaderboard de end-of-turn en coreano del autor.
+Su relevancia radica en que aborda un problema específico de los asistentes de voz en coreano: distinguir pausas internas de una intervención de pausas que marcan su final. Los resultados son mixtos: mejora a Smart Turn v3.2 en validación (691 ms frente a 734 ms en Lat@5%), pero la mejora no se demuestra en el conjunto de test (2.170 ms frente a 2.356 ms, AUC 0.569 frente a 0.589).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de pipecat-ai/smart-turn-v3, basada en caracteristicas Whisper 80x800) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8 segundos de audio a 16 kHz (entrada fija) |
-| Tipos de cuantizacion | No disponible (distribucion en ONNX) |
-| Idiomas soportados | Coreano (ko) |
+| Arquitectura | Basada en Whisper (caracteristicas de entrada 80x800) con cabeza de clasificacion binaria; arquitectura exacta no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8 segundos de audio a 16 kHz (entrada fija de 80x800 caracteristicas Whisper) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX) |
+| Idiomas soportados | coreano (ko) |
 | Licencia | BSD-2-Clause |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (dos ficheros: smart-turn-ko-v4.onnx y smart-turn-ko-v4-step690.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de pipecat-ai/smart-turn-v3 (version 3.2) y conserva su interfaz: entrada de 8 segundos de audio a 16 kHz convertidos en caracteristicas Whisper de dimension 80x800, y salida de una probabilidad escalar de fin de turno. No se detalla en la informacion disponible la arquitectura interna exacta (capas, atencion, tamano del transformer subyacente).
+El modelo hereda la arquitectura de pipecat-ai/smart-turn-v3.2, orientada a la detección de fin de turno a partir de características de audio tipo Whisper. La entrada es una ventana de 8 segundos de audio a 16 kHz convertida en una matriz de 80x800 características, y la salida es una probabilidad escalar de que el hablante haya terminado. No se dispone de detalles adicionales sobre el número de capas, dimensiones internas o parámetros totales.
 
-El entrenamiento se realizo exclusivamente con datos sinteticos: 1.465 guiones de llamadas telefonicas en coreano escritos por Gemini, sembrados a partir de dialogos KLUE-WoS (CC BY-SA 4.0), y leidos mediante clonacion de voz con Qwen3-TTS-12Hz-1.7B-Base. Tras control de calidad con Whisper se obtuvieron 2.268 turnos de entrenamiento. Las pausas dentro del turno (hold) y tras el turno (eot) se rellenaron con ruido de sala, y algunos turnos se limitaron en banda para simular calidad telefonica. El audio no se publica porque clona voces reales. El entrenamiento consistio en 3 epocas con learning rate 2e-5 y un peso de destilacion de 0.3 hacia el Smart Turn original, con etiquetas tomadas a 0.1, 0.2 y 0.3 segundos dentro de cada pausa. El checkpoint se selecciono por el menor Lat@5% en la validacion coreana de LiveKit eot-bench (377 turnos).
+El entrenamiento se realizó durante 3 épocas con una tasa de aprendizaje de 2e-5 y un peso de destilación de 0.3 hacia el Smart Turn original. Las etiquetas se tomaron a 0,1, 0,2 y 0,3 segundos dentro de cada pausa. Los datos son completamente sintéticos: 1.465 guiones de llamadas telefónicas en coreano escritos por Gemini, sembrados con diálogos KLUE-WoS (CC BY-SA 4.0) y leídos mediante clonación de voz con Qwen3-TTS-12Hz-1.7B-Base. Tras el control de calidad con Whisper quedaron 2.268 turnos de entrenamiento. Las pausas internas (hold) y las pausas de fin de turno (eot) se rellenaron con ruido de sala, y algunos turnos se limitaron en banda para simular calidad telefónica. El audio no se publica porque clona voces reales.
 
 ## Capacidades
 
-- Deteccion de fin de turno (end-of-turn) en conversaciones de voz en coreano.
-- Deteccion de actividad de voz (voice-activity-detection) como pipeline declarado.
-- Salida de probabilidad calibrada de que el hablante ha terminado su turno.
-- Reemplazo directo de smart-turn-v3.2 sin cambios en la interfaz de entrada/salida.
-- Manejo de audio con ruido de sala y calidad telefonica (band-limited) gracias al entrenamiento con esas condiciones.
-- No soporta generacion de texto, codigo, matematicas, vision ni tool calling; es un modelo discriminativo especializado.
+- Detección de fin de turno (end-of-turn) en conversaciones habladas en coreano: devuelve la probabilidad de que el hablante haya terminado su intervención.
+- Detección de actividad de voz (voice-activity-detection), según el pipeline declarado en Hugging Face.
+- Entrada de audio de 8 segundos a 16 kHz en formato de características Whisper (80x800).
+- Reemplazo directo de smart-turn-v3.2: misma interfaz de entrada y salida, sin cambios en la integración.
+- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al coreano; no se declaran otros idiomas.
+- No dispone de modo de pensamiento (thinking mode) ni capacidades de audio generativo.
 
 ## Casos de uso
 
-- Agentes de voz en coreano: el modelo permite decidir en tiempo real si el usuario ha terminado de hablar, reduciendo la latencia de respuesta frente a esperar un silencio fijo de varios segundos.
-- Atencion al cliente telefonica automatizada: al distinguir pausas internas (hold) de fin de turno (eot), el agente evita interrumpir al cliente en frases con pausas naturales.
-- Integracion en pipelines de Pipecat: al ser drop-in replacement de smart-turn-v3.2, se puede sustituir el modelo ingles por la version coreana sin reescribir el codigo de integracion.
-- Sistemas de transcripcion en vivo: segmentar el audio por turnos antes de enviar a un ASR, mejorando la precision de la transcripcion en coreano.
-- Evaluacion de calidad de dialogos: usar la probabilidad de fin de turno como metrica auxiliar para analizar conversaciones grabadas.
-- Voicebots para telefonos con audio de baja calidad: el entrenamiento con audio band-limited permite operar en escenarios de telefonia real.
-- Investigacion en deteccion de turnos multilingue: sirve como referencia de adaptacion de un modelo ingles a otro idioma mediante datos sinteticos.
+- Asistentes de voz en coreano: el modelo se integra en el bucle de diálogo para decidir cuándo el usuario ha terminado de hablar, evitando que el asistente interrumpa durante pausas internas de la frase.
+- Atención al cliente telefónica automatizada: con 8 segundos de ventana de audio, permite gestionar conversaciones multi-turno en coreano y detectar el final de cada intervención del cliente antes de responder.
+- Integración en pipelines de voz con Pipecat: al ser un reemplazo directo de smart-turn-v3.2 en formato ONNX, se puede sustituir el modelo sin modificar el código de integración.
+- Sistemas de transcripción con segmentación de hablantes: el modelo ayuda a segmentar el audio en turnos antes de enviar cada fragmento a un motor de reconocimiento de voz.
+- Evaluación de calidad de agentes de voz: sirve como componente de referencia en el leaderboard coreano de end-of-turn (github.com/gimghoon/speech_leaderboard) para comparar sistemas de voz.
+- Filtrado de pausas en grabaciones de llamadas: permite distinguir pausas internas de pausas de fin de turno en audio telefónico de calidad limitada, gracias al entrenamiento con turnos limitados en banda.
+- Detección de actividad de voz en aplicaciones de transcripción en tiempo real: el pipeline declarado (voice-activity-detection) lo hace adecuado para activar o desactivar la captura de audio según la presencia de voz.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Smart Turn KO v4 | Smart Turn v3.2 |
-|---|---|---|
-| Lat@5% (validacion coreana, 377 turnos) | 691 ms | 734 ms |
-| AUC (validacion coreana) | 0.878 | 0.842 |
+| Modelo | Validation Lat@5% | Test Lat@5% | Test AUC |
+|---|---|---|---|
+| Smart Turn v3.2 | 734 ms | 2.356 ms | 0.589 |
+| Smart Turn KO v4 (step 345, smart-turn-ko-v4.onnx) | 691 ms | 2.170 ms | 0.569 |
+| Smart Turn KO v4 (step 690, smart-turn-ko-v4-step690.onnx) | 700 ms | 2.292 ms | 0.575 |
 
-El autor advierte que estas cifras son optimistas porque el mismo conjunto de validacion se uso para seleccionar el checkpoint. La comparacion justa es el conjunto de test etiquetado por IA del leaderboard (gimghoon/ko-eot-bench-test), cuyos resultados no se detallan en la informacion disponible.
+| Modelo | Validation Lat@5% / Lat@10% | Test Lat@5% | Test AUC | Por delante de Smart Turn (val / test) |
+|---|---|---|---|---|
+| step 345 (smart-turn-ko-v4.onnx) | 691 / 534 ms | 2.170 ms | 0.569 | 96,9% / 75,9% |
+| step 690 (smart-turn-ko-v4-step690.onnx) | 700 / 486 ms | 2.292 ms | 0.575 | 99,3% / 76,4% |
+
+El conjunto de validación (377 turnos de LiveKit eot-bench Korean) sirvió para seleccionar el checkpoint, por lo que sus cifras son optimistas. En el conjunto de test (gimghoon/ko-eot-bench-test, 400 turnos de conversaciones de YouTube en coreano), el modelo fine-tuneado está por delante de Smart Turn en el 75,9% de las muestras bootstrap emparejadas, por debajo del 95% fijado de antemano por el leaderboard, por lo que la mejora no queda demostrada en test. Todos los modelos evaluados en ese test (Smart Turn, este modelo, LiveKit v1.1-mini y Gemini Live) se mantienen cerca de la línea base de VAD.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; al ser un modelo de deteccion de turnos de tamano reducido y formato ONNX, se espera que quepa en CPU y en GPUs de gama baja, pero no se confirman cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente si, dado el reducido tamano del repo (0.0 GB) y el formato ONNX, aunque no se confirma.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); integracion con Pipecat al ser compatible con smart-turn-v3.2.
-- Latencia y throughput: no disponibles; el modelo procesa ventanas fijas de 8 segundos de audio.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB en formato ONNX, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no disponible; al ser un modelo ONNX de pequeño tamaño, es adecuado para CPU y para GPU de gama baja, aunque no se especifican modelos concretos.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer, dado el tamaño del repositorio (0,1 GB), aunque no se confirma en la información disponible.
+- Opciones de despliegue: ONNX Runtime (formato de pesos ONNX); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; los benchmarks publicados miden Lat@5% y Lat@10% en milisegundos de pausa, no latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Entrada | Licencia | Formato | Lat@5% (validacion coreana) |
+| Modelo | Parametros | Contexto | Rendimiento (Test Lat@5% / AUC) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Smart Turn KO v4 | Coreano | 8 s audio 16 kHz, features Whisper 80x800 | BSD-2-Clause | ONNX | 691 ms |
-| Smart Turn v3.2 | Ingles (original) | 8 s audio 16 kHz, features Whisper 80x800 | BSD-2-Clause | ONNX | 734 ms |
-| Otros modelos de deteccion de turno | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Smart Turn KO v4 | no disponible | 8 s de audio a 16 kHz | 2.170 ms / 0.569 (step 345); 2.292 ms / 0.575 (step 690) | BSD-2-Clause | Hugging Face (gimghoon/smart-turn-ko-v4) |
+| Smart Turn v3.2 (pipecat-ai) | no disponible | 8 s de audio a 16 kHz | 2.356 ms / 0.589 | BSD-2-Clause (según la model card) | Hugging Face (pipecat-ai/smart-turn-v3) |
+| LiveKit v1.1-mini | no disponible | no disponible | Cerca de la línea base de VAD en el test coreano | no disponible | no disponible |
+| Gemini Live | no disponible | no disponible | Cerca de la línea base de VAD en el test coreano | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en coreano; no se garantiza su rendimiento en otros idiomas.
-- Entrenado solo con datos sinteticos generados por TTS y clonacion de voz, lo que puede introducir un sesgo hacia las caracteristicas acusticas del sintetizador y no reflejar toda la variabilidad del habla real.
-- El audio de entrenamiento no se publica porque clona voces reales, lo que limita la reproducibilidad y la auditoria del dataset.
-- Las metricas de validacion son optimistas por seleccion de checkpoint sobre el mismo conjunto; la comparacion justa requiere el conjunto de test del leaderboard.
-- Riesgo de falsos positivos o negativos en condiciones acusticas muy distintas a las de entrenamiento (ruido de sala, telefonia).
-- Licencia BSD-2-Clause: permite uso comercial con atribucion y sin garantias; conviene revisar los terminos exactos antes de produccion.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha; madurez y soporte comunitario limitados.
+- La mejora sobre Smart Turn v3.2 no se demuestra en el conjunto de test: el modelo está por delante en el 75,9% de las muestras bootstrap emparejadas, por debajo del 95% exigido por el leaderboard.
+- Las cifras de validación son optimistas porque el mismo conjunto se usó para seleccionar el checkpoint.
+- En conversaciones informales, las pausas tras terminar una frase y continuar hablando se parecen a fin de turno, lo que dificulta la tarea; todos los modelos evaluados quedan cerca de la línea base de VAD en el test.
+- El modelo está entrenado únicamente con datos sintéticos en coreano; no se ha validado con audio real de hablantes coreanos ni con otros idiomas.
+- El audio de entrenamiento no se publica porque clona voces reales, lo que limita la reproducibilidad del entrenamiento.
+- El modelo solo realiza detección de fin de turno y actividad de voz; no genera texto ni tiene capacidades de razonamiento.
+- Licencia BSD-2-Clause: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia antes de integrarlo en producción.
+- No se dispone de información sobre sesgos, latencia de inferencia ni throughput.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gimghoon/smart-turn-ko-v4
 - Modelo base: https://huggingface.co/pipecat-ai/smart-turn-v3
-- Leaderboard de end-of-turn en coreano: https://github.com/gimghoon/speech_leaderboard
+- Leaderboard coreano de end-of-turn: https://github.com/gimghoon/speech_leaderboard
 - Conjunto de test: https://huggingface.co/gimghoon/ko-eot-bench-test
-- KLUE-WoS (dataset semilla, CC BY-SA 4.0): no disponible en la informacion proporcionada
-- Qwen3-TTS-12Hz-1.7B-Base: no disponible en la informacion proporcionada
-- LiveKit eot-bench: no disponible en la informacion proporcionada

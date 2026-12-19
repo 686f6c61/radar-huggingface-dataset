@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Tenet-Inkling-2-Mini-14B-A3B-Compact-Terse-Unslop-v4-GGUF es una compilacion (compactacion) del modelo base thinkingmachines/Inkling-2-Mini, un Mixture of Experts (MoE) de 26.4B parametros totales con 3.4B activos y licencia Apache-2.0. El autor, tenet-lab, aplica una tecnica propia denominada Activation-Calibrated True-REAP que reduce el numero de expertos enrutados de 128 a 64, manteniendo el router congelado, y anade tres pasadas de bucle (loop ticks) en las capas 6 a 18. El resultado es un modelo de 14.17B parametros totales con 3.4B activos, publicado en formato GGUF para llama.cpp.
+Tenet-Inkling-2-Mini-14B-A3B-Compact-Terse-Unslop-v4-GGUF es una cuantizacion GGUF de un modelo MoE compactado por el proyecto tenet-lab, derivado mediante finetune y poda de expertos del modelo base thinkingmachines/Inkling-2-Mini (26,4B totales con 3,4B activos, licencia Apache-2.0). El proceso de compactacion reduce la topologia a 14,17B parametros totales con 3,4B activos, manteniendo 64 de los 128 expertos enrutados originales en formato NVFP4 y aplicando 3 pasadas de bucle (loop ticks) en las capas 6 a 18.
 
-La ficha se centra en la version cuantizada y compactada, distribuida en cuantizaciones Q4_K_M (7.84 GiB) y Q8_0 (9.05 GiB) con los expertos NVFP4 fijados, lo que permite ejecucion en GPUs de consumo de 12-16 GB y en Macs. El modelo se presenta como "abliterated" y "uncensored", orientado a tareas de DevSecOps y generacion de codigo, con un enfasis declarado en el cumplimiento de esquemas y la abtencion segura en entornos de seguridad.
+La relevancia del modelo radica en su huella reducida: la variante Q4_K_M ocupa 7,84 GiB y la Q8_0 9,05 GiB, lo que permite ejecutarlo en portatiles con GPU de 12-16 GB y en equipos Mac. El autor reporta resultados de 98,33% en GSM8K (0-shot), 70,00% en HumanEval (Pass@1) y 25,00% en SecGym v0.4 con LoRA, medidos sobre una H200.
 
-Es relevante ahora porque combina una arquitectura MoE de activacion dispersa con una reduccion agresiva de expertos y cuantizacion de bajo ancho de bits, lo que reduce el coste de inferencia manteniendo un rendimiento declarado alto en tareas de matematicas y codigo. No obstante, la informacion publica es escasa y todos los datos de rendimiento proceden exclusivamente de la model card del autor, sin verificacion independiente.
+El modelo esta orientado a despliegue en llama.cpp, LM Studio y entornos edge, con enfasis en DevSecOps, baja tasa de rechazo excesivo (low-overrefusal) y calibracion de falsos rechazos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con 3 pasadas de bucle en capas 6..18 |
-| Parametros totales | 14.17B (tras compactacion; base original 26.4B) |
-| Parametros activos | 3.4B |
-| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 16384`, pero no se declara contexto nativo) |
-| Tipos de cuantizacion | Q4_K_M (7.84 GiB), Q8_0 (9.05 GiB); expertos NVFP4 fijados |
+| Arquitectura | MoE compactado con pasadas de bucle (looped MoE) en capas 6-18 |
+| Parametros totales | 14,17B (13.836.256.768 segun metadatos del Hub) |
+| Parametros activos | 3,4B |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 16384`) |
+| Tipos de cuantizacion | Q4_K_M (7,84 GiB), Q8_0 (9,05 GiB); expertos NVFP4 fijados |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 26.4B parametros totales y 3.4B activos, del que no se detalla la composicion del dataset ni el numero de tokens de entrenamiento en la informacion proporcionada. La compactacion aplicada por tenet-lab reduce los expertos enrutados de 128 a 64 mediante un metodo denominado "static_calibrated_reap", que congela el router y selecciona expertos con una combinacion de sigmoid, e_score_correction_bias en Top-8 y la norma de salida del experto. Segun el autor, el proceso no introduce deriva en el subespacio denso ni en el "Lancet".
+El modelo parte de thinkingmachines/Inkling-2-Mini, un MoE de 26,4B parametros totales y 3,4B activos. Sobre esa base se aplica un proceso denominado Activation-Calibrated True-REAP (sigmoid + e_score_correction_bias, Top-8 por norma de salida de experto) con router congelado y compactacion en streaming, que reduce los expertos enrutados de 128 a 64 en NVFP4 y deja la topologia en 14,17B totales con 3,4B activos. Se aplican 3 pasadas de bucle sobre las capas 6 a 18.
 
-Sobre el modelo compactado se anaden tres pasadas de bucle (loop ticks) en las capas 6 a 18, una innovacion que reutiliza bloques intermedios para aumentar la profundidad efectiva sin incrementar el numero de parametros. Los expertos resultantes se almacenan en formato NVFP4 (4 bits de coma flotante), lo que reduce el peso de los mismos. No se especifica si hubo RLHF, DPO ni el volumen de datos de ajuste; la model card solo indica que el modelo es "abliterated" y "uncensored", sin detallar el procedimiento.
+El autor describe el metodo como `static_calibrated_reap` con "Zero Dense/Lancet Subspace Drift". No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El finetune incluye ajustes de estilo (Terse, Unslop) y de calibracion de rechazos (low-overrefusal, false-refusal-calibration).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en formato conversacional.
-- Generacion de codigo, con un resultado declarado de 70.00% en HumanEval (Pass@1 con ejecucion en subproceso).
-- Razonamiento matematico, con 98.33% en GSM8K en modo 0-shot con respuesta numerica exacta.
-- Soporte de tool calling y function calling, segun los tags y el enfoque DevSecOps.
-- Capacidades orientadas a agentes y razonamiento multi-paso (los tags incluyen "devsecops" y el modelo se evalua con MCP en Python y TypeScript).
-- Modo de razonamiento configurable: el ejemplo de llama.cpp usa `--reasoning-format none`, lo que sugiere soporte de etiquetas think.
-- Capacidades multilingues: no disponibles.
-- Capacidad de abtencion segura ("Paired-SAFE abstention") en tareas de seguridad, segun la model card.
-- Vision y audio: no disponibles.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento matematico: 98,33% en GSM8K 0-shot segun el autor.
+- Generacion de codigo: 70,00% Pass@1 en HumanEval con ejecucion en subproceso.
+- Tareas de seguridad y DevSecOps: 25,00% en SecGym v0.4 (Py + TS MCP Pass@4) con LoRA y 100% de abstencion Paired-SAFE.
+- Modo de razonamiento configurable: el ejemplo de llama-server usa `--reasoning-format none`, lo que indica soporte de etiquetas think del modelo base.
+- Calibracion de rechazos: orientado a reducir falsos rechazos (low-overrefusal).
+- Capacidades multilingues: no disponible.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo declara 70.00% en HumanEval y soporte de tool calling, por lo que puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar parches, con la ventaja de un footprint de 7.84 GiB en Q4_K_M que cabe en portatiles de 12-16 GB.
-- Analisis de seguridad de repositorios (DevSecOps): la model card reporta 25.00% en SecGym v0.4 (Py + TS MCP Pass@4 con `--lora`) y 100% de abtencion segura emparejada, lo que lo hace adecuado para triaje de hallazgos y generacion de parches en entornos air-gapped.
-- Asistente de matematicas y razonamiento cuantitativo: con 98.33% en GSM8K, puede emplearse en herramientas de resolucion de problemas paso a paso, verificacion de calculos o generacion de ejercicios con solucion.
-- Despliegue en edge y portatiles: al caber en 12-16 GB de VRAM en Q4_K_M y en Macs, sirve para asistentes locales de codigo sin conexion, con privacidad de datos y sin coste de API.
-- Automatizacion de agentes con tool calling: el soporte de function calling y el enfoque multi-paso permiten construir agentes que consulten APIs, ejecuten comandos y encadenen acciones en flujos de operaciones.
-- Prototipado rapido con llama.cpp: el ejemplo de `llama-server` con `-ngl 99` y `--reasoning-format none` facilita levantar un endpoint compatible con OpenAI en local para pruebas de integracion.
-- Investigacion sobre compactacion de MoE: al ser una compilacion reproducible con recetas publicas en Foundry, sirve como caso de estudio para evaluar el impacto de reducir expertos de 128 a 64 en calidad y latencia.
+- Asistente de codigo en portatil: con 7,84 GiB en Q4_K_M cabe en GPU consumer de 12-16 GB; puede usarse en llama.cpp o LM Studio para autocompletado y generacion de funciones con 70% Pass@1 en HumanEval.
+- Revision de seguridad en pipelines CI/CD: el modelo esta orientado a DevSecOps y reporta 25% en SecGym v0.4 con LoRA; puede integrarse en analisis estatico asistido y generacion de parches en entornos air-gapped.
+- Razonamiento matematico y calculo: con 98,33% en GSM8K 0-shot es adecuado para resolver problemas aritmeticos y explicar pasos en tutoria o validacion de calculos.
+- Despliegue edge en Mac y equipos sin GPU dedicada: la huella de 7,84-9,05 GiB permite ejecucion local con llama.cpp en Apple Silicon y portatiles de 16 GB.
+- Chat conversacional con contexto de 16K: el ejemplo de servidor usa `-c 16384`, suficiente para conversaciones multi-turno y analisis de documentos moderados.
+- Agentes de automatizacion en entornos aislados: el tag air-gapped y la licencia Apache-2.0 permiten uso comercial en infraestructura sin acceso a internet, siempre que se valide el soporte de tool calling.
+- Evaluacion de falsos rechazos: util para calibrar sistemas donde el modelo base rechaza peticiones legitimas, gracias a los ajustes low-overrefusal y false-refusal-calibration.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden de la model card del autor y no han sido verificados de forma independiente.
-
-| Benchmark | Resultado declarado | Condiciones |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| GSM8K | 98.33% | 0-shot, respuesta numerica exacta |
-| HumanEval | 70.00% | Pass@1, ejecucion en subproceso |
-| SecGym v0.4 | 25.00% | Py + TS MCP Pass@4, con `--lora` |
-| SecGym v0.4 (abtencion) | 100.00% | Paired-SAFE abstention |
+| GSM8K (0-shot exact numeric) | 98,33% | Medido por el autor sobre 1x H200 |
+| HumanEval (Pass@1) | 70,00% | Ejecucion en subproceso |
+| SecGym v0.4 (Py + TS MCP Pass@4) | 25,00% | Con `--lora`; 100% abstencion Paired-SAFE |
 
-No se han publicado resultados de MMLU, MT-Bench ni otras evaluaciones en la informacion disponible.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos ni mediciones de MMLU u otros benchmarks adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7.84 GiB para Q4_K_M y 9.05 GiB para Q8_0, con expertos NVFP4 fijados.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica que cabe en portatiles de 12-16 GB y en Macs. Por tamano, es compatible con RTX 4070/4080/4090, A100 y H100, aunque no se detalla rendimiento por GPU.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM en Q4_K_M; en Q8_0 requiere al menos 10 GB libres.
-- Opciones de despliegue: llama.cpp (llama-server, con `-ngl 99`), y por extension cualquier frontend compatible con GGUF como Ollama o LM Studio; no se confirma soporte de vLLM o TGI.
-- Latencia y throughput: no disponibles; no se publican mediciones de tokens por segundo ni de latencia por peticion.
+- VRAM estimada: 7,84 GiB para Q4_K_M y 9,05 GiB para Q8_0, con expertos NVFP4 fijados.
+- GPU recomendadas: el autor indica compatibilidad con portatiles y Mac de 12-16 GB; los benchmarks se midieron en una H200.
+- Cabe en GPU consumer: si, en tarjetas de 12 GB o superiores (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090) y en Apple Silicon con memoria unificada de 16 GB o mas.
+- Opciones de despliegue: llama.cpp (llama-server con `-ngl 99`), LM Studio; el autor menciona CLI tenet-lab para dimensionar VRAM (`tenet fit`, `tenet inspect`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks verificables de modelos comparables en la informacion proporcionada. La model card menciona otras compilaciones del mismo autor (Tenet-Qwen4-16B-A3B, Tenet-Qwen3.6-16B-A3B, Tenet-Gemma-4-14B-A4B, Tenet-Gemma-4-E4B y Tenet-Qwen3.5-4B), pero no ofrece una comparativa de rendimiento entre ellas.
-
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tenet-Inkling-2-Mini-14B-A3B (este) | 14.17B | 3.4B | no disponible | Apache-2.0 | GGUF |
-| thinkingmachines/Inkling-2-Mini (base) | 26.4B | 3.4B | no disponible | Apache-2.0 | no disponible |
-| Tenet-Qwen4-16B-A3B | no disponible | no disponible | no disponible | no disponible | GGUF |
-| Tenet-Gemma-4-14B-A4B | no disponible | no disponible | no disponible | no disponible | GGUF |
+| Tenet-Inkling-2-Mini-14B-A3B v4 GGUF | 14,17B totales / 3,4B activos | no disponible | GSM8K 98,33%, HumanEval 70,00% | Apache-2.0 | Hugging Face (GGUF) |
+| Inkling-2-Mini (base) | 26,4B totales / 3,4B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Tenet-Qwen4-16B-A3B Compact v4 GGUF | no disponible (huella 10,1 GiB) | no disponible | no disponible | no disponible | Hugging Face (coleccion tenet-lab) |
+| Tenet-Gemma-4-14B-A4B Compact v4 GGUF | no disponible (huella 9,7 GiB) | no disponible | no disponible | no disponible | Hugging Face (coleccion tenet-lab) |
+
+La comparativa se limita a modelos de la misma familia y coleccion del autor; no se dispone de datos de rendimiento de los alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los datos de rendimiento proceden de la model card del autor y no cuentan con verificacion independiente; deben tomarse con cautela.
-- El modelo es "abliterated" y "uncensored": se ha eliminado o reducido el rechazo ante contenido sensible, lo que aumenta el riesgo de generar contenido inapropiado o inseguro en produccion.
-- Riesgo de alucinacion no cuantificado; no se publican evaluaciones de factualidad ni de calibracion.
-- La compactacion de 128 a 64 expertos puede degradar capacidades no medidas en los benchmarks declarados (GSM8K, HumanEval, SecGym); no se ofrece comparacion con el modelo base.
-- Idiomas soportados no disponibles; no se garantiza un rendimiento adecuado en castellano.
-- Longitud de contexto nativa no declarada; el ejemplo usa 16384 tokens, pero no se confirma si es el maximo.
-- La licencia Apache-2.0 permite uso comercial, pero las modificaciones (compactacion, abliteration) no estan cubiertas por garantias del autor original.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El nombre del modelo incluye "Unslop", un termino no estandar que sugiere un ajuste para reducir respuestas genericas, sin documentacion tecnica disponible.
+- La compactacion de expertos (128 a 64) puede degradar capacidades no medidas en los benchmarks reportados; solo se publican GSM8K, HumanEval y SecGym.
+- Los resultados de benchmarks los reporta el propio autor y no se han verificado de forma independiente.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion.
+- Idiomas soportados no disponibles; no se garantiza un rendimiento multilingue mas alla del modelo base.
+- Longitud de contexto oficial no disponible; el ejemplo usa 16384 tokens, pero no se confirma el maximo real.
+- Soporte de tool calling y function calling no confirmado explicitamente en la informacion disponible, lo que limita su uso en agentes sin validacion previa.
+- Los tags y la model card incluyen enlaces promocionales y de venta (AppSec Pro Pack, creditos Foundry); deben tratarse como material comercial y no como especificaciones tecnicas.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los componentes derivados deben cumplir sus propias condiciones.
+- La fecha de creacion (2026-12-13) y la actualizacion (2026-12-18) indican un modelo muy reciente con poca validacion comunitaria (0 likes, 1035 descargas).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tenet-lab/Tenet-Inkling-2-Mini-14B-A3B-Compact-Terse-Unslop-v4-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GitHub de tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
+- Repositorio GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
 - Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
 - Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
-- Web oficial: https://tenet-lab.org
-- Foundry: https://foundry.tenet-lab.org
+- Web del proyecto: https://tenet-lab.org
 - Coleccion HF Tenet v4: https://huggingface.co/collections/tenet-lab/tenet-v4-compact-moe-edge-cka-gguf-and-air-gapped-appsec-6b19215fdd229aa9a132f55c
-- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- PyPI: https://pypi.org/project/tenet-lab/
+- Foundry: https://foundry.tenet-lab.org

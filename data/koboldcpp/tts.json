@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "koboldcpp/tts",
+  "slug": "koboldcpp-tts",
+  "author": "koboldcpp",
+  "url": "https://huggingface.co/koboldcpp/tts",
+  "created_at": "2025-01-13T15:28:06.000Z",
+  "updated_at": "2026-12-19T01:12:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 71,
+  "downloads_30d": 40962,
+  "trending_score": 0,
+  "parameters": 1665408353,
+  "parameters_human": "1.67B",
+  "storage_bytes": 68438049906,
+  "storage_human": "68.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "KoboldCpp - Run AI models locally with KoboldCpp",
+      "url": "https://koboldcpp.net/",
+      "snippet": "KoboldCpp is free and open-source software for running GGUF AI models on Windows, Linux and macOS. One file, no install. …"
+    },
+    {
+      "title": "GitHub - LostRuins/koboldcpp: KoboldCpp - Run GGUF AI models …",
+      "url": "https://github.com/LostRuins/koboldcpp",
+      "snippet": "Windows Download koboldcpp.exe and double-click it to open the launcher. If you do not need NVIDIA CUDA support, koboldcpp …"
+    },
+    {
+      "title": "Releases · LostRuins/koboldcpp · GitHub",
+      "url": "https://github.com/LostRuins/koboldcpp/releases",
+      "snippet": "Download and run the koboldcpp.exe (Windows) or koboldcpp-linux-x64 (Linux), which is a one-file pyinstaller for NVIDIA GPU …"
+    },
+    {
+      "title": "Download KoboldCpp for Windows, Linux and macOS",
+      "url": "https://koboldcpp.net/download/",
+      "snippet": "Download KoboldCpp for Windows, Linux or macOS from the official GitHub releases: one file, no installer. Pick the file for your …"
+    },
+    {
+      "title": "KoboldCPP – Run AI Models Locally, Free & Open-Source",
+      "url": "https://koboldcpp.com/",
+      "snippet": "KoboldCpp is a lightweight, standalone application that allows you to run large language models (LLMs) locally on your computer. It …"
+    }
+  ]
+}

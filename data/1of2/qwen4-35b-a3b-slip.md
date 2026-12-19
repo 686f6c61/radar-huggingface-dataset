@@ -1,83 +1,91 @@
 # 1of2/Qwen4-35B-A3B-slip
 
 ## Resumen
+`1of2/Qwen4-35B-A3B-slip` es un paquete de pesos en formato propietario `.slip` (Slipstream v2) de un modelo Qwen4-35B-A3B, publicado por el usuario 1of2 y derivado de `unsloth/Qwen4-35B-A3B-GGUF`. No es un modelo nuevo: es una redistribucion optimizada para Apple Silicon que reorganiza los expertos enrutados de un modelo MoE (35B parametros totales, 3B activos segun el nombre) e incluye una torre de vision multimodal, pesos MTP nativos y un drafter especulativo DFlash2.
 
-Qwen4-35B-A3B-slip es un paquete de pesos pre-empaquetado en formato Slipstream `.slip` v2 del modelo Qwen4-35B-A3B, publicado por el usuario 1of2. No se trata de un modelo entrenado desde cero, sino de una redistribucion optimizada para Apple Silicon del modelo base `unsloth/Qwen4-35B-A3B-GGUF`. El paquete incluye cuantizaciones Unsloth Dynamic, torre de vision multimodal, drafters DFlash2/MTP, tabla PLE transmitida desde SSD y sidecars de paginacion de expertos calibrados de forma nativa.
+Su relevancia es de infraestructura mas que de modelado: propone un formato de empaquetado que combina residencia parcial en GPU (Metal), streaming de parametros PLE desde SSD y sidecars de paginacion calibrados (`expert_prior`, `forecast_gates`) para ejecutar un MoE de 35B en Macs de 32 a 128 GiB de memoria unificada. El repo ocupa 219 GiB e incluye dos cuantizaciones (`ud-q4-k-xl` y `ud-q6-k-xl`).
 
-El objetivo del paquete es permitir ejecutar un modelo de tipo MoE (35B parametros totales, 3B activos segun la nomenclatura A3B) en Macs con memoria unificada limitada, mediante transmision selectiva de pesos desde el SSD y residencia parcial de expertos en la GPU. La licencia declarada es Apache 2.0, heredada del modelo base.
-
-La relevancia de este paquete es acotada: depende de un runtime especifico (Slipstream >= 0.1.0-alpha.1), esta pensado exclusivamente para Apple Silicon y no incluye datos de benchmarks ni de rendimiento medidos de forma independiente.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card; los datos no presentes se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) segun nomenclatura A3B del modelo base; detalles de la arquitectura no disponibles |
-| Parametros totales | 35B (segun nombre del modelo) |
-| Parametros activos | 3B (segun nomenclatura A3B) |
+| Arquitectura | Transformer MoE (inferido del nombre A3B y de la mencion a expertos enrutados); detalles internos no disponibles |
+| Parametros totales | 35B (segun el nombre del modelo) |
+| Parametros activos | 3B (segun el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `ud-q4-k-xl` (38.55 GiB) y `ud-q6-k-xl` (43.89 GiB) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | Slipstream `.slip` v2 (no safetensors ni GGUF directo; el base es GGUF) |
+| Tipos de cuantizacion | `ud-q4-k-xl` (38,55 GiB en disco) y `ud-q6-k-xl` (43,89 GiB en disco); KV en FP16 en las tres primeras capas de atencion y NVFP4 en las otras siete |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.slip` (Slipstream v2) con sidecars `.prior.json` y `.fgates`; checkpoint selector en safetensors |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura interna del modelo base, solo el empaquetado Slipstream: expertos enrutados intercalados, torre de vision multimodal, PLE (probablemente parameter-level embeddings) transmitidos desde SSD en Q5_1, y pesos nativos MTP (multi-token prediction) junto con un drafter DFlash2 para decodificacion especulativa. El runtime usa rechazo especulativo exacto y, en la ruta causal por defecto, DFlash2 sin MTP.
 
-El paquete no aporta informacion sobre el entrenamiento del modelo base. Por la nomenclatura y los tags, se infiere una arquitectura MoE con 35B parametros totales y 3B activos, pero no se dispone de detalles sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
-
-La innovacion tecnica del paquete reside en el formato `.slip` v2 y sus componentes: KV cache con NVFP4 QAT nativo, torre de vision multimodal, drafters DFlash2/MTP para decodificacion especulativa, tabla PLE (probablemente "per-layer embeddings" o similar) transmitida desde SSD y sidecars de paginacion de expertos (`expert_prior`, `forecast_gates`). La cuantizacion `ud-q4-k-xl` mantiene 19.92 GiB de expertos enrutados en GPU y 14.31 GiB de PLE en SSD, con una cobertura del 88.2% del prior top-50%. La variante `ud-q6-k-xl` mantiene 24.61 GiB de expertos y los mismos 14.31 GiB de PLE.
+El unico entrenamiento documentado corresponde al selector F7 del paquete Q4: una correccion de rango 16 entrenada sobre 125.000 ejemplos on-policy del selector F5 y plegada en dos tablas BF16 de seleccion de tokens del drafter RadixArk DFlash2. Los datos citados son MBPP, GSM8K, Databricks Dolly 15k e entradas de vision generadas, no logs de servicio. El resto de los 1.387 tensores y cuatro assets no cambian respecto al paquete original. No hay informacion sobre el preentrenamiento del modelo Qwen4-35B-A3B subyacente (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
-
-- Generacion de texto y razonamiento (heredadas del modelo base Qwen4-35B-A3B; no verificadas en esta ficha).
-- Vision multimodal: el paquete incluye torre de vision segun la model card.
-- Decodificacion especulativa mediante drafters DFlash2/MTP.
-- Ejecucion en Apple Silicon con residencia parcial de expertos y paginacion adaptativa desde SSD.
-- Soporte de tool calling, agentes y multilingue: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento (heredadas del modelo base Qwen4-35B-A3B; sin detalles publicados).
+- Capacidades de vision: el paquete incluye una torre de vision multimodal.
+- Decodificacion especulativa con drafter DFlash2 y pesos MTP nativos para acelerar la generacion.
+- Ejecucion en Apple Silicon con residencia parcial en GPU Metal y streaming de PLE desde SSD.
+- Paginacion adaptativa de expertos en Macs de 32 GiB (42-55% residentes en Q6).
+- Soporte de tool calling, agentes, modo thinking o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Inferencia local en Macs de 32 GB: la variante `ud-q4-k-xl` esta pensada para M1/M2/M3/M4 Max con 32 GB, con residencia de GPU del 53-75% (63-85% con `wired_limit_mb=24576`), lo que permite ejecutar un MoE de 35B en hardware de consumo.
-- Inferencia local en Macs de 64-128 GB: la variante `ud-q6-k-xl` alcanza el 100% de residencia en GPU, adecuada para estaciones de trabajo Apple Silicon con mayor memoria unificada.
-- Prototipado de asistentes multimodales en local: la inclusion de torre de vision permite experimentar con tareas imagen-texto sin salir del ecosistema Apple.
-- Investigacion sobre paginacion de expertos: los sidecars `expert_prior` y `forecast_gates` permiten estudiar estrategias de offload selectivo de expertos MoE.
-- Evaluacion de decodificacion especulativa: los drafters DFlash2/MTP permiten medir el impacto de la decodificacion especulativa en latencia sobre Metal.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse en local, evita el envio de datos a servicios en la nube.
+- Inferencia local de un MoE de 35B en Macs de 32-48 GiB: el paquete `ud-q4-k-xl` con `memory = "auto"` permite ejecutar el modelo con expertos enrutados residentes (19,92 GiB) y PLE transmitido desde SSD (14,31 GiB), algo inviable con un GGUF convencional del mismo tamano.
+- Despliegue en Macs de 64-128 GiB con residencia completa en GPU: `ud-q6-k-xl` mantiene el 100% de los expertos en GPU (24,61 GiB) mas 14,31 GiB de PLE en streaming, adecuado para estaciones de trabajo Apple Silicon dedicadas a inferencia.
+- Prototipado de aplicaciones multimodales en local: la torre de vision incluida permite tareas de comprension de imagen sin depender de APIs externas, con la ventaja de privacidad de ejecutar en hardware propio.
+- Aceleracion de generacion interactiva: el drafter DFlash2 con rechazo especulativo exacto reduce el coste por token en decodificacion autoregresiva, util en asistentes de chat o generacion de codigo con latencia perceptible.
+- Evaluacion de tecnicas de streaming de pesos: el paquete sirve como banco de pruebas para investigar paging de expertos y sidecars calibrados (`expert_prior`, `forecast_gates`) en entornos con memoria limitada.
+- Actualizacion incremental de paquetes: el mecanismo de reemplazo del selector F7 (242,5 MiB) sobre una instalacion Q4 existente permite mejorar el rendimiento sin redescargar 38,55 GiB, util en flotas con ancho de banda limitado.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta mediciones del selector F7 frente al selector Q4 original en un M4 Max de 128 GiB:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Selector original | Selector F7 | Mejora |
+|---|---|---|---|
+| Throughput comprometido (panel 1) | linea base | +2,91% | 2,91% |
+| Throughput comprometido (panel 2) | linea base | +3,63% | 3,63% |
+| Energia por token (panel 1) | 0,8787 J | 0,8580 J | -2,36% |
+| Energia por token (panel 2) | 0,9186 J | 0,8851 J | -3,64% |
+
+Las mediciones corresponden a dos paneles held-out de 16 problemas, cuatro semillas y temperaturas 0,7 y 1,0, con expertos completamente residentes en memoria. No establecen mejoras bajo paginacion, en otro hardware ni para Q6.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: >= 32 GiB para `ud-q4-k-xl`; >= 64 GiB para `ud-q6-k-xl` con residencia completa.
-- GPU recomendadas: Apple Silicon M1/M2/M3/M4 Max (32 GB) para la variante Q4; 64-128 GB para la variante Q6.
-- Cabe en GPU de consumo Apple Silicon; no se menciona compatibilidad con GPU NVIDIA o AMD.
-- Opciones de despliegue: runtime Slipstream >= 0.1.0-alpha.1; descarga via `hf download` o `slipstream pull qwen4-35b-a3b`.
-- Latencia y throughput: no disponibles.
+- RAM recomendada: >= 32 GiB para `ud-q4-k-xl`; >= 64 GiB para `ud-q6-k-xl` (aunque Q6 puede ejecutarse en 32 GiB con paginacion adaptativa de expertos, 42-55% residentes).
+- Residencia en GPU Metal: 2,54 GiB fijos en Q4 y 2,89 GiB en Q6, mas los expertos enrutados (19,92 GiB en Q4, 24,61 GiB en Q6) si caben.
+- PLE transmitido desde SSD: 14,31 GiB en ambas cuantizaciones, en Q5_1.
+- Hardware de referencia: Apple Silicon (M4 Max de 128 GiB en las mediciones). No hay datos para GPU NVIDIA/AMD.
+- Despliegue: runtime Slipstream (build `cf7b6b77` probado), con `slipstream pull` e importador `qwen4-import`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput absolutos: no disponibles; solo se publican mejoras relativas del selector F7.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-slip (este) | 35B totales / 3B activos | no disponible | apache-2.0 | Hugging Face, formato `.slip` |
-| unsloth/Qwen4-35B-A3B-GGUF (base) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face, GGUF |
-| Otros MoE de ~30-40B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| 1of2/Qwen4-35B-A3B-slip | 35B totales / 3B activos | no disponible | `.slip` (Slipstream v2) | Apache 2.0 | Optimizado para Apple Silicon con streaming de PLE |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | GGUF | no disponible | Modelo base del que deriva este paquete |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | Drafter especulativo usado por el paquete |
 
-No se dispone de datos de rendimiento ni de modelos comparables adicionales en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Dependencia de un runtime propietario/especifico: requiere Slipstream >= 0.1.0-alpha.1, en version alpha, lo que implica riesgo de inestabilidad y cambios de API.
-- Exclusivo para Apple Silicon: no es desplegable en GPU NVIDIA, AMD ni en CPU x86 convencional.
-- El rendimiento depende criticamente del SSD: la tabla PLE se transmite desde disco, por lo que un SSD lento degradara la latencia.
-- Sin benchmarks publicados: no hay evidencia independiente de calidad o velocidad.
-- Sin datos de sesgos, alucinacion ni limitaciones idiomaticas del modelo base en esta ficha.
-- El paquete tiene 0 descargas y 0 likes; no hay validacion de la comunidad.
-- La licencia Apache 2.0 se hereda del modelo base, pero conviene verificar la licencia del modelo Qwen4 original antes de uso comercial.
+- El formato `.slip` es propietario y requiere el runtime Slipstream; no es portable a vLLM, llama.cpp u otros motores sin conversion.
+- La model card advierte de que una actualizacion del binario no reemplaza un modelo ya instalado y que el manifiesto fija una version minima del runtime; builds antiguos no garantizan el mismo comportamiento de decodificacion.
+- No se deben mezclar archivos `.slip` con sidecars `.prior.json` o `.fgates` de otra release: ambos estan ligados al package ID.
+- Las mejoras de throughput y energia del selector F7 solo estan verificadas en un M4 Max de 128 GiB con expertos residentes; no hay evidencia bajo paginacion, en otro hardware ni para Q6.
+- El rechazo especulativo exacto implica que un cambio de propuestas puede alterar el texto muestreado incluso con semilla fija.
+- Riesgo de alucinacion, sesgos, limitaciones de idioma y restricciones de contexto: no disponibles en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `unsloth/Qwen4-35B-A3B-GGUF`, no disponible en la ficha.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/1of2/Qwen4-35B-A3B-slip
 - Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Manifest del paquete: https://huggingface.co/1of2/Qwen4-35B-A3B-slip/blob/main/manifest.json
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio Slipstream (build probado): https://github.com/1of2-ai/slipstream/tree/cf7b6b777480806053b0f7697d3fa120ce863494
+- Metodo y comprobaciones de paridad: https://github.com/1of2-ai/slipstream/blob/cf7b6b777480806053b0f7697d3fa120ce863494
+- Dataset MBPP: https://github.com/google-research/google-research/tree/4f8b1d34ffe4f6440b4ed5a14af16b22699e8546/mbpp
+- Dataset GSM8K: https://github.com/openai/grade-school-math/tree/3101c7d5072418e28b9008a6636bde82a006892c
+- Dataset Databricks Dolly 15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k/tree/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a

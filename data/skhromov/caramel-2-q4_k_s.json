@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "skhromov/caramel-2-q4_k_s",
+  "slug": "skhromov-caramel-2-q4_k_s",
+  "author": "skhromov",
+  "url": "https://huggingface.co/skhromov/caramel-2-q4_k_s",
+  "created_at": "2026-12-19T03:58:30.000Z",
+  "updated_at": "2026-12-19T03:59:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "webgpu",
+    "mixed-precision",
+    "q4_k_s",
+    "en",
+    "base_model:naklecha/caramel-2",
+    "base_model:quantized:naklecha/caramel-2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 296587840,
+  "parameters_human": "296.6M",
+  "storage_bytes": 876719459,
+  "storage_human": "877 MB",
+  "context_length": null,
+  "base_model": "naklecha/caramel-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

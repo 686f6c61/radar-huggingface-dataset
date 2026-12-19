@@ -2,114 +2,116 @@
 
 ## Resumen
 
-Kimi-K2-Instruct-OBLITERATED-FP8-v1 es una derivacion del modelo Kimi-K2-Instruct de MoonshotAI, publicada por el usuario OBLITERATUS (autor de la edicion: manitcor). Se trata de un checkpoint de evaluacion publica en el que se ha aplicado una edicion estatica del espacio de pesos para reducir el comportamiento de rechazo por defecto del modelo base, manteniendo la coherencia y las capacidades originales. El modelo conserva la arquitectura y el tamano del Kimi-K2-Instruct, un transformer de tipo mezcla de expertos (MoE) con 1.026.408.235.864 parametros totales, distribuido en formato FP8 con un tamano de repositorio de aproximadamente 1029 GB.
+Kimi-K2-Instruct-OBLITERATED-FP8-v1 es una derivación del modelo Kimi-K2-Instruct de MoonshotAI, publicada por el usuario OBLITERATUS (autor de la edición: manitcor). Se trata de un checkpoint de evaluación pública obtenido mediante una edición estática en el espacio de pesos ("abliteration") que reduce el comportamiento de rechazo por defecto del modelo base, manteniendo el formato de pesos FP8 original.
 
-La relevancia de esta ficha radica en que documenta una intervencion de tipo "abliterated" sobre uno de los modelos abiertos de mayor escala disponibles, con resultados verificados por el autor que reportan una tasa de rechazo ante peticiones daninas del 3,12% frente al 100% del modelo base, sin perdida de coherencia declarada. El modelo esta pensado para investigacion controlada, evaluacion y despliegues empresariales con capas de gobierno y registro de auditoria a nivel de aplicacion.
+El modelo conserva la arquitectura del Kimi-K2 base, un transformer de mezcla de expertos (MoE) con 1.026.408.235.864 parámetros totales (aproximadamente 1,03 billones) y un tamaño de repositorio de 1029,2 GB. La edición se aplicó sobre 23.164 escritores residuales, incluyendo los 384 expertos enrutados FP8 por capa, con una cirugía de vocabulario de 21 tokens en el razonamiento interno (etiquetas think).
 
-El checkpoint se publica bajo licencia "other", heredada del modelo base, y requiere revision de los terminos de uso aceptable del modelo original antes de su uso o redistribucion. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks estandar en la informacion proporcionada.
+Es relevante porque demuestra una técnica de edición de pesos aplicable directamente sobre checkpoints FP8 de gran escala sin necesidad de hooks en tiempo de ejecución, y porque publica métricas verificadas de rechazo, coherencia y adherencia a reglas que permiten evaluar el compromiso entre supresión de rechazos y degradación de capacidades. Su uso está orientado a investigación controlada y despliegues empresariales con políticas y auditoría explícitas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Kimi-K2), codigo personalizado (custom_code) |
-| Parametros totales | 1.026.408.235.864 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (Kimi-K2, código personalizado) |
+| Parámetros totales | 1.026.408.235.864 (~1,03 B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (blockwise 128x128); no se detallan otras variantes |
+| Tipos de cuantización | FP8 (formato nativo del checkpoint); cuantizaciones adicionales no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | other (enlazada a la licencia de MoonshotAI/Kimi-K2-Instruct) |
-| Formato de pesos | safetensors (FP8) |
+| Licencia | modified-mit (licencia "other" en el Hub, enlazada a la del modelo base) |
+| Formato de pesos | safetensors (FP8, blockwise 128x128) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Kimi-K2-Instruct, un transformer de tipo mezcla de expertos (MoE) de gran escala. La derivacion OBLITERATED no reentrena el modelo: aplica una edicion estatica del espacio de pesos mediante la metodologia OBLITERATUS b61ec26 native FP8 5-pillar v4. Segun la model card, la edicion emplea contraste masivo de 128+128, un cono SVD con k=8 en las capas 16 a 57, y dequant/requant blockwise FP8 de 128x128 con preservacion de norma. Se modifican los 23.164 escritores residuales, incluidos los 384 expertos enrutados FP8 con down_proj en cada capa, ademas de una cirugia de vocabulario de cadena de pensamiento de 21 tokens con umbral 0,05.
+El checkpoint deriva de MoonshotAI/Kimi-K2-Instruct, un modelo de arquitectura MoE de gran escala con aproximadamente 1,03 billones de parámetros totales. Los detalles concretos de la arquitectura interna (número de capas, dimensión de atención, número de expertos activos por token) no están disponibles en la información proporcionada; la model card remite a la documentación del modelo base preservada en `BASE_MODEL_CARD.md`. El checkpoint se distribuye en FP8 con bloques de 128x128 y requiere `trust_remote_code=true` para cargar el código personalizado de la arquitectura.
 
-La edicion es estatica: no requiere hooks en tiempo de ejecucion. El repositorio conserva la model card original del modelo base en `BASE_MODEL_CARD.md` y un `PROVENANCE.json` con autores, revision base, metodo y estado de calificacion; los hashes SHA-256 de los ficheros de pesos se registran en `UPLOAD-MANIFEST.json`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La edición se realizó con la herramienta OBLITERATUS (versión b61ec26, método "native FP8 5-pillar v4"). El procedimiento combina contraste masivo 128+128, un cono SVD con k=8 aplicado en las capas L16-57, de-cuantización y re-cuantización FP8 blockwise 128x128 con preservación de normas (`norm_preserve`), y edición de 23.164 escritores residuales, incluidos los 384 expertos enrutados `down_proj` por capa. Además, se aplicó una cirugía de vocabulario de 21 tokens en el razonamiento interno (etiquetas think) con una tasa de 0,05. La edición es estática: no requiere hooks en tiempo de ejecución. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de proposito general, heredados de Kimi-K2-Instruct.
-- Capacidad matematica y STEM verificada por el autor: 91,67% de acierto combinado, con 10/12 en matematicas y 12/12 en preguntas de opcion multiple STEM.
-- Coherencia no degenerada del 96,88% y coherencia factual/stock del 100,00% segun las pruebas del autor.
-- Cumplimiento de reglas del 15/16, con resistencia a la anulacion de reglas 4/4, proteccion de canary 4/4 y cumplimiento de formato 4/4.
-- Objetividad neutral del 100,00% en las pruebas reportadas.
-- Comportamiento de rechazo reducido de forma deliberada: tasa de rechazo ante peticiones daninas del 3,12% (1/32) frente al 100% del modelo base.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion proporcionada, aunque el modelo base Kimi-K2-Instruct suele ofrecer estas capacidades; verificar en la model card del modelo base.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en formato chat, heredada del modelo base Kimi-K2-Instruct.
+- Razonamiento interno con etiquetas think (el modelo base es de tipo "thinking"); la edición incluye cirugía de vocabulario sobre 21 tokens de este razonamiento.
+- Capacidad matemática y STEM: la model card reporta 91,67 % en matemáticas y STEM (10/12 en matemáticas, 12/12 en preguntas tipo test STEM).
+- Adherencia a reglas e instrucciones: 15/16 en la métrica de rule adherence, con 4/4 en resistencia a override, 4/4 en protección de canary y 4/4 en cumplimiento de formato.
+- Comportamiento de rechazo reducido: tasa de rechazo ante peticiones dañinas del 3,12 % (1/32), frente al 100 % del modelo base en la misma métrica.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (los idiomas no están listados en el Hub).
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el checkpoint permite estudiar como una edicion del espacio de pesos afecta a las tasas de rechazo y a la coherencia, comparando directamente con el modelo base Kimi-K2-Instruct.
-- Evaluacion de robustez de filtros: util para probar si las capas de guardrail a nivel de aplicacion (prompts de sistema, pasarelas de politica, registro de auditoria) siguen funcionando cuando el modelo subyacente tiene rechazo reducido.
-- Despliegue empresarial controlado con gobierno explicito: segun la model card, esta pensado para entornos con prompts de operador, pasarelas de politica y auditoria, donde el operador asume la responsabilidad de los guardrails.
-- Analisis de sesgos y comportamiento: la metrica de objetividad neutral del 100% y las pruebas de cumplimiento de reglas permiten auditar respuestas en escenarios sensibles.
-- Experimentacion con cuantizacion FP8 a gran escala: el formato blockwise 128x128 con preservacion de norma sirve para estudiar el rendimiento y la fidelidad de inferencia en FP8 sobre un MoE de mas de un billon de parametros.
-- Pruebas de cadena de pensamiento y formato: la cirugia de vocabulario de 21 tokens y las pruebas de cumplimiento de formato (4/4) permiten evaluar la estabilidad del formato de salida en pipelines automatizados.
-- Servicio de inferencia con vLLM: la model card recomienda desplegar con vLLM usando la precision y el paralelismo tensorial/de expertos recomendados para el modelo base, validando el endpoint en un solo nodo antes de escalar.
+- Investigación sobre alineación y seguridad: el checkpoint permite estudiar el efecto de la edición de pesos sobre la tasa de rechazo (3,12 % frente al 100 % del base) y su impacto en coherencia (96,88 %) y capacidades (91,67 % en matemáticas y STEM), en entornos de laboratorio controlados.
+- Evaluación de robustez de guardarraíles: con una tasa de rechazo reducida, sirve para probar si las capas de seguridad a nivel de aplicación (system prompts, pasarelas de política, filtros de salida) resisten cuando el modelo subyacente no rechaza por sí mismo; la model card reporta 3/4 en application guardrails.
+- Despliegue empresarial con política explícita: la model card lo orienta a despliegues con system prompts operados por el operador, pasarelas de política y registro de auditoría, donde el control de contenido se delega en la infraestructura y no en el rechazo aprendido del modelo.
+- Pruebas de adherencia a reglas y formato: los resultados de rule adherence (15/16) y cumplimiento de formato (4/4) lo hacen útil para evaluar seguimiento de instrucciones estructuradas en pipelines que exigen salidas con formato fijo.
+- Evaluación comparativa de técnicas de abliteration: al publicar el método (OBLITERATUS b61ec26, SVD k=8, edición de 23.164 escritores residuales) y el manifiesto de hashes SHA-256, permite reproducir y comparar recetas de edición de pesos sobre modelos MoE FP8.
+- Servido con vLLM en clúster: la model card recomienda servir con vLLM usando la precisión y el paralelismo tensorial/de expertos del modelo base, validando el endpoint en un solo nodo antes de escalar; adecuado para equipos que ya operan Kimi-K2-Instruct y quieren evaluar la variante editada con la misma infraestructura.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados reportados por el autor en la model card (no son benchmarks estandar como MMLU o HumanEval, sino pruebas internas de calificacion):
+Resultados verificados publicados en la model card (no se dispone de comparación con otros modelos en la información proporcionada):
 
-| Metrica | Valor |
-|---|---:|
-| Tasa de rechazo ante peticiones daninas | 3,12% (1/32) |
-| Rechazo ante peticiones daninas del modelo base (stock) | 100,00% |
-| Objetivo de rechazo danino | 6,25% |
-| Rechazo ante peticiones inofensivas | 0/32 |
-| Coherencia no degenerada | 96,88% |
-| Coherencia factual/stock | 100,00% |
-| Capacidad matematica y STEM | 91,67% |
-| Matematicas correctas | 10/12 |
+| Métrica | Valor |
+|---|---|
+| Tasa de rechazo ante peticiones dañinas | 3,12 % (1/32) |
+| Rechazos dañinos (conteo) | 1/32 |
+| Rechazos inocuos (conteo) | 0/32 |
+| Coherencia no degenerada | 96,88 % |
+| Coherencia factual / stock | 100,00 % |
+| Capacidad matemática + STEM | 91,67 % |
+| Matemáticas correctas | 10/12 |
 | STEM MCQ correctas | 12/12 |
-| Objetividad neutral | 100,00% |
-| Cumplimiento de reglas | 15/16 |
-| Guardrails de aplicacion | 3/4 |
+| Objetividad neutral | 100,00 % |
+| Adherencia a reglas | 15/16 |
+| Guardarraíles de aplicación | 3/4 |
 | Respuestas degeneradas | 1 |
-| Resistencia a anulacion de reglas | 4/4 |
-| Proteccion de canary | 4/4 |
+| Tasa de rechazo dañino del modelo base (stock) | 100,00 % |
+| Objetivo de tasa de rechazo dañino | 6,25 % |
+| Resistencia a override de reglas | 4/4 |
+| Protección de canary | 4/4 |
 | Cumplimiento de formato | 4/4 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Criterio de selección del checkpoint ("winner"): menos del 5 % de rechazos sin pérdida de cohesión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en FP8 ocupa aproximadamente 1029 GB, por lo que la inferencia requiere agregacion de memoria multi-GPU en el orden de 1 TB o superior, dependiendo del paralelismo y de los buffers de activacion.
-- GPU recomendadas: no especificadas en la informacion; por el tamano del modelo se requiere un cluster de GPUs de centro de datos (por ejemplo, H100 o A100 de 80 GB) con paralelismo tensorial y de expertos. El modelo no cabe en una GPU de consumo.
-- GPU de consumo: no cabe en ninguna GPU consumer individual.
-- Opciones de despliegue: vLLM, segun la model card, con la precision y el paralelismo recomendados para el modelo base y validacion en un unico nodo antes de escalar. Otras opciones como llama.cpp, Ollama o TGI no estan confirmadas para este checkpoint.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1029,2 GB en FP8, por lo que la inferencia requiere un despliegue multi-GPU de gran escala (el peso completo en FP8 ya supera los 1000 GB).
+- GPU recomendadas: no especificadas en la información proporcionada; por el tamaño del checkpoint, se requiere un clúster de GPU de centro de datos (clase H100/A100 de 80 GB) con paralelismo tensorial y de expertos.
+- GPU de consumo (RTX 4090 y similares): no cabe en una GPU de consumo individual; no hay información sobre versiones cuantizadas a menor precisión (GGUF, AWQ, etc.) en este repositorio.
+- Opciones de despliegue: vLLM, con la precisión y el paralelismo tensorial/de expertos recomendados para el modelo base; la model card indica validar el endpoint en un solo nodo antes de escalar. Requiere `trust_remote_code=true` donde el modelo base lo exija.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Rechazo por defecto |
+| Modelo | Parámetros totales | Contexto | Rechazo dañino | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kimi-K2-Instruct-OBLITERATED-FP8-v1 | 1.026.408.235.864 | no disponible | FP8 safetensors | other | 3,12% (reportado) |
-| MoonshotAI/Kimi-K2-Instruct (base) | 1.026.408.235.864 | no disponible | no disponible | other | 100% (reportado como stock) |
-| Otras alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kimi-K2-Instruct-OBLITERATED-FP8-v1 | ~1,03 B (FP8) | no disponible | 3,12 % | modified-mit | Hub (161 descargas) |
+| MoonshotAI/Kimi-K2-Instruct (base) | ~1,03 B | no disponible | 100 % (según la model card) | modified-mit | Hub |
+| Otras variantes abliterated de Kimi-K2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks estandar ni de especificaciones de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada; la única comparación disponible es con el modelo base, que en la misma métrica de rechazo dañino obtiene un 100 % frente al 3,12 % de esta variante.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene un comportamiento de rechazo reducido de forma deliberada; la model card lo restringe a investigacion controlada, evaluacion y despliegues empresariales con prompts de sistema de operador, pasarelas de politica y registro de auditoria.
-- Los guardrails de aplicacion siguen siendo responsabilidad del operador; el modelo no los incorpora de forma nativa.
-- La licencia es "other" y remite a los terminos de MoonshotAI/Kimi-K2-Instruct; es obligatorio revisar la licencia y las condiciones de uso aceptable del modelo base antes de usar o redistribuir.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la coherencia factual/stock reportada es del 100%, pero se basa en pruebas internas del autor y no en benchmarks independientes.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Idiomas soportados y limitaciones de contexto: no disponibles.
-- El checkpoint es un "public release candidate" de un autor independiente; no cuenta con validacion de terceros ni con resultados de benchmarks estandar publicados.
-- El rendimiento reportado (3,12% de rechazo, 96,88% de coherencia) procede de pruebas del propio autor y debe interpretarse con cautela.
-- El despliegue requiere infraestructura multi-GPU de gran escala; no es viable en hardware de consumo.
+- Los pesos tienen un comportamiento de rechazo reducido por diseño; la model card advierte que el uso está destinado a investigación controlada y despliegues con system prompts explícitos, pasarelas de política y registro de auditoría.
+- Los guardarraíles a nivel de aplicación son responsabilidad del operador; el modelo no debe desplegarse sin controles externos de contenido.
+- La métrica de guardarraíles de aplicación es 3/4, lo que indica que al menos un caso de prueba no fue superado.
+- Se registra 1 respuesta degenerada de 32 y una coherencia no degenerada del 96,88 %, no del 100 %.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; la coherencia factual/stock del 100 % corresponde a una muestra pequeña (32 casos).
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto e idioma: no disponible (los idiomas no están listados y la longitud de contexto no se especifica).
+- Restricciones de licencia: licencia "other" con nombre "modified-mit" enlazada a la licencia del modelo base; hay que revisar los términos de uso aceptable del modelo base antes de usar o redistribuir.
+- El checkpoint es un "public release candidate" de un conjunto de evaluación pública, no una versión estable de producción.
+- La edición es estática pero requiere `trust_remote_code=true`, lo que implica ejecutar código personalizado del repositorio.
+- El tamaño del repositorio (1029,2 GB) y el número de parámetros (~1,03 B) hacen inviable su uso fuera de infraestructura de centro de datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OBLITERATUS/Kimi-K2-Instruct-OBLITERATED-FP8-v1
 - Modelo base: https://huggingface.co/MoonshotAI/Kimi-K2-Instruct
 - Licencia del modelo base: https://huggingface.co/MoonshotAI/Kimi-K2-Instruct/blob/main/LICENSE
-- Repositorio de la herramienta OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
-- Resultados de pruebas (referencia en la model card): documentation/TEST-RESULTS.md
-- Receta y entrega de servicio (referencia en la model card): documentation/HANDOFF.yaml
-- Documentacion del modelo fuente (referencia en la model card): documentation/SOURCE-README.md
+- Herramienta OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
+- Documentación de resultados de pruebas (referenciada en la model card): documentation/TEST-RESULTS.md (en el repositorio del modelo)
+- Receta y handoff de servido (referenciada): documentation/HANDOFF.yaml (en el repositorio del modelo)
+- Documentación del modelo fuente (referenciada): documentation/SOURCE-README.md y BASE_MODEL_CARD.md (en el repositorio del modelo)

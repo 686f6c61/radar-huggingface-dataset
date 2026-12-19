@@ -41,5 +41,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "RCSB PDB: Homepage",
+      "url": "https://www.rcsb.org/?lng=en",
+      "snippet": "4 days ago · RCSB PDB is a member of the Worldwide PDB partnership. Find structures with sequences that share small conserved …"
+    },
+    {
+      "title": "RCSB PDB",
+      "url": "https://www1.rcsb.org/search",
+      "snippet": "the U.S. National Science Foundation(DBI-2321666), the US Department of Energy(DE-SC0019749), and the National Cancer …"
+    },
+    {
+      "title": "RCSB PDB: Publications",
+      "url": "https://www1.rcsb.org/pages/publications",
+      "snippet": "Multivariate Analyses of Quality Metrics for Crystal Structures in the Protein Data Bank Archive. MMTF - an efficient file format for the …"
+    },
+    {
+      "title": "PDB-101: Home Page",
+      "url": "https://pdb101.rcsb.org/",
+      "snippet": "Dec 1, 2026 · Researchers around the globe make 3D structures freely available from the Protein Data Bank (PDB) archive. PDB-101 …"
+    },
+    {
+      "title": "data-api – RCSB PDB Data API: Understanding and Using",
+      "url": "https://data.rcsb.org/",
+      "snippet": "This API provides access to metadata such as molecule names, sequences, and experimental details for experimental structures …"
+    }
+  ]
 }

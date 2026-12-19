@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Qwen3-0.6B-JSON-SFT-GRPO es un ajuste fino (fine-tuning) del modelo Qwen3-0.6B de Alibaba, publicado por el usuario NotoriousH2 en Hugging Face. El nombre del repositorio indica dos etapas de entrenamiento: un ajuste supervisado (SFT) orientado a la generacion de JSON y un posterior entrenamiento con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo. El modelo base declarado en la propia model card es el mismo identificador del repositorio, lo que apunta a una publicacion de tipo "finetuned" sin trazabilidad completa hasta el checkpoint original de Qwen3.
+NotoriousH2/Qwen3-0.6B-JSON-SFT-GRPO es un ajuste fino (fine-tuning) del modelo Qwen3-0.6B, desarrollado por el usuario NotoriousH2 y publicado en Hugging Face. Se trata de un modelo de generacion de texto de 596 millones de parametros, derivado de una cadena de ajustes: parte del modelo base Qwen3-0.6B, pasa por un primer ajuste supervisado orientado a JSON (Qwen3-0.6B-JSON-SFT) y culmina en un ajuste con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo.
 
-Se trata de un modelo de lenguaje de aproximadamente 596 millones de parametros (596.049.920 segun los pesos en safetensors), lo que lo situa en la gama ultra-ligera. Su interes practico reside en la especializacion: al derivar de Qwen3 y aplicar SFT mas GRPO, el autor persigue mejorar el cumplimiento de formato estructurado (JSON) en un modelo que quepa en cualquier GPU de consumo e incluso en CPU. Es relevante para quienes necesitan salidas estructuradas fiables en entornos con recursos muy limitados.
+El modelo esta orientado a la generacion de salidas estructuradas en formato JSON, un caso de uso muy demandado en pipelines de extraccion de datos, function calling y automatizacion de agentes. Su tamano reducido (0.6B) lo hace apto para entornos con recursos limitados, inferencia en CPU o GPUs de consumo, y despliegue en produccion con baja latencia.
 
-La model card es extremadamente escueta: no documenta el dataset de entrenamiento, los hiperparametros, el numero de pasos ni resultados de evaluacion. Toda la informacion tecnica disponible proviene de los metadatos del repositorio y de las caracteristicas conocidas de la familia Qwen3, no de una descripcion detallada del autor.
+La relevancia actual radica en la combinacion de un modelo pequeno con tecnicas de RL (GRPO) para mejorar la adherencia al formato JSON, un enfoque cada vez mas comun para obtener modelos especializados y ligeros sin necesidad de infraestructura de gran escala. El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parametros totales | 596.049.920 (~0,6 B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (el modelo base Qwen3 soporta contextos largos, pero el autor no lo especifica para este ajuste) |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors en transformers es cuantizable a GGUF/AWQ/GPTQ por herramientas externas |
-| Idiomas soportados | en (segun metadatos) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia Qwen3), no disponible el detalle exacto de capas y dimensiones |
+| Parametros totales | 596.049.920 (~0.6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos se distribuyen en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen3 en su variante de 0,6 B de parametros, un modelo denso con atencion causal estandar. Sobre esa base, el autor aplica dos fases de entrenamiento segun refleja el nombre del repositorio: primero un ajuste supervisado (SFT) orientado a tareas de generacion de JSON, y despues un entrenamiento con GRPO, un algoritmo de optimizacion por refuerzo que compara grupos de respuestas para mejorar la calidad de las salidas sin necesidad de un modelo recompensador separado.
+El modelo se basa en la arquitectura Qwen3, una familia de transformers densos desarrollada por Alibaba. Con 596 millones de parametros, es un modelo denso (no MoE) disenado para generacion de texto autoregresiva. La informacion disponible no detalla el numero de capas, dimensiones de atencion ni la longitud de contexto nativa de esta variante concreta.
 
-El entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, segun indica la propia model card, lo que sugiere un flujo de fine-tuning eficiente en memoria. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF/DPO adicional ni hiperparametros del GRPO. Tampoco se especifican innovaciones tecnicas propias mas alla del uso de estas herramientas.
+El entrenamiento se realizo en dos fases segun la cadena de modelos base: primero un ajuste supervisado (SFT) orientado a JSON sobre Qwen3-0.6B, y posteriormente un ajuste con GRPO (Group Relative Policy Optimization), una tecnica de RL que optimiza la politica del modelo mediante recompensas relativas dentro de grupos de respuestas generadas. El entrenamiento se llevo a cabo con Unsloth y la libreria TRL de Hugging Face, lo que permitio acelerar el proceso aproximadamente 2x. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni los detalles de la funcion de recompensa utilizada en GRPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con enfasis declarado en la produccion de salidas en formato JSON.
-- Generacion de estructuras JSON para extraccion de datos, APIs y respuestas parseables.
-- Razonamiento basico y respuesta a instrucciones heredado del modelo Qwen3 subyacente.
-- Soporte de tool calling / function calling: no documentado explicitamente en la model card; debe validarse empiricamente.
-- Soporte de agentes y razonamiento multi-paso: no documentado; previsiblemente limitado por el tamano del modelo.
-- Capacidades multilingues: la model card solo declara ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto en ingles con salidas estructuradas en formato JSON.
+- Ajuste especifico para tareas de extraccion de datos y respuesta en JSON valido.
+- Razonamiento y generacion de texto general heredados del modelo base Qwen3-0.6B.
+- Soporte de conversacion multi-turno (tag `conversational` en los metadatos).
+- Compatible con text-generation-inference y endpoints de Hugging Face.
+- Capacidad de function calling y tool calling: no confirmada explicitamente en la informacion disponible, aunque el enfoque en JSON sugiere compatibilidad con esquemas de herramientas.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente.
+- Capacidades multilingues: limitadas al ingles segun los metadatos (`language: en`).
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Extraccion de datos estructurados: dado un texto libre, generar un JSON con campos definidos, aprovechando el ajuste SFT/GRPO orientado a formato. Adecuado por su bajo coste de inferencia.
-- Relleno de formularios y APIs: convertir lenguaje natural en payloads JSON para integraciones ligeras donde no se justifica un modelo grande.
-- Preprocesado en pipelines de datos: clasificar o etiquetar registros en lote con salida JSON parseable en entornos con CPU o GPU modesta.
-- Prototipado rapido en local: validar flujos de agentes o wrappers de parsing JSON antes de escalar a modelos mayores, gracias a que cabe en cualquier GPU de consumo.
-- Asistentes embebidos de bajo consumo: despliegue en dispositivos con recursos limitados donde un modelo de 0,6 B es viable y uno de 7 B no.
-- Generacion de respuestas JSON en tests automatizados: usar el modelo como generador de fixtures o datos sinteticos con estructura fija en CI.
-- Educacion y experimentacion con RLHF/GRPO: servir de ejemplo reproducible de un pipeline SFT + GRPO sobre un modelo pequeno.
+- Extraccion de datos estructurados: el modelo puede convertir texto no estructurado (correos, articulos, transcripciones) en objetos JSON con un esquema predefinido, aprovechando su ajuste especifico en JSON y su bajo coste de inferencia.
+- Function calling en pipelines de automatizacion: al generar argumentos en JSON, puede integrarse como componente de seleccion de herramientas en sistemas de agentes ligeros que no requieren un modelo de gran tamano.
+- Validacion y generacion de respuestas de API: util para generar payloads JSON conformes a esquemas en prototipos o servicios internos donde se prioriza la latencia y el coste sobre la maxima calidad.
+- Clasificacion y etiquetado automatico: la salida JSON permite devolver categorias, puntuaciones o etiquetas de forma parseable, facilitando su consumo por sistemas downstream.
+- Despliegue en entornos con recursos limitados: con 0.6B de parametros, puede ejecutarse en CPU o en GPUs de consumo (por ejemplo, una RTX 3060 o superior) para tareas de extraccion en tiempo real en dispositivos perifericos.
+- Generacion de configuraciones y respuestas de formularios: util para producir JSON de configuracion o rellenar formularios estructurados a partir de instrucciones en lenguaje natural.
+- Prototipado rapido de asistentes conversacionales: su soporte conversacional y su tamano permiten iterar rapidamente en entornos de desarrollo sin grandes inversiones en infraestructura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones especificas de calidad de JSON (por ejemplo, tasa de parseo correcto o exactitud de esquema).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 1,2 GB para los pesos (596 M parametros x 2 bytes); en cuantizacion de 8 bits, en torno a 0,6 GB; en 4 bits, alrededor de 0,3-0,4 GB, mas overhead de activaciones y cache KV.
-- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM es suficiente; tambien es viable en CPU.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer actuales (RTX 3060, 4060, 4090, e incluso integradas con suficiente memoria compartida).
-- Opciones de despliegue: transformers, text-generation-inference (segun tags), llama.cpp/Ollama tras conversion a GGUF, y vLLM si se convierte el checkpoint.
-- Latencia y throughput: no disponibles; por el tamano, se espera latencia muy baja en GPU y aceptable en CPU, aunque no hay mediciones publicadas.
+- VRAM estimada para inferencia: en precision completa (fp32, ~2.4 GB de pesos) se requiere aproximadamente 3-4 GB de VRAM; en fp16/bf16 (~1.2 GB de pesos) alrededor de 2-3 GB; en cuantizacion de 8 bits (~0.6 GB) aproximadamente 1-2 GB; en 4 bits (~0.3 GB) menos de 1 GB, aunque las cuantizaciones no estan confirmadas en la informacion disponible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16, como RTX 3050, RTX 3060, RTX 4060; tambien cabe en A100, H100 y T4 sin problemas, aunque estan sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM; tambien es viable en CPU.
+- Opciones de despliegue: transformers (confirmado), text-generation-inference (confirmado por tags), Unsloth para ajuste; vLLM, llama.cpp y Ollama son compatibles en teoria con modelos Qwen3, pero no estan confirmados explicitamente para esta variante.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3-0.6B-JSON-SFT-GRPO | ~0,6 B | no disponible | apache-2.0 | Ajuste especializado en JSON con SFT + GRPO |
-| Qwen3-0.6B (base) | ~0,6 B | no disponible en esta ficha | apache-2.0 | Modelo original de Alibaba sin especializacion JSON |
-| SmolLM2-360M / 1.7B | 0,36 B / 1,7 B | variable | apache-2.0 | Alternativas ligeras de Hugging Face para generacion de texto |
-| TinyLlama-1.1B | 1,1 B | 2 K tokens | apache-2.0 | Modelo pequeno ampliamente usado en fine-tuning |
+| NotoriousH2/Qwen3-0.6B-JSON-SFT-GRPO | 596M | No disponible | Apache 2.0 | Ajuste GRPO orientado a JSON |
+| Qwen/Qwen3-0.6B (base) | 596M | No disponible en esta ficha | Apache 2.0 | Modelo base original de Alibaba |
+| NotoriousH2/Qwen3-0.6B-JSON-SFT | 596M | No disponible | Apache 2.0 | Fase previa de SFT en JSON |
+| Qwen2.5-0.5B | ~494M | 32K (segun documentacion publica de Qwen2.5) | Apache 2.0 | Alternativa de tamano similar de la generacion anterior |
 
-No se dispone de datos de rendimiento comparativo del modelo ajustado frente a estas alternativas; la comparacion es estructural (tamano, licencia y disponibilidad).
+La comparativa se limita a variantes de la misma familia y tamano, ya que no se dispone de datos de benchmarks para establecer comparaciones de rendimiento con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no se documentan dataset, hiperparametros ni evaluacion, lo que dificulta reproducir o auditar el entrenamiento.
-- Trazabilidad del modelo base confusa: el campo base_model apunta al propio repositorio, sin enlace claro al checkpoint original de Qwen3.
-- Riesgo de alucinacion alto por el reducido tamano (0,6 B), especialmente en tareas de razonamiento complejo.
-- Capacidad multilingue limitada: solo se declara ingles.
-- Posible sobreajuste al formato JSON: puede degradar la calidad en generacion de texto libre.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base.
-- Licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo Qwen3 subyacente y las condiciones de los datos de entrenamiento, no documentadas.
-- En produccion, validar siempre el JSON de salida con un parser y esquema antes de consumirlo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de Qwen3, hereda los sesgos del modelo base y de los datos de ajuste.
+- Riesgo de alucinacion: presente como en cualquier modelo de 0.6B; su capacidad reducida aumenta el riesgo de generar JSON sintacticamente valido pero factualmente incorrecto.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales.
+- Caveats para produccion: el modelo tiene solo 329 descargas y 0 likes, lo que indica un uso muy limitado y poca validacion comunitaria; no hay benchmarks publicados que respalden su calidad; el repo ocupa 14.3 GB, lo que sugiere la presencia de multiples checkpoints o artefactos de entrenamiento, no solo los pesos finales; se recomienda validar la validez del JSON generado en produccion con un parser y esquema estricto.
+- El ajuste GRPO puede haber optimizado para una funcion de recompensa especifica no documentada, lo que podria introducir comportamientos no deseados fuera de la distribucion de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NotoriousH2/Qwen3-0.6B-JSON-SFT-GRPO
-- Unsloth (herramienta de entrenamiento): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/NotoriousH2/Qwen3-0.6B-JSON-SFT-GRPO
+- Modelo base intermedio: https://huggingface.co/NotoriousH2/Qwen3-0.6B-JSON-SFT
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
 - TRL de Hugging Face: https://github.com/huggingface/trl
-- Modelo base Qwen3 (referencia de la familia): https://huggingface.co/Qwen/Qwen3-0.6B

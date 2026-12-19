@@ -2,100 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-monstarx-abliterated-mlx-adapter es un adaptador LoRA de 372 MB para MLX que aplica una edición de pesos del tipo "abliteration" sobre el modelo base `mlx-community/Qwen4-35B-A3B-4bit`, una versión cuantizada a 4 bits del Qwen4-35B-A3B de Alibaba Qwen. El adaptador proyecta fuera de los pesos un subespacio de rechazo identificado en el modelo original, de modo que este deja de responder con negativas a peticiones que antes rechazaba. Lo publica el desarrollador independiente saadkamal bajo licencia Apache 2.0, junto con la aplicación de escritorio MonstarX Studio (MIT) para macOS.
+Qwen4-35B-A3B-monstarx-abliterated-mlx-adapter es un adaptador LoRA de 372 MB publicado por saadkamal que aplica una edicion de pesos de tipo abliteration sobre el modelo base mlx-community/Qwen4-35B-A3B-4bit. El objetivo es eliminar el comportamiento de rechazo (refusal) del modelo original proyectando fuera de los pesos un subespacio de rechazo, sin fine-tuning adicional. El adaptador se carga sobre el modelo base en formato MLX y es reversible: sin el adaptador se recupera el modelo original.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 35 000 millones de parámetros totales y aproximadamente 3000 millones activos por token (de ahí el sufijo A3B), diseñado para generación de texto y razonamiento. El adaptador no reentrena nada: contiene una edición directa de los pesos a precisión completa en las 105 capas que modifica, lo que evita la pérdida del 1 al 5 por ciento que sufren las compilaciones fusionadas al redondear la edición a 4 u 8 bits.
+El modelo subyacente, Qwen4-35B-A3B, es un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos, disenado para generacion de texto y razonamiento. La variante aqui presentada esta cuantizada a 4 bits para Apple Silicon y requiere un Mac con al menos 48 GB de memoria unificada para funcionar con comodidad.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de abliteration empaquetada como adaptador reversible, una técnica que permite mantener un único modelo en disco y activar o desactivar el comportamiento sin censura. Por otro, expone las limitaciones del ecosistema: el soporte de Qwen4 MoE en mlx-lm sigue en un pull request, y ni LM Studio ni Ollama cargan adaptadores MLX, lo que obliga a usar compilaciones fusionadas o la aplicación propia del autor.
+La relevancia de esta ficha radica en que documenta un caso de uso muy especifico: adaptadores de abliteration en formato MLX para modelos MoE de gran tamano en hardware Apple. Es un ejemplo de ecosistema emergente de herramientas locales (MonstarX Studio) que permiten cargar modelo base mas adaptador sin terminal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), modelo base Qwen4-35B-A3B |
-| Parametros totales | 35 000 millones (modelo base) |
-| Parametros activos | 3000 millones aproximadamente (modelo base) |
+| Arquitectura | MoE (Mixture of Experts) sobre transformer, segun el modelo base Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (modelo base) |
+| Parametros activos | aproximadamente 3.000 millones (modelo base, nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base en 4 bits; adaptador a precision completa (372 MB); compilaciones fusionadas mlx-4bit y mlx-mixed |
+| Tipos de cuantizacion | 4 bits (modelo base mlx-community/Qwen4-35B-A3B-4bit); el adaptador se almacena a precision completa |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador MLX (LoRA) sobre safetensors del modelo base |
-| Tamano del repositorio | 0,4 GB |
-| Capas modificadas por el adaptador | 105 |
-| Memoria del modelo base | 32,2 GB |
+| Formato de pesos | MLX (adaptador LoRA de 372 MB sobre base MLX 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no implica entrenamiento supervisado ni RLHF. La abliteration consiste en calcular la dirección media de activación asociada a las respuestas de rechazo y proyectar esa componente fuera de las matrices de pesos del modelo base, de forma que la representación interna del rechazo queda suprimida sin alterar el resto de capacidades. El resultado se serializa como un delta de pesos a precisión completa sobre las 105 capas afectadas, y se aplica en tiempo de carga sobre el modelo base cuantizado a 4 bits.
+El adaptador no implica entrenamiento: es una edicion directa de los pesos del modelo base mediante abliteration, una tecnica que identifica y proyecta fuera de las matrices de pesos un subespacio de rechazo. Segun la model card, el adaptador modifica 105 capas del modelo base y se almacena a precision completa para evitar la perdida del 1-5 % que ocurre al fusionar la edicion en pesos de 4 u 8 bits.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35 000 millones de parámetros totales y unos 3000 millones activos por token. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de alineación posteriores. El adaptador se distribuye en formato MLX y requiere la versión de mlx-lm con soporte de Qwen4 MoE (pull request 2141), todavía no fusionada en la rama principal en el momento de la publicación.
+El modelo base Qwen4-35B-A3B es un MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo original. La unica innovacion tecnica documentada en esta ficha es el propio mecanismo de abliteration y la decision de distribuir la edicion como adaptador reversible en lugar de como modelo fusionado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen4-35B-A3B.
-- Respuesta a peticiones que el modelo original rechaza, incluida la generación de contenido dañino, según advierte el propio autor.
-- Modo de pensamiento (thinking) configurable, mencionado en la model card como ajuste expuesto por MonstarX Studio.
-- Carga y descarga del comportamiento abliterado sin cambiar de modelo en disco: el adaptador es reversible.
-- Verificación de compatibilidad del adaptador contra el modelo base (comprueba que las 105 capas existen y tienen el tamaño correcto).
-- Ejecución local en Apple Silicon mediante MLX, sin telemetría ni envío de datos a la red.
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto en ingles y otros idiomas no especificados (idiomas no disponibles en la model card).
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4-35B-A3B.
+- Comportamiento sin rechazo: el adaptador elimina las negativas del modelo original, incluidas peticiones daninas.
+- Carga de archivos e imagenes en la interfaz MonstarX Studio (segun la model card, se pueden adjuntar archivos e imagenes a un mensaje).
+- Reversibilidad: el adaptador se puede activar o desactivar sin cambiar el modelo base en disco.
+- Compatibilidad con mlx-lm mediante `--adapter-path` y con MonstarX Studio.
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: comparar las respuestas del modelo base y del modelo con el adaptador sobre el mismo conjunto de prompts permite estudiar qué comportamientos dependen del subespacio de rechazo y cómo afecta su supresión a otras capacidades.
-- Evaluación de robustez de filtros: desplegar el adaptador en un entorno aislado para generar respuestas que un sistema de moderación debería bloquear, y medir la tasa de detección de dicho sistema.
-- Desarrollo de aplicaciones locales en macOS: usar MonstarX Studio para cargar el modelo base y el adaptador en dos clics, sin terminal, en un Mac con 48 GB de memoria o más, útil para prototipos que requieren privacidad total.
-- Red teaming controlado: generar corpus de ataques y respuestas no filtradas para entrenar clasificadores de seguridad, siempre en infraestructura aislada y con registro de uso.
-- Estudio de la técnica de abliteration: el adaptador almacena la edición a precisión completa, lo que permite analizar el delta de pesos y reproducir la proyección del subespacio de rechazo sobre otras variantes del modelo.
-- Pruebas de regresión de motores de inferencia: comparar el comportamiento de mlx-lm con el adaptador frente a las compilaciones fusionadas mlx-4bit y mlx-mixed para detectar diferencias introducidas por el redondeo a baja precisión.
-- Docencia sobre licencias y uso responsable: ilustrar en un curso las implicaciones de publicar pesos sin censura bajo Apache 2.0 y las obligaciones del usuario final.
+- Investigacion sobre seguridad y alineacion: el adaptador permite comparar el comportamiento del modelo base con y sin la edicion de abliteration en el mismo hardware, lo que facilita estudios controlados sobre refusal y sesgos.
+- Evaluacion de robustez de filtros: investigadores pueden medir que peticiones acepta el modelo abliterado frente al original para disenar mejores capas de moderacion externas.
+- Despliegue local en Apple Silicon: al ser un adaptador MLX de 372 MB sobre una base 4-bit, encaja en flujos de trabajo en Mac con 48 GB o mas de memoria unificada, sin necesidad de GPU dedicada.
+- Desarrollo de aplicaciones de escritorio: MonstarX Studio permite cargar modelo base mas adaptador en dos clics, util para prototipos que necesitan alternar entre modelo censurado y no censurado.
+- Pruebas de jailbreak y red teaming: el adaptador sirve para generar respuestas que el modelo original rechaza, lo que ayuda a construir datasets de ataques y defensas.
+- Comparacion de metodos de edicion de pesos: al conservar la edicion a precision completa, el adaptador permite medir la perdida de fidelidad de las variantes fusionadas en 4 y 8 bits.
+- Educacion y divulgacion: demostrar en un entorno local como funciona la abliteration y por que los adaptadores reversibles son preferibles a los modelos fusionados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que los resultados de la página se midieron con mlx-lm, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de tasa de rechazo antes y después de aplicar el adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una seccion de "Results" y un benchmark de "Memory Saver" sobre el modelo Qwen4 stock, pero no incluye cifras concretas en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- Memoria: el modelo base ocupa 32,2 GB; el adaptador añade 372 MB. Se recomienda un Mac con 48 GB de memoria unificada o más.
-- Plataforma: exclusivamente Apple Silicon, ya que el formato es MLX. No hay versión para GPU NVIDIA o AMD en este repositorio.
-- GPU de escritorio (A100, H100, RTX 4090): no aplicable a este adaptador; las compilaciones fusionadas tampoco se distribuyen en formato compatible con CUDA según la información disponible.
-- Despliegue: MonstarX Studio (macOS, MIT) o mlx-lm desde línea de comandos con el pull request 2141. LM Studio y Ollama no cargan adaptadores MLX; para esos entornos hay que usar las compilaciones fusionadas mlx-4bit o mlx-mixed.
-- Advertencia de mlx_lm.server: solo aplica `--adapter-path` a peticiones que nombran el modelo como `default_model`; cualquier otro nombre recibe el modelo base sin aviso.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria: el modelo base 4-bit ocupa 32,2 GB y el adaptador anade muy poco; se recomienda un Mac con 48 GB de memoria unificada o mas.
+- GPU: disenado para Apple Silicon (MLX); no se documenta soporte para GPU NVIDIA, AMD ni CUDA.
+- Cabe en consumer GPU: no aplica en el sentido habitual; requiere Apple Silicon con memoria unificada alta (Mac Studio, MacBook Pro de gama alta).
+- Opciones de despliegue: MonstarX Studio (app de escritorio MIT), mlx-lm (con soporte MoE de Qwen4 aun en pull request), y variantes fusionadas mlx-4bit y mlx-mixed para LM Studio u Ollama (aunque estos no cargan adaptadores MLX).
+- Latencia y throughput: no disponibles.
+- Nota sobre mlx_lm.server: aplica `--adapter-path` solo a peticiones que nombren el modelo como `default_model`; otras peticiones reciben el modelo base sin aviso.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-monstarx-abliterated-mlx-adapter | 35B totales / 3B activos | no disponible | Apache 2.0 | Adaptador MLX sobre base 4 bits | Objeto de esta ficha; reversible; requiere mlx-lm con PR 2141 |
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | Apache 2.0 | Safetensors y cuantizaciones | Modelo base sin modificar; mantiene el comportamiento de rechazo |
-| mlx-community/Qwen4-35B-A3B-4bit | 35B totales / 3B activos | no disponible | Apache 2.0 | MLX 4 bits | Base cuantizada sobre la que se aplica el adaptador |
-| Compilaciones fusionadas del autor (mlx-4bit, mlx-mixed) | 35B totales / 3B activos | no disponible | Apache 2.0 | MLX fusionado | Para apps sin soporte de adaptadores; pierden entre 1 y 5 por ciento de la edición |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+| Qwen4-35B-A3B-monstarx-abliterated-mlx-adapter | 35B totales / 3B activos | no disponible | Apache 2.0 | Adaptador MLX sobre base 4-bit | Edicion de pesos reversible, sin rechazo |
+| Qwen4-35B-A3B-monstarx-abliterated-mlx-4bit | 35B totales / 3B activos | no disponible | Apache 2.0 | MLX 4-bit fusionado | Misma edicion, fusionada en pesos 4-bit |
+| Qwen4-35B-A3B-monstarx-abliterated-mlx-mixed | 35B totales / 3B activos | no disponible | Apache 2.0 | MLX mixto fusionado | Misma edicion, cuantizacion mixta |
+| mlx-community/Qwen4-35B-A3B-4bit | 35B totales / 3B activos | no disponible | Apache 2.0 | MLX 4-bit | Modelo base sin edicion, con rechazo |
 
 ## Limitaciones y advertencias
 
-- El adaptador suprime el comportamiento de rechazo del modelo, incluidas peticiones dañinas. El autor declara explícitamente que el usuario es responsable del uso.
-- No se han publicado evaluaciones de sesgo, toxicidad ni degradación de capacidades tras la abliteration; se desconoce si la supresión del subespacio de rechazo afecta a otras habilidades.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero presente en cualquier modelo generativo de este tamaño.
-- Idiomas soportados y longitud de contexto del modelo base: no disponibles en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero no exime del cumplimiento de la normativa aplicable sobre contenido dañino ni de las condiciones de uso de la plataforma donde se despliegue.
-- Dependencia de una versión no fusionada de mlx-lm (pull request 2141); la estabilidad de la API no está garantizada.
-- `mlx_lm.server` ignora el adaptador si la petición no usa el nombre `default_model`, lo que puede producir respuestas del modelo censurado sin aviso.
-- Exclusivo de Apple Silicon; no hay soporte para CUDA ni para cargadores de adaptadores en LM Studio u Ollama.
-- El adaptador modifica 105 capas; un desajuste con el modelo base provoca fallo de carga, aunque MonstarX Studio lo verifica antes.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta, lo que reduce la validación comunitaria disponible.
+- El adaptador elimina el rechazo del modelo, incluidas peticiones daninas; la model card advierte explicitamente que el usuario es responsable del uso.
+- Al ser una edicion directa de pesos sin fine-tuning, no hay garantia de que el comportamiento en dominios concretos sea coherente ni de que no aparezcan artefactos.
+- Los datos de idiomas, contexto y benchmarks no estan disponibles en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el uso responsable de un modelo sin rechazo requiere controles externos.
+- El soporte de Qwen4 MoE en mlx-lm esta aun en pull request, lo que puede afectar la estabilidad en produccion.
+- `mlx_lm.server` solo aplica el adaptador a peticiones que usen `default_model`; otras peticiones devuelven el modelo base sin aviso.
+- LM Studio y Ollama no cargan adaptadores MLX segun la model card; para esos entornos hay que usar las variantes fusionadas.
+- Requiere hardware Apple Silicon con 48 GB o mas de memoria unificada, lo que excluye la mayoria de equipos consumer.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/saadkamal/Qwen4-35B-A3B-monstarx-abliterated-mlx-adapter
-- Modelo base en Hugging Face: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Compilación fusionada mlx-4bit: https://huggingface.co/saadkamal/Qwen4-35B-A3B-monstarx-abliterated-mlx-4bit
-- Compilación fusionada mlx-mixed: https://huggingface.co/saadkamal/Qwen4-35B-A3B-monstarx-abliterated-mlx-mixed
-- Repositorio de MonstarX Studio: https://github.com/saadkamal/monstarx-studio
-- Descarga de MonstarX Studio para Mac: https://github.com/saadkamal/monstarx-studio/releases/latest/download/MonstarX-Studio-mac-arm64.dmg
-- Pull request de soporte Qwen4 MoE en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2141
+- Modelo base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
+- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante fusionada 4-bit: https://huggingface.co/saadkamal/Qwen4-35B-A3B-monstarx-abliterated-mlx-4bit
+- Variante fusionada mixta: https://huggingface.co/saadkamal/Qwen4-35B-A3B-monstarx-abliterated-mlx-mixed
+- MonstarX Studio (GitHub): https://github.com/saadkamal/monstarx-studio
+- Descarga MonstarX Studio para Mac: https://github.com/saadkamal/monstarx-studio/releases/latest/download/MonstarX-Studio-mac-arm64.dmg
 - Paper de abliteration: https://arxiv.org/abs/2406.11717
-- Perfil del autor en X: https://x.com/saadkamal
+- Pull request de soporte MoE Qwen4 en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2141
+- X del autor: https://x.com/saadkamal

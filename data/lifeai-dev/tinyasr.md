@@ -2,85 +2,101 @@
 
 ## Resumen
 
-LifeAi-dev/tinyasr es un modelo publicado en Hugging Face por el usuario LifeAi-dev bajo licencia GPL-3.0. Por el identificador y la ausencia de documentación técnica, todo apunta a un modelo orientado a reconocimiento automático del habla (ASR, automatic speech recognition) de tamaño reducido, aunque la model card no lo confirma explícitamente. El repositorio no incluye información sobre arquitectura, datos de entrenamiento, idiomas soportados ni métricas de evaluación.
+tinyasr es una coleccion de 38 modelos de reconocimiento automatico del habla (ASR) de tipo Zipformer2 / Zapformer transducer cuantizados a int4, publicados por LifeAi-dev bajo el identificador LifeAi-dev/tinyasr en Hugging Face. Cada archivo `.tzf` cubre un idioma o grupo de idiomas (por ejemplo, `en-es-it-pt.tzf` para ingles, espanol, italiano y portugues) y se usa de forma independiente, de modo que el usuario solo descarga el modelo correspondiente a su lengua. El repo completo ocupa 1,7 GB, con archivos individuales de entre 34 y 50 MB aproximadamente.
 
-La model card se limita a declarar la licencia GPL-3.0 y no aporta ningún otro contenido técnico. El modelo no registra descargas ni interacciones en el momento de la consulta, lo que sugiere un proyecto reciente, experimental o de uso interno, sin validación por parte de la comunidad. No se dispone de pipeline declarado ni de etiquetas que permitan inferir la tarea concreta más allá del nombre.
+El modelo resuelve la transcripcion de audio a texto en entornos con recursos limitados: esta disenado para ejecutarse en CPU mediante la libreria tinyasr o la herramienta tinyasr-cli, sin necesidad de GPU. Incluye puntuacion, mayusculas y marcas de tiempo a nivel de palabra, caracteristicas poco habituales en modelos ASR tan pequenos. La entrada de audio es de 16 kHz mono.
 
-Dada la escasez de información, esta ficha recoge únicamente los datos verificables del repositorio y marca explícitamente como no disponible todo aquello que el autor no ha documentado. Cualquier evaluación de idoneidad para producción debería posponerse hasta que el autor publique especificaciones, pesos utilizables y resultados de evaluación.
+La relevancia actual radica en su huella reducida (decenas de MB por idioma), su cobertura de mas de 60 idiomas y su licencia GPL-3.0, que permite uso y modificacion siempre que se respeten las condiciones de copyleft. El modelo se actualizo por ultima vez el 15 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Zipformer2 / Zapformer transducer (int4) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio de 16 kHz mono; no se especifica ventana maxima) |
+| Tipos de cuantizacion | int4 |
+| Idiomas soportados | Mas de 60 idiomas repartidos en 38 archivos (ver model card) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.tzf` (tinyasr 9, sin compresion) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo convolucional, un modelo híbrido o una arquitectura específica para audio como wav2vec 2.0, Whisper o Conformer, pese a que el identificador "tinyasr" sugiere una orientación hacia reconocimiento de voz de tamaño reducido.
+La arquitectura es un transducer de reconocimiento automatico del habla basado en Zipformer2 / Zapformer, cuantizado a int4. Los modelos se distribuyen en archivos `.tzf` independientes por idioma o grupo de idiomas, con un formato propietario de la libreria tinyasr (version 9, sin compresion). Cada modelo incorpora puntuacion, capitalizacion y marcas de tiempo a nivel de palabra, y el sistema emplea decodificacion beam de tamano 4 para las metricas publicadas.
 
-Tampoco hay datos sobre el corpus de entrenamiento (horas de audio, idiomas, dominio, calidad de las transcripciones), sobre el uso de técnicas de ajuste como fine-tuning supervisado, RLHF o DPO, ni sobre innovaciones técnicas destacables. Toda esta sección queda pendiente de documentación por parte del autor.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas adicionales mas alla de la cuantizacion int4 y el diseno compacto orientado a ejecucion en CPU. Existe un archivo adicional, `tinylid.bin` (4,4 MB), destinado a identificacion de idioma.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- Por el identificador del repositorio, es plausible que el modelo esté orientado a transcripción de audio a texto, pero esta capacidad no está confirmada por el autor.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta ningún modo especial (thinking mode, visión, audio u otros) más allá de la posible orientación a audio implícita en el nombre.
+- Reconocimiento automatico del habla (ASR) en mas de 60 idiomas, con un archivo por idioma o grupo de idiomas.
+- Puntuacion automatica y capitalizacion en la salida.
+- Marcas de tiempo a nivel de palabra.
+- Identificacion de idioma mediante `tinylid.bin`.
+- Ejecucion en CPU sin GPU, a traves de la libreria tinyasr o tinyasr-cli.
+- Entrada de audio a 16 kHz mono.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Evaluación exploratoria de ASR en prototipos: si el modelo confirma su orientación a reconocimiento de voz, podría probarse en entornos de experimentación controlados, siempre asumiendo la ausencia de métricas publicadas y la necesidad de validación propia.
-- Investigación sobre modelos compactos de voz: útil como punto de partida para estudiar arquitecturas ligeras de ASR, aunque requeriría inspección del repositorio para confirmar la arquitectura real.
-- Integración en pipelines internos con validación manual: solo recomendable en flujos donde un operador humano revise las transcripciones, dada la falta de datos de precisión.
-- Reproducción de experimentos académicos: el modelo puede servir para replicar o comparar resultados si el autor publica finalmente detalles de entrenamiento.
-- Pruebas de licenciamiento GPL-3.0: útil para equipos que necesiten evaluar la compatibilidad de un componente ASR con licencia copyleft en su stack.
-- Docencia y formación: puede emplearse como ejemplo de repositorio con documentación mínima para enseñar buenas prácticas de publicación de modelos en Hugging Face.
-- No se recomienda su uso en producción, atención al cliente automatizada, generación de subtítulos críticos ni aplicaciones médicas o legales sin una evaluación previa exhaustiva por parte del integrador.
+- Transcripcion de reuniones en tiempo real en portatiles sin GPU: el modelo cabe en decenas de MB y se ejecuta en CPU, por lo que puede integrarse en aplicaciones de escritorio para transcribir conversaciones con marcas de tiempo por palabra.
+- Subtitulado automatico de videos: las marcas de tiempo a nivel de palabra facilitan la generacion de subtitulos sincronizados; el modelo de espanol (`en-es-it-pt.tzf`) cubre el caso de contenido en castellano.
+- Atencion al cliente por voz en centros de llamadas: la transcripcion con puntuacion y mayusculas permite alimentar sistemas de analitica y busqueda sobre grabaciones sin depender de servicios en la nube.
+- Asistentes de voz en dispositivos embebidos: el tamano reducido (34-50 MB) y la ejecucion en CPU lo hacen apto para Raspberry Pi u otros dispositivos con recursos limitados.
+- Indexacion y busqueda de archivos de audio: la transcripcion con timestamps permite construir indices buscables sobre grandes volumenes de grabaciones en multiples idiomas.
+- Accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en directo de clases, conferencias o conversaciones en el idioma del usuario.
+- Deteccion de idioma previa a la transcripcion: usando `tinylid.bin` para seleccionar automaticamente el archivo `.tzf` adecuado en aplicaciones multilingues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card publica tasas de error (WER/CER en porcentaje, menor es mejor) sobre FLEURS y Common Voice 17, con beam 4 sobre grabaciones completas. Se muestran los idiomas mas relevantes para el publico hispanohablante y algunos de referencia:
+
+| Archivo | Idioma | FLEURS (WER/CER) | Common Voice 17 (WER/CER) |
+|---|---|---|---|
+| `en-es-it-pt.tzf` | Espanol | 5,7 / 2,0 | 8,9 / 3,3 |
+| `en-es-it-pt.tzf` | Portugues | 6,5 / 2,2 | 9,1 / 3,5 |
+| `en-es-it-pt.tzf` | Italiano | 4,9 / 1,3 | 7,5 / 2,3 |
+| `en-ru-uk.tzf` | Ingles | 7,8 / 3,4 | 13,5 / 6,6 |
+| `fr-de.tzf` | Frances | 8,8 / 3,0 | 13,6 / 5,0 |
+| `fr-de.tzf` | Aleman | 7,7 / 2,1 | 9,4 / 2,9 |
+| `ar.tzf` | Arabe | 5,0 / 2,0 | 6,2 / 1,8 |
+| `zh.tzf` | Chino | no disponible | no disponible |
+| `ja.tzf` | Japones (CER) | 7,7 | 15,1 |
+
+No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible; los datos anteriores son las metricas propias del autor sobre FLEURS y Common Voice 17.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no puede confirmarse si cabe en tarjetas como RTX 3060, RTX 4090 u otras.
-- Opciones de despliegue: no disponible; no consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con frameworks específicos de audio como faster-whisper o SpeechBrain.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: 0 GB en GPU; el modelo esta disenado para ejecutarse en CPU.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en cualquier equipo consumer: el archivo individual pesa entre 34 y 50 MB, por lo que es apto para portatiles, Raspberry Pi y dispositivos embebidos.
+- Opciones de despliegue: libreria tinyasr (https://github.com/dkaraush/tinyasr) y tinyasr-cli (https://github.com/start-life/tinyasr-cli). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LifeAi-dev/tinyasr | no disponible | no disponible | GPL-3.0 | Hugging Face, 0 descargas | Mínima (solo licencia) |
-| OpenAI Whisper (tiny/base) | 39M / 74M | 30 s de audio | MIT | Hugging Face, amplia adopción | Completa, con benchmarks |
-| wav2vec 2.0 base | 95M | frames de audio | MIT / Apache-2.0 según variante | Hugging Face, amplia adopción | Completa, con benchmarks |
-| Vosk small models | variable | streaming | Apache-2.0 | Varios repositorios | Completa |
+| tinyasr (este) | no disponible (int4, 34-50 MB por archivo) | no disponible | GPL-3.0 | Hugging Face, 38 archivos por idioma | Ejecucion en CPU, mas de 60 idiomas |
+| Whisper (OpenAI) | 39M a 1,55B | 30 s de audio | MIT | Hugging Face | Modelo unico multilingue, requiere GPU para versiones grandes |
+| wav2vec 2.0 (Meta) | 95M a 317M | no disponible | MIT / CC-BY-NC | Hugging Face | Enfocado en representaciones, requiere fine-tuning por idioma |
+| Zipformer (k2-fsa / icefall) | variable | no disponible | Apache 2.0 | GitHub / Hugging Face | Base arquitectonica de tinyasr; entrenamiento y despliegue mas complejos |
 
-La comparación es orientativa: al no conocerse la arquitectura ni el tamaño de tinyasr, no puede establecerse una equivalencia real con las alternativas citadas. Whisper y wav2vec 2.0 se incluyen como referencia de la categoría ASR de tamaño reducido, no como modelos equivalentes confirmados.
+No se dispone de comparativas de rendimiento directas entre tinyasr y estos modelos en la informacion proporcionada; la tabla recoge solo caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay información sobre arquitectura, entrenamiento, datos ni evaluación, lo que impide valorar su calidad.
-- Riesgo elevado de alucinación o transcripciones incorrectas en ASR: sin métricas de WER/CER publicadas, no puede estimarse la fiabilidad.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no puede evaluarse el sesgo por idioma, acento, género o dominio.
-- Idiomas soportados no confirmados: no debe asumirse cobertura multilingüe ni siquiera monolingüe concreta.
-- Licencia GPL-3.0: es una licencia copyleft fuerte; su integración en productos propietarios puede obligar a liberar el código derivado, lo que supone una restricción relevante para uso comercial cerrado.
-- Sin descargas ni validación comunitaria: no existen señales externas de que el modelo funcione o haya sido probado por terceros.
-- Fecha de creación futura en los metadatos (2026-12-10): conviene verificar la integridad del repositorio antes de confiar en él.
-- No apto para producción sin una evaluación independiente y una revisión legal de la licencia.
+- Licencia GPL-3.0: cualquier uso comercial o distribucion debe respetar las obligaciones de copyleft, lo que puede ser restrictivo para productos propietarios.
+- No se han publicado datos sobre sesgos del modelo ni sobre su comportamiento en dominios especificos (medico, legal, ruido de fondo).
+- Riesgo de alucinacion inherente a los modelos ASR: en audio con ruido o acentos no representados puede generar transcripciones incorrectas.
+- La longitud maxima de audio no esta documentada; se desconoce si existe un limite de ventana.
+- No se especifican los idiomas exactos cubiertos por cada archivo multilingue en todos los casos; la model card lista los grupos pero algunos idiomas aparecen sin metricas publicadas (por ejemplo, Sinhala).
+- El formato `.tzf` es propietario de la libreria tinyasr; no es compatible con herramientas estandar como Whisper.cpp o transformers sin conversion.
+- El modelo se ejecuta en CPU, por lo que el throughput puede ser limitado en hardware modesto; no se publican cifras de latencia.
+- La fecha de creacion y actualizacion (diciembre de 2026) indica un proyecto muy reciente con pocas descargas y validacion externa limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/LifeAi-dev/tinyasr
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/LifeAi-dev/tinyasr
+- Libreria tinyasr: https://github.com/dkaraush/tinyasr
+- tinyasr-cli: https://github.com/start-life/tinyasr-cli

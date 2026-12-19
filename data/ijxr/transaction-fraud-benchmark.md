@@ -2,81 +2,104 @@
 
 ## Resumen
 
-`IJXR/transaction-fraud-benchmark` es un repositorio alojado en Hugging Face por el usuario IJXR cuyo nombre sugiere un conjunto de datos o banco de pruebas orientado a la deteccion de fraude en transacciones. A pesar de la denominacion "benchmark", el repositorio no incluye una model card sustantiva: el unico contenido del README son metadatos de licencia, sin descripcion del dataset, del modelo ni de su metodologia. No se trata, por tanto, de un modelo de lenguaje con pesos publicados, sino presumiblemente de un artefacto de evaluacion o dataset.
+`IJXR/transaction-fraud-benchmark` es un clasificador tabular de deteccion de fraude en transacciones, publicado por el usuario IJXR como artefacto de portfolio y aprendizaje. No es un modelo de lenguaje ni una red neuronal profunda: se trata de un `HistGradientBoostingClassifier` de scikit-learn entrenado sobre el conocido dataset `creditcard` de OpenML (ID 1597), procedente del benchmark de fraude de tarjetas de credito de ULB / Worldline, con 284.807 transacciones y 492 etiquetas de fraude.
 
-La relevancia de este repositorio es muy limitada en su estado actual. No se han publicado especificaciones tecnicas, resultados de benchmarks, ejemplos de uso ni documentacion sobre la composicion de los datos. El repositorio registra cero descargas y cero likes, fue creado y actualizado en la misma fecha (2026-12-11) y no declara idiomas soportados ni pipeline asociado. Cualquier evaluacion practica del recurso requiere contactar con el autor o inspeccionar directamente los ficheros del repositorio, que no se detallan en la informacion disponible.
+El repositorio incluye el modelo serializado (`model.joblib`), un informe de evaluacion (`evaluation.json`), el script de entrenamiento (`train.py`) y una interfaz ligera para Hugging Face Spaces (`app.py`). Su relevancia es metodologica: ilustra un flujo reproducible de clasificacion con clases extremadamente desbalanceadas, con particion cronologica sin mezcla temporal y seleccion de umbral por F2 en validacion.
 
-La licencia declarada es `dbcl-1.0` (etiquetada como "other" en los metadatos de Hugging Face), una licencia que no figura entre las licencias de codigo abierto estandar y cuyos terminos exactos no se reproducen en la model card. Esto condiciona fuertemente cualquier uso, incluido el de investigacion, hasta que se consulte el fichero LICENSE referenciado.
+El autor declara explicitamente que no debe usarse para tomar decisiones sobre personas o pagos reales. La licencia es la Database Contents License 1.0 (DbCL-1.0), heredada de los terminos del dataset de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | dbcl-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | no disponible |
+| Arquitectura | HistGradientBoostingClassifier (scikit-learn, arboles de decision con boosting por histogramas) |
+| Parametros totales | no disponible (no se reporta numero de arboles, profundidad ni nodos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular; entrada de 30 caracteristicas: V1-V28, Time, Amount) |
+| Tipos de cuantizacion | no aplica; serializacion en joblib |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | DbCL-1.0 (Database Contents License 1.0) |
+| Formato de pesos | joblib (`model.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO) en la informacion disponible. El repositorio no contiene una model card descriptiva: el README se limita a los campos de licencia (`license: other`, `license_name: dbcl-1.0`, `license_link: LICENSE`). No es posible determinar si el recurso es un modelo, un dataset de evaluacion o un conjunto de scripts de benchmark.
+El modelo es un `HistGradientBoostingClassifier` de scikit-learn, un algoritmo de gradient boosting sobre arboles de decision que discretiza las variables continuas en histogramas para acelerar el entrenamiento. La entrada son 30 caracteristicas: 28 componentes PCA anonimizadas (`V1`-`V28`) mas `Time` y `Amount`. El orden exacto de las caracteristicas se documenta en `evaluation.json`.
 
-Dado el nombre del repositorio, la hipotesis mas plausible es que se trate de un dataset o harness de evaluacion para deteccion de fraude en transacciones, pero esta hipotesis no puede confirmarse con los datos proporcionados. No se dispone de informacion sobre el esquema de las transacciones, el etiquetado, la procedencia de los datos ni las metricas de evaluacion empleadas.
+El entrenamiento usa el dataset `creditcard` de OpenML (ID 1597), con 284.807 transacciones recogidas durante dos dias de septiembre de 2013 y 492 etiquetas de fraude. La particion es cronologica y sin barajado: el primer 70% entrena, el siguiente 15% se usa para seleccionar el umbral maximizando F2 en validacion y el ultimo 15% constituye el conjunto de test. El entrenamiento usa una semilla fija; el autor advierte de que pueden aparecer pequenas diferencias de metricas entre versiones de scikit-learn. No se documenta ningun esquema de reequilibrado de clases, regularizacion, calibracion ni ajuste de hiperparametros mas alla del umbral.
 
 ## Capacidades
 
-- No se han documentado capacidades del modelo o recurso en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta ninguna capacidad especial (modo thinking, vision, audio, etc.).
-- Al no haber pesos ni pipeline declarados, no es posible confirmar que el repositorio contenga un modelo ejecutable.
+- Clasificacion binaria tabular de fraude sobre vectores de 30 caracteristicas numericas.
+- Salida de probabilidad de fraude mediante `predict_proba`, lo que permite aplicar umbrales ajustables.
+- Evaluacion con metricas apropiadas para clases raras: average precision, ROC AUC, precision, recall, F1 y matriz de confusion.
+- Flujo reproducible de seleccion de umbral sobre validacion (criterio F2).
+- Interfaz ligera para puntuar un vector de caracteristicas anonimizado en un Space.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Evaluacion de sistemas antifraude: si el repositorio contiene un dataset etiquetado de transacciones, podria emplearse para medir la precision y el recall de clasificadores de fraude, aunque la ausencia de documentacion impide confirmar el esquema y la calidad de las etiquetas.
-- Reproduccion de experimentos academicos: un investigador podria intentar replicar resultados publicados por terceros si el benchmark resultase ser el referenciado en algun paper, extremo no verificable con la informacion disponible.
-- Comparacion de clasificadores tabulares: el recurso podria servir como conjunto de test comun para modelos de gradient boosting o redes neuronales tabulares, condicionado a que la licencia dbcl-1.0 lo permita.
-- Auditoria de sesgo en deteccion de fraude: si el dataset incluye atributos demograficos o de comportamiento, podria usarse para analizar disparidades entre subgrupos, aunque no hay evidencia de que tales atributos existan.
-- Formacion interna de equipos de riesgo: como material didactico para practicar tecnicas de deteccion de anomalias, siempre que los terminos de la licencia lo autoricen explicitamente.
-- Integracion en pipelines de MLOps como suite de validacion: solo si el repositorio expone scripts de evaluacion ejecutables, algo que no se documenta.
-
-En todos los casos, la falta de model card, de ejemplos y de especificaciones hace que el uso practico requiera una inspeccion manual previa del contenido del repositorio.
+- Estudio de tecnicas para clases desbalanceadas: el repositorio sirve como referencia para comparar average precision frente a accuracy en problemas con menos del 0,2% de positivos.
+- Docencia y formacion en evaluacion temporal: la particion cronologica 70/15/15 sin barajado permite explicar por que no se debe mezclar aleatoriamente en datos con dependencia temporal.
+- Seleccion de umbral operativo: el flujo de elegir el umbral en validacion maximizando F2 y congelarlo antes de test es un patron reutilizable en pipelines de deteccion.
+- Prototipado de un Space de demostracion: `app.py` permite mostrar como se puntua un vector de caracteristicas anonimizado sin exponer datos reales.
+- Baseline interno para nuevos modelos de fraude: su average precision de 0,700 y ROC AUC de 0,984 sobre el ultimo 15% cronologico sirven como punto de partida para comparar alternativas.
+- Auditoria de reproducibilidad: al incluir `train.py`, `evaluation.json` y semilla fija, se puede verificar el informe de metricas y la matriz de confusion de forma independiente.
+- Analisis de deriva temporal limitada: al separar el ultimo 15% como test, permite observar cuanto cae el rendimiento cuando el modelo solo ha visto datos anteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Metricas reportadas por el autor sobre el ultimo 15% cronologico (conjunto de test):
+
+| Metrica | Resultado en test |
+|---|---|
+| Average precision | 0,700 |
+| ROC AUC | 0,984 |
+| Precision (umbral seleccionado en validacion) | 0,700 |
+| Recall (umbral seleccionado en validacion) | 0,673 |
+| F1 (umbral seleccionado en validacion) | 0,686 |
+| Casos de fraude en test | 52 |
+| Matriz de confusion (TN, FP, FN, TP) | 42.655 / 15 / 17 / 35 |
+
+El autor justifica el uso de average precision por la rareza de la clase positiva. No se han publicado comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no consta que el repositorio contenga un modelo con pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
-
-Si el recurso resultase ser un dataset de evaluacion, los requisitos de hardware dependerian enteramente de los modelos que se evaluasen contra el, no del repositorio en si.
+- Inferencia en CPU: el modelo es un gradient boosting tabular de scikit-learn; no requiere GPU.
+- VRAM: no aplica. El consumo de memoria depende del numero de arboles y nodos, no documentado, pero es del orden de megabytes.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo consumer, incluido un portatil sin GPU dedicada.
+- Despliegue: carga directa con `joblib.load` en Python, o mediante el `app.py` incluido para Hugging Face Spaces.
+- Latencia y throughput: no disponibles; el autor indica que no se ha evaluado la latencia operativa.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada recursos comparables de la misma categoria, y la naturaleza del repositorio (modelo, dataset o benchmark) no esta confirmada.
+| Modelo | Tipo | Datos de entrenamiento | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IJXR/transaction-fraud-benchmark | HistGradientBoosting (scikit-learn) | OpenML creditcard (284.807 filas, 492 fraudes) | 30 caracteristicas | DbCL-1.0 | Hugging Face, 0 descargas |
+| Regresion logistica sobre el mismo dataset | Modelo lineal | OpenML creditcard | 30 caracteristicas | segun implementacion | referencia habitual en la literatura |
+| Random Forest sobre el mismo dataset | Ensemble de arboles | OpenML creditcard | 30 caracteristicas | segun implementacion | referencia habitual en la literatura |
+| XGBoost / LightGBM sobre el mismo dataset | Gradient boosting | OpenML creditcard | 30 caracteristicas | Apache 2.0 / MIT (librerias) | ampliamente disponible |
+
+No se han publicado resultados de benchmarks comparativos en la informacion disponible; la tabla anterior solo contrasta categoria, datos y licencia, no rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: el README solo contiene metadatos de licencia, lo que impide conocer el proposito, el contenido y la metodologia del recurso.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Licencia `dbcl-1.0` no estandar: sus terminos no se reproducen en la model card y deben consultarse en el fichero LICENSE antes de cualquier uso, incluido el comercial.
-- Idiomas no declarados: no es posible confirmar el idioma de los datos o de la documentacion interna.
-- Fecha de creacion y actualizacion identicas (2026-12-11): no hay historial de mantenimiento ni versionado visible.
-- Riesgo de que el repositorio este vacio, incompleto o sea un marcador de posicion: la ausencia de pipeline y de pesos declarados refuerza esta posibilidad.
-- No debe asumirse que el recurso sea apto para produccion sin una auditoria tecnica y legal previa.
+- El autor declara que es un artefacto de portfolio y aprendizaje, no un modelo de produccion para pagos.
+- Prohibido su uso para aprobar, rechazar, congelar, investigar o decidir sobre personas o pagos reales.
+- No se ha evaluado la justicia (fairness), la calibracion de probabilidades, la seguridad ni la latencia operativa.
+- El dataset cubre solo dos dias de septiembre de 2013 con tarjetahabientes europeos; no representa patrones de fraude actuales ni transacciones nigerianas.
+- La evaluacion cronologica sobre solo dos dias no demuestra robustez frente a deriva temporal de largo plazo.
+- Las metricas de precision, recall y F1 dependen del umbral seleccionado en validacion; cambiar el umbral altera el equilibrio entre falsos positivos y falsos negativos.
+- La matriz de confusion en test muestra 15 falsos positivos y 17 falsos negativos sobre 52 fraudes reales, lo que implica un recall del 67,3%.
+- La licencia DbCL-1.0 restringe la redistribucion del dataset de origen; el repositorio no redistribuye el fichero de transacciones.
+- Cargar `model.joblib` con `joblib` implica ejecucion de codigo potencialmente arbitrario: solo deben cargarse artefactos de fuentes de confianza.
+- Las pequenas diferencias de metricas entre versiones de scikit-learn impiden garantizar reproducibilidad exacta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/IJXR/transaction-fraud-benchmark
-- Fichero de licencia referenciado en la model card: LICENSE (ruta relativa dentro del repositorio, no se proporciona URL absoluta)
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este recurso.
+- Hugging Face: https://huggingface.co/IJXR/transaction-fraud-benchmark
+- Dataset de origen en OpenML: https://www.openml.org/search?id=1597&sort=runs&status=active&type=data
+- Licencia DbCL-1.0: https://opendatacommons.org/licenses/dbcl/1-0/
+- Informe de evaluacion incluido en el repo: `evaluation.json`
+- Script de entrenamiento incluido en el repo: `train.py`
+- Interfaz de Space incluida en el repo: `app.py`

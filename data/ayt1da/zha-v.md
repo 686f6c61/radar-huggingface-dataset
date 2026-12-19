@@ -2,79 +2,81 @@
 
 ## Resumen
 
-ZHA-V es un conjunto de artefactos de investigación publicados por Ayt1da (con código asociado en el repositorio GitHub de Ad1tyaNarayana) sobre el modelo base Qwen/Qwen3.6-35B-A3B-FP8. No se trata de un modelo completo con pesos nuevos, sino de un paquete de routers entrenados (ficheros `router.pt` de decenas de miles de parámetros), calibración de top-p por cabeza de atención (`head_p.pt`) y registros de entrenamiento y evaluación. El objetivo declarado es implementar atención jerárquica dispersa (sparse attention) para extender el contexto largo sobre un modelo congelado.
+ZHA-V es un conjunto de artefactos de investigacion publicado por Ayt1da (Aditya Narayana) que acompaña al proyecto del mismo nombre, alojado en GitHub. No se trata de un modelo completo con pesos, sino de routers entrenados (del orden de decenas de miles de parametros) y registros de entrenamiento y evaluacion para un esquema de atencion dispersa jerarquica aplicado sobre el modelo base congelado Qwen/Qwen3.6-35B-A3B-FP8.
 
-El repositorio ocupa 0,0 GB en Hugging Face y contiene 127 ficheros (22,8 MB) según su `MANIFEST.json`. Los routers solo funcionan con el código `zhav` del repositorio GitHub, aplicado sobre el modelo base congelado; no son pesos autónomos ni un checkpoint utilizable de forma independiente.
+El objetivo del proyecto es reducir el coste computacional en contextos largos mediante atencion dispersa aprendida: los routers seleccionan que consultas de referencia y que cabezas de atencion participan en cada nivel jerarquico, con calibracion top-p por cabeza. El repositorio incluye curvas de perplejidad, barridos de latencia, evaluaciones RULER-13 a 16K y 128K, y comparativas de control frente a la variante "plain-ZHA".
 
-La relevancia de esta publicación es metodológica: documenta curvas de perplejidad, barridos de latencia, validación KL por nivel y evaluaciones con intervalos de confianza emparejados, lo que permite reproducir el estudio de atención jerárquica dispersa. No obstante, en el momento de redactar esta ficha el repositorio no registra descargas ni interacciones, y la información técnica sobre el modelo base efectivo es limitada.
+Es relevante para investigadores interesados en eficiencia de atencion en modelos MoE grandes y en la reproducibilidad de experimentos de atencion dispersa, ya que publica los logs por prompt, las semillas SHA-256 y los checkpoints de router necesarios para replicar los resultados del articulo. El repo ocupa 25,8 MB y contiene 157 archivos listados en MANIFEST.json.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Atención jerárquica dispersa (sparse-attention, hierarchical-attention) aplicada sobre un transformer base congelado; MoE en el modelo base (sufijo A3B) |
-| Parametros totales | No disponible para ZHA-V; el modelo base Qwen3.6-35B-A3B-FP8 indica 35B en su denominación |
-| Parametros activos | No disponible con precisión; el sufijo A3B del modelo base sugiere del orden de 3B activos, sin confirmación en la información proporcionada |
-| Longitud de contexto | No disponible (el modelo se etiqueta como long-context, sin cifra publicada) |
-| Tipos de cuantizacion | No disponible; el modelo base se distribuye en FP8 |
+| Arquitectura | Atencion dispersa jerarquica (ZHA-V) sobre modelo base Qwen/Qwen3.6-35B-A3B-FP8; transformers MoE |
+| Parametros totales | 35B (modelo base); routers de decenas de miles de parametros |
+| Parametros activos | 3B (modelo base, sufijo A3B) |
+| Longitud de contexto | Evaluado hasta 128K en los logs del repo; contexto maximo del base no disponible |
+| Tipos de cuantizacion | FP8 en el modelo base; cuantizaciones adicionales no disponibles |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `router.pt`, `head_p.pt` (tensores PyTorch); registros en texto/JSON; sin safetensors ni GGUF |
+| Formato de pesos | Routers en `router.pt`, calibracion en `head_p.pt`; pesos del modelo base no incluidos en este repo |
 
 ## Arquitectura y entrenamiento
 
-ZHA-V añade sobre el modelo base congelado Qwen3.6-35B-A3B-FP8 un mecanismo de atención jerárquica dispersa con routers aprendidos. Los routers son consultas de referencia entrenadas (`router.pt`) de tamaño reducido (decenas de miles de parámetros) y, en la variante C4, una calibración de top-p por cabeza de atención (`head_p.pt`). El repositorio incluye dos configuraciones de entrenamiento: `ckpt_35b_c4l6r16` y `ckpt_35b_c8l3r4`, cuyas denominaciones sugieren variaciones en número de cabezas/niveles y tamaño de router, aunque la información proporcionada no detalla su significado exacto.
+El componente central es un mecanismo de atencion dispersa jerarquica (ZHA-V) que se superpone a un modelo base congelado Qwen/Qwen3.6-35B-A3B-FP8. Los routers aprendidos generan consultas de referencia y aplican calibracion top-p por cabeza (solo en la configuracion C4), de modo que cada cabeza de atencion selecciona un subconjunto de tokens o niveles jerarquicos en lugar de atender de forma densa. Las configuraciones registradas son `ckpt_35b_c4l6r16` y `ckpt_35b_c8l3r4`, que corresponden a distintos numeros de niveles y rangos de seleccion.
 
-El entrenamiento se documenta mediante registros con validación KL por nivel, curvas de perplejidad (`runs/ppl*`), barridos de latencia (`runs/latency*`) y ejecuciones de un "4B Gate 0" (`runs/gate0*`). Las evaluaciones (`runs/eval_*`) guardan por prompt la predicción, la respuesta esperada, la puntuación, los "key shares" y el SHA-256 del prompt, que alimentan los intervalos de confianza emparejados del paper asociado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento se documenta con logs de validacion por nivel (KL por nivel), curvas de perplejidad (`runs/ppl*`), barridos de latencia (`runs/latency*`) y ejecuciones de control "Gate 0" sobre un modelo de 4B. Existe ademas un router C8 de 250M tokens (`ckpt_35b_c8l3r4_250m`) con evaluacion RULER-13 a 16K (n=325) y comparativas a 128K entre ZHA plano y ZHA-V. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- No es un modelo generativo autónomo: requiere el código `zhav` del repositorio GitHub y el modelo base Qwen3.6-35B-A3B-FP8 para funcionar.
-- Aplicación de atención dispersa jerárquica para procesamiento de contexto largo sobre el modelo base.
-- Enrutamiento aprendido de consultas de referencia por nivel jerárquico.
-- Calibración de top-p por cabeza de atención (solo en la variante C4).
-- Registro de métricas de validación (KL por nivel) y de evaluación por prompt con trazabilidad mediante SHA-256.
-- Soporte de tool calling, agentes, visión, audio o multilingüismo: no disponible en la información proporcionada (dependería del modelo base, no documentado aquí).
+- Generacion de texto y razonamiento heredados del modelo base Qwen3.6-35B-A3B-FP8.
+- Atencion dispersa jerarquica para contextos largos (hasta 128K en los experimentos publicados).
+- Seleccion aprendida de consultas de referencia mediante routers entrenados.
+- Calibracion top-p por cabeza de atencion (configuracion C4).
+- Evaluacion reproducible con registros por prompt (prediccion, respuesta esperada, puntuacion, SHA-256 del prompt).
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada (depende del modelo base).
 
 ## Casos de uso
 
-- Investigación en atención dispersa: reproducir los experimentos del paper asociado cargando `router.pt` y `head_p.pt` sobre el modelo base congelado y el código `zhav`, para validar las curvas de perplejidad y los KL por nivel publicados.
-- Extensión de contexto en producción sobre Qwen3.6-35B-A3B-FP8: aplicar los routers para habilitar atención jerárquica sobre secuencias largas sin reentrenar el modelo base, siempre que se integre el código `zhav` en el pipeline de inferencia.
-- Auditoría de evaluaciones: reutilizar `runs/eval_*` (predicción, respuesta esperada, puntuación, SHA-256 del prompt) para recalcular intervalos de confianza emparejados y verificar la significancia estadística de las mejoras reportadas.
-- Análisis de latencia y coste: emplear `runs/latency*` y `runs/ppl*` para caracterizar el compromiso entre calidad (perplejidad) y latencia antes de desplegar la variante C4 o C8 en un entorno concreto.
-- Estudio comparativo de configuraciones: contrastar `ckpt_35b_c4l6r16` frente a `ckpt_35b_c8l3r4` para decidir qué equilibrio de cabezas/niveles y tamaño de router conviene según la carga de trabajo.
-- Docencia y formación: usar los artefactos y registros como material reproducible para explicar atención dispersa, calibración top-p y evaluación estadística en modelos de lenguaje de gran tamaño.
-- Verificación de integridad: comprobar los 127 ficheros contra `MANIFEST.json` (SHA-256) antes de integrar los routers en un entorno de investigación.
+- Investigacion en eficiencia de atencion: usar los routers publicados para reproducir los experimentos de ZHA-V sobre el modelo base congelado y comparar perplejidad y latencia frente a atencion densa.
+- Evaluacion de contexto largo: emplear los logs RULER-13 a 16K y 128K para analizar el impacto de la dispersion jerarquica en tareas de recuperacion dentro de contexto.
+- Analisis de latencia y throughput: los barridos en `runs/latency*` permiten caracterizar el coste de inferencia de ZHA-V frente a variantes de control.
+- Calibracion de cabezas de atencion: reutilizar `head_p.pt` para estudiar estrategias de top-p por cabeza en modelos MoE de 35B.
+- Reproducibilidad de articulos: el MANIFEST.json con 157 archivos y sus SHA-256 facilita auditar resultados y comparar con nuevas variantes de router.
+- Desarrollo de routers ligeros: partir de los checkpoints de router (decenas de miles de parametros) para entrenar variantes con distintos presupuestos de seleccion (C4, C8) sobre el mismo base congelado.
+- Control de calidad de evaluaciones: los registros por prompt con SHA-256 permiten construir intervalos de confianza emparejados y detectar duplicados o fugas en los conjuntos de evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye curvas de perplejidad, barridos de latencia y registros de evaluación con intervalos de confianza, pero no se proporcionan cifras concretas (MMLU, HumanEval, GSM8K u otras) en la información accesible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye curvas de perplejidad, evaluaciones RULER-13 a 16K (n=325) y comparativas a 128K, pero los valores numericos no aparecen en la model card ni en los metadatos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM para ZHA-V: los routers ocupan del orden de decenas de miles de parámetros (el repositorio completo son 22,8 MB), por lo que su huella es despreciable frente al modelo base.
-- VRAM para el modelo base: no disponible con precisión; un modelo de 35B en FP8 requiere aproximadamente 35 GB solo para pesos, más caché KV y overhead, lo que exige GPUs de 80 GB (A100, H100) o configuraciones multi-GPU.
-- GPU consumer: no cabe en GPUs de 24 GB (RTX 4090) en FP8 sin cuantización adicional u offloading; no disponible confirmación de variantes cuantizadas del modelo base.
-- Opciones de despliegue: el código `zhav` del repositorio GitHub es requisito; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
-- Latencia y throughput: no disponibles como cifras; el repositorio incluye barridos de latencia (`runs/latency*`) que habría que consultar directamente.
+- VRAM estimada para inferencia: depende del modelo base Qwen3.6-35B-A3B-FP8; con 35B totales y 3B activos en FP8, se estima del orden de 35-40 GB para pesos en FP8, mas overhead de contexto KV. No disponible un valor oficial en la informacion proporcionada.
+- GPU recomendadas: A100 80GB, H100 80GB o H200 para el modelo base completo en FP8; GPUs consumer de 24 GB no son suficientes para el base en FP8 sin cuantizacion adicional.
+- Cabe en consumer GPU: no para el modelo base completo; los routers (decenas de miles de parametros) si caben en cualquier GPU.
+- Opciones de despliegue: el codigo `zhav` del repositorio de GitHub sobre el modelo base congelado; vLLM, llama.cpp, Ollama o TGI no estan documentados en la informacion disponible.
+- Latencia y throughput: se publican barridos en `runs/latency*`, pero los valores concretos no estan disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZHA-V (este) | Routers de decenas de K sobre base 35B | No disponible (long-context) | MIT | Hugging Face + GitHub | Artefactos de investigación, no modelo autónomo |
-| Qwen/Qwen3.6-35B-A3B-FP8 | 35B (A3B, MoE) | No disponible | No disponible en esta ficha | Hugging Face | Modelo base congelado sobre el que opera ZHA-V |
-| Alternativas de atención dispersa | No disponible | No disponible | No disponible | No disponible | No se dispone de comparadores concretos en la información proporcionada |
+| ZHA-V (sobre Qwen3.6-35B-A3B-FP8) | 35B totales / 3B activos + routers | Hasta 128K evaluado | Atencion dispersa jerarquica aprendida | MIT | Routers y logs en HF; codigo en GitHub |
+| Qwen3.6-35B-A3B-FP8 | 35B totales / 3B activos | No disponible | MoE transformer denso en FP8 | No disponible | Modelo base en HF |
+| ZHA plano (control) | 35B totales / 3B activos | 128K en control | Atencion dispersa sin jerarquia | MIT (artefactos) | Logs en el mismo repo |
+
+No se dispone de datos de rendimiento comparativo numerico en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable de forma autónoma: sin el código `zhav` y el modelo base Qwen3.6-35B-A3B-FP8, los routers no producen inferencia.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe; estas propiedades dependerían del modelo base, no documentado aquí.
-- La licencia MIT del repositorio cubre los artefactos publicados, pero no aclara la licencia del modelo base subyacente; verificar antes de uso comercial.
-- Los datos de benchmarks y de rendimiento no están publicados en la información disponible; las afirmaciones del paper asociado deben contrastarse con los registros `runs/eval_*`.
-- El repositorio es de tamaño 0,0 GB según Hugging Face y contiene solo routers y logs; no incluye pesos del modelo base ni checkpoints completos.
-- La fecha de creación (2026-12-10) y la actualización inmediata sugieren una publicación reciente y sin mantenimiento posterior documentado.
+- El repositorio no contiene los pesos del modelo base, solo routers y logs; su uso requiere descargar Qwen/Qwen3.6-35B-A3B-FP8 por separado.
+- Los routers solo funcionan con el codigo `zhav` del repositorio de GitHub sobre el modelo base congelado; no son plug-and-play en frameworks estandar.
+- No hay informacion sobre sesgos, alucinacion ni cobertura idiomatica especifica de ZHA-V; estos dependen del modelo base.
+- La licencia MIT cubre los artefactos del repositorio, pero el uso del modelo base esta sujeto a la licencia de Qwen, no disponible en la informacion proporcionada.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion externa ni de uso en produccion.
+- Los resultados de evaluacion publicados (RULER-13, perplejidad, latencia) no incluyen valores numericos en la model card; es necesario consultar los logs del repo para interpretarlos.
+- El contexto maximo real del modelo base no esta confirmado en la informacion disponible; 128K es el maximo evaluado en los experimentos, no necesariamente el limite del base.
 
 ## Enlaces
 

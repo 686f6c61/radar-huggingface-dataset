@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Qwen3.5-Chronos-9B-VLM-4bit es un paquete de pesos de un modelo de lenguaje multimodal (VLM) publicado por el usuario AtomGradient. Adapta los pesos del modelo Qwen/Qwen3.5-9B al formato del SDK Chronos (concretamente la version 0.6.15) para su ejecucion local en Apple Metal, con cuantizacion de 4 bits en safetensors y capacidad de vision. El repositorio ocupa 6,0 GB y su proposito declarado es responder preguntas sobre imagenes mediante la API `VLMSession` del SDK.
+Qwen3.5-Chronos-9B-VLM-4bit es un paquete de pesos cuantizados en 4 bits publicado por el usuario AtomGradient en Hugging Face, que adapta los pesos del modelo Qwen/Qwen3.5-9B para su uso como modelo de vision-lenguaje (VLM) dentro del SDK Chronos, en su version 0.6.16. El paquete esta orientado a inferencia local en Apple Metal, con el objetivo de ejecutar preguntas sobre imagenes en dispositivos Apple.
 
-Su relevancia es limitada y de nicho: no es un modelo base original ni una publicacion de investigacion, sino una conversion de pesos de terceros orientada a "on-device" (ejecucion en dispositivo) en hardware Apple. La model card es muy breve y no documenta arquitectura, datos de entrenamiento, benchmarks ni licencia, por lo que la ficha refleja principalmente los datos tecnicos disponibles y marca explicitamente como no disponibles el resto.
+El repositorio ocupa 6,0 GB y contiene pesos en formato safetensors cuantizados a 4 bits, junto con ficheros puente `.v9rk` que habilitan funciones opcionales de memoria de Chronos. La model card describe un flujo de ejecucion concreto mediante `chronos-infer` y la clase `VLMSession`, con un ejemplo de descripcion de una imagen (`sign.png`).
 
-El modelo se distribuye con 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y sin validacion comunitaria.
+Su relevancia es limitada pero especifica: se trata de una adaptacion de terceros, no oficial, con 43 descargas y 0 likes en el momento de la consulta, y sin licencia ni idiomas declarados en la ficha de Hugging Face. No hay informacion publicada sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre indica 9B, sin verificar) |
+| Arquitectura | no disponible (el paquete deriva de Qwen/Qwen3.5-9B; la model card no detalla la arquitectura) |
+| Parametros totales | no disponible (el nombre sugiere 9B, pero el recuento no esta verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | 4-bit (safetensors 4-bit) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (4-bit); incluye ficheros puente `.v9rk` para funciones de memoria de Chronos |
-| Tamano del repositorio | 6,0 GB |
-| Backend de ejecucion | Apple Metal (via SDK Chronos 0.6.15) |
-| Vision | Si (VLM) |
+| Formato de pesos | safetensors (4-bit) y ficheros puente `.v9rk` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. La model card solo indica que el paquete adapta los pesos de Qwen/Qwen3.5-9B para el backend Apple Metal de Chronos, y que la cuantizacion es de 4 bits en formato safetensors. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras).
+No se dispone de informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. El paquete se presenta como una adaptacion de los pesos de Qwen/Qwen3.5-9B para el backend de Chronos, con soporte de vision y cuantizacion a 4 bits en formato safetensors. La model card menciona que el SDK requiere ficheros concretos listados en un manifiesto con tamanos y sumas SHA-256, y que los ficheros `.v9rk` deben mantenerse junto al modelo para funciones opcionales de memoria.
 
-La unica innovacion tecnica documentada es de empaquetado y despliegue: el paquete incluye un manifiesto con los ficheros requeridos por el SDK, sus tamanos y sumas de comprobacion SHA-256, y ficheros puente `.v9rk` que habilitan funciones opcionales de memoria de Chronos. Tambien se especifica un flujo de ejecucion concreto: instalar `chronos-infer==0.6.15`, descargar la carpeta completa preservando su estructura y mantener los ficheros `.v9rk` junto al modelo.
+No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica innovacion operativa descrita es la integracion con el runtime Chronos sobre Apple Metal.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas sobre imagenes (capacidad VLM declarada en el titulo y en la model card).
-- Entrada multimodal: la API `VLMSession` acepta una ruta de imagen (`image_path`) junto con una pregunta en texto.
-- Ejecucion local en dispositivo (on-device) sobre Apple Metal.
-- Soporte de funciones de memoria opcionales mediante los ficheros puente `.v9rk`.
-- Tool calling / function calling: no disponible.
+- Preguntas y respuestas sobre imagenes (VLM): la model card muestra un ejemplo de descripcion de texto impreso en una imagen (`sign.png`).
+- Generacion de texto en respuesta a una consulta visual, devuelta como objeto con atributo `text`.
+- Ejecucion local en Apple Metal mediante el SDK `chronos-infer` (version 0.6.16).
+- Funciones opcionales de memoria de Chronos mediante ficheros puente `.v9rk`.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
-- Modo de razonamiento (thinking), audio u otras modalidades: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Descripcion y lectura de imagenes en local: el modelo puede recibir una imagen (por ejemplo, `sign.png`) y responder preguntas como "que pone en este cartel", ejecutandose integramente en un Mac con Apple Metal sin enviar datos a la nube. Es adecuado por su empaquetado 4-bit y su backend on-device.
-- Asistentes de accesibilidad en escritorio: un asistente que lea documentos, etiquetas o capturas de pantalla y devuelva texto al usuario, aprovechando la inferencia local para evitar exponer imagenes personales a servicios externos.
-- Clasificacion y extraccion de informacion de capturas: procesar capturas de pantalla o fotos de formularios para extraer campos concretos en un flujo de trabajo de escritorio.
-- Prototipado de aplicaciones VLM en Apple Silicon: desarrolladores que quieran integrar un VLM en una app de macOS mediante el SDK Chronos y validar el flujo con un modelo cuantizado de 4 bits antes de pasar a produccion.
-- Automatizacion de tareas de escritorio con memoria: combinando la API `VLMSession` con las funciones opcionales de memoria habilitadas por los ficheros `.v9rk`, mantener contexto entre consultas sobre imagenes en una sesion local.
-- Evaluacion de conversiones de pesos: como referencia para equipos que necesiten comparar el comportamiento de Qwen3.5-9B original frente a una conversion 4-bit para Metal en tareas de vision.
+- Descripcion de imagenes en local en equipos Apple: el modelo puede responder preguntas sobre una imagen dada una ruta local, integrado en una aplicacion de escritorio mediante `VLMSession.open_apple`, sin depender de servicios en la nube.
+- Lectura de carteles y texto en imagenes: el ejemplo de la model card (preguntar que pone en un cartel) encaja en tareas de OCR ligero o accesibilidad para usuarios con discapacidad visual.
+- Asistente de accesibilidad en macOS/iOS: un flujo que capture una imagen y consulte al modelo para describirla, aprovechando la ejecucion en Metal y la cuantizacion 4-bit para reducir el consumo de memoria.
+- Prototipado de pipelines VLM antes de migrar a produccion: util para validar prompts y flujos de vision-lenguaje en local con un paquete de 6 GB antes de desplegar en infraestructura mayor.
+- Verificacion de documentos escaneados en escritorio: extraer informacion textual de capturas o fotos de documentos en un flujo offline.
+- Pruebas de integracion con el SDK Chronos: el paquete sirve como referencia para desarrolladores que quieran integrar el runtime Chronos con pesos cuantizados y comprobar el manifiesto de ficheros y checksums.
 
 ## Benchmarks y rendimiento
 
@@ -56,36 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 6,0 GB en pesos 4-bit, lo que da una cota inferior orientativa del espacio de almacenamiento, pero no se documenta el consumo de memoria en ejecucion.
-- GPU recomendadas: no disponible. El unico backend documentado es Apple Metal, lo que implica hardware Apple Silicon (Mac con chip M-series); no se especifican modelos concretos.
-- Compatibilidad con GPU consumer: no disponible para GPUs NVIDIA/AMD; el paquete esta orientado a Apple Metal.
-- Opciones de despliegue: SDK Chronos (`chronos-infer==0.6.15`) con `VLMSession.open_apple`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 6,0 GB en disco, lo que da una referencia aproximada del espacio de pesos en 4 bits, pero no se documenta el pico de memoria en inferencia.
+- GPU recomendadas: la model card especifica Apple Metal como backend, por lo que el destino son equipos Apple con GPU integrada (serie M). No se mencionan A100, H100 ni RTX.
+- Compatibilidad con GPU de consumo: orientado a Apple Silicon; no se documenta soporte para GPU NVIDIA o AMD.
+- Opciones de despliegue: SDK `chronos-infer==0.6.16` con `VLMSession.open_apple`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-Chronos-9B-VLM-4bit | no disponible (nombre indica 9B) | no disponible | Si | no disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-9B | no disponible en la informacion | no disponible | no disponible | no disponible | Hugging Face (modelo base referenciado) |
-| Otras alternativas VLM de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-Chronos-9B-VLM-4bit | no disponible (nombre sugiere 9B) | no disponible | no disponible | 43 descargas, 0 likes | Adaptacion de terceros para Chronos en Apple Metal |
+| Qwen/Qwen3.5-9B | no disponible | no disponible | no disponible | Modelo base referenciado | Pesos originales de los que deriva el paquete |
+| Alternativas VLM 4-bit para Apple Silicon | no disponible | no disponible | no disponible | no disponible | No se dispone de datos concretos en la informacion proporcionada |
 
-El unico comparable identificable en la informacion proporcionada es el modelo base Qwen/Qwen3.5-9B, del que este paquete adapta los pesos. No se dispone de datos de rendimiento, contexto ni licencia de ninguno de los dos, por lo que no es posible establecer una comparativa cuantitativa.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia, por lo que no se puede confirmar si el uso comercial esta permitido; habria que consultar `NOTICE.md` y la licencia del modelo base Qwen/Qwen3.5-9B.
-- No hay datos de benchmarks ni evaluaciones de calidad; el rendimiento real del modelo en tareas de vision es desconocido.
-- La cuantizacion a 4 bits puede degradar la precision respecto a los pesos originales; no se documenta el impacto.
-- El paquete esta ligado a una version concreta del SDK (`chronos-infer==0.6.15`) y al backend Apple Metal; no hay garantia de portabilidad a otras plataformas.
-- El flujo de ejecucion exige preservar la estructura de carpetas y mantener los ficheros `.v9rk` junto al modelo; un empaquetado incorrecto puede romper la carga.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad; se recomienda tratar los pesos como no auditados.
-- Riesgo de alucinacion y sesgos: no disponible (no hay informacion sobre evaluaciones de sesgo ni de fiabilidad).
-- Idiomas soportados: no disponible; no se puede asumir un multilingue completo.
+- Es una adaptacion de terceros (AtomGradient) de los pesos de Qwen/Qwen3.5-9B, no un modelo oficial de Qwen.
+- La licencia no esta declarada en la ficha de Hugging Face; antes de cualquier uso comercial hay que consultar `NOTICE.md` y la licencia del modelo base.
+- No se declaran idiomas soportados; el comportamiento multilingue no esta verificado.
+- El backend esta limitado a Apple Metal segun la model card; no hay evidencia de soporte en otras plataformas.
+- El paquete depende de una version concreta del SDK (`chronos-infer==0.6.16`) y de ficheros `.v9rk` adicionales para funciones de memoria; la integridad se verifica con SHA-256 en el manifiesto.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir del nombre.
+- Riesgo de alucinacion y sesgos: no disponible (no hay documentacion al respecto).
+- Adopcion muy baja (43 descargas, 0 likes) y sin benchmarks publicados; no es recomendable para produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-9B-VLM-4bit
+- Repositorio Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-9B-VLM-4bit
 - Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.5-9B
-- Aviso de atribucion de pesos: NOTICE.md (en el repositorio del modelo)
-- SDK Chronos: `chronos-infer==0.6.15` (instalable via pip; no se proporciona URL del repositorio en la informacion disponible)
+- Aviso de atribucion de pesos: `NOTICE.md` dentro del repositorio

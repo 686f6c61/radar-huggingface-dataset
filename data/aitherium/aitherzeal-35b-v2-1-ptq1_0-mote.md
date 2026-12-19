@@ -2,104 +2,106 @@
 
 ## Resumen
 
-AitherZeal-35B-v2.1-PTQ1_0-MoTE es un checkpoint de investigacion de 35B parametros totales con arquitectura Mixture-of-Ternary-Experts (MoTE) desarrollado por Aitherium sobre el modelo base Qwen/Qwen4-35B-A3B (Apache-2.0). Se distribuye en formato GGUF cuantizado a 1.75 bits por peso (PTQ1_0, tipo 143) mediante tecnicas de cuantizacion-aware training con Hadamard-512 a seq_len=2048, seguido de 11 pasos de destilacion on-policy reverse-KL (GKD) con rollouts del estudiante (max_new_tokens=768, presupuesto de 65 minutos en 4x H100).
+AitherZeal-35B-v2.1-PTQ1_0-MoTE es un checkpoint de generacion de texto de Aitherium derivado de Qwen/Qwen4-35B-A3B (Apache-2.0) mediante cuantizacion ternaria de solo post-entrenamiento (PTQ1_0, tipo 143) con compresion Hadamard-512 y seq_len=2048, seguida de 11 pasos de destilacion guiada por conocimiento (GKD) con rollout del estudiante y reverse-KL. El resultado es un Mixture-of-Ternary-Experts (MoTE) de 55.518.065.792 parametros totales en formato GGUF con un peso en disco de aproximadamente 1,75 bits por peso, lo que reduce el repositorio a 23,9 GB.
 
-La propuesta diferencial es ofrecer un modelo de 35B con huella de GPU de 8.81 GiB (21.93 GiB incluyendo PLE) que mantiene un rendimiento alto en razonamiento y conocimiento en 1-bit, pensado para ejecucion local en GPUs de consumo. Se caracteriza por construirse sin el Stage 1B SFT LoRA de la version v2, lo que permite apilar LoRAs modulares de forma limpia para investigacion. La licencia Apache-2.0 y el soporte de decodificacion especulativa lo hacen relevante para despliegues locales con restricciones de VRAM.
+La propuesta del modelo es ofrecer razonamiento y conocimiento de alta puntuacion en un espacio de 8,81 GiB de GPU (21,93 GiB si se incluye PLE) para estaciones de trabajo locales. Segun la model card, alcanza 0,8894 en el benchmark interno AitherBench de 65 items con el reescalado de router EMNLP 2026 Eq. 4 (k=16) y 128,53 tok/s a batch=1 en una RTX 5090. Es un checkpoint de investigacion de base limpia, sin el LoRA SFT de la etapa 1B, pensado para apilar LoRA modulares y para servir como base de experimentos, no como el modelo de produccion principal de la familia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Ternary-Experts (MoTE), derivada de Qwen/Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 (metadatos Hub); 35B-A3B segun nomenclatura del base |
-| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la version v2 del flagship declara 1M; esta v2.1 no lo especifica) |
-| Tipos de cuantizacion | PTQ1_0 (tipo 143), 1.75 bpw, ternario con imatrix |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Mixture-of-Ternary-Experts (MoTE) derivada de Qwen/Qwen4-35B-A3B; cuantizacion ternaria PTQ1_0 (tipo 143) con Hadamard-512 |
+| Parametros totales | 55.518.065.792 |
+| Parametros activos | no disponible (el modelo base es A3B, pero la model card no detalla el reparto exacto del checkpoint) |
+| Longitud de contexto | no disponible para este checkpoint (la model card remite a 1M de contexto en el modelo de produccion v2, no en v2.1) |
+| Tipos de cuantizacion | PTQ1_0 ternario (aproximadamente 1,75 bpw); GGUF con imatrix |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (libreria gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B y aplica cuantizacion ternaria PTQ1_0 (tipo 143) con transformacion Hadamard-512 a seq_len=2048 en un esquema de KL-QAT, reduciendo la KL forward de validacion de 1.4627 a 0.5816 (reduccion de 2.51x). Posteriormente se ejecutan 11 pasos de destilacion on-policy reverse-KL GKD con rollouts del estudiante (max_new_tokens=768) en un presupuesto de 65 minutos sobre 4x H100. No se aplica el Stage 1B SFT LoRA presente en la version v2, lo que convierte a v2.1 en un checkpoint "clean-base" para investigacion y apilado de LoRAs.
+El modelo parte de Qwen/Qwen4-35B-A3B y aplica una cuantizacion ternaria de solo post-entrenamiento con Hadamard-512 y longitud de secuencia 2048, etiquetada como PTQ1_0 (tipo 143). Sobre esa base se ejecuta un proceso de QAT basado en divergencia KL (val_kl_fwd pasa de 1,4627 a 0,5816, una reduccion de 2,51x) y a continuacion 11 pasos de GKD on-policy con rollouts del estudiante y reverse-KL, con max_new_tokens=768 y un presupuesto de 65 minutos en 4x H100.
 
-La inferencia se apoya en el runtime awzeal-core v1.5.0, que implementa un reescalado de router por peticion segun EMNLP 2026 Eq. 4 con k=16, y soporte de decodificacion especulativa. El runtime incluye un mecanismo de loop_steer (AWZEAL_LOOP_STEER=1) que aplica pivotes de reflexion controlados sincronizados con la KV cache dentro de las etiquetas think, sesgos de escape decrecientes en modo contenido y proteccion de arrays JSON (DetectMode::Structured).
+El checkpoint se describe como "clean-base": no incluye el LoRA SFT de la etapa 1B que si tiene la version v2, de modo que los LoRA modulares se pueden apilar sin conflictos. El rendimiento declarado depende del reescalado de router por peticion EMNLP 2026 Eq. 4 con k=16, implementado en awzeal-core v1.5.0. La model card tambien menciona soporte de decodificacion especulativa (tag speculative-decoding) y de un injerto de audio de etapa 1 con WhisperSmall-AudioProj (48,04 MiB) mas whisper-small-q8_0 (255,40 MiB).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento agentico y conocimiento: 0.8894 en AitherBench de 65 items con k=16 Eq. 4, con 9 de 15 dimensiones en 1.0000 (knowledge, logic_traps, repl).
-- Busqueda y recuperacion: dimension search con 0.8333 (mejora desde 0.50 en la version anterior).
-- Razonamiento multi-paso con modo thinking (etiquetas think) y mitigacion de bucles mediante loop_steer.
-- Soporte de decodificacion especulativa (tag speculative-decoding).
-- Capacidades de investigacion con LoRAs modulares apilables al no incluir SFT LoRA.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se declara soporte de vision, tool calling ni audio en esta variante v2.1 (la version v2 flagship si declara vision, MTP y 5/5 tool_calls).
+- Generacion de texto conversacional en ingles con modo de razonamiento explicito mediante etiquetas think.
+- Razonamiento agentico de un bit: la model card reporta 9 de 15 dimensiones de AitherBench a 1,0000, incluidas knowledge, logic_traps y repl, y una mejora en search de 0,50 a 0,8333.
+- Razonamiento multi-paso y resolución de trampas logicas segun la evaluacion interna de 65 items.
+- Soporte de decodificacion especulativa (tag speculative-decoding) para acelerar la inferencia.
+- Injerto de audio de etapa 1 con WhisperSmall-AudioProj y whisper-small-q8_0, con paridad CUDA declarada de 1,0000.
+- Compatibilidad con el runtime awzeal-core (awzeal-d), que incluye el modo AWZEAL_LOOP_STEER para evitar bucles en modo think y proteccion de arrays JSON en modo estructurado.
+- Tool calling: la model card no atribuye a v2.1 el 5/5 de OpenAI tool_calls que si declara el modelo v2 de produccion; no disponible como capacidad verificada para este checkpoint.
 
 ## Casos de uso
 
-- Investigacion de cuantizacion ternaria: el checkpoint sirve como base limpia para estudiar el efecto de PTQ1_0 y GKD sin la interferencia del SFT LoRA, permitiendo comparar configuraciones de cuantizacion y destilacion de forma controlada.
-- Apilado de LoRAs modulares: al no incluir Stage 1B SFT LoRA, se pueden entrenar y combinar adaptadores especificos (dominio, estilo, tarea) sobre la base ternaria sin conflictos de pesos.
-- Evaluacion de razonamiento agentico en local: con 8.81 GiB de huella GPU, se puede ejecutar en una RTX 5090 para reproducir el score de 0.8894 en AitherBench y validar pipelines de evaluacion propios.
-- Generacion de texto en ingles de bajo consumo: para entornos con VRAM limitada donde se necesita un modelo de 35B con calidad de razonamiento alta a 1.75 bpw, con throughput de 128.53 tok/s batch=1 en RTX 5090.
-- Desarrollo de runtimes de inferencia: el modelo se usa junto a awzeal-core para probar loop_steer, reescalado de router Eq. 4 y decodificacion especulativa en escenarios controlados.
-- Benchmarking comparativo de modelos ternarios: util como referencia para comparar tecnicas de cuantizacion sub-2-bit frente a alternativas como AitherZeal-35B-v2-128E (1.75 bpw cosine-folded) o AitherZeal-35B-v2-LB2-v2 (0.787 bpp).
+- Evaluacion de razonamiento en local: usar el checkpoint como banco de pruebas reproducible de razonamiento ternario en una unica RTX 5090, con el reescalado de router k=16 y el runtime awzeal-core para comparar trayectorias frente a versiones cuantizadas en 4 o 8 bits.
+- Investigacion sobre cuantizacion ternaria: servir de referencia para estudiar el efecto de PTQ1_0 con Hadamard-512 y GKD on-policy, ya que la model card publica la evolucion de val_kl_fwd (1,4627 a 0,5816) y permite replicar el pipeline.
+- Apilado de LoRA modulares: al no incluir el LoRA SFT de la etapa 1B, el checkpoint es adecuado para entrenar y combinar adaptadores especificos de dominio sin interferencias del ajuste previo.
+- Prototipado de agentes con modo think: con AWZEAL_LOOP_STEER=1 el runtime elimina los bucles en las cinco canarias de la puerta greedy y en modo think explicito (0/5 loops, 138,7-145,4 tok/s a batch=1), lo que lo hace util para experimentos de razonamiento multi-paso en local.
+- Experimentos de audio multimodal: el injerto WhisperSmall-AudioProj de etapa 1 permite probar entrada de audio en un modelo de texto ternario sin salir de un presupuesto de memoria de estacion de trabajo.
+- Generacion de codigo y tareas de conocimiento en ingles: las dimensiones knowledge, logic_traps y repl a 1,0000 en AitherBench lo hacen apto para tareas de pregunta-respuesta tecnica y resolucion de problemas estructurados en entornos sin conexion.
+- Recoleccion de trayectorias para destilacion: AWZEAL_LOOP_STEER_LOG permite capturar trayectorias de razonamiento para alimentar el entrenamiento GKD de la version v2.2.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Condiciones |
 |---|---|---|
-| AitherBench (65 items) | 0.8894 | k=16 Eq. 4, comparable: True, 9/15 dimensiones a 1.0000 |
-| AitherBench - knowledge | 1.0000 | k=16 Eq. 4 |
-| AitherBench - logic_traps | 1.0000 | k=16 Eq. 4 |
-| AitherBench - repl | 1.0000 | k=16 Eq. 4 |
-| AitherBench - search | 0.8333 | k=16 Eq. 4 (mejora desde 0.50) |
-| KL forward de validacion | 1.4627 -> 0.5816 | Reduccion de 2.51x tras KL-QAT |
-| Throughput | 128.53 tok/s (batch=1); 142.71 tok/s (k=8) | RTX 5090 |
-| Throughput con loop_steer | 138.7-145.4 tok/s (batch=1) | AWZEAL_LOOP_STEER=1, 10/10 clean |
-| Bucles en gate de 5 canarios | 0/5 con loop_steer; 4/5 sin loop_steer | max_tokens=8192 greedy |
+| AitherBench (65 items) | 0,8894 | k=16, Eq. 4, comparable: True |
+| AitherBench, dimensiones a 1,0000 | 9 de 15 (knowledge, logic_traps, repl, entre otras) | k=16, Eq. 4 |
+| AitherBench, search | 0,50 a 0,8333 | k=16, Eq. 4 |
+| Puerta greedy de 5 canarias (max_tokens=8192) | 4/5 bucles con pesos crudos; 0/5 con AWZEAL_LOOP_STEER=1 | RTX 5090, batch=1 |
+| Throughput | 128,53 tok/s (k=16); 142,71 tok/s (k=8); 138,7-145,4 tok/s con loop steer | RTX 5090, batch=1 |
+| val_kl_fwd tras PTQ1_0 | 1,4627 a 0,5816 (2,51x) | seq_len=2048, Hadamard-512 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8.81 GiB de GPU para el cuerpo del modelo; 21.93 GiB incluyendo PLE (8.82 GiB body split). Tamano del repo en disco: 23.6 GB.
-- GPU recomendadas: RTX 5090 (referencia de rendimiento declarada, 128-145 tok/s batch=1); DGX Spark (aarch64) soportado por awzeal-d segun la model card.
-- Cabe en GPU de consumo: si, en RTX 5090 con 8.81 GiB de cuerpo o 21.93 GiB con PLE. No se especifican requisitos para GPUs de gama inferior en esta variante.
-- Opciones de despliegue: awzeal-core v1.5.0 (awzeal-d), formato GGUF compatible con llama.cpp; tag endpoints_compatible indica compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput: 128.53 tok/s batch=1 y 142.71 tok/s a k=8 en RTX 5090; 138.7-145.4 tok/s con loop_steer activado.
-- Nota de runtime: con loop_steer desactivado (loop_steer: false) se preserva la paridad exacta con los benchmarks de pesos crudos; AWZEAL_LOOP_STEER_LOG permite capturar trayectorias para GKD a nivel de pesos en v2.2.
+- VRAM estimada: 8,81 GiB de GPU para el cuerpo del modelo; 21,93 GiB si se carga con PLE. El repositorio completo ocupa 23,9 GB en disco.
+- GPU recomendadas: RTX 5090 para el rendimiento declarado (128-145 tok/s a batch=1); el entrenamiento de cuantizacion se hizo en 4x H100. La model card menciona tambien ejecucion en DGX Spark (aarch64).
+- Cabe en GPU de consumo: si, en RTX 5090 con 32 GB; el peso de 8,81 GiB deja margen para cache KV y el injerto de audio.
+- Opciones de despliegue: runtime awzeal-core (awzeal-d) con soporte de loop steer, modo estructurado y logs de trayectorias; el formato GGUF permite usar llama.cpp y Ollama, aunque la model card solo documenta awzeal-d.
+- Latencia y throughput: 128,53 tok/s a batch=1 con k=16, 142,71 tok/s con k=8 y 138,7-145,4 tok/s con AWZEAL_LOOP_STEER=1 en RTX 5090; TTFT no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Huella GPU |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AitherZeal-35B-v2.1-PTQ1_0-MoTE | 35B-A3B (55.5B en metadatos) | No disponible | 0.8894 AitherBench 65 items (k=16) | Apache-2.0 | 8.81 GiB (21.93 GiB w/ PLE) |
-| AitherZeal-35B-v2-PTQ1_0-MoTE | 35B-A3B | 1M | 0.8735 AitherBench (k=16); 73.8% en 345 tareas | Apache-2.0 | 8.81 GiB (21.93 GiB w/ PLE) |
-| AitherZeal-35B-v2-128E | 35B-A3B | No disponible | 66.7% (228/345) | Apache-2.0 | 5.49 GiB (18.61 GiB w/ PLE) |
-| AitherZeal-35B-v2-LB2-v2 | 35B-A3B | No disponible | 53.1% (0.787 bpp) | Apache-2.0 | 5.21 GiB WebGPU |
+| AitherZeal-35B-v2.1-PTQ1_0-MoTE | 55,5B totales, MoTE ternario | no disponible | 0,8894 en AitherBench (65 items, k=16) | Apache-2.0 | GGUF en Hugging Face |
+| AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE | 55,5B totales, MoTE ternario | 1M | 0,8735 en AitherBench, 24/24 a 1M, 148-179 tok/s en RTX 5090 | Apache-2.0 | GGUF en Hugging Face |
+| AitherZeal-35B-v2-PTQ1_0-MoTE | 55,5B totales, MoTE ternario | 1M | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-La variante v2.1 obtiene el mayor score de razonamiento en AitherBench (0.8894 frente a 0.8735 de v2) pero carece de las capacidades de produccion de v2 (vision, MTP, tool calling 5/5 y contexto de 1M). Frente a 128E y LB2-v2, v2.1 prioriza calidad de razonamiento sobre reduccion de huella.
+La comparativa se limita a la familia Aither y al modelo base, porque la informacion disponible no incluye otros modelos ternarios de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara multilingue.
-- No incluye vision, tool calling ni MTP en esta variante (a diferencia de v2 flagship).
-- Sin loop_steer activado, el gate greedy de max_tokens=8192 presenta bucles en 4 de 5 canarios mas alla del token 1536; en produccion es necesario AWZEAL_LOOP_STEER=1 o limitar la generacion.
-- La longitud de contexto no se especifica en la informacion disponible; no asumir 1M como en v2.
-- Al ser un checkpoint de investigacion clean-base, no se recomienda como daily-driver de produccion sin validacion propia.
-- La cuantizacion ternaria a 1.75 bpw puede degradar tareas fuera de las dimensiones evaluadas en AitherBench; los benchmarks publicados son de 65 items, muestra pequena.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen/Qwen4-35B-A3B debe verificarse por separado.
+- Sesgos conocidos: no disponible; la model card no documenta evaluaciones de sesgo.
+- Riesgo de alucinacion: no se han publicado metricas de factualidad; el benchmark interno AitherBench no sustituye a evaluaciones externas.
+- Bucles en modo think: con pesos crudos y loop_steer desactivado, la puerta greedy de 5 canarias entra en bucle en 4 de 5 casos mas alla del token 1.536; es necesario activar AWZEAL_LOOP_STEER=1 en awzeal-d para uso interactivo.
+- Contexto: la longitud de contexto de este checkpoint no esta documentada; el contexto de 1M corresponde al modelo v2 de produccion, no a v2.1.
+- Idioma: solo ingles; no hay soporte multilingue declarado.
+- Tool calling: no verificado para este checkpoint; la model card atribuye el 5/5 de OpenAI tool_calls al modelo v2 de produccion.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen4-35B-A3B, por lo que conviene revisar tambien las condiciones del modelo base.
+- Cuantizacion ternaria: la perdida de precision de 1,75 bpw puede degradar tareas fuera de las dimensiones evaluadas en AitherBench; no hay benchmarks estandar publicados para cuantificar el impacto.
+- Dependencia del runtime: el rendimiento declarado (0,8894 y 128-145 tok/s) se obtiene con awzeal-core v1.5.0 y el reescalado de router k=16; otros runtimes GGUF pueden no reproducir esas cifras.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Aitherium/AitherZeal-35B-v2.1-PTQ1_0-MoTE
+- Modelo en Hugging Face: https://huggingface.co/Aitherium/AitherZeal-35B-v2.1-PTQ1_0-MoTE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Flagship v2: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE
-- Variante 128E: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE/blob/main/AitherZeal-35B-v2-128E-PTQ1_0-MoTE.gguf
-- Variante LB2-v2: https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2
-- Variante Engineer: https://huggingface.co/Aitherium/AitherZeal-35B-Engineer-v1-Mixed
-- AitherBits-4B: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0
-- Runtime awzeal-core v1.5.0: https://github.com/Aitherium/awzeal-core/releases/tag/v1.5.0
-- Commit loop_steer: https://github.com/Aitherium/awzeal-core/commit/cba53c30a7882b94773730af4c63f62d8da46e5a
+- Modelo de produccion v2: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE
+- Orchestrator v2: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
+- AitherBits-4B-v3-Omni: https://huggingface.co/Aitherium/AitherBits-4B-v3-Omni
+- AitherBits-4B-v2-PTQ1_0: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0
+- Aither-AudioProj-v3-WhisperSmall: https://huggingface.co/Aitherium/Aither-AudioProj-v3-WhisperSmall
+- Repositorio awzeal-core: https://github.com/Aitherium/awzeal-core
+- Release awzeal-core v1.5.0: https://github.com/Aitherium/awzeal-core/releases/tag/v1.5.0
+- Release awzeal-core v1.4.0: https://github.com/Aitherium/awzeal-core/releases/tag/v1.4.0
+- Commit d8c11aec (reescalado de router Eq. 4): https://github.com/Aitherium/awzeal-core/commit/d8c11aecc99daa1a9fdd99ebb0d2eb1fc79d6490
+- Commit cba53c30 (loop steer): https://github.com/Aitherium/awzeal-core/commit/cba53c30a7882b94773730af4c63f62d8da46e5a
 - Issue aitherkvcache#2: https://github.com/Aitherium/aitherkvcache/issues/2
-- Release aitherkvcache 128E: https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-128e-ptq1-mote
+- Aither Model Forge: https://app.aitherium.com/forge/models

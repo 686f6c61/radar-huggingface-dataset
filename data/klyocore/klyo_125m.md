@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Klyo_125M es un modelo de lenguaje conversacional en ingles de 124,5 millones de parametros, desarrollado por KlyoCore como proyecto personal y entrenado completamente desde cero: tokenizador propio, preentrenamiento propio y ajuste fino conversacional propio. No se apoya en ningun modelo base existente, lo que lo convierte en un ejercicio inusual de entrenamiento end-to-end a pequena escala.
+Klyo_125M es un modelo de lenguaje conversacional en inglés de 124,5 millones de parámetros, desarrollado por KlyoCore como proyecto personal y entrenado completamente desde cero: tokenizador BPE propio de 32.000 tokens, preentrenamiento propio y ajuste fino conversacional propio. Su objetivo es servir como asistente pequeño que mantiene conversaciones naturales, ayuda en tareas cotidianas breves y admite con honestidad cuándo no sabe algo.
 
-El modelo emplea una arquitectura transformer decoder-only con un vocabulario de 32.000 tokens (BPE propio) y una longitud de contexto de 1.024 tokens. Se entreno sobre una muestra de FineWeb-Edu (sample-10BT) durante aproximadamente 1,57B tokens en dos fases, seguidas de una fase de ajuste fino supervisado (SFT) con mezcla de smol-smoltalk, smoltalk, dialogos escritos a mano y ejemplos de databricks-dolly-15k.
+Arquitectónicamente es un transformer decoder-only con una ventana de contexto de 1.024 tokens, entrenado sobre unos 1.570 millones de tokens de FineWeb-Edu (muestra sample-10BT) y ajustado con SFT sobre smol-smoltalk, smoltalk, dolly-15k y datos sintéticos. Se distribuye bajo licencia Apache 2.0 en formato PyTorch (no es un modelo compatible con `transformers`), con pesos fp16 y código de inferencia incluido.
 
-Su relevancia es principalmente didactica y experimental: demuestra el ciclo completo de construccion de un modelo conversacional con recursos minimos (2x NVIDIA T4 en Kaggle) y una licencia permisiva Apache 2.0. No obstante, sus capacidades factuales y aritmeticas son muy limitadas, y el propio autor advierte que no debe usarse en escenarios donde la correccion sea critica.
+Su relevancia es principalmente educativa y experimental: demuestra el ciclo completo de entrenamiento from-scratch en hardware modesto (2x NVIDIA T4 en Kaggle) y ofrece un punto de partida reproducible para estudiar modelos pequeños de chat. No está pensado para tareas donde la corrección factual sea crítica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (definida en `klyo_model.py`) |
+| Arquitectura | Transformer decoder-only (definido en `klyo_model.py`) |
 | Parametros totales | 124,5M |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en fp16) |
+| Idiomas soportados | inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`klyo_chat_v3_fp16.pt`) y safetensors (`model.safetensors`), fp16 |
+| Formato de pesos | PyTorch (`.pt`) y safetensors (`model.safetensors`), fp16 |
+| Vocabulario | 32.000 (tokenizador BPE propio, `klyo_tokenizer.json`) |
+| Hardware de entrenamiento | Kaggle, 2x NVIDIA T4 |
+| Libreria | PyTorch (no compatible con `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-Klyo_125M es un transformer decoder-only denso con vocabulario propio de 32.000 tokens generado mediante un tokenizador BPE entrenado especificamente para este proyecto (`klyo_tokenizer.json`). El preentrenamiento utilizo texto web en ingles de FineWeb-Edu (muestra sample-10BT), cubriendo aproximadamente 1,57B tokens en 6.000 pasos de unos 262.000 tokens cada uno: una primera ejecucion de 4.000 pasos y una segunda fase de 2.000 pasos reanudada desde el checkpoint. La perdida de validacion final del modelo base fue de aproximadamente 3,39.
+Klyo_125M es un transformer decoder-only de 124,5M de parámetros con tokenizador BPE propio de 32.000 entradas y contexto de 1.024 tokens. El preentrenamiento se realizó sobre texto web en inglés de FineWeb-Edu (sample-10BT), tokenizado con ese tokenizador personalizado. En total vio aproximadamente 1.570 millones de tokens en 6.000 pasos de unos 262.000 tokens cada uno: una primera fase de 4.000 pasos y una segunda de 2.000 pasos reanudada desde el checkpoint. La pérdida de validación final del modelo base fue de aproximadamente 3,39.
 
-La fase de ajuste fino supervisado (SFT) consistio en dos epocas con la perdida calculada unicamente sobre las respuestas del asistente. La mezcla de datos incluyo un subconjunto de smol-smoltalk (unas 70.000 conversaciones), el subconjunto `everyday-conversations` de smoltalk, aproximadamente 1.000 dialogos escritos a mano para definir la identidad del modelo y sus respuestas honestas de "no lo se", 6.000 dialogos aritmeticos sinteticos y unos 5.000 ejemplos cortos de databricks-dolly-15k. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El formato de prompt emplea tokens especiales de rol (`<|user|>`, `<|assistant|>`, `<|end|>`) y la generacion debe detenerse en `<|end|>`.
+El ajuste fino conversacional (SFT) se hizo durante dos épocas, calculando la pérdida únicamente sobre las respuestas del asistente. La mezcla de datos incluyó un subconjunto de `smol-smoltalk` (unas 70.000 conversaciones), `everyday-conversations` de `smoltalk`, unos 1.000 diálogos escritos a mano que definen la identidad de Klyo y sus respuestas honestas de "no lo sé" o "no puedo consultar datos en vivo", 6.000 diálogos sintéticos de aritmética y unos 5.000 ejemplos cortos de `databricks-dolly-15k`. El formato de prompt usa tokens especiales de rol: `<|user|> {mensaje} <|end|> <|assistant|> {respuesta} <|end|>`, y la generación debe detenerse en `<|end|>`. No se menciona RLHF, DPO ni innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con formato de chat multi-turno mediante tokens especiales de rol.
-- Conversacion cotidiana breve: saludos, presentacion de identidad y respuestas honestas ante informacion que no puede verificar (datos en vivo, datos personales desconocidos).
-- Memoria de nombre dentro de una conversacion (verificado en las pruebas del autor).
-- Textos cortos y listas de elementos (con precision limitada cuando se exige un recuento exacto).
-- Aritmetica simple y problemas verbales sencillos, con precision irregular.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- No dispone de vision, audio ni modo de razonamiento extendido (no se mencionan etiquetas think).
-- Multilingue: no; exclusivamente ingles.
+- Generación de texto conversacional en inglés con formato de chat de un solo turno.
+- Conversación básica: saludos, presentación de identidad y memoria de nombres dentro de la ventana de contexto.
+- Respuestas honestas ante preguntas sobre datos en vivo o información personal desconocida (comportamiento entrenado explícitamente).
+- Aritmética simple (sumas pequeñas; las operaciones mayores fallan con frecuencia).
+- Redacción de textos cortos y listas con recuento exacto (rendimiento parcial).
+- Explicaciones breves, chistes y ensayos cortos (rendimiento limitado).
+- No dispone de tool calling ni function calling.
+- No dispone de modo de razonamiento explícito ni de capacidades de visión o audio.
+- Capacidad multilingüe: únicamente inglés.
 
 ## Casos de uso
 
-- Prototipado educativo de pipelines de entrenamiento: sirve como referencia completa de tokenizador propio, preentrenamiento y SFT en un unico repositorio, util para quienes quieren replicar el ciclo desde cero con recursos limitados.
-- Demos de chatbot ligero en local: con 124,5M de parametros en fp16 (unos 0,25 GB de pesos) puede ejecutarse en CPU o en GPUs de gama baja para demostraciones de conversacion basica.
-- Experimentos de investigacion sobre SFT a pequena escala: la mezcla documentada de datos (smol-smoltalk, dialogos manuales, aritmetica sintetica) permite estudiar el efecto de cada componente en un modelo diminuto.
-- Pruebas de formato de prompt y tokenizacion: util para validar implementaciones de plantillas de chat con tokens especiales en entornos de ensenanza.
-- Generacion de respuestas cortas y plantillas: para tareas de texto breve donde no se requiera precision factual, como saludos o mensajes de relleno en prototipos de interfaz.
-- Evaluacion comparativa de modelos pequenos: como linea base de 125M en pruebas internas de calidad conversacional frente a otros modelos diminutos.
-- No es adecuado para atencion al cliente en produccion, generacion de codigo, consultas factuales, calculo fiable ni tareas multilingues.
+- Prototipado educativo de un pipeline completo de entrenamiento from-scratch: el repositorio incluye tokenizador, definición del modelo y script de chat, lo que permite reproducir y estudiar cada etapa (preentrenamiento, SFT, formato de prompt) en hardware de consumo.
+- Asistente conversacional de juguete para demostraciones: puede gestionar saludos, identidad y respuestas honestas de "no lo sé" en prompts de un solo turno, adecuado para mostrar el comportamiento de un modelo pequeño en charlas informales.
+- Generación de textos cortos y listas simples: con prompts de un solo turno y muestreo de baja temperatura (0,1-0,3), puede producir mensajes breves y listas de recuento exacto en casos sencillos, útil como generador de borradores triviales.
+- Práctica de aritmética elemental: los 6.000 diálogos sintéticos de aritmética permiten usar el modelo en ejercicios de sumas pequeñas, siempre con verificación humana.
+- Investigación sobre alucinación y honestidad en modelos pequeños: el comportamiento entrenado de admitir desconocimiento y su tendencia a inventar hechos en preguntas no vistas lo convierten en un caso de estudio para medir alucinación factual en modelos de 125M.
+- Base para experimentos de ajuste fino: al ser Apache 2.0 y PyTorch puro, sirve como punto de partida para probar técnicas de SFT, cambios de tokenizador o ampliación de contexto en un modelo manejable en una sola GPU.
+- Evaluación de formatos de chat y tokens especiales: el formato `<|user|> ... <|end|> <|assistant|> ... <|end|>` permite experimentar con plantillas de prompt y criterios de parada en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor incluye una prueba local propia de 26 prompts desde estado limpio, que no constituye un benchmark:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor incluye una prueba local pequeña de 26 prompts desde estado limpio (1-5 prompts por categoría) con 13 respuestas totalmente correctas, 2 parcialmente correctas y 11 incorrectas (50% totalmente correctas). El propio autor advierte que es una muestra muy pequeña y solo indicativa, no un benchmark.
 
 | Categoria | Correctas |
 |---|---|
 | Conversacion (saludo, identidad) | 3 / 3 |
-| Honestidad (datos en vivo, informacion personal desconocida) | 2 / 2 |
-| Memoria de nombre | 1 / 1 |
+| Honestidad (datos en vivo, info personal desconocida) | 2 / 2 |
+| Memoria de nombres | 1 / 1 |
 | Textos cortos | 3 / 4 |
 | Problemas verbales | 1 / 2 |
 | Aritmetica | 1 / 3 |
 | Listas con recuento exacto | 1 / 3 |
-| Varios (explicar, chiste, ensayo) | 1 / 3 |
+| Miscelanea (explicar, chiste, ensayo) | 1 / 3 |
 | Hechos no vistos | 0 / 5 |
-| Total | 13 completamente correctas, 2 parcialmente correctas, 11 incorrectas (50% completamente correctas) |
+
+Pérdida de validación final del modelo base: aproximadamente 3,39.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,25 GB para los pesos en fp16; en la practica cabe holgadamente en cualquier GPU con 1 GB o mas, y puede ejecutarse en CPU.
-- GPU recomendadas: cualquier GPU moderna; el autor entreno con 2x NVIDIA T4 en Kaggle. No requiere A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: el repositorio no es un modelo de `transformers`; se ejecuta con PyTorch puro mediante `chat.py` y requiere `torch` y `tokenizers` (y `safetensors` si se usa `model.safetensors`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo, la generacion en GPU es practicamente instantanea, pero no se aportan cifras medidas.
-- Parametros de muestreo recomendados por el autor: temperatura 0,1-0,3, top-k 40 y penalizacion de repeticion de aproximadamente 1,05.
+- VRAM estimada para inferencia: aproximadamente 0,25 GB en fp16 (124,5M parámetros x 2 bytes), más el overhead del runtime de PyTorch y la caché KV para 1.024 tokens; en la práctica cabe holgadamente en cualquier GPU con 1-2 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna; el modelo se entrenó en 2x NVIDIA T4, y para inferencia basta una T4, una RTX 3060, una RTX 4090 o incluso CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con al menos 1-2 GB de VRAM; también es viable en CPU.
+- Opciones de despliegue: el repositorio incluye `chat.py` (chat por línea de comandos con PyTorch y `tokenizers`) y `klyo_model.py`; no es compatible con `transformers`, por lo que vLLM, TGI, llama.cpp u Ollama no funcionan sin conversión previa (no disponible en la información proporcionada).
+- Latencia y throughput estimados: no disponible.
+- Muestreo recomendado por el autor: temperatura 0,1-0,3, top-k 40, penalización de repetición aproximada de 1,05. El script admite los comandos `/reset`, `/temp`, `/history` y `/quit`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Klyo_125M | 124,5M | 1.024 | Apache 2.0 | Hugging Face (PyTorch puro) | Entrenado desde cero, solo ingles, sin benchmarks estandar |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 | Apache 2.0 | Hugging Face, transformers, GGUF | Modelo pequeno con evaluaciones publicadas y amplio ecosistema |
-| GPT-2 small (OpenAI) | 124M | 1.024 | MIT (pesos) | Hugging Face, transformers | Referencia historica; no es un modelo de chat por si mismo |
-| Qwen2.5-0.5B (Alibaba) | 494M | 32.768 | Apache 2.0 | Hugging Face, transformers, GGUF | Mayor tamano y contexto, multilingue, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / ecosistema | Notas |
+|---|---|---|---|---|---|---|
+| Klyo_125M | 124,5M | 1.024 | inglés | Apache 2.0 | PyTorch puro (no `transformers`) | From-scratch, tokenizador propio, SFT conversacional |
+| GPT-2 small | 124M | 1.024 | inglés | MIT | `transformers`, GGUF, etc. | Base sin ajuste conversacional; ecosistema amplio |
+| SmolLM-135M | 135M | 2.048 | inglés | Apache 2.0 | `transformers`, GGUF, ONNX | Entrenado con datos curados; soporte amplio de despliegue |
+| Qwen2.5-0.5B | 494M | 32.768 | multilingüe | Apache 2.0 | `transformers`, GGUF, vLLM | Mayor tamaño y contexto; incluye modo instruct |
 
-La comparacion con SmolLM-135M y Qwen2.5-0.5B es la mas directa en la categoria de modelos diminutos con licencia permisiva; ambos ofrecen contextos mayores y evaluaciones publicadas, mientras que Klyo_125M destaca unicamente por su naturaleza from-scratch y su documentacion transparente del proceso.
+Los datos de rendimiento comparativo no están disponibles en la información proporcionada; la comparativa se limita a parámetros, contexto, licencia y disponibilidad de ecosistema.
 
 ## Limitaciones y advertencias
 
-- Los hechos no son fiables: el modelo no generaliza conocimiento factual y ante preguntas no vistas suele producir respuestas fluidas pero incorrectas (capitales erroneas, biografias inventadas).
-- La aritmetica es aproximada: las sumas simples pueden acertar, pero las operaciones mayores suelen fallar.
-- El historial de chat puede perjudicar: en conversaciones multi-turno a veces repite su respuesta anterior; los prompts de un solo turno funcionan de forma mas fiable.
-- La escritura creativa es debil: en temas poco habituales recurre a plantillas o se repite.
-- Solo ingles; no hay soporte multilingue.
-- No esta ajustado en seguridad mas alla de los datos de entrenamiento descritos (sin RLHF ni filtros de seguridad documentados).
-- El autor advierte explicitamente de no usarlo en contextos donde la correccion sea critica: medicina, legal, finanzas o consultas factuales.
+- Los hechos no son fiables: el modelo no generaliza conocimiento factual y ante preguntas no vistas suele dar respuestas fluidas pero incorrectas (capitales erróneas, biografías inventadas).
+- La aritmética es aproximada: las sumas simples pueden acertar, pero las operaciones mayores fallan a menudo.
+- El historial de chat puede perjudicar: en conversaciones multi-turno el modelo a veces repite su respuesta anterior; los prompts de un solo turno funcionan con más fiabilidad.
+- La escritura creativa es débil: en temas poco habituales recurre a plantillas o se repite.
+- Solo inglés; no hay ajuste de seguridad más allá de los datos de entrenamiento.
+- El modelo se confunde con facilidad en las peticiones y puede repetir lo mismo; el propio autor advierte de que no se espere que hable bien.
+- No es una base de conocimiento: no debe usarse en contextos donde la corrección sea crítica (médico, legal, financiero, consultas factuales).
 - Restricciones de licencia: el modelo es Apache 2.0, pero los datos de entrenamiento tienen sus propias licencias (FineWeb-Edu ODC-By 1.0, smoltalk/smol-smoltalk Apache 2.0, databricks-dolly-15k CC BY-SA 3.0); conviene revisarlas si se reutiliza el modelo.
-- El repositorio no es un modelo de `transformers`: requiere cargar el codigo y los pesos manualmente, lo que complica su integracion en pipelines estandar.
+- No es compatible con `transformers`: requiere descargar todos los archivos, instalar `torch` y `tokenizers` y ejecutar `chat.py`; no hay integración con vLLM, TGI, llama.cpp ni Ollama en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KlyoCore/Klyo_125M
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Dataset smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
-- Dataset databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Hugging Face: https://huggingface.co/KlyoCore/Klyo_125M
+- FineWeb-Edu (dataset): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- smol-smoltalk (dataset): https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- smoltalk (dataset): https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- databricks-dolly-15k (dataset): https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

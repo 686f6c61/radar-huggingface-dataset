@@ -5,7 +5,7 @@
   "author": "Astera-Labs",
   "url": "https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-nano",
   "created_at": "2026-12-08T12:49:49.000Z",
-  "updated_at": "2026-12-13T09:13:04.000Z",
+  "updated_at": "2026-12-19T02:17:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -51,11 +51,12 @@
     "base_model:quantized:jhu-clsp/mmBERT-small",
     "license:apache-2.0",
     "model-index",
+    "co2_eq_emissions",
     "8-bit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 110,
+  "downloads_30d": 112,
   "trending_score": 0,
   "parameters": 10843099,
   "parameters_human": "10.8M",
@@ -99,27 +100,27 @@
     {
       "title": "Accueil - Astera",
       "url": "https://astera.coop/",
-      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …"
+      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …Read more"
     },
     {
       "title": "Astera - AGORA - Identification",
       "url": "https://agora.cerp.fr/",
-      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …"
+      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …Read more"
     },
     {
       "title": "Agora - Astera",
       "url": "https://astera.coop/digitaliser/e-solutions/agora/",
-      "snippet": "aux actualités du groupe Astera et de mon agence de proximité à tous les sites du groupe Astera : CERP Rouen Formation, LEO, …"
+      "snippet": "aux actualités du groupe Astera et de mon agence de proximité à tous les sites du groupe Astera : CERP Rouen Formation, LEO, …Read more"
+    },
+    {
+      "title": "La lumière pour films et shows by Astera",
+      "url": "https://astera-led.com/fr/",
+      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …Read more"
     },
     {
       "title": "Astera",
       "url": "https://monespacerh.astera.coop/",
       "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
-    },
-    {
-      "title": "Astera - Centrale des pharmaciens - Accueil",
-      "url": "https://cdp.astera.coop/",
-      "snippet": "À propos Qui sommes-nous ? Devenir Adhérent FAQ Nos services Traitement des litiges Demande de duplicatas Outils d'aide à la …"
     }
   ]
 }

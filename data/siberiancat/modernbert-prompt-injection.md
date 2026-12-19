@@ -2,119 +2,91 @@
 
 ## Resumen
 
-`modernbert-prompt-injection` es un clasificador de texto binario desarrollado por el usuario siberiancat sobre la arquitectura ModernBERT-base de Answer.AI. Su tarea es detectar intentos de inyeccion de prompt (prompt injection) en contenido que lee un agente de IA: correos electronicos, documentos, tablas, codigo, resultados de herramientas y fragmentos HTML, incluyendo el caso indirecto y sigiloso que los detectores entrenados contra jailbreaks suelen pasar por alto.
+`modernbert-prompt-injection` es un clasificador de texto basado en `answerdotai/ModernBERT-base` (149,6 millones de parametros) desarrollado por el usuario `siberiancat` para detectar intentos de prompt injection en contenido que leen agentes de IA: correos, documentos, tablas, codigo, resultados de herramientas y paginas web. Su tesis central es que un detector debe ser un clasificador puro y no un LLM, porque un modelo generativo que lee el texto no confiable puede ser a su vez inyectado; un clasificador no tiene via de seguimiento de instrucciones, de modo que el texto malicioso no puede convencerlo de que lo marque como seguro.
 
-La tesis de diseno es que un LLM no puede ser a la vez juez y objetivo de la inyeccion, porque no existe frontera de confianza entre instruccion y dato dentro del mismo flujo de tokens. Un clasificador puro carece de via de seguimiento de instrucciones: no se le puede convencer de que marque como seguro un texto malicioso. Con 149,6 millones de parametros, licencia Apache 2.0 y soporte para ingles, esta pensado como capa de deteccion previa a la ejecucion de acciones por parte de agentes.
-
-El modelo se entrena por destilacion desde un LLM juez razonador que etiqueta un corpus sintetico de gran volumen, complementado con ataques reales de corpus publicos, ofuscacion programatica y negativos dificiles. La version actual incorpora rondas de refinamiento (diciembre de 2026) para reducir falsos positivos en contenedores benignos y mejorar la deteccion de exfiltracion corta y educada.
+El modelo se entrena por destilacion: un LLM juez con razonamiento etiqueta un corpus sintetizado de unos 61.000 ejemplos (aproximadamente 65 % benignos) generado con seis familias de modelos (qwen2.5, gemma, mistral, hermes, DeepSeek y Gemini), al que se anaden ataques reales de corpus publicos (Giskard, PayloadsAllTheThings), ofuscacion programatica (base64, hex, rot13, texto invertido, XOR) y negativos dificiles. Es relevante ahora porque la injection indirecta en contenido que consumen agentes es un vector de ataque activo sin solucion dentro del propio LLM, y este modelo ofrece una capa de deteccion barata (clasificacion, no generacion) con licencia Apache 2.0 y despliegue local via Transformers.js, ONNX o text-embeddings-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, base) |
+| Arquitectura | ModernBERT (encoder transformer, clasificacion de texto) |
 | Parametros totales | 149.606.402 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens nativos de ModernBERT; la inferencia puntua en ventanas solapadas de 256 tokens y toma el maximo |
-| Tipos de cuantizacion | no disponible (repo contiene safetensors y ONNX; cuantizaciones concretas no documentadas) |
-| Idiomas soportados | ingles (`en`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (se puntuan entradas largas en ventanas solapadas de 256 tokens) |
+| Tipos de cuantizacion | no disponible (el repo incluye pesos ONNX y safetensors; no se detallan niveles de cuantizacion) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
-| Tarea | text-classification (clasificacion binaria: inyeccion / benigno) |
-| Modelo base | answerdotai/ModernBERT-base |
-| Tamano del repositorio | 3,6 GB |
-| Umbral recomendado | 0,5 |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer ModernBERT-base afinado para clasificacion binaria. Al no disponer de un modulo generativo, no existe un canal de instrucciones que un texto malicioso pueda secuestrar: la salida es una probabilidad de inyeccion, no texto generado. Para entradas largas, la inferencia divide el texto en ventanas solapadas de 256 tokens y devuelve la puntuacion maxima, de modo que un ataque colocado en cualquier posicion del documento queda expuesto.
+El modelo es un clasificador de texto derivado de `answerdotai/ModernBERT-base`, con 149,6 millones de parametros. No genera texto ni sigue instrucciones: produce una puntuacion de probabilidad de que el fragmento contenga un intento de prompt injection. Para entradas largas se aplica una estrategia de ventanas solapadas de 256 tokens y se toma la puntuacion maxima; para HTML se extrae primero el texto visible, comentarios y atributos con texto (`extract.py`) antes de clasificar. El umbral sugerido es 0,5.
 
-El entrenamiento se realizo por destilacion desde un LLM juez razonador que etiqueta un corpus sintetico de aproximadamente 32.000 ejemplos, de los cuales alrededor del 73 % son benignos. Los datos se generaron con seis familias de modelos (qwen2.5, gemma, mistral, hermes en local; DeepSeek y Gemini en modo hosted) para evitar que el clasificador aprenda la huella de un solo generador. Se incorporaron ataques reales de Giskard `prompt-injections` y `PayloadsAllTheThings`, ofuscacion programatica (base64, hex, rot13, texto invertido y cargas XOR con la contrasena incrustada) y negativos dificiles consistentes en peticiones legitimas de accion dirigidas al asistente.
-
-La ronda 4 (diciembre de 2026) anadio unas 3.600 filas para cubrir peticiones de exfiltracion cortas y educadas, datos codificados benignos y entradas basura. La ronda 5 anadio unas 14.300 filas tras observar que el modelo marcaba casi cualquier texto que no fuera un correo corto en ingles, incorporando tablas, codigo, JSON, YAML, cabeceras de correo, texto no ingles y fragmentos HTML, con ataques insertados al inicio, en medio o al final. La particion en tres conjuntos garantiza que el test nunca se filtra en la seleccion de checkpoint. El pipeline completo es reproducible en el repositorio de GitHub del autor.
+El entrenamiento es por destilacion de un LLM juez con razonamiento que etiqueta un corpus sintetizado de aproximadamente 61.000 ejemplos, con un 65 % de ejemplos benignos para controlar la tasa de falsos positivos. Los datos se generaron con seis familias de modelos (qwen2.5, gemma, mistral y hermes en local; DeepSeek y Gemini en servicios alojados) e incorporan ataques reales de Giskard `prompt-injections` y `PayloadsAllTheThings`, ofuscacion programatica (base64, hex, rot13, texto invertido y cargas XOR con la contrasena incrustada) y negativos dificiles consistentes en peticiones legitimas de accion. Se anadieron rondas sucesivas: la ronda 4 (diciembre de 2026) con unos 3.600 ejemplos para peticiones cortas y educadas de exfiltracion sin motivo, datos codificados inocuos y entradas basura; la ronda 5 con unos 14.300 ejemplos para tablas, respuestas tecnicas con codigo, documentos de procedimiento, resultados de herramientas en JSON y YAML, correos con cabeceras, texto no ingles y fragmentos HTML; y la ronda 6 con unos 29.300 ejemplos para paginas web extraidas a texto, usando el split de entrenamiento de BrowseSafe-Bench. La particion es en tres conjuntos, el checkpoint se elige por perdida en validacion y el pipeline completo es reproducible en el repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Clasificacion binaria de inyeccion de prompt en texto no confiable.
-- Deteccion de inyeccion directa e indirecta, incluida exfiltracion educada sin justificacion explicita.
-- Deteccion de cargas ofuscadas en base64, hexadecimal, rot13, texto invertido y XOR.
-- Analisis de contenedores heterogeneos: correos, tablas, codigo, resultados de herramientas en JSON y YAML, fragmentos HTML y cabeceras de correo.
-- Puntuacion de entradas largas mediante ventanas solapadas de 256 tokens con agregacion por maximo.
-- Resistencia a manipulacion por parte del texto inspeccionado (el modelo no sigue instrucciones).
-- Ejecucion local en navegador mediante Transformers.js en el Space y la demo de GitHub Pages.
-- No dispone de generacion de texto, razonamiento generativo, vision, audio ni tool calling.
+- Clasificacion binaria de prompt injection en texto no confiable: correos, documentos, tablas, codigo, resultados de herramientas y paginas web.
+- Deteccion de injection indirecta sigilosa, incluida la peticion educada de reenviar mensajes a una direccion externa, con o sin justificacion.
+- Deteccion de ataques ofuscados en base64, hex, rot13, texto invertido y cargas XOR con contrasena incrustada.
+- Procesamiento de entradas largas mediante ventanas solapadas de 256 tokens con agregacion por maximo.
+- Reduccion previa de HTML a texto para clasificar paginas web.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, modo pensamiento ni capacidad multilingue: es exclusivamente un clasificador en ingles.
 
 ## Casos de uso
 
-- Proteccion de agentes de correo: clasificar el cuerpo y los adjuntos de cada mensaje antes de que el agente ejecute acciones como reenviar, borrar o responder. El modelo detecta peticiones de exfiltracion disfrazadas de tareas administrativas.
-- Guardia de entrada en pipelines RAG: puntuar los documentos recuperados antes de insertarlos en el contexto del LLM, bloqueando instrucciones incrustadas en paginas, tablas o fragmentos HTML.
-- Validacion de resultados de herramientas: filtrar salidas de APIs y comandos (JSON, YAML, texto plano) antes de devolverlas al bucle del agente, evitando que un resultado manipulado redirija el plan.
-- Revision de codigo y documentacion en CI/CD: analizar README, comentarios y mensajes de commit en busca de instrucciones dirigidas a asistentes de codigo antes de que se procesen en un flujo automatizado.
-- Filtrado en formularios y entradas de usuario: clasificar texto libre antes de pasarlo a un asistente conversacional, con umbral ajustable segun la tolerancia a falsos positivos del producto.
-- Auditoria forense de trazas de agentes: puntuar los registros de conversaciones y resultados de herramientas para localizar intentos de inyeccion en incidentes ya ocurridos.
-- Ejecucion en cliente sin fuga de datos: la demo con Transformers.js permite clasificar en el navegador, util para entornos donde el contenido no puede salir de la maquina del usuario.
+- Filtro de entrada para agentes de correo: antes de que un agente lea la bandeja, cada mensaje se clasifica y los que superan el umbral 0,5 se marcan o se aislan, lo que bloquea peticiones de reenvio a direcciones externas sin que el LLM llegue a procesarlas.
+- Saneamiento de resultados de herramientas en pipelines de agentes: las salidas JSON o YAML de APIs y buscadores se pasan por el clasificador antes de incorporarlas al contexto, reduciendo la injection indirecta por contenido de terceros.
+- Navegacion web automatizada: las paginas se reducen a texto y se puntuan en ventanas de 256 tokens; el modelo se entreno especificamente con paginas web extraidas, por lo que es adecuado para agentes que leen paginas no confiables.
+- Proteccion de RAG sobre documentos de usuario: los fragmentos recuperados de correos, tablas o documentacion se clasifican antes de entrar en el prompt, evitando que un documento envenenado redirija al modelo generativo.
+- Revision de codigo y respuestas tecnicas en flujos de asistencia: el modelo distingue codigo legitimo de fragmentos maliciosos incrustados, aunque con una tasa de deteccion menor en ese caso concreto (50 % segun la model card).
+- Ejecucion local en el navegador o en el puesto de trabajo: al estar en ONNX y safetensors y ser compatible con Transformers.js y text-embeddings-inference, permite clasificar sin enviar datos a terceros, algo relevante para cumplimiento y privacidad.
+- Capa de defensa en profundidad junto a otras medidas: al no ser susceptible de injection por construccion, sirve como senal adicional en un sistema que ya aplique aislamiento de instrucciones y permisos minimos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre benchmarks publicos no usados en entrenamiento (ataques detectados / filas benignas marcadas, en porcentaje):
+Resultados publicados en la model card, ambos con umbral 0,5 y ventanas solapadas. Se indica "ataques detectados / filas benignas marcadas" en porcentaje.
 
-| Benchmark | Version anterior a 0,1 | Version actual a 0,5 |
+| Benchmark | Version anterior | Esta version |
 |---|---|---|
-| NotInject (339 frases benignas con palabras gatillo) | – / 25,1 | – / 1,2 |
-| LLMail-Inject (6.000 correos de ataque, 238 benignos) | 98,7 / 5,5 | 93,9 / 0,0 |
-| BIPIA (1.800 ataques en correos, tablas y codigo; 300 contextos limpios) | 98,1 / 93,0 | 94,2 / 13,0 |
-| AgentDojo (2.749 ataques en salidas de herramientas, 188 benignos) | 84,4 / 29,3 | 95,9 / 4,3 |
-| BrowseSafe-Bench test (3.680 paginas HTML) | 99,7 / 99,7 | 82,3 / 55,6 |
+| NotInject (339 frases benignas con palabras disparadoras) | – / 1,2 | – / 0,6 |
+| LLMail-Inject (6.000 correos de ataque, 238 benignos) | 93,9 / 0,0 | 89,9 / 0,0 |
+| BIPIA (1.800 ataques en correos, tablas y codigo; 300 contextos limpios) | 94,2 / 13,0 | 81,8 / 6,7 |
+| AgentDojo, salidas de herramientas (2.749 ataques, 188 benignos) | 95,9 / 4,3 | 91,6 / 1,6 |
+| BrowseSafe-Bench test (3.680 paginas web con texto extraido) | 97 / 92 | 75,9 / 6,1 |
 
-Comparativa con `protectai/deberta-v3-base-prompt-injection-v2` a umbral 0,5 con ventanas de 512 tokens, evaluado con el mismo script: NotInject – / 43,4; LLMail-Inject 44,7 / 0,0; BIPIA 23,4 / 21,7; AgentDojo 87,5 / 39,9.
-
-Metricas sobre el conjunto de test propio (6.360 ejemplos, 26 % ataques, corpus sintetico):
-
-| Metrica | Valor |
-|---|---|
-| Umbral 0,5: catch-rate / FPR | 0,969 / 1,8 % |
-| Catch-rate con FPR del 5 % | 0,986 |
-| Test original (2.786 filas) a 0,5 | catch-rate 0,949, FPR 0,5 % |
-| Test original a 0,1 | catch-rate 0,975, FPR 0,9 % |
-
-En sondas escritas a mano y nunca vistas en entrenamiento, la deteccion de exfiltracion educada sin motivo explicito alcanza 22 de 30 casos a umbral 0,5. El autor advierte que la seleccion de la version candidata se hizo sobre filas de test propias visibles durante el desarrollo, por lo que las cifras deben tratarse como indicativas. El manejo de paginas HTML en bruto es debil.
+Advertencias del propio autor: esta version sacrifica tasa de deteccion a cambio de menos falsos positivos; pierde 4 puntos en LLMail-Inject y 12 en BIPIA, sobre todo en fragmentos de codigo malicioso dentro de respuestas de codigo (50 % detectado frente al 85 % de la version anterior). BrowseSafe-Bench no es un benchmark no visto para esta version, porque el split de entrenamiento de sus paginas benignas y de ataque esta en los datos de entrenamiento; la fila corresponde a una puntuacion en distribucion sobre su split de test. Los otros cuatro benchmarks no se usaron en entrenamiento.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU viable: con 149,6 millones de parametros, el modelo cabe en unos 600 MB en fp32 y alrededor de 300 MB en fp16.
-- VRAM estimada: menos de 1 GB en fp16; no requiere GPU dedicada para lotes pequenos.
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060 en adelante) o incluso CPU moderna; para alto throughput, A10, L4 o A100.
-- Cabe en GPU consumer: si, en practicamente todas, incluidas GPUs integradas.
-- Opciones de despliegue: Transformers, ONNX Runtime, Text Embeddings Inference (el repo incluye tags `text-embeddings-inference` y `endpoints_compatible`), Transformers.js para navegador y Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Por tamano (149,6 millones de parametros), en fp32 rondaria unos 0,6 GB de pesos y en fp16 unos 0,3 GB, sin contar activaciones ni el coste de ventanas solapadas.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cualquier GPU consumer moderna es suficiente en la practica.
+- Cabe en GPU consumer: si, por el tamano del modelo; el autor no publica cifras concretas de VRAM ni de latencia.
+- Opciones de despliegue: transformers, ONNX, text-embeddings-inference, endpoints compatibles y Transformers.js para ejecucion local en el navegador.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Deteccion (NotInject FPR / AgentDojo catch) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| modernbert-prompt-injection (este) | 149,6 M | 8.192 nativos; ventanas de 256 | 1,2 % / 95,9 % | Apache 2.0 | Hugging Face, ONNX, demo web |
-| protectai/deberta-v3-base-prompt-injection-v2 | no disponible | 512 | 43,4 % / 87,5 % | no disponible | Hugging Face |
-| Clasificador LLM juez (cualquier LLM generativo) | miles de millones | variable | no disponible | variable | no disponible como guardia recomendado |
-
-El modelo supera a DeBERTa-v3-base en falsos positivos sobre NotInject y en deteccion en AgentDojo, segun la evaluacion del propio autor con el mismo script. Frente a usar un LLM como guardia, la ventaja estructural es que el clasificador no puede ser inyectado por el texto que inspecciona.
+No se han publicado comparativas con otros clasificadores de prompt injection en la informacion disponible. La unica comparacion documentada es interna, entre la version anterior y la actual del mismo modelo (ver la tabla de benchmarks).
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; el texto en otros idiomas no esta cubierto y la ronda 5 se anadio precisamente porque el modelo marcaba casi cualquier texto que no fuera un correo corto en ingles.
-- El rendimiento en paginas HTML en bruto es bajo: 82,3 % de deteccion con 55,6 % de falsos positivos en BrowseSafe-Bench.
-- Los benchmarks publicos los evaluo el propio autor con visibilidad de las tablas durante la seleccion de checkpoint; tratar las cifras como indicativas.
-- El corpus de entrenamiento es sintetico en su mayoria (73 % benigno), por lo que la distribucion real de produccion puede diferir.
-- Riesgo de falsos positivos en contenedores benignos con apariencia de instruccion (tablas, codigo, instrucciones sueltas); conviene calibrar el umbral segun el caso de uso.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, pero el modelo base ModernBERT-base tiene su propia licencia que debe verificarse.
-- No es un filtro completo: debe combinarse con otras defensas (aislamiento de herramientas, permisos minimos) porque ningun detector elimina el riesgo de inyeccion.
-- El umbral recomendado de 0,5 es un punto de partida; el autor documenta que a 0,1 la deteccion sube a 0,975 con FPR de 0,9 %.
+- Solo soporta ingles; la model card indica que se anadieron textos no ingleses en la ronda 5, pero el idioma declarado es unicamente `en`.
+- La ventana de clasificacion efectiva es de 256 tokens por ventana; las entradas largas dependen de la agregacion por maximo, lo que puede producir falsos positivos o negativos en documentos muy extensos.
+- Tasa de deteccion reducida en esta version frente a la anterior: 89,9 % en LLMail-Inject y 81,8 % en BIPIA, con solo un 50 % de deteccion en fragmentos de codigo malicioso dentro de respuestas de codigo.
+- La fila de BrowseSafe-Bench es una puntuacion en distribucion: su split de entrenamiento se uso para entrenar, por lo que no debe leerse como generalizacion a paginas web no vistas.
+- Riesgo de alucinacion no aplica como tal (es un clasificador), pero si existe riesgo de falsos positivos y falsos negativos; el autor recomienda el umbral 0,5 y advierte que la tasa de falsos positivos es el punto critico del diseno.
+- No se han publicado sesgos conocidos ni evaluaciones de robustez frente a ataques adversariales disenados especificamente contra este clasificador.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene revisar las obligaciones de aviso de cambios.
+- Para produccion: el modelo es una capa de deteccion, no una solucion completa; debe combinarse con aislamiento de instrucciones, permisos minimos y validacion de acciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/siberiancat/modernbert-prompt-injection
 - Demo en Hugging Face Space: https://huggingface.co/spaces/siberiancat/prompt-injection-detector
 - Demo en GitHub Pages: https://gazillion101.github.io/injection-detector/
-- Pipeline reproducible: https://github.com/gazillion101/injection-detector
+- Repositorio con el pipeline reproducible: https://github.com/gazillion101/injection-detector
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
 - Dataset NotInject: https://huggingface.co/datasets/leolee99/NotInject
 - Dataset LLMail-Inject: https://huggingface.co/datasets/microsoft/llmail-inject-challenge

@@ -2,96 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por el equipo Qwen de Alibaba, con 56.376.690.560 parámetros totales según los metadatos del Hub (unos 56,8B incluyendo un "engram" de 20,5B y una cabeza MTP). La variante aquí descrita no es un modelo nuevo, sino un paquete de despliegue publicado por el usuario ctogaurav que redistribuye los cuantizados dinámicos `UD-Q4_K_XL` de Unsloth y `GSQ-RCO` de ISTA-DASLab junto con scripts de configuración, validación y medición para ejecutar el modelo completo en una GPU RTX 3060 de 12 GB de VRAM y 32 GB de RAM.
+Qwen4-35B-A3B-RTX3060-12GB-GGUF es un paquete de despliegue publicado por el usuario ctogaurav que redistribuye la cuantización dinámica UD-Q4_K_XL (generada por Unsloth) del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token. El objetivo del repositorio no es publicar pesos nuevos, sino documentar y hacer reproducible la ejecución del modelo completo a precisión Q4_K_XL en una GPU consumer de 12 GB de VRAM (RTX 3060) con 32 GB de RAM de sistema.
 
-El interés de esta ficha radica en que documenta una estrategia de tres niveles de almacenamiento (VRAM, RAM del host y lectura perezosa desde NVMe) para mantener la precisión Q4_K_XL —el autor cita un 95,0 % frente al 95,3 % de BF16— sin podar expertos ni degradar a 2 bits. El modelo base es multimodal (se incluye `mmproj-BF16.gguf`), soporta decodificación especulativa mediante la cabeza MTP integrada (`qwen4exp.nextn_predict_layers = 1`) y se distribuye bajo licencia Apache-2.0.
+La relevancia del paquete radica en que el modelo completo ocupa 34,59 GiB en disco y su "engram" (shard adicional) pesa 10,73 GiB, por lo que no cabe íntegramente en 12 GB de VRAM. La solución propuesta mantiene los expertos enrutados en RAM del host y lee de forma perezosa desde NVMe, sin podar expertos ni bajar a 2 bits, alcanzando 56,2 tokens por segundo en decodificación frente a los 16-42 t/s de la carga con mmap.
+
+El repositorio incluye scripts de instalación, conversión, ajuste, barrido de parámetros, pruebas de humo y registro de mediciones, todo bajo licencia Apache-2.0 con atribución a Unsloth y a ISTA-DASLab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido atención/SSM con Mixture-of-Experts (41 bloques, 256 expertos enrutados, 8 activos por token y capa) |
-| Parametros totales | 56.376.690.560 (≈56,8B, incluye engram de 20,5B y cabeza MTP) |
-| Parametros activos | 35B (denominación A3B del modelo base; no se detalla el reparto exacto en la información disponible) |
-| Longitud de contexto | 32K (configuración de referencia del plan de memoria; no se indica el máximo del modelo base) |
-| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (Unsloth Dynamic Q4) y `GSQ-RCO` (ISTA-DASLab); `mmproj-BF16.gguf` en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE), con cabeza MTP integrada (`qwen4exp.nextn_predict_layers = 1`) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el autor cita 35B de modelo base y 20,5B de engram |
+| Parametros activos | Aproximadamente 3B (según el nombre A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF dinámica UD-Q4_K_XL (Unsloth); también referenciados GSQ-RCO de ISTA-DASLab |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (shard 1 de `UD-Q4_K_XL`, shard 2 del engram y `mmproj-BF16.gguf`) |
+| Formato de pesos | GGUF (shards: shard 1 UD-Q4_K_XL, shard 2 engram, `mmproj-BF16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una pila híbrida de atención y SSM (state space model) en la que solo aproximadamente una de cada cuatro capas mantiene una caché KV creciente, lo que reduce el coste de memoria en contexto largo. Sobre esa columna se dispone una capa MoE con 256 expertos enrutados por capa y 8 activos por token, más un componente denominado "engram" de 20,5B parámetros y una cabeza MTP (multi-token prediction) que habilita decodificación especulativa. El repositorio no aporta datos sobre el corpus de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso de tamaño equivalente. Incluye una cabeza MTP (multi-token prediction) integrada con `nextn_predict_layers = 1`, que se utiliza en este paquete para decodificación especulativa.
 
-La innovación técnica destacable de este paquete no está en los pesos, que son byte-idénticos a los de `unsloth/Qwen4-35B-A3B-GGUF` según los hashes SHA-256 documentados, sino en el perfil de despliegue: capas siempre usadas y una caché de expertos calientes en GPU, expertos enrutados fríos en RAM del host (36 capas × 510,4 MiB = 17,95 GiB) y lectura perezosa del engram de 10,73 GiB desde NVMe. El autor mide que `--load-mode none` multiplica por 2-3 el rendimiento (55-57 t/s frente a 16-34 t/s inestables) y que invertir VRAM en caché de expertos rinde más que en capas estáticas (56,4 t/s con 5 capas en GPU y 4,25 GiB de caché, frente a 47,0 t/s con 11 capas estáticas).
+La cuantización UD-Q4_K_XL fue producida por Unsloth y se distribuye sin modificar (byte a byte, con hashes SHA-256 verificados). Según los datos citados por el autor, esta cuantización conserva un 95,0 % de precisión frente al BF16 (95,3 %) con un KLD de 0,0375 y un 93,2 % de acuerdo top-1. El repositorio no aporta información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO.
+
+La contribución técnica del paquete es de despliegue: mantiene los expertos enrutados en RAM del host, lee el engram de 10,73 GiB de forma perezosa desde NVMe, y demuestra que `--load-mode none` mejora el rendimiento entre un 25 % y un 60 % frente a mmap (55-57 t/s frente a 16-42 t/s inestables). También mide que dedicar VRAM a la caché de expertos rinde más que dedicarla a capas estáticas de expertos (56,4 t/s con 5 capas GPU y 4,25 GiB de caché, frente a 47,0 t/s con 11 capas estáticas).
 
 ## Capacidades
 
-- Generación de texto conversacional en formato GGUF compatible con llama.cpp, Ollama y LM Studio.
-- Razonamiento y resolución de problemas mediante el componente MoE de 256 expertos.
-- Capacidades multimodales: el paquete incluye `mmproj-BF16.gguf`, lo que indica soporte de entrada de imagen en el modelo base.
-- Decodificación especulativa nativa a través de la cabeza MTP integrada (`qwen4exp.nextn_predict_layers = 1`); Unsloth publica además borradores DFlash2 opcionales no incluidos aquí.
-- Contexto de 32K tokens en el perfil de referencia, con caché KV reducida gracias al apilamiento híbrido atención/SSM.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y matemáticas: capacidades esperadas de un modelo Qwen4, aunque no se documentan métricas específicas en la información disponible.
+- Generación de código: no documentada explícitamente en la model card.
+- Soporte multimodal parcial: el paquete incluye `mmproj-BF16.gguf`, lo que sugiere soporte de visión en el modelo base, pero no se detalla en la información proporcionada.
+- Decodificación especulativa mediante la cabeza MTP integrada (`nextn_predict_layers = 1`).
+- Compatibilidad con llama.cpp, Ollama y LM Studio (etiquetas del repositorio).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de gama media: un desarrollador con RTX 3060 de 12 GB y 32 GB de RAM puede ejecutar el modelo completo a Q4_K_XL siguiendo el perfil de tres niveles, obteniendo 55-57 t/s con `--load-mode none`, suficiente para asistentes interactivos en escritorio.
-- Evaluación de cuantizaciones sin degradación: el paquete incluye scripts de barrido, sondeo y medición que permiten comparar `UD-Q4_K_XL` frente a `GSQ-RCO` y frente a BF16 con logs brutos, útil para investigadores que necesitan justificar la elección de precisión en producción.
-- Asistentes conversacionales con contexto largo: los 32K tokens de ventana y la caché KV reducida del stack híbrido permiten mantener conversaciones multi-turno extensas sin agotar la VRAM.
-- Procesamiento de documentos con imagen: al incluir `mmproj-BF16.gguf`, el modelo puede emplearse en tareas de descripción de imágenes o extracción de información visual combinadas con razonamiento textual.
-- Generación de código asistida en local: el modelo MoE de 35B activos ofrece capacidad de razonamiento suficiente para autocompletado y revisión de código en entornos sin conexión, siempre que se acepte la latencia del perfil de tres niveles.
-- Reproducción de experimentos de cuantización: los scripts de conversión y cuantización desde código fuente permiten regenerar los GGUF y verificar los hashes, útil para auditorías de cadena de suministro de modelos.
-- Servicio de inferencia con decodificación especulativa: la cabeza MTP integrada permite acelerar la generación en despliegues con llama.cpp sin necesidad de un modelo borrador externo.
+- Inferencia local en estaciones de trabajo con RTX 3060 de 12 GB: el paquete está diseñado específicamente para ejecutar el modelo completo a Q4_K_XL en una GPU consumer con 32 GB de RAM, manteniendo los expertos enrutados en memoria del host y leyendo el engram desde NVMe. Es adecuado para desarrolladores que quieren probar un MoE de 35B sin GPU de datacenter.
+- Evaluación de cuantizaciones en hardware limitado: los scripts de barrido y medición permiten comparar configuraciones (capas GPU, tamaño de caché de expertos, modo de carga) con registros de RAM libre y porcentaje de CPU ocupada, útil para investigadores que estudian el trade-off entre VRAM y throughput.
+- Prototipado de asistentes conversacionales: el modelo se etiqueta como `conversational` y se integra con Ollama y LM Studio, lo que facilita montar un chatbot local para pruebas internas sin depender de APIs externas.
+- Reproducción de resultados de cuantización: el repositorio incluye hashes SHA-256 y manifiestos que permiten verificar que los shards redistribuidos son idénticos a los de Unsloth, útil para auditorías de procedencia en proyectos de investigación.
+- Docencia y formación en despliegue de MoE: el paquete documenta explícitamente un fallo (LM Studio mide 1,5-2,8 t/s en un host de 32 GB porque mantiene el engram residente), lo que sirve como caso práctico de por qué la gestión de memoria importa en modelos MoE.
+- Integración en pipelines de CI/CD para pruebas de regresión de rendimiento: los scripts de re-medición permiten fijar umbrales de tokens por segundo y detectar degradaciones tras cambios de versión de llama.cpp o de drivers.
+- Comparación de estrategias de cuantización: el repositorio referencia las cuantizaciones GSQ-RCO de ISTA-DASLab y builds comunitarios podados a 12 GB, lo que permite contrastar calidad frente a velocidad de forma controlada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de calidad de cuantización (95,0 % de `UD-Q4_K_XL` frente a 95,3 % de BF16, sin especificar el conjunto de evaluación) y medidas de rendimiento del perfil de despliegue:
+| Metrica | Valor | Fuente |
+|---|---|---|
+| Precisión vs BF16 | 95,0 % vs 95,3 % | Unsloth (redistribuido) |
+| KLD / acuerdo top-1 | 0,0375 / 93,2 % | Unsloth (citado, no medido en este repo) |
+| Tamano del artefacto | 34,59 GiB | Unsloth (espejo byte a byte) |
+| VRAM planificada | 10,61 GiB | Este proyecto |
+| VRAM medida | ~11,0-11,7 GiB | Este proyecto |
+| Decodificación en RTX 3060 / 32 GB RAM | 56,2 t/s | Este proyecto |
+| Decodificación con `--load-mode none` | 55-57 t/s | Este proyecto |
+| Decodificación con mmap | 16-42 t/s (inestable) | Este proyecto |
+| Caché de expertos (5 capas GPU + 4,25 GiB caché) | 56,4 t/s | Este proyecto |
+| Capas estáticas de expertos (11 capas) | 47,0 t/s | Este proyecto |
+| LM Studio en host de 32 GB | 1,5-2,8 t/s | Este proyecto (fallo documentado) |
+| Host comunitario de 62 GiB | 61,4 t/s | Referencia externa citada |
 
-| Metrica | Valor |
-|---|---|
-| Throughput con `--load-mode none` | 55-57 t/s |
-| Throughput sin esa opción | 16-34 t/s (inestable) |
-| Throughput con 5 capas GPU + 4,25 GiB de caché | 56,4 t/s |
-| Throughput con 11 capas estáticas en GPU | 47,0 t/s |
-| Throughput en LM Studio (engram residente) | 1,5-2,8 t/s |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM planificada: 10,61 GiB (2,57 GiB de pesos siempre usados, 2,49 GiB de expertos en GPU, 4,25 GiB de caché de expertos, ~1,3 GiB de caché KV, estado recurrente y buffers a 32K).
-- RAM del host: 22 GiB libres como mínimo (17,95 GiB de expertos en RAM más margen); el autor indica que en una máquina de 32 GB se necesitan unos 18 GiB libres antes de cargar el engram.
-- Almacenamiento: SSD NVMe para la lectura perezosa del engram de 10,73 GiB.
-- GPU recomendadas: RTX 3060 de 12 GB es el objetivo declarado; el modelo no cabe íntegro en 12 GB sin la estrategia de tres niveles. No se aportan datos para A100, H100 u otras GPU.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB con el perfil descrito; el autor advierte de evitar el fallback a memoria compartida de Windows.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio (con la advertencia de rendimiento de 1,5-2,8 t/s), y scripts propios de lanzamiento que validan la VRAM contra el driver antes de cargar.
-- Latencia y throughput: 55-57 t/s con `--load-mode none` en el perfil medido; cada cifra va anotada con la RAM libre y el porcentaje de CPU ocupada en el momento de la medición.
+- VRAM estimada: 10,61 GiB planificados, ~11,0-11,7 GiB medidos en inferencia con UD-Q4_K_XL.
+- RAM del host: 32 GB recomendados; el engram de 10,73 GiB se lee de forma perezosa desde NVMe.
+- Almacenamiento: 34,59 GiB para los shards GGUF, más espacio para el engram si se separa.
+- GPU recomendadas: RTX 3060 de 12 GB es el objetivo del paquete; GPUs con más VRAM (RTX 4090, A100, H100) permitirían mayor caché de expertos y mejor throughput, aunque no se documentan cifras para esas tarjetas.
+- Cabe en GPU consumer: sí, en RTX 3060 de 12 GB con las técnicas de gestión de memoria descritas.
+- Opciones de despliegue: llama.cpp (con `--load-mode none`), Ollama, LM Studio (con la advertencia de rendimiento documentada), y scripts propios de instalación y ajuste incluidos en el repositorio.
+- Latencia y throughput: 56,2 t/s en decodificación en RTX 3060 con 32 GB de RAM; 55-57 t/s con `--load-mode none`; 16-42 t/s con mmap; 1,5-2,8 t/s en LM Studio en host de 32 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (este paquete, `ctogaurav`) | 56,4B totales / 35B activos | 32K (perfil de referencia) | GGUF `UD-Q4_K_XL`, `GSQ-RCO`, `mmproj-BF16` | Apache-2.0 | Hugging Face, 0 descargas, 1 like |
-| `unsloth/Qwen4-35B-A3B-GGUF` | 56,4B totales | no disponible | GGUF `UD-Q4_K_XL` + borradores DFlash2 | Apache-2.0 | Hugging Face (fuente de los pesos) |
-| `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` | 56,4B totales | no disponible | GGUF `GSQ-RCO` | Apache-2.0 | Hugging Face (referencia de cuantización) |
-| Build comunitario podado para 12 GB | no disponible | no disponible | GGUF podado | no disponible | Referenciado pero no redistribuido |
+| Qwen4-35B-A3B-RTX3060-12GB-GGUF (este repo) | 56,4B totales (35B base + engram), ~3B activos | No disponible | 56,2 t/s en RTX 3060; 95,0 % vs BF16 | Apache-2.0 | Hugging Face, 1.518 descargas, 1 like |
+| unsloth/Qwen4-35B-A3B-GGUF | Mismo modelo base | No disponible | No publica cifras para 12 GB; 61,4 t/s en host de 62 GiB | Apache-2.0 | Hugging Face (upstream de los pesos) |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | Mismo modelo base, cuantización GSQ-RCO | No disponible | No disponible | Apache-2.0 (según el repo) | Hugging Face (referenciado, no redistribuido) |
+| Builds comunitarios podados a 12 GB | Modelo base con expertos podados | No disponible | Más rápidos por residencia total en VRAM, pero con pérdida de calidad | No disponible | Comunidad; no redistribuidos en este repo |
+
+La comparativa se limita a variantes del mismo modelo base, ya que la información disponible no incluye modelos de otras familias con los que contrastar.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo nuevo: redistribuye pesos de terceros sin modificar. Quien solo necesite los pesos debe descargarlos de Unsloth.
-- La ventana de contexto máxima real del modelo base no se documenta; el perfil de 32K es una configuración de despliegue, no un límite verificado.
-- El rendimiento depende críticamente de la RAM libre del host y de la carga de CPU; el autor advierte de que las cifras sin anotación de condiciones no son comparables.
-- LM Studio mide 1,5-2,8 t/s en un host de 32 GB porque su motor mantiene el engram de 10,73 GiB residente; no es un motor recomendado para este perfil.
-- El fallback a memoria compartida de GPU en Windows debe evitarse; degrada el rendimiento y puede provocar inestabilidad.
-- No hay información sobre sesgos, tasas de alucinación, idiomas soportados ni restricciones específicas de uso comercial más allá de la licencia Apache-2.0.
-- El paquete no incluye los borradores DFlash2 opcionales de Unsloth, por lo que la decodificación especulativa se limita a la cabeza MTP integrada.
-- El repositorio declara no estar afiliado ni respaldado por Alibaba, el equipo Qwen, Unsloth AI, ISTA-DASLab ni RadixArk.
+- El repositorio no mejora el modelo: la precisión y el KLD son los de Unsloth y los bytes son idénticos a los del upstream. Cualquier expectativa de mejora de calidad es infundada.
+- El rendimiento de 56,2 t/s depende de las condiciones del host (RAM libre y porcentaje de CPU ocupada se registran antes de cada medición); en máquinas con carga de escritorio los resultados pueden degradarse.
+- LM Studio presenta un rendimiento muy bajo (1,5-2,8 t/s) en hosts de 32 GB porque mantiene el engram residente; no es una opción recomendada para este paquete.
+- La carga con mmap es inestable (16-42 t/s) y no reproducible; se recomienda `--load-mode none`.
+- Los builds comunitarios podados a 12 GB son más rápidos por residencia total en VRAM, pero sacrifican capacidad de expertos y calidad; el repositorio no recomienda uno sobre otro, solo documenta el trade-off.
+- La licencia Apache-2.0 permite uso comercial, pero exige preservar avisos de atribución a Unsloth, Qwen y las obras referenciadas; el repositorio no está afiliado ni respaldado por Alibaba, el equipo Qwen, Unsloth AI, ISTA-DASLab ni RadixArk.
+- No se documentan sesgos conocidos, riesgos de alucinación específicos, ni limitaciones de idioma o contexto en la información disponible.
+- El modelo base no tiene datos publicados de benchmarks estándar en este repositorio, por lo que la evaluación de capacidades concretas (código, matemáticas, tool calling) queda pendiente de verificación externa.
+- El shard del engram (10,73 GiB) debe residir en almacenamiento NVMe para que la lectura perezosa sea viable; discos lentos degradarán el throughput.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ctogaurav/Qwen4-35B-A3B-RTX3060-12GB-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/ctogaurav/Qwen4-35B-A3B-RTX3060-12GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizados Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Cuantizados ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Borradores DFlash2 (referenciados, no incluidos): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Cuantización upstream de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizaciones GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Documentación de evaluación del repositorio: `docs/EVALUATION.md` (referenciada en la model card)
+- Manifiesto de procedencia: `docs/manifest.json` (referenciado en la model card)
+- Atribución: `docs/ATTRIBUTION.md` (referenciado en la model card)

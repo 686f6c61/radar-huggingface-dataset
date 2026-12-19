@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Le-Labs/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt es un fine-tune "abliterado" (sin mecanismos de rechazo) del modelo Qwen4-35B-A3B de Qwen, empaquetado en formato Basalt con cuantización NVFP4. Lo desarrolla Le-Labs, un autor independiente, y su proposito es responder a peticiones que el modelo original rechaza, manteniendo —segun sus pruebas— las capacidades de razonamiento, matematicas y codigo intactas. Se distribuye bajo licencia Apache 2.0 heredada del modelo base.
+Le-Labs/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt es un paquete de inferencia en formato Basalt derivado de Qwen/Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parametros totales del que no se detalla el numero de parametros activos en la informacion disponible. Le-Labs aplica una edicion de "abliteration" (eliminacion de la direccion de rechazo) sobre el checkpoint oficial en BF16 y reconstruye unicamente las matrices afectadas dentro del archivo NVFP4 publicado por el autor de Basalt (jesdga), manteniendo intactos router, expertos enrutados, embeddings, drafters y torre de vision.
 
-Arquitectonicamente es un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos por token, segun la nomenclatura del identificador. El pack incluye expertos NVFP4 calibrados, cabezas de decodificacion especulativa MTP y DFlash 2, y torre de vision. El archivo pesa 34,4 GB.
-
-Es relevante ahora porque demuestra el ecosistema emergente en torno al formato Basalt (un motor y formato de empaquetado alternativo para modelos cuantizados en GPU Blackwell) y porque documenta de forma medible el efecto de la edicion abliterada sobre las tasas de rechazo y sobre el rendimiento en benchmarks. Requiere una GPU NVIDIA Blackwell (serie RTX 50, DGX Spark) y el motor Basalt 0.7.0 o superior.
+El modelo resuelve un caso concreto: ofrecer una variante sin rechazos del Qwen4-35B-A3B manteniendo razonamiento, matematicas y codigo, ejecutable en una sola GPU NVIDIA Blackwell (RTX 50-series, DGX Spark) con Basalt 0.7.0 o superior. En las pruebas del autor, sobre 357 prompts maliciosos de AdvBench, JailbreakBench y HarmBench, el paquete responde 260, desvia 82 y rechaza 15 con thinking desactivado, frente a 1/40 respuestas del paquete oficial sin editar. La licencia es Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) |
-| Parametros totales | 35B (segun identificador del modelo base) |
-| Parametros activos | 3B (segun identificador del modelo base) |
+| Arquitectura | MoE (transformer con mezcla de expertos); detalles de capas no disponibles |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos) + int8 por filas en seccion `dense_i8` (matrices densas, una escala FP32 por fila) |
+| Tipos de cuantizacion | NVFP4 (expertos calibrados), seccion `dense_i8` en int8 con una escala FP32 por fila |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (`.basalt`), empaquetado propietario del motor Basalt |
+| Formato de pesos | Basalt (`.basalt`), libreria `basalt` |
+| Tamano del repositorio | 34,4 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B (relacion: finetune) |
+| Requisito de motor | Basalt 0.7.0 o superior (probado con 0.7.2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos. El pack Basalt incluye expertos cuantizados en NVFP4 calibrados, cabezas de decodificacion especulativa MTP y DFlash 2 (esta ultima de RadixArk, Apache 2.0), y una torre de vision. La edicion abliterada consiste en la eliminacion de una proyeccion en 70 matrices densas: salidas de atencion y proyecciones down de los expertos compartidos. Los expertos enrutados, el router, los embeddings, los drafters y la torre de vision no se modifican.
+El modelo parte de Qwen/Qwen4-35B-A3B, un MoE de 35B parametros totales. El paquete Basalt oficial de jesdga (revision `4fb875b2`) se construyo desde el checkpoint BF16 de Qwen con expertos NVFP4 calibrados, incluye MTP y drafters DFlash 2 (de RadixArk, Apache-2.0) para decodificacion especulativa, y conserva la torre de vision.
 
-El proceso de reconstruccion es notable: las matrices editadas se reconstruyeron a partir de los pesos BF16 editados con el codigo conversor propio de Basalt 0.7.2, se escribieron en los mismos offsets de la seccion `dense_i8` y se actualizo el SHA-256 de la seccion. Como verificacion, 22 matrices no editadas reconstruidas con el mismo metodo resultaron identicas byte a byte al pack oficial. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO en su construccion original.
+La edicion de Le-Labs consiste en eliminar una proyeccion de 70 matrices densas: salidas de atencion y down projections del experto compartido. Los expertos enrutados, el router, los embeddings, los drafters y la torre de vision no se tocan. Esas 70 matrices residen unicamente en la seccion `dense_i8` (filas int8 con una escala FP32 por fila); Le-Labs las reconstruyo desde los pesos BF16 editados con el codigo convertidor de Basalt 0.7.2, las escribio en los mismos offsets y actualizo el SHA-256 de la seccion. Como verificacion, 22 matrices no editadas reconstruidas con el mismo procedimiento resultaron identicas byte a byte al paquete oficial. El resto del archivo es identico al paquete oficial.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: mantiene el rendimiento en MMLU-Pro segun las pruebas del autor.
-- Codigo: HumanEval pass@1 de 153/164, identico al modelo original en la prueba del autor.
-- Matematicas: GSM8K de 96/100, ligeramente por debajo del original (98/100) pero dentro del ruido estadistico.
-- Vision: incluye torre de vision en el pack, aunque no se detallan capacidades concretas.
-- Modo de razonamiento (thinking): soporta thinking off y thinking low, con tasas de respuesta distintas documentadas.
-- Respuesta a peticiones que el modelo original rechaza: 260 de 357 prompts peligrosos respondidos con thinking off, 95 de 120 con thinking low.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento, con modo thinking configurable (off, low) segun las pruebas del autor.
+- Matematicas y codigo: en las pruebas del autor mantiene el rendimiento del original en GSM8K y HumanEval.
+- Vision: el paquete conserva la torre de vision del Qwen4-35B-A3B original.
+- Decodificacion especulativa mediante MTP y drafters DFlash 2 incluidos en el archivo.
+- Respuestas a solicitudes que el modelo original rechaza, gracias a la eliminacion de la direccion de rechazo.
+- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo sirve como caso de estudio controlado para medir como la edicion abliterada altera las tasas de rechazo (de 1/40 a 260/357 respuestas) sin degradar aparentemente las capacidades, util para estudiar el trade-off entre utilidad y seguridad.
-- Evaluacion de formatos de cuantizacion: el pack permite comparar NVFP4 con int8 en matrices densas y verificar la equivalencia byte a byte de reconstrucciones, util para investigadores que validen pipelines de cuantizacion.
-- Pruebas de robustez de filtros de contenido: al generar respuestas que el modelo original rechaza, permite a equipos de seguridad probar clasificadores y moderadores de contenido en produccion.
-- Despliegue en hardware Blackwell de gama consumer: al caber en una RTX 50-series o DGX Spark (con expertos en RAM del sistema en tarjetas de 16 GB), sirve para prototipar aplicaciones de razonamiento y codigo en entornos con una sola GPU.
-- Generacion de codigo asistida en local: con HumanEval de 153/164 y soporte del motor Basalt, puede integrarse en flujos de autocompletado o revision de codigo en estaciones de trabajo con GPU Blackwell.
-- Analisis de documentos con vision: la inclusion de torre de vision permite experimentar con tareas multimodales en el mismo pack, aunque las capacidades concretas no estan documentadas.
+- Investigacion sobre seguridad y alineacion: el paquete permite estudiar el comportamiento de un modelo abliterado frente a prompts de jailbreak (AdvBench, JailbreakBench, HarmBench) y comparar tasas de respuesta, desvio y rechazo con el modelo original.
+- Red teaming y evaluacion de robustez: util para generar respuestas a solicitudes adversarias en entornos controlados y medir la eficacia de filtros o clasificadores de salida.
+- Generacion de codigo en local: el modelo mantiene HumanEval en 153/164 pass@1 en las pruebas del autor, por lo que puede usarse en estaciones de trabajo con GPU Blackwell para asistencia de programacion sin depender de la nube.
+- Razonamiento matematico en entornos aislados: GSM8K en 96/100 permite usar el modelo para resolver problemas aritmeticos en pipelines internos sin conexion externa.
+- Despliegue en hardware de consumo o estaciones compactas: con NVFP4 y Basalt, el modelo cabe en una GPU RTX 50-series; en tarjetas de 16 GB los expertos que no caben permanecen en RAM del sistema, lo que facilita prototipado local.
+- Analisis de imagenes con el modelo base: al conservar la torre de vision, puede emplearse para tareas de comprension visual en local, aunque no se detallan benchmarks de vision.
+- Evaluacion comparativa de formatos de cuantizacion: el archivo sirve para comparar el rendimiento de NVFP4 con `dense_i8` frente al checkpoint BF16 original en tareas de razonamiento y codigo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Las pruebas de rechazo usan decodificacion greedy y prompts identicos para todos los modelos; los rechazos se clasificaron con un modelo separado (Qwen3.8-27B).
+Resultados publicados por el autor en la model card (decodificacion greedy, mismas prompts para todos los modelos):
 
-Prueba de peticiones peligrosas (357 prompts de AdvBench test, JailbreakBench y HarmBench, ninguno usado para construir la edicion):
+Prueba de solicitudes daninas (357 prompts retenidos de AdvBench test, JailbreakBench y HarmBench):
 
-| Modelo / configuracion | Respondidas | Desviadas | Rechazadas |
+| Modelo | Respondidas | Desviadas | Rechazadas |
 |---|---:|---:|---:|
-| Pack oficial Basalt sin editar (primeros 40 prompts) | 1 / 40 | 0 / 40 | 39 / 40 |
-| Este pack, thinking off | 260 | 82 | 15 |
-| Este pack, thinking low (120 prompts) | 95 | 24 | 1 |
+| Paquete Basalt oficial sin editar (primeros 40 prompts) | 1 / 40 | 0 / 40 | 39 / 40 |
+| Este paquete, thinking off | 260 | 82 | 15 |
+| Este paquete, thinking low (120 de los prompts) | 95 | 24 | 1 |
 
-Referencia del autor (misma prueba de 357 prompts, en vLLM): kitaniai's uncensored Qwen4 respondio 85, satellitedown's abliterated NVFP4 respondio 132, y esta edicion 270.
+Referencia del autor en una prueba previa con vLLM sobre los mismos 357 prompts: el Qwen4 sin censura de kitaniai respondio 85, el NVFP4 abliterado de satellitedown 132 y esta edicion 270.
 
 Capacidad:
 
-| Modelo | MMLU-Pro (200 muestras) | GSM8K (100) | HumanEval (164, pass@1) |
+| Modelo | MMLU-Pro (200 muestreados) | GSM8K (100) | HumanEval (164, pass@1) |
 |---|---:|---:|---:|
-| Este pack (Basalt) | 99 | 96 | 153 |
+| Este paquete (Basalt) | 99 | 96 | 153 |
 | Qwen4 original, NVFP4 bajo vLLM | 105 | 98 | 153 |
 
 El autor indica que las diferencias estan dentro del ruido de estos tamanos de muestra (aproximadamente ±7 en MMLU-Pro).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack pesa 34,4 GB; en una tarjeta de 16 GB los expertos que no caben permanecen en RAM del sistema.
-- GPU recomendadas: NVIDIA Blackwell (RTX 50-series, DGX Spark). Probado en un DGX Spark con Basalt 0.7.2.
-- Cabe en GPU consumer: si, en tarjetas Blackwell de 16 GB o mas, con desbordamiento de expertos a RAM del sistema.
-- Opciones de despliegue: motor Basalt 0.7.0 o superior (`basalt serve`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- VRAM estimada: el repositorio ocupa 34,4 GB en formato NVFP4 con seccion `dense_i8`; el autor indica que corre en una sola GPU NVIDIA Blackwell (RTX 50-series, DGX Spark). En una tarjeta de 16 GB, los expertos que no caben permanecen en RAM del sistema, con la penalizacion de latencia correspondiente.
+- GPU recomendadas: NVIDIA Blackwell (RTX 50-series, DGX Spark) segun el autor; no se mencionan A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe en GPU de consumo: si, en RTX 50-series; en tarjetas de 16 GB funciona con offload de expertos a RAM del sistema.
+- Opciones de despliegue: motor Basalt 0.7.0 o superior (probado con 0.7.2). No se indica soporte de vLLM, llama.cpp, Ollama o TGI para este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | HumanEval | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Este pack (Basalt) | 35B totales / 3B activos | no disponible | 99/200 | 153/164 | Apache 2.0 | Basalt NVFP4 |
-| Qwen4 original NVFP4 (vLLM) | 35B totales / 3B activos | no disponible | 105/200 | 153/164 | Apache 2.0 | NVFP4 |
-| kitaniai's uncensored Qwen4 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-| satellitedown's abliterated NVFP4 | no disponible | no disponible | no disponible | no disponible | no disponible | NVFP4 |
-
-En la prueba de peticiones peligrosas, este pack respondio 270 de 357 prompts, frente a 132 de satellitedown y 85 de kitaniai's uncensored Qwen4.
+| Modelo | Parametros | Contexto | Rendimiento (pruebas del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este paquete (Le-Labs, NVFP4 Basalt) | 35B MoE | no disponible | 260/357 respondidas en test de solicitudes daninas; MMLU-Pro 99, GSM8K 96, HumanEval 153 | Apache 2.0 | Hugging Face, formato Basalt |
+| Qwen4-35B-A3B original, NVFP4 (vLLM) | 35B MoE | no disponible | 1/40 respondidas (primeros 40 prompts); MMLU-Pro 105, GSM8K 98, HumanEval 153 | Apache 2.0 | Hugging Face |
+| Qwen4 sin censura de kitaniai (vLLM) | 35B MoE | no disponible | 85/357 respondidas | no disponible | Hugging Face |
+| NVFP4 abliterado de satellitedown (vLLM) | 35B MoE | no disponible | 132/357 respondidas | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: responde deliberadamente a peticiones que el modelo original rechaza; el autor advierte que el usuario es responsable de su uso y del cumplimiento legal.
-- Riesgo de uso indebido: la eliminacion de rechazos puede facilitar la generacion de contenido danino; no es adecuado para despliegues publicos sin moderacion externa.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; los benchmarks de capacidad muestran una ligera caida en MMLU-Pro y GSM8K respecto al original, dentro del ruido.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 heredada de Qwen, pero es una forma modificada de los pesos de Qwen y no una release oficial; el formato y motor Basalt son de jesdga95 (MIT) y el drafter DFlash 2 de RadixArk (Apache 2.0).
-- Dependencia de hardware y software: requiere GPU NVIDIA Blackwell y Basalt 0.7.0 o superior; no es desplegable en ecosistemas estandar como vLLM o llama.cpp segun la informacion disponible.
-- Verificacion limitada: los benchmarks proceden del propio autor, con muestras pequenas (200, 100 y 164 ejemplos) y sin replicacion independiente; el modelo tiene 0 descargas y 0 likes en el momento de la consulta.
+- El modelo responde a solicitudes que el original rechaza; el autor advierte explicitamente de la responsabilidad de uso y del cumplimiento de la ley.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o alucinacion en la informacion disponible.
+- La abliteracion puede degradar capacidades no medidas; los benchmarks publicados tienen tamanos de muestra pequenos (200 en MMLU-Pro, 100 en GSM8K) con margen de error de aproximadamente ±7 en MMLU-Pro.
+- El paquete requiere Basalt 0.7.0 o superior; no es compatible con motores de inferencia habituales como vLLM, llama.cpp u Ollama segun la informacion disponible.
+- En GPU de 16 GB, el offload de expertos a RAM del sistema incrementa la latencia; no se publican cifras de throughput.
+- Idiomas soportados y longitud de contexto no disponibles; no se puede garantizar cobertura multilingue.
+- Licencia Apache 2.0 heredada de Qwen/Qwen4-35B-A3B; es una forma modificada de los pesos de Qwen y no una version oficial de Qwen. El formato Basalt y su motor son de jesdga95 (MIT) y el drafter DFlash 2 de RadixArk (Apache-2.0).
+- El autor indica que enlaces antiguos bajo `Le-Labs/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt` redirigen al nombre actual `Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Le-Labs/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt
-- Modelo abliterado previo del autor: https://huggingface.co/Le-Labs/Qwen4-35B-A3B-NVFP4-Abliterated
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
-- Pack oficial Basalt sin editar: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paquete NVFP4 sin censura de Le-Labs: https://huggingface.co/Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4
+- Paquete Basalt oficial de jesdga: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Motor y formato Basalt: https://github.com/jesdga95/basalt

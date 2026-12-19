@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "HuginnAI/PornMaster-Krea2-V4-by-iamddtla",
+  "slug": "huginnai-pornmaster-krea2-v4-by-iamddtla",
+  "author": "HuginnAI",
+  "url": "https://huggingface.co/HuginnAI/PornMaster-Krea2-V4-by-iamddtla",
+  "created_at": "2026-12-18T23:54:05.000Z",
+  "updated_at": "2026-12-19T00:38:12.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "fine-tune",
+    "photorealism",
+    "uncensored",
+    "text-to-image",
+    "en",
+    "base_model:krea/Krea-2-Turbo",
+    "base_model:quantized:krea/Krea-2-Turbo",
+    "license:other",
+    "region:us",
+    "not-for-all-audiences"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12820073036,
+  "parameters_human": "12.82B",
+  "storage_bytes": 81765817049,
+  "storage_human": "81.8 GB",
+  "context_length": null,
+  "base_model": "krea/Krea-2-Turbo",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

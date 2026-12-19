@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Tot-360M es un modelo de lenguaje de tipo decoder-only Transformer con 345.359.296 parámetros totales (314.639.296 sin contar los embeddings), entrenado íntegramente desde inicialización aleatoria por Oliver en OB Studio. A diferencia de la mayoría de los modelos pequeños disponibles en la actualidad, que son derivados afinados de Qwen o Llama, Tot-360M emplea su propio tokenizador BPE a nivel de byte con un vocabulario de 32.000 tokens y se ha preentrenado y postentrenado de forma pública y por etapas. El proyecto está financiado por la comunidad y se ha ejecutado en instancias Kaggle Cloud TPU v5e-8 de 8 núcleos y en dos GPU NVIDIA Tesla T4.
+Tot-360M Family es un modelo de lenguaje de tipo decoder-only Transformer desarrollado por Oliver en OB Studio, entrenado íntegramente desde inicialización aleatoria (from scratch) sobre instancias de Kaggle Cloud TPU v5e-8 y GPUs duales NVIDIA Tesla T4. Cuenta con 345.359.296 parámetros totales (314.639.296 sin embeddings) y utiliza su propio tokenizador BPE byte-level de 32.000 tokens, lo que lo diferencia de derivados fine-tuned de Qwen o Llama. La ventana de contexto es de 4.096 tokens, ampliada desde 1.024 en la cuarta ronda de entrenamiento.
 
-El modelo se distribuye en formato GGUF con un diseño de tensores compatible con Qwen3, lo que permite ejecutarlo en `llama.cpp` estándar, LM Studio, PocketPal AI (iOS y Android) y ChatterUI sin parches personalizados de C++. Su ventana de contexto es de 4.096 tokens, ampliada desde los 1.024 iniciales en la cuarta ronda de entrenamiento. Con cuantizaciones de 241 MiB (Q4_K_M) y 351 MiB (Q8_0), está pensado para inferencia totalmente offline en dispositivos con recursos muy limitados: móviles con menos de 420 MB de RAM, Raspberry Pi 4 y 5, y portátiles sin GPU dedicada.
+El modelo se distribuye en formato GGUF con un layout de tensores compatible con Qwen3, de modo que funciona sin parches personalizados en llama.cpp, LM Studio, PocketPal AI (iOS y Android) y ChatterUI. Sus cuantizaciones Q4_K_M (241 MiB) y Q8_0 (351 MiB) permiten ejecutarlo en Raspberry Pi 4/5, móviles con menos de 420 MB de RAM y portátiles sin GPU dedicada. Es relevante ahora porque demuestra que un modelo entrenado desde cero, con financiación comunitaria y en hardware de bajo coste, puede alcanzar un despliegue totalmente offline en dispositivos de consumo.
 
-Su relevancia actual radica en que ocupa un nicho poco poblado: modelos realmente pequeños, entrenados desde cero, con licencia Apache-2.0 y empaquetado listo para consumo en hardware de gama baja. No compite en capacidad de razonamiento con modelos de miles de millones de parámetros, pero ofrece una alternativa reproducible y auditable para escenarios de IA local en el borde.
+La familia incluye múltiples checkpoints de preentrenamiento y un checkpoint post-entrenado (SFT v2, EN + código) con pérdida enmascarada, además de la variante Run 7 (b7) con soporte de inglés, coreano y código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only Transformer (disposición de tensores GGUF compatible con Qwen3) |
+| Arquitectura | Decoder-only Transformer (layout GGUF compatible con Qwen3) |
 | Parametros totales | 345.359.296 (embeddings de entrada/salida atados) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens (ampliado desde 1.024 en la ronda 4) |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
-| Idiomas soportados | Inglés (en) y coreano (ko) según metadatos; el SFT v2 se orienta a inglés y código |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (ampliada desde 1.024 en Run 4) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, F16 |
+| Idiomas soportados | Inglés y coreano (EN + KO en Run 7; SFT v2 en EN + código) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors para el recuento de parámetros) |
-
-Otros hiperparámetros relevantes: 32 capas, `d_model` de 960, `d_ff` de 2.560 con MLP SwiGLU, 15 cabezas de consulta y 5 de clave/valor (GQA 3:1, `head_dim` de 64, QK-Norm), RoPE con `theta` de 10.000,0 y RMSNorm con `eps` de 1e-6.
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Tot-360M es un transformer decoder-only denso con atención de consultas agrupadas (GQA) en proporción 3:1, normalización QK-Norm, MLP SwiGLU y normalización RMSNorm. Emplea codificación posicional RoPE con theta de 10.000,0 y un tokenizador BPE a nivel de byte propio de 32.000 tokens. La disposición de tensores se ha diseñado para ser compatible con el formato GGUF de Qwen3, lo que facilita su carga en herramientas estándar.
+La arquitectura es un Transformer decoder-only con 32 capas, dimensión oculta (`d_model`) de 960, MLP SwiGLU con dimensión intermedia de 2.560, 15 cabezas de consulta y 5 de clave/valor (GQA 3:1, `head_dim = 64`) con QK-Norm, codificación posicional RoPE (`theta = 10.000,0`) y normalización RMSNorm (`eps = 1e-6`). El vocabulario es de 32.000 tokens mediante BPE byte-level propio. Los embeddings de entrada y salida están atados.
 
-El entrenamiento se documenta en cinco rondas más una fase de ajuste supervisado (SFT), con un total acumulado de aproximadamente 1.865 millones de tokens procesados. La ronda 1 procesó 405,7 millones de tokens con pérdida descendiendo de 4,74 a 2,73; la ronda 3 alcanzó 1.430 millones de tokens con pérdida de 2,61 a 2,03; la ronda 4 expandió el contexto de 1.024 a 4.096 tokens y redujo la pérdida de 1,39 a 1,24; la ronda 5 (base 4K) llegó a 1.799 millones de tokens con pérdida de 1,38 a 1,14. La fase SFT v2, orientada a inglés y código, se ejecutó entre los pasos 109.958 y 113.958, con pérdida enmascarada de 2,64 a 1,14. El cómputo se realizó en TPU v5e-8 de Kaggle y en dos Tesla T4. No se documentan en la información disponible detalles sobre RLHF o DPO, ni la composición exacta del dataset de preentrenamiento más allá de la orientación a inglés y código en la fase SFT.
+El entrenamiento se realizó por etapas en público, desde inicialización aleatoria, con un total acumulado de aproximadamente 2.839 millones de tokens en la ronda Run 7. Las primeras rondas (Run 1 a Run 3 Part 2) usaron contexto de 1.024 tokens y pérdidas que descendieron de 4,74 a 2,00. La Run 4 amplió el contexto a 4.096 tokens con pérdida de 1,39 a 1,24, y la Run 5 (base 4K) alcanzó pérdida de 1,14 tras 1.800 millones de tokens. El post-entrenamiento SFT v2 (109.958 a 113.958 pasos) aplicó pérdida enmascarada sobre inglés y código. No se menciona uso de RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés y coreano (este último según los metadatos del modelo; el SFT v2 prioriza inglés y código).
-- Generación de código en la fase SFT v2, con ejemplos de funciones Python en la model card.
-- Conversación multi-turno mediante la plantilla de chat ChatML (`<|im_start|>` / `<|im_end|>`), compatible con `llama.cpp` y frontends estándar.
-- Inferencia 100 % offline en dispositivos móviles y de placa única.
-- Compatibilidad con endpoints y herramientas que consumen GGUF estándar (LM Studio, PocketPal AI, ChatterUI, `llama.cpp`).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información disponible.
+- Generación de texto autoregresiva en inglés y coreano.
+- Generación de código (el checkpoint SFT v2 incluye entrenamiento específico en código).
+- Conversación multi-turno mediante plantilla de chat compatible con llama.cpp.
+- Inferencia 100 % offline en dispositivos de consumo (móvil, Raspberry Pi, portátil).
+- Ejecución con cuantizaciones Q4_K_M, Q8_0 y F16 sin parches de C++.
+- Compatibilidad con LM Studio, PocketPal AI, ChatterUI y llama.cpp estándar.
+- No se menciona soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistente de chat offline en móvil: con Q4_K_M (241 MiB) y menos de 420 MB de RAM, el modelo puede mantener conversaciones multi-turno de hasta 4.096 tokens en PocketPal AI o ChatterUI en modo avión, sin conexión ni servidores externos.
-- Autocompletado y generación de código en el editor: la fase SFT v2 orientada a inglés y código permite integrar el modelo en plugins locales de editores para sugerencias de funciones cortas, con latencia aceptable en CPU (más de 35 tok/s según el autor).
-- Procesamiento de texto en Raspberry Pi 4/5: despliegue en domótica o dispositivos de borde para tareas de resumen, clasificación o respuesta a comandos en lenguaje natural, sin GPU y con consumo mínimo de memoria.
-- Prototipado educativo y de investigación: al estar entrenado desde cero y con registro público de rondas, sirve para estudiar curvas de pérdida, expansión de contexto y efectos del SFT en modelos pequeños.
-- Filtrado y etiquetado local de texto: clasificación de correos, mensajes o reseñas en inglés dentro de pipelines que requieren privacidad y no pueden enviar datos a la nube.
-- Generación de respuestas en asistentes integrados en aplicaciones de escritorio: el proyecto ofrece un compañero de escritorio para Windows (Tot Desktop AI Companion) que aprovecha el modelo para interacción local.
-- Pruebas de integración de GGUF en CI: al ser un modelo de 241 MiB, es adecuado para validar pipelines de `llama.cpp`, LM Studio o servidores compatibles sin coste de GPU.
+- Asistente de código en portátil sin GPU: con el checkpoint SFT v2 en Q4_K_M (241 MiB) se puede integrar en llama.cpp o LM Studio para autocompletar y explicar funciones en Python, C o JavaScript sin conexión a red.
+- Chatbot offline en móvil: PocketPal AI y ChatterUI ejecutan el modelo con menos de 420 MB de RAM en Android e iOS, adecuado para asistentes personales sin conexión.
+- Demostración en Raspberry Pi 4 (4 GB): el autor mantiene una demo en navegador corriendo sobre una Pi 4, lo que sirve como escaparate de inferencia local en entornos educativos o de prototipado.
+- Generación de texto en coreano: el checkpoint Run 7 (b7) está entrenado en EN + KO + código, útil para aplicaciones bilingües inglés-coreano en dispositivos sin red.
+- Procesamiento de documentos cortos con contexto de 4.096 tokens: resúmenes, extracción de campos y clasificación de textos que caben en la ventana ampliada de Run 4/Run 5.
+- Evaluación de arquitecturas desde cero: los checkpoints intermedios (Run 1 a Run 5) permiten estudiar curvas de pérdida y efectos de la ampliación de contexto en investigación educativa.
+- Prototipado de aplicaciones de escritorio: la aplicación Tot Desktop AI Companion para Windows del mismo autor muestra un caso de integración local sin dependencias de API.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta curvas de pérdida por ronda de entrenamiento (de 4,74 a 1,14 en la fase SFT) y una velocidad aproximada de más de 35 tok/s en CPU, sin comparaciones estandarizadas tipo MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de pérdida y perplejidad por ronda de entrenamiento:
+
+| Checkpoint | Pasos | Tokens acumulados | Contexto | Pérdida / PPL |
+|---|---|---|---|---|
+| Run 1 | 439 → 24.785 | 405.680.880 | 1.024 | 4,74 → 2,73 |
+| Run 2 | 24.785 → 56.058 | 917.557.344 | 1.024 | 3,18 → 2,81 |
+| Run 3 | 56.058 → 87.395 | 1.430.481.360 | 1.024 | 2,61 → 2,03 |
+| Run 3 Part 2 (Irish-360M) | 87.395 → 95.816 | 1.568.316.288 | 1.024 | 2,20 → 2,00 |
+| Run 4 (expansión 4K) | 95.816 → 101.591 | 1.662.910.788 | 4.096 | 1,39 → 1,24 |
+| Run 5 (4K base) | 101.591 → 109.958 | 1.799.962.248 | 4.096 | 1,38 → 1,14 |
+| SFT v2 (EN + código) | 109.958 → 113.958 | 1.865.482.248 | 4.096 | 2,64 → 1,14 (enmascarada) |
+| Run 7 (b7, EN + KO + código) | no disponible | 2.839.000.000 | 4.096 | 18,50 PPL combinada |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en Q4_K_M ocupa 241 MiB en disco y el autor indica que se ejecuta con menos de 420 MB de RAM en móvil. En Q8_0 ocupa 351 MiB.
-- GPU recomendadas: no se especifican; el modelo está diseñado para CPU. Cualquier GPU con más de 1 GB de VRAM puede alojarlo, pero no se documentan configuraciones óptimas.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (RTX 3060, RTX 4090, etc.), aunque su diseño objetivo es CPU y móvil.
-- Opciones de despliegue: `llama.cpp`, LM Studio, PocketPal AI (iOS y Android), ChatterUI y cualquier runtime compatible con GGUF estándar. No se documenta soporte de vLLM ni TGI en la información disponible.
-- Latencia y throughput: el autor reporta más de 35 tok/s en CPU en portátiles convencionales; no se ofrecen cifras desglosadas por hardware ni para GPU.
+- VRAM/RAM para inferencia: 241 MiB en Q4_K_M, 351 MiB en Q8_0; el checkpoint F16 requiere aproximadamente el doble que Q8_0 (no se indica cifra exacta).
+- En móvil: menos de 420 MB de RAM en PocketPal AI o ChatterUI (Android e iOS).
+- Raspberry Pi 4 (4 GB) y Pi 5 (4 GB u 8 GB): ejecución verificada por el autor con demo en navegador sobre Pi 4.
+- Portátiles Windows, macOS y Linux sin GPU dedicada: ejecución en CPU documentada por el autor.
+- GPU recomendadas: no se especifican; el entrenamiento usó TPU v5e-8 y Tesla T4, pero no hay datos de inferencia en GPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`), LM Studio, PocketPal AI, ChatterUI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Tot-360M | 345 M | 4.096 | Apache-2.0 | GGUF | Hugging Face, web del proyecto |
-| Qwen2.5-0.5B | 494 M | 32.768 | Apache-2.0 | safetensors, GGUF | Hugging Face, ecosistema amplio |
-| SmolLM2-360M | 362 M | 8.192 | Apache-2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 | Apache-2.0 | safetensors, GGUF | Hugging Face |
-
-La comparación se limita a parámetros, contexto, licencia y disponibilidad, ya que no hay benchmarks publicados de Tot-360M que permitan contrastar rendimiento. Frente a Qwen2.5-0.5B y SmolLM2-360M, Tot-360M ofrece un contexto menor (4.096 frente a 32.768 y 8.192 respectivamente) y un ecosistema más reducido, pero su ventaja diferencial es el entrenamiento desde cero y el empaquetado específico para dispositivos de gama muy baja. TinyLlama-1.1B, con más parámetros, también parte de entrenamiento desde cero, pero su contexto es menor.
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la información proporcionada. Por tamaño (345 M de parámetros) y enfoque (entrenamiento desde cero con GGUF para dispositivos de consumo), podría compararse con modelos pequeños de la familia Qwen o SmolLM, pero no hay cifras publicadas en la ficha que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo de 345 M de parámetros: la capacidad de razonamiento, matemáticas y conocimiento factual es limitada en comparación con modelos de miles de millones de parámetros; no es adecuado para tareas que exijan precisión factual alta.
-- Riesgo elevado de alucinación, especialmente en dominios especializados y en preguntas abiertas.
-- Ventana de contexto de solo 4.096 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Idiomas: los metadatos declaran inglés y coreano, pero la fase SFT v2 se orienta a inglés y código; el rendimiento en coreano y en castellano no está documentado y probablemente sea bajo.
-- No se documentan mecanismos de tool calling, agentes ni razonamiento multi-paso, lo que limita su uso en pipelines automatizados complejos.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene auditar el modelo antes de integrarlo en producción.
-- El proyecto es comunitario y de un solo autor; la continuidad, el mantenimiento y las actualizaciones no están garantizados.
-- No hay benchmarks estandarizados publicados, por lo que la evaluación de calidad debe hacerse de forma empírica en el caso de uso concreto.
+- Modelo de 345 M de parámetros: capacidad de razonamiento y conocimiento factual muy limitada en comparación con modelos de miles de millones de parámetros.
+- Ventana de contexto de 4.096 tokens: insuficiente para documentos largos o conversaciones extensas.
+- Idiomas limitados a inglés y coreano; no se menciona soporte de español ni de otros idiomas.
+- Riesgo de alucinación elevado por tamaño y volumen de entrenamiento (aproximadamente 2.839 millones de tokens en Run 7).
+- El checkpoint SFT v2 está orientado a inglés y código; el soporte de coreano aparece en Run 7, que es un checkpoint de preentrenamiento, no post-entrenado.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- El recuento de parámetros figura como no verificado en la información de Hugging Face.
+- La evaluación se limita a pérdida y perplejidad; no hay benchmarks estándar que validen calidad en tareas concretas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/verycoololiver/Tot-360M-Family
-- Web del proyecto (OB Studio): https://obstudio.org/
-- Demostración en vivo en Raspberry Pi 4: https://obstudio.org/tot-360m/demo/
+- Modelo en Hugging Face: https://huggingface.co/verycoololiver/Tot-360M-Family
+- Sitio del proyecto (OB Studio): https://obstudio.org/
 - Especificación técnica y curva de pérdida: https://obstudio.org/tot-360m/
+- Demo en navegador sobre Raspberry Pi 4: https://obstudio.org/tot-360m/demo/
 - Tot Desktop AI Companion para Windows: https://obstudio.org/tools/tot/
-- Drift, navegador de IA centrado en privacidad: https://obstudio.org/tools/drift/
-- Guía para ejecutar el modelo en móvil, portátil o Raspberry Pi 4: https://obstudio.org/blog/free-local-ai-for-phone-raspberry-pi-gguf/
-- Nota sobre SFT v2 en Raspberry Pi 4: https://obstudio.org/blog/tot-360m-sft-v2-live-raspberry-pi-demo/
-- Nota sobre la expansión a contexto 4K: https://obstudio.org/blog/tot-360m-first-post-trained-4k-checkpoint/
-- Nota sobre la ronda 2 de entrenamiento: https://obstudio.org/blog/2nd-training-run-done/
-- Descarga directa Q4_K_M ronda 5: https://obstudio.org/downloads/tot_360m_run5_4k_q4_k_m.gguf
-- Descarga directa Q8_0 ronda 5: https://obstudio.org/downloads/tot_360m_run5_4k_q8_0.gguf
+- Drift Privacy-First AI Browser: https://obstudio.org/tools/drift/
+- Checkpoints Run 3 Part 2: https://huggingface.co/verycoololiver/Tot-360M-Family/tree/main/run3_part2_1568m
+- Checkpoints Run 4 (instruct 4K): https://huggingface.co/verycoololiver/Tot-360M-Family/tree/main/run4_instruct_4k
+- Checkpoints Run 7 (b7, 2.839M): https://huggingface.co/verycoololiver/Tot-360M-Family/tree/main/run7_2839m
+- Informe de evaluación Run 7: https://huggingface.co/verycoololiver/Tot-360M-Family/blob/main/run7_2839m/eval_report.md
+- Discusión sobre nombres de ficheros GGUF: https://huggingface.co/verycoololiver/Tot-360M-Family/discussions/1

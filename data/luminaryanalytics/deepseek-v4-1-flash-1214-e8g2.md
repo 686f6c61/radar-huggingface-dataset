@@ -2,111 +2,106 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-E8G2 es una cuantizacion experimental de 2 bits del modelo de mezcla de expertos (MoE) DeepSeek-V4.1-Flash-1214, publicado por el usuario LuminaryAnalytics. El modelo base, de 552.000 millones de parametros totales y 40 capas, se comprime de 288,8 GB en MXFP4 a 136,0 GB mediante el esquema propietario E8G2, que empaqueta cada 8 pesos en un entero de 16 bits (8 bits de signo y un indice de 8 bits sobre un unico codebook Lloyd-Max FP16 de 4 KB). El resultado completo ocupa 145,6 GB, o 153,6 GB si se incluye el drafter de decodificacion especulativa DSpark de 3 capas.
+DeepSeek-V4.1-Flash-1214-E8G2 es una cuantizacion agresiva a 2 bits del modelo multimodal DeepSeek-V4.1-Flash-1214, publicado por LuminaryAnalytics. El modelo original es un Mixture-of-Experts (MoE) de 552B parametros con 40 capas y capacidad de vision y texto, y esta variante lo comprime a 141,8 GB (140,8 GB de texto y 0,97 GB de torre de vision en BF16) mediante una tecnica propia denominada E8G2, que empaqueta cada 8 pesos en un entero de 16 bits con un codebook universal de 4 KB.
 
-La relevancia de esta ficha radica en que propone una via para ejecutar un modelo MoE de 552B en hardware de consumo: con streaming desde SSD NVMe sin cache, el modelo completo se ejecuta en 15,4-23,4 GB de RAM total en Apple Silicon, a 3-6 tokens por segundo, y el autor ha medido kernels CUDA en una RTX 5090 de 32 GB. Es, por tanto, una propuesta de investigacion sobre compresion extrema y ejecucion fuera de VRAM, no un modelo nuevo ni un checkpoint de produccion.
+La relevancia de esta ficha radica en que demuestra que un MoE de 552B puede ejecutarse en hardware de consumo (Apple Silicon, en concreto un M3 Ultra) con solo 15 GB de RAM, leyendo pesos directamente desde SSD NVMe sin cachear a traves de un mecanismo de zero-copy hacia Metal. Incluye ademas un drafter de decodificacion especulativa (DSpark) comprimido con el mismo esquema y un sistema de enrutado consciente de cache (GeoTier-CacheDrop) que reduce el trafico de NVMe 4x.
 
-La informacion disponible sobre el modelo base es escasa: la model card se centra en el esquema de compresion y en los benchmarks de ejecucion, y no documenta la arquitectura interna, los datos de entrenamiento ni el contexto del modelo original.
+El modelo esta orientado a inferencia local en Mac con la libreria MLX, y su licencia MIT permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas, texto); el esquema de atencion del modelo base no se detalla en la informacion disponible |
-| Parametros totales | 552B (543,6B en 15.360 expertos enrutados + 8,4B en backbone de precision completa) |
-| Parametros activos | 6 expertos enrutados por paso (k=6); el numero exacto de parametros activos no se indica en la informacion disponible |
+| Arquitectura | Transformer MoE multimodal (vision + texto), 40 capas, con drafter DSpark de 3 capas |
+| Parametros totales | 552B (543,6B en 15.360 expertos enrutados + 8,4B en backbone) |
+| Parametros activos | No disponible (top-k de enrutado: k=6 en modo lossless, top-2/top-3 en CacheDrop) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | E8G2 a 2,000 bpw exactos en los expertos enrutados (DCT-II por bloques de 256 + codebook universal de 4 KB); backbone en FP8 (mxfp8), BF16 o FP32 |
+| Tipos de cuantizacion | E8G2 2-bit (2.000 bpw), Q4 g=64 para backbone, BF16 para torre de vision, MXFP4 para drafter nativo |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX); incluye `e8g2_basis_cb.safetensors` y `dspark_mtp.safetensors` |
+| Formato de pesos | safetensors (libreria MLX) |
+| Tamano del repo | 163,2 GB |
+| Torre de vision | ViT de 32 capas, 1024 dim, BF16 (0,97 GB) |
+| Drafter especulativo | DSpark 3 capas, MXFP4 nativo (7,95 GB) o E8G2+Q4 (3,86 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 40 capas con 15.360 expertos enrutados que suman 543,6B de parametros, mas un backbone de 8,4B en precision completa (FP8/BF16/FP32). La cuantizacion E8G2 actua solo sobre las matrices de pesos de los expertos enrutados: cada matriz se rota dos veces mediante una DCT-II con signo por bloques de 256 (con una cache L1 de 256 KB, sin ocupar disco), y cada grupo de 8 pesos se empaqueta en un entero de 16 bits compuesto por 8 bits de signo y un indice de 8 bits sobre un unico codebook FP16 Lloyd-Max de 4 KB compartido por todos los expertos. No hay codebooks por experto, ni codificacion entropica de longitud variable, ni buffer descomprimido en VRAM.
+El modelo base es un Mixture-of-Experts de 40 capas con 15.360 expertos enrutados que suman 543,6B parametros, mas un backbone de 8,4B parametros. La torre de vision es un ViT de 32 capas y 1024 dimensiones con un aligner 3x3, mantenido en BF16 completo para evitar perdida de calidad en tareas visuales. El modelo incluye un drafter especulativo DSpark de 3 capas que acelera la decodificacion.
 
-El paquete incluye un drafter DSpark de 3 capas y 7,95 GB (`dspark_mtp.safetensors`) para decodificacion especulativa, con paridad greedy bit-exacta en 40 de 40 capas segun el autor. Se omiten las tablas Engram de n-gramas de 197 GB (capas 1 y 14) y el codificador de vision, siguiendo el modelo de texto nativo de `mlx_lm`. No se documentan en la informacion disponible los datos de entrenamiento, el proceso de alineacion (RLHF/DPO) ni innovaciones del modelo base distintas de las del esquema de compresion.
+La innovacion principal de esta variante es la compresion E8G2: cada matriz de pesos de experto se rota mediante una DCT-II firmada por bloques de 256 (con una cache L1 de 256 KB), y despues cada 8 pesos se empaquetan en un entero de 16 bits (8 bits de signo y 8 bits de indice en un codebook FP16 Lloyd-Max universal de 4 KB). No hay codebooks por experto ni codificacion entropica de longitud variable. El backbone se ofrece en dos variantes: FP8/BF16 nativo (9,73 GB) o Q4 con grupo de 64 (4,77 GB). El sistema GeoTier-CacheDrop bloquea los expertos primarios top-2 o top-3 por token, mantiene en cache GPU los expertos top-6 ya residentes y omite los fallos de cola fria, reduciendo el trafico NVMe 4x sin sustituir expertos erroneos. La capa de acceso a disco usa `pread()` en C++17 con `F_NOCACHE=True` y escritura directa a tensores Metal unificados, eliminando copias redundantes de RAM a GPU.
+
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas de RLHF o DPO, ya que esta ficha describe una cuantizacion y no el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion en modo texto (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matematicas: el autor reporta 4,70 tokens por paso con DSpark en regimen SSD para tareas de matematicas, lo que sugiere soporte de razonamiento, aunque no se detallan capacidades especificas.
-- Generacion de codigo: el benchmark de DSpark reporta 3,98 tokens por paso en regimen de codigo.
-- Decodificacion especulativa nativa mediante el drafter DSpark de 3 capas (hasta 3,72-4,70 tokens por paso en streaming SSD).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, function calling y uso de agentes: no documentados en la informacion disponible.
-- Vision: el codificador de vision del modelo base se omite en este paquete, por lo que no hay soporte multimodal.
+- Generacion de texto y razonamiento multi-paso con modo thinking opcional (etiquetas think).
+- Resolucion de problemas matematicos (GSM8K) y generacion de codigo (HumanEval).
+- Capacidades multimodales: OCR, matematicas sobre imagenes, conteo de objetos y comparacion de multiples imagenes.
+- Soporte de tool calling y function calling (heredado del modelo base, no verificado en la model card).
+- Decodificacion especulativa mediante el drafter DSpark, con hasta 3,45 tokens por paso (3,98 en codigo).
+- Ejecucion local en Apple Silicon con MLX, incluyendo inferencia desde SSD NVMe sin cachear.
+- Enrutado consciente de cache (GeoTier-CacheDrop) para reducir el trafico de disco en entornos con RAM limitada.
 
 ## Casos de uso
 
-- Investigacion en compresion extrema de MoE: el paquete permite reproducir el esquema E8G2 sobre un MoE de 552B y medir el impacto de 2,000 bpw en calidad y velocidad, con scripts de ejecucion incluidos en `torus_compress/`.
-- Ejecucion de un modelo de 552B en un Mac con 192 GiB o mas de RAM unificada: con el modelo completo en memoria y DSpark se alcanzan 23-27 tokens por segundo, util para experimentacion local sin GPU de datacenter.
-- Streaming desde SSD NVMe en equipos de 16-24 GB de RAM: el modo `--stream-ssd` con cache LRU de 6 GB ejecuta el modelo completo a 3-6 tokens por segundo, adecuado para prototipos y pruebas de concepto en portatiles o equipos de gama media.
-- Validacion de kernels CUDA para inferencia fuera de VRAM: el benchmark `bench_cuda_e8g2.cu` mide el kernel fusionado E8G2 (1.556,7 Gweights/s con k=6 en una RTX 5090) y el pipeline asincrono de PCIe de 40 capas con doble buffer, util para ingenieros que desarrollen tecnicas de offloading.
-- Estudio de decodificacion especulativa con drafter acoplado: el DSpark de 3 capas permite comparar regimenes con y sin especulacion en el mismo checkpoint, con paridad greedy verificada.
-- Evaluacion de cache de expertos: el autor reporta tasas de acierto del 53,5-62,1% cacheando solo 16 de 384 expertos (4,2%, 5,66 GB), un caso de estudio para diseno de politicas de cache en MoE.
-- Base para portar el esquema a otros MoE: la combinacion de DCT-II por bloques y codebook universal de 4 KB es independiente del modelo y puede aplicarse a otros checkpoints con estructura de expertos.
+- Inferencia local de un MoE de 552B en un Mac con 15 GB de RAM: el modelo puede ejecutarse leyendo pesos desde SSD NVMe sin cachear gracias a la compresion E8G2 y al acceso zero-copy a Metal, lo que permite probar modelos de gran escala en hardware de consumo.
+- Evaluacion de tecnicas de cuantizacion extrema: investigadores pueden reproducir los benchmarks de GSM8K (96% en modo lossless) y HumanEval (90% Pass@1) para validar la perdida de precision de la cuantizacion a 2 bits.
+- Procesamiento de documentos con OCR y matematicas sobre imagenes: la torre de vision en BF16 completo permite extraer texto de imagenes y resolver operaciones aritmeticas sobre contenido visual, como se demuestra con `(17 × 6) + 23 = 125`.
+- Comparacion de imagenes multiples: el modelo puede analizar y contrastar varias imagenes en una misma conversacion, util para tareas de control de calidad visual o catalogacion.
+- Generacion de codigo en pipelines locales: con 90% Pass@1 en HumanEval y decodificacion especulativa que alcanza 3,98 tokens por paso en codigo, es adecuado para asistencia de programacion en entornos sin conexion.
+- Investigacion sobre decodificacion especulativa: el drafter DSpark comprimido a 3,86 GB permite estudiar el impacto de la compresion en la tasa de aceptacion de tokens draft.
+- Prototipado de agentes multimodales en Mac: la combinacion de vision, texto y tool calling (heredado) permite construir agentes locales que procesan imagenes y ejecutan acciones.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de ejecucion en vivo, no de calidad del modelo (no hay MMLU, HumanEval ni GSM8K en la informacion disponible).
+Resultados publicados en la model card, evaluados sobre slices contiguos de los conjuntos de test de Hugging Face, con `F_NOCACHE=True` y `thinking=False`, en 26,9 GB de RAM:
 
-Generacion de texto de 552B en Apple M3 Ultra (MLX):
+| Benchmark | Lossless k=6 | GeoTier-CacheDrop (a=3) | DeepSeek-V4.1-Flash oficial |
+|---|---|---|---|
+| GSM8K (test[0:25], 0-shot) | 24/25 (96,0%) | 22/25 (88,0%) | 93,0% (8-shot) |
+| HumanEval (test[0:20], Pass@1) | 18/20 (90,0%) | 18/20 (90,0%) | 79,4% (full 164) |
+| Vision + texto (OCR, matematicas, multi-imagen) | 3/3 PASS | 3/3 PASS | Multimodal VL |
 
-| Regimen | RAM activa GPU | RAM total | k activo | Tokens/paso | Decode medio | Decode pico |
+Rendimiento de generacion en Apple M3 Ultra:
+
+| Regimen | Backbone + Drafter | RAM activa GPU | RAM total | Tokens/paso | Decode medio | Decode pico |
 |---|---|---|---|---|---|---|
-| E8G2 en RAM completa (k=6) | 145,6 GB | 145,6 GB | 6,00/6 | 1,00 | 17,51 tok/s | 17,76 tok/s |
-| E8G2 en RAM + DSpark | 153,6 GB | 153,6 GB | 6,00/6 | 3,45 (3,98 codigo) | 23,13 tok/s | 26,68 tok/s |
-| E8G2 en SSD NVMe (F_NOCACHE) | 9,73 GB | 15,4 GB | 6,00/6 | 1,00 | 3,06 tok/s | 3,07 tok/s |
-| SSD NVMe + Nucleus (p=0,75) | 9,73 GB | 15,4 GB | 4,01/6 | 1,00 | 3,41 tok/s | 3,45 tok/s |
-| SSD NVMe + DSpark | 17,68 GB | 23,4 GB | 6,00/6 | 3,72 (4,70 matematicas) | 4,65 tok/s | 5,99 tok/s |
-
-Kernels CUDA en NVIDIA GeForce RTX 5090 (32 GB, sm_120, 170 SMs):
-
-| Medicion | Valor observado |
-|---|---|
-| Paridad FP32 frente a referencia CPU (4608x5120) | max_abs_diff = 8,35e-7 |
-| Kernel E8G2 fusionado en VRAM (k=1 experto, 35,4M pesos) | 0,0288 ms (1.229,9 Gweights/s) |
-| Kernel E8G2 fusionado en VRAM (k=6 expertos, 212,3M pesos) | 0,1364 ms (1.556,7 Gweights/s = 3,113 TB/s BF16-eq) |
-| PCIe asincrono con doble buffer, 40 capas (2 fallos/capa, B=1) | 49,60 ms (14,28 GB/s) |
-| PCIe asincrono + DSpark (2 fallos/capa, B=6) | 50,16 ms (99% del computo de verificacion oculto; 78,7 tok/s MoE) |
-
-El autor proyecta 60-100+ tok/s extremo a extremo en un escritorio con PCIe Gen5 x16 nativo, pero no hay medicion end-to-end publicada en RTX 5090: el runner PyTorch/CUDA completo desde SSD/DDR5 esta anunciado como siguiente lanzamiento.
+| Full-RAM E8G2 (k=6) | FP8/BF16 | 145,6 GB | 145,6 GB | 1,00 | 17,51 tok/s | 17,76 tok/s |
+| Full-RAM E8G2 + DSpark | FP8 + MXFP4 | 153,6 GB | 153,6 GB | 3,45 (3,98 codigo) | 23,13 tok/s | 26,68 tok/s |
+| SSD baseline v2 (F_NOCACHE) | FP8 (pread Python) | 9,73 GB | 15,4 GB | 1,00 | 3,06 tok/s | 3,07 tok/s |
+| SSD + DSpark v3 (zero-copy) | FP8 + MXFP4 | 9,73 GB | 15,04 GB | 1,00 | 11,96–14,12 tok/s | 17,38 tok/s medio / 21,50 pico |
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia en RAM completa: 145,6 GB sin DSpark y 153,6 GB con DSpark; se recomiendan 192 GiB o mas de memoria unificada en Apple Silicon.
-- Streaming desde SSD NVMe: 15,4 GB de RAM total sin DSpark y 23,4 GB con DSpark (con cache de 6 GB de expertos, 16 de 384).
-- GPU recomendadas: Apple M3 Ultra con 192 GiB o mas para el modo RAM completa; NVIDIA RTX 5090 (32 GB) validada a nivel de kernel CUDA y pipeline PCIe, pero sin runner end-to-end publicado.
-- Cabe en GPU de consumo: solo en regimen de streaming desde SSD/DDR5; en una RTX 5090 el modelo completo no cabe en VRAM (145,6 GB frente a 32 GB).
-- Opciones de despliegue: MLX y `mlx-lm` (requiere `mlx >= 0.32` con soporte `deepseek_v41`) para Apple Silicon; kernels CUDA propios (`geotier_cuda.cu`, `bench_cuda_e8g2.cu`) para NVIDIA. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 17,51-26,68 tok/s en M3 Ultra con RAM completa; 3,06-5,99 tok/s en streaming SSD; 49,60-50,16 ms por paso de 40 capas en el pipeline PCIe de la RTX 5090.
+- VRAM/RAM estimada: 15,0 GB en modo SSD con CacheDrop; 26,9 GB para benchmarks completos; 145,6 GB en modo full-RAM sin drafter; 153,6 GB en full-RAM con DSpark.
+- GPU recomendadas: Apple M3 Ultra (unica plataforma verificada en la model card). No hay datos para NVIDIA A100, H100 o RTX 4090, ya que la libreria es MLX (Apple Silicon).
+- Cabe en consumer GPU: si, en Apple Silicon con 16 GB o mas de RAM unificada en modo SSD; no hay datos para GPUs consumer NVIDIA.
+- Opciones de despliegue: MLX (libreria nativa del repo), con scripts propios `torus_compress/geotier_nvme.cpp` y `torus_compress/eval_ds41_benchmarks.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 11,96–14,12 tok/s en 15 GB de RAM; 15,23–19,05 tok/s en 26,9 GB; hasta 21,16 tok/s pico en 30,8 GB; 23,13 tok/s medio en full-RAM con DSpark.
 
 ## Comparativa con modelos similares
 
-No hay datos de calidad del modelo base en la informacion disponible, por lo que la comparativa se limita a caracteristicas estructurales y de despliegue.
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-E8G2 (este) | 552B totales, MoE de 40 capas | No disponible | 2,000 bpw en expertos (E8G2), backbone FP8/BF16/FP32 | MIT | Hugging Face, 0 descargas, 0 likes |
-| DeepSeek-V4.1-Flash-1214 (base) | 552B totales, MoE de 40 capas | No disponible | MXFP4 (288,8 GB) | MIT | Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| DeepSeek-V4.1-Flash-1214 (base) | 552B MoE | No disponible | GSM8K 93,0% (8-shot), HumanEval 79,4% | No disponible | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-E8G2 (esta ficha) | 552B MoE, 2-bit | No disponible | GSM8K 96,0% (0-shot, k=6), HumanEval 90,0% | MIT | Hugging Face |
+| Alternativas de 2 bits comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion sobre otros modelos de la misma categoria (MoE de ~500B cuantizados a 2 bits para ejecucion local) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion de 2 bits: la perdida de calidad frente al modelo base no esta cuantificada en la informacion disponible; no hay evaluaciones de perplejidad ni de benchmarks de calidad.
-- El paquete omite las tablas Engram de n-gramas de 197 GB y el codificador de vision, por lo que no reproduce el comportamiento completo del modelo base.
-- No hay runner end-to-end en CUDA/PyTorch para RTX 5090: las cifras de la GPU son de kernels y pipeline PCIe, no de generacion completa.
-- El proyecto tiene 0 descargas y 0 likes, fue creado y actualizado el 16 de diciembre de 2026, y el autor es un usuario individual; no hay evidencia de validacion independiente.
-- El esquema E8G2 y sus scripts son codigo propio del autor, no integrados en `mlx-lm` ni en otras librerias estandar.
-- La licencia MIT del paquete no exime de verificar la licencia y las condiciones del modelo base DeepSeek-V4.1-Flash-1214 antes de uso comercial.
-- El rendimiento en streaming SSD (3-6 tok/s) es bajo para uso interactivo en produccion.
-- Riesgo de alucinacion y sesgos del modelo base: no documentados en la informacion disponible.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide evaluar el uso multilingue o con contextos largos.
+- La cuantizacion a 2 bits introduce perdida de precision: el modo CacheDrop reduce GSM8K de 96,0% a 88,0%, aunque HumanEval se mantiene en 90,0%.
+- Las tablas de n-gramas Engram (197 GB, capas 1 y 14) se omiten en esta variante, lo que puede afectar capacidades dependientes de memoria de n-gramas.
+- El rendimiento depende criticamente de la velocidad del SSD NVMe: en modo SSD sin cache, el throughput cae a 3,06 tok/s en el baseline v2, y solo la optimizacion zero-copy recupera 11,96–14,12 tok/s.
+- La libreria MLX limita el despliegue a Apple Silicon; no hay soporte verificado para CUDA ni GPUs NVIDIA.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto, lo que impide evaluar su adecuacion para produccion multilingue o de contexto largo.
+- El modelo base no incluye datos de entrenamiento ni de alineacion (RLHF/DPO) en la informacion disponible, por lo que no se puede evaluar el riesgo de alucinacion mas alla de los benchmarks publicados.
+- Los benchmarks se evaluaron sobre slices pequenos (25 y 20 ejemplos), no sobre los conjuntos completos, lo que limita la significancia estadistica de los resultados.
+- La licencia MIT permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LuminaryAnalytics/DeepSeek-V4.1-Flash-1214-E8G2
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Paper (Zenodo DOI): https://doi.org/10.5281/zenodo.25259531
-- Repositorio de scripts: carpeta `torus_compress/` dentro del repositorio de Hugging Face (no se proporciona URL independiente)

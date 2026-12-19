@@ -2,103 +2,97 @@
 
 ## Resumen
 
-dflash-target-drift es un conjunto de adaptadores LoRA de PEFT para el modelo objetivo Qwen/Qwen3-4B, disenados especificamente para mejorar la eficiencia de la decodificacion especulativa con el drafter congelado z-lab/Qwen3-4B-DFlash-b16. El objetivo no es mejorar la calidad del modelo, sino hacer que el modelo objetivo sea mas facil de predecir para el drafter, reduciendo el numero de pasos del objetivo necesarios durante la decodificacion especulativa. Es un proyecto de curso desarrollado entre el 10 de octubre y el 3 de diciembre de 2026.
+`dflash-target-drift` es un conjunto de adaptadores LoRA publicados por el usuario vipenl26 (proyecto de curso de IIIT Hyderabad, 2026) para el modelo base Qwen/Qwen3-4B. Su proposito es experimental: modificar el modelo grande (target) para que un drafter congelado de decodificacion especulativa, el DFlash-b16 de z-lab, acierte mas bloques y se reduzca la latencia de inferencia sin tocar los pesos del drafter.
 
-La relevancia tecnica del trabajo reside en su enfoque poco habitual: en lugar de entrenar o ajustar el drafter (la practica habitual en decodificacion especulativa), se ajusta el modelo objetivo con LoRA en las capas 34 y 35, que quedan por encima de las capas de caracteristicas del drafter (1, 9, 17, 25, 33), de modo que las caracteristicas de entrada del drafter no cambian. Se combinan dos lineas de entrenamiento: SFT sobre rollouts liderados por el drafter y RL on-policy con una recompensa que premia respuestas correctas y un termino de "draftabilidad" (tokens por ronda bajo el drafter congelado).
+El repositorio no contiene pesos del drafter, solo adaptadores PEFT (safetensors, ~0.1 GB) entrenados con SFT sobre respuestas generadas por el drafter y filtradas por la brecha de log-probabilidades del modelo grande. Los resultados publicados en la model card muestran que el ajuste mejora la velocidad (hasta x1.185 con la regla de aceptacion delta-4) pero degrada la precision entre 1.34 y 2.90 puntos porcentuales, lo que convierte al proyecto en un estudio de compromiso entre velocidad y exactitud mas que en un modelo listo para produccion.
 
-El adaptador principal, `guarded-rl-main`, logra un incremento de throughput de x1.039 (intervalo de confianza del 95 %: 1.005-1.075) con una regla de aceptacion estricta y sin perdida, manteniendo la precision dentro del ruido estadistico (+0.18 puntos). Con una regla relajada (delta-4, con perdida) el throughput sube a x1.159 a costa de una caida de precision de -0.40 puntos. El alcance es acotado: un unico modelo objetivo, un unico drafter y solo decodificacion greedy.
+Es relevante como referencia tecnica para quienes investigan decodificacion especulativa con drafters congelados y quieren entender el coste de alinear el target con el drafter, asi como para reproducir el pipeline de evaluacion (GSM8K, MATH-500, HumanEval, MBPP) sobre una RTX 3090.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-4B |
-| Parametros totales | 7,34 M por adaptador (rank 64, alpha 128) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | heredada del modelo base Qwen3-4B (no especificada en la informacion disponible) |
-| Tipos de cuantizacion | no disponible (adaptadores entrenados y evaluados en BF16) |
+| Arquitectura | Transformer (Qwen3-4B) con adaptadores LoRA PEFT (rank 64, alpha 128, dropout 0) en modulos lineales q, k, v, o, gate, up, down de las capas 34 y 35 |
+| Parametros totales | 7.34 M de parametros entrenables en los adaptadores (sobre el base Qwen3-4B, cuyos parametros totales no se detallan en la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los resultados publicados usan BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA de PEFT) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA; el base se descarga por separado desde Qwen/Qwen3-4B) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se aplican exclusivamente a las capas 34 y 35 del modelo objetivo Qwen3-4B, sobre todos los modulos lineales (q, k, v, o, gate, up, down), con rank 64, alpha 128 y dropout 0. La eleccion de las capas 34 y 35 es deliberada: quedan por encima de las capas de caracteristicas del drafter DFlash (1, 9, 17, 25, 33), por lo que las caracteristicas de entrada del drafter congelado no se modifican. Cada adaptador tiene 7,34 M parametros.
+El modelo base es Qwen/Qwen3-4B (revision `1cfa9a7208912126459214e8b04321603b3df60c`) y los adaptadores son LoRA de rango 64 y alpha 128 aplicados exclusivamente a las capas 34 y 35 en todos los modulos lineales (q, k, v, o, gate, up, down), lo que suma 7.34 M de parametros entrenables. El drafter utilizado como referencia es z-lab/Qwen3-4B-DFlash-b16 (revision b74e3a3), que permanece congelado y no se incluye en el repositorio.
 
-Se publican cinco adaptadores con tres lineas de entrenamiento. La linea SFT (`g8k0-sft`) entrena 2 epocas con lr 1e-4 sobre 34.106 filas completadas de 40.000 rollouts liderados por el drafter (regla relax-g8-k0-open, aproximadamente un 10 % de tokens generados solo por el drafter). La linea RL on-policy (`guarded-rl-main`) parte de `g8k0-sft` y optimiza una recompensa igual a correcto x (1 + ln tpr), donde tpr es tokens por ronda bajo el drafter DFlash congelado; las respuestas incorrectas reciben recompensa 0, con penalizacion KL de 0,02 respecto al objetivo original, 300 pasos x 8 prompts x 8 muestras, temperatura 1,0 y lr 2e-5, sobre prompts de entrenamiento de MATH, GSM8K y MBPP. El control `guarded-rl-lam0` usa la misma receta pero con recompensa solo por correccion (lambda 0) y KL 0,00701. Los adaptadores `dspark-g4-w1` y `dspark-g4-w3` se entrenaron con rollouts del drafter DSpark (deepseek-ai/dspark_qwen3_4b_block7) con peso 1 y 3 sobre tokens generados solo por el drafter.
+El entrenamiento es SFT durante 2 epocas con learning rate 1e-4 sobre rollouts liderados por el drafter. En el adaptador `g8k0-sft` se usaron 34,106 de 40,000 respuestas generadas por el drafter DFlash, conservando una prediccion erronea si la brecha del modelo grande era como maximo 8 nats (el 10.3 % de los tokens son solo del drafter); los prompts provienen de Nemotron Post-Training V2 y CodeAlpaca. Los adaptadores `dspark-g4-w1` y `dspark-g4-w3` se entrenaron con 34,706 filas de rollouts del drafter DSpark (DeepSeek, bloque 7) con brecha maxima de 4 nats y pesos 1 y 3 sobre los tokens solo del drafter, respectivamente. Cada carpeta incluye un `training-record.json` con la configuracion completa y el manifiesto de datos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento sobre el modelo base Qwen3-4B (matematicas, codigo, problemas de nivel GSM8K, MATH-500, HumanEval y MBPP).
-- Aceleracion de decodificacion especulativa: reduce los pases del objetivo necesarios bajo el drafter DFlash-b16, aumentando tokens por ronda.
-- Compatibilidad con la regla de aceptacion estricta (sin perdida) y con la regla relajada delta-4 (con perdida).
-- Integracion directa con el ecosistema PEFT/transformers mediante `merge_and_unload()` para su uso como objetivo de DFlash.
-- No anade capacidades nuevas al modelo base: no hay tool calling, agentes, vision ni audio especificos de estos adaptadores.
-- Capacidades multilingues: no disponibles en la informacion proporcionada (heredadas del modelo base, no evaluadas).
+- Generacion de texto autoregresiva heredada de Qwen3-4B, evaluada en tareas de razonamiento matematico (GSM8K, MATH-500) y generacion de codigo (HumanEval, MBPP).
+- Integracion con decodificacion especulativa mediante el drafter DFlash-b16 (bloque 16) y, para los adaptadores `dspark-g4-*`, con el drafter DSpark (bloque 7).
+- Regla de aceptacion opcional `delta-4`: acepta la primera prediccion erronea del drafter si el modelo grande casi coincide (brecha de hasta 4 nats), solo si una prediccion posterior acierta, con un maximo de 2 por bloque y un presupuesto por respuesta. Es una regla con perdida: puede cambiar la respuesta final.
+- Modo de pensamiento desactivado ("thinking off") en todas las evaluaciones publicadas; no se documenta el comportamiento con thinking activado.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion con decodificacion especulativa: fusionar `guarded-rl-main` en Qwen3-4B y usarlo como objetivo de DFlash para obtener un x1.039 de throughput sin perdida de precision, reduciendo coste por token en servicios de generacion de texto.
-- Despliegue con regla relajada en escenarios tolerantes a errores: usar delta-4 para alcanzar x1.159 de throughput en tareas donde una caida de -0.40 puntos de precision es aceptable (por ejemplo, generacion de borradores o resumenes no criticos).
-- Servicio de razonamiento matematico: el adaptador se entrena con prompts de MATH y GSM8K y mantiene la precision dentro del ruido, por lo que es adecuado para asistentes de resolucion de problemas con latencia reducida.
-- Generacion de codigo asistida: a pesar de que HumanEval es el conjunto debil (-3.05 puntos con regla estricta), el adaptador puede usarse en pipelines de autocompletado donde el throughput importa mas que la precision marginal.
-- Investigacion en decodificacion especulativa: sirve como referencia reproducible para estudiar el ajuste del objetivo en lugar del drafter, con configuraciones y manifiestos de datos publicados en `training-record.json`.
-- Prototipado en GPU de consumo: al ser un adaptador de 7,34 M parametros sobre Qwen3-4B, cabe en una RTX 3090 (la evaluacion se realizo en esa GPU), lo que facilita experimentacion local.
-- Benchmarking de reglas de aceptacion: util para comparar reglas estrictas frente a relajadas (delta-4) midiendo el compromiso entre throughput y precision.
+- Investigacion en decodificacion especulativa: usar `g8k0-sft` o los adaptadores `dspark-g4-*` como punto de partida para estudiar cuanto se puede acelerar un drafter congelado ajustando el target, comparando tokens por comprobacion, velocidad y tiempo por respuesta frente al modelo original.
+- Reproduccion de experimentos academicos: el repositorio de GitHub incluye codigo, tests, scripts de ejecucion, informe final y catalogo de experimentos, lo que permite replicar la evaluacion en GSM8K, MATH-500, HumanEval y MBPP sobre una RTX 3090 en BF16 con decodificacion greedy.
+- Analisis de compromiso precision-latencia: sirve para cuantificar el coste en exactitud (-1.34 a -2.90 puntos con la regla estricta y delta-4) frente a la ganancia de velocidad (x1.110 a x1.185) antes de decidir si merece la pena desplegar un esquema de decodificacion especulativa en un servicio real.
+- Estudio de reglas de aceptacion con perdida: el adaptador permite evaluar la regla `delta-4` y medir su impacto en la longitud de las respuestas (7.3 % mas largas en `g8k0-sft`) y en el tiempo por respuesta (x0.861 con delta-4 frente a x0.966 con comprobacion estricta).
+- Base para experimentos de alineacion target-drafter: los adaptadores `dspark-g4-w1` y `dspark-g4-w3` permiten comparar el efecto del peso sobre tokens solo del drafter (-1.43 y -2.05 puntos respectivamente con el drafter DSpark oficial).
+- Docencia y formacion: el proyecto (curso Programming AI Accelerators, IIIT Hyderabad, 2026) incluye blog, diapositivas y un informe final que documentan el metodo completo, util como material de referencia para cursos sobre aceleradores de IA.
 
 ## Benchmarks y rendimiento
 
-Resultados en RTX 3090, decodificacion greedy, BF16. Precision sobre 2.240 problemas (GSM8K 1.319, MATH-500 500, HumanEval 164, MBPP 257; limite 2.048 tokens). Velocidad sobre 160 prompts (5 conjuntos x 32, incluido MT-Bench), 3 pasadas, GPU en exclusiva. Intervalos de confianza del 95 % por bootstrap emparejado.
+Resultados publicados en la model card (RTX 3090, decodificacion greedy, BF16; precision sobre 2,240 problemas de GSM8K, MATH-500, HumanEval y MBPP; velocidad en tokens por segundo sobre 160 prompts x 3 ejecuciones; intervalos de confianza al 95 % por bootstrap emparejado; n.s. = no significativo):
 
-| Adaptador | Regla | Throughput | Tiempo total | Tokens por ronda | Cambio de precision |
+| Modelo grande | Comprobacion | Tokens por comprobacion | Velocidad | Tiempo por respuesta | Precision (puntos) |
 |---|---|---:|---:|---:|---:|
-| ninguno (referencia) | estricta | x1.000 (146,6 tok/s) | x1.000 | 6,773 | 0 (85,18 %) |
-| `guarded-rl-main` | estricta (sin perdida) | x1.039 [1.005, 1.075] | x0.937 | x1.030 [1.021, 1.039] | +0.18 [-0.89, +1.21] |
-| `guarded-rl-main` | delta-4 (con perdida) | x1.159 [1.111, 1.209] | x0.853 | x1.148 | -0.40 [-1.52, +0.71] |
-| ninguno | delta-4 (con perdida) | x1.097 | - | x1.132 | -0.85 [-1.96, +0.31] |
-| `guarded-rl-lam0` | estricta | no cronometrado | - | x1.020 [1.010, 1.030] | +0.54 [-0.49, +1.56] |
-| `g8k0-sft` | estricta | x1.110 (longitud x1.073) | x0.966 (n.s.) | x1.035 [1.024, 1.046] | -1.34 [-2.41, -0.31] |
-| `g8k0-sft` | delta-4 | x1.185 | x0.861 | x1.161 | -2.90 [-4.15, -1.65] |
+| Original (referencia DFlash) | estricta | 6.77 | x1.000 | x1.000 | 85.18 % correctas |
+| Original | delta-4 | x1.132 | x1.097 | x0.934 | -0.85 [-1.96, +0.31] |
+| `g8k0-sft` (LoRA Eval 2) | estricta | x1.035 | x1.110 | x0.966 (n.s.) | -1.34 [-2.41, -0.31] |
+| `g8k0-sft` (LoRA Eval 2) | delta-4 | x1.161 | x1.185 | x0.861 | -2.90 [-4.15, -1.65] |
+| Full finetune, 36 capas (no subido) | estricta | x1.034 | x1.054 | x0.902 | -3.35 [-4.78, -1.92] |
+| Full finetune, 36 capas (no subido) | delta-4 | x1.155 | x1.194 | x0.807 | -5.36 [-6.88, -3.84] |
 
-Los adaptadores `dspark-g4-w1` y `dspark-g4-w3` se evaluaron con el drafter oficial DSpark, no con DFlash: W1 -1.43 puntos y x1.015 tokens por ronda; W3 -2.05 puntos y x1.000. Ambos fallaron. El conjunto debil es HumanEval (`guarded-rl-main` estricto -3.05 puntos; con delta-4 -4.88 puntos; ningun intervalo excluye 0). MT-Bench no tiene evaluador en este estudio.
+Notas adicionales de la model card: las respuestas de `g8k0-sft` son un 7.3 % mas largas, por lo que el tiempo por respuesta solo baja un 3.4 % (no significativo). En ambos modelos entrenados el intervalo de precision queda por debajo de cero: entrenar hacia el drafter tambien cambia las decisiones propias del modelo y algunas rompen respuestas. Los adaptadores `dspark-g4-w1` y `dspark-g4-w3`, evaluados con el drafter oficial DSpark (DeepSeek, bloque 7), obtienen -1.43 y -2.05 puntos y x1.015 y x1.000 tokens por comprobacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,1 GB; el modelo base Qwen3-4B en BF16 requiere aproximadamente 8-9 GB, por lo que el conjunto completo cabe en GPUs de consumo de 12 GB o mas.
-- GPU utilizada en la evaluacion: RTX 3090 (BF16, GPU en exclusiva).
-- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090, RTX 4080 y similares con al menos 12 GB de VRAM en BF16; con cuantizacion del base se reduce el requisito, aunque la informacion no especifica cuantizaciones probadas.
-- Opciones de despliegue: transformers + PEFT (con `merge_and_unload()`), decodificador oficial DFlash (commit 94e4abc); vLLM, llama.cpp, Ollama o TGI no estan documentados en la informacion disponible.
-- Latencia y throughput: 146,6 tok/s de referencia en RTX 3090; x1.039 con `guarded-rl-main` estricto y x1.159 con delta-4.
+- Los adaptadores ocupan ~0.1 GB en disco y se aplican sobre Qwen3-4B en BF16; la VRAM necesaria para inferencia depende del modelo base (no se detalla en la informacion disponible).
+- Las evaluaciones publicadas se ejecutaron en una RTX 3090 (24 GB) con BF16 y decodificacion greedy, sin GPU compartida.
+- No se documentan requisitos para otras GPU (A100, H100, RTX 4090, etc.) ni estimaciones de VRAM por cuantizacion.
+- Despliegue: la model card muestra el uso con `transformers` + `peft` (`PeftModel.from_pretrained` y `merge_and_unload`) y el decodificador oficial DFlash (commit 94e4abc). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la referencia original rinde 6.77 tokens por comprobacion a velocidad x1.000; con `g8k0-sft` y delta-4 se alcanza x1.185 de velocidad y x0.861 de tiempo por respuesta. No se publican valores absolutos de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables directos en la informacion proporcionada (se trata de adaptadores especificos para un drafter concreto). Como referencia interna, se comparan las lineas de adaptadores publicadas:
-
-| Adaptador | Parametros | Throughput (estricto) | Cambio de precision | Licencia |
-|---|---:|---:|---:|---|
-| `guarded-rl-main` | 7,34 M | x1.039 | +0.18 | apache-2.0 |
-| `guarded-rl-lam0` | 7,34 M | no cronometrado | +0.54 | apache-2.0 |
-| `g8k0-sft` | 7,34 M | x1.110 | -1.34 | apache-2.0 |
-| `dspark-g4-w1` | 7,34 M | no aplica (otro drafter) | -1.43 | apache-2.0 |
-| `dspark-g4-w3` | 7,34 M | no aplica (otro drafter) | -2.05 | apache-2.0 |
+| Modelo | Parametros entrenables | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `dflash-target-drift` (`g8k0-sft`) | 7.34 M (LoRA sobre Qwen3-4B) | no disponible | -1.34 puntos (estricta), x1.110 velocidad | apache-2.0 | Hugging Face (adaptadores PEFT) |
+| Qwen/Qwen3-4B original (referencia DFlash) | modelo completo (no detallado) | no disponible | 85.18 % correctas, x1.000 | no disponible en la informacion | Hugging Face |
+| Full finetune 36 capas (no subido) | todas las capas | no disponible | -3.35 puntos (estricta), x1.054 velocidad | no disponible | no publicado |
+| z-lab/Qwen3-4B-DFlash-b16 (drafter) | drafter congelado, bloque 16 | no disponible | drafter de referencia | no disponible en la informacion | Hugging Face (revision b74e3a3) |
 
 ## Limitaciones y advertencias
 
-- Solo se evaluo decodificacion greedy; el muestreo no se probo.
-- Un unico modelo objetivo (Qwen3-4B) y un unico drafter (DFlash-b16); la generalizacion a otros pares no esta demostrada.
-- La ganancia de `guarded-rl-main` es pequena: aproximadamente un tercio proviene del termino de draftabilidad de la recompensa (control lambda 0: x1.010 [1.0002, 1.020]) y el resto del punto de partida `g8k0-sft`.
-- La calidad de chat (MT-Bench) no se evalua; solo la penalizacion KL la protege, por lo que el deterioro conversacional no esta medido.
-- HumanEval es el conjunto debil: -3.05 puntos con regla estricta y -4.88 con delta-4, sin que los intervalos excluyan 0.
-- La regla delta-4 es con perdida (no sin perdida) y puede degradar la precision.
-- Los adaptadores DSpark fallaron contra su drafter base y no deben usarse con DFlash.
-- Riesgo de sesgos y alucinaciones: no documentado en la informacion disponible; heredado del modelo base Qwen3-4B.
-- Licencia apache-2.0 permite uso comercial, pero el modelo base Qwen3-4B tiene su propia licencia que debe respetarse.
-- Los paths de `training-record.json` corresponden a las maquinas de entrenamiento y pueden no ser reproducibles directamente.
+- Solo se evaluo con decodificacion greedy; el muestreo no se probo.
+- Un unico modelo grande (Qwen3-4B) y un unico drafter (DFlash-b16); DSpark solo se uso para los adaptadores `dspark-g4-*`.
+- La calidad conversacional (MT-Bench) no se evaluo.
+- El ajuste degrada la precision de forma significativa: -1.34 puntos con comprobacion estricta y -2.90 con delta-4 en `g8k0-sft`; los intervalos de confianza quedan por debajo de cero.
+- La regla `delta-4` es lossy: puede cambiar la respuesta final, y las respuestas son un 7.3 % mas largas, lo que reduce la ganancia real de tiempo por respuesta.
+- El repositorio no contiene pesos del drafter; hay que descargar DFlash-b16 por separado.
+- El proyecto es un trabajo de curso (2026) con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma o contexto en la informacion disponible.
+- La licencia apache-2.0 cubre los adaptadores; el uso comercial del modelo base Qwen3-4B depende de su propia licencia, no detallada aqui.
+- Las carpetas `guarded-rl-main`, `guarded-rl-lam0` y `eval/` corresponden a una ejecucion posterior (30 de noviembre a 2 de diciembre de 2026) que no aparece en las diapositivas finales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vipenl26/dflash-target-drift
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Codigo, tests, scripts, informe final y catalogo de experimentos: https://github.com/vipenl26/dflash-target-drift
+- Blog del proyecto: https://vipenl26.github.io/dflash-target-drift/
 - Drafter DFlash-b16: https://huggingface.co/z-lab/Qwen3-4B-DFlash-b16
-- Drafter DSpark: https://huggingface.co/deepseek-ai/dspark_qwen3_4b_block7
-- Repositorio de codigo y documentacion: GitHub `vipenl26/dflash-target-drift` (informe final en `docs/final-report-2026-12-03.md`)
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B

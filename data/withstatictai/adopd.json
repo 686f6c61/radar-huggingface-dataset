@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "withstaticTai (Jingtai He) - Hugging Face",
-      "url": "https://huggingface.co/withstaticTai",
-      "snippet": "Sort: Recently updated withstaticTai/WTB-Bench Viewer •Updated 3 days ago•1.2k• 56"
-    },
-    {
-      "title": "GitHub - withTai/ADOPD",
-      "url": "https://github.com/withTai/ADOPD",
-      "snippet": "In this work, we present ADOPD, a reference-privileged on-policy distillation framework that internalizes reference comparison into query-only MLLMs for industrial anomaly detection. Our central insight is that references need not remain deployment-time inputs: when used as privileged training information, they can provide both a candidate distillation direction and a reliability signal for ..."
-    },
-    {
-      "title": "ADOPD/verl/models at main · withTai/ADOPD · GitHub",
-      "url": "https://github.com/withTai/ADOPD/tree/main/verl/models",
-      "snippet": "Contribute to withTai/ADOPD development by creating an account on GitHub."
-    },
-    {
-      "title": "withstaticTai/WTB-Bench · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/withstaticTai/WTB-Bench",
-      "snippet": "Datasets: withstaticTai / WTB-Bench like 0 Tasks: Visual Question Answering Modalities: Image Text Formats: imagefolder Sub-tasks: multiple-choice-qa Languages: English Size: 1K - 10K Tags: benchmark visual-question-answering wind-turbine inspection defect-detection computer-vision Libraries: Datasets Croissant License: apache-2.0 Dataset card Data Studio FilesFiles and versions xet Community ..."
-    },
-    {
-      "title": "ADOPD: Reference-Privileged On-Policy Distillation for MLLM-Based ...",
-      "url": "https://arxiv.org/html/2608.09789v1",
-      "snippet": "We propose ADOPD, a reference-privileged on-policy distillation framework that internalizes the benefits of inference-time reference comparison into model parameters."
-    }
-  ]
+  "sources": []
 }

@@ -2,59 +2,66 @@
 
 ## Resumen
 
-SIGMA-BERT-large-GP-Distill-sl-ner es un modelo de reconocimiento de entidades nombradas (NER) para esloveno, desarrollado por el usuario Bexx1107 sobre el backbone LHRS-UM-FERI/SIGMA-BERT-large (arquitectura ModernBERT) de la Universidad de Maribor (UM FERI). Con 395,07 millones de parametros (0,40B), resuelve la extraccion de entidades en texto esloveno mediante una cabeza dual que combina etiquetado IOB2 a nivel de subword y un GlobalPointer con RoPE (head_dim=64) para supervision de spans.
+SIGMA-BERT-large-GP-Distill-sl-ner es un modelo de reconocimiento de entidades nombradas (NER) para esloveno, publicado por el usuario Bexx1107 y construido sobre el backbone LHRS-UM-FERI/SIGMA-BERT-large, de arquitectura ModernBERT. Con 395 millones de parametros (aproximadamente 0,40B), resuelve la extraccion de entidades en cinco categorias estandar del esquema SloBench/SUK: PER, DERIV-PER, LOC, ORG y MISC.
 
-Su relevancia radica en la destilacion de conocimiento desde un profesor de 12B (cjvt/GaMS3-12B con Just Pass Twice y GlobalPointer) hacia un estudiante de 0,40B: el estudiante iguala al profesor en validacion (F1 de 97,7423 frente a 97,7237 en SENTICOREF-VAL) con 30 veces menos parametros. En el benchmark oficial SloBench NER obtiene un F1 de 98,0000, con la mejor precision global (98,3051) y el mejor F1 en la categoria ORG (97,5948) entre los sistemas enviados.
+Su principal aportacion tecnica es la destilacion de conocimiento desde un profesor de 12B (cjvt/GaMS3-12B con la tecnica Just Pass Twice y una cabeza GlobalPointer), logrando un estudiante 30 veces mas pequeno que iguala o supera al profesor en el conjunto de validacion SENTICOREF-VAL. Emplea una supervision dual: etiquetado IOB2 a nivel de subpalabra y una cabeza GlobalPointer con RoPE (head_dim=64) para la deteccion de spans, combinadas mediante una funcion de perdida dual.
+
+El modelo es relevante porque demuestra que un encoder compacto especializado puede competir con sistemas mucho mayores en NER esloveno: en la evaluacion oficial de SloBench obtiene un F1 de 98,00, con la mejor precision global (98,31) y el mejor F1 en ORG (97,59) entre los sistemas enviados. Su licencia CC-BY-SA-4.0 y su tamano lo hacen viable en infraestructura modesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (backbone SIGMA-BERT-large) con cabeza dual IOB2 + GlobalPointer con RoPE |
-| Parametros totales | 395,07M (0,40B) |
+| Arquitectura | ModernBERT (encoder transformer) con cabeza dual IOB2 + GlobalPointer con RoPE (head_dim=64) |
+| Parametros totales | 395.070.000 (0,40B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventanas de entrenamiento de 512 subwords con document packing) |
-| Tipos de cuantizacion | No disponible |
+| Longitud de contexto | No disponible (ventanas de entrenamiento de 512 subpalabras empaquetadas por documento) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, entrenamiento con pesos maestros float32 y autocast bf16) |
 | Idiomas soportados | Esloveno (sl) |
-| Licencia | CC-BY-SA-4.0 |
+| Licencia | CC-BY-SA-4.0 (pesos); codigo de inferencia Apache-2.0/MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SIGMA-BERT-large (395,07M parametros) y anade dos cabezas de clasificacion: una de etiquetado IOB2 a nivel de cada subword y otra GlobalPointer con RoPE (head_dim=64) que puntua spans directamente. La perdida combinada es CE_every_subword + 0,15 * GlobalPointer_CircleLoss. El entrenamiento uso pesos maestros en float32 con autocast bf16 en GPU L4, optimizador AdamW (betas=(0,9, 0,98), eps=1e-6), learning rate de 3e-5 para el backbone y 3e-4 para las cabezas, batch efectivo de 32 y ventanas de 512 subwords con document packing. Los checkpoints finales se obtuvieron mediante Stochastic Weight Averaging de las epocas 4 y 5.
+El modelo parte de LHRS-UM-FERI/SIGMA-BERT-large, un encoder ModernBERT de 395,07 millones de parametros, y le anade dos cabezas de clasificacion: una cabeza secuencial IOB2 a nivel de cada subpalabra y una cabeza GlobalPointer basada en RoPE con dimension de cabeza 64, que modela la deteccion de spans directamente. La perdida de entrenamiento combina entropia cruzada sobre las etiquetas IOB2 y un termino ponderado (0,15) de CircleLoss de la GlobalPointer. El entrenamiento usa AdamW con betas (0,9, 0,98), epsilon 1e-6, learning rate de 3e-5 para el backbone y 3e-4 para las cabezas, batch efectivo de 32, ventanas de 512 subpalabras empaquetadas por documento y pesos maestros en float32 con autocast bf16 sobre GPU L4. Los checkpoints finales se obtienen promediando las epocas 4 y 5 mediante Stochastic Weight Averaging.
 
-Los datos de entrenamiento combinan oro limpio y plata destilada, sin solapamiento con test ni validacion. El oro procede de SUK 1.1 (senticoref, ssj500k-syn, elexiswsd, excluyendo senticoref1581 y senticoref908 por solapamiento con test) y Janes-Tag 3.0. Los datos plateados son 3.835 parrafos de Wikipedia eslovena (wikimedia/wikipedia 20231101.sl) anotados por el profesor GaMS3-12B con Just Pass Twice + GlobalPointer y filtrados por acuerdo GP + CRF, aportando 8.496 spans PER, 12.328 LOC, 4.780 ORG, 3.486 MISC y 481 DERIV-PER.
+La destilacion proviene de un profesor cjvt/GaMS3-12B con la tecnica Just Pass Twice y una cabeza GlobalPointer (F1 de 97,7237 en SENTICOREF-VAL). Los datos de entrenamiento combinan corpus dorados sin solapamiento con el test (SUK 1.1: senticoref, ssj500k-syn y elexiswsd, excluyendo senticoref1581 y senticoref908; ademas de Janes-Tag 3.0) y 3.835 parrafos de Wikipedia eslovena anotados por el profesor y filtrados por acuerdo entre las cabezas GP y CRF, con 8.496 spans PER, 12.328 LOC, 4.780 ORG, 3.486 MISC y 481 DERIV-PER. El resultado es un estudiante de 0,40B que iguala al profesor de 12B en validacion (97,7423 frente a 97,7237).
 
 ## Capacidades
 
 - Reconocimiento de entidades nombradas en esloveno en cinco categorias: PER, DERIV-PER, LOC, ORG y MISC.
-- Etiquetado BIO2 a nivel de token y extraccion de spans mediante GlobalPointer con umbral configurable (gp_thresh, por defecto -0,3).
-- Deteccion de adjetivos y nombres derivados de persona (DERIV-PER, como "Janseva").
-- Clasificacion de secuencias (pipeline token-classification).
-- Inferencia en CPU o GPU con codigo de modelado propio (modeling_sigma_gp.py).
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio.
+- Clasificacion de tokens (pipeline token-classification) con etiquetado BIO2 a nivel de subpalabra.
+- Deteccion de spans mediante GlobalPointer con umbral configurable (por defecto th=-0,3), util para ajustar precision frente a recall.
+- Extraccion de entidades derivadas de persona (DERIV-PER), como adjetivos posesivos derivados de nombres propios (por ejemplo, Janseva).
+- Procesamiento de documentos con ventanas de 512 subpalabras empaquetadas, sin truncado agresivo en textos largos.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento: es un modelo exclusivamente discriminativo para NER.
 
 ## Casos de uso
 
-- Extraccion de entidades en corpus legales y administrativos eslovenos: el modelo puede procesar documentos de SUK o Janes-Tag para poblar bases de datos de personas, organizaciones y localizaciones con F1 superior al 97% en validacion.
-- Enriquecimiento de articulos de Wikipedia eslovena: dado su entrenamiento con parrafos de Wikipedia, es adecuado para anotar automaticamente entidades en nuevos articulos y alimentar grafos de conocimiento.
-- Indexacion y busqueda semantica de noticias: la deteccion de PER, ORG y LOC permite construir indices facetados para buscadores de medios en esloveno.
-- Analisis de documentos financieros y de registro mercantil: la alta precision en ORG (97,5948 en SloBench) lo hace util para extraer nombres de empresas de registros y contratos.
-- Anonimizacion y pseudonimizacion de textos: la deteccion de PER y DERIV-PER permite localizar referencias a personas antes de publicar o compartir documentos.
-- Procesamiento por lotes en pipelines de NLP: al ser un modelo de 0,40B con formato safetensors, puede desplegarse en servidores modestos para anotar grandes volumenes de texto esloveno sin depender de LLM de gran tamano.
-- Investigacion en destilacion de conocimiento: sirve como caso de estudio reproducible de como un estudiante de 0,40B iguala a un profesor de 12B en NER.
+- Anonimizacion y pseudonimizacion de documentos legales y administrativos eslovenos: el modelo identifica personas, organizaciones y lugares con precision del 98,31, lo que permite sustituir entidades por marcadores en flujos de cumplimiento de RGPD.
+- Extraccion de entidades en noticias y archivos periodisticos eslovenos: la ventana de 512 subpalabras empaquetadas por documento permite procesar articulos completos y alimentar indices de busqueda o bases de conocimiento.
+- Enriquecimiento de corpus linguisticos y anotacion asistida: investigadores pueden preanotar corpus con F1 de 98,00 y revisar manualmente solo los casos dudosos, reduciendo el coste de anotacion.
+- Procesamiento de documentos historicos y administrativos en flujos de digitalizacion: la deteccion de DERIV-PER (F1 de 96,84) cubre formas derivadas frecuentes en textos eslovenos que los modelos genericos suelen omitir.
+- Integracion en pipelines de extraccion de informacion para banca, seguros o administracion publica: el modelo cabe en GPU de consumo y puede desplegarse como servicio de inferencia en CPU o GPU para procesar lotes de documentos.
+- Analisis de redes de entidades y grafos de conocimiento: los spans de ORG y LOC (F1 de 97,59 y 98,51 respectivamente) permiten construir relaciones entre organizaciones y ubicaciones a partir de grandes volumenes de texto.
+- Moderacion y verificacion de contenido: la alta precision global (98,31) reduce falsos positivos al marcar entidades en contenidos generados por usuarios.
 
 ## Benchmarks y rendimiento
 
-Validacion retenida SENTICOREF-VAL (75 documentos, split 90%):
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Modelo / Cabeza | SC_F1 | Precision | Recall | PER | DERIV-PER | LOC | ORG | MISC |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Profesor: GaMS3-12B-JPT + GP | 97,7237 | 98,25 | 97,20 | 99,34 | 94,25 | 98,13 | 97,39 | 87,70 |
-| Estudiante 0,40B: cabeza IOB2 | 97,2280 | 97,46 | 96,99 | 99,08 | 95,45 | 98,57 | 97,06 | 75,00 |
-| Estudiante 0,40B: GlobalPointer (th=-0,3) | 97,7423 | 98,22 | 97,27 | 99,34 | 96,63 | 98,57 | 97,44 | 82,87 |
+| Metrica | Valor |
+|---|---:|
+| F1 (SloBench NER, test oculto, 81 documentos) | 98,0000 |
+| Precision | 98,3051 |
+| Recall | 97,6968 |
+| F1 (PER) | 99,1453 |
+| F1 (DERIV-PER) | 96,8421 |
+| F1 (LOC) | 98,5057 |
+| F1 (ORG) | 97,5948 |
+| F1 (MISC) | 81,7391 |
 
-SloBench NER test oficial (81 documentos, 43.674 tokens):
+Comparativa en el leaderboard oficial de SloBench NER (81 documentos de test, 43.674 tokens):
 
 | Modelo | Parametros | F1 | Precision | Recall | PER | DERIV-PER | LOC | ORG | MISC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -62,38 +69,42 @@ SloBench NER test oficial (81 documentos, 43.674 tokens):
 | SIGMA-BERT-large-GP-Distill-0.4B (este modelo) | 0,40B | 98,0000 | 98,3051 | 97,6968 | 99,1453 | 96,8421 | 98,5057 | 97,5948 | 81,7391 |
 | SIGMA-BERT-large-ner (UM FERI) | 0,40B | 97,9935 | 97,7755 | 98,2124 | 99,3182 | 97,9592 | 99,1055 | 97,1034 | 79,3388 |
 
-Destaca como numero 1 en precision global (98,3051) y en F1 de ORG (97,5948) entre los sistemas enviados.
+Validacion interna en SENTICOREF-VAL (75 documentos, 90% split):
+
+| Modelo / cabeza | SC_F1 | Precision | Recall | PER | DERIV-PER | LOC | ORG | MISC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Profesor: GaMS3-12B-JPT + GP | 97,7237 | 98,25 | 97,20 | 99,34 | 94,25 | 98,13 | 97,39 | 87,70 |
+| Estudiante 0,40B: cabeza IOB2 | 97,2280 | 97,46 | 96,99 | 99,08 | 95,45 | 98,57 | 97,06 | 75,00 |
+| Estudiante 0,40B: GlobalPointer (th=-0,3) | 97,7423 | 98,22 | 97,27 | 99,34 | 96,63 | 98,57 | 97,44 | 82,87 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se han publicado cifras oficiales; con 395M parametros en fp32 serian aproximadamente 1,6 GB de pesos, y en bf16 alrededor de 0,8 GB, mas el overhead de activaciones para secuencias de 512 tokens.
-- GPU recomendadas: el entrenamiento se realizo en GPU L4; para inferencia son suficientes GPU consumer como RTX 3090, RTX 4090 o incluso GPU de gama media con 4-8 GB de VRAM.
-- Cabe en GPU consumer: si, con margen amplio en cualquier GPU con al menos 2-4 GB de VRAM en bf16.
-- Opciones de despliegue: inferencia mediante el codigo propio modeling_sigma_gp.py incluido en el repositorio; no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en float32 (tamano del repo), alrededor de 0,8 GB en bf16 y menos de 0,5 GB en cuantizacion de 8 bits. No se han publicado medidas oficiales de VRAM.
+- GPU recomendadas: el autor entreno sobre NVIDIA L4; para inferencia son suficientes GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, e incluso CPU para lotes pequenos.
+- Cabe en GPU de consumo: si, con amplio margen, dado que el modelo ronda los 0,4B de parametros.
+- Opciones de despliegue: el repositorio incluye modeling_sigma_gp.py con las funciones load_sigma_gp_ner y predict_tokens; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al ser un encoder de clasificacion de tokens, el despliegue habitual seria un servidor de inferencia propio o un pipeline de token-classification de Transformers.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 SloBench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 SloBench NER | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| SIGMA-BERT-large-GP-Distill-sl-ner | 0,40B | No disponible | 98,0000 | CC-BY-SA-4.0 | Hugging Face |
-| rudar-gliner2 | ~0,30B | No disponible | 98,1475 | No disponible | Leaderboard SloBench |
-| SIGMA-BERT-large-ner (UM FERI) | 0,40B | No disponible | 97,9935 | CC-BY-SA-4.0 | Hugging Face |
-| GaMS3-12B-JPT + GP (profesor) | 12B | No disponible | No disponible en SloBench | Gemma Terms of Use | Hugging Face |
-
-El modelo compite directamente con rudar-gliner2 y con el NER de UM FERI en el leaderboard de SloBench, con resultados muy cercanos (diferencia de 0,15 puntos de F1 respecto al primero) y ventaja en precision y ORG.
+| SIGMA-BERT-large-GP-Distill-sl-ner (este modelo) | 0,40B | No disponible (ventanas de 512 subpalabras) | 98,0000 | CC-BY-SA-4.0 | Hugging Face |
+| rudar-gliner2 | ~0,30B | No disponible | 98,1475 | No disponible | SloBench leaderboard |
+| SIGMA-BERT-large-ner (UM FERI) | 0,40B | No disponible | 97,9935 | No disponible | Hugging Face / SloBench leaderboard |
+| GaMS3-12B-JPT + GP (profesor) | 12B | No disponible | No evaluado en SloBench en la informacion disponible (97,7237 en SENTICOREF-VAL) | Gemma Terms of Use | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta esloveno; no es multilingue.
-- La categoria MISC presenta el rendimiento mas bajo (81,7391 en SloBench), sensiblemente inferior al resto de categorias.
-- Riesgo de alucinacion de spans en entidades ambiguas o de frontera difusa, especialmente en MISC y DERIV-PER.
-- La licencia CC-BY-SA-4.0 obliga a compartir derivados bajo la misma licencia y a atribuir, lo que puede ser restrictivo para uso comercial propietario.
-- Los datos plateados proceden de anotacion automatica con GaMS3-12B (Gemma Terms of Use), lo que anade condiciones de uso del profesor.
-- No se documenta longitud maxima de contexto; las ventanas de entrenamiento fueron de 512 subwords, por lo que textos mas largos requieren troceado.
-- Requiere el codigo de modelado personalizado modeling_sigma_gp.py; no es un pipeline estandar de transformers sin ese archivo.
-- El umbral de GlobalPointer (gp_thresh=-0,3) esta ajustado a la validacion; valores distintos pueden alterar precision y recall.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que su validacion externa es limitada.
+- El modelo solo soporta esloveno; no esta entrenado para otros idiomas.
+- La categoria MISC es claramente la mas debil (F1 de 81,74 en test y 82,87 en validacion), muy por debajo del resto de categorias.
+- Los resultados de benchmark son declarados por el autor y no estan verificados (verified: false en el model-index).
+- La licencia CC-BY-SA-4.0 obliga a compartir obras derivadas bajo la misma licencia y exige atribucion; puede ser restrictiva para uso comercial propietario.
+- El codigo de inferencia requiere el archivo modeling_sigma_gp.py del repositorio; no es un pipeline estandar de Transformers sin codigo personalizado.
+- El umbral de la cabeza GlobalPointer (th=-0,3) afecta al equilibrio precision/recall y debe ajustarse por caso de uso.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si puede haber errores de clasificacion en entidades ambiguas o poco frecuentes.
+- El modelo se construyo con datos de Wikipedia anotados por un profesor de 12B; los sesgos de ese profesor pueden propagarse al estudiante.
+- No se dispone de informacion sobre sesgos demograficos o geograficos especificos.
 
 ## Enlaces
 

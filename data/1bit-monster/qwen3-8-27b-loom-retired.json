@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/qwen3.8-27b-loom-retired",
   "created_at": "2026-12-02T21:18:50.000Z",
-  "updated_at": "2026-12-02T22:24:28.000Z",
+  "updated_at": "2026-12-16T03:38:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 36,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

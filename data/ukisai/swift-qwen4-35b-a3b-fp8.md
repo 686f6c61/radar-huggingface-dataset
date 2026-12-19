@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Swift Qwen4-35B-A3B-FP8 es la versión cuantizada en FP8 nativo del modelo Swift Qwen4-35B-A3B, desarrollado por UkisAI como derivado del Qwen4-35B-A3B de Qwen. Se trata de un modelo de arquitectura MoE (mixture of experts) con atención híbrida y capacidad multimodal image-text-to-text, afinado mediante post-entrenamiento para reducir el "sobrepensamiento" (overthinking) y generar razonamiento más eficiente en tokens. Según la model card, logra un 54,2 % menos de tokens de pensamiento (mediana en Terminal-Bench 2.1) manteniendo o mejorando el rendimiento del modelo base en tareas de código, matemáticas, seguimiento de instrucciones y agentes.
+Swift Qwen4-35B-A3B-FP8 es la version cuantizada en FP8 nativo del modelo Swift Qwen4-35B-A3B, un derivado de Qwen4-35B-A3B desarrollado por UkisAI. Se trata de un modelo de arquitectura MoE (mixture of experts) con capacidades multimodales de entrada (image-text-to-text), orientado a razonamiento eficiente y uso agéntico, especialmente en tareas de terminal y programacion.
 
-La relevancia de esta ficha concreta radica en que es una cuantización FP8 que preserva los pesos de los expertos en bloque 128×128 idénticos a bit respecto al FP8 nativo de Qwen, manteniendo las capas de atención en BF16 exacto y la cabeza MTP limpia. Esto permite desplegar el modelo con menor huella de memoria sin la deriva de re-cuantización habitual. El repositorio ocupa 60,2 GB y declara 56.823.261.843 parámetros totales en safetensors.
+El modelo destaca por reducir el numero de tokens de razonamiento respecto al modelo base (54,2 % menos en mediana y 48,2 % menos en media en Terminal-Bench 2.1) manteniendo o mejorando el rendimiento en benchmarks de codigo, matematicas, seguimiento de instrucciones y tareas agénticas. La version FP8 conserva los pesos de expertos MoE en bloques 128x128 bit-identicos al formato nativo de Qwen4 y los pesos de atencion en BF16 exacto, sin deriva por recuantizacion.
 
-La licencia es Apache 2.0 y el modelo está pensado para cargas de trabajo agénticas y de razonamiento de largo horizonte, con soporte de tool calling y etiquetas think. La información pública disponible es limitada: no se detallan idiomas soportados ni la composición exacta del dataset de entrenamiento.
+El repositorio ocupa 60,2 GB y declara 56.823.261.843 parametros totales en los metadatos del Hub, lo que resulta llamativo frente a la denominacion "35B-A3B" del nombre del modelo; esta discrepancia no se explica en la informacion disponible. La licencia es Apache 2.0, aunque el acceso al repositorio esta restringido (gated).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (hybrid-attention MoE), derivada de Qwen4-35B-A3B |
-| Parámetros totales | 56.823.261.843 (según safetensors) |
-| Parámetros activos | no disponible (el nombre indica 35B-A3B, pero no se confirma en la información) |
+| Arquitectura | MoE con atencion hibrida (hybrid-attention MoE), tipo transformer |
+| Parametros totales | 56.823.261.843 (segun metadatos del Hub); el nombre del modelo indica 35B-A3B |
+| Parametros activos | 3B (segun la denominacion A3B del nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8 nativo (bloques 128×128 en expertos MoE enrutados); atención en BF16 exacto; existen variantes GGUF y GSQ-RCO GGUF del modelo base |
+| Tipos de cuantizacion | FP8 nativo (bloques 128x128 en expertos MoE enrutados); pesos de atencion en BF16 exacto |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), transformers |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen4-35B-A3B, un transformer MoE con atención híbrida. La versión FP8 conserva los pesos de los expertos MoE enrutados en FP8 de bloque 128×128 idénticos a bit respecto al modelo Qwen4-35B-A3B-FP8 original, mientras que las capas de atención se mantienen en BF16 exacto para evitar la deriva de re-cuantización. También se preserva la cabeza MTP (multi-token prediction) sin alteraciones.
+El modelo se basa en Qwen4-35B-A3B, una arquitectura MoE con atencion hibrida. Sobre esa base, UkisAI aplica un post-entrenamiento orientado a reducir el razonamiento patologico (overthinking): identifica tokens de alta entropia asociados a sobrepensamiento y los penaliza sin recompensar directamente la longitud corta de razonamiento. Segun la model card, combina destilacion on-policy contextual (arXiv:2608.07935) con "adaptive entropy-sparing" (arXiv:2611.11901) para razonamiento eficiente.
 
-El post-entrenamiento de Swift Qwen4-35B-A3B combina destilación on-policy contextual (referencia arXiv:2608.07935) con "adaptive entropy-sparing" (referencia arXiv:2611.11901) para razonamiento eficiente. La innovación clave es identificar tokens de alta entropía asociados a sobrepensamiento patológico y penalizarlos sin recompensar directamente la brevedad del razonamiento. Además, se introduce destilación on-policy desacoplada por módulos: en los bloques MoE/MLP se busca una reducción agresiva de tokens y mejoras en matemáticas y código, mientras que en las capas de atención se ancla con KL respecto al base para preservar la precisión en tareas agénticas de largo horizonte. No se especifican el número de tokens de entrenamiento ni la composición del dataset.
+Ademas, introduce destilacion on-policy desacoplada por modulos, adaptada a la arquitectura MoE de atencion hibrida de Qwen4: en los bloques MoE/MLP enrutados se fuerza una reduccion agresiva de tokens y ganancias en matematicas y codigo, mientras que las capas de atencion se anclan con la KL del modelo base para preservar la precision agéntica de largo horizonte. La version FP8 se construye directamente sobre Qwen/Qwen4-35B-A3B-FP8, con pesos de expertos en FP8 por bloques de 128x128 y cabeza MTP (multi-token prediction) limpia. No se dispone de datos sobre numero de tokens de entrenamiento ni composicion del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento eficiente (etiquetas think), optimizado para reducir tokens de razonamiento.
-- Razonamiento matemático y resolución de problemas (evaluado en AIME 2026).
-- Generación y comprensión de código (evaluado en LiveCodeBench y DeepSWE v1.1).
-- Capacidades agénticas y de terminal (evaluado en Terminal-Bench 2.1).
-- Procesamiento multimodal image-text-to-text (pipeline declarado en Hugging Face).
-- Soporte de tool calling y function calling (etiqueta agentic y endpoints_compatible).
-- Razonamiento multi-paso y ejecución de tareas de largo horizonte.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento con modo de pensamiento eficiente (etiquetas think), con reduccion de tokens de razonamiento frente al base.
+- Generacion y resolucion de codigo, con mejoras declaradas de +7,1 pp en LiveCodeBench y +1,2 pp en DeepSWE v1.1.
+- Matematicas (mejora declarada de +1,3 pp en AIME 2026).
+- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text).
+- Uso agéntico y tareas de terminal (mejora declarada de ~+7,0 pp en Terminal-Bench 2.1).
+- Seguimiento de instrucciones y razonamiento multi-paso.
+- Soporte de tool calling / function calling: no se detalla explicitamente en la informacion disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistencia de código en producción: el modelo puede integrarse en pipelines de CI/CD para revisión automática de parches y generación de tests, apoyándose en su rendimiento en LiveCodeBench y su soporte de tool calling.
-- Agentes autónomos de terminal: adecuado para tareas de operación y depuración en entornos de línea de comandos, dado su rendimiento en Terminal-Bench 2.1 y su eficiencia en tokens de razonamiento.
-- Resolución de problemas matemáticos: útil en entornos educativos o de investigación que requieran pasos de razonamiento verificables con menor coste de tokens que el modelo base.
-- Automatización de atención al cliente multi-turno: su naturaleza multimodal image-text-to-text permite procesar capturas o documentos adjuntos junto con texto en conversaciones.
-- Análisis de documentos con imágenes: extracción y razonamiento sobre contenido visual y textual combinado en flujos de back-office.
-- Despliegue en infraestructura con memoria limitada: al estar en FP8, reduce la huella de VRAM frente a BF16, lo que facilita servir el modelo en GPUs de gama alta con menos memoria.
-- Evaluación comparativa de eficiencia de razonamiento: útil para investigadores que estudien técnicas de reducción de sobrepensamiento y quieran reproducir los protocolos de evaluación del autor.
+- Agentes de terminal y automatizacion de shell: el modelo esta optimizado para tareas agénticas de terminal (Terminal-Bench 2.1) y reduce el gasto de tokens de razonamiento, lo que abarata ejecuciones largas de agentes que iteran sobre comandos y corrigen errores.
+- Asistentes de programacion en IDE y CI/CD: con mejoras declaradas en LiveCodeBench y DeepSWE, es adecuado para generacion de parches, revision de codigo y resolucion de issues en pipelines automatizados.
+- Resolucion de problemas matematicos: el modo de razonamiento eficiente permite obtener respuestas en menos tokens, util en entornos con limite de presupuesto de inferencia.
+- Analisis de imagenes con texto (VQA, extraccion de informacion de capturas o diagramas): el pipeline image-text-to-text permite entrada de imagen junto con instrucciones textuales.
+- Despliegue en produccion con requisitos de latencia: el formato FP8 nativo reduce el peso en memoria frente a BF16 y mantiene los pesos de atencion en BF16 exacto, lo que facilita servir el modelo en GPUs con soporte FP8.
+- Evaluacion comparativa de eficiencia de razonamiento: util como modelo de referencia para estudiar tecnicas de reduccion de tokens de pensamiento en arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
-La model card reporta mejoras del modelo Swift Qwen4-35B-A3B (BF16) frente al base Qwen4-35B-A3B. No se proporcionan los valores absolutos de las puntuaciones, solo las diferencias y la reducción de tokens.
+La model card declara resultados comparando Swift Qwen4-35B-A3B (BF16) con el base Qwen4-35B-A3B, con protocolos de evaluacion compartidos y media de cinco semillas (0-4) en tareas de un turno. Los datos concretos disponibles son las mejoras declaradas:
 
-| Benchmark | Mejora frente al base | Reducción de tokens de pensamiento |
-|---|---|---|
-| Terminal-Bench 2.1 | ~+7,0 pp | 54,2 % (mediana) / 48,2 % (media) |
-| LiveCodeBench | +7,1 pp | no disponible |
-| AIME 2026 | +1,3 pp | no disponible |
-| DeepSWE v1.1 | +1,2 pp | no disponible |
+| Benchmark | Mejora declarada (Swift vs base) |
+|---|---|
+| Terminal-Bench 2.1 | ~+7,0 pp |
+| LiveCodeBench | +7,1 pp |
+| AIME 2026 | +1,3 pp |
+| DeepSWE v1.1 | +1,2 pp |
+| Tokens de pensamiento (Terminal-Bench 2.1) | -54,2 % mediana, -48,2 % media |
 
-No se han publicado en la información disponible los valores absolutos de estas evaluaciones ni resultados de la variante FP8 más allá de la mención a una evaluación de 5 semillas con esfuerzo de razonamiento xhigh y 0 errores.
+No se han publicado en la informacion disponible las puntuaciones absolutas por modelo ni resultados de benchmarks para la variante FP8 especifica; la model card indica que la tabla principal reporta resultados en BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio FP8 ocupa 60,2 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos completos; con overhead de activaciones y contexto se recomienda 80 GB o más.
-- GPU recomendadas: H100 80 GB, A100 80 GB, o configuraciones multi-GPU con GPUs de 40-48 GB.
-- GPU de consumo: no cabe en GPUs consumer de 24 GB en FP8 completo; sería necesario recurrir a las variantes GGUF del modelo base con cuantización adicional.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para FP8; llama.cpp u Ollama para las variantes GGUF del modelo base.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio FP8 ocupa 60,2 GB, por lo que se requiere al menos ~60-65 GB de VRAM para cargar los pesos completos en FP8 sin cuantizacion adicional.
+- GPU recomendadas: H100 (80 GB), A100 (80 GB) o GPUs con soporte nativo FP8 y >=64 GB. En GPUs consumer de 24 GB no cabe el modelo completo en FP8; seria necesario recurrir a las variantes GGUF o GSQ-RCO GGUF del modelo base.
+- Opciones de despliegue: la libreria declarada es transformers; existen variantes GGUF y GSQ-RCO GGUF del modelo base en el Hub de UkisAI, compatibles con llama.cpp/Ollama. No se confirma soporte de vLLM o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift Qwen4-35B-A3B-FP8 | 56,8B totales | no disponible | Apache 2.0 | safetensors FP8 | Razonamiento eficiente, multimodal |
-| Qwen4-35B-A3B | no disponible | no disponible | no disponible | BF16/FP8 | Modelo base, más tokens de razonamiento |
-| Swift Qwen4-35B-A3B (BF16) | no disponible | no disponible | Apache 2.0 | safetensors BF16 | Misma familia sin cuantizar |
+| Swift Qwen4-35B-A3B-FP8 | 35B-A3B (56,8B segun metadatos Hub) | no disponible | Mejoras declaradas sobre Qwen4-35B-A3B en Terminal-Bench 2.1, LiveCodeBench, AIME 2026 y DeepSWE v1.1 | Apache 2.0 | Gated en Hugging Face |
+| Qwen4-35B-A3B (base) | 35B-A3B | no disponible | Referencia base de la comparativa anterior | no disponible | Hugging Face (Qwen) |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B-A3B | no disponible | Base FP8 sobre la que se construye este modelo | no disponible | Hugging Face (Qwen) |
 
-No se dispone de datos suficientes para comparar con alternativas de otros desarrolladores en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de otras familias (por ejemplo, alternativas MoE de tamano similar de otros proveedores).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen4, hereda los sesgos del modelo base, que no se detallan.
-- Riesgo de alucinación: no cuantificado en la model card; como modelo generativo, mantiene riesgo inherente, especialmente en dominios no cubiertos por el entrenamiento.
-- Idiomas: no se especifica la cobertura multilingüe, lo que limita su uso en producción para idiomas distintos del inglés sin validación previa.
-- Contexto: la longitud máxima de contexto no está publicada, lo que impide planificar cargas de documentos largos.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo está marcado como gated en Hugging Face, por lo que el acceso requiere aceptar condiciones.
-- Producción: el repositorio tiene 0 descargas y 1 like, lo que indica escasa validación comunitaria; conviene evaluar exhaustivamente antes de desplegar.
-- La información de benchmarks solo reporta deltas, no valores absolutos, lo que dificulta la comparación directa con otros modelos.
-- La etiqueta del modelo indica 35B-A3B, pero el recuento real de safetensors es de 56,8B parámetros totales; conviene verificar los parámetros activos antes de dimensionar la infraestructura.
+- Repositorio con acceso restringido (gated): es necesario solicitar acceso en Hugging Face antes de descargar los pesos.
+- Discrepancia entre el nombre del modelo (35B-A3B) y los parametros totales declarados en los metadatos del Hub (56,8B); conviene verificar el tamano real antes de planificar el despliegue.
+- La evaluacion publicada corresponde a BF16; no hay datos de rendimiento especificos para la variante FP8.
+- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es inherente a los modelos de lenguaje; no hay evaluaciones de factualidad publicadas.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; no se garantiza un rendimiento multilingue concreto.
+- La reduccion de tokens de razonamiento puede afectar a tareas que requieran cadenas de pensamiento muy largas; la model card no documenta analisis de degradacion en ese regimen.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated y las condiciones del modelo base de Qwen deben verificarse antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-FP8
+- Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-FP8
 - Modelo base BF16: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Variante GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
 - Variante GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Modelo Qwen4-35B-A3B-FP8 original: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Modelo Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo Qwen4 base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo Qwen4 FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - Web del autor: https://ukisai.com
-- Página de producto: https://ukisai.com/products/swift
-- Repositorio de configuraciones de evaluación: https://github.com/UkisAI/Benchmark_configs
-- Paper destilación on-policy contextual: https://arxiv.org/pdf/2608.07935
+- Pagina de producto: https://ukisai.com/products/swift
+- Configuraciones de benchmark: https://github.com/UkisAI/Benchmark_configs
+- Paper destilacion on-policy contextual: https://arxiv.org/pdf/2608.07935
 - Paper adaptive entropy-sparing: https://arxiv.org/pdf/2611.11901v1
 - Licencia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-FP8/blob/main/LICENSE

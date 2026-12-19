@@ -2,89 +2,101 @@
 
 ## Resumen
 
-CausalTimePrior es un checkpoint de prueba de concepto publicado por Dennis Thumm (con Ying Chen como coautor del artículo asociado) que implementa una red neuronal con arquitectura de *prior-fitted network* (PFN) para inferencia causal sobre series temporales. El modelo se denomina `SimpleCausalPFNV2` y se distribuye junto con un conjunto de test sintético de 1.000 sistemas causales estructurales (SCM) temporales. Acompana al artículo *Interventional Time Series Priors for Causal Foundation Models*, presentado en el taller TSALM de ICLR 2026.
+`thummd/causal-time-prior-pfn` es un checkpoint de prueba de concepto (PFN, *prior-fitted network*) publicado por Dennis Thumm y Ying Chen como material reproducible de la Tabla 2 del articulo "Interventional Time Series Priors for Causal Foundation Models" (TSALM Workshop, ICLR 2026). El modelo es una red GRU de dos capas y 82.562 parametros entrenada sobre 100.000 sistemas causales estructurales (SCM) temporales sinteticos, disenada para resolver consultas de inferencia causal sobre series temporales: predecir el efecto de una intervencion, de un nodo descendiente o de un nodo no causal a partir de un contexto observacional de 50 pasos y hasta 10 variables.
 
-El modelo aborda el problema de estimar el efecto de una intervención sobre una serie temporal a partir de un contexto observacional, formulándolo como una tarea de predicción amortizada: en lugar de ajustar un modelo causal por instancia, una red entrenada sobre datos sintéticos aprende a mapear contexto observacional y consulta a la predicción de la serie intervenida. Es relevante como demostración de la viabilidad del paradigma PFN aplicado a inferencia causal temporal, no como estimador listo para producción.
+No es un modelo de lenguaje ni un modelo de proposito general: es una red neuronal pequena orientada a investigacion, empaquetada junto con un conjunto de test de 1.000 SCM temporales con series observacionales e intervinientes emparejadas. Su relevancia radica en que ejemplifica el enfoque de "modelos fundacionales causales" mediante redes ajustadas a un prior sintetico, y en que publica el pipeline completo (generacion de datos, entrenamiento, evaluacion) de forma abierta bajo licencia Apache 2.0.
 
-La arquitectura es una GRU de 2 capas con tamaño oculto 64 y 82.562 parámetros totales, entrenada durante 15 épocas sobre 100.000 SCM temporales sintéticos. El contexto de entrada es de 50 pasos temporales y hasta 10 variables, y el checkpoint se publica en formato PyTorch (`.pt`) bajo licencia Apache 2.0.
+El checkpoint tiene un tamano de repositorio de 0,0 GB (los ficheros `.pt` son muy pequenos) y no dispone de pipeline definido en Hugging Face ni de idiomas declarados, lo que es coherente con su naturaleza numerica y no textual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU de 2 capas (prior-fitted network) |
+| Arquitectura | GRU de 2 capas, hidden size 64 (`SimpleCausalPFNV2`) |
 | Parametros totales | 82.562 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 50 pasos temporales, hasta 10 variables (padding a 10) |
-| Tipos de cuantizacion | no disponible (checkpoint en punto flotante PyTorch) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 50 pasos temporales de observacion, hasta 10 variables (zero-padded a 10) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precision de entrenamiento) |
+| Idiomas soportados | no aplica (modelo numerico sobre series temporales); no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch, `torch.load` con `weights_only=True`) |
+| Formato de pesos | PyTorch `.pt` (state_dict con `model_state_dict`, `optimizer_state_dict`, `config`, perdida de validacion y RMSE) |
+| Entrada | Contexto observacional shape (50, 10), normalizado por su propia media y desviacion tipica |
+| Entrenamiento | 15 epocas, batch 32, learning rate 1e-4, CPU, 100.000 SCM sinteticos |
+| Entorno | Python 3.12, PyTorch 2.10.0, NumPy 2.4.2, NetworkX 3.6.1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una GRU de dos capas con tamaño oculto 64, entrenada como prior-fitted network: recibe un contexto observacional de 50 pasos y hasta 10 variables (con padding a 10 y normalización por media y desviación típica del propio contexto) y produce predicciones sobre la serie bajo intervención. El checkpoint incluye `model_state_dict`, `optimizer_state_dict`, `config` y las métricas de validación de la época seleccionada. No emplea mecanismos de atención ni decodificación especulativa; es una red recurrente compacta pensada para ejecutarse en CPU.
+El modelo es un *prior-fitted network* (PFN) implementado como una GRU de dos capas con tamano oculto 64. La idea de los PFN es entrenar una red para que, dado un contexto de datos generado por un prior sintetico, emita directamente la prediccion bayesiana aproximada de una consulta, sin necesidad de reentrenar por tarea. Aqui el prior son sistemas causales estructurales temporales (SCM) simulados: grafos causales con hasta 10 nodos y series de 50 pasos, con una probabilidad de 0,7 de generar nodos descendientes.
 
-Los datos de entrenamiento se generaron con `generate_dataset_v2.py --n_scms 100000 --T 50 --max_nodes 10 --seed 777 --downstream_prob 0.7`, es decir, 100.000 SCM temporales sintéticos con 50 pasos y hasta 10 nodos, con probabilidad 0,7 de efectos aguas abajo. El entrenamiento usó `train_v2.py` con sus valores por defecto: batch de 32, 15 épocas, tasa de aprendizaje 1e-4 y ejecución en CPU. El script no fija semilla, por lo que un reentrenamiento produce pesos distintos. El conjunto de test (`generate_dataset_threeway.py --n_scms 1000 --T 50 --max_nodes 10 --seed 99 --regime_switching_prob 0.0`) se generó antes de incorporar la familia de cambio de régimen al prior y no contiene SCM con regime switching, mientras que los datos de entrenamiento contienen aproximadamente un 15 %. El artículo indica un tamaño oculto de 128, pero la model card aclara que se trata de un error del texto y que este checkpoint es el modelo realmente evaluado.
+El entrenamiento se realizo con `train_v2.py` usando sus valores por defecto: hidden size 64, 2 capas, batch 32, 15 epocas, learning rate 1e-4 y ejecucion en CPU. Los datos de entrenamiento se generaron con `generate_dataset_v2.py --n_scms 100000 --T 50 --max_nodes 10 --seed 777 --downstream_prob 0.7`, e incluyen aproximadamente un 15% de SCM con cambio de regimen (*regime switching*). El script de entrenamiento no fija semilla, por lo que reentrenar produce pesos distintos. La model card advierte de una discrepancia: el articulo indica hidden size 128, pero el checkpoint evaluado y publicado usa 64.
+
+El conjunto de test (`test_set_threeway_1k.pt`) contiene 1.000 SCM retenidos con series observacionales e intervinientes emparejadas de forma (1000, 50, 10). Se genero con `--seed 99 --regime_switching_prob 0.0`, es decir, antes de anadir la familia de cambio de regimen al prior, por lo que no contiene SCM con cambio de regimen. Cada muestra tiene una consulta etiquetada como intervenida (573), descendiente (270) o no causal (157).
 
 ## Capacidades
 
-- Predicción amortizada de series temporales bajo intervención a partir de un contexto observacional de 50 pasos.
-- Clasificación implícita del tipo de consulta: intervenida, aguas abajo (*downstream*) o no causal, según la etiqueta del conjunto de test.
-- Manejo de hasta 10 variables por muestra con padding a 10.
-- Normalización por contexto (media y desviación típica de la propia muestra).
-- Ejecución en CPU con dependencias mínimas (PyTorch, NumPy, NetworkX).
-- No soporta tool calling, function calling, agentes, multimodalidad ni generación de texto: no es un modelo de lenguaje.
-- Capacidades multilingües: no aplicables.
+- Prediccion de efectos de intervencion sobre series temporales simuladas a partir de un contexto observacional.
+- Distincion entre consultas de tipo intervenido, descendiente y no causal (clasificacion de tres vias implicita en la evaluacion).
+- Inferencia causal en un solo paso hacia adelante (amortized inference), sin optimizacion por muestra.
+- Manejo de sistemas con hasta 10 variables mediante zero-padding.
+- Normalizacion interna por media y desviacion tipica del contexto, tal como hace `evaluate_with_nmse.py`.
+- No soporta generacion de texto, codigo, matematicas, vision, audio, tool calling, agentes ni capacidades multilingues: es un modelo puramente numerico.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Reproducción de resultados académicos: ejecutar `evaluate_with_nmse.py` sobre el checkpoint y el test set para replicar la Tabla 2 del artículo y verificar la métrica NMSE por tipo de consulta.
-- Investigación en prior-fitted networks: servir como línea base mínima (82.562 parámetros, CPU) para comparar arquitecturas PFN más grandes en tareas de inferencia causal temporal.
-- Generación de datos sintéticos de validación: reutilizar `generate_dataset_v2.py` y `generate_dataset_threeway.py` para crear SCM temporales con distintos regímenes y evaluar estimadores causales alternativos.
-- Docencia y divulgación: ilustrar el paradigma PFN aplicado a causalidad con un modelo que se entrena y evalúa en CPU en minutos, sin necesidad de GPU.
-- Pruebas de pipeline de evaluación causal: validar infraestructura de métricas (RMSE, NMSE, ratio Pred/GT) antes de escalar a modelos mayores.
-- Estudio de sensibilidad al reentrenamiento: como el script no fija semilla, permite analizar la varianza de las métricas entre ejecuciones (el NMSE global osciló entre 0,77 y 1,06 en cuatro reentrenamientos).
+- Reproduccion de resultados academicos: cargar el checkpoint y el test set con `torch.load(..., weights_only=True)` y ejecutar `evaluate_with_nmse.py` para replicar la Tabla 2 del articulo; es el uso principal declarado por los autores.
+- Linea base para investigacion en modelos fundacionales causales: sirve como referencia de PFN pequeno contra el que comparar arquitecturas mayores o priors mas ricos en series temporales.
+- Prototipado de pipelines de inferencia causal sobre datos sinteticos: permite validar el flujo completo (generacion de SCM, entrenamiento, evaluacion con NMSE y Pred/GT) antes de escalar a modelos mayores.
+- Estudio de estimacion de efectos bajo cambio de regimen: aunque el test set no contiene SCM con cambio de regimen, el prior de entrenamiento si incluye un 15%, lo que permite disenar experimentos de generalizacion fuera de distribucion.
+- Docencia y formacion en inferencia causal: el modelo es lo bastante pequeno (82.562 parametros) para entrenarse en CPU en minutos, lo que facilita demostraciones practicas en aula o talleres.
+- Analisis de sensibilidad de metricas: la model card documenta que el Pred/GT es una estadistica ruidosa (NMSE global entre 0,77 y 1,06 en cuatro reejecuciones), por lo que el checkpoint sirve para estudiar la variabilidad de las metricas de evaluacion causal.
+- Integracion como modulo de referencia en frameworks de series temporales: al cargarse como `SimpleCausalPFNV2` de PyTorch, puede envolverse en un servicio interno de investigacion para consultas sinteticas, aunque no se recomienda su uso en produccion con datos reales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para el test set de 1.000 SCM (`test_set_threeway_1k.pt`):
+Resultados declarados en la model card para la Tabla 2 (test set `test_set_threeway_1k.pt`, 1.000 muestras):
 
 | Tipo de consulta | N | RMSE | NMSE | Pred/GT |
 |---|---|---|---|---|
-| Intervenida | 573 | 226,39 | 1,41 | 0,95 |
-| Aguas abajo | 270 | 231,31 | 0,67 | 0,85 |
-| No causal | 157 | 143,15 | 0,66 | 0,46 |
-| Global | 1000 | 216,87 | 0,99 | 0,85 |
+| Intervened | 573 | 226,39 | 1,41 | 0,95 |
+| Downstream | 270 | 231,31 | 0,67 | 0,85 |
+| Non-causal | 157 | 143,15 | 0,66 | 0,46 |
+| Overall | 1000 | 216,87 | 0,99 | 0,85 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB; el modelo tiene 82.562 parámetros y se ejecuta en CPU.
-- GPU recomendadas: ninguna necesaria; cualquier CPU moderna es suficiente. Compatible con cualquier GPU si se desea, sin requisitos específicos.
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
-- Opciones de despliegue: PyTorch nativo (`torch.load` con `weights_only=True`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento de referencia se ejecutó en CPU con batch 32 y 15 épocas sobre 100.000 muestras.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos (82.562 parametros en precision float32 son aproximadamente 330 KB), mas el estado de la GRU y los tensores de entrada; cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU; el entrenamiento se realizo en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo, e incluso en CPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load(..., weights_only=True)` y `SimpleCausalPFNV2(**ckpt["config"])`); no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de la misma categoría (PFN para inferencia causal temporal).
+No se dispone de datos de modelos comparables en la informacion proporcionada. Los PFN causales para series temporales son una linea de investigacion reciente y la model card no incluye comparativas con otros checkpoints. Se puede senalar, a modo de referencia interna, que el propio articulo evalua el modelo frente a la linea base trivial de predecir la media (NMSE = 1), y que el NMSE global de 0,99 esta practicamente al nivel de esa linea base.
+
+| Modelo | Parametros | Contexto | NMSE global | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `thummd/causal-time-prior-pfn` | 82.562 | 50 pasos x 10 variables | 0,99 | Apache 2.0 | Hugging Face |
+| Linea base (prediccion de la media) | no aplica | no aplica | 1,00 | no aplica | no aplica |
+| Otros PFN causales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Prueba de concepto: el NMSE global (0,99) es prácticamente el de predecir la media; el checkpoint demuestra el pipeline, no es un estimador calibrado.
-- No validado sobre datos reales; solo sobre SCM sintéticos.
-- Los sistemas saturados dominan las métricas: los valores simulados se recortan a [-1000, 1000] y aproximadamente el 29 % de los SCM de entrenamiento y el 33 % de los de test alcanzan el recorte, concentrando casi todo el error cuadrático.
-- El ratio Pred/GT es una estadística ruidosa: en cuatro reentrenamientos el NMSE global varió entre 0,77 y 1,06, y el ratio Pred/GT no causal entre 0,72 y 0,90, frente a 0,46 de este checkpoint.
-- El conjunto de test no contiene SCM con cambio de régimen, aunque el entrenamiento incluye aproximadamente un 15 %; los resultados no cubren ese régimen.
-- El script de entrenamiento no fija semilla, por lo que los pesos no son reproducibles bit a bit.
-- Discrepancia documentada entre el artículo (tamaño oculto 128) y el checkpoint publicado (64).
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no está validado para producción y su aplicación a decisiones causales reales no está respaldada por la evidencia publicada.
-- No es un modelo de lenguaje: no genera texto, no soporta instrucciones ni conversación.
+- Prueba de concepto: el NMSE global (0,99) esta cerca de 1, el valor de predecir la media. El checkpoint demuestra el pipeline, no es un estimador calibrado y no ha sido validado con datos reales.
+- Los sistemas saturados dominan las metricas: los valores simulados se recortan a [-1000, 1000] y la trayectoria se conserva; alrededor del 29% de los SCM de entrenamiento y el 33% de los de test alcanzan el recorte, y concentran casi todo el error cuadratico sumado.
+- El estadistico Pred/GT es ruidoso: en cuatro reejecuciones con los mismos datos de entrenamiento, el NMSE global en este test set vario entre 0,77 y 1,06, aunque el orden entre tipos de consulta se mantuvo estable; el ratio Pred/GT no causal fue de 0,72 a 0,90 frente al 0,46 de este checkpoint.
+- Desajuste entre articulo y checkpoint: el texto del paper indica hidden size 128, pero el modelo publicado y evaluado usa 64.
+- El test set no contiene SCM con cambio de regimen (se genero antes de anadir esa familia al prior), mientras que el entrenamiento incluye aproximadamente un 15%; la evaluacion no mide generalizacion a ese regimen.
+- El script de entrenamiento no fija semilla, por lo que los resultados no son exactamente reproducibles bit a bit.
+- Sin soporte para texto, vision, audio, tool calling ni agentes; no es adecuado para tareas de lenguaje.
+- Licencia Apache 2.0: permite uso comercial, pero al tratarse de un prototipo no validado en datos reales no se recomienda su despliegue en produccion sin validacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thummd/causal-time-prior-pfn
-- Repositorio de código: https://github.com/thummd/CausalTimePrior
-- Artículo (OpenReview): https://openreview.net/forum?id=JbTgx2L9Z2
+- Codigo: https://github.com/thummd/CausalTimePrior
+- Articulo (OpenReview): https://openreview.net/forum?id=JbTgx2L9Z2
+- Cita BibTeX (en la model card): `thumm2026interventional`, 1st ICLR Workshop on Time Series in the Age of Large Models, 2026.

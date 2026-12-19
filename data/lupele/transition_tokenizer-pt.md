@@ -2,96 +2,76 @@
 
 ## Resumen
 
-lupele/transition_tokenizer.pt es un repositorio de Hugging Face publicado por el usuario lupele que contiene un fichero PyTorch con extensión .pt bajo licencia Apache-2.0. En la información disponible no se especifica si se trata de un tokenizer, de un checkpoint de modelo, de un estado de entrenamiento o de otro artefacto auxiliar; el nombre "transition_tokenizer" sugiere un tokenizer, pero no hay model card, pipeline ni documentación que lo confirme.
+`transition_tokenizer.pt` es un checkpoint de pesos publicado por el usuario `lupele` en Hugging Face bajo el nombre "Game Transition Tokenizer" (GTT). Se trata de un tokenizador de transiciones para datos de videojuegos, entrenado sobre una mezcla de datos de los juegos SF3 (Street Fighter III) y KOF98 (The King of Fighters '98), segun indica la model card. No es un modelo de lenguaje generativo, sino un modulo de tokenizacion que transforma tokens visuales por parche en codigos discretos y embeddings.
 
-El repositorio no declara arquitectura, número de parámetros, longitud de contexto, idiomas ni tipos de cuantización. Tampoco tiene descargas ni likes, y las fechas de creación y actualización son idénticas (2026-10-22T01:05:55.000Z), lo que apunta a una publicación sin mantenimiento posterior o a un artefacto de prueba.
+El modulo recibe tensores de tokens visuales con forma `[batch, latent_frames, patches_per_frame, 3072]` y devuelve, por cada par de frames latentes adyacentes, cuatro indices de codigo y cuatro embeddings de 256 dimensiones. La unica dependencia de ejecucion declarada es PyTorch, y el uso previsto es la carga mediante la clase `GameTransitionTokenizer` del paquete `gtt` con `torch.load`, en precision `bfloat16`.
 
-Su relevancia actual es muy limitada para evaluación y producción: no se puede verificar qué contiene el fichero ni cómo integrarlo. Cualquier uso requeriría primero una auditoría técnica del checkpoint y documentación adicional por parte del autor.
+El modelo tiene un interes muy limitado fuera de su nicho: el repositorio ocupa 0.0 GB, no registra descargas ni likes, no declara idiomas ni pipeline, y la informacion tecnica disponible es minima. Resulta relevante unicamente como pieza de investigacion sobre tokenizacion discreta de transiciones en video, no como modelo generalista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible; el nombre del repositorio sugiere un tokenizer de transiciones, sin confirmar |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Modulo tokenizador de transiciones sobre tokens visuales (clase `GameTransitionTokenizer`); arquitectura interna no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (opera sobre pares de frames latentes adyacentes) |
+| Tipos de cuantizacion | no disponible; la model card usa `bfloat16` |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt) |
-| Tipo de artefacto | fichero PyTorch; no se especifica si es tokenizer, checkpoint de modelo o estado de entrenamiento |
-| Pipeline de Hugging Face | no disponible |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creación | 2026-10-22T01:05:55.000Z |
-| Fecha de actualización | 2026-10-22T01:05:55.000Z |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (`transition_tokenizer.pt`, `torch.load` con `weights_only=True`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura. El sufijo .pt indica serialización con PyTorch, pero no permite distinguir entre pesos de un transformer, un vocabulario de tokenizer, un estado de optimizador o una estructura auxiliar. No se han publicado datos de entrenamiento, número de tokens, composición del corpus, técnicas de alineación como RLHF o DPO, ni innovaciones técnicas (atención lineal, decodificación especulativa, etc.).
+La model card describe el checkpoint como "GTT checkpoint trained on the mixed SF3 and KOF98 data", es decir, entrenado con datos mezclados de SF3 y KOF98. El modulo consume tokens visuales por parche de dimension 3072 (`patches_per_frame` x 3072) y produce, para cada par de frames latentes adyacentes, cuatro indices de codigo y cuatro embeddings de 256 dimensiones. La interfaz de ejemplo construye el modelo con `GameTransitionTokenizer(**config["model_kwargs"])`, lo convierte a `bfloat16` y carga los pesos con `torch.load(..., map_location="cpu", weights_only=True)`.
 
-Tampoco hay información sobre el proceso de tokenización: no se conocen el vocabulario, las reglas de merges, los tokens especiales ni la técnica concreta de "transition". Sin model card ni código de referencia, el artefacto no es reproducible ni auditable más allá de la inspección directa del fichero.
+No se proporcionan detalles sobre el tipo de bloque (transformer, VQ, etc.), el numero de parametros, el volumen de datos de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional mas alla de la propia tokenizacion de transiciones.
 
 ## Capacidades
 
-- No se puede confirmar ninguna capacidad generativa: no hay evidencia de que el artefacto sea un modelo de lenguaje, y el nombre sugiere un tokenizer.
-- No hay información sobre generación de texto, razonamiento, código, matemáticas o visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües ni idiomas concretos.
-- No se documentan modos especiales (thinking mode, visión, audio, etc.).
-- La única capacidad verificable es que el repositorio aloja un fichero .pt descargable bajo Apache-2.0.
+- Tokenizacion de transiciones entre frames latentes adyacentes de videojuegos.
+- Salida de cuatro indices de codigo discretos por par de frames.
+- Salida de cuatro embeddings de 256 dimensiones por par de frames.
+- Procesamiento por lotes (`batch`) de tokens visuales con forma `[batch, latent_frames, patches_per_frame, 3072]`.
+- Ejecucion en CPU o GPU con PyTorch; la model card usa `map_location="cpu"` y `bfloat16`.
+- No se documenta generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, soporte de agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-Los siguientes usos son condicionales y no sustituyen una validación técnica; no se recomienda integrar el artefacto en producción sin documentación.
-
-- Auditoría del checkpoint: descargar el fichero en un entorno aislado, inspeccionar su estructura con torch.load(weights_only=True) y comprobar claves, tensores y metadatos antes de cualquier uso. Es el paso previo obligatorio para saber si es un tokenizer o un modelo.
-- Verificación de seguridad: analizar el .pt con herramientas de escaneo de serializaciones pickle y evitar cargas con ejecución de código arbitrario; adecuado para equipos que evalúan artefactos de autoría desconocida.
-- Reproducción de tokenización: si se confirma que es un tokenizer, usarlo para replicar la segmentación de un corpus y comparar tokens por palabra, cobertura y tokens especiales frente a tokenizers de referencia.
-- Integración en pipelines de NLP: solo tras confirmar compatibilidad con Hugging Face Transformers/Tokenizers o con la librería que el autor indique; serviría para preprocesar texto en tareas downstream, nunca como generador.
-- Evaluación de compresión de vocabulario: extraer el vocabulario y medir la tasa de compresión en un corpus propio para decidir si aporta ventajas frente a tokenizers estándar; requiere documentación previa.
-- Docencia e investigación: estudiar la idea de "transition tokenizer" si el autor publica un paper o código; sin esa documentación, el artefacto no es replicable y solo sirve como caso de auditoría.
-- Archivado y descarte controlado: si la auditoría no aclara su contenido, mantenerlo fuera de producción y documentar la decisión; útil para evitar dependencias no verificadas en la cadena de suministro.
+- Tokenizacion de secuencias de videojuegos de lucha: el modulo convierte tokens visuales por parche de SF3 y KOF98 en codigos discretos y embeddings, util para construir representaciones comprimidas de transiciones entre frames.
+- Investigacion en modelos generativos de video: los indices y embeddings de 256 dimensiones pueden alimentar un modelo autorregresivo o de difusion que prediga transiciones entre frames latentes.
+- Analisis de movimiento en juegos de lucha: los codigos discretos por par de frames permiten segmentar y clasificar transiciones de estado entre frames adyacentes.
+- Compresion de representaciones visuales: al reducir cada par de frames a cuatro indices y cuatro embeddings de 256 dimensiones, se obtiene una representacion compacta para almacenar o indexar secuencias de juego.
+- Prototipado de pipelines de tokenizacion discreta: sirve como componente de referencia para experimentar con tokenizadores de transiciones en otros dominios de video.
+- Reproduccion de experimentos: el ejemplo de la model card permite cargar el checkpoint y ejecutar una prueba de humo con un tensor de ceros de forma `[1, 3, 4, 3072]` en `bfloat16`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas de MMLU, HumanEval, GSM8K ni de evaluación de tokenización (tokens por palabra, cobertura, fertilidad). Tampoco se ofrece comparación con otros tokenizers o modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican parámetros ni tamaño del artefacto; no se puede estimar.
-- GPU recomendadas: no disponible. Si es un tokenizer, normalmente no requiere GPU; si es un modelo, faltan datos de arquitectura y tamaño.
-- ¿Cabe en GPU consumer?: no se puede determinar. No hay información para afirmar que quepa en una RTX 4090, RTX 3090 u otras.
-- Opciones de despliegue: no disponible. Para un tokenizer, la carga se haría con PyTorch o Hugging Face Tokenizers; para un modelo, habría que confirmar arquitectura y formato antes de considerar vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible. No hay benchmarks ni especificaciones de hardware.
-- Nota orientativa no confirmada: un fichero de tokenizer suele ocupar pocos MB y no requerir GPU, pero el repositorio no permite verificar que sea ese caso.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es 0.0 GB y no se indica el numero de parametros.
+- GPU recomendadas: no disponibles; la model card ejecuta la carga en CPU (`map_location="cpu"`) y el ejemplo usa `bfloat16`.
+- Compatibilidad con GPU de consumo: no se puede determinar sin conocer el numero de parametros; el ejemplo de la model card no requiere GPU.
+- Opciones de despliegue: carga directa con PyTorch mediante la clase `GameTransitionTokenizer` del paquete `gtt` y `torch.load`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se ha identificado ningún modelo o tokenizer comparable en la información disponible. No hay datos de parámetros, contexto, rendimiento ni licencia de alternativas dentro del repositorio. La única comparación posible es formal:
-
-| Criterio | lupele/transition_tokenizer.pt | Alternativa comparable |
-|---|---|---|
-| Parámetros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | Apache-2.0 | no disponible |
-| Disponibilidad | Hugging Face, 0 descargas, 0 likes | no disponible |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de tokenizacion de transiciones para videojuegos.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: no hay model card, paper, código ni instrucciones de uso; no se puede verificar qué contiene el .pt.
-- Riesgo de seguridad: cargar un .pt de autoría desconocida con torch.load puede ejecutar código arbitrario si no se usa weights_only=True o un entorno aislado.
-- Sin validación comunitaria: 0 descargas y 0 likes; no hay evidencia de uso o revisión por terceros.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero no implica garantías de calidad, procedencia de datos ni ausencia de derechos de terceros.
-- Sesgos y alucinaciones: no se pueden evaluar; no hay información sobre datos de entrenamiento ni comportamiento.
-- Idioma y contexto: no se conocen idiomas soportados ni longitud de contexto; no se puede garantizar soporte del español.
-- Fechas: creación y actualización en 2026-10-22, sin cambios posteriores; puede ser un artefacto de prueba o una fecha errónea.
-- Producción: no apto para producción sin auditoría, documentación y pruebas de integración.
+- El checkpoint esta entrenado especificamente con datos de SF3 y KOF98; su comportamiento fuera de ese dominio no esta documentado.
+- La model card no detalla la arquitectura interna ni el numero de parametros, lo que dificulta evaluar coste y rendimiento.
+- El repositorio ocupa 0.0 GB y no registra descargas ni likes; no hay evidencia de uso o validacion por parte de la comunidad.
+- No se declaran idiomas ni pipeline, por lo que no debe asumirse soporte multilingue ni de texto.
+- La carga requiere el paquete `gtt` (no incluido en el repositorio) y la configuracion `gtt_config.json`, que no aparecen en la informacion disponible.
+- La licencia apache-2.0 permite uso comercial, pero no se documentan condiciones adicionales del autor ni del dataset de entrenamiento.
+- El ejemplo de la model card advierte de que el tensor de ceros es solo una prueba de humo y debe sustituirse por tokens visuales limpios con la forma correcta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lupele/transition_tokenizer.pt
-- No se han encontrado papers, blogs, repositorios de código ni demos en la información proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

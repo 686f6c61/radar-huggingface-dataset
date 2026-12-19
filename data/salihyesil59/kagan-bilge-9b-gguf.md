@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Kagan-Bilge-9B es un modelo de chat en formato GGUF derivado de BILGEM-AI/Bilge-9B-base mediante un ajuste fino con LoRA. Lo desarrolla el usuario de Hugging Face salihyesil59 y no es un modelo oficial de TUBITAK BILGEM, tal como aclara el propio autor. Su rasgo diferencial es que fuerza un razonamiento interno en turco antes de responder: el bloque de pensamiento es siempre en turco, mientras que la respuesta final se emite en el idioma de la pregunta (turco o ingles).
+Kagan-Bilge-9B-GGUF es la versión cuantizada en formato GGUF del modelo de chat Kagan-Bilge-9B, desarrollado por el usuario salihyesil59 sobre la base de BILGEM-AI/Bilge-9B-base (TÜBİTAK BİLGEM). Se trata de un modelo de 9.031.693.312 parámetros orientado a razonamiento y llamada de herramientas (tool calling), con un rasgo distintivo: todos sus razonamientos internos se generan en turco, mientras que la respuesta final se emite en el idioma de la pregunta (turco o inglés).
 
-El modelo resuelve el problema de disponer de un asistente conversacional con capacidades de razonamiento y de llamada a herramientas (tool calling) orientado al ecosistema turco, un nicho con pocas alternativas abiertas. Con 9.031.693.312 parametros (aproximadamente 9B), se distribuye exclusivamente en cuantizaciones GGUF, lo que facilita su despliegue en llama.cpp, Ollama o LM Studio.
+El modelo se ha ajustado mediante LoRA en cuatro fases secuenciales (SFT, RFT, DPO y DPO dirigido) sobre un dataset sintético en turco, y esta versión GGUF incorpora cuantizaciones generadas con una matriz de importancia (imatrix) calculada a partir de texto de razonamiento turco. Es relevante para desarrolladores que necesitan un modelo compacto con buen comportamiento en turco, soporte de agentes y tool calling compatible con OpenAI, y capacidad de ejecutarse en hardware de consumo mediante llama.cpp, Ollama o LM Studio.
 
-Es relevante ahora porque combina un modo de razonamiento explicito con soporte de tool calling compatible con OpenAI (formato Hermes), lo que permite integrarlo en agentes existentes. La longitud de contexto no se especifica en la informacion disponible.
+La versión actual es v2.1, una actualización menor sobre v2 que mejora la tasa de preguntas ante información obligatoria ausente en llamadas a herramientas (del 30 % al 56 %) y añade 7,8 puntos en el conjunto de evaluación de comportamientos dirigidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Bilge-9B-base, ajuste LoRA) |
-| Parametros totales | 9.031.693.312 (~9B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer con LoRA (r=64, alpha=64, todas las capas lineales); arquitectura base no detallada en la información disponible |
+| Parametros totales | 9.031.693.312 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q4_K_M, IQ4_XS, IQ3_XXS (mas imatrix) |
-| Idiomas soportados | turco (tr), ingles (en) |
+| Tipos de cuantizacion | Q8_0 (9,6 GB), Q4_K_M (5,5 GB), IQ4_XS (5,0 GB), IQ3_XXS (3,7 GB) |
+| Idiomas soportados | tr (turco), en (inglés) |
 | Licencia | bilge-community-license-1.0 (other) |
-| Formato de pesos | GGUF; LoRA en PEFT (r=64) |
+| Formato de pesos | GGUF (este repositorio); safetensors bf16 en el repositorio base salihyesil59/Kagan-Bilge-9B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Bilge-9B-base y aplica un ajuste fino con LoRA en bf16, con rango r=64, alpha=64, sobre todas las capas lineales y durante una unica epoca. La perdida se calcula unicamente sobre la parte del asistente (bloque de pensamiento, respuesta y token de fin de texto). El dataset de entrenamiento consta de 7466 conversaciones compuestas por mezclas como wiro_dolphin (1500), itu_fonksiyon (1500), selimc_openthoughts (1100), itu_jupyter (900), alican_cot (800), wiro_en (700), bilal_cagri (600), ademas de conjuntos menores de identidad, pensamiento corto, conversaciones multiturno y una sola muestra de skill. Aproximadamente una cuarta parte de las conversaciones plantean la pregunta en un idioma extranjero, manteniendo el razonamiento en turco.
+El modelo parte de BILGEM-AI/Bilge-9B-base y se ajusta con un único adaptador LoRA (r=64, alpha=64, aplicado a todas las capas lineales) entrenado en cuatro etapas secuenciales: SFT, RFT (Rejection Fine-Tuning), DPO y DPO dirigido. El adaptador publicado y el modelo fusionado corresponden a la salida de la última etapa.
 
-Una innovacion tecnica destacable es el uso de una matriz de importancia (imatrix) calculada a partir del texto de pensamiento en turco del propio corpus de entrenamiento, empleada para generar las cuantizaciones GGUF. El formato de chat usa marcadores de rol en texto plano y etiquetas think para delimitar el razonamiento, sin tokens especiales nuevos. El modelo requiere una regla de pre-tokenizador especifica (`tokenizer.ggml.pre = bilge`) que se incorpora a llama.cpp mediante el PR #34397.
+La fase SFT utilizó 25.887 conversaciones durante 1 época, compuestas por datasets como tudum_ifeval (6.000), wiro_dolphin (3.000), atasoglu_cagri (2.000), tudum_webinstruct (1.500), tudum_fen (1.500), alican_cot (1.500), selimc_openthoughts (1.200), tudum_matematik (1.200), wiro_en (1.052), tudum_kod (1.000), uretim_arac (934), itu_fonksiyon (803), entre otros, más 2.569 conversaciones generadas internamente (resultados de herramientas, "no lo sé", skills, conversaciones cortas y multiturno). Aproximadamente una cuarta parte de las conversaciones plantean la pregunta en un idioma extranjero: pregunta y respuesta en el idioma original, razonamiento siempre en turco.
+
+Las cuantizaciones GGUF se generaron con una matriz de importancia (imatrix) calculada a partir de texto de razonamiento en turco extraído de los datos de entrenamiento. El formato de chat emplea marcadores de rol en texto plano (`<|user|>`, `<|assistant|>`) y etiquetas think para el razonamiento, sin tokens especiales nuevos; la plantilla está embebida en el tokenizer y en los archivos GGUF (`--jinja`). El pre-tokenizer requiere la regla `tokenizer.ggml.pre = bilge`, añadida a llama.cpp en el PR #34408 (11 de diciembre de 2026).
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno en turco e ingles.
-- Razonamiento explicito con bloque de pensamiento siempre en turco, independientemente del idioma de la pregunta.
-- Razonamiento matematico (evaluado en GSM8K-TR).
-- Llamada a herramientas compatible con OpenAI en formato Hermes: definiciones en `<tools>`, invocaciones en `<tool_call>` y resultados en `<tool_response>`.
-- Integracion con agentes y razonamiento multi-paso.
-- Seguimiento de instrucciones en turco (evaluado con ifeval_tr).
-- Capacidad de decidir cuando no invocar ninguna herramienta si no hay una adecuada, y de solicitar informacion faltante.
-- Soporte de Agent Skills (SKILL.md) solo de forma incipiente: el autor indica que no hay datos de entrenamiento especificos, por lo que depende de la habilidad general de tool calling.
+- Generación de texto conversacional en turco e inglés, con razonamiento interno siempre en turco.
+- Razonamiento explícito mediante etiquetas think antes de responder.
+- Llamada de herramientas compatible con OpenAI en formato Hermes: definiciones en `<tools>` dentro del turno de sistema, llamada en `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`, resultado en `<tool_response>` dentro del turno `<|tool|>`.
+- Compatibilidad con agentes y clientes OpenAI: `llama-server --jinja` traduce los bloques de tool call al campo `tool_calls` de la API.
+- Soporte de conversaciones multiturno y de system chat.
+- Capacidad de admitir desconocimiento ("no lo sé") ante preguntas sin información suficiente.
+- Agent Skills (SKILL.md): sin datos de entrenamiento específicos todavía (solo unos pocos ejemplos); el uso de skills se apoya en la capacidad general de tool calling.
+- Matemáticas, conocimiento general, seguimiento de instrucciones y código (según los conjuntos de entrenamiento y evaluación mencionados).
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atencion al cliente: el modelo mantiene el razonamiento en turco y responde en el idioma del usuario, lo que resulta util en entornos bilingues turco-ingles.
-- Agentes con herramientas en produccion: gracias al tool calling compatible con OpenAI, puede conectarse a APIs externas (calendario, busqueda, bases de datos) a traves de `llama-server --jinja`, que traduce los bloques a `tool_calls`.
-- Razonamiento matematico asistido: con un 62,0% de acierto en GSM8K-TR, es adecuado para resolver problemas aritmeticos de varios pasos en turco, por ejemplo en herramientas educativas.
-- Generacion de codigo en notebooks: parte del entrenamiento incluye el conjunto itu_jupyter (900 conversaciones), lo que lo hace util para asistencia de codigo interactiva en entornos tipo Jupyter.
-- Despliegue en hardware de consumo: las cuantizaciones IQ3_XXS (3,7 GB) e IQ4_XS (5,0 GB) permiten ejecutarlo en GPUs consumer y en CPU mediante llama.cpp u Ollama.
-- Automatizacion de flujos con decision de herramienta: puede determinar si conviene invocar una funcion, pedir datos faltantes o responder directamente, lo que sirve para orquestacion de tareas.
-- Evaluacion de instruction following en turco: util como componente en pipelines que requieren respetar restricciones de formato o contenido en ese idioma.
+- Asistente de escritorio en turco: el modelo está pensado para integrarse en la aplicación Bilge Kağan (Windows 10/11), que busca en documentos y en la web, cita fuentes y descarga automáticamente el GGUF adecuado al hardware. La respuesta en el idioma del usuario y el razonamiento en turco encajan con este escenario.
+- Agentes con tool calling en producción: al emitir llamadas en formato Hermes y ser compatible con la API de OpenAI vía `llama-server --jinja`, puede conectarse a frameworks de agentes existentes sin adaptadores personalizados.
+- Atención al cliente bilingüe turco-inglés: responde en el idioma de la consulta y mantiene conversaciones multiturno, con la ventaja de que el razonamiento interno en turco puede auditarse para depurar decisiones.
+- Generación y asistencia de código: el conjunto SFT incluye tudum_kod (1.000 conversaciones) e itu_jupyter (600), por lo que puede usarse como asistente de programación en entornos turco-parlantes.
+- Resolución de problemas matemáticos: entrenado con tudum_matematik (1.200) y evaluado en gsm8k-tr; requiere `presence_penalty 1.0` para evitar bucles en preguntas difíciles.
+- Despliegue local en equipos de consumo: las cuantizaciones IQ3_XXS (3,7 GB) e IQ4_XS (5,0 GB) permiten ejecutar el modelo en GPUs de consumo o incluso en CPU con llama.cpp, Ollama o LM Studio.
+- Evaluación de razonamiento en turco: útil como referencia para investigadores que estudian cadenas de pensamiento en idiomas de bajos recursos, dado que el razonamiento se fuerza siempre en turco.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor, medidos con vLLM, dos muestras por pregunta, temperature 0.8, presence_penalty 1.0 y un maximo de 8192 tokens:
+No se han publicado resultados de benchmarks completos en la información disponible. La model card menciona únicamente métricas internas de la actualización v2.1:
 
-| Modelo | Set | Muestras | Precision % | Razonamiento en turco % | Idioma de respuesta correcto % |
-|---|---|---:|---:|---:|---:|
-| Kagan-Bilge-9B | arac (tool calling) | 600 | 52,7 | 97,8 | 73,4 |
-| Kagan-Bilge-9B | dil (idioma extranjero) | 40 | 80,0 | 90,0 | 89,7 |
-| Kagan-Bilge-9B | gsm8k_tr | 400 | 62,0 | 85,5 | 98,7 |
-| Kagan-Bilge-9B | ifeval_tr | 60 | 46,7 | 96,7 | 97,7 |
-
-No se han publicado resultados de TurkishMMLU ni la comparacion con el modelo base sin ajustar; el autor indica que esa tabla esta pendiente.
+| Conjunto | Cambio v2 → v2.1 |
+|---|---|
+| `arac` (decisión de herramienta) | +3,8 puntos; tasa de preguntar información obligatoria ausente: 30 % → 56 % |
+| `hedef2` (comportamientos dirigidos) | +7,8 puntos |
+| Matemáticas, conocimiento, seguimiento de instrucciones | sin cambio estadísticamente significativo |
+| gsm8k-tr (preguntas difíciles, con presence_penalty 1.0) | respuestas truncadas: 65 % → 10 %; respuestas correctas: más del doble |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 9,6 GB para Q8_0, 5,5 GB para Q4_K_M, 5,0 GB para IQ4_XS y 3,7 GB para IQ3_XXS, mas el overhead de contexto.
-- Cabe en GPUs consumer: IQ3_XXS e IQ4_XS caben en tarjetas de 8 GB; Q4_K_M requiere al menos 8 GB y Q8_0 alrededor de 12 GB.
-- GPUs recomendadas: RTX 3060/4060 Ti (8-16 GB) para cuantizaciones bajas; RTX 4090, A100 o H100 para Q8_0 con contextos largos.
-- Opciones de despliegue: llama.cpp (`llama-server --jinja`), Ollama y LM Studio (requieren una version con soporte del pre-tokenizador `bilge`), vLLM recomendado para razonamientos largos, y Transformers + PEFT con el adaptador LoRA.
-- Nota de compatibilidad: hasta que se fusione el PR #34397 de llama.cpp, es necesario compilar con ese parche; Ollama y LM Studio necesitan una version que incluya el soporte.
+- VRAM estimada para inferencia (según tamaño del archivo GGUF): IQ3_XXS ≈ 3,7 GB, IQ4_XS ≈ 5,0 GB, Q4_K_M ≈ 5,5 GB, Q8_0 ≈ 9,6 GB, más overhead de contexto y KV cache.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, las cuantizaciones de 4 bits caben en GPUs de consumo de 8 GB o más (por ejemplo, RTX 3060/4060/4070), y Q8_0 requiere aproximadamente 12 GB o más.
+- Cabe en GPU de consumo: sí, con las cuantizaciones IQ3_XXS, IQ4_XS y Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-server --jinja`), Ollama, LM Studio y vLLM. La model card recomienda vLLM o llama.cpp frente a Transformers `generate`, porque este último no soporta `presence_penalty`.
 - Latencia y throughput: no disponibles.
+- Requisito de versión: llama.cpp debe incluir el PR #34408 (11 de diciembre de 2026) para la regla de pre-tokenizer `bilge`; Ollama y LM Studio necesitan una versión con ese soporte.
+- Ajustes de muestreo recomendados: `temperature 0.8`, `top_p 0.95`, `presence_penalty 1.0`, `repetition_penalty 1.0`. No usar penalización de repetición distinta de 1.0: suprime el token `think` de la etiqueta de cierre y el modelo no puede cerrar el razonamiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparacion con modelos de la misma categoria en la informacion proporcionada. Como referencia estructural, el modelo base BILGEM-AI/Bilge-9B-base comparte arquitectura y tamano, pero carece del ajuste LoRA para razonamiento en turco y tool calling. No se dispone de cifras de rendimiento de alternativas comparables.
+No se dispone de datos de benchmarks públicos del modelo ni de comparativas oficiales en la información proporcionada. Como referencia estructural, el modelo base es BILGEM-AI/Bilge-9B-base, del que este es un derivado ajustado; no se conocen otros modelos comparables de la misma categoría (9B, turco, tool calling) con datos verificables en la información disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Kagan-Bilge-9B | ~9B | no disponible | bilge-community-license-1.0 | GGUF, LoRA |
-| Bilge-9B-base | ~9B | no disponible | no disponible | safetensors |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Kagan-Bilge-9B-GGUF | 9,03 B | no disponible | bilge-community-license-1.0 | GGUF | Derivado comunitario, razonamiento en turco |
+| BILGEM-AI/Bilge-9B-base | no disponible | no disponible | no disponible | no disponible | Modelo base oficial de TÜBİTAK BİLGEM |
+| salihyesil59/Kagan-Bilge-9B | 9,03 B | no disponible | bilge-community-license-1.0 | safetensors bf16 | Mismo modelo sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- El modelo no es oficial de TUBITAK BILGEM; es un derivado independiente, lo que conviene tener en cuenta para trazabilidad y soporte.
-- Riesgo de bucle en el razonamiento: sin `presence_penalty` (recomendado 1.0) el modelo repite frases en preguntas dificiles; segun el autor, las respuestas truncadas en GSM8K-TR bajan del 65% al 10% con ese ajuste.
-- No debe usarse `repetition_penalty` distinto de 1.0: suprime el token `think` de la etiqueta de cierre y rompe la respuesta. Ollama y LM Studio pueden aplicar 1.1 por defecto, por lo que hay que fijarlo manualmente a 1.0.
-- La funcion `generate` de Transformers no admite `presence_penalty`; para razonamientos largos se recomienda vLLM o llama.cpp.
-- Precision limitada en tool calling (52,7%) e instruction following en turco (46,7%), lo que exige validacion en produccion.
-- Idiomas limitados a turco e ingles; el razonamiento siempre en turco puede resultar inadecuado para usuarios que no lo dominen.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- La licencia bilge-community-license-1.0 es de tipo "other"; deben revisarse sus terminos para uso comercial antes de desplegar.
-- Compatibilidad dependiente de un PR no fusionado de llama.cpp, lo que puede complicar el despliegue hasta su integracion.
-- El soporte de Agent Skills es minimo (una sola muestra de entrenamiento).
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: el modelo incluye entrenamiento para admitir desconocimiento ("no lo sé"), pero no hay datos públicos de tasas de alucinación.
+- El razonamiento siempre se produce en turco, incluso ante preguntas en inglés; esto puede afectar la calidad en tareas donde el razonamiento en inglés sería más preciso.
+- Idiomas soportados limitados a turco e inglés; no hay datos sobre otros idiomas.
+- Licencia: bilge-community-license-1.0 (enlace https://bilge.gov.tr/license). Las condiciones exactas de uso comercial no están detalladas en la información disponible; es necesario consultar el enlace de la licencia antes de un uso en producción.
+- El modelo es un derivado independiente y no es un modelo oficial de TÜBİTAK BİLGEM.
+- Sin `presence_penalty` (1.0), el modelo puede entrar en bucles de razonamiento en preguntas difíciles, repitiendo frases.
+- Con `repetition_penalty` distinto de 1.0 el modelo no puede cerrar el bloque de razonamiento y la respuesta se corrompe; Ollama y LM Studio pueden aplicar 1.1 por defecto y hay que ajustarlo manualmente a 1.0.
+- Transformers `generate` no soporta `presence_penalty`; para razonamientos largos se recomienda vLLM o llama.cpp.
+- Agent Skills (SKILL.md) no tiene entrenamiento específico; su uso depende de la capacidad general de tool calling.
+- Requiere versiones recientes de llama.cpp/Ollama/LM Studio con soporte para la regla de pre-tokenizer `bilge` (PR #34408).
+- Longitud de contexto no disponible; no se puede garantizar el comportamiento en conversaciones muy largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/salihyesil59/Kagan-Bilge-9B-GGUF
-- Adaptador LoRA: https://huggingface.co/salihyesil59/Kagan-Bilge-9B-LoRA
+- Repositorio GGUF: https://huggingface.co/salihyesil59/Kagan-Bilge-9B-GGUF
+- Modelo fusionado (safetensors, bf16): https://huggingface.co/salihyesil59/Kagan-Bilge-9B
+- Adaptador LoRA (PEFT): https://huggingface.co/salihyesil59/Kagan-Bilge-9B-LoRA
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Licencia: https://bilge.gov.tr/license
-- PR de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/34397
+- Aplicación de escritorio Bilge Kağan: https://github.com/salihyesil59/bilge-kagan-app
+- Última release de la aplicación: https://github.com/salihyesil59/bilge-kagan-app/releases/latest
+- PR de llama.cpp con soporte de pre-tokenizer `bilge`: https://github.com/ggml-org/llama.cpp/pull/34408
+- Dataset de entrenamiento: salihyesil59/Qwen4-Turkce-Sentetik (referenciado en los metadatos; sin URL directa en la información disponible)

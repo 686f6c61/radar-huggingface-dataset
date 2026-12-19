@@ -60,7 +60,7 @@
       "task": null,
       "dataset": "Belebele en→fi (English question → Finnish passage)",
       "metric": "nDCG@10",
-      "value": 0.798
+      "value": 0.799
     },
     {
       "task": null,
@@ -78,13 +78,13 @@
       "task": null,
       "dataset": "MIRACL fi (reduced corpus)",
       "metric": "nDCG@10",
-      "value": 0.503
+      "value": 0.499
     },
     {
       "task": null,
       "dataset": "FSLDR fi (dev queries, 10k distractors)",
       "metric": "nDCG@10",
-      "value": 0.412
+      "value": 0.407
     },
     {
       "task": null,
@@ -96,13 +96,13 @@
       "task": null,
       "dataset": "sukkela-questions (keywords)",
       "metric": "nDCG@10",
-      "value": 0.683
+      "value": 0.689
     },
     {
       "task": null,
       "dataset": "finna-keywords",
       "metric": "nDCG@10",
-      "value": 0.206
+      "value": 0.207
     }
   ],
   "sources": []

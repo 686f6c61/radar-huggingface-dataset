@@ -2,103 +2,123 @@
 
 ## Resumen
 
-MedGemma 2 26B-A4B-it NVFP4 es una versión cuantizada en FP4 (W4A4) del modelo médico multimodal MedGemma 2 26B-A4B-it de Google, publicada por el usuario sambit9238. Se trata de un checkpoint derivado, no de un modelo original: aplica la receta de cuantización de NVIDIA ModelOpt sobre los 128 expertos enrutados de la arquitectura MoE, manteniendo en BF16 la atención, el MLP denso, el router, la torre de visión y el `lm_head`. El resultado reduce el tamaño del checkpoint de 51,6 GB a 18,8 GB y acelera la decodificación aproximadamente 1,96× en vLLM sobre hardware Blackwell.
+MedGemma 2 26B-A4B-it-NVFP4 es un checkpoint cuantizado en NVFP4 (FP4 W4A4) de MedGemma 2 26B-A4B-it, un modelo multimodal de imagen y texto especializado en dominio médico desarrollado originalmente por Google. Esta versión ha sido generada por el usuario sambit9238 mediante NVIDIA Model Optimizer (ModelOpt) 0.49.0, aplicando la misma receta que NVIDIA emplea para su Gemma-4-26B-A4B-NVFP4, pero calibrada con datos clínicos.
 
-El modelo resuelve un problema práctico: desplegar un modelo médico multimodal de gran tamaño en GPUs con memoria limitada (DGX Spark, RTX 50xx, B200/GB200) sin degradar de forma significativa la precisión clínica. La calibración se realizó exclusivamente con datos médicos, lo que lo diferencia de la receta genérica de NVIDIA. Según la model card, la precisión agregada en texto cae 0,9 puntos y en imagen cerrada sube 0,3 puntos respecto al BF16 original.
+El modelo base es una arquitectura Gemma 4 de tipo Mixture of Experts (MoE) con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token (denominación A4B), lo que permite un rendimiento de inferencia propio de un modelo mucho más pequeño. La cuantización solo afecta a los 128 expertos enrutados de cada capa (11.520 lineales en total: 30 capas × 128 expertos × 3 proyecciones), manteniendo en BF16 la atención, el MLP denso, el router, la torre de visión, los embeddings y el `lm_head`.
 
-Es relevante ahora porque combina tres tendencias: modelos médicos especializados, arquitecturas MoE eficientes y formatos de cuantización de cuarta generación (NVFP4) soportados nativamente por vLLM en Blackwell. El checkpoint está pensado para inferencia en producción con vLLM, no para entrenamiento ni para fine-tuning.
+La relevancia de esta ficha radica en que reduce el checkpoint de 51,6 GB a 18,8 GB (17,5 GiB) y los pesos en memoria GPU de ~48 GiB a 18,1 GiB, con una pérdida de precisión agregada de solo 0,8 puntos en texto y una ganancia de 0,3 puntos en imagen cerrada, además de duplicar el throughput de decodificación (448 tok/s frente a 219 tok/s a 32 peticiones concurrentes). Está pensado para desplegarse con vLLM sobre GPUs NVIDIA Blackwell (B200, GB200, RTX 50xx, GB10) y en equipos como DGX Spark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Gemma 4), visión + lenguaje |
-| Parametros totales | 14.386.941.232 (~14,4 mil millones, según safetensors) |
-| Parametros activos | 4 mil millones aproximados (denominación A4B del modelo base; no confirmado en la información disponible) |
-| Longitud de contexto | Hasta 16.384 tokens en la configuración de ejemplo de vLLM (el máximo del modelo base no se especifica) |
-| Tipos de cuantizacion | NVFP4 (E2M1, bloque 16, escalas FP8-E4M3, escala global FP32) en expertos; BF16 en atención, MLP denso, router, normas, embeddings, torre de visión y `lm_head`; caché KV en FP8 E4M3 |
-| Idiomas soportados | No disponible |
-| Licencia | Health AI Developer Foundations (health-ai-developer-foundations) |
-| Formato de pesos | Safetensors (transformers), cuantización ModelOpt para vLLM |
+| Arquitectura | Transformer Mixture of Experts (Gemma 4), multimodal imagen-texto |
+| Parametros totales | 26B (denominacion 26B-A4B; recuento sin verificar segun la plataforma) |
+| Parametros activos | ~4B (A4B) |
+| Longitud de contexto | 16.384 tokens en la configuracion de servicio recomendada (`--max-model-len 16384`) |
+| Tipos de cuantizacion | NVFP4 (FP4 W4A4) en expertos MoE; BF16 en atención, MLP denso, router, normas, embeddings, torre de visión y `lm_head`; KV cache en FP8 E4M3 (cast, escala constante 1.0) |
+| Idiomas soportados | no disponible |
+| Licencia | `health-ai-developer-foundations` (licencia "other" con enlace a los términos de Google) |
+| Formato de pesos | safetensors (librería transformers; repo de 37,6 GB; checkpoint de 18,8 GB / 17,5 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de tipo image-text-to-text con arquitectura Gemma 4. La variante 26B-A4B indica 26 mil millones de parámetros totales con 4 mil millones activos por token, distribuidos en 30 capas con 128 expertos enrutados por capa (11.520 lineales de expertos en total: 30 × 128 × 3 proyecciones gate/up/down). Incluye una torre de visión para procesamiento de imágenes y un `lm_head` compartido.
+El modelo base es un transformer multimodal de tipo MoE con 30 capas y 128 expertos enrutados por capa. La torre de visión procesa imágenes y las integra con el flujo de texto (`image-text-to-text`). En esta versión cuantizada, únicamente las proyecciones `gate`, `up` y `down` de los expertos están en NVFP4 (formato E2M1 con bloques de 16, escalas de bloque FP8-E4M3 y escala global FP32); las activaciones de los expertos usan NVFP4 con `input_scale` estática por tensor y calibración por máximo. El resto de componentes permanece en BF16, bit a bit idéntico al original.
 
-Esta versión concreta no se ha entrenado: es una cuantización post-entrenamiento (PTQ) del checkpoint google/medgemma-2-26B-A4B-it. Se usó NVIDIA Model Optimizer 0.48.0 con la receta `nvfp4_experts_only-kv_fp8_cast`, idéntica en estructura a la empleada por NVIDIA para Gemma-4-26B-A4B-NVFP4. Solo se cuantizan los expertos enrutados; el resto de componentes permanece bit-idéntico al original en BF16. La calibración empleó 512 muestras de chat médico (≤4096 tokens) procedentes de medical-o1-reasoning-SFT, MedQA-USMLE train, MedMCQA train, PubMedQA, ChatDoctor-HealthCareMagic y Medical Meadow WikiDoc, sin usar ítems de evaluación. La caché KV se castea a FP8 E4M3 con escala constante 1.0. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+La cuantización se realizó con NVIDIA ModelOpt 0.49.0 (`hf_ptq.py`, receta `nvfp4_experts_only-kv_fp8_cast`) sobre 512 muestras de chat médico de hasta 4.096 tokens: medical-o1-reasoning-SFT (160), MedQA-USMLE train (96), MedMCQA train (96), PubMedQA etiquetado (64), ChatDoctor-HealthCareMagic (64) y Medical Meadow WikiDoc (32). No se emplearon ítems de evaluación en la calibración. El layout de tensores coincide exactamente con `nvidia/Gemma-4-26B-A4B-NVFP4`. La model card menciona el uso de etiquetas think con `--reasoning-parser gemma4`, lo que indica soporte de modo de razonamiento en el modelo base.
 
 ## Capacidades
 
-- Generación de texto médico y razonamiento clínico con cadena de pensamiento (el parser `gemma4` de vLLM procesa la salida de razonamiento).
-- Comprensión de imágenes médicas: pipeline image-text-to-text, admite entradas `image_url` estilo OpenAI.
-- Respuesta a preguntas de opción múltiple (MedQA, MedMCQA, MMLU médico).
-- Respuesta a preguntas visuales abiertas y cerradas (SLAKE-EN, PathVQA, MedXpertQA MM).
-- Razonamiento multi-paso con hasta 2.048 tokens nuevos en las evaluaciones publicadas.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de audio: no disponibles.
+- Generación de texto y razonamiento clínico en dominio médico, con modo de razonamiento (etiquetas think) gestionado por el parser `gemma4` de vLLM.
+- Comprensión de imágenes médicas en tareas de respuesta cerrada y abierta (radiología, patología, preguntas visuales clínicas).
+- Respuesta a preguntas médicas de opción múltiple (MedQA-USMLE, MedMCQA, MMLU médico).
+- Generación conversacional multi-turno con plantilla de chat.
+- Inferencia con cadenas de razonamiento cortas y formato de respuesta parseable (`Answer: ...`).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje clínico asistido: el modelo puede responder preguntas de opción múltiple sobre casos clínicos (MedQA-USMLE) con una precisión del 88,1 % en NVFP4, adecuado para sistemas de apoyo a la decisión que requieren baja latencia.
-- Interpretación de imágenes médicas en entornos con GPU limitada: al ocupar 18,1 GiB de VRAM en vLLM, cabe en una DGX Spark o en una RTX 5090, permitiendo análisis de radiografías o histología en estaciones de trabajo locales.
-- Segunda opinión automatizada en radiología y patología: con precisión de 84,2 % en SLAKE-EN yes/no y 66,7 % en PathVQA, útil como herramienta de pre-lectura que marca casos para revisión humana.
-- Despliegue en producción con vLLM: throughput de 431 tok/s a 32 peticiones concurrentes y 73 minutos para 5.923 ítems de benchmark, adecuado para servicios de inferencia con múltiples usuarios.
-- Procesamiento de literatura biomédica: la ventana de 16.384 tokens permite resumir artículos o extraer entidades de documentos largos, aunque la licencia restringe el uso a términos de Health AI Developer Foundations.
-- Investigación en cuantización: sirve como referencia reproducible para estudiar el impacto de NVFP4 en modelos médicos, con métricas de fidelidad teacher-forced (95,0 % de acuerdo top-1 en texto) y tasas de flip de respuesta del 0,6 %.
-- Evaluación comparativa de modelos médicos: el conjunto de benchmarks publicado (MedQA, MedMCQA, MMLU médico, SLAKE, PathVQA, MedXpertQA) permite integrarlo en pipelines de evaluación estandarizados.
+- Triaje clínico asistido por imagen: el modelo puede recibir una imagen (por ejemplo, una radiografía) junto con una pregunta de opción múltiple y responder con una cadena de razonamiento corta; su precisión en MedXpertQA MM (44,8% en ambos formatos) y PathVQA (66,2%) lo hace adecuado como segunda opinión, no como diagnóstico autónomo.
+- Educación médica y simulacros de examen: con un 87,5% en MedQA-USMLE y un 91,2% en MMLU médico, puede generar explicaciones razonadas para preguntas de licenciatura y servir de tutor interactivo en ventanas de hasta 16.384 tokens.
+- Sistemas de soporte a la decisión en entornos con GPU Blackwell: el checkpoint de 18,8 GB cabe en una sola GPU de 24 GB o en un DGX Spark, lo que permite desplegar el modelo en clínicas o laboratorios con hardware local y sin depender de la nube.
+- Procesamiento por lotes de literatura biomédica con imágenes: la mejora de throughput (448 tok/s a 32 concurrentes, 2,04× frente a BF16) y la reducción del tiempo de benchmark completo de 116 a 73 minutos lo hacen viable para evaluar grandes volúmenes de ítems (por ejemplo, 5.923 ítems en poco más de una hora).
+- Investigación en cuantización de modelos médicos: al publicarse las métricas de fidelidad teacher-forced (95,2% de acuerdo top-1 en texto, tasa de cambio de letra de respuesta del 0,3%) y el ruido de decodificación, sirve como referencia reproducible para estudiar el impacto de NVFP4 en dominios sensibles.
+- Integración en pipelines de evaluación clínica automatizada: mediante la API compatible con OpenAI de vLLM (`image_url` en estilo OpenAI) y el parser de razonamiento `gemma4`, se puede conectar a frameworks de evaluación existentes sin cambios en el cliente.
+- Chat conversacional con contexto largo para revisión de casos: la ventana de 16.384 tokens permite incluir historiales clínicos extensos junto con una o varias imágenes en una misma conversación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando BF16 frente a NVFP4 sobre el mismo conjunto de ítems con decodificación greedy:
+Evaluación pareada BF16 frente a NVFP4 sobre el mismo conjunto congelado de ítems, decodificación greedy (temperatura 0), máximo 2.048 tokens nuevos, prompt de cadena de razonamiento corta y los mismos flags de servidor (`--max-num-seqs 128 --max-logprobs 20 --no-enable-prefix-caching --reasoning-parser gemma4`).
 
-| Benchmark | n | BF16 | NVFP4 | Δ (pt) |
+| Benchmark | n | BF16 | NVFP4 | Δ (pt) [IC 95%] |
 |---|---|---|---|---|
-| MedQA-USMLE (4 opciones, test) | 1273 | 88,9 | 88,1 | −0,8 |
-| MedMCQA (validación, 2.000 muestreados) | 2000 | 75,4 | 73,5 | −1,9 |
-| MMLU médico (6 asignaturas, test) | 1089 | 90,2 | 91,2 | +1,0 |
-| SLAKE-EN yes/no (test) | 355 | 83,7 | 84,2 | +0,6 |
-| SLAKE-EN abierto (test), exacto / recall | 706 | 38,0 / 51,8 | 38,2 / 51,3 | +0,3 |
-| PathVQA yes/no (test, 1.000 muestreados) | 1000 | 66,1 | 66,7 | +0,6 |
-| MedXpertQA MM (test, 500 muestreados) | 500 | 44,8 | 44,4 | −0,4 |
-| Todos texto (agregado) | 4362 | 83,0 | 82,2 | −0,9 |
-| Todas imagen cerrada (agregado) | 1855 | 63,7 | 64,0 | +0,3 |
+| MedQA-USMLE (4 opciones, test, todos) | 1273 | 88,9 | 87,5 | −1,4 [−3,0; +0,2] |
+| MedMCQA (validación, 2.000 muestreados) | 2000 | 75,4 | 74,0 | −1,5 [−3,0; +0,1] |
+| MMLU médico (6 asignaturas, test, todos) | 1089 | 90,2 | 91,2 | +1,0 [−0,3; +2,3] |
+| SLAKE-EN sí/no (test) | 355 | 83,7 | 84,8 | +1,1 [−0,8; +3,0] |
+| SLAKE-EN abierto (test), exacto / recall de tokens | 706 | 38,0 / 51,8 | 37,0 / 50,1 | −1,0 [−2,3; +0,3] |
+| PathVQA sí/no (test, 1.000 muestreados) | 1000 | 66,1 | 66,2 | +0,1 [−2,1; +2,3] |
+| MedXpertQA MM (test, 500 muestreados) | 500 | 44,8 | 44,8 | 0,0 [−3,7; +3,7] |
+| Todos los de texto (agregado) | 4362 | 83,0 | 82,2 | −0,8 [−1,7; +0,1] |
+| Todos los de imagen cerrada (agregado) | 1855 | 63,7 | 64,0 | +0,3 [−1,3; +1,9] |
 
-Métricas de fidelidad teacher-forced (500 ítems, 300 texto y 200 imagen): acuerdo top-1 con BF16 del 95,0 % en texto y 94,7 % en imagen; KL media por token de 0,036 y 0,030; tasa de flip de letra de respuesta del 0,0 % en texto y 1,5 % en imagen. El ruido de decodificación entre ejecuciones BF16 contra sí mismo es del 5,0 % de respuestas cambiadas en MedQA, por lo que algo más de la mitad de los flips observados son ruido, no cuantización.
+Fidelidad teacher-forced (determinista, independiente del ruido de decodificación), evaluando las salidas greedy de BF16 sobre 500 ítems (300 de texto, 200 de imagen):
+
+| Métrica | Texto (300 ítems, 96k tokens) | Imagen (200 ítems, 33k tokens) |
+|---|---|---|
+| Acuerdo top-1 con BF16 | 95,2% | 94,7% |
+| KL media (BF16 ‖ NVFP4) por token (aprox. top-20) | 0,036 | 0,030 |
+| ΔNLL de tokens BF16 (nats/token) | +0,039 | +0,016 |
+| Cambio de letra de respuesta en la posición `Answer:` | 0,3% | 1% (dato parcial en la model card) |
+
+Ruido de decodificación: al reejecutar BF16 contra sí mismo en MedQA cambió el 5,0% de las respuestas (29 ganadas / 29 perdidas, Δ = 0,0); NVFP4 frente a BF16 cambió el 9,4% (46 ganadas / 64 perdidas), de modo que aproximadamente la mitad de los cambios observados se deben al ruido de batching y no a la cuantización.
+
+Rendimiento medido en DGX Spark con vLLM `0.31.1rc1.dev376` (CUDA 13, aarch64):
+
+| Métrica | BF16 original | NVFP4 (este repo) |
+|---|---|---|
+| Tamaño del checkpoint | 51,6 GB | 18,8 GB (17,5 GiB) |
+| Pesos en memoria GPU con vLLM | ~48 GiB | 18,1 GiB |
+| Throughput de decodificación a 32 concurrentes | 219 tok/s | 448 tok/s (2,04×) |
+| Tiempo total del benchmark (5.923 ítems) | 116 min | 73 min (1,6×) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18,1 GiB de pesos en memoria GPU con vLLM (frente a ~48 GiB en BF16).
-- GPU recomendadas: NVIDIA Blackwell con soporte NVFP4 nativo (B200, GB200, RTX 50xx, GB10/DGX Spark). Imprescindible una GPU con capacidad NVFP4.
-- Cabe en GPU de consumo: sí, en RTX 5090 (32 GB) y previsiblemente en RTX 5080 (16 GB) con contexto reducido; en DGX Spark (GB10) está probado con `--max-model-len 16384`.
-- Opciones de despliegue: vLLM (`vllm/vllm-openai:nightly`, CUDA 13, aarch64 probado); selecciona automáticamente los kernels `FLASHINFER_CUTLASS` NVFP4 MoE y caché KV FP8. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 431 tok/s en decodificación a 32 peticiones concurrentes (1,96× frente a BF16); 73 minutos para el benchmark completo de 5.923 ítems (1,6× más rápido que BF16).
+- VRAM estimada para inferencia: aproximadamente 18,1 GiB solo para pesos en vLLM; con KV cache en FP8 y `--max-model-len 16384` y `--max-num-seqs 64`, añadir varios GiB adicionales según la concurrencia. El checkpoint completo ocupa 18,8 GB en disco (17,5 GiB).
+- GPU recomendadas: NVIDIA Blackwell con soporte NVFP4, es decir B200, GB200, RTX 50xx y GB10 (DGX Spark). El modelo requiere hardware capable de NVFP4; no está pensado para GPUs Ampere o Hopper sin conversión previa.
+- Cabe en GPU de consumo: sí, en tarjetas de la serie RTX 50xx con al menos 24 GB de VRAM, con margen para KV cache a concurrencias moderadas.
+- Opciones de despliegue: vLLM (probado con `0.31.1rc1.dev376` y `0.36.0rc1.dev355`; selecciona automáticamente los kernels `FLASHINFER_CUTLASS` de MoE NVFP4 y KV cache FP8). La librería declarada es transformers, pero la model card solo documenta el servicio con vLLM; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 448 tok/s de decodificación a 32 peticiones concurrentes en DGX Spark; la versión de vLLM `0.36.0rc1.dev355` carga sin cambios y funciona ligeramente más rápido, sin cifra concreta publicada.
+- Comando de servicio recomendado: `vllm serve <repo> --served-model-name medgemma --max-model-len 16384 --reasoning-parser gemma4 --max-num-seqs 64`. Las imágenes se envían como partes de contenido `image_url` en estilo OpenAI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sambit9238/medgemma-2-26B-A4B-it-NVFP4 | ~14,4 mil millones (A4B) | hasta 16.384 en vLLM | NVFP4 expertos + FP8 KV | Health AI Developer Foundations | Hugging Face |
-| google/medgemma-2-26B-A4B-it (BF16) | ~14,4 mil millones (A4B) | no disponible | BF16 | Health AI Developer Foundations | Hugging Face |
-| nvidia/Gemma-4-26B-A4B-NVFP4 | ~14,4 mil millones (A4B) | no disponible | NVFP4 expertos + FP8 KV | según modelo base Gemma | Hugging Face |
+| MedGemma 2 26B-A4B-it-NVFP4 (este repo) | 26B totales / ~4B activos, cuantizado NVFP4 | 16.384 tokens (configuración de servicio) | Agregado texto 82,2%; imagen cerrada 64,0% | health-ai-developer-foundations | Hugging Face, 295 descargas, 2 likes |
+| `google/medgemma-2-26B-A4B-it` (BF16, base) | 26B totales / ~4B activos, BF16 | no disponible | Agregado texto 83,0%; imagen cerrada 63,7% | health-ai-developer-foundations | Hugging Face (modelo base) |
+| `nvidia/Gemma-4-26B-A4B-NVFP4` | 26B totales / ~4B activos, NVFP4 | no disponible | no disponible | no disponible | Hugging Face; misma receta y layout, calibración general en lugar de médica |
 
-El modelo de NVIDIA comparte receta de cuantización pero está calibrado con datos genéricos, no médicos. El BF16 original sirve como referencia de precisión pero requiere ~48 GiB de VRAM. No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada para contrastar rendimiento.
+La comparación con otros modelos médicos de tamaño comparable (por ejemplo, variantes de MedGemma 1 o Med-PaLM) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Health AI Developer Foundations: restringe el uso comercial y exige aceptar los términos de Google; no es una licencia open source permisiva.
-- Modelo derivado sin entrenamiento propio: hereda los sesgos y limitaciones del modelo base, sobre los que no se aporta información.
-- Riesgo de alucinación clínica: aunque obtiene buenas cifras en benchmarks, no es un dispositivo médico y no debe usarse para diagnóstico sin supervisión profesional.
-- Precisión degradada en MedMCQA (−1,9 puntos) y MedQA (−0,8 puntos) respecto a BF16; la caída agregada en texto es de 0,9 puntos.
-- Idiomas soportados no documentados; el rendimiento fuera del inglés no está evaluado.
-- Requiere hardware Blackwell con soporte NVFP4; no funciona en GPUs Ampere o Ada sin conversión previa.
-- Solo se cuantizan los expertos; el resto del modelo permanece en BF16, por lo que el ahorro de memoria es parcial.
-- La decodificación con cadena de pensamiento no es bit-determinista en vLLM; el ruido entre ejecuciones es del 5 % en MedQA.
-- No hay información sobre tool calling, agentes o capacidades multilingües verificadas.
+- Licencia `health-ai-developer-foundations`: es una licencia "other" con términos específicos de Google para IA sanitaria; es imprescindible revisar las condiciones antes de cualquier uso comercial o clínico.
+- Riesgo de alucinación: como todo modelo de lenguaje en dominio médico, puede generar respuestas plausibles pero incorrectas; los resultados de MedXpertQA MM (44,8%) y SLAKE-EN abierto (38,0% exacto) muestran que las tareas abiertas y complejas siguen siendo difíciles.
+- No es un dispositivo médico: la model card y la licencia no lo presentan como herramienta diagnóstica; cualquier uso clínico requiere validación regulatoria y supervisión profesional.
+- Dependencia de hardware: solo funciona con GPUs NVIDIA Blackwell con soporte NVFP4; no se documenta compatibilidad con Ampere, Hopper ni aceleradores no NVIDIA.
+- Ruido de decodificación: el batching de vLLM no es bit-determinista; en MedQA, reejecutar BF16 contra sí mismo cambia el 5,0% de las respuestas, por lo que comparaciones de una sola pasada deben interpretarse con cautela.
+- Idiomas soportados: no disponibles en la información proporcionada; no se puede asumir cobertura multilingüe más allá de lo que indique la documentación del modelo base.
+- Contexto limitado a 16.384 tokens en la configuración recomendada; no se documenta si el modelo base soporta ventanas mayores.
+- Calibración con datos médicos en inglés (MedQA-USMLE, MedMCQA, PubMedQA, ChatDoctor, WikiDoc), lo que puede introducir sesgos hacia terminología y formatos de EE. UU.
+- La cuantización solo afecta a los expertos MoE; el resto en BF16 mantiene el consumo de memoria de atención y torre de visión, por lo que el ahorro total (de ~48 a 18,1 GiB) no escala linealmente con el número de parámetros.
+- El recuento de parámetros de la plataforma está sin verificar y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sambit9238/medgemma-2-26B-A4B-it-NVFP4
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
-- Receta de referencia de NVIDIA: https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4
-- Licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
+- Referencia de receta NVIDIA: https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4
+- Términos de licencia: https://developers.google.com/health-ai-developer-foundations/terms

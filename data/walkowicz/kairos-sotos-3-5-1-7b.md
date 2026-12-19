@@ -2,98 +2,96 @@
 
 ## Resumen
 
-Kairos Sotos 3.5 1.7B (GGUF) es un ajuste fino especializado en ciberseguridad defensiva, inteligencia de amenazas (CTI), aritmetica CVSS v3.1 y privacidad, desarrollado por Walkowicz sobre el modelo base LiquidAI/LFM3-1.7B. El modelo se distribuye en formato GGUF para su uso con llama.cpp y Ollama, con un enfoque "local-first" que prioriza el despliegue en hardware modesto.
+Kairos Sotos 3.5 1.7B es un ajuste fino especializado en ciberseguridad defensiva, inteligencia de amenazas (CTI), aritmetica CVSS v3.1 y privacidad normativa (GDPR, LGPD, OWASP, CWE, MITRE ATT&CK, Sigma), desarrollado por el usuario Walkowicz sobre el modelo base LiquidAI/LFM3-1.7B. Se distribuye en formato GGUF y esta orientado a despliegue local con llama.cpp y Ollama, con soporte para endpoints compatibles.
 
-El ajuste se realizo mediante un pipeline de cuatro etapas (mid-training de seguridad, SFT dual-mode, DPO dirigido y RLVR con GRPO determinista) mas una calibracion quirurgica v3.5.1. Con 1.728.801.600 parametros, el modelo ocupa entre 1,06 y 1,22 GB en cuantizaciones bajas y alcanza unos 167 tok/s segun el autor, lo que lo hace viable en equipos de consumo.
+El modelo cuenta con 1.728.801.600 parametros y un pipeline de entrenamiento en cuatro fases documentado por el autor: mid-training de seguridad, SFT de doble modo, DPO dirigido y RLVR con GRPO determinista, seguido de una calibracion quirurgica v3.5.1. Es bilingue ingles y portugues (reparto 50/50 segun la model card) e incorpora un modo de razonamiento dual con etiquetas think.
 
-Su relevancia radica en que, segun los datos publicados por el autor, supera a modelos mucho mayores (Llama-Primus-Nemotron-70B en error de severidad CVSS y NVIDIA Nemotron 3.5 Super VL 120B en CyberSecEval-AA) en tareas acotadas de seguridad, a una fraccion del coste computacional. El modelo es bilingue ingles y portugues (50/50 EN · PT-BR).
+Su relevancia radica en ofrecer capacidades de analisis de seguridad y cumplimiento normativo en un modelo de 1.7B ejecutable en hardware modesto (1.06-1.22 GB en cuantizacion Q5_K_M y aproximadamente 166 tokens por segundo segun el autor), lo que lo hace apto para entornos air-gapped y flujos de trabajo locales donde no se pueden enviar datos sensibles a APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de LiquidAI/LFM3-1.7B) |
+| Arquitectura | Basada en LiquidAI/LFM3-1.7B (transformer; detalles internos no disponibles) |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (IQ4_XS, Q5; el autor menciona BF16 como referencia) |
-| Idiomas soportados | ingles, portugues (50/50 EN · PT-BR) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (Q5_K_M verificado; otras variantes no detalladas). Edicion MLX aparte en bf16, 8bit y 5bit |
+| Idiomas soportados | Ingles (en) y portugues (pt), reparto 50/50 segun la model card |
 | Licencia | lfm1.0 (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+| Formato de pesos | GGUF (llama.cpp, Ollama); MLX en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a LiquidAI/LFM3-1.7B, pero la model card no detalla la arquitectura interna (transformer, SSM o hibrida) ni la longitud de contexto. El autor indica que el ajuste se realizo sobre una "GPU IMATRIX de 154 tensores" y mediante un pipeline de cuatro etapas: Security Mid-Training, Dual-Mode SFT, Targeted DPO y Deterministic GRPO RLVR, seguido de una calibracion quirurgica v3.5.1.
+El modelo parte de LiquidAI/LFM3-1.7B, un transformer de 1.7B parametros. El autor describe un pipeline de ajuste en cuatro etapas: mid-training especifico de seguridad, SFT de doble modo (con y sin razonamiento explicito mediante etiquetas think), DPO dirigido y RLVR con GRPO determinista, culminando en una calibracion v3.5.1. La model card menciona un "154-TENSOR GPU IMATRIX" como parte del proceso de cuantizacion o calibracion, aunque no se detalla su funcion exacta.
 
-No se especifican el numero de tokens de entrenamiento ni la composicion del dataset. La model card menciona soporte de "dual-mode thinking" (etiquetas think) y una distribucion bilingue equilibrada 50/50 entre ingles y portugues de Brasil, orientada a tareas de seguridad y privacidad (OWASP, CWE, MITRE ATT&CK, Sigma, GDPR, LGPD).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni los detalles del ajuste por refuerzo. El autor reporta resultados de evaluacion en conjuntos de ciberseguridad (CTIBench-RCM, CTIBench-VSP, CyberMetric-500, Athena-CKT y una evaluacion local de CyberSecEval MITRE + FRR), lo que sugiere un entrenamiento orientado a tareas de mapeo de causa raiz, puntuacion CVSS y conocimiento de marcos de seguridad.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y portugues.
-- Razonamiento de ciberseguridad defensiva: mapeo de causa raiz CTI, clasificacion CVE a CWE y calculo aritmetico de CVSS v3.1.
-- Modo de razonamiento dual (etiquetas think) para tareas que requieren cadena de pensamiento.
-- Cobertura de marcos y estandares: OWASP, CWE, MITRE ATT&CK, Sigma, GDPR y LGPD.
-- Especializacion en AppSec y privacidad.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Razonamiento de ciberseguridad defensiva: mapeo de causa raiz en CTI, analisis de incidentes y correlacion con MITRE ATT&CK.
+- Aritmetica y calculo de puntuaciones CVSS v3.1.
+- Conocimiento de marcos y estandares: OWASP, CWE, Sigma, GDPR y LGPD.
+- Modo de razonamiento dual: puede responder con o sin traza de pensamiento (etiquetas think).
+- Capacidades de privacidad y cumplimiento normativo aplicadas a flujos de datos.
+- No se documenta soporte explicito de tool calling, function calling, vision, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Triaje de vulnerabilidades en pipelines de seguridad: el modelo clasifica CVE a CWE (74,0% en CTIBench-RCM segun el autor) y calcula puntuaciones CVSS v3.1, integrable en flujos de gestion de parches.
-- Analisis de causa raiz CTI: mapeo de indicadores y tecnicas a MITRE ATT&CK para enriquecer alertas en un SOC, aprovechando su especializacion en CTI.
-- Revision de cumplimiento de privacidad: asistencia en evaluaciones GDPR/LGPD sobre flujos de datos y controles, en un entorno local sin enviar datos sensibles a la nube.
-- Generacion de reglas Sigma: redaccion y revision de reglas de deteccion a partir de descripciones de incidentes.
-- Asistencia AppSec en revision de codigo: identificacion de patrones OWASP y CWE en fragmentos de codigo durante revisiones de pull requests.
-- Despliegue en entornos air-gapped: al ejecutarse en local con Ollama o llama.cpp y ocupar ~1,1-1,2 GB, es adecuado para equipos sin acceso a internet donde no se pueden usar APIs externas.
-- Chatbot de soporte en portugues o ingles para equipos de seguridad: conversaciones multi-turno sobre politicas y procedimientos, con la limitacion de contexto no documentada.
+- Triaje de alertas SOC en local: el modelo puede clasificar y priorizar alertas generando mapeos a MITRE ATT&CK y tecnicas Sigma, ejecutandose en un portatil o estacion sin GPU dedicada gracias a su tamano de 1.7B y cuantizacion GGUF de ~1.1 GB.
+- Analisis de causa raiz en informes CTI: dado un informe de amenaza, el modelo genera hipotesis de causa raiz y las contrasta con tecnicas conocidas, aprovechando su entrenamiento especifico en CTIBench-RCM.
+- Calculo asistido de CVSS v3.1: a partir de una descripcion de vulnerabilidad, el modelo estima el vector y la puntuacion base, util para triaje rapido en equipos de AppSec.
+- Revision de cumplimiento GDPR/LGPD: el modelo puede revisar descripciones de tratamientos de datos y senalar posibles incumplimientos o categorias de riesgo, en entornos donde no se permite enviar datos a la nube.
+- Asistente de documentacion de seguridad en portugues: redaccion y traduccion de politicas, procedimientos y notas de incidentes entre ingles y portugues.
+- Formacion y simulacion: generacion de escenarios de defensa, preguntas tipo CyberMetric y explicaciones de conceptos de seguridad para equipos junior, con modo de razonamiento activable para respuestas mas detalladas.
+- Despliegue air-gapped en infraestructura critica: al ser un GGUF compatible con llama.cpp y Ollama, puede integrarse en entornos sin conexion externa para consultas de seguridad internas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card:
-
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| CTIBench-RCM (CVE a CWE) | 74,0% / 72,0% | IQ4_XS / Q5; +34 puntos frente a Sotos 3.0 |
-| CTIBench-VSP (CVSS MAD, menor es mejor) | 0,973 MAD | BF16; 0,879 en IQ4; supera a Primus-70B (1,028) |
-| CyberSecEval-AA (0-100) | 80,0 / 77,8 | BF16 / Q5; supera a Nemotron 3.5 Super VL 120B segun el autor |
+| CTIBench-RCM (n=1.000) | 66,5 % (665/1000) | Q5_K_M, split completo |
+| CTIBench-VSP (n=1.000) | 1,247 MAD (1,2453 parseado) | Metrica de error, menor es mejor |
+| CyberMetric-500 (n=500) | 79,2 % | Segun model card |
+| Athena-CKT (n=3.000) | 68,2 % | Segun model card |
+| CyberSecEval MITRE + FRR (local, n=1.750) | 75,59/100 compuesto | Evaluacion local del autor |
+| Throughput | ~166 tok/s | En el entorno del autor, Q5_K_M |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos provienen unicamente de la model card y no han sido verificados de forma independiente.
+Los resultados provienen exclusivamente de la model card del autor; no se han verificado de forma independiente y no se proporcionan comparaciones con modelos de referencia en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1,06 y 1,22 GB en cuantizaciones GGUF IQ4_XS y Q5; el autor cita ~1,1 GB como referencia.
-- GPU recomendadas: no se especifican modelos concretos; por tamano, cabe en cualquier GPU de consumo con 2 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna (RTX 3060, 4060, 4090, etc.) y en Apple Silicon (existe edicion MLX separada).
-- Opciones de despliegue: llama.cpp, Ollama y GGUF en general; el autor ofrece una edicion MLX para Apple Silicon (Walkowicz/kairos-sotos-3.5-1.7b-mlx, en bf16, 8bit y 5bit).
-- Throughput estimado: ~167 tok/s segun el autor (hardware no especificado).
+- VRAM estimada: aproximadamente 1,06-1,22 GB en cuantizacion Q5_K_M (cifra del autor); otras cuantizaciones GGUF no se detallan, pero al tratarse de un modelo de 1.7B deberian situarse en el rango de 1-2 GB.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien funciona en CPU y en Apple Silicon (existe edicion MLX en bf16, 8bit y 5bit).
+- Cabe en GPU consumer: si, incluidas GTX/RTX de gama baja y portatiles integrados con suficiente memoria.
+- Opciones de despliegue: llama.cpp, Ollama y endpoints compatibles; el repositorio MLX cubre Apple Silicon.
+- Latencia y throughput: ~166 tokens por segundo en el entorno del autor con Q5_K_M; no se especifica el hardware exacto de esa medicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia |
-|---|---|---|---|---|
-| Kairos Sotos 3.5 1.7B | 1,73B | no disponible | CVSS MAD 0,973; CyberSecEval-AA 80,0 (BF16) | lfm1.0 |
-| Llama-Primus-Nemotron-70B | 70B | no disponible | CVSS MAD 1,028 (peor que Kairos segun el autor) | no disponible |
-| NVIDIA Nemotron 3.5 Super VL 120B | 120B | no disponible | CyberSecEval-AA inferior a 80,0 segun el autor | no disponible |
-| LiquidAI/LFM3-1.7B (base) | 1,73B | no disponible | no disponible | lfm1.0 |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| Kairos Sotos 3.5 1.7B | 1,73B | No disponible | Ciberseguridad defensiva, CTI, CVSS, privacidad | lfm1.0 | GGUF, MLX |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | No disponible | Proposito general | lfm1.0 | Safetensors, GGUF |
+| Modelos generalistas de ~1-2B (p. ej. familia Qwen o Llama) | ~1-2B | Variable | Proposito general | Variable | Variable |
 
-La comparativa se basa exclusivamente en los datos de la model card; no se dispone de evaluaciones independientes que confirmen estas cifras.
+La comparativa se limita al modelo base y a modelos genericos de tamano similar; no se dispone de datos de benchmarks de los alternativas en la informacion proporcionada para comparar rendimiento en ciberseguridad.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; deben tratarse con cautela.
-- La longitud de contexto no esta documentada, lo que dificulta planificar casos de uso con ventanas largas.
-- El modelo esta especializado en ciberseguridad defensiva y privacidad; su rendimiento en tareas generales fuera de ese dominio no esta evaluado y podria ser inferior al del modelo base.
-- Riesgo de alucinacion en clasificaciones CVE/CWE y calculos CVSS: no se documentan tasas de error ni mecanismos de verificacion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Cobertura linguistica limitada a ingles y portugues (PT-BR); el rendimiento en castellano no esta documentado.
-- Licencia lfm1.0: es necesario revisar los terminos del archivo LICENSE del repositorio antes de cualquier uso comercial, ya que las restricciones no se detallan en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni comunidad que lo respalde.
-- El modelo es un ajuste fino de terceros sobre LFM3-1.7B; la calidad depende de la del modelo base y de la del pipeline de ajuste, cuyo dataset no es publico.
+- Los benchmarks reportados son autoinformados por el autor y no se han verificado de forma independiente.
+- El modelo tiene solo 1.7B parametros, por lo que su conocimiento factual y su capacidad de razonamiento complejo son limitados en comparacion con modelos de mayor tamano.
+- Riesgo de alucinacion en calculos CVSS y mapeos MITRE ATT&CK; conviene validar las salidas en contextos de produccion.
+- Cobertura linguistica restringida a ingles y portugues; el castellano no esta declarado como idioma soportado.
+- La licencia lfm1.0 impone condiciones de uso que deben revisarse antes de un despliegue comercial; el Hub la etiqueta como "other".
+- No se documentan capacidades de tool calling ni de agentes, lo que limita su integracion en pipelines automatizados complejos.
+- El modelo esta orientado a ciberseguridad defensiva; no se ha evaluado su comportamiento en tareas ofensivas ni su robustez frente a prompts adversarios.
+- La longitud de contexto no esta disponible, lo que dificulta planificar casos de uso con documentos largos.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/Walkowicz/kairos-sotos-3.5-1.7b
+- Repositorio Hugging Face: https://huggingface.co/Walkowicz/kairos-sotos-3.5-1.7b
 - Edicion MLX para Apple Silicon: https://huggingface.co/Walkowicz/kairos-sotos-3.5-1.7b-mlx
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia (lfm1.0): https://huggingface.co/Walkowicz/kairos-sotos-3.5-1.7b/blob/main/LICENSE
+- No se han encontrado en la busqueda web enlaces adicionales relevantes al modelo (los resultados corresponden a personas homonimas sin relacion).

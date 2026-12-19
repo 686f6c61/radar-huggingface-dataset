@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Uni-DAD-FSIG es un conjunto de pesos entrenados publicado por Yara Bahram y colaboradores (Universidad de Quebec, ETS Montreal) que acompaña al artículo "Uni-DAD: Unified Distillation and Adaptation of Diffusion Models for Few-step Few-shot Image Generation", aceptado en CVPR 2026. No es un modelo de lenguaje ni un modelo generativo de propósito general: se trata de generadores de imágenes destilados para dominios concretos, capaces de producir muestras en solo 3 pasos de inferencia (NFE = 3) a partir de un ajuste de apenas 10 imágenes objetivo.
+Uni-DAD (Unified Distillation and Adaptation of Diffusion Models) es un conjunto de pesos entrenados para generacion de imagenes few-shot, es decir, adaptar un modelo de difusion a un dominio objetivo nuevo disponiendo de tan solo 10 imagenes de ejemplo. Lo desarrollan Yara Bahram, Melodie Desbos, Mohammadhadi Shateri y Eric Granger, y el trabajo ha sido aceptado en CVPR 2026 (arXiv 2511.18281). El repositorio de Hugging Face, publicado por el usuario elbahramino, contiene los checkpoints resultantes del metodo, no un modelo base generico.
 
-El repositorio contiene dos generadores independientes, uno adaptado al dominio Babies y otro a MetFaces, ambos derivados del modelo Guided-DDPM entrenado sobre FFHQ-256. La innovación central del trabajo es unificar en un único proceso la destilación de un modelo de difusión en pocos pasos y la adaptación a un dominio con muy pocos datos, evitando la degradación típica de los enfoques que abordan ambas tareas por separado.
+El modelo combina destilacion (para reducir el numero de pasos de muestreo) y adaptacion de dominio en un unico marco, lo que permite generar imagenes del dominio objetivo en pocos pasos y con muy pocos datos. Se publican variantes para cuatro dominios: Babies, Sunglasses, MetFaces y Cats, cada una con y sin "target teacher" (una variante que incorpora un profesor especifico del dominio objetivo durante la destilacion). El repositorio ocupa 17,7 GB y los pesos estan en formato PyTorch (`pytorch_model.bin`).
 
-Es relevante para investigadores que trabajan en generación few-shot, personalización de modelos de difusión y eficiencia de inferencia, ya que ofrece pesos reproducibles con métricas FID e Intra-LPIPS publicadas y un pipeline de evaluación reproducible sobre el código oficial.
+Su relevancia radica en que aborda un problema practico de la generacion de imagenes: adaptar modelos de difusion a dominios con datos escasos sin reentrenar desde cero y manteniendo calidad visual razonable, con metricas FID e Intra-LPIPS reportadas para cada configuracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de difusión basada en Guided-DDPM (UNet DhariwalUNetAdapter), destilada a 3 pasos (NFE = 3) |
+| Arquitectura | Modelo de difusion (destilado y adaptado a dominio); arquitectura base concreta no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de generación de imágenes) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de generacion de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Idiomas soportados | no disponible (generacion de imagenes, sin componente textual documentado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `state_dict` (`.bin`, cargable con `torch.load`) |
-| Resolución de imagen | 256 x 256 (heredada de FFHQ-256) |
-| Pasos de inferencia | 3 (NFE = 3) |
-| Datos de adaptación | 10 imágenes objetivo por dominio (Babies y MetFaces) |
-| Tamaño del repositorio | 4.4 GB |
-| Librería | PyTorch |
+| Formato de pesos | PyTorch (`pytorch_model.bin`) |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo es un generador estudiante obtenido mediante destilación a partir del modelo profesor Guided-DDPM entrenado en FFHQ-256. La red implementa la clase `DhariwalUNetAdapter` del repositorio oficial y se guarda como `state_dict` de PyTorch. El proceso de destilación reduce el número de evaluaciones de función (NFE) a 3, lo que supone un orden de magnitud menos de pasos que un muestreo de difusión estándar (habitualmente decenas de pasos).
+Uni-DAD propone un marco unificado de destilacion y adaptacion de modelos de difusion para generacion de imagenes few-shot en pocos pasos. El metodo parte de un modelo de difusion preentrenado y lo adapta a un dominio objetivo usando solo 10 imagenes de ese dominio, combinando la adaptacion de dominio con la destilacion para reducir los pasos de muestreo. La model card distingue dos configuraciones por dominio: con "target teacher" (se emplea un profesor especifico del dominio objetivo) y sin el.
 
-El entrenamiento combina destilación y adaptación al dominio en un marco unificado, con un profesor objetivo ponderado por un hiperparámetro `a` (0.25 para Babies y 0.75 para MetFaces) que regula la mezcla entre el profesor original y el ajuste al dominio objetivo. La adaptación se realiza con solo 10 imágenes del dominio destino, lo que sitúa al modelo en el régimen de few-shot extremo. No se dispone de información sobre el número total de tokens, composición del dataset de destilación ni sobre el uso de RLHF o DPO, que no aplican a este tipo de modelo.
+Los pesos publicados corresponden a cuatro dominios (Babies, Sunglasses, MetFaces y Cats) en regimen de 10-shot. No se detallan en la informacion disponible el numero de tokens o imagenes de entrenamiento del modelo base, la composicion del dataset de preentrenamiento ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de difusion). La innovacion principal es la integracion de destilacion y adaptacion en un unico esquema que funciona con muy pocos datos por dominio.
 
 ## Capacidades
 
-- Generación de imágenes fotorrealistas de 256 x 256 en dominios concretos (rostros tipo Babies y MetFaces).
-- Muestreo en solo 3 pasos de inferencia, lo que reduce drásticamente el coste computacional frente a difusión estándar.
-- Adaptación few-shot: el modelo ha sido ajustado con 10 imágenes por dominio.
-- Dos variantes de pesos independientes, una por dominio objetivo.
-- Evaluación reproducible mediante script oficial que calcula FID sobre 5K muestras e Intra-LPIPS.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la generación de imágenes.
+- Generacion de imagenes en dominios especificos adaptados con 10 imagenes de ejemplo (Babies, Sunglasses, MetFaces, Cats).
+- Generacion en pocos pasos de muestreo gracias al componente de destilacion.
+- Adaptacion de dominio few-shot: transferencia de un modelo de difusion preentrenado a un dominio nuevo con datos minimos.
+- Variantes con y sin target teacher para cada dominio, lo que permite elegir entre mayor fidelidad al dominio o mayor diversidad.
+- No se documentan capacidades de texto, codigo, vision por comprension, tool calling ni agentes.
 
 ## Casos de uso
 
-- Investigación en generación few-shot: reproducir los resultados del artículo con los pesos publicados y el script `eval_released.sh` para validar FID e Intra-LPIPS sobre 5K muestras.
-- Personalización de dominios con datos escasos: adaptar el generador a un nuevo dominio visual disponiendo solo de unas pocas imágenes de referencia, siguiendo la receta del paper.
-- Aumento de datos sintéticos: generar muestras adicionales de un dominio concreto (por ejemplo, rostros de un estilo o demografía específica) para entrenar clasificadores o detectores con pocos ejemplos reales.
-- Benchmarking de métodos de destilación: usar los pesos como línea base frente a otras técnicas de destilación de difusión en pocos pasos.
-- Docencia y divulgación: ilustrar el funcionamiento de la destilación de modelos de difusión con un caso reproducible y métricas publicadas.
-- Prototipado rápido de pipelines de generación de imágenes de bajo coste: al requerir solo 3 NFE, el modelo es adecuado para entornos con recursos limitados o para experimentos iterativos.
-- Estudio de sesgos y privacidad en modelos generativos: analizar qué aprende un generador a partir de 10 imágenes y cómo se reflejan las características del dominio en las muestras.
+- Generacion de imagenes de un dominio concreto con muy pocos datos: por ejemplo, generar caras de bebes o gatos a partir de 10 imagenes de referencia, usando los checkpoints `FSIG/babies` o `FSIG/cats`. Es adecuado porque el metodo esta disenado precisamente para 10-shot.
+- Prototipado rapido de datasets sinteticos: un equipo con un dominio nuevo y escaso puede adaptar el modelo con 10 imagenes y generar muestras adicionales para aumentar un dataset de entrenamiento.
+- Aumento de datos en vision por computador: generar imagenes de una clase minoritaria (p. ej. gafas de sol) para equilibrar conjuntos de datos de clasificacion o deteccion.
+- Investigacion en destilacion de modelos de difusion: usar los checkpoints como referencia reproducible para comparar variantes con y sin target teacher en los cuatro dominios publicados.
+- Evaluacion de metodos few-shot: emplear las metricas FID e Intra-LPIPS reportadas como linea base para nuevos metodos de adaptacion de dominio.
+- Generacion de imagenes en entornos con restricciones de computo: la destilacion reduce los pasos de muestreo, lo que resulta util cuando no se dispone de GPUs de gran capacidad para inferencia lenta.
+- Experimentos de personalizacion de dominio en arte o estilo: el checkpoint `FSIG/metfaces` permite generar rostros con la estetica del dominio MetFaces a partir de 10 ejemplos.
 
 ## Benchmarks y rendimiento
 
-| Modelo / dominio | FID ↓ (5K muestras) | Intra-LPIPS ↑ |
-|---|---|---|
-| Babies (10-shot) | 46.03 | 0.436 |
-| MetFaces (10-shot) | 58.93 | 0.372 |
+Resultados reportados en la model card (FID a 5K muestras, menor es mejor; Intra-LPIPS, mayor es mejor):
 
-No se han publicado en la información disponible resultados comparativos con otros métodos (por ejemplo, DDPM few-shot, StyleGAN con ajuste fino u otras técnicas de destilación) más allá de estos dos valores absolutos.
+| Dominio (10-shot) | Target teacher | FID ↓ | Intra-LPIPS ↑ |
+|---|---|---|---|
+| Babies | Si | 46.03 | 0.436 |
+| Babies | No | 47.02 | 0.459 |
+| Sunglasses | Si | 23.32 | 0.471 |
+| Sunglasses | No | 25.81 | 0.486 |
+| MetFaces | Si | 58.93 | 0.372 |
+| MetFaces | No | 67.12 | 0.394 |
+| Cats | Si | 61.60 | 0.334 |
+| Cats | No | 211.08 | 0.400 |
+
+No se han publicado en la informacion disponible resultados comparativos frente a otros metodos ni benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, no aplicables a este tipo de modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio pesa 4.4 GB, por lo que la inferencia en FP32 requiere al menos esa cantidad de memoria más el overhead del runtime.
-- GPU recomendadas: no especificadas en la información disponible; por el tamaño del modelo y la resolución 256 x 256, una GPU consumer moderna (RTX 3060 o superior) debería ser suficiente, aunque no se confirma.
-- Cabe en GPU consumer: probablemente sí, pero no confirmado por el autor.
-- Opciones de despliegue: PyTorch nativo mediante `torch.load` y el código oficial del repositorio `uni-DAD`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; al usar solo 3 NFE, la inferencia es sustancialmente más rápida que un muestreo de difusión estándar, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio completo ocupa 17,7 GB, lo que da una idea del orden de magnitud del almacenamiento, pero no de la VRAM necesaria por checkpoint.
+- GPU recomendadas: no disponible. Al tratarse de un modelo de difusion para generacion de imagenes, se requiere una GPU con memoria suficiente para el checkpoint y el proceso de muestreo, pero no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: los pesos estan en formato PyTorch (`pytorch_model.bin`), por lo que el despliegue natural es mediante PyTorch y el codigo del repositorio github.com/yaramohamadi/uni-DAD. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de difusion de imagen).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la información proporcionada. Como referencias conceptuales de la misma categoría podrían citarse métodos de destilación de difusión en pocos pasos (por ejemplo, Latent Consistency Models o DMD) y métodos de generación few-shot basados en GAN (por ejemplo, ajuste fino de StyleGAN2), pero no se han publicado en esta ficha cifras que permitan una comparación rigurosa. Se indica por tanto "no disponible" para la comparativa cuantitativa.
+No se dispone de datos comparativos en la informacion proporcionada frente a otros metodos de generacion de imagenes few-shot (como DreamBooth, Textual Inversion o adaptaciones de Stable Diffusion). La model card solo compara internamente las variantes con y sin target teacher para cada dominio, con los resultados de la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: solo genera imágenes de 256 x 256 en los dominios Babies y MetFaces; no es un generador de propósito general.
-- Entrenado con 10 imágenes por dominio, lo que limita la diversidad y puede provocar sobreajuste a las características concretas de esas muestras.
-- FID relativamente alto (46.03 y 58.93), indicativo de una calidad de muestra inferior a la de generadores entrenados con datasets completos.
-- No se documentan sesgos específicos, pero al derivar de FFHQ-256 hereda los sesgos demográficos y de estilo del dataset original.
-- Riesgo de alucinación no aplica en el sentido de los modelos de lenguaje, pero sí existe riesgo de generar imágenes irreales o artefactos propios de la destilación agresiva a 3 pasos.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las condiciones del modelo profesor original (Guided-DDPM FFHQ-256) y de los datasets empleados.
-- No se proporcionan garantías de robustez ni de calidad en dominios distintos a los publicados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre dominios concretos (caras de bebes, gatos, rostros MetFaces), los sesgos del dataset de origen pueden trasladarse a las imagenes generadas.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero la generacion de imagenes puede producir artefactos o contenidos no fieles al dominio, especialmente en dominios con FID alto (Cats sin target teacher: 211.08).
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni tiene ventana de contexto documentada.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial con atribucion y sin garantias. Deben respetarse las condiciones de la licencia del modelo base de difusion del que deriva, no detallado en la informacion disponible.
+- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes y fue creado en 2026, lo que indica que es un artefacto de investigacion reciente sin validacion comunitaria. Los pesos estan en formato `.bin` de PyTorch, sin versiones GGUF ni cuantizadas. La arquitectura base y los requisitos de hardware no estan documentados, lo que dificulta su integracion directa en produccion sin revisar el codigo del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/elbahramino/uni-DAD-FSIG
 - Paper (arXiv): https://arxiv.org/abs/2511.18281
-- Código: https://github.com/yaramohamadi/uni-DAD
+- Codigo: https://github.com/yaramohamadi/uni-DAD

@@ -2,97 +2,103 @@
 
 ## Resumen
 
-SNE Moderator E01 es un ajuste fino (SFT) del modelo abierto `openai/gpt-oss-20b` de OpenAI, publicado por el usuario 4lFREDv3 bajo licencia Apache 2.0. Se presenta como la submission del autor a la competición "White Circle Halo" dentro de la categoría ft-gpt-oss, y su propósito declarado es actuar como moderador de contenido con juicios "grounded", es decir, apoyados en evidencia y no en impresiones subjetivas.
+SNE Moderator E01 es un ajuste fino supervisado (SFT) del modelo openai/gpt-oss-20b, desarrollado por el usuario 4lFREDv3 en el marco de la White Circle Halo Competition. Su tarea es emitir juicios fundamentados en evidencia sobre afirmaciones de ingenieria de software: dado un claim tecnico y un conjunto de evidencias asociadas a una revision concreta de un repositorio, el modelo devuelve un veredicto, los identificadores de evidencia que lo respaldan y una justificacion breve.
 
-El modelo hereda la arquitectura del gpt-oss-20b original: un transformer con mezcla de expertos (MoE) de 21 000 millones de parámetros totales y aproximadamente 3 600 millones activos por token, con ventana de contexto de 131 072 tokens y capacidades de razonamiento con etiquetas think. El ajuste se realizó sobre un conjunto muy reducido de 64 ejemplos adjudicados, lo que lo convierte en un experimento de alineación de bajo coste más que en un modelo de producción generalista.
+El problema que aborda es la verificacion de afirmaciones tecnicas sujetas a fronteras estrechas (una version concreta, un test especifico, una revision de codigo determinada). El modelo distingue entre claims respaldados, contradichos, sin evidencia suficiente o respaldados por evidencia de una revision obsoleta. Segun la model card, en el panel congelado GIBench v1 el SFT elevo la tasa de veredictos correctos con el conjunto exacto de evidencia del 12,5% al 75,0%, una mejora de 62,5 puntos porcentuales en tres repeticiones emparejadas.
 
-Su relevancia es doble: por un lado, demuestra que un SFT pequeño y determinista puede mover métricas concretas de moderación (de 1/8 a 6/8 en el panel GIBench v1); por otro, sirve como caso de estudio de reproducibilidad, ya que el autor publica el checkpoint BF16 fijado y enlaza un registro de investigación con el protocolo y los resultados. No obstante, el repositorio no incluye todavía documentación sobre idiomas, cuantizaciones ni pipeline de uso.
+El modelo base es GPT-OSS-20B, un transformer de 20.000 millones de parametros de OpenAI. El ajuste se realizo con LoRA de rango 64 sobre el modelo completo y se publica el snapshot fusionado en BF16. El contrato de respuesta esta fijado en portugues, con los campos `veredito`, `evidencias` y `justificativa`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), heredada de openai/gpt-oss-20b |
-| Parametros totales | 21 000 millones (aprox., segun el modelo base) |
-| Parametros activos | 3 600 millones (aprox., segun el modelo base) |
-| Longitud de contexto | 131 072 tokens (segun el modelo base) |
-| Tipos de cuantizacion | no disponible en el repositorio (el checkpoint publicado es BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (derivada de openai/gpt-oss-20b) |
+| Parametros totales | 20.000 millones (modelo base GPT-OSS-20B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se publica snapshot en BF16) |
+| Idiomas soportados | portugues (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (directorio `checkpoint/`) |
-| Tamano del repositorio | 43,6 GB |
-| Modelo base | openai/gpt-oss-20b |
-| Datos de ajuste | 64 ejemplos adjudicados (SFT) |
-| Fecha de publicacion | 2026-12-11 |
+| Formato de pesos | safetensors (snapshot fusionado BF16 en `checkpoint/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/gpt-oss-20b`, un transformer con mezcla de expertos que activa una fracción reducida de sus 21 000 millones de parámetros por token (en torno a 3 600 millones), lo que permite inferencia relativamente económica para su tamaño total. Conserva la ventana de contexto de 131 072 tokens y el modo de razonamiento con etiquetas think del modelo original, así como su tokenizador y su vocabulario multilingüe.
+El modelo parte de openai/gpt-oss-20b, un transformer de 20.000 millones de parametros. Sobre el se aplico un ajuste fino supervisado con LoRA de rango 64 usando el trainer oficial Halo SFT. El recetario superviso la respuesta final del asistente, incluidas las referencias de evidencia, y completo ocho pasos de optimizador distribuidos en ocho GPU H200. El release incluye el snapshot fusionado en BF16 bajo `checkpoint/`, con hashes de fichero que coinciden con el checkpoint evaluado en el estudio original.
 
-El entrenamiento consiste en un ajuste supervisado (SFT) sobre 64 ejemplos adjudicados, sin que la model card documente uso de RLHF, DPO ni datos adicionales. El autor indica que el directorio `checkpoint/` contiene el checkpoint E01 "fijado" y que todos los ficheros coinciden con el checkpoint BF16 evaluado, lo que sugiere una intención explícita de reproducibilidad. No se especifican hiperparámetros, composición del dataset, número de tokens de entrenamiento ni estrategia de enmascaramiento; tampoco se documentan innovaciones técnicas propias más allá del ajuste.
+Los datos de entrenamiento consisten en 64 ejemplos adjudicados procedentes de nueve repositorios, agrupados en 32 pares. En 16 pares el veredicto esperado cambia con la evidencia; en los otros 16 el veredicto permanece estable. Este diseno mide sensibilidad a hechos decisivos y estabilidad ante cambios irrelevantes. El split de evaluacion GIBench v1 contiene ocho ejemplos en cuatro pares, procedentes de Flask y Packaging, ambos excluidos del entrenamiento. El release verifica separacion por repositorio, incidente y procedencia de evidencia entre splits.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso, heredados del modelo base gpt-oss-20b.
-- Juicio de moderación "grounded": evaluación de contenido apoyada en evidencia, que es la capacidad que el autor mide en el panel GIBench v1.
-- Razonamiento multi-paso con etiquetas think, disponible en el modelo base y presumiblemente preservado tras el ajuste.
-- Capacidad de seguir instrucciones y clasificar contenido en categorías de moderación, según el propósito declarado de la submission.
-- Soporte de tool calling y function calling: no disponible de forma explícita en la model card, aunque el modelo base lo soporta.
-- Capacidades multilingües: no disponibles en la documentación del repositorio; dependen del modelo base.
-- Modo de agente autónomo: no documentado en la model card.
+- Emision de veredictos sobre afirmaciones de ingenieria de software: respaldada, contradicha, sin evidencia suficiente o respaldada por evidencia obsoleta.
+- Cita de identificadores de evidencia concretos asociados a una revision de repositorio.
+- Generacion de justificacion breve junto al veredicto, siguiendo el contrato en portugues con los campos `veredito`, `evidencias` y `justificativa`.
+- Razonamiento con modo de razonamiento configurable (la evaluacion uso Low reasoning).
+- Generacion de texto en portugues.
+- Capacidad de grounding en evidencia proporcionada en el contexto (evidence grounding).
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Moderación de comentarios en foros y comunidades: el modelo puede clasificar mensajes como aceptables o problemáticos con justificación basada en evidencia, que es exactamente la tarea para la que fue ajustado y evaluado en GIBench v1.
-- Revisión de contenido generado por usuarios en plataformas UGC: permite filtrar publicaciones antes de su publicación, aprovechando la ventana de 131 072 tokens para analizar hilos completos con contexto.
-- Auditoría de respuestas de otros modelos: dado su enfoque en juicios "grounded", puede emplearse como juez secundario que verifica si una respuesta está respaldada por las fuentes proporcionadas.
-- Evaluación de políticas de contenido: sirve para prototipar y comparar rúbricas de moderación en entornos de investigación, ya que el checkpoint es reproducible y la licencia Apache 2.0 permite uso interno sin restricciones.
-- Filtrado en pipelines de anotación: integrado en un flujo de etiquetado humano, puede preclasificar casos y reducir la carga de revisores, siempre con supervisión humana dada la escasez de datos de entrenamiento.
-- Investigación en alineación de bajo coste: como caso de estudio de SFT con 64 ejemplos, es útil para experimentar con recetas de ajuste y medir su impacto en métricas concretas antes de escalar a datasets mayores.
+- Revision automatizada de pull requests en un pipeline de CI: dado un claim tecnico del autor del PR y las evidencias extraidas del repositorio en la revision concreta, el modelo emite un veredicto y cita las evidencias que lo sustentan, permitiendo bloquear o aprobar cambios con trazabilidad.
+- Moderacion de discusiones tecnicas en foros o issues: el modelo evalua si las afirmaciones de un comentario estan respaldadas por la documentacion o el codigo citado, y devuelve un veredicto con justificacion para moderadores humanos.
+- Auditoria de documentacion tecnica: comprobar si las afirmaciones de un README o una guia siguen siendo validas frente a la revision actual del repositorio, detectando evidencia obsoleta.
+- Verificacion de respuestas en asistentes de codigo: como capa de control que valida que las afirmaciones tecnicas generadas por otro modelo estan fundamentadas en evidencia del repositorio antes de mostrarlas al usuario.
+- Control de calidad en bases de conocimiento internas: validar que las entradas tecnicas de una wiki estan respaldadas por evidencia vigente y marcar las que dependen de revisiones antiguas.
+- Evaluacion de incidentes y postmortems: dado un claim sobre la causa de un incidente y las evidencias recogidas, el modelo determina si el claim se sostiene y cita las evidencias relevantes.
+- Generacion de conjuntos de datos de grounding: usar el modelo para etiquetar pares claim-evidencia con veredicto y evidencia exacta, alimentando entrenamientos posteriores de modelos de verificacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modelo base | SNE Moderator E01 |
-|---|---|---|
-| GIBench v1 (grounded judgment, 8 casos) | 1/8 | 6/8 |
-| Repeticiones | no disponible | 3 repeticiones pareadas deterministas |
+Resultados en el panel congelado GIBench v1 (ocho casos, cuatro pares, repositorios Flask y Packaging, precision BF16, modo Low reasoning, decodificacion greedy, limite de 1.600 tokens de generacion, una GPU H200):
 
-El autor reporta una mejora de 1/8 a 6/8 en el panel congelado GIBench v1 en tres repeticiones deterministas pareadas. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+| Semilla | GPT-OSS-20B veredicto | E01 veredicto | GPT-OSS-20B veredicto + evidencia | E01 veredicto + evidencia |
+| ---: | ---: | ---: | ---: | ---: |
+| 205 | 3/8 | 6/8 | 1/8 | 6/8 |
+| 29 | 3/8 | 6/8 | 1/8 | 6/8 |
+| 47 | 3/8 | 6/8 | 1/8 | 6/8 |
+
+La metrica de veredicto mas evidencia exige la etiqueta correcta y una coincidencia exacta con un conjunto aceptado de identificadores de evidencia; referencias extra o ausentes pueden hacer fallar la metrica aunque el veredicto sea correcto. Ambas variantes produjeron respuestas validas en todo el panel y registraron cero aceptaciones no soportadas. Las tres repeticiones reutilizan los mismos ocho casos, por lo que la evidencia se limita a reproducibilidad sobre un panel pequeno. El rendimiento en otros repositorios y tipos de incidente no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 42-44 GB, coherente con los 43,6 GB del repositorio; requiere GPU con al menos 48 GB (A100 80 GB, H100, L40S).
-- Cuantización a 8 bits: aproximadamente 21-22 GB de VRAM; cabe en una RTX 4090 de 24 GB con margen ajustado.
-- Cuantización a 4 bits: aproximadamente 11-12 GB de VRAM; cabe en RTX 4080, RTX 4090 y GPUs consumer de 16 GB o más.
-- Despliegue recomendado: vLLM o TGI para servidores con GPU de 80 GB; llama.cpp u Ollama para cuantizaciones GGUF en consumer, aunque el repositorio no publica ficheros GGUF.
-- Latencia y throughput: no disponibles; dependen del backend y de la cuantización elegida.
-- Al ser un MoE con 3 600 millones de parámetros activos, la inferencia es más rápida que un modelo denso de 21 000 millones, pero el requisito de memoria sigue siendo el del total de parámetros.
+- El modelo base tiene 20.000 millones de parametros; en BF16 el peso ocupa aproximadamente 40 GB, mas el estado del runtime y la cache KV.
+- El snapshot publicado en BF16 requiere al menos una GPU con 80 GB de VRAM (H100, H200 o A100 de 80 GB) para inferencia sin cuantizar.
+- La evaluacion original se ejecuto en una GPU H200.
+- El entrenamiento se realizo en ocho GPU H200 (ocho pasos de optimizador con LoRA de rango 64).
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) sin cuantizacion; no se han publicado pesos cuantizados en el repo.
+- No se documentan opciones de despliegue concretas (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- No se han publicado datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| SNE Moderator E01 | 21 000 M (3 600 M activos) | 131 072 | Apache 2.0 | Moderación grounded vía SFT |
-| openai/gpt-oss-20b | 21 000 M (3 600 M activos) | 131 072 | Apache 2.0 | Modelo generalista de razonamiento |
-| Llama 3.1 8B Instruct | 8 000 M | 131 072 | Llama 3.1 Community | Modelo generalista denso |
-| Qwen2.5 14B Instruct | 14 000 M | 131 072 | Apache 2.0 | Modelo generalista denso |
+| Modelo | Parametros | Contexto | Rendimiento en GIBench v1 (veredicto + evidencia) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SNE Moderator E01 | 20.000 M (base GPT-OSS-20B) | no disponible | 6/8 en las tres semillas | Apache 2.0 | Hugging Face |
+| GPT-OSS-20B | 20.000 M | no disponible | 1/8 en las tres semillas | Apache 2.0 | Hugging Face |
+| Alternativas de verificacion de claims en codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con el modelo base es la más relevante: SNE Moderator E01 no cambia tamaño ni contexto, sino que especializa el comportamiento en una tarea de moderación concreta. Frente a modelos densos de tamaño similar o inferior, la ventaja del MoE es el menor coste de cómputo por token, a cambio de un mayor requisito de memoria total. No se dispone de comparativas de rendimiento con otros moderadores especializados en la información proporcionada.
+No se dispone de datos de otros modelos comparables especializados en grounding de evidencia sobre repositorios en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste se realizó sobre solo 64 ejemplos, lo que limita la generalización a dominios y estilos no representados en ese conjunto.
-- La mejora reportada (1/8 a 6/8) procede de un panel propio de 8 casos; no es evidencia de rendimiento en benchmarks estándar ni en producción real.
-- Riesgo de sobreajuste a la rúbrica de GIBench v1 y de que el modelo reproduzca sesgos de los ejemplos adjudicados.
-- Riesgo de alucinación en las justificaciones de moderación, especialmente cuando la evidencia es ambigua o el contexto es muy largo.
-- No hay documentación sobre idiomas soportados ni sobre comportamiento en castellano; debe validarse antes de usarlo en entornos hispanohablantes.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base gpt-oss-20b también es Apache 2.0, por lo que no hay restricciones adicionales conocidas; aun así, conviene revisar las condiciones de la competición "White Circle Halo" si se reutiliza el checkpoint.
-- No se publican ficheros GGUF ni cuantizaciones listas para usar; el usuario debe generarlas a partir del checkpoint BF16.
-- El repositorio no incluye pipeline declarado, por lo que la integración requiere configuración manual.
-- No apto como único mecanismo de moderación en producción sin supervisión humana y sin validación con datos propios.
+- El panel de evaluacion es muy pequeno (ocho casos, cuatro pares) y las tres repeticiones reutilizan los mismos casos; el rendimiento en otros repositorios y tipos de incidente no se ha medido.
+- El contrato de respuesta esta fijado en portugues con campos concretos (`veredito`, `evidencias`, `justificativa`); el uso en otros idiomas o formatos no esta validado.
+- El entrenamiento se realizo con solo 64 ejemplos y ocho pasos de optimizador, lo que limita la generalizacion fuera de la distribucion de los datos.
+- La metrica de evidencia exige coincidencia exacta con un conjunto aceptado de identificadores; referencias extra o ausentes pueden hacer fallar la evaluacion aunque el veredicto sea correcto.
+- No se han documentado sesgos conocidos ni tasas de alucinacion fuera del panel evaluado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base GPT-OSS-20B impone sus propias condiciones que deben verificarse.
+- No se han publicado pesos cuantizados, por lo que el despliegue en hardware limitado requiere cuantizacion propia.
+- La ejecucion de reproduccion con el snapshot publico en un checkout limpio estaba pendiente en el momento de la publicacion de la model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/4lFREDv3/sne-moderator-e01-halo
-- Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Research Ledger del autor: https://4lfredv3-cell-research-ledger.static.hf.space/#runs/sne-moderator-e01
+- Modelo en Hugging Face: https://huggingface.co/4lFREDv3/sne-moderator-e01-halo
+- Dataset de entrenamiento y auditoria: https://huggingface.co/datasets/4lFREDv3/sne-moderator-e01-halo-data
+- Research Ledger: https://4lfredv3-cell-research-ledger.static.hf.space/#runs/sne-moderator-e01
+- Envio a la competicion: https://github.com/4LFR3Dv1/halo/blob/0170149aa79efaad24da6091c45f6626bb1f011a/competition/SUBMISSION.md
+- Contrato de respuesta y scorer: https://github.com/4LFR3Dv1/halo/blob/0170149aa79efaad24da6091c45f6626bb1f011a/competition/sne-moderator/moderator/contract.py
+- Receta de entrenamiento Halo: https://github.com/4LFR3Dv1/halo/blob/0170149aa79efaad24da6091c45f6626bb1f011a/competition/sne-moderator/halo/20b-lora-e01.yaml
+- Bloqueo de GIBench v1: https://github.com/4LFR3Dv1/halo/blob/0170149aa79efaad24da6091c45f6626bb1f011a/competition/sne-moderator/data/gibench-v1.lock.json
+- Resultados medidos: https://github.com/4LFR3Dv1/halo/blob/0170149aa79efaad24da6091c45f6626bb1f011a/competition/sne-moderator/evaluation-summary.json
+- Artefactos de la submission: https://github.com/4LFR3Dv1/halo/blob/0170149aa79efaad24da6091c45f6626bb1f011a/competition/sne-moderator/submission-artifacts.json
+- Manifiesto fijado: https://github.com/4LFR3Dv1/halo/blob/0170149aa79efaad24da6091c45f6626bb1f011a/competition/submission.yaml

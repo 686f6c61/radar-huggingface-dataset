@@ -75,6 +75,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Reasoning & Knowledge",
+      "dataset": "AI2 ARC-Challenge (test, N=200)",
+      "metric": "Accuracy",
+      "value": 94
+    },
+    {
+      "task": "World Knowledge",
+      "dataset": "MMLU (test, N=200 stratified)",
+      "metric": "Accuracy",
+      "value": 79.5
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (test, N=40 live execution)",
+      "metric": "pass@1",
+      "value": 92.5
+    },
+    {
+      "task": "Math Reasoning",
+      "dataset": "GSM8K (test, N=64 greedy 1024-tok)",
+      "metric": "Exact Match",
+      "value": 90.62
+    }
+  ],
   "sources": []
 }

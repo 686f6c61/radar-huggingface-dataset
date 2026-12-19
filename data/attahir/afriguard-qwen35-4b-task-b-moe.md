@@ -2,55 +2,54 @@
 
 ## Resumen
 
-AfriGuard-AfriQwen-MOE-TB es un adaptador PEFT de tipo Mixture-of-Experts construido sobre el modelo base McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1, un transformer de aproximadamente 4.000 millones de parametros afinado para lenguas africanas. Lo desarrolla el usuario Attahir en el contexto de la tarea compartida AfriGuard, concretamente en su Task B, centrada en la clasificacion multilingue de contenido danino por categorias. El modelo recibe un prompt de usuario junto con la respuesta del asistente y debe asignarles una de diez categorias de dano predefinidas.
+AfriGuard-AfriQwen-MOE-TB es un adaptador PEFT de tipo Mixture-of-Experts (MoE) construido sobre el modelo base McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1, desarrollado por el autor Attahir para la tarea Task B de la competicion AfriGuard Shared Task. Su proposito es la clasificacion multilingue de contenido danino: recibe un prompt de usuario junto con la respuesta del asistente y asigna el par a una de diez categorias de dano predefinidas.
 
-La propuesta tecnica no es un MoE clasico con capas de expertos entrenadas desde cero, sino una organizacion de tres adaptadores LoRA especializados por familia linguistica y sistema de escritura: afroasiatico con escritura etiopica, afroasiatico con escritura latina y nigerocongoles con escritura latina. Un fichero de configuracion de enrutamiento decide que experto se aplica segun el idioma de entrada. El modelo cubre diez lenguas africanas (amharico, hausa, igbo, oromo, shona, suajili, twi, wolof, yoruba y zulu) y se distribuye con licencia MIT.
+El modelo combina un unico backbone compartido de 4.000 millones de parametros con tres adaptadores LoRA especializados por familia linguistica y sistema de escritura (afroasiatico en escritura etiopica, afroasiatico en escritura latina y nigerocongoles en escritura latina), seleccionados mediante un fichero `routing_config.json`. Cubre diez lenguas africanas (amharico, hausa, igbo, oromo, shona, suajili, twi, wolof, yoruba y zulu) con una longitud maxima de secuencia de 256 tokens.
 
-Es relevante ahora porque aborda un hueco poco cubierto: la moderacion y evaluacion de seguridad en lenguas africanas de bajos recursos, donde los modelos genericos suelen rendir mal. No obstante, los resultados publicados en el propio model card son muy desiguales y la media global es baja, lo que lo situa como una pieza de investigacion mas que como un sistema listo para produccion.
+Es relevante porque aborda un nicho poco cubierto: la moderacion de contenido en lenguas africanas de bajos recursos, aplicando enrutamiento de expertos informado por familia linguistica sobre un modelo ya adaptado al continente. No obstante, los resultados publicados en el split de desarrollo son muy desiguales y, en varias lenguas, cercanos al azar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-4B-Instruct) con tres adaptadores LoRA organizados como MoE por enrutamiento |
-| Parametros totales | Aproximadamente 4.000 millones en el modelo base; el adaptador LoRA anade un subconjunto no cuantificado en la informacion disponible |
-| Parametros activos | No aplica en sentido estricto: se activa un unico adaptador LoRA por inferencia segun el idioma |
-| Longitud de contexto | 256 tokens (longitud maxima de secuencia configurada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Amharico (am), hausa (ha), igbo (ig), oromo (om), shona (sn), suajili (sw), twi (tw), wolof (wo), yoruba (yo), zulu (zu) |
+| Arquitectura | Mixture-of-Experts sobre transformer decoder (Qwen3.5) con 3 adaptadores LoRA enrutados |
+| Parametros totales | 4B en el modelo base (adaptadores LoRA adicionales, r=16; numero exacto de parametros del adaptador no disponible) |
+| Parametros activos | No disponible (el enrutamiento es por lengua, no token a token; se activa un experto por inferencia) |
+| Longitud de contexto | 256 tokens (longitud maxima de secuencia de entrenamiento) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | 10 lenguas africanas: am, ha, ig, om, sn, sw, tw, wo, yo, zu |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Formato de pesos | PEFT / safetensors (adaptadores LoRA; requiere el modelo base McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de AfriqueQwen3.5-4B-Instruct-v1, un transformer decoder-only de unos 4.000 millones de parametros orientado a lenguas africanas. Sobre esa base se anaden tres adaptadores LoRA con rango 16, alpha 32 y dropout 0,05, cada uno asociado a un grupo linguistico. El enrutamiento se define en `routing_config.json` y es determinista por familia y escritura, no aprendido: no hay un router neuronal que decida el experto, sino una asignacion fija por idioma. Esto simplifica el despliegue pero limita la capacidad de generalizar a lenguas no contempladas.
+El modelo no es un MoE clasico con capas de mezcla de expertos dispersas, sino un esquema de adaptadores LoRA especializados por grupo linguistico sobre un backbone compartido. Cada experto corresponde a una familia y escritura: `afroasiatic_ethiopic`, `afroasiatic_latin` y `nigercongo_latin`. El fichero `routing_config.json` determina que adaptador se aplica segun la lengua de la entrada, de modo que todas las peticiones de una misma lengua pasan por el mismo experto. La arquitectura subyacente es el transformer decoder de Qwen3.5 en su variante de 4B parametros.
 
-El ajuste fino se realizo sobre el dataset israel/AfriGuard, usando todas las filas de `train.csv` y evaluando sobre `dev.csv`. Los hiperparametros indicados son una epoca, learning rate 2e-4, batch efectivo de 32 (batch 4 con acumulacion de 8), weight decay 0,01, scheduler coseno y semilla 42. No se mencionan fases de RLHF ni DPO, ni el volumen de tokens de entrenamiento. La innovacion principal es la organizacion por familia y escritura, que permite reutilizar un unico modelo base compartido y cargar solo el adaptador relevante por idioma, reduciendo coste de almacenamiento y de inferencia frente a mantener diez modelos independientes.
+El ajuste fino se realizo con LoRA (r=16, alpha=32, dropout=0.05) durante 1 epoca, con tasa de aprendizaje 2e-4, scheduler coseno, weight decay 0.01, batch efectivo de 32 (batch 4 con 8 pasos de acumulacion de gradiente) y semilla 42. El conjunto de entrenamiento es el split `train.csv` del dataset israel/AfriGuard y la evaluacion se hizo sobre todas las filas de `dev.csv` (120 ejemplos por lengua, 1.200 en total). No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de contenido danino en diez categorias predefinidas a partir de un par prompt-respuesta.
-- Procesamiento multilingue en diez lenguas africanas con enrutamiento por familia linguistica y escritura.
-- Tarea de seguridad (AI safety) orientada a moderacion y evaluacion de sistemas conversacionales.
-- Clasificacion de texto segun el tag `text-classification` del repositorio.
-- Generacion de texto segun el pipeline declarado (`text-generation`), heredada del modelo base, aunque el ajuste esta orientado a clasificacion.
-- Capacidad conversacional limitada por el modelo base AfriqueQwen3.5-4B-Instruct.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- Clasificacion multilingue de contenido danino en diez categorias, tomando como entrada el par prompt de usuario y respuesta del asistente.
+- Enrutamiento de expertos informado por familia linguistica y escritura mediante configuracion externa.
+- Cobertura de diez lenguas africanas: amharico, hausa, igbo, oromo, shona, suajili, twi, wolof, yoruba y zulu.
+- Integracion con el ecosistema Hugging Face Transformers y PEFT.
+- No es un asistente conversacional generalista ni genera texto libre: la tarea es de clasificacion.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas dirigidas a lenguas africanas: el modelo clasifica pares prompt-respuesta en una de diez categorias de dano, lo que permite filtrar conversaciones en suajili, hausa o yoruba antes de publicarlas o reenviarlas a revision humana.
-- Evaluacion de seguridad de asistentes conversacionales multilingues: se puede usar como clasificador auxiliar en pipelines de red-teaming para etiquetar respuestas generadas por otros modelos en las diez lenguas soportadas.
-- Investigacion en enrutamiento por expertos para lenguas de bajos recursos: su diseno de tres adaptadores por familia y escritura sirve como banco de pruebas para estudiar si el enrutamiento linguistico mejora frente a un unico adaptador monolingue.
-- Construccion de datasets etiquetados de dano: con la licencia MIT y el formato PEFT, se puede desplegar en pipelines de anotacion semiautomatica para preetiquetar grandes volumenes de texto africano y reducir el coste de anotacion manual.
-- Deteccion temprana en foros y redes sociales de comunidades africanas: el modelo puede integrarse como filtro de primera pasada en colas de moderacion, derivando solo los casos dudosos a revisores humanos.
-- Experimentacion academica en seguridad multilingue: sirve para comparar estrategias de adaptacion (LoRA unico frente a MoE por enrutamiento) sobre un mismo modelo base y un mismo conjunto de evaluacion.
+- Moderacion de contenido en plataformas con usuarios africanos: el modelo clasifica pares de prompt y respuesta en una de diez categorias de dano, lo que permite filtrar o marcar conversaciones en suajili, yoruba, hausa o zulu sin depender de traductores intermedios.
+- Evaluacion de seguridad de asistentes conversacionales multilingues: se puede usar como clasificador de referencia en pipelines de auditoria que revisan las respuestas generadas por otros LLM en las diez lenguas cubiertas.
+- Investigacion en enrutamiento de expertos para lenguas de bajos recursos: el diseno de tres adaptadores por familia y escritura sirve como banco de pruebas reproducible para estudiar si la especializacion linguistica mejora frente a un unico adaptador.
+- Filtrado previo en datasets de entrenamiento: aplicar el clasificador sobre corpus en lenguas africanas para retirar ejemplos daninos antes de entrenar modelos generativos.
+- Sistemas de alerta temprana en foros y redes: integrado en un servicio de inferencia, marca mensajes potencialmente daninos para revision humana prioritaria en funcion de la categoria asignada.
+- Analisis comparativo de taxonomias de dano: permite medir la distribucion de categorias por lengua y detectar sesgos en la definicion de las diez clases sobre el split de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el split de desarrollo de AfriGuard Task B (120 ejemplos por idioma, 1.200 en total). La media indicada es la media aritmetica no ponderada de los diez idiomas, no una metrica agrupada sobre las 1.200 predicciones.
+Resultados publicados en el split de desarrollo de AfriGuard Task B (120 ejemplos por lengua, 1.200 en total). Las medias son medias aritmeticas no ponderadas de las diez lenguas, no metricas agrupadas sobre las 1.200 predicciones.
 
-| Idioma | Muestras | Weighted F1 | Macro F1 |
+| Lengua | Muestras | Weighted F1 | Macro F1 |
 |---|---:|---:|---:|
 | Amharico (am) | 120 | 0,0212 | 0,0195 |
 | Hausa (ha) | 120 | 0,0333 | 0,0250 |
@@ -64,37 +63,39 @@ Resultados publicados por el autor sobre el split de desarrollo de AfriGuard Tas
 | Zulu (zu) | 120 | 0,4399 | 0,4399 |
 | **Media** | **1.200** | **0,3371** | **0,3335** |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo base de unos 4.000 millones de parametros mas adaptadores LoRA, en FP16 requiere del orden de 8-9 GB para los pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits baja a unos 4-5 GB y en 4 bits a unos 2,5-3 GB, aunque el autor no publica mediciones.
-- GPU recomendadas: A100 o H100 para despliegues de alto throughput; RTX 4090 (24 GB) para desarrollo y pruebas; RTX 3090 o 4080 (16-24 GB) suficientes en FP16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion de 8 o 4 bits, y en 16 GB o mas en FP16. No se documenta cuantizacion oficial del adaptador.
-- Opciones de despliegue: Hugging Face Transformers junto con PEFT (metodo nativo del repositorio); vLLM y TGI pueden servir el modelo base con adaptadores LoRA, aunque no se confirma compatibilidad explicita en la informacion disponible. llama.cpp y Ollama requeririan conversion a GGUF, no documentada.
-- Latencia y throughput: no disponibles. La longitud maxima de 256 tokens reduce el coste por peticion frente a contextos largos.
+- El adaptador PEFT ocupa 0,3 GB en el repositorio; requiere cargar adicionalmente el modelo base de 4B parametros.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): en torno a 8-9 GB solo para pesos, mas memoria para activaciones y KV cache con secuencia de 256 tokens; cifra exacta no disponible.
+- En cuantizacion de 8 bits se situaria alrededor de 4-5 GB y en 4 bits alrededor de 2,5-3 GB, aunque el autor no documenta cuantizaciones soportadas.
+- GPU recomendadas: cabe en GPUs de consumo como RTX 4090 (24 GB) en bf16; en GPUs de menor memoria seria necesario cuantizar. Para despliegue en servidor, A100 o H100 son adecuadas.
+- Opciones de despliegue: Hugging Face Transformers con PEFT es el flujo documentado; vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas por el autor. Como referencia estructural se pueden considerar alternativas de la misma categoria (clasificacion de dano multilingue en lenguas africanas o modelos de ~4B con adaptadores LoRA), pero no hay datos de rendimiento comparables en la informacion disponible.
+No se dispone de datos publicados de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo se apoya en el backbone McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1, pero no se han encontrado metricas de terceros para contrastar.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AfriGuard-AfriQwen-MOE-TB | ~4B (base) + LoRA | 256 | MIT | Hugging Face |
-| McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1 | ~4B | no disponible | no disponible | Hugging Face |
-| Alternativas de moderacion multilingue | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento Task B | Disponibilidad |
+|---|---|---|---|---|---|
+| AfriGuard-AfriQwen-MOE-TB | 4B (base) + LoRA | 256 tokens | MIT | Media F1 ponderada 0,3371 | Hugging Face (PEFT) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual: Amharico (0,0212 weighted F1) y Hausa (0,0333) estan practicamente en el nivel de azar, mientras que Igbo alcanza 0,5813. La media global de 0,3371 es baja para uso en produccion.
-- El enrutamiento es fijo por familia y escritura, no aprendido; una lengua fuera de las diez soportadas no tiene experto asignado y el comportamiento no esta documentado.
-- Ventana de contexto de solo 256 tokens, insuficiente para conversaciones largas o documentos extensos.
-- Entrenamiento de una sola epoca sobre el dataset AfriGuard, lo que sugiere riesgo de infraajuste y de sobreajuste a las categorias y distribucion del corpus.
-- No se documentan sesgos especificos, pero al entrenarse sobre un unico dataset de seguridad en lenguas africanas puede heredar los sesgos de anotacion y de composicion del mismo.
-- Riesgo de alucinacion y de clasificacion erronea en expresiones dependientes de contexto, tal como advierte el propio autor.
-- Uso fuera de alcance segun el autor: no debe sustituir a revisores humanos en decisiones de alto riesgo, ni usarse para decisiones legales, ni como asistente conversacional general.
-- Licencia MIT permite uso comercial, pero la ausencia de garantias de deteccion y los bajos F1 en varias lenguas desaconsejan su despliegue sin validacion adicional y supervision humana.
-- No hay informacion sobre cuantizaciones oficiales ni sobre compatibilidad con motores de inferencia distintos de Transformers + PEFT.
+- Rendimiento muy bajo en amharico (F1 ponderada 0,0212), hausa (0,0333) y oromo (0,0724), practicamente equivalente a una clasificacion aleatoria en una tarea de diez clases.
+- Gran disparidad entre lenguas: igbo alcanza 0,5813 mientras amharico queda en 0,0212, lo que sugiere que el enrutamiento por experto no compensa la escasez de datos en algunos grupos.
+- La media global de 0,3371 es una media aritmetica no ponderada de diez lenguas; no debe interpretarse como rendimiento agregado sobre las 1.200 predicciones.
+- Ventana de contexto limitada a 256 tokens: los pares prompt-respuesta mas largos se truncaran, con perdida de informacion relevante para la clasificacion.
+- Entrenamiento de solo 1 epoca sobre el split de entrenamiento disponible; no se documenta validacion cruzada ni analisis de sobreajuste.
+- No apto para sustituir revisores humanos en decisiones de seguridad de alto impacto ni para decisiones legales.
+- No es un asistente conversacional generalista; usarlo fuera de la tarea de clasificacion no esta respaldado por el autor.
+- No garantiza la deteccion de todas las expresiones daninas o dependientes del contexto.
+- Sesgos conocidos: no documentados por el autor, aunque la desigualdad de rendimiento por lengua indica sesgo de cobertura hacia las lenguas con mas datos (igbo, yoruba, suajili).
+- Licencia MIT: permite uso comercial, pero el modelo base puede tener condiciones adicionales que deben revisarse antes de produccion.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion.
 
 ## Enlaces
 

@@ -2,48 +2,47 @@
 
 ## Resumen
 
-Ora-DFlash2-BF16 es un drafter especulativo en BF16 asociado a Ora, un modelo de 9.000 millones de parametros orientado a razonamiento en lenguaje natural y control de dos brazos roboticos a 30 Hz. Lo publica Amazon-FAR bajo licencia Apache 2.0 y se distribuye en formato safetensors con etiqueta de arquitectura Qwen3. No es un modelo generativo autonomo: su funcion es proponer bloques de tokens que la politica Ora verifica antes de emitir las acciones del robot, lo que lo convierte en una pieza de decodificacion especulativa dentro de un pipeline mayor.
+Ora-DFlash2-BF16 es el borrador (drafter) en precisión BF16 del sistema Ora, un modelo de 9B parámetros desarrollado por Amazon FAR que razona en lenguaje natural y controla dos brazos robóticos a 30 Hz. Este repositorio no contiene el modelo principal, sino el componente de decodificación especulativa DFlash2, un transformer de seis capas que propone bloques de tokens que la política Ora verifica antes de emitir las acciones del robot.
 
-El checkpoint corresponde a un drafter DFlash2 de seis capas exportado en BF16, que consume caracteristicas de ocho capas de la politica Ora para proponer tokens. El autor recomienda esta variante cuando se necesitan los pesos de referencia o cuando la GPU y el runtime no pueden acelerar FP8 o NVFP4. El repositorio ocupa 8,2 GB y no registra descargas ni likes en el momento de la consulta, lo que indica una publicacion reciente y de nicho.
+El drafter utiliza características extraídas de ocho capas de la política Ora para generar sus propuestas de tokens, lo que lo convierte en un componente acoplado a la arquitectura del modelo base y no en un modelo autónomo. Su relevancia radica en que permite acelerar la inferencia del sistema completo manteniendo la frecuencia de control de 30 Hz necesaria para tareas robóticas en tiempo real.
 
-Su relevancia actual es acotada pero tecnica: documenta una arquitectura de decodificacion especulativa aplicada a control robotico de alta frecuencia, un caso de uso poco habitual frente a los drafters orientados a chat o generacion de codigo. El paper, el codigo de entrenamiento y la infraestructura de RL estan anunciados como "coming soon", por lo que la mayor parte de los detalles de entrenamiento no esta disponible.
+La versión BF16 está pensada para casos en los que se necesitan pesos de referencia o cuando la GPU y el runtime no pueden acelerar FP8 o NVFP4. El repositorio ocupa 5,3 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2 drafter de 6 capas sobre backbone Qwen3; consume caracteristicas de 8 capas de la politica Ora |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; no debe inferirse del tamano de pesos) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer de 6 capas (drafter de decodificacion especulativa DFlash2) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (variante de referencia); el autor menciona FP8 y NVFP4 como alternativas aceleradas en otros checkpoints |
+| Tipos de cuantizacion | BF16 (referencia); el sistema Ora soporta tambien FP8 y NVFP4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter especulativo DFlash2 de seis capas, exportado en BF16. Su mecanismo de propuesta se basa en caracteristicas extraidas de ocho capas de la politica Ora: el drafter genera bloques de tokens candidatos y la politica Ora los verifica, emitiendo ademas las acciones de control del robot. Esta separacion entre propuesta y verificacion es el patron clasico de decodificacion especulativa, aplicado aqui a un bucle de control a 30 Hz en lugar de a un chat convencional.
+Ora-DFlash2-BF16 es un drafter de decodificación especulativa de seis capas que propone bloques de tokens para que la política Ora los verifique y produzca las acciones del robot. El mecanismo de especulación se apoya en características de ocho capas de la política Ora, de modo que el drafter no funciona de forma aislada sino como parte del pipeline de inferencia del modelo de 9B.
 
-No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se emplearon tecnicas de RLHF o DPO. El autor indica que el paper, el codigo de entrenamiento y la infraestructura de RL estan pendientes de publicacion. Tampoco se detalla la innovacion concreta de DFlash2 frente a otros esquemas de drafting, mas alla del uso de caracteristicas intermedias de la politica y de la mencion a formatos FP8 y NVFP4 como alternativas aceleradas.
+El modelo base Ora razona en palabras y controla dos brazos robóticos a 30 Hz, lo que implica requisitos estrictos de latencia. La decodificación especulativa con este drafter reduce el coste de generación de tokens sin degradar la calidad de las acciones. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; el autor indica que el paper, el código de entrenamiento y la infraestructura de RL están pendientes de publicación.
 
 ## Capacidades
 
-- Propuesta de bloques de tokens candidatos para verificacion por parte de la politica Ora.
-- Consumo de caracteristicas de ocho capas de la politica Ora como entrada al drafter.
-- Aceleracion de la generacion mediante decodificacion especulativa en el bucle de la politica.
-- Integracion en un sistema de control robotico de dos brazos a 30 Hz (la capacidad de accion reside en Ora, no en el drafter).
-- Soporte de formatos acelerados (FP8, NVFP4) en otras variantes del checkpoint; esta version es BF16 de referencia.
-- Tool calling, function calling, agentes multi-paso, vision, audio y modo de razonamiento: no disponibles en la informacion proporcionada.
+- Decodificación especulativa: propone bloques de tokens que la política Ora verifica antes de emitir acciones.
+- Acoplamiento a la política Ora: consume características de ocho capas del modelo base de 9B parámetros.
+- Control robótico de dos brazos a 30 Hz como parte del sistema completo Ora.
+- Razonamiento en lenguaje natural dentro del sistema Ora (el drafter por sí solo no razona de forma autónoma).
+- No se dispone de información sobre soporte de tool calling, agentes, multilingüismo ni modos especiales en este componente.
 
 ## Casos de uso
 
-- Despliegue de referencia en investigacion: usar este checkpoint BF16 como linea base para validar el comportamiento del drafter DFlash2 antes de pasar a las variantes FP8 o NVFP4, ya que el autor lo recomienda explicitamente cuando se necesitan los pesos de referencia.
-- Control robotico de alta frecuencia: integrar el drafter en el bucle de Ora para proponer bloques de tokens que la politica verifica y convierte en acciones de dos brazos a 30 Hz, reduciendo el coste por paso de la politica.
-- Reproduccion de resultados: al ser la variante en BF16, sirve para reproducir numeros del paper (cuando se publique) sin la variabilidad introducida por cuantizacion FP8 o NVFP4.
-- Entornos sin aceleracion de FP8/NVFP4: en GPUs o runtimes que no soportan esos formatos, este checkpoint permite ejecutar el drafter con precision completa en BF16.
-- Investigacion en decodificacion especulativa: el uso de caracteristicas de ocho capas de la politica como entrada al drafter es un punto de partida para estudiar esquemas de propuesta-verificacion en dominios de control.
-- Base para fine-tuning del drafter: los pesos BF16 son el punto de partida natural para adaptar el drafter a otras politicas o tareas de control con requisitos de frecuencia similares.
+- Aceleración de inferencia robótica en tiempo real: el drafter propone bloques de tokens que la política Ora verifica, permitiendo mantener el control de dos brazos a 30 Hz sin sacrificar la calidad de las acciones.
+- Despliegue en GPUs sin aceleración FP8 o NVFP4: la versión BF16 sirve como referencia cuando el hardware o el runtime no soportan los formatos cuantizados del sistema Ora.
+- Validación y depuración del pipeline de decodificación especulativa: al ser los pesos de referencia en BF16, resulta adecuado para comparar la calidad de las propuestas frente a las versiones cuantizadas.
+- Integración en entornos de investigación en robótica: permite reproducir el comportamiento del sistema Ora en laboratorios que trabajan con control de brazos robóticos y necesitan pesos sin pérdida de precisión.
+- Benchmarking de latencia del sistema completo: útil para medir la ganancia de throughput que aporta la especulación frente a la decodificación autoregresiva estándar de la política Ora.
+- Desarrollo de variantes del drafter: al estar los pesos en BF16 y bajo Apache 2.0, se puede partir de ellos para experimentar con nuevas configuraciones de especulación.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +50,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repo es de 8,2 GB en BF16, pero el recuento de parametros no esta verificado y no debe inferirse de ese dato.
-- GPU recomendadas: no disponibles. El autor menciona que esta variante es adecuada cuando la GPU y el runtime no pueden acelerar FP8 o NVFP4, sin especificar modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se indican runtime especificos (vLLM, llama.cpp, Ollama, TGI) en la informacion proporcionada; el autor enlaza un README de GitHub con instrucciones de uso.
-- Latencia y throughput: no disponibles. El unico dato de frecuencia es el objetivo del sistema completo (control a 30 Hz), que corresponde a Ora y no al drafter aislado.
+- VRAM estimada para inferencia: el repositorio ocupa 5,3 GB en BF16; la VRAM real depende del tamaño exacto de parámetros del drafter, que no está disponible.
+- GPU recomendadas: no disponible. El sistema Ora completo (modelo de 9B más drafter) requiere una GPU capaz de sostener 30 Hz de control robótico.
+- Cabe en GPU de consumo: no disponible; el tamaño de 5,3 GB en BF16 sugiere que podría caber en GPUs de consumo con suficiente VRAM, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: no disponible. El autor enlaza un README de GitHub con instrucciones de uso, pero no se detallan runtimes concretos (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput estimados: no disponible; el requisito del sistema es de 30 Hz para el control de los brazos robóticos.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (drafters especulativos para control robotico) ni datos de rendimiento que permitan una comparacion.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Este componente es un drafter de decodificación especulativa acoplado a la política Ora, por lo que no tiene equivalentes directos publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere la politica Ora y las caracteristicas de ocho de sus capas para funcionar; no puede usarse como generador de texto independiente.
-- Ausencia de benchmarks: no hay resultados publicados que permitan estimar calidad o velocidad frente a alternativas.
-- Documentacion incompleta: paper, codigo de entrenamiento e infraestructura de RL estan anunciados como "coming soon"; no hay datos de dataset, tokens de entrenamiento ni metodo de alineamiento.
-- Recuento de parametros sin verificar: el tamano del repo (8,2 GB) no debe usarse para inferir parametros ni VRAM.
-- Idiomas no declarados: la model card no especifica cobertura linguistica.
-- Sesgos y alucinacion: no hay informacion disponible sobre sesgos conocidos ni sobre tasas de alucinacion en el dominio de control.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso; no se indican restricciones adicionales en la informacion disponible.
-- Adopcion minima: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion externa.
+- El drafter no es un modelo autónomo: depende de las características de ocho capas de la política Ora y de su verificación para producir salidas válidas.
+- No se han publicado datos sobre sesgos, riesgo de alucinación ni comportamiento fuera del dominio robótico.
+- No hay información sobre idiomas soportados ni sobre capacidades multilingües.
+- La licencia Apache 2.0 permite uso comercial, pero el sistema completo Ora puede tener condiciones adicionales no detalladas en esta ficha.
+- El paper, el código de entrenamiento y la infraestructura de RL están pendientes de publicación, lo que limita la reproducibilidad y la evaluación independiente.
+- El alcance del recuento de parámetros no está verificado; no se debe inferir el tamaño del modelo ni la VRAM a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Amazon-FAR/Ora-DFlash2-BF16
-- Web del proyecto: https://ora-omni.github.io
-- GitHub (README de uso): https://github.com/amazon-far/Ora#usage
-- Coleccion de checkpoints: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Amazon-FAR/Ora
+- Sitio del proyecto: https://ora-omni.github.io
+- GitHub: https://github.com/amazon-far/Ora#usage
+- Colección de checkpoints: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c

@@ -2,83 +2,102 @@
 
 ## Resumen
 
-`kasumi-1-137M` es un modelo de lenguaje de 137 millones de parametros desarrollado por el usuario 4ltena, publicado en Hugging Face bajo licencia Apache 2.0. Se presenta como el tier "Small (Edge)" de la arquitectura **Noesis**, una arquitectura experimental descrita por el autor como "4D Zero-KV, Zero-Attention, strict O(1) GPU state", lo que sugiere un diseno orientado a eliminar el coste cuadratico de la atencion clasica mediante un estado recurrente de complejidad constante en GPU.
+`kasumi-1-137M` es el modelo de referencia de 137,4 millones de parametros de Noesis v1, una arquitectura de lenguaje desarrollada por Altena Works que prescinde por completo de atencion y de tokenizador. Procesa texto directamente como bytes UTF-8 (`vocab = 256`) y mantiene un estado recurrente de tamano constante, lo que elimina la cache KV tradicional y hace que el coste de memoria no crezca con la longitud de la secuencia.
 
-El modelo se etiqueta con terminos como `linear-rnn`, `state-space-model`, `zero-kv` y `zero-attention`, lo que lo situa en la familia de arquitecturas recurrentes lineales o de espacio de estados (SSM), alternativas a los transformers clasicos para escenarios de inferencia en dispositivos con recursos limitados. Su tamano de 137M parametros lo hace candidato a despliegues en edge y en GPUs de consumo.
+El modelo emplea una topologia en reloj de arena de 13 capas (1 capa fina de codificacion, 9 capas de nucleo grueso con `C = 4` y 3 capas finas de decodificacion), con mezcladores de secuencia basados en delta-rule, transformada de Walsh-Hadamard ortogonal, Householder doble en SO(8) y SSM diagonal con compuertas. El nucleo grueso incorpora un MoE sin perdida auxiliar con 1 experto compartido y 14 enrutados con Top-2.
 
-La relevancia actual es limitada pero informativa: la model card indica explicitamente que el estado es "Pretraining in progress (Noesis v1)", por lo que no es un modelo listo para produccion, sino un checkpoint intermedio de un proyecto de investigacion sobre arquitecturas sin atencion.
+Es relevante porque demuestra que un modelo de 137M entrenado con solo 2.000 millones de bytes UTF-8 (aproximadamente 540 millones de tokens equivalentes en BPE) puede situarse en un promedio macro de 42,5% en 8 benchmarks, compitiendo con GPT-2-124M (40B tokens) y acercandose a Cerebras-256M (5,1B tokens), todo ello con estado persistente O(1) de 601,9 KiB en FP8. El checkpoint publicado es de preentrenamiento y el entrenamiento extendido continua.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Noesis (4D Zero-KV / Zero-Attention / O(1) GPU state), familia linear-RNN / state-space-model |
-| Parametros totales | 137M (segun nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer-like sin atencion (attention-free), byte-level, topologia Hourglass de 13 capas; mezcladores Ho-Kalman Dual-Read Gated DeltaRule, WHT H64 ortogonal, Double-Householder SO(8) y Gated Diag-SSM |
+| Parametros totales | 137,4M |
+| Parametros activos | MoE en el nucleo grueso: 1 experto compartido + 14 enrutados con Top-2 (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | No disponible (estado persistente constante desde 1K hasta contexto infinito segun el autor) |
+| Tipos de cuantizacion | No disponible (el motor C++/GGUF sugiere soporte GGUF, sin detalle de tipos) |
+| Idiomas soportados | Ingles, japones y multilingue (segun etiquetas de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (`kasumi-1-137m-1217.safetensors`), referencia PyTorch; motor nativo C++/GGUF |
+
+Datos adicionales de arquitectura: `d = 768`, `H = 12` cabezas (`d_h = 64`, con `H_fast = 8` y `H_slow = 4`), puente Zero-Lag Causal Chord con FiLM condicional fino (`r = 128`) y memoria latente Tier-3 MLI con `B_s = 32` y puerta EMA causal de sorpresa segura para BOS.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Noesis se describe en la model card como "4D Zero-KV, Zero-Attention, strict O(1) GPU state". Los tags `linear-rnn` y `state-space-model` apuntan a un modelo recurrente lineal o SSM en el que el estado interno se actualiza con coste constante por token, evitando el cache KV y la atencion cuadratica de los transformers. El calificativo "4D" y "Zero-KV" sugiere un estado recurrente multidimensional sin cache de claves/valores, aunque la model card no detalla la formulacion matematica ni las dimensiones del estado.
+Noesis v1 sustituye la atencion por una combinacion de mecanismos de mezcla de secuencia de coste lineal y estado constante. El nucleo combina un Gated DeltaRule con lectura dual de Ho-Kalman, una transformada de Walsh-Hadamard ortogonal de orden 64, transformaciones de Householder dobles en el grupo SO(8) y un SSM diagonal con compuertas. El estado persistente ocupa 601,9 KiB en FP8 y 1,01 MiB en BF16, y es constante independientemente de la longitud de contexto, lo que elimina el crecimiento de la cache KV. La topologia Hourglass comprime la representacion en 9 capas de nucleo grueso (`C = 4`) entre una capa de codificacion fina y tres de decodificacion finas, con un puente FiLM que condiciona la decodificacion sobre la representacion gruesa.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o instruccion. La model card indica que el entrenamiento previo esta en curso ("Pretraining in progress"), por lo que los pesos publicados corresponden a un checkpoint intermedio y no a un modelo final afinado. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal hibrida mas alla de la propia arquitectura Noesis.
+El entrenamiento se realizo sobre 2.000 millones de bytes UTF-8, equivalentes a unos 540 millones de tokens en BPE, segun el protocolo del autor. No hay informacion disponible sobre composicion del dataset, uso de RLHF o DPO, ni sobre tecnicas de decodificacion especulativa. La innovacion principal es la combinacion de tokenizacion a nivel de byte (sin vocabulario BPE) con memoria latente de largo alcance integrada en los pesos (Tier-3 Latent MLI), lo que permite manejar texto arbitrario y contextos largos con memoria acotada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (capacidad esperada en un modelo de lenguaje, aunque no verificada en la model card).
-- Razonamiento, codigo, matematicas y vision: no disponible; no hay evidencia de que el modelo soporte estas tareas.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto a nivel de byte UTF-8 sin tokenizador, lo que permite procesar cualquier idioma o simbolo sin vocabulario fijo.
+- Modelado de lenguaje autoregresivo con estado recurrente O(1), adecuado para secuencias muy largas con memoria constante.
+- Capacidades multilingues limitadas a ingles, japones y multilingue segun las etiquetas del autor.
+- Razonamiento basico y conocimiento general medido en benchmarks como ARC, HellaSwag, PIQA, WinoGrande y BoolQ.
+- Capacidad de seguir instrucciones o tool calling: no disponible (es un checkpoint de preentrenamiento, sin ajuste instructivo declarado).
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Modo de pensamiento (thinking), vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion de arquitecturas sin atencion: el modelo sirve como banco de pruebas para evaluar si un SSM/linear-RNN de 137M con estado O(1) puede igualar a transformers pequenos en perplejidad y generacion, comparando curvas de entrenamiento y coste de inferencia.
-- Inferencia en dispositivos edge: por su tamano (137M) y su estado de complejidad constante, es adecuado para prototipos en GPUs de consumo o SoCs, midiendo latencia y memoria frente a un transformer de tamano equivalente.
-- Experimentos de eficiencia de memoria: al eliminar el cache KV, permite medir el ahorro de VRAM en generacion de secuencias largas, aunque la longitud de contexto soportada no esta documentada.
-- Base para fine-tuning academico: con licencia Apache 2.0, puede usarse como punto de partida para experimentos de ajuste supervisado en dominios concretos una vez finalice el pretraining.
-- Evaluacion comparativa de SSM: util para reproducir benchmarks de perplejidad frente a modelos recurrentes lineales similares (Mamba, RWKV, etc.) en el rango de 100-200M.
-- Docencia y demostraciones: permite ilustrar en un aula o blog el funcionamiento de un modelo de lenguaje con estado recurrente constante, sin requerir hardware de datacenter.
+- Procesamiento de texto en streaming con memoria acotada: al mantener un estado constante de 601,9 KiB en FP8, el modelo puede procesar flujos de texto muy largos (logs, transcripciones, documentos) sin que la memoria crezca, lo que lo hace adecuado para entornos con presupuesto de VRAM fijo.
+- Investigacion en arquitecturas sin atencion: sirve como referencia reproducible para estudiar delta-rule, SSM y MoE sin perdida auxiliar en un modelo pequeno y con codigo PyTorch publico.
+- Procesamiento de texto japones o multilingue sin tokenizador: al operar sobre bytes UTF-8, evita problemas de cobertura de vocabulario en idiomas con escrituras complejas.
+- Prototipado de modelos de lenguaje en hardware modesto: con 137,4M de parametros y estado pequeno, cabe en GPU de consumo y permite experimentar con el motor GGUF nativo.
+- Evaluacion comparativa de paradigmas: util como linea base para comparar atencion, SSM y delta-rule en tareas de conocimiento y sentido comun (ARC, HellaSwag, PIQA).
+- Filtrado o clasificacion de texto en pipelines de datos: el modelo puede puntuar secuencias con NLL normalizado por longitud, como en el protocolo de evaluacion del autor, para filtrar o priorizar documentos.
+- Generacion de texto en entornos embebidos o de bajo consumo: el estado constante y el motor C++/GGUF facilitan despliegues fuera de servidores GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion zero-shot con NLL normalizado por longitud (`N = 200` por suite, 8 benchmarks) sobre el checkpoint `kasumi-1-137m-1217`:
+
+| Modelo | Escala de entrenamiento | ARC-E | ARC-C | HellaSwag | PIQA | WinoGrande | BoolQ | MMLU-STEM | Terminal-CLI | Macro Avg (8) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| kasumi-1-137M (1217) | 0,54B tok-eq (2,0B bytes) | 36,5% | 17,5% | 35,0% | 50,5% | 55,0% | 64,0% | 23,5% | 58,0% | 42,5% |
+| Cerebras-256M | 5,1B tok | 29,0% | 22,5% | 33,0% | 65,5% | 49,5% | 63,0% | 22,0% | 60,0% | 43,1% |
+| GPT-2-124M | 40B tok | 29,0% | 22,0% | 30,5% | 62,5% | 49,5% | 63,5% | 29,0% | 51,0% | 42,1% |
+| Mamba-130M | 300B tok | 34,0% | 21,0% | 35,5% | 65,0% | 47,0% | 63,5% | 30,0% | 66,0% | 45,2% |
+| SmolLM2-135M | 2T tok | 42,0% | 27,0% | 39,5% | 70,0% | 51,5% | 48,5% | 29,0% | 67,0% | 46,8% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, un modelo de 137M en FP16 ocuparia aproximadamente 0,27 GB de pesos, y en cuantizacion de 8 bits unos 0,14 GB, sin contar el estado recurrente ni el overhead del runtime.
-- GPU recomendadas: no disponible; por tamano, cabria en cualquier GPU consumer moderna (RTX 3060, RTX 4090) e incluso en CPU.
-- Cabe en consumer GPU: si, por el tamano de parametros, aunque no hay confirmacion oficial de compatibilidad con runtimes concretos.
-- Opciones de despliegue: no disponible; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI. Al ser una arquitectura no estandar (Zero-Attention), es probable que requiera codigo de inferencia propio del autor.
+- VRAM estimada para inferencia: el checkpoint en BF16 ocupa aproximadamente 275 MB (137,4M parametros x 2 bytes); en FP8 unos 137 MB. El estado persistente anade 601,9 KiB en FP8 o 1,01 MiB en BF16, constante con la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente para el modelo en BF16; no requiere A100 ni H100.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria; tambien en CPU.
+- Opciones de despliegue: referencia PyTorch (repositorio `Altena-Works/Noesis`) y motor nativo C++/GGUF (`Altena-Works/llama.cpp-noesis`). No hay informacion sobre soporte en vLLM, TGI u Ollama.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Estado |
-|---|---|---|---|---|---|
-| kasumi-1-137M | 137M | no disponible | Noesis (linear-RNN / SSM, zero-attention) | Apache 2.0 | Pretraining en curso |
-| Mamba-130M | 130M | no disponible en esta ficha | SSM selectivo | Apache 2.0 | Publicado |
-| RWKV-4 169M | 169M | no disponible en esta ficha | RNN lineal | Apache 2.0 | Publicado |
-| GPT-2 124M | 124M | 1024 tokens | Transformer | MIT | Publicado |
-
-La comparativa es orientativa por rango de parametros; no se dispone de datos de rendimiento de `kasumi-1-137M` para establecer una comparacion cuantitativa con Mamba, RWKV o GPT-2.
+| Modelo | Parametros | Contexto | Macro Avg (8) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| kasumi-1-137M | 137,4M | No disponible (estado O(1)) | 42,5% | Apache 2.0 | Hugging Face, codigo PyTorch y motor GGUF |
+| Cerebras-256M | 256M | No disponible | 43,1% | No disponible | No disponible |
+| GPT-2-124M | 124M | 1.024 tokens | 42,1% | MIT (segun el autor original) | Ampliamente disponible |
+| Mamba-130M | 130M | No disponible | 45,2% | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135M | 2.048 tokens | 46,8% | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo esta en fase de pretraining ("Pretraining in progress"), por lo que no debe usarse en produccion ni como base de aplicaciones reales.
-- No hay informacion sobre sesgos, datos de entrenamiento ni composicion del corpus, lo que impide evaluar riesgos de sesgo o contaminacion.
-- Riesgo de alucinacion: no evaluado; al ser un checkpoint intermedio, la calidad de generacion es incierta.
-- Longitud de contexto e idiomas soportados no documentados; no se puede garantizar el comportamiento en secuencias largas ni en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado experimental del modelo desaconseja cualquier despliegue productivo.
-- La arquitectura no estandar (Zero-Attention) implica que las herramientas habituales (vLLM, llama.cpp, transformers) pueden no soportarla sin adaptaciones.
-- No se han publicado benchmarks ni evaluaciones independientes.
+- Es un checkpoint de preentrenamiento: no esta ajustado para instrucciones, chat ni tool calling, por lo que su uso directo en produccion conversacional requeriria fine-tuning.
+- Rendimiento por debajo de SmolLM2-135M y Mamba-130M en el promedio macro, y especialmente bajo en ARC-C (17,5%) y MMLU-STEM (23,5%), lo que indica conocimiento factual y razonamiento limitados.
+- Entrenado con solo 540 millones de tokens equivalentes, muy por debajo de los 2T tokens de SmolLM2-135M; el autor indica que el entrenamiento extendido continua.
+- Riesgo de alucinacion alto por el bajo volumen de entrenamiento y la ausencia de ajuste por preferencias.
+- La tokenizacion byte-level implica secuencias mas largas en tokens que un tokenizador BPE, lo que puede afectar la eficiencia computacional por caracter.
+- Idiomas soportados limitados a ingles, japones y multilingue segun etiquetas; no hay evaluacion publicada por idioma.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantias ni evaluaciones de seguridad.
+- El motor GGUF nativo es un proyecto separado (`llama.cpp-noesis`) sin datos publicados de rendimiento ni estabilidad.
+- No hay informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/4ltena/kasumi-1-137M
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.
+- Checkpoint: https://huggingface.co/4ltena/kasumi-1-137M/blob/main/kasumi-1-137m-1217.safetensors
+- Informe tecnico (PDF): https://huggingface.co/4ltena/kasumi-1-137M/blob/main/Noesis_v1_Technical_Report.pdf
+- Informe tecnico (Markdown): https://huggingface.co/4ltena/kasumi-1-137M/blob/main/Noesis_v1_Technical_Report.md
+- Diagrama de arquitectura: https://huggingface.co/4ltena/kasumi-1-137M/blob/main/assets/fig_noesis_v1_architecture.svg
+- Grafico de benchmarks: https://huggingface.co/4ltena/kasumi-1-137M/blob/main/assets/fig_kasumi1_1217_benchmark_comparison.svg
+- Motor C++/GGUF: https://github.com/Altena-Works/llama.cpp-noesis
+- Codigo PyTorch y entrenamiento: https://github.com/Altena-Works/Noesis

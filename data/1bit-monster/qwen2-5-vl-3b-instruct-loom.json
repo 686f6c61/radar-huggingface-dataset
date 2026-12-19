@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 197,
+  "downloads_30d": 220,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,26 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HYDAC FAM 10/15 Operating Manual - studylib.net",
-      "url": "https://studylib.net/doc/28041279/oil-purifier",
-      "snippet": "Official HYDAC FAM 10/15 FluidAqua Mobil operating and maintenance instructions. Includes setup, safety, and service procedures."
-    },
-    {
-      "title": "Hydac FAM 10/15 Manuals | ManualsLib",
-      "url": "https://www.manualslib.com/products/Hydac-Fam-10-15-10572631.html",
-      "snippet": "View online or download Hydac FAM 10/15 Operating And Maintenance Instructions Manual."
-    },
-    {
-      "title": "Hydac FAM10 FluidAqua Mobil Operating And Maintenance Instructions Manual",
-      "url": "https://www.manualslib.com/manual/1723901/Hydac-Fam10-Fluidaqua-Mobil.html",
-      "snippet": "View and Download Hydac FAM10 FluidAqua Mobil operating and maintenance instructions manual online. FAM10 FluidAqua Mobil …Read more"
-    },
-    {
-      "title": "Hydac FAM 10/10 Operating And Maintenance Instructions Manual",
-      "url": "https://manualzz.com/doc/61935968/hydac-fam-10-10-operating-and-maintenance-instructions-ma...",
-      "snippet": "For you, as the owner of a product manufactured by us, we have produced this manual, comprising the most important instructions …Read more"
-    }
-  ]
+  "sources": []
 }

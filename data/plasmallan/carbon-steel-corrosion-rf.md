@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Carbon-steel-corrosion-rf es un modelo de regresión tabular basado en un bosque aleatorio (random forest) de scikit-learn que predice la pérdida por corrosión del acero al carbono durante el primer año de exposición, expresada como log10 de µm/año. Lo desarrolla Allan Josué González Villalobos (Universidad de Costa Rica) en el marco de un proyecto de curso de la Costa Rica Big Data School 2026, y su objetivo declarado es responder a una pregunta concreta: si un modelo flexible puede superar a la fórmula empírica de la norma ISO 9223:2012 en emplazamientos no vistos durante el entrenamiento.
+`plasmallan/carbon-steel-corrosion-rf` es un modelo de regresión tabular basado en un bosque aleatorio de scikit-learn que predice la pérdida por corrosión del acero al carbono durante el primer año de exposición (en µm/año, transformada a log10) a partir de las cuatro variables de entrada de la función dosis-respuesta de la norma ISO 9223:2012: temperatura media anual, humedad relativa media anual, deposición de SO₂ y deposición de cloruros.
 
-El modelo toma exactamente las cuatro entradas de la función dosis-respuesta de ISO 9223: temperatura media anual, humedad relativa media anual, deposición de SO₂ y deposición de cloruros. Se distribuye como un artefacto joblib que contiene el pipeline completo (imputación por mediana más RandomForestRegressor de 300 árboles, profundidad máxima 8 y mínimo de 3 muestras por hoja), junto con metadatos de calibración de intervalos de predicción conformal, cuantiles de entrenamiento y el conjunto de estaciones medidas.
+Lo desarrolla Allan Josué González Villalobos (Universidad de Costa Rica) como proyecto del curso Costa Rica Big Data School 2026, y su hipótesis de partida era comprobar si un modelo flexible podía superar a la fórmula normalizada de ISO 9223 en emplazamientos no vistos durante el entrenamiento. La conclusión documentada por el autor es que no: el bosque aleatorio obtiene un RMSE de 0,505 (log10) en el conjunto de test independiente frente a 0,469 de la fórmula ISO, por lo que el valor principal del artefacto es metodológico y de trazabilidad, no de mejora predictiva.
 
-Su relevancia es metodológica más que de rendimiento: el autor reporta honestamente que el bosque aleatorio no supera a la fórmula ISO en el test independiente (RMSE en log10 de 0,505 frente a 0,469), lo que convierte la ficha en un caso de estudio útil sobre validación por sitio, intervalos de predicción y deriva entre conjuntos de datos. No es un modelo de lenguaje ni una red neuronal: es un regresor tabular de tamaño mínimo (el repositorio ocupa 0,0 GB) pensado para triaje y docencia.
+El modelo se integra en la demo Corrosion Assistant, donde un LLM pequeño (Qwen3-0.6B) convierte una descripción en lenguaje natural de un emplazamiento en las cuatro variables de entrada y el bosque, exportado a JSON, se ejecuta en el navegador. El repositorio incluye además márgenes de predicción conformal calibrados sobre los datos de test independientes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Random forest (scikit-learn) sobre pipeline con SimpleImputer(median) + RandomForestRegressor |
-| Parametros totales | 300 arboles, profundidad maxima 8, min_samples_leaf 3 (no aplica recuento de parametros neuronales) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (entrada tabular de 4 variables) |
-| Tipos de cuantizacion | no disponible (no aplica; artefacto joblib) |
-| Idiomas soportados | en (documentacion y etiquetas) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | joblib (corrosion_model.joblib); requiere scikit-learn 1.9.0, NumPy 2.4.6 y pandas 3.0.3 |
+| Arquitectura | Bosque aleatorio (RandomForestRegressor) sobre pipeline de scikit-learn con imputación previa |
+| Parámetros totales | No aplica (modelo de árboles; 300 árboles, profundidad máxima 8, mínimo 3 muestras por hoja) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo tabular, 4 variables de entrada) |
+| Tipos de cuantización | No aplica; el artefacto se distribuye en formato joblib y se exporta a JSON para ejecución en navegador |
+| Idiomas soportados | Inglés (documentación y nombres de columnas) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | joblib (diccionario de Python); exportación a JSON para la demo web |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bosque aleatorio de regresión con 300 árboles, profundidad máxima 8 y un mínimo de 3 muestras por hoja, encapsulado en un pipeline de scikit-learn que antepone un SimpleImputer con estrategia de mediana para rellenar entradas ausentes. Las cuatro variables de entrada son la temperatura media anual corregida de ERA5 (°C), la humedad relativa media anual de ERA5 (%), la deposición de SO₂ en mg/(m²·d) y la deposición de cloruros en mg/(m²·d). La salida es el log10 de la pérdida del primer año en µm/año.
+El modelo es un `RandomForestRegressor` de scikit-learn con 300 árboles, `max_depth=8` y `min_samples_leaf=3`, precedido de un `SimpleImputer` con estrategia de mediana para rellenar valores ausentes. La salida es el log10 de la pérdida de corrosión del primer año en µm/año. El artefacto `corrosion_model.joblib` es un diccionario que contiene el pipeline, la lista ordenada de características, los márgenes conformales para intervalos del 50 %, 80 % y 90 % (tanto para el modelo como para la fórmula ISO), la tabla de cobertura de intervalos calibrados en entrenamiento, los cuantiles 5/50/95 de cada variable de entrada, el registro completo de estaciones medidas, las clases ISO 9223 (C1 a CX) con sus límites superiores y el RMSE del test independiente para el modelo y para la fórmula.
 
-El entrenamiento usa 617 exposiciones de un año en 170 emplazamientos procedentes de campañas ICP/UNECE, ISOCORRAG, MICAT (Iberoamérica, incluidos 4 sitios en Costa Rica), Viet Nam, Colombia y Hainan, armonizadas con covariables climáticas ERA5 por T.-T. Nguyen (Mendeley Data, CC BY 4.0). La selección de modelo se hizo con validación cruzada de 5 pliegues agrupada por emplazamiento, de modo que ningún sitio aparece a la vez en entrenamiento y test. El test independiente se puntuó una sola vez sobre 106 registros de 16 estudios (2008-2025), con el resultado principal calculado sobre los 83 registros de calidad A/B. El artefacto incluye márgenes de intervalos conformales (50 %, 80 % y 90 %) recalculados sobre los registros independientes, además de la tabla de cobertura probada en los sitios de entrenamiento.
+El entrenamiento utiliza 617 exposiciones de un año en 170 emplazamientos procedentes de campañas ICP/UNECE, ISOCORRAG, MICAT (Iberoamérica, incluidos 4 emplazamientos en Costa Rica), Vietnam, Colombia y Hainan, armonizadas con covariables climáticas de ERA5 por T.-T. Nguyen (Mendeley Data, ysr7wy3y7z, CC BY 4.0). La selección de modelo se hizo con validación cruzada de 5 pliegues agrupada por emplazamiento, de modo que ningún emplazamiento aparece a la vez en entrenamiento y test. El test independiente consta de 106 registros de 16 estudios (2008-2025), de los que 83 son de calidad tier A/B y constituyen el resultado principal. No se aplicó RLHF, DPO ni técnicas de ajuste por preferencias: es un modelo supervisado clásico sobre datos tabulares.
 
 ## Capacidades
 
-- Regresión tabular: predice la pérdida por corrosión del primer año (log10 de µm/año) a partir de cuatro variables climáticas y de deposición.
-- Imputación integrada: rellena entradas ausentes con la mediana del conjunto de entrenamiento mediante SimpleImputer.
-- Predicción con intervalos: proporciona semianchos calibrados para intervalos del 50 %, 80 % y 90 % a nivel de modelo y de fórmula ISO.
+- Regresión tabular: predice la pérdida por corrosión del primer año (log10 de µm/año) a partir de temperatura media anual, humedad relativa media anual, deposición de SO₂ y deposición de cloruros.
+- Imputación de valores ausentes: el pipeline rellena entradas faltantes con la mediana del conjunto de entrenamiento.
+- Predicción con intervalos conformales: proporciona márgenes calibrados para intervalos del 50 %, 80 % y 90 %, tanto para el modelo como para la fórmula ISO 9223 de referencia.
 - Clasificación implícita en categorías ISO 9223: el artefacto incluye las clases C1 a CX y sus límites superiores en µm/año, lo que permite mapear la predicción a una categoría de corrosividad.
-- Metadatos de dominio: incluye cuantiles de entrenamiento (5 %, 50 %, 95 %) por variable y el registro completo de estaciones con coordenadas, fuente y tasa medida.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un estimador estadístico de propósito único.
+- Ejecución en navegador: exportación a JSON para su uso en la demo Corrosion Assistant sin backend Python.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés en la documentación.
+- No es un modelo de lenguaje: no genera texto, código ni matemáticas simbólicas.
 
 ## Casos de uso
 
-- Triaje de corrosividad en fase de diseño: dado un emplazamiento del que solo se conocen clima ERA5 y deposiciones estimadas, el modelo devuelve una primera estimación de la clase ISO 9223 con un rango honesto (×/÷ 1,7 al 50 % y ×/÷ 9,0 al 90 %), útil para preseleccionar recubrimientos antes de campañas de medida.
-- Docencia y formación en ciencia de datos aplicada: sirve como caso completo de validación agrupada por sitio, comparación con un modelo físico-empírico de referencia y calibración conformal de intervalos, con todos los artefactos publicados.
-- Asistente conversacional de corrosión: integrado en la aplicación Gradio Corrosion Assistant, donde Qwen3-0.6B traduce una descripción en lenguaje natural de un emplazamiento a las cuatro entradas numéricas y el bosque aleatorio produce la estimación.
-- Priorización de inspecciones: para carteras de activos distribuidos, permite ordenar emplazamientos por categoría de corrosividad esperada y concentrar las inspecciones presenciales en los de clase alta.
-- Auditoría y reproducibilidad de estudios: al incluir las 617 observaciones con coordenadas y fuente, el artefacto permite recalcular métricas, reentrenar con otros hiperparámetros o comparar contra la fórmula ISO sin volver a las fuentes originales.
-- Estimación de vida útil preliminar: combinando la tasa del primer año con modelos de degradación posteriores, se puede alimentar un análisis de vida útil de estructuras de acero al carbono en entornos no marinos.
+- Cribado preliminar de corrosividad en emplazamientos sin mediciones: dado un emplazamiento con datos ERA5 de temperatura y humedad y estimaciones de deposición de SO₂ y cloruros, el modelo devuelve una primera estimación de la clase ISO 9223 esperada con un intervalo conformal del 90 % (×/÷ 9,0), útil para priorizar campañas de medición real.
+- Planificación de mantenimiento de infraestructura metálica: permite estimar la vida útil esperada de estructuras de acero al carbono en distintas ubicaciones y decidir intervalos de inspección o recubrimientos en función de la clase C1-CX prevista.
+- Docencia y formación en corrosión atmosférica: el artefacto incluye el registro completo de estaciones, los cuantiles de entrenamiento y las métricas comparadas con la fórmula ISO, lo que lo convierte en material reproducible para enseñar validación agrupada, calibración conformal y comparación con modelos normativos.
+- Asistente conversacional en lenguaje natural: integrado en Corrosion Assistant, donde Qwen3-0.6B traduce una descripción textual del emplazamiento a las cuatro variables de entrada y el bosque se ejecuta en el navegador para devolver la predicción y su rango.
+- Evaluación de sensibilidad a variables ambientales: al ser un modelo tabular con cuatro entradas, permite explorar cómo cambia la clase ISO esperada al variar temperatura, humedad o deposición de contaminantes, por ejemplo en escenarios de cambio climático o de reducción de emisiones de SO₂.
+- Referencia metodológica para modelos de regresión tabular en ciencias ambientales: sirve como caso documentado de comparación entre un modelo flexible y una fórmula normalizada, con test independiente puntuado una sola vez y análisis de cobertura de intervalos por clase ISO.
 
 ## Benchmarks y rendimiento
 
-| Metodo | RMSE CV (log10) | RMSE test independiente, tier A/B (log10) | Factor tipico |
+| Método | RMSE CV (log10) | RMSE test independiente, tier A/B (log10) | Factor típico |
 |---|---|---|---|
-| Formula ISO 9223 | 0,247 | **0,469** | ×/÷ 2,9 |
-| Gradient boosting, todas las covariables ERA5 | **0,217** | 0,486 | ×/÷ 3,1 |
+| Fórmula ISO 9223 | 0,247 | 0,469 | ×/÷ 2,9 |
+| Gradient boosting, todas las covariables ERA5 | 0,217 | 0,486 | ×/÷ 3,1 |
 | Este modelo (random forest, entradas ISO) | 0,227 | 0,505 | ×/÷ 3,2 |
 | Mediana de entrenamiento | 0,359 | 0,531 | ×/÷ 3,4 |
 
-Por clase ISO (tier A/B), todos los métodos rinden bien en C3 (RMSE en torno a 0,25), sobreestiman C2 en aproximadamente 1,7 veces y subestiman CX (n = 8) entre 7 y 10 veces. Los intervalos calibrados sobre los sitios de entrenamiento (×/÷ 2,3 al 90 %) cubrieron solo el 60-70 % de los registros independientes, y la fórmula ISO falló de la misma manera, lo que apunta a un desplazamiento entre conjuntos de datos y no a sobreajuste.
+Por clase ISO (tier A/B), todos los métodos rinden bien en C3 (RMSE en torno a 0,25), sobreestiman C2 aproximadamente 1,7 veces y subestiman CX (n = 8) entre 7 y 10 veces. Los intervalos calibrados sobre los emplazamientos de entrenamiento (×/÷ 2,3 al 90 %) cubrieron solo el 60-70 % de los registros independientes, y los de la fórmula fallaron de forma similar, lo que apunta a un desplazamiento entre conjuntos de datos más que a sobreajuste. Los márgenes almacenados en el fichero están recalibrados sobre los registros independientes: ×/÷ 1,7 (50 %) y ×/÷ 9,0 (90 %) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia se ejecuta en CPU en milisegundos por predicción.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier ordenador de consumo: el repositorio ocupa 0,0 GB y el artefacto joblib con 300 árboles de profundidad 8 es de tamaño reducido.
-- Opciones de despliegue: Python con scikit-learn 1.9.0, NumPy 2.4.6 y pandas 3.0.3; carga mediante joblib o huggingface_hub.hf_hub_download; integrable en cualquier servicio que ejecute Python (FastAPI, Gradio, scripts por lotes).
-- Latencia y throughput: no se publican cifras; por la naturaleza del modelo (bosque de 300 árboles poco profundos) el coste por predicción es despreciable frente a cualquier modelo neuronal.
-- Advertencia de compatibilidad: la versión de scikit-learn debe coincidir con la de guardado (1.9.0), ya que joblib no garantiza compatibilidad entre versiones mayores.
+- VRAM: no aplica; el modelo es un bosque aleatorio de 300 árboles de profundidad 8 que se ejecuta en CPU y ocupa una fracción mínima de memoria (el repositorio declara 0,0 GB).
+- GPU: no se requiere GPU; cualquier CPU moderna es suficiente para inferencia interactiva.
+- Consumo en GPU de consumo: irrelevante; el modelo cabe en cualquier equipo, incluido un navegador tras la exportación a JSON.
+- Despliegue: carga directa con `joblib` en Python usando scikit-learn 1.9.0, NumPy 2.4.6 y pandas 3.0.3 (versiones con las que se guardó el artefacto); exportación a JSON para ejecución en cliente web; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del modelo (300 árboles, 4 variables) la inferencia individual es del orden de milisegundos en CPU, aunque el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (carbon-steel-corrosion-rf) | Random forest, 300 arboles | 4 variables ISO 9223 | no aplica | CC BY 4.0 | Hugging Face, joblib |
-| Gradient boosting con covariables ERA5 (referencia interna del autor) | Gradient boosting | Covariables ERA5 completas | no aplica | no disponible | Citado en la model card, sin artefacto publicado |
-| Formula ISO 9223:2012 | Modelo empirico dosis-respuesta | 4 variables ISO 9223 | no aplica | Norma de pago | ISO |
+| Modelo | Tipo | Entradas | Contexto | RMSE test independiente (log10) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Fórmula ISO 9223:2012 | Fórmula normativa | 4 (T, HR, SO₂, Cl) | No aplica | 0,469 | Norma ISO (no abierta) | Estándar publicado |
+| Gradient boosting con covariables ERA5 | Modelo tabular supervisado | Covariables ERA5 completas | No aplica | 0,486 | No disponible | Solo resultados en la model card |
+| Este modelo (random forest, entradas ISO) | Bosque aleatorio | 4 (T, HR, SO₂, Cl) | No aplica | 0,505 | CC BY 4.0 | Hugging Face |
+| Mediana de entrenamiento | Línea base | 4 | No aplica | 0,531 | No aplica | Incluida en el artefacto |
 
-No se dispone de otros modelos publicados comparables en la informacion proporcionada. La comparación más informativa es la que el propio autor incluye frente a la fórmula ISO y frente al gradient boosting con covariables ERA5 completas.
+No se han identificado en la información disponible otros modelos públicos comparables de corrosión atmosférica del acero al carbono con entradas ISO 9223.
 
 ## Limitaciones y advertencias
 
-- Uso previsto limitado a triaje y docencia: no sustituye a las mediciones in situ (ISO 9223 e ISO 9225) ni a la fórmula de la norma.
-- Temperatura y humedad proceden de ERA5 con celdas de unos 28 km, no de instrumentos del emplazamiento; la deposición de cloruros varía en escalas de cientos de metros cerca de la costa.
-- Solo 26 de los 617 registros de entrenamiento superan la clase C4, por lo que los emplazamientos más corrosivos están mal representados y la subestimación en CX es severa (7-10 veces).
-- La deposición de cloruros es cero en todos los registros ICP/UNECE (sitios no marinos), lo que limita la calibración en entornos costeros.
-- Los intervalos calibrados sobre entrenamiento cubren solo el 60-70 % de los registros independientes frente al 90 % nominal, lo que indica deriva entre conjuntos; los márgenes del artefacto están recalculados sobre el test independiente y son más anchos (×/÷ 9,0 al 90 %).
-- Riesgo de extrapolación: fuera del rango de los cuantiles de entrenamiento (5-95 % por variable) la predicción no está respaldada por datos.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige citar al autor, el dataset de Nguyen (Mendeley Data) y los estudios de exposición originales.
-- Dependencia estricta de versiones de scikit-learn, NumPy y pandas; una actualización incompatible puede romper la carga del joblib.
+- Uso previsto: cribado y docencia; no sustituye a mediciones en emplazamiento (ISO 9223 e ISO 9225) ni a la fórmula de la norma.
+- Rendimiento inferior a la fórmula ISO 9223 en el test independiente (0,505 frente a 0,469 en log10), por lo que no debe presentarse como una mejora sobre el estándar.
+- Temperatura y humedad provienen de ERA5 (celdas de unos 28 km), no de instrumentos en el emplazamiento; la deposición de cloruros varía en unos pocos cientos de metros cerca de la costa.
+- Solo 26 de los 617 registros de entrenamiento superan la clase C4, por lo que los emplazamientos más corrosivos están poco representados; el modelo subestima CX entre 7 y 10 veces.
+- La deposición de cloruros es cero en todos los registros ICP/UNECE (emplazamientos no marinos), lo que sesga la cobertura del rango bajo de cloruros.
+- Los intervalos calibrados en entrenamiento cubrieron solo el 60-70 % de los registros independientes, lo que indica un desplazamiento entre conjuntos de datos; deben usarse los márgenes recalibrados incluidos en el fichero.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; es obligatorio citar el modelo, el conjunto de datos de Nguyen (Mendeley Data) y los estudios originales de exposición.
+- Dependencia de versiones: el artefacto joblib debe cargarse con scikit-learn 1.9.0, NumPy 2.4.6 y pandas 3.0.3; otras versiones pueden romper la deserialización.
+- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de extrapolación fuera del rango de los cuantiles 5-95 de entrenamiento, incluidos en el artefacto para detectarlo.
+- No es un modelo de lenguaje: no debe usarse para tareas de generación, razonamiento o código.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/plasmallan/carbon-steel-corrosion-rf
-- Repositorio del proyecto (aplicación Gradio, notebooks y datos): https://gitlab.com/plasmallan/carbon-steel-corrosion-assistant
-- Dataset de covariables ERA5 armonizadas (Nguyen, Mendeley Data, CC BY 4.0): https://data.mendeley.com/datasets/ysr7wy3y7z/1
+- Demo Corrosion Assistant: https://huggingface.co/spaces/plasmallan/corrosion-assistant
+- Repositorio del proyecto (código, notebooks y datos): https://gitlab.com/plasmallan/carbon-steel-corrosion-assistant
+- Conjunto de datos de covariables ERA5 armonizadas (Nguyen, Mendeley Data): https://data.mendeley.com/datasets/ysr7wy3y7z/1

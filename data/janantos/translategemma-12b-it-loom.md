@@ -2,106 +2,106 @@
 
 ## Resumen
 
-translategemma-12b-it-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF `translategemma-12b-it.Q4_K_M.gguf`, derivado del modelo de traduccion multimodal TranslateGemma 12B IT de Google. No se trata de un entrenamiento nuevo ni de un fine-tuning: el autor, janantos, empaqueta el GGUF sin modificar (publicado originalmente por mradermacher) para que pueda servirse con el runtime Loom sobre GPUs AMD, concretamente en un Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+`janantos/translategemma-12b-it-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF cuantizado `translategemma-12b-it.Q4_K_M.gguf`, derivado a su vez de `mradermacher/translategemma-12b-it-GGUF`. El modelo subyacente es TranslateGemma 12B instruct, un modelo de traduccion multimodal (texto e imagen a texto) de la familia Gemma de Google, orientado a traduccion profesional entre idiomas con soporte de entrada de imagen para traducir texto contenido en fotografias.
 
-El modelo base resuelve traduccion de texto e imagen-a-texto entre pares de idiomas, con una plantilla de chat que exige contenido estructurado (`source_lang_code`, `target_lang_code`, `text` o `image`). El paquete anade un servidor compatible con la API OpenAI `/v1/chat/completions`, soporte de entrada de imagen y una configuracion de memoria fija (`--pool_backing=fixed`) pensada para hardware de memoria unificada.
+El paquete esta pensado para ejecutarse sobre GPU integrada AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151) mediante el runtime Loom y `loom-serve`, que expone una API compatible con OpenAI (`/v1/chat/completions`). Su relevancia radica en que demuestra la ejecucion de un modelo de 12B en cuantizacion Q4_K_M sobre hardware AMD de consumo con memoria unificada, con mediciones de rendimiento frente a llama.cpp ROCm y un techo roofline calculado para 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W.
 
-Su relevancia es acotada pero concreta: demuestra la viabilidad de servir modelos de 12B en cuantizacion Q4_K_M sobre GPUs integradas AMD con el stack ROCm, con cifras de roofline documentadas (31,3 tok/s de decode en prompt corto y hasta 1999 tok/s de prefill en documentos de 1k tokens sobre el techo teorico del hardware). La licencia MIT y el soporte de vision lo hacen util para pipelines de traduccion que combinan texto e imagenes.
+La ficha se centra en el paquete de despliegue y en el modelo base; los datos no documentados en la informacion disponible se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos del modelo base no disponibles en la informacion proporcionada |
-| Parametros totales | 12B (segun nombre del modelo) |
+| Arquitectura | Transformer (familia Gemma; detalles de capas y atencion no disponibles) |
+| Parametros totales | 12B (segun el nombre del checkpoint) |
 | Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | hasta 32k tokens (se miden escenarios de decode a 2k y 32k, y prefill de hasta 32k documentos) |
+| Longitud de contexto | Al menos 32k tokens (se miden escenarios de decode y prefill a 32k; limite maximo no disponible) |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | no disponible en la informacion proporcionada; el ejemplo de la model card usa ingles a checo |
+| Idiomas soportados | no disponible (el prompt de ejemplo usa ingles a checo; el modelo se presenta como traductor profesional multilingue) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado como paquete Loom con programas `.loom` y `model.json`) |
+| Formato de pesos | GGUF (dentro de un paquete Loom con `model.json` y programas `.loom`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no incluye informacion sobre la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion o composicion del dataset de entrenamiento). Lo que si se documenta es el formato de despliegue: un checkpoint GGUF Q4_K_M sin modificar, empaquetado mediante el flujo `loom-skills` para el runtime Loom. El paquete se genero en un AMD Ryzen AI Max+ 395 "Strix Halo" y esta optimizado para ese hardware.
+El modelo subyacente es TranslateGemma 12B instruct, de la familia Gemma, con arquitectura transformer y capacidad multimodal de entrada (image-text-to-text): acepta texto e imagenes y produce texto. El paquete Loom no modifica el checkpoint GGUF: lo sirve tal cual con un preset de ejecucion para AMD Strix Halo, incluyendo opciones como `completion_spin_ns=4294967295` (espera activa de finalizacion en GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria).
 
-La innovacion tecnica relevante no esta en el modelo sino en el runtime: Loom sirve el modelo con espera activa de completaciones de GPU (`completion_spin_ns=4294967295`) y un pool de memoria fijo (`--pool_backing=fixed`), lo que permite medir rendimiento contra el techo roofline del hardware (228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W). No se documenta decodificacion especulativa: el GGUF no incluye cabeza MTP y no hay drafter publicado para este modelo exacto, por lo que esa funcion figura como no aplicable.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El unico detalle tecnico de entrenamiento inferible es el formato de prompt estructurado que espera la plantilla de chat: campos `source_lang_code`, `target_lang_code` y `text` o `image`, con instrucciones de traducir solo el texto y omitir explicaciones, simbolos y pictogramas. No hay cabeza MTP ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa no aplica.
 
 ## Capacidades
 
-- Traduccion de texto entre pares de idiomas mediante plantilla estructurada con codigos de idioma origen y destino.
-- Traduccion de texto contenido en imagenes (image-text-to-text), con instruccion de ignorar simbolos, pictogramas y flechas.
-- Entrada de imagen via `image_url` con base64 en la API compatible con OpenAI.
-- Generacion de texto condicionada por prompt de sistema (rol de traductor profesional).
-- API HTTP estilo OpenAI en `/v1/chat/completions`.
-- Soporte de multiples peticiones concurrentes (se miden 4 streams en paralelo).
-- Tool calling: no disponible (marcado como no aplicable en la model card).
-- Modo razonamiento o thinking: no disponible (no aplicable).
-- Razonamiento multi-paso o comportamiento agentico: no disponible.
+- Traduccion de texto entre idiomas mediante plantilla estructurada con codigos de idioma de origen y destino.
+- Traduccion de texto contenido en imagenes (OCR implicito orientado a traduccion): recibe una imagen y devuelve solo la traduccion del texto visible.
+- Generacion de texto instructiva en formato chat multi-turno.
+- API compatible con OpenAI (`/v1/chat/completions`) a traves de `loom-serve`.
+- Entrada multimodal texto + imagen (image-text-to-text).
+- Tool calling: no aplicable segun la model card.
+- Modo de razonamiento o thinking: no aplicable segun la model card.
+- Esfuerzo de razonamiento configurable: no aplicable segun la model card.
+- Decodificacion especulativa: no aplicable (sin cabeza MTP ni drafter).
+- Capacidades multilingues: el modelo esta disenado para traduccion multilingue, pero la lista concreta de idiomas no esta disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica: el modelo procesa documentos de hasta 32k tokens con prefill sostenido (1803 tok/s en documentos de 32k), adecuado para traducir manuales o especificaciones largas en una sola pasada.
-- Localizacion de interfaces con capturas de pantalla: al aceptar entrada de imagen, puede extraer y traducir el texto visible en mockups o capturas sin OCR previo, ignorando iconos y elementos graficos.
-- Traduccion de correspondencia de atencion al cliente: la plantilla estructurada permite fijar par de idiomas y mantener el tono mediante el prompt de sistema, con salida limpia sin explicaciones adicionales.
-- Pipelines de traduccion por lotes en hardware AMD integrado: el paquete Loom con pool de memoria fija permite desplegar el modelo en estaciones Strix Halo sin GPU dedicada, con throughput agregado de 119 tok/s en 4 streams.
-- Traduccion de subtitulos o texto en imagenes de productos: la instruccion de la plantilla limita la salida al texto traducido, lo que simplifica el post-procesado automatico.
-- Prototipado de servicios de traduccion con API OpenAI: al exponer `/v1/chat/completions`, se integra con clientes existentes sin adaptadores, util para validar flujos antes de migrar a infraestructura mayor.
-- Evaluacion comparativa de runtimes: sirve como banco de pruebas para medir Loom frente a llama.cpp ROCm con el mismo GGUF y los mismos prompts.
+- Traduccion de documentacion tecnica en local: el modelo procesa documentos de hasta 32k tokens (prefill medido a 32k) y devuelve solo la traduccion, lo que permite integrarlo en pipelines de localizacion sin postprocesado de explicaciones.
+- Traduccion de texto en capturas y fotografias: la entrada de imagen permite extraer y traducir rotulos, menus o carteles directamente, ignorando simbolos y pictogramas segun la instruccion de la plantilla.
+- Servicio de traduccion autoalojado en estacion de trabajo AMD: con `loom-serve` sobre Ryzen AI Max+ 395 se obtiene una API OpenAI-compatible para equipos de desarrollo sin GPU dedicada.
+- Atencion al cliente multilingue: conversaciones multi-turno con contexto de hasta 32k tokens para traducir y responder mensajes de usuarios en varios idiomas.
+- Traduccion por lotes en servidor con concurrencia: el paquete reporta mediciones de 4 streams en paralelo (techo roofline de 119,1 tok/s agregados), adecuado para procesar colas de textos cortos.
+- Evaluacion de rendimiento de runtimes: el paquete incluye metodologia comparativa frente a llama.cpp ROCm con el mismo GGUF y los mismos prompts, util para decidir motor de inferencia en Strix Halo.
+- Traduccion de contenido visual en flujos de accesibilidad: convertir texto de imagenes a otro idioma para lectores de pantalla o interfaces localizadas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de rendimiento del runtime (no de calidad del modelo), medidos en AMD DevLab Dispatch Strix Halo. La tabla original deja las columnas de llama.cpp y Loom sin valores numericos (marcadas como no medidas); solo se aportan cifras de roofline y porcentajes.
+La model card no incluye resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Incluye unicamente mediciones de rendimiento del runtime Loom frente al techo roofline en AMD Ryzen AI Max+ 395 (228 GB/s, 44 TFLOP/s sostenidos a 85 W). Las columnas de llama.cpp, margen y porcentaje de roofline aparecen sin valores medidos ("—"), por lo que solo se reproducen los techos roofline:
 
-| Metrica | Roofline (techo hardware) | Loom | llama.cpp |
+| Metrica | Roofline (tok/s) | Loom medido | llama.cpp medido |
 |---|---|---|---|
-| Decode tok/s, prompt corto | 31,3 | no medido | no medido |
-| Decode tok/s, contexto 2k | 29,4 | no medido | no medido |
-| Decode tok/s, contexto 32k | 23,4 | no medido | no medido |
-| Prefill tok/s, documento 1k | 1999,1 | no medido | no medido |
-| Prefill tok/s, documento 2k | 1963,8 | no medido | no medido |
-| Prefill tok/s, documento 8k | 1928,5 | no medido | no medido |
-| Prefill tok/s, documento 16k | 1885,0 | no medido | no medido |
-| Prefill tok/s, documento 32k | 1803,6 | no medido | no medido |
-| 4 streams, decode agregado | 119,1 | no medido | no medido |
+| Decode, prompt corto | 31,3 | no disponible | no disponible |
+| Decode, contexto 2k | 29,4 | no disponible | no disponible |
+| Decode, contexto 32k | 23,4 | no disponible | no disponible |
+| Prefill, documento 1k | 1999,1 | no disponible | no disponible |
+| Prefill, documento 2k | 1963,8 | no disponible | no disponible |
+| Prefill, documento 8k | 1928,5 | no disponible | no disponible |
+| Prefill, documento 16k | 1885,0 | no disponible | no disponible |
+| Prefill, documento 32k | 1803,6 | no disponible | no disponible |
+| 4 streams, decode agregado | 119,1 | no disponible | no disponible |
 | Decodificacion especulativa | n/a | n/a | n/a |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, BLEU, etc.) en la informacion disponible.
+Metodologia declarada: mismo GGUF, mismo runner y job de DevLab, mismos prompts; Loom con espera activa; llama.cpp ROCm con argumentos de servidor no registrados; sin barrido de ajuste en ningun motor; margen de +-3 % considerado empate.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con memoria unificada y ancho de banda de 228 GB/s; TFLOP/s sostenidos de 44 a 85 W.
-- VRAM estimada: no disponible de forma explicita; un GGUF Q4_K_M de 12B ocupa aproximadamente 7-8 GB, pero la cifra exacta no se documenta en la informacion proporcionada.
-- GPU recomendadas: el paquete esta generado y medido para Strix Halo; no se documenta compatibilidad con A100, H100 ni RTX 4090.
-- GPU de consumo: el modelo en Q4_K_M cabe en GPUs de consumo con 8-12 GB de VRAM, aunque el paquete Loom esta orientado a AMD integrada; no se confirma soporte en otras GPUs.
-- Despliegue: runtime Loom (`hrx-loom[hf]==0.3.0`) con `loom-fetch` y `loom-serve`, flag `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`. No se documenta despliegue con vLLM, TGI u Ollama en este paquete.
-- Latencia y throughput: techos roofline de 31,3 tok/s de decode en prompt corto (29,4 a 2k y 23,4 a 32k) y hasta 1999 tok/s de prefill en 1k; los valores medidos reales de Loom y llama.cpp no se recogen en la tabla publicada.
+- VRAM/memoria: el checkpoint es Q4_K_M de 12B; la memoria necesaria exacta no esta disponible. El paquete esta orientado a memoria unificada de AMD Ryzen AI Max+ 395 (Strix Halo) con `--pool_backing=fixed`.
+- GPU objetivo: AMD Ryzen AI Max+ 395 (gfx1151), con 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W segun el roofline del paquete.
+- GPU consumer: no hay datos de ejecucion en NVIDIA consumer; el paquete Loom esta disenado para AMD.
+- Despliegue: `hrx-loom[hf]==0.3.0` (instalacion con pipx), `loom-fetch` para descargar el paquete y `loom-serve` para servir la API; el GGUF subyacente puede ejecutarse tambien con llama.cpp ROCm segun la comparativa.
+- Latencia y throughput: solo techos roofline (31,3 tok/s decode en prompt corto; 23,4 tok/s a 32k; 1999,1 tok/s prefill a 1k; 119,1 tok/s agregados con 4 streams). Mediciones reales de Loom y llama.cpp no disponibles en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| translategemma-12b-it-loom | 12B | hasta 32k (medido) | GGUF Q4_K_M en paquete Loom | MIT | Paquete de despliegue para AMD Strix Halo; sin benchmarks de calidad publicados |
-| mradermacher/translategemma-12b-it-GGUF | 12B | no disponible | GGUF | MIT (heredada) | Checkpoint base del que deriva este paquete; mismo modelo sin empaquetar |
-| TranslateGemma 12B IT (Google, original) | 12B | no disponible | no disponible | no disponible | Modelo base de traduccion multimodal; detalles no incluidos en la informacion proporcionada |
+| janantos/translategemma-12b-it-loom | 12B | al menos 32k | Traduccion texto/imagen, paquete Loom para AMD | MIT | Hugging Face (0 descargas, 0 likes) |
+| mradermacher/translategemma-12b-it-GGUF | 12B | no disponible | Mismo checkpoint en GGUF, para llama.cpp | no disponible | Hugging Face |
+| TranslateGemma 12B instruct (original) | 12B | no disponible | Modelo base de traduccion multimodal | no disponible | no disponible en la informacion |
 
-No se dispone de datos de benchmarks de calidad para establecer una comparacion de rendimiento con alternativas de la misma categoria.
+No hay datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al ser un modelo de traduccion entrenado por Google, puede heredar sesgos de sus datos de entrenamiento.
-- Riesgo de alucinacion en traducciones: la instruccion de producir solo la traduccion reduce explicaciones, pero no elimina errores de fidelidad en textos ambiguos o imagenes de baja calidad.
-- La plantilla de chat exige contenido estructurado que la API OpenAI no transporta de forma nativa; el autor recomienda enviar el turno ya renderizado como texto plano, lo que complica la integracion automatica.
-- Idiomas soportados no documentados: no se puede confirmar la cobertura mas alla del ejemplo ingles-checo.
-- El paquete esta orientado y medido en un unico hardware (AMD Strix Halo); el rendimiento en otras GPUs o backends no esta verificado.
-- La tabla de rendimiento publicada no incluye valores medidos de Loom ni de llama.cpp, solo techos roofline, por lo que no se puede validar la ventaja real del runtime.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base original de Google antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente y sin validacion comunitaria.
+- La plantilla de chat espera contenido estructurado (`source_lang_code`, `target_lang_code`, `text`/`image`) que la API OpenAI-style no transporta; hay que enviar el turno ya renderizado como texto plano, lo que complica la integracion con clientes estandar.
+- El paquete esta optimizado para AMD Strix Halo con Loom; en otras GPU o runtimes el rendimiento y la compatibilidad no estan documentados.
+- No hay resultados de benchmarks de calidad de traduccion (BLEU, COMET, etc.) en la informacion disponible.
+- Riesgo de alucinacion en la traduccion de imagenes: la instruccion pide ignorar simbolos y pictogramas, pero no hay evaluacion publicada de fidelidad.
+- La lista de idiomas soportados no esta disponible; el ejemplo solo cubre ingles a checo.
+- Las mediciones de rendimiento del paquete estan incompletas (columnas de Loom y llama.cpp vacias), por lo que las cifras roofline son techos teoricos, no rendimiento observado.
+- El repositorio tiene 0 descargas y 0 likes y un tamano de 0.0 GB, lo que sugiere que los artefactos pueden no estar subidos o ser de reciente creacion; conviene verificar la disponibilidad antes de usarlo en produccion.
+- Licencia MIT declarada en el paquete, pero la licencia del modelo base original no esta confirmada en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/janantos/translategemma-12b-it-loom
+- Hugging Face: https://huggingface.co/janantos/translategemma-12b-it-loom
 - Modelo base GGUF: https://huggingface.co/mradermacher/translategemma-12b-it-GGUF
 - Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Flujo loom-skills: https://github.com/loom-fun/loom-skills
-- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/

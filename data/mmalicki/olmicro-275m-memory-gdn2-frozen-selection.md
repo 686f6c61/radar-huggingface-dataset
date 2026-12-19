@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Olmicro-275m-memory-gdn2-frozen-selection es un checkpoint de ajuste fino derivado de mmalicki/olmicro-275m-memory-gdn2-long, un modelo de generacion de texto de aproximadamente 275 millones de parametros publicado por el autor independiente mmalicki bajo licencia Apache 2.0. El modelo pertenece a la familia Olmicro, una linea de modelos pequenos orientados a experimentacion con arquitecturas hibridas de atencion y mecanismos de memoria, y se distribuye a traves de Hugging Face con la libreria transformers.
+Olmicro-275m-memory-gdn2-frozen-selection es un checkpoint de ajuste fino derivado de mmalicki/olmicro-275m-memory-gdn2-long, un modelo de generacion de texto de 275 millones de parametros publicado por el usuario mmalicki. La particularidad de esta variante es que solo la capa 5 de atencion lineal (linear attention) es entrenable; el resto de parametros, incluidas las embeddings y la cabeza del protocolo, permanecen congelados durante el entrenamiento. Se trata por tanto de un experimento de seleccion de memoria natural en el que se aisla el efecto de una unica capa sobre el comportamiento del modelo padre.
 
-La caracteristica definitoria de esta revision es su regimen de entrenamiento selectivo: unicamente la capa 5 de atencion lineal es entrenable, mientras que el resto de parametros, incluidos los embeddings y la cabeza de protocolo, permanecen congelados respecto al modelo padre en la revision 3eca1a9135052d46bc78e3f3281dae3361a5cc5b. El autor indica que el fichero de solo modulo puede aplicarse exactamente sobre ese padre, y que el checkpoint completo es autocontenido. El ajuste se realizo sobre 30 016 288 posiciones de la etapa 5.
+El modelo se distribuye en formato transformers con pesos compatibles con la libreria Hugging Face y bajo licencia Apache 2.0. Su tamano de repositorio es de aproximadamente 0,3 GB, coherente con un checkpoint de 275M en precision estandar. No se dispone de informacion sobre idiomas soportados, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada, por lo que esta ficha se limita a documentar los datos verificables y marca explicitamente los huecos.
 
-Por su tamano y su enfoque experimental, el modelo no compite con los grandes modelos de proposito general, sino que sirve como banco de pruebas para investigar como afecta el ajuste congelado de una unica capa de atencion lineal a las capacidades de memoria y seleccion de contexto. La informacion publica disponible es muy limitada: no se detallan idiomas, datos de entrenamiento ni resultados de evaluacion.
+Su relevancia actual es acotada: se trata de un artefacto de investigacion de un autor individual, con cero descargas y cero likes en el momento de la consulta, orientado a estudiar el papel de una capa concreta de atencion lineal en un modelo de memoria extendida, mas que a un despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion lineal (capa 5) y mecanismos de memoria; detalles completos no disponibles |
-| Parametros totales | Aproximadamente 275 millones (segun el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con capas de atencion lineal (linear attention, GDN2); solo la capa 5 es entrenable en este checkpoint |
+| Parametros totales | 275 millones (segun el identificador del modelo) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 0.0 GB; se menciona un fichero de solo modulo y un checkpoint completo) |
+| Formato de pesos | safetensors (formato transformers; repo de 0,3 GB) |
+| Modelo base | mmalicki/olmicro-275m-memory-gdn2-long (revision 3eca1a9135052d46bc78e3f3281dae3361a5cc5b) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del padre, mmalicki/olmicro-275m-memory-gdn2-long, que combina capas de atencion con una capa de atencion lineal (la capa 5) y algun mecanismo de memoria denotado como GDN2. No se dispone de documentacion publica sobre el numero de capas totales, la dimension oculta, el vocabulario ni la composicion del dataset de preentrenamiento del modelo base.
+El modelo pertenece a la familia Olmicro, que emplea atencion lineal en lugar de atencion completa en determinadas capas, una tecnica que reduce el coste computacional y de memoria del contexto largo. En esta variante concreta, el entrenamiento se restringe a la capa 5 de atencion lineal: todos los demas parametros, incluidos los embeddings y la cabeza del protocolo, estan congelados. El autor indica que la revision padre exacta es 3eca1a9135052d46bc78e3f3281dae3361a5cc5b y que la posicion de la etapa 5 es 199998316, lo que sugiere un entrenamiento por etapas con un numero elevado de pasos o posiciones procesadas.
 
-El ajuste de esta revision es deliberadamente restrictivo: solo se actualizan los pesos de la capa 5 de atencion lineal, mientras que todos los demas parametros, incluidos los embeddings y la cabeza de protocolo, quedan congelados. El entrenamiento cubre 30 016 288 posiciones de la etapa 5, un dato que sugiere un ajuste de duracion moderada orientado a especializar el mecanismo de memoria sin alterar el resto de la red. No se documenta si hubo RLHF, DPO ni que composicion de datos se utilizo. El checkpoint se publica en dos variantes: un fichero de solo modulo aplicable sobre la revision exacta del padre y un checkpoint completo autocontenido.
+El repositorio proporciona dos artefactos: un fichero solo de modulo, aplicable sobre la revision padre exacta, y un checkpoint completo autocontenido. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones adicionales como decodificacion especulativa. El nombre del modelo ("memory-gdn2-frozen-selection") sugiere que el objetivo del experimento es evaluar la seleccion de memoria natural congelando todo salvo una capa, pero esta interpretacion no esta confirmada por datos adicionales en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base de 275 millones de parametros.
-- Mecanismo de memoria y seleccion de contexto a traves de la capa 5 de atencion lineal ajustada.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues no disponibles.
-- No se documentan modos especiales como thinking, vision o audio.
+- Generacion de texto autoregresiva (pipeline text-generation).
+- Razonamiento y generacion de codigo: no disponible, no hay evidencia en la informacion proporcionada.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el modelo no declara idiomas soportados.
+- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
+- Memoria de contexto extendida: el nombre del modelo base ("memory-gdn2-long") sugiere entrenamiento para contextos largos mediante atencion lineal, pero no se especifica la longitud concreta.
 
 ## Casos de uso
 
-- Investigacion sobre ajuste selectivo: el modelo permite estudiar como afecta entrenar una unica capa de atencion lineal con el resto de la red congelada, comparando el checkpoint resultante con el padre para aislar el efecto de esa capa.
-- Experimentos de memoria en contextos largos: al estar orientado a mecanismos de memoria, sirve para probar la retencion de informacion a lo largo de secuencias en entornos controlados de laboratorio.
-- Reproduccion de resultados: el autor proporciona la revision exacta del padre y un fichero de solo modulo, lo que facilita reproducir el ajuste y verificar la aplicacion del delta de pesos.
-- Prototipado de bajo coste: con 275 millones de parametros, el modelo puede ejecutarse en hardware modesto para pruebas de concepto de generacion de texto sin requisitos de GPU de gama alta.
-- Docencia y formacion: su tamano reducido y su licencia permisiva lo hacen util en cursos sobre transformers, atencion lineal y tecnicas de congelacion de capas.
-- Base para nuevos ajustes: al ser Apache 2.0 y autocontenido, puede servir como punto de partida para otros experimentos de fine-tuning sobre la capa de memoria.
+- Investigacion sobre atencion lineal: el checkpoint permite estudiar el efecto aislado de la capa 5 de atencion lineal comparando su comportamiento con el modelo padre completo, gracias a que el resto de parametros esta congelado.
+- Analisis de seleccion de memoria: el nombre del checkpoint indica un experimento de seleccion de memoria natural; puede usarse como punto de partida para reproducir o extender dicho analisis sobre la revision padre 3eca1a9135052d46bc78e3f3281dae3361a5cc5b.
+- Aplicacion de modulo sobre el modelo padre: el fichero solo de modulo puede aplicarse sobre la revision padre exacta para integrar la capa 5 entrenada sin cargar el checkpoint completo, util en pipelines de evaluacion comparativa.
+- Generacion de texto experimental en entornos de laboratorio: con 275M de parametros y 0,3 GB de pesos, el modelo cabe en GPU de consumo y sirve para prototipado rapido de tecnicas de atencion lineal.
+- Ablacion controlada de capas: al mantener congelado todo salvo una capa, es adecuado para disenar experimentos de ablacion que midan la contribucion de la capa 5 frente a las demas.
+- Docencia y formacion: como ejemplo didactico de ajuste fino parcial (frozen selection) en modelos transformers pequenos con licencia permisiva Apache 2.0.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano (275 millones de parametros), en FP16 requeriria aproximadamente 0,6 GB solo para pesos, y en cuantizacion de 8 bits alrededor de 0,3 GB, sin contar activaciones ni cache KV.
-- GPU recomendadas: no disponibles; por tamano cabria en GPUs consumer como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU consumer: previsiblemente si, dada la escala del modelo, aunque no hay confirmacion oficial.
-- Opciones de despliegue: transformers (libreria declarada); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en FP16 para 275M de parametros, mas el overhead de activaciones y contexto; en cuantizacion de 8 bits rondaria 0,3 GB y en 4 bits unos 0,15 GB (estimaciones a partir del tamano, no datos publicados).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo es pequeno y no requiere GPUs de datacenter.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, incluso iGPU con suficiente memoria compartida).
+- Opciones de despliegue: transformers (formato nativo del repo); vLLM, llama.cpp, Ollama o TGI no estan confirmados para este checkpoint concreto.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| mmalicki/olmicro-275m-memory-gdn2-frozen-selection | ~275 M | No disponible | Apache 2.0 | Hugging Face |
-| mmalicki/olmicro-275m-memory-gdn2-long (padre) | ~275 M | No disponible | No disponible en la informacion | Hugging Face |
-| Otros modelos de ~275 M de la familia Olmicro | ~275 M | No disponible | No disponible | Hugging Face |
+| mmalicki/olmicro-275m-memory-gdn2-frozen-selection | 275M | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
+| mmalicki/olmicro-275m-memory-gdn2-long (modelo base) | 275M | no disponible | Apache 2.0 (segun el base_model) | Hugging Face |
+| Modelos de ~275M de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de modelos comparables verificados en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: no hay model card detallada, datos de entrenamiento, idiomas ni evaluaciones.
-- Riesgo de alucinacion elevado por el tamano reducido del modelo y la falta de ajuste por preferencias documentado.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, raza o idioma.
-- Limitaciones de contexto e idioma no disponibles.
-- Licencia Apache 2.0 permisiva para uso comercial, pero sin garantias del autor sobre calidad o idoneidad.
-- El ajuste congelado de una sola capa limita la magnitud del cambio respecto al padre; no debe esperarse una mejora general de capacidades.
-- El repositorio figura con 0.0 GB, lo que puede indicar que los pesos no estan subidos o que la medicion no se ha actualizado; conviene verificar la integridad de los ficheros antes de usarlo en produccion.
-- No hay evidencia de que el modelo sea adecuado para tareas de produccion reales; su uso previsto es experimental.
+- Sesgos conocidos: no disponible; no hay documentacion sobre sesgos del modelo.
+- Riesgo de alucinacion: no evaluado; al ser un modelo de 275M sin benchmarks publicados, el riesgo de generacion incorrecta es presumiblemente alto en tareas complejas.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada y los idiomas soportados no se declaran.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con obligacion de mantener el aviso de licencia y la atribucion.
+- Caveat de produccion: es un checkpoint de investigacion con cero descargas y cero likes; solo una capa es entrenable, lo que lo hace inadecuado como modelo generalista de produccion sin evaluacion previa.
+- Dependencia de revision: el fichero solo de modulo solo es aplicable sobre la revision padre exacta 3eca1a9135052d46bc78e3f3281dae3361a5cc5b; aplicar sobre otra revision puede producir resultados incorrectos.
+- Ausencia de datos de entrenamiento: no se documentan tokens, dataset ni metodo de alineacion, lo que impide auditar su comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mmalicki/olmicro-275m-memory-gdn2-frozen-selection
 - Modelo base: https://huggingface.co/mmalicki/olmicro-275m-memory-gdn2-long
-- Revision del padre citada: 3eca1a9135052d46bc78e3f3281dae3361a5cc5b
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web.
+- Revision padre citada: 3eca1a9135052d46bc78e3f3281dae3361a5cc5b (en el repositorio del modelo base)
+- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.

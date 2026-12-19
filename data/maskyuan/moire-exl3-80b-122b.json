@@ -5,7 +5,7 @@
   "author": "MaskYuan",
   "url": "https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B",
   "created_at": "2026-12-16T05:44:10.000Z",
-  "updated_at": "2026-12-16T13:04:10.000Z",
+  "updated_at": "2026-12-18T14:28:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 121285614603,
+  "storage_bytes": 121288460463,
   "storage_human": "121.3 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-Next-80B-A3B-Instruct, Qwen/Qwen3-Next-80B-A3B-Thinking, Qwen/Qwen3.5-122B-A10B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "IntrinsicBitsResearch/QuantFirefly",
+  "renamed_at": "2026-12-19T04:29:47.608Z",
   "benchmarks": [],
   "sources": []
 }

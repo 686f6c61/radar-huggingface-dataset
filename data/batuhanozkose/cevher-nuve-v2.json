@@ -1,0 +1,121 @@
+{
+  "schema": 2,
+  "id": "batuhanozkose/cevher-nuve-v2",
+  "slug": "batuhanozkose-cevher-nuve-v2",
+  "author": "batuhanozkose",
+  "url": "https://huggingface.co/batuhanozkose/cevher-nuve-v2",
+  "created_at": "2026-12-18T21:10:53.000Z",
+  "updated_at": "2026-12-18T21:19:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "onnx",
+    "safetensors",
+    "openvino",
+    "cevher-nuve",
+    "sentence-embeddings",
+    "turkish",
+    "english",
+    "retrieval",
+    "distillation",
+    "matryoshka",
+    "binary-embeddings",
+    "hybrid-search",
+    "long-context",
+    "int8",
+    "sentence-similarity",
+    "tr",
+    "en",
+    "base_model:batuhanozkose/cevher-nuve",
+    "base_model:quantized:batuhanozkose/cevher-nuve",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16263938,
+  "parameters_human": "16.3M",
+  "storage_bytes": 147160200,
+  "storage_human": "147 MB",
+  "context_length": null,
+  "base_model": "batuhanozkose/cevher-nuve",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-Domain Held-Out Retrieval (TR/EN/Code)",
+      "dataset": "Cevher Held-Out Eval (18 Domains)",
+      "metric": "nDCG@10 (384d)",
+      "value": 0.9046
+    },
+    {
+      "task": "Multi-Domain Held-Out Retrieval (TR/EN/Code)",
+      "dataset": "Cevher Held-Out Eval (18 Domains)",
+      "metric": "Recall@1 (384d)",
+      "value": 0.8791
+    },
+    {
+      "task": "Multi-Domain Held-Out Retrieval (TR/EN/Code)",
+      "dataset": "Cevher Held-Out Eval (18 Domains)",
+      "metric": "nDCG@10 (256d MRL)",
+      "value": 0.9041
+    },
+    {
+      "task": "Multi-Domain Held-Out Retrieval (TR/EN/Code)",
+      "dataset": "Cevher Held-Out Eval (18 Domains)",
+      "metric": "nDCG@10 (64d MRL)",
+      "value": 0.8794
+    },
+    {
+      "task": "Multi-Domain Held-Out Retrieval (TR/EN/Code)",
+      "dataset": "Cevher Held-Out Eval (18 Domains)",
+      "metric": "nDCG@10 (1-bit Binary + Top-50 Rescore)",
+      "value": 0.9053
+    },
+    {
+      "task": "Long-Context Document Retrieval (1024 tokens)",
+      "dataset": "Cevher Long-1024t Single-Pass",
+      "metric": "nDCG@10 (1024t)",
+      "value": 0.8234
+    },
+    {
+      "task": "Turkish Search Robustness (Pusula MS MARCO-TR)",
+      "dataset": "Pusula MS MARCO-TR",
+      "metric": "Clean nDCG@10",
+      "value": 0.864
+    },
+    {
+      "task": "Turkish Search Robustness (Pusula MS MARCO-TR)",
+      "dataset": "Pusula MS MARCO-TR",
+      "metric": "Mobile-Noise nDCG@10",
+      "value": 0.814
+    },
+    {
+      "task": "Turkish Search Robustness (Pusula MS MARCO-TR)",
+      "dataset": "Pusula MS MARCO-TR",
+      "metric": "Turkish-Uppercase nDCG@10",
+      "value": 0.8137
+    }
+  ],
+  "sources": []
+}

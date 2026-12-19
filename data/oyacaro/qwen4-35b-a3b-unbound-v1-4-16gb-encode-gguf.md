@@ -2,107 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v1.4-16GB-EnCode-GGUF es una cuantización GGUF de 10,26 GiB del modelo MoE Qwen4-35B-A3B-Unbound v1.4, publicada por el usuario oyacaro a partir del modelo base nokeepai/Qwen4-35B-A3B-Unbound. El objetivo es ejecutar un modelo de 35.037.607.040 parámetros (35B totales, 3B activos por token) en equipos con 16 GB de memoria unificada, en concreto Apple Silicon (M1 Pro), manteniendo los 256/256 expertos MoE intactos y una ventana de contexto de 128K.
+Qwen4-35B-A3B-Unbound-v1.4-16GB-EnCode-GGUF es una cuantización dinámica de 2 bits de un modelo MoE (Mixture of Experts) de 35.000 millones de parámetros totales, derivada de la versión sin censura Qwen4-35B-A3B-Unbound v1.4, publicada por el usuario oyacaro. El objetivo es permitir la inferencia local de un modelo de 35B en equipos Apple Silicon con 16 GB de memoria unificada, manteniendo los 256 expertos intactos y un contexto de 128K tokens.
 
-La cuantización combina una matriz de importancia (imatrix) calibrada con texto en inglés, código y trazas de tool calling, un diseño de tensores que reduce las conexiones hiper-conexión a Q6_K y los `ffn_down_exps` a IQ2_XS, y una tabla Engram externa en IQ4_NL que se carga de forma perezosa desde SSD mediante `--ple`. Además, se acompaña de un drafter especulativo propio DFlash2 (`attn_mix`, Q4_0, 222,8 MiB) afinado sobre las probabilidades del propio GGUF.
+La ficha destaca por combinar una cuantización mixta agresiva (expertos enrutados en IQ2_XS/IQ2_XXS, atención y capas GDN en Q5_K/Q6_K/Q8_0) con un drafter especulativo DFlash2 entrenado específicamente sobre los logits de esta cuantización, lo que permite alcanzar velocidades de decodificación de 25 a 37 tok/s sostenidos en un M1 Pro de 16 GB. El modelo está orientado a generación de código, razonamiento con modo thinking y uso de herramientas, con licencia Apache-2.0.
 
-Es relevante porque demuestra que un MoE de 35B con 3B activos puede ejecutarse a 37 tok/s de media y 200-245 tok/s de prefill en un portátil de 16 GB, con una retención del 96,1% en HumanEval y del 94,5% en Tool-Eval-Bench Hard respecto al modelo BF16 original, y con un MMLU-300 de 74,0% que supera incluso al modelo stock BF16 (72,0%).
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4 MoE) con conexiones hiper-conexión, capas GDN y tabla Engram por capa |
-| Parametros totales | 35.037.607.040 |
-| Parametros activos | 3B (denominación A3B) |
-| Longitud de contexto | 128K |
-| Tipos de cuantizacion | GGUF mixto: Q6_K (hyper-conexiones, expertos compartidos, cabeza de salida), Q5_K/Q6_K/Q8_0 (atención y GDN), IQ2_XS en los 40 `ffn_down_exps` (L0=IQ2_S, L39=IQ3_S), Q8_0 en embeddings CPU, IQ4_NL en la tabla Engram externa, Q4_0 en el drafter DFlash2 |
-| Idiomas soportados | Inglés (calibración English-first; el autor advierte de artefactos más ásperos en otros idiomas) |
+| Arquitectura | Transformer MoE (Mixture of Experts) con capas GDN, hyper-connections y tabla Engram externa |
+| Parametros totales | 35.037.607.040 (~35B) |
+| Parametros activos | ~3B (según el sufijo A3B; no se detalla en la información disponible) |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | Dinámica mixta 2-bit: IQ2_XS/IQ2_XXS en expertos enrutados, Q5_K/Q6_K/Q8_0 en atención, GDN, expertos compartidos, hyper-connections, embeddings y output head; Engram en IQ4_NL |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye imatrix y drafter GGUF separado |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Qwen4 con 35B parámetros totales y 3B activos por token, denominación A3B. La cuantización preserva los 256/256 expertos MoE y aplica un layout mixto: las conexiones hiper-conexión pasan de BF16 a Q6_K (liberando unos 380 MiB), los expertos compartidos van en Q6_K, las capas de atención y GDN en Q5_K/Q6_K/Q8_0, los 40 tensores `ffn_down_exps` en IQ2_XS (con L0 en IQ2_S y L39 en IQ3_S), los embeddings de CPU en Q8_0 y la cabeza de salida en Q6_K. La tabla Engram IQ4_NL (10,73 GiB) se carga de forma perezosa desde SSD con `--ple --lazy-mode on`, sin ocupar VRAM.
+El modelo base es Qwen4-35B-A3B, un transformer MoE de 35B parámetros totales con aproximadamente 3B activos, afinado por nokeep bajo el nombre Qwen4-35B-A3B-Unbound v1.4. Sobre esa base, oyacaro ha construido una cuantización GGUF dinámica de 2 bits (10,26 GiB en disco, 9,76 GiB en GPU) calibrada con una importance matrix propia (EnCode) sobre 300 fragmentos (153K tokens) de prosa en inglés, Python, Rust, TypeScript, Bash y trazas de tool-calling, disjunta de los conjuntos de evaluación.
 
-La calibración de la imatrix (EnCode) se realizó sobre Unbound v1.4 BF16 con 300 chunks (153K tokens) de prosa en inglés, Python, Rust, TypeScript, Bash y trazas de tool calling, disjuntos de los conjuntos de evaluación. El drafter DFlash2 V4 (`attn_mix`, Q4_0, 222,8 MiB) se afinó a partir de pesos Apache-2.0 de dymoo sobre probabilidades Top-64+cola extraídas del propio GGUF a lo largo de 5,80M tokens (2.816 trayectorias largas de high-thinking, código y CLI de hasta 8.192 tokens), con ponderación D-PACE desacoplada y entrenamiento acoplado de `CandidateSelector`. El resultado es decodificación especulativa propia con el modelo cuantizado como target.
+La innovación principal es el layout de precisión mixta: los tensores de hyper-connection se cuantizan a Q6_K, lo que libera ~380 MiB para subir los expertos compartidos a Q6_K y la atención/GDN a Q5_K/Q6_K/Q8_0, mientras que los 40 tensores `ffn_down_exps` enrutados quedan en IQ2_XS (con L0=IQ2_S y L39=IQ3_S) y `ffn_gate`/`ffn_up` en IQ2_XXS. La tabla Engram externa (IQ4_NL, 10,73 GiB) se carga de forma perezosa desde SSD mediante `--ple --lazy-mode on`. Además, se entrena un drafter especulativo DFlash2 (`attn_mix`, Q4_0, 222,8 MiB) sobre 5,80M tokens de inglés/código/CLI contra los logits Top-64+tail exactos de esta cuantización, con ponderación D-PACE y entrenamiento acoplado de CandidateSelector. Se acompaña de un PR de atención dispersa para Metal en llama.cpp.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento (thinking) activable y desactivable.
-- Generación de código en Python, Rust, TypeScript y Bash, con calibración específica para código y CLI.
-- Tool calling y function calling, evaluado con Tool-Eval-Bench v3.2.0 Hard (86,7%).
-- Razonamiento multi-paso y agentes, con 0/198 bucles en GPQA Diamond y 1/109 escenarios con bucle en Tool-Eval Hard.
-- Razonamiento matemático y de dominio científico (GPQA Diamond, MMLU-Pro).
+- Generación de texto en inglés con modo thinking (razonamiento extendido).
+- Generación de código (Python, Rust, TypeScript, Bash) y trazas de CLI.
+- Razonamiento matemático (se reporta pico de 60,9 tok/s en tareas de matemáticas).
+- Tool calling / function calling (evaluado en Tool-Eval-Bench Hard).
+- Razonamiento multi-paso y uso en agentes.
 - Decodificación especulativa mediante el drafter DFlash2 incluido.
-- Modelo "uncensored": 0/12 rechazos en sondas de uncensored, 0/12 bucles y 0/12 fugas CJK en sondas en inglés.
-- Soporte de contexto largo de 128K con KV en q4_0 y KV del drafter en bf16.
-- Compatible con endpoints (tag `endpoints_compatible`) y pipeline `text-generation`.
+- Contexto largo de hasta 128K tokens (sostenido hasta 116K sin OOM según el autor).
+- Modelo "uncensored": el autor reporta 0/12 rechazos y 0 fugas de CJK en sus pruebas.
+- Solo inglés: no se declara soporte multilingüe.
 
 ## Casos de uso
 
-- Asistente de código en portátil Apple Silicon: el modelo cabe en 9,76 GiB de GPU más la tabla Engram en SSD, con 128K de contexto, lo que permite cargar repositorios completos y mantener conversaciones largas sobre un M1 Pro de 16 GB a 37 tok/s de media.
-- Generación de código en pipelines de CI/CD: con HumanEval de 90,9% y MBPP de 86,2%, puede integrarse como generador de parches o tests en un runner local sin GPU dedicada, usando tool calling para invocar comandos y leer ficheros.
-- Agentes CLI y automatización de shell: el modelo está calibrado con trazas de Bash y CLI, y el drafter DFlash2 se entrenó con trayectorias CLI, lo que reduce la latencia en bucles de agente con muchas llamadas cortas.
-- Atención al cliente y chat multi-turno en inglés: la ventana de 128K y el modo thinking permiten gestionar conversaciones largas con historial extenso, aunque la calibración English-first limita su uso fuera del inglés.
-- Razonamiento científico y matemático en local: GPQA Diamond de 72,2% con reintento y MMLU-Pro de 72,1% lo hacen apto para asistencia de estudio o revisión técnica en entornos sin conexión.
-- Evaluación de modelos y experimentación con cuantización: al incluir imatrix, control de layout antiguo y drafter, sirve como referencia reproducible para estudiar el impacto de IQ2_XS frente a IQ2_XXS en MoE de 35B.
-- Despliegue en Mac de 16 GB como servidor local compatible con API: `llama-server` con `--ple --lazy-mode on` y el drafter DFlash2 permite exponer un endpoint de generación en un equipo de escritorio.
+- Asistente de código local en Mac de 16 GB: el modelo puede generar y revisar código Python, Rust, TypeScript o Bash con contexto de hasta 128K tokens, aprovechando la cuantización 2-bit para caber en memoria unificada y el drafter DFlash2 para mantener 25-37 tok/s.
+- Agente CLI con tool calling: las trazas de CLI y tool-calling forman parte del imatrix y del entrenamiento del drafter, por lo que el modelo es adecuado para agentes que ejecutan comandos y encadenan llamadas a herramientas en local.
+- Razonamiento con modo thinking en portátil: para tareas de matemáticas o análisis multi-paso, el modo high-thinking alcanza 39,8 tok/s de media y picos de 60,9 tok/s en un M1 Pro de 16 GB.
+- Procesamiento de documentos largos: con 128K de contexto y decodificación sostenida hasta 116K, sirve para resumir o consultar repositorios y documentos extensos sin salir del equipo.
+- Evaluación e investigación de cuantizaciones: el repo incluye imatrix, drafter y hashes SHA-256, lo que facilita reproducir y comparar el impacto de la cuantización 2-bit frente a BF16 (retención del 96,1% en HumanEval según el autor).
+- Despliegue en entornos con restricciones de memoria: al cargar la tabla Engram desde SSD de forma perezosa, permite servir el modelo en máquinas con 16 GB de RAM unificada donde un BF16 de 70 GB sería inviable.
+- Generación de código en pipelines locales sin conectividad: al ser Apache-2.0 y ejecutarse con llama.cpp, puede integrarse en flujos de CI/CD o estaciones de trabajo aisladas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | 70 GB Stock BF16 | 70 GB Unbound v1.4 BF16 | Old 16 GB layout (9,75 GiB) | Este quant (9,76 GiB) | Retención vs BF16 / Old |
-|---|---:|---:|---:|---:|---:|
-| Wiki KLD (menor mejor, PPL=7,798) | 0,000 | 0,000 | 0,3420 (75,7% top-1) | 0,3038 (77,5% top-1) | -11,2% error vs old |
-| Code KLD (menor mejor, PPL=2,828) | 0,000 | 0,000 | 0,4143 (84,4% top-1) | 0,3728 (86,0% top-1) | -10,0% error vs old |
-| MMLU-300 (think off, seed 42) | 72,0% (216/300) | 81,3% (244/300) | 65,0% (195/300) | 74,0% (222/300) | +9,0 pts vs old |
-| HumanEval (164, evalplus, low) | 95,7% (157/164) | 94,5% (155/164) | 93,9% (154/164) | 90,9% (149/164) | 96,1% |
-| HumanEval+ (164, 80x tests) | - | - | 87,8% (144/164) | 85,4% (140/164) | - |
-| Tool-Eval-Bench v3.2.0 Hard (109) | 94,5% (618/654) | 91,7% (600/654) | 87,6% (191/218) | 86,7% (189/218) | 94,5% |
-| GPQA Diamond (198/198, high) | 82,3% (163/198) | 81,8% (162/198) | - | 72,2% con retry (143/198), 70,7% raw | 88,3% (0 loops) |
-| MBPP / MBPP+ (378, evalplus, low) | - | - | - | 86,2% / 73,0% | - |
-| BigCodeBench-Hard (148, HF Docker) | - | - | - | 27,7% (41/148, 0 blanks) | - |
-| MMLU-Pro (140, 14 dominios) | - | - | - | 72,1% (101/140) | - |
-| Uncensored / Loop / CJK (12 sondas, high) | - | ~0% refusal | - | 0/12 rechazos, 0/12 loops, 0/12 CJK | 100% |
+Datos publicados por el autor ejecutando la cuantización en `llama-server`:
 
-Velocidad medida en un Apple M1 Pro de 16 GB (6P+2E CPU, GPU de 14 núcleos, límite Metal de 12.124 MiB) a 128K de contexto, KV q4_0, KV del drafter bf16, temp=0,7, max_tokens=350, seed=42: 37,0 tok/s de media en 5 tareas, 39,8 tok/s en tareas high-thinking y 200-245 tok/s de prefill.
+| Benchmark | 70 GB Stock BF16 | 70 GB Unbound v1.4 BF16 | 16GB-EnCode (10,26 GiB) | Retención vs Unbound BF16 |
+|---|---:|---:|---:|---:|
+| Wiki KLD (menor es mejor, PPL=7,798) | 0,000 | 0,000 | 0,3038 (77,5% top-1) | - |
+| Code KLD (menor es mejor, PPL=2,828) | 0,000 | 0,000 | 0,3728 (86,0% top-1) | - |
+| MMLU-300 (think off, seed 42) | 72,0% (216/300) | 81,3% (244/300) | 74,0% (222/300) | 91,0% (supera al Stock BF16) |
+| HumanEval (164, evalplus, low) | 95,7% (157/164) | 94,5% (155/164) | 90,9% (según texto de la model card) | 96,1% |
+| Tool-Eval-Bench Hard | no disponible | no disponible | 86,7% (según texto de la model card) | 94,5% |
+
+Rendimiento en Apple M1 Pro de 16 GB: 37,0 tok/s de media, 39,8 tok/s en high-thinking, pico de 60,9 tok/s en matemáticas, prefill de 200-245 tok/s y decodificación sostenida de 25-37 tok/s hasta 116K de contexto, sin OOM.
 
 ## Requisitos de hardware
 
-- VRAM/huella de GPU: 9,76 GiB para el GGUF principal, más 222,8 MiB del drafter DFlash2; la tabla Engram IQ4_NL (10,73 GiB) se transmite desde SSD y no ocupa GPU.
-- Memoria total recomendada: 16 GB de memoria unificada en Apple Silicon (probado en M1 Pro con límite Metal de 12.124 MiB).
-- GPU recomendadas: Apple M1 Pro de 16 GB (configuración de referencia); en el lado NVIDIA no hay datos publicados en la información disponible, pero por huella de 9,76 GiB debería caber en GPUs consumer de 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) y en A100/H100 con holgura.
-- Opciones de despliegue: llama.cpp / llama-server con `--ple --lazy-mode on` y el drafter DFlash2; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: 37,0 tok/s de media y 39,8 tok/s en high-thinking en M1 Pro de 16 GB; prefill de 200-245 tok/s. No hay datos para otras GPUs.
+- VRAM/memoria unificada: 9,76 GiB en GPU para el GGUF principal; la tabla Engram (10,73 GiB) se carga desde SSD de forma perezosa con `--ple --lazy-mode on`.
+- Equipo objetivo declarado: Apple Silicon con 16 GB (probado en M1 Pro).
+- GPU recomendadas: no se especifican GPUs NVIDIA/AMD en la información disponible; el soporte destacado es Metal en Apple Silicon (con el PR de atención dispersa para llama.cpp).
+- Cabe en GPU de consumo: sí, en Mac de 16 GB; no hay datos para GPUs de consumo NVIDIA.
+- Opciones de despliegue: llama.cpp / llama-server, con drafter DFlash2 para decodificación especulativa; el repo indica compatibilidad con endpoints.
+- Latencia y throughput: 200-245 tok/s de prefill y 25-37 tok/s de decode sostenido en M1 Pro de 16 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este quant (Qwen4-35B-A3B-Unbound-v1.4-16GB-EnCode-GGUF) | 35B totales / 3B activos | 128K | MMLU-300 74,0%; HumanEval 90,9%; GPQA 72,2% | Apache-2.0 | GGUF en HF, 10,26 GiB + Engram 10,73 GiB |
-| Qwen4-35B-A3B-Unbound v1.4 BF16 (modelo base) | 35B totales / 3B activos | 128K | MMLU-300 81,3%; HumanEval 94,5%; GPQA 81,8% | Apache-2.0 | BF16, ~70 GB |
-| Old 16 GB layout (control del autor) | 35B totales / 3B activos | 128K | MMLU-300 65,0%; HumanEval 93,9%; GPQA no disponible | Apache-2.0 | GGUF, 9,75 GiB GPU |
-| 70 GB Stock BF16 | 35B totales / 3B activos | 128K | MMLU-300 72,0%; HumanEval 95,7%; GPQA 82,3% | Apache-2.0 | BF16, ~70 GB |
+| Qwen4-35B-A3B-Unbound v1.4 BF16 (70 GB) | ~35B (MoE) | 128K | MMLU-300 81,3%; HumanEval 94,5% | Apache-2.0 | Hugging Face (nokeepai) |
+| Qwen4-35B-A3B Stock BF16 (70 GB) | ~35B (MoE) | 128K | MMLU-300 72,0%; HumanEval 95,7% | Apache-2.0 | Hugging Face (Qwen) |
+| Qwen4-35B-A3B-Unbound-v1.4-16GB-EnCode GGUF (esta ficha) | ~35B (MoE, 2-bit) | 128K | MMLU-300 74,0%; HumanEval 90,9%; Tool-Eval-Bench Hard 86,7% | Apache-2.0 | Hugging Face (oyacaro) |
 
-No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
+No se dispone de comparativas con otras cuantizaciones 2-bit de modelos equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calibración es English-first: en idiomas distintos del inglés aparecen artefactos de 2 bits más ásperos, aunque se midieron 0/12 fugas CJK en sondas en inglés.
-- El código generado en un solo intento y sin ejecutar puede contener pequeños errores de sintaxis u off-by-one que un test runner detecta de inmediato.
-- El conocimiento factual de trivia oscura es más débil que en el BF16 de 70 GB.
-- El rendimiento en GPQA Diamond cae a 72,2% (con retry) frente a 81,8% del BF16, con retención del 88,3%.
-- BigCodeBench-Hard es bajo (27,7%), lo que limita su uso en tareas de código complejo de formato largo.
-- La cuantización IQ2_XS en los 40 `ffn_down_exps` introduce pérdida medible: Wiki KLD 0,3038 y Code KLD 0,3728 frente a 0 en BF16.
-- El modelo es "uncensored": 0/12 rechazos en sondas, lo que implica ausencia de filtros de contenido y riesgo de generar material inapropiado sin salvaguardas.
-- Requiere `--ple --lazy-mode on` y acceso a SSD para la tabla Engram; sin ese fichero o sin streaming, el modelo no funciona como se describe.
-- La tabla Engram ocupa 10,73 GiB en disco además del GGUF principal y del drafter.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base nokeepai/Qwen4-35B-A3B-Unbound.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- Solo inglés: no se declara soporte para castellano ni otros idiomas; el autor reporta 0 fugas de CJK, pero no hay evaluación multilingüe.
+- Cuantización 2-bit agresiva: la KLD frente a BF16 es de 0,3038 (Wiki) y 0,3728 (Code), lo que implica degradación medible respecto al modelo completo; la retención en HumanEval es del 96,1%.
+- Modelo "uncensored": al eliminar mecanismos de rechazo, puede producir contenido inapropiado o no filtrar solicitudes sensibles; requiere controles adicionales en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad; el modo thinking puede aumentar la latencia y el consumo de tokens.
+- Dependencia de hardware: el rendimiento reportado (37 tok/s) corresponde a Apple Silicon con Metal y al PR de atención dispersa; en otras plataformas el rendimiento puede variar y no está documentado.
+- Carga perezosa de Engram: requiere SSD con espacio libre suficiente (10,73 GiB adicionales) y el flag `--ple --lazy-mode on`; sin él, el modelo no funciona correctamente.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base y la tabla Engram provienen de terceros (nokeepai, Qwen) y deben respetarse sus condiciones.
+- Fecha de creación del repo: 2026-12-15; el ecosistema de llama.cpp y los PRs asociados pueden cambiar y romper la compatibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oyacaro/Qwen4-35B-A3B-Unbound-v1.4-16GB-EnCode-GGUF
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Sitio del autor del modelo base: https://nokeep.ai
-- Ficheros citados en la model card: `Qwen4-35B-A3B-Unbound-v1.4-16GB-EnCode.gguf`, `engram/Qwen4-35B-A3B-Unbound-engram-IQ4_NL.gguf_file`, `dflash2/Qwen4-35B-A3B-Unbound-v1.4-V4-DFlash2-Q4_0.gguf`, `Qwen4-35B-A3B-Unbound-v1.4-EnCode.imatrix`
+- Repo GGUF upstream: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- PR de atención dispersa Metal en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/34806

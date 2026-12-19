@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "MikeM10/MOSS-Image-SFT-GGUF",
+  "slug": "mikem10-moss-image-sft-gguf",
+  "author": "MikeM10",
+  "url": "https://huggingface.co/MikeM10/MOSS-Image-SFT-GGUF",
+  "created_at": "2026-12-18T22:46:59.000Z",
+  "updated_at": "2026-12-18T22:46:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "unsloth",
+    "quantized",
+    "moss-image",
+    "text-to-image",
+    "en",
+    "zh",
+    "arxiv:2610.23374",
+    "base_model:OpenMOSS-Team/MOSS-Image-SFT",
+    "base_model:quantized:OpenMOSS-Team/MOSS-Image-SFT",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5082308624,
+  "parameters_human": "5.08B",
+  "storage_bytes": 33586082206,
+  "storage_human": "33.6 GB",
+  "context_length": null,
+  "base_model": "OpenMOSS-Team/MOSS-Image-SFT",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

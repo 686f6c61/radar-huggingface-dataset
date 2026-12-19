@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Ageify es un paquete de pesos en formato ONNX que implementa un sistema de estimacion y verificacion de edad facial, desarrollado por Akshat Srivastava (Sri-akshat5) como componente de inferencia de la plataforma homonima Ageify, alojada en GitHub. No se trata de un modelo de lenguaje, sino de un conjunto de cinco redes neuronales convolucionales especializadas que se combinan en un pipeline de vision por computador para detectar rostros, alinear puntos faciales y estimar la edad a partir de imagenes o fotogramas de webcam.
+Ageify es un paquete de modelos ONNX orientado a la estimacion de edad facial y a la evaluacion de umbrales de edad minima, distribuido por el desarrollador Sri-akshat5. No es un clasificador de imagenes al uso: agrupa varios modelos especializados (deteccion de rostro, 68 puntos faciales, regresion de edad con MiVOLO v2, InsightFace genderage y un regresor residual propio) que deben orquestarse mediante el motor de inferencia del proyecto, disponible en su repositorio de GitHub.
 
-El paquete resuelve un problema concreto: ofrecer una alternativa autoalojada y de codigo abierto a los servicios comerciales de verificacion de edad (estimacion de edad por IA para control de acceso a contenido, comercio electronico o plataformas reguladas). Para ello combina un detector facial propio entrenado desde cero sobre WIDER FACE, un modelo de 68 puntos faciales para correccion de inclinacion, un regresor de edad de respaldo basado en ResNet18 entrenado sobre AgeDB y UTKFace, y dos estimadores adicionales de terceros (MiVOLO v2 en ONNX e InsightFace `genderage.onnx`) que actuan como ensemble.
+El objetivo es ofrecer una alternativa autoalojada y centrada en la privacidad frente a APIs de verificacion de edad en la nube, con soporte para imagen individual y agregacion de multiples fotogramas de webcam. El pipeline incluye controles de calidad (desenfoque, brillo, encuadre), alineacion por roll, test-time augmentation con volteo horizontal y agregacion por mediana ponderada por calidad sobre cinco fotogramas.
 
-La relevancia actual del paquete radica en su enfoque de ensemble multi-modelo con agregacion ponderada por calidad sobre cinco fotogramas, su empaquetado ligero (0,2 GB) y su integracion directa con un runtime FastAPI. Conviene senalar que el repositorio no registra descargas ni interacciones en Hugging Face en el momento de la consulta, y que la licencia del codigo es Apache-2.0 pero los pesos propios y los de InsightFace quedan sujetos a terminos de uso no comercial o de investigacion derivados de sus datasets de origen.
+El repositorio ocupa aproximadamente 0,2 GB y se distribuye bajo una licencia compuesta mixta. La model card declara un error absoluto medio (MAE) de referencia de 4,23 anos, aunque no se especifican los detalles del conjunto de evaluacion. Su relevancia actual radica en la demanda creciente de verificacion de edad conforme a normativas de proteccion de menores, con la ventaja de que el procesamiento no requiere salida de datos a terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de CNN: `CustomFaceDetectorCNN`, `CustomLandmarkCNN` (68 puntos), `CustomResNet18Age`, MiVOLO v2 ONNX e InsightFace `genderage.onnx` |
+| Arquitectura | Paquete multi-modelo: CNN de deteccion facial (`CustomFaceDetectorCNN`), CNN de 68 landmarks (`CustomLandmarkCNN`), regresor residual (`CustomResNet18Age`), MiVOLO v2 (multi-input rostro + cuerpo) e InsightFace `buffalo_l` genderage |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Longitud de contexto | no aplica (modelo de vision) |
 | Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa texto; la salida es numerica y categorica) |
-| Licencia | Apache-2.0 para codigo y MiVOLO v2 ONNX; pesos propios e InsightFace sujetos a terminos de investigacion/no comercial de WIDER FACE, AgeDB, UTKFace e InsightFace |
-| Formato de pesos | ONNX (`.onnx` + ficheros `.onnx.data` asociados) |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | `image-classification` |
-| Entrada | imagen RGB (rostro completo o fotograma de webcam) |
-| Salida | `estimatedAge` (numerico), `ageGroup` (13 categorias), `confidence`, `minimumAge` opcional |
+| Idiomas soportados | no aplica (entrada de imagen; sin idiomas declarados) |
+| Licencia | Mixta por componente (`mixed-component-licenses`), con enlace a terminos en la model card |
+| Formato de pesos | ONNX (con ficheros externos `.onnx.data` asociados) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no es un unico modelo sino un pipeline de cinco componentes. El detector facial `CustomFaceDetectorCNN` se entrena desde cero sobre WIDER FACE para producir una unica caja delimitadora de rostro. El alineador `CustomLandmarkCNN` predice 68 puntos faciales y se usa para corregir el balanceo de la cabeza a partir de las coordenadas oculares antes de la inferencia de edad. El regresor de respaldo `CustomResNet18Age` es una ResNet18 entrenada desde cero sobre AgeDB y UTKFace. A estos se suman dos modelos de terceros: MiVOLO v2 ONNX (`Sam-Apostel/mivolo-v2-age-onnx`, Apache-2.0), que procesa simultaneamente el rostro recortado y el cuerpo completo, y `genderage.onnx` de InsightFace (paquete `buffalo_l`), que actua como estimador secundario para adultos de 12 anos o mas.
+Ageify combina cinco componentes con responsabilidades separadas. La deteccion de rostro usa una CNN propia entrenada desde cero sobre WIDER FACE; la prediccion de 68 landmarks emplea otra CNN propia entrenada sobre datos de puntos faciales de 68 marcas; y el regresor de respaldo `CustomResNet18Age` se entrena desde cero sobre AgeDB y UTKFace. El componente principal de estimacion es MiVOLO v2 en formato ONNX, que procesa simultaneamente el fotograma completo y el recorte facial para aprovechar informacion de rostro y cuerpo. InsightFace `buffalo_l` (modelo genderage) actua como ensemble secundario para estimaciones de 12 anos o mas cuando se cumplen condiciones de alineacion y elegibilidad.
 
-El pipeline de inferencia aplica primero puertas de calidad (deteccion de rostro unico, varianza laplaciana para desenfoque, brillo y encuadre), despues alineacion por puntos oculares, y finalmente un ensemble que combina MiVOLO v2 (con test-time augmentation de volteo horizontal) e InsightFace cuando el rostro esta alineado. Sobre webcam se agregan cinco fotogramas mediante mediana ponderada por calidad. No se documenta el numero de tokens ni un proceso de RLHF/DPO, ya que no es un modelo generativo de lenguaje; la innovacion tecnica destacable es el esquema de ensemble con TTA y agregacion multi-fotograma, no la arquitectura de red en si.
+El pipeline de inferencia aplica puertas de calidad (varianza laplaciana para desenfoque, comprobaciones de brillo y encuadre), alineacion por roll a partir de las coordenadas oculares de los landmarks, test-time augmentation con volteo horizontal y agregacion de cinco fotogramas de webcam mediante mediana ponderada por calidad. La model card no detalla el numero de tokens ni el volumen exacto de datos de entrenamiento de los modelos propios, ni si se aplicaron tecnicas de RLHF o DPO (no procede en un modelo de vision). Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Deteccion de un unico rostro por imagen con caja delimitadora.
-- Alineacion facial mediante 68 puntos de referencia y correccion de inclinacion por nivel de ojos.
-- Estimacion de edad numerica (`estimatedAge`) con intervalo de incertidumbre de ±3 a ±5 anos segun la propia model card.
-- Clasificacion en 13 grupos de edad: `0-2`, `3-7`, `8-12`, `13-17`, `18-21`, `22-25`, `26-30`, `31-35`, `36-40`, `41-45`, `46-50`, `51-60`, `61+`.
-- Verificacion por umbral de edad minima (`minimumAge`) para control de acceso.
-- Salida de confianza por prediccion.
-- Agregacion multi-fotograma (5 frames) con mediana ponderada por calidad para uso en webcam.
-- Puertas de calidad de imagen: deteccion de desenfoque (varianza laplaciana), brillo y encuadre.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje; es exclusivamente vision por computador.
+- Deteccion de un unico rostro por imagen con comprobaciones de calidad previas (desenfoque, brillo, encuadre).
+- Prediccion de 68 puntos faciales y alineacion por roll basada en coordenadas oculares.
+- Regresion numerica de edad facial (`estimatedAge`) y asignacion a 13 grupos de edad: `0-2`, `3-7`, `8-12`, `13-17`, `18-21`, `22-25`, `26-30`, `31-35`, `36-40`, `41-45`, `46-50`, `51-60` y `61+`.
+- Indicador de confianza de runtime (la model card advierte que no es necesariamente una probabilidad calibrada).
+- Evaluacion opcional de umbral de edad minima con decisiones `VERIFIED`, `PASS`, `FAIL`, `RETRY_REQUIRED` y `ALTERNATIVE_VERIFICATION_REQUIRED`.
+- Agregacion multi-fotograma para entradas de webcam (cinco fotogramas, mediana ponderada por calidad).
+- Test-time augmentation con volteo horizontal.
+- Inferencia autoalojada sin API en la nube, con enfoque en privacidad.
+- Integracion mediante API REST (`POST /api/v1/verify-age`) y descarga de pesos con `huggingface_hub`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no aplica a un modelo de vision).
 
 ## Casos de uso
 
-- Control de acceso a contenido sensible: el modelo puede verificar si el usuario supera una edad minima (`minimumAge`) antes de mostrar contenido restringido, usando la salida `confidence` para decidir si se requiere verificacion adicional.
-- Verificacion de edad en comercio electronico: integrado en el checkout, estima la edad a partir de una selfie o fotograma de webcam y aplica el umbral legal de la categoria de producto (alcohol, tabaco, videojuegos clasificados).
-- Onboarding en plataformas reguladas: el pipeline de cinco fotogramas con mediana ponderada reduce el ruido de una unica captura y permite un alta de usuario con estimacion estable en condiciones de iluminacion variables.
-- Moderacion de contenido en comunidades: clasificacion por grupos de edad para enrutar cuentas a espacios adecuados (por ejemplo, separar el grupo `13-17` del `18+`) sin almacenar imagenes biometricas, segun declara el autor.
-- Investigacion en vision por computador: el paquete sirve como baseline reproducible en ONNX para comparar detectores faciales y regresores de edad sin dependencia de frameworks propietarios.
-- Despliegue autoalojado en entornos con requisitos de privacidad: al ejecutarse en ONNX Runtime y no almacenar imagenes, encaja en organizaciones que no pueden enviar biometria a servicios en la nube.
-- Kioscos y terminales de acceso fisico: estimacion de edad en tiempo real sobre webcam con el esquema de agregacion de cinco fotogramas para reducir falsos rechazos.
+- Verificacion de edad en plataformas con requisitos de edad minima: el pipeline acepta una imagen o fotogramas de webcam, estima la edad y compara con el umbral solicitado, devolviendo `PASS`, `FAIL` o `ALTERNATIVE_VERIFICATION_REQUIRED` cuando la evaluacion es inconcluyente.
+- Control de acceso a contenido restringido en aplicaciones autoalojadas: al ejecutarse en infraestructura propia con ONNX Runtime, los datos biometricos no salen del entorno del operador, lo que encaja con requisitos de privacidad.
+- Kioscos y puntos de venta con verificacion de edad en tienda: la agregacion de cinco fotogramas y las puertas de calidad reducen falsos rechazos por desenfoque o mala iluminacion en capturas de camara en vivo.
+- Moderacion de contenido generado por usuarios: integracion del endpoint REST en un pipeline backend para marcar imagenes con personas que podrian ser menores y activar revision humana.
+- Investigacion en estimacion de edad facial: el paquete permite comparar el regresor de respaldo (`CustomResNet18Age`) con MiVOLO v2 e InsightFace sobre el mismo pipeline de preprocesado y alineacion.
+- Evaluacion de calidad de captura en aplicaciones de vision: los modulos de deteccion, landmarks y comprobaciones de desenfoque y brillo pueden reutilizarse como etapa previa en otros flujos de reconocimiento facial.
+- Despliegue en entornos con conectividad limitada: al ser un paquete ONNX de 0,2 GB descargable y ejecutable localmente, es viable en instalaciones sin acceso a APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MAE (error absoluto medio) en AgeDB, UTKFace ni WIDER FACE, ni comparaciones cuantitativas con otros estimadores de edad.
+La model card incluye una insignia con el valor "Benchmark MAE 4.23 years". No se especifican el conjunto de evaluacion, el protocolo ni comparaciones con otros modelos en la informacion disponible.
+
+| Metrica | Valor | Conjunto de evaluacion |
+|---|---|---|
+| MAE (error absoluto medio) | 4,23 anos | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,2 GB, por lo que la inferencia cabe holgadamente en GPUs de gama baja y en CPU.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien es viable en CPU con ONNX Runtime dado el tamano reducido de las redes (ResNet18 y CNN personalizadas).
-- Cabe en GPU consumer: si, practicamente en cualquier modelo con al menos 2-4 GB de VRAM; el cuello de botella sera el detector facial y MiVOLO v2, no el regresor de edad.
-- Opciones de despliegue: ONNX Runtime (via `onnxruntime` o `onnxruntime-gpu`), servidor FastAPI incluido en el repositorio (`uvicorn app.main:app`), y descarga de pesos mediante `huggingface_hub.snapshot_download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible en la informacion proporcionada; el paquete completo ocupa unos 0,2 GB en disco, por lo que la huella en memoria deberia ser reducida, pero no se documentan cifras.
+- GPU recomendadas: no disponible. Al ejecutarse con ONNX Runtime, es compatible con CPU y con GPU mediante los execution providers correspondientes (CUDA, DirectML, etc.), aunque no se detallan configuraciones probadas.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del paquete, pero no se confirma en la documentacion.
+- Opciones de despliegue: ONNX Runtime (libreria `onnx`), servidor FastAPI/uvicorn del proyecto (`uvicorn app.main:app --host 0.0.0.0 --port 8000`), descarga de pesos con `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision ONNX).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ageify (este paquete) | Ensemble CNN ONNX para edad facial | no disponible | no aplica | Apache-2.0 (codigo y MiVOLO v2); pesos propios con terminos de investigacion | Hugging Face + GitHub |
-| MiVOLO v2 (Sam-Apostel/mivolo-v2-age-onnx) | Estimador de edad rostro + cuerpo | no disponible | no aplica | Apache-2.0 | Hugging Face |
-| InsightFace `buffalo_l` (`genderage.onnx`) | Deteccion + edad/genero | no disponible | no aplica | Terminos InsightFace (uso no comercial en modelos preentrenados) | GitHub / paquete InsightFace |
-| DeepFace (referencia generica) | Framework con modelos de edad multiples | no disponible | no aplica | MIT (framework); pesos con licencias variables | GitHub / PyPI |
+No se han publicado comparativas con modelos alternativos en la informacion disponible. Como referencia estructural, el propio paquete integra MiVOLO v2 ONNX (Sam-Apostel/mivolo-v2-age-onnx) e InsightFace `buffalo_l` genderage como componentes, pero no se aportan metricas comparativas entre ellos ni frente a otros estimadores de edad.
 
-Ageify se diferencia de MiVOLO v2 e InsightFace en que no es un unico modelo sino un orquestador que los combina con deteccion y alineacion propias, ademas de agregacion multi-fotograma. Frente a frameworks como DeepFace, ofrece un pipeline cerrado y ligero con puertas de calidad integradas, a costa de menos flexibilidad para cambiar de backbone.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ageify (paquete) | no disponible | no aplica | MAE 4,23 anos (conjunto no especificado) | Mixta por componente | Hugging Face + GitHub |
+| MiVOLO v2 ONNX | no disponible | no aplica | no disponible | no disponible | Hugging Face (Sam-Apostel/mivolo-v2-age-onnx) |
+| InsightFace `buffalo_l` genderage | no disponible | no aplica | no disponible | no disponible | Incluido en el paquete |
 
 ## Limitaciones y advertencias
 
-- La edad estimada es probabilistica: la propia model card advierte de variaciones de ±3 a ±5 anos segun iluminacion, angulo de camara, vello facial u oclusion.
-- No debe usarse como prueba legal de identidad sin verificacion de respaldo; el autor lo indica explicitamente.
-- Sesgos potenciales no documentados: los datasets de entrenamiento (WIDER FACE, AgeDB, UTKFace) tienen distribuciones demograficas desiguales, lo que puede producir mayor error en determinados grupos etnicos, edades extremas o condiciones de iluminacion no representadas.
-- Riesgo de alucinacion en el sentido de predicciones erroneas con alta confianza: el campo `confidence` no esta calibrado de forma documentada.
-- Restricciones de licencia: aunque el codigo y MiVOLO v2 son Apache-2.0, los pesos propios (`face_detection`, `facial_landmarks`, `age_estimation`) y `genderage.onnx` de InsightFace quedan sujetos a terminos de investigacion o no comercial de sus datasets y modelos de origen; el uso comercial requiere revision legal caso por caso.
-- El repositorio no registra descargas ni likes en Hugging Face, y las fechas de creacion y actualizacion son futuras (diciembre de 2026), lo que sugiere un paquete recien publicado o con metadatos anomalos; conviene validar su procedencia antes de integrarlo en produccion.
-- No se documentan metricas de rendimiento ni validacion externa, por lo que no es posible comparar su precision con alternativas comerciales.
-- El pipeline esta pensado para un unico rostro por imagen; no gestiona multitudes ni escenas con varias personas.
+- La model card advierte explicitamente de que `VERIFIED` no establece la edad legal ni la identidad de la persona.
+- El indicador `confidence` es una medida de runtime y no necesariamente una probabilidad calibrada; no debe interpretarse como tal en decisiones automatizadas.
+- Las decisiones (`PASS`, `FAIL`, `RETRY_REQUIRED`, `ALTERNATIVE_VERIFICATION_REQUIRED`) las produce la aplicacion Ageify, no los modelos ONNX individuales; descargar solo los pesos no implementa el pipeline completo.
+- Los ficheros `.onnx.data` externos deben mantenerse junto a sus grafos ONNX correspondientes; su ausencia rompe la carga.
+- La licencia es mixta por componente y remite a los terminos de la model card; es necesario revisar las condiciones de cada componente (incluidos MiVOLO v2 e InsightFace) antes de un uso comercial.
+- No se documentan sesgos conocidos, riesgos de alucinacion (no aplica a regresion) ni limitaciones de contexto o idioma en la informacion disponible.
+- No se especifican el conjunto de evaluacion del MAE ni el numero de parametros, lo que dificulta reproducir o comparar el rendimiento declarado.
+- Para despliegues reproducibles, la model card recomienda fijar la revision del repositorio a un commit concreto.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria publica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sri-akshat5/Ageify
 - Repositorio GitHub: https://github.com/Sri-Akshat5/Ageify
-- Perfil GitHub del autor: https://github.com/sri-akshat5
-- LinkedIn del autor: https://www.linkedin.com/in/sriakshat5/
-- MiVOLO v2 ONNX (modelo base del ensemble): https://huggingface.co/Sam-Apostel/mivolo-v2-age-onnx
-- InsightFace (origen de `genderage.onnx`): https://github.com/deepinsight/insightface
+- Ficheros del modelo: https://huggingface.co/Sri-akshat5/Ageify/tree/main
+- Terminos de licencia: https://huggingface.co/Sri-akshat5/Ageify#license--model-terms
+- Perfil del desarrollador: https://www.linkedin.com/in/sriakshat5/
+- MiVOLO v2 ONNX (componente): https://huggingface.co/Sam-Apostel/mivolo-v2-age-onnx

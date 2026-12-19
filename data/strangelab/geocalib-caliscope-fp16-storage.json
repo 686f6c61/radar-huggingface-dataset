@@ -44,6 +44,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Caliscope 0.12.0 vertical estimation with known focal length. Four cameras on one calibrated rig.",
+      "metric": "Field network (MB)",
+      "value": 60.65
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Caliscope 0.12.0 vertical estimation with known focal length. Four cameras on one calibrated rig.",
+      "metric": "Largest vertical deviation from stock (degrees)",
+      "value": 0.0024
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Caliscope 0.12.0 vertical estimation with known focal length. Four cameras on one calibrated rig.",
+      "metric": "Reference Field network (MB)",
+      "value": 118.22
+    }
+  ],
   "sources": []
 }

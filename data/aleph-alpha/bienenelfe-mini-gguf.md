@@ -2,84 +2,90 @@
 
 ## Resumen
 
-Bienenelfe-Mini GGUF es la distribucion en formato GGUF del modelo Bienenelfe-Mini, desarrollado por Aleph-Alpha. Se trata de un modelo de generacion de texto de aproximadamente 11.900 millones de parametros (11.924.513.024 segun los pesos en safetensors del modelo base), orientado a conversacion y publicado bajo licencia Apache 2.0. El repositorio contiene unicamente las cuantizaciones GGUF del modelo base, pensadas para su ejecucion con llama.cpp, e incluye tecnicas de cuantizacion con imatrix.
+Bienenelfe-Mini GGUF es el repositorio de cuantizaciones en formato GGUF del modelo base Bienenelfe-Mini, desarrollado por Aleph-Alpha. Se trata de un modelo de generación de texto de aproximadamente 11.900 millones de parámetros (11.924.513.024 según los metadatos del Hub), orientado a conversación y con soporte para alemán e inglés. Su propósito es ofrecer versiones optimizadas en memoria del modelo original para su ejecución con llama.cpp y otros motores compatibles con GGUF.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de casi 12.000 millones de parametros en entornos locales con llama.cpp, ofreciendo distintos niveles de cuantizacion (Q6_K, Q4_K_M, IQ4_XS, IQ3_XXS) con degradaciones de calidad medidas respecto al modelo original. El modelo esta entrenado y evaluado en aleman e ingles, lo que lo hace especialmente interesante para aplicaciones en esos dos idiomas.
+El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso, modificación y redistribución. La relevancia de este repositorio radica en que permite desplegar un modelo de casi 12.000 millones de parámetros en hardware con recursos limitados mediante cuantización, manteniendo un equilibrio medido entre calidad y memoria necesaria. La model card incluye datos de degradación de calidad por nivel de cuantización, lo que permite elegir el compromiso adecuado según el hardware disponible.
 
-Es importante senalar que el autor indica explicitamente que este repositorio no esta pensado para integracion en sistemas de IA, uso en produccion ni ninguna otra forma de despliegue. La ficha se limita a describir lo que la informacion disponible permite afirmar; muchos datos tecnicos (arquitectura interna, contexto, datos de entrenamiento) no estan disponibles en la informacion proporcionada.
+Es importante señalar que el autor indica explícitamente que este modelo no está destinado a la integración en sistemas de IA, ni a uso en producción, ni a ningún otro tipo de despliegue. Esta advertencia debe tenerse muy en cuenta antes de considerar el modelo para aplicaciones reales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 11.924.513.024 (11,9 B) |
-| Parametros activos | no disponible |
+| Parámetros totales | 11.924.513.024 (aproximadamente 11,9 mil millones) |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K, Q4_K_M, IQ4_XS, IQ3_XXS (con imatrix) |
-| Idiomas soportados | aleman (de), ingles (en) |
+| Tipos de cuantización | Q6_K, Q4_K_M, IQ4_XS, IQ3_XXS (según la tabla de calidad de la model card) |
+| Idiomas soportados | alemán (de), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo); safetensors en el modelo base |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo (tipo de transformer, atencion, posible mezcla de expertos, etc.), por lo que este dato debe considerarse no disponible. Lo que si se conoce es el tamano: 11.924.513.024 parametros totales segun los pesos en safetensors del modelo base, lo que situa al modelo en la categoria de aproximadamente 12.000 millones de parametros.
+La información proporcionada no detalla la arquitectura interna del modelo (tipo de transformer, mecanismos de atención, uso de MoE o técnicas híbridas), ni los datos de entrenamiento (número de tokens, composición del dataset, procesos de RLHF o DPO). Tampoco se describen innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
-Tampoco se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio GGUF remite al repositorio del modelo base (Aleph-Alpha/Bienenelfe-Mini) para los detalles no incluidos. La unica innovacion tecnica documentada en este repositorio es el uso de cuantizacion asistida por imatrix, que permite generar cuantizaciones de baja precision con una degradacion de calidad medida y tabulada por el autor.
+Lo único que se puede afirmar con certeza es que se trata de un modelo de generación de texto de aproximadamente 11,9 mil millones de parámetros, con soporte para alemán e inglés, y que el repositorio contiene cuantizaciones GGUF generadas con la técnica imatrix (según las etiquetas del Hub). La model card remite al modelo base Bienenelfe-Mini para obtener más detalles no incluidos en este repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y su pipeline es text-generation.
-- Soporte bilingue aleman-ingles, con evaluaciones separadas para ambos idiomas (Overall EN y Overall DE).
-- Ejecucion local mediante llama.cpp, con parametros de muestreo recomendados por el autor (temp 1.0, top-p 0.99, top-k 128).
-- No hay informacion disponible sobre tool calling, function calling, capacidades de agente, vision, audio, modo de razonamiento extendido ni otras capacidades especiales.
-- No se documentan capacidades de codigo o matematicas de forma especifica.
+- Generación de texto conversacional en alemán e inglés.
+- Soporte de conversación multi-turno (etiqueta "conversational" en el Hub).
+- Ejecución mediante llama.cpp, con parámetros de muestreo recomendados en la model card (temperatura 1.0, top-p 0.99, top-k 128).
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales en aleman e ingles: gracias a las cuantizaciones GGUF, el modelo puede ejecutarse con llama.cpp en hardware de gama media, permitiendo iterar sobre prompts y flujos conversacionales sin depender de APIs externas.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye tablas de degradacion de calidad por cuantizacion, lo que facilita experimentar con el equilibrio entre memoria y calidad (por ejemplo, Q4_K_M con una perdida de 2,0 puntos en Overall frente al modelo completo).
-- Investigacion sobre cuantizacion con imatrix: util como caso de estudio para analizar como afectan IQ3_XXS e IQ4_XS al rendimiento en dos idiomas distintos.
-- Despliegue en entornos con recursos limitados: las variantes IQ3_XXS e IQ4_XS permiten ejecutar el modelo con menor huella de memoria, a costa de una degradacion notable en el caso de IQ3_XXS (hasta -14,1 puntos en Overall DE).
-- Procesamiento de texto bilingue aleman-ingles en pipelines offline: el modelo puede integrarse en scripts locales de generacion de texto donde no se requiera conexion a servicios en la nube.
-- Docencia y formacion: sirve para demostrar el flujo completo de cuantizacion GGUF y ejecucion con llama-server en un entorno controlado.
+- Evaluación e investigación de modelos cuantizados: el repositorio permite comparar la degradación de calidad entre distintos niveles de cuantización (Q6_K, Q4_K_M, IQ4_XS, IQ3_XXS) frente al modelo base, lo que resulta útil para estudiar el impacto de la cuantización en modelos de casi 12.000 millones de parámetros.
+- Experimentación local con llama.cpp: gracias al formato GGUF, el modelo puede ejecutarse en equipos de sobremesa con GPU de consumo, permitiendo probar un modelo de 11,9 mil millones de parámetros sin infraestructura de servidor.
+- Prototipado de aplicaciones conversacionales en alemán e inglés: el modelo puede generar respuestas en conversaciones multi-turno, adecuado para validar ideas antes de pasar a un modelo en producción.
+- Generación de texto en entornos con memoria limitada: las cuantizaciones IQ4_XS e IQ3_XXS reducen el consumo de memoria a costa de una pérdida de calidad medida, útil cuando el hardware es la restricción principal.
+- Investigación sobre cuantización con imatrix: la etiqueta imatrix indica que las cuantizaciones se generaron con esta técnica, lo que puede interesar a quienes estudian métodos de compresión de modelos.
+- Docencia y formación: el modelo sirve para ilustrar el flujo completo de cuantización GGUF y despliegue con llama.cpp en cursos de IA aplicada.
+
+Es necesario recordar que el autor prohíbe el uso en producción y la integración en sistemas de IA, por lo que estos casos de uso deben entenderse en el ámbito de experimentación e investigación.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una tabla de calidad por cuantizacion, expresada como variacion respecto al modelo Bienenelfe-Mini completo (no como puntuacion absoluta de benchmarks estandar como MMLU o HumanEval, que no se incluyen en la informacion disponible).
+La model card incluye una tabla de calidad por cuantización, que muestra la variación del rendimiento "Overall" (global, en inglés y en alemán) respecto al modelo base Bienenelfe-Mini. Los valores son diferencias porcentuales o absolutas (la model card no especifica la unidad, pero se presentan como cambios respecto al modelo base):
 
-| Evaluacion | Bienenelfe-Mini | Q6_K | Q4_K_M | IQ4_XS | IQ3_XXS |
+| Evaluación | Bienenelfe-Mini (base) | Q6_K | Q4_K_M | IQ4_XS | IQ3_XXS |
 |---|---|---|---|---|---|
-| Overall | 65,5 | +0,2 | -2,0 | -2,7 | -13,4 |
-| Overall (EN) | 63,0 | -0,2 | -1,6 | -2,4 | -12,7 |
-| Overall (DE) | 68,0 | +0,7 | -2,4 | -3,1 | -14,1 |
+| Overall | 65,5 | +0,2 | −2,0 | −2,7 | −13,4 |
+| Overall (EN) | 63,0 | −0,2 | −1,6 | −2,4 | −12,7 |
+| Overall (DE) | 68,0 | +0,7 | −2,4 | −3,1 | −14,1 |
 
-Los valores de las columnas de cuantizacion son diferencias respecto al modelo completo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La tabla anterior refleja únicamente la degradación de calidad por cuantización según la evaluación interna del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 30,7 GB, lo que incluye todas las cuantizaciones. Para una sola cuantizacion, el requisito depende del nivel elegido (Q6_K sera la mas pesada y IQ3_XXS la mas ligera).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion; el uso de llama.cpp sugiere que puede ejecutarse en CPU y en GPU de consumo con las cuantizaciones mas bajas, pero no hay datos oficiales.
-- Opciones de despliegue: llama.cpp (llama-server), con el comando documentado `llama-server --temp 1.0 --top-p 0.99 --top-k 128 -hf Aleph-Alpha/Bienenelfe-Mini-GGUF:Q4_K_M`. El tag "endpoints_compatible" sugiere compatibilidad con endpoints, aunque no se detalla.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, un modelo de 11,9 mil millones de parámetros en GGUF ocupa aproximadamente entre 5 y 7 GB en cuantizaciones de 4 bits (Q4_K_M, IQ4_XS), alrededor de 3-4 GB en IQ3_XXS y en torno a 9-10 GB en Q6_K, sin contar el espacio para el contexto.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del modelo, cabría en GPU de consumo como RTX 4090 (24 GB) y en GPU de servidor como A100 o H100.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más para cuantizaciones de 4 bits, y con 12-16 GB para mayor comodidad y contexto amplio. No se confirma en la información disponible.
+- Opciones de despliegue: llama.cpp (recomendado por el autor, con el comando `llama-server --temp 1.0 --top-p 0.99 --top-k 128 -hf Aleph-Alpha/Bienenelfe-Mini-GGUF:Q4_K_M`). No se mencionan otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de otros modelos comparables (parametros, contexto, rendimiento, licencia) que permitan establecer una comparativa fiable. Por tanto, la comparativa se considera no disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La categoría sería la de modelos de generación de texto de aproximadamente 12.000 millones de parámetros con soporte para alemán e inglés, pero no se incluyen datos de alternativas.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Bienenelfe-Mini GGUF | ~11,9 mil millones | no disponible | Apache 2.0 | Hugging Face (GGUF) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el repositorio no esta pensado para integracion en sistemas de IA, uso en produccion ni ninguna otra forma de despliegue.
-- Solo se documentan los idiomas aleman e ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
-- La cuantizacion IQ3_XXS presenta una degradacion severa de calidad (hasta -14,1 puntos en Overall DE), por lo que no es recomendable cuando se requiere fidelidad al modelo original.
-- No hay informacion sobre sesgos conocidos ni sobre tasas de alucinacion.
-- No se dispone de informacion sobre la longitud de contexto, lo que impide garantizar conversaciones de contexto largo.
-- Aunque la licencia es Apache 2.0, el aviso del autor sobre el uso no productivo debe tenerse en cuenta antes de cualquier despliegue.
-- El numero de descargas es 0 y el repositorio es muy reciente (creado en diciembre de 2026), por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- Restricción de uso: el autor indica explícitamente que el modelo no está destinado a la integración en sistemas de IA, ni a uso en producción, ni a ningún otro tipo de despliegue. Esta es la advertencia más importante.
+- Idiomas limitados: solo alemán e inglés; no se garantiza un rendimiento adecuado en otros idiomas, incluido el español.
+- Degradación por cuantización: las cuantizaciones agresivas (especialmente IQ3_XXS) muestran una pérdida de calidad notable (hasta −14,1 en Overall DE), por lo que no son recomendables cuando la calidad es prioritaria.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no se han publicado datos específicos; como todo modelo generativo, existe riesgo de alucinación.
+- Longitud de contexto: no disponible, lo que impide evaluar su idoneidad para tareas que requieran ventanas extensas.
+- Arquitectura y entrenamiento no documentados en este repositorio: para detalles técnicos es necesario consultar el modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF
+- Repositorio GGUF: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF
 - Modelo base: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
-- llama.cpp (herramienta de ejecucion): no se proporciona enlace en la informacion disponible.

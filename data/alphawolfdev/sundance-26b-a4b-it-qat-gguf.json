@@ -52,6 +52,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy",
+      "value": 90
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt_level_strict_acc_stderr,none",
+      "value": 6.88
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Strict Accuracy",
+      "value": 93.33
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Loose Accuracy",
+      "value": 85
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt_level_loose_acc_stderr,none",
+      "value": 8.19
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Loose Accuracy",
+      "value": 90
+    }
+  ],
   "sources": []
 }

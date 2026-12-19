@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 1508,
+  "downloads_30d": 1723,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,5 +45,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "FastFlowLM · FastFlowLM",
+      "url": "https://fastflowlm.com/",
+      "snippet": "FastFlowLM (FLM) delivers a familiar single-command developer experience built exclusively for AMD Ryzen™ AI. Run LLMs with …Read more"
+    },
+    {
+      "title": "GitHub - ROCm/FastFlowLM: Run LLMs on AMD Ryzen™ AI NPUs in …",
+      "url": "https://github.com/ROCm/FastFlowLM",
+      "snippet": "⚡ FastFlowLM (FLM) — Unlock Ryzen™ AI Chat, see, listen, and search with local AI — on the silicon already inside your Ryzen™ …Read more"
+    },
+    {
+      "title": "Overview · FastFlowLM",
+      "url": "https://fastflowlm.com/docs/",
+      "snippet": "⚡ FastFlowLM (FLM) FLM is the only out-of-box runtime built exclusively for AMD Ryzen™ AI, with both NPU and iGPU support. …Read more"
+    },
+    {
+      "title": "Releases · ROCm/FastFlowLM · GitHub",
+      "url": "https://github.com/ROCm/FastFlowLM/releases",
+      "snippet": "Run LLMs on AMD Ryzen™ AI NPUs in minutes; purpose-built and deeply optimized for the AMD NPUs. - Releases · …Read more"
+    },
+    {
+      "title": "FastFlowLM : LLM locaux sur NPU AMD Ryzen AI - LeCompute",
+      "url": "https://lecompute.fr/edge-ai/fastflowlm-amd-npu-ryzen-ai/",
+      "snippet": "Jul 20, 2026 · FastFlowLM exécute des LLM locaux sur les NPU AMD Ryzen AI. Architecture XDNA2, benchmarks, consommation, …Read more"
+    }
+  ]
 }

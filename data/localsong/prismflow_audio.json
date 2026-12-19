@@ -5,7 +5,7 @@
   "author": "Localsong",
   "url": "https://huggingface.co/Localsong/prismflow_audio",
   "created_at": "2026-12-18T17:49:16.000Z",
-  "updated_at": "2026-12-18T18:26:15.000Z",
+  "updated_at": "2026-12-18T18:55:47.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -15,7 +15,7 @@
     "safetensors",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 961761280,

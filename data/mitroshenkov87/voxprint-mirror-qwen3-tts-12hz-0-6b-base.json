@@ -5,7 +5,7 @@
   "author": "Mitroshenkov87",
   "url": "https://huggingface.co/Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-0.6b-base",
   "created_at": "2026-10-03T18:58:24.000Z",
-  "updated_at": "2026-10-11T19:10:25.000Z",
+  "updated_at": "2026-12-16T17:18:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 914643008,
   "parameters_human": "914.6M",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Mitroshenkov87/meais-mirror-qwen3-tts-12hz-0.6b-base",
+  "renamed_at": "2026-12-19T04:35:36.059Z",
   "benchmarks": [],
   "sources": []
 }

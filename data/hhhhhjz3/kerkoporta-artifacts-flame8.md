@@ -2,49 +2,52 @@
 
 ## Resumen
 
-`hhhhhjz3/kerkoporta-artifacts-flame8` no es un modelo entrenado al uso, sino un repositorio de artefactos de investigación publicado en Hugging Face. Contiene una copia del directorio `artifacts/` del nodo de cómputo `orchard-flame-8`, realizada el 10 de diciembre de 2026 antes de que finalizara la asignación del nodo, con un volumen aproximado de 790 GB antes de compresión y 647,5 GB en el repositorio.
+`kerkoporta-artifacts-flame8` no es un modelo entrenado listo para inferencia, sino un repositorio de artefactos de investigación publicado por el usuario `hhhhhjz3`. Contiene una copia completa del directorio `artifacts/` del nodo de cómputo `orchard-flame-8`, realizada el 10 de diciembre de 2026 antes de que finalizase la asignación del nodo, con un tamaño aproximado de 790 GB sin comprimir y 887,8 GB en el repositorio de Hugging Face.
 
-El contenido incluye ejecuciones de entrenamiento, checkpoints, estados completos de entrenamiento (`state.pt`), datos generados por profesores, registros de terminal, adaptadores LoRA y modelos fusionados. Los modelos base sobre los que se construyen los artefactos son `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-2B` y `Qwen/Qwen3.5-0.8B`, todos bajo licencia Apache-2.0.
+El contenido incluye checkpoints de entrenamiento, adaptadores LoRA, modelos fusionados, datos de tareas, configuraciones, registros de entrenamiento y grabaciones de terminal. Los modelos base utilizados en los experimentos son la familia Qwen3.5 (4B, 2B y 0.8B), bajo licencia Apache-2.0, sobre los que se han ejecutado procesos de SFT con LoRA y otros experimentos de generación de datos y destilación.
 
-Su relevancia es fundamentalmente reproducibilidad y auditoría de experimentos: permite inspeccionar configuraciones, logs y pesos intermedios de una campaña de entrenamiento concreta. No se trata de un modelo listo para inferencia ni de un pipeline publicado; la model card no declara tarea, idiomas ni licencia propia del repositorio.
+Su relevancia es documental y de reproducibilidad: permite inspeccionar el rastro completo de una campaña de experimentos (incluidos estados de entrenamiento de unos 51 GB cada uno), aunque no constituye un artefacto desplegable como modelo conversacional. El repositorio está etiquetado como `research-artifacts` y no declara pipeline, licencia propia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los artefactos derivan de Qwen3.5-4B/2B/0.8B) |
-| Parametros totales | no disponible (depende del modelo base y del artefacto) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se almacenan pesos en safetensors y checkpoints `.pt`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible para el repositorio; modelos base Apache-2.0 |
-| Formato de pesos | safetensors, `.pt` (checkpoints y estados de entrenamiento), `.tar.zst` (archivos comprimidos), JSONL, JSON |
+| Arquitectura | No disponible como modelo único; los experimentos se basan en Qwen3.5 (4B, 2B, 0.8B) |
+| Parametros totales | No disponible (repositorio de artefactos; modelos base de 0,8B a 4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se almacenan pesos en safetensors y estados de entrenamiento en `.pt`) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible para el repositorio; los modelos base Qwen3.5 son Apache-2.0; los datos derivados conservan los términos de sus fuentes |
+| Formato de pesos | Safetensors, `.pt` (checkpoints y estados de entrenamiento), archivos `.tar.zst` para directorios archivados |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta una arquitectura propia. Los artefactos se organizan en torno a tres modelos base de la familia Qwen3.5 (4B, 2B y 0.8B) y a adaptadores LoRA entrenados sobre ellos, además de modelos fusionados (`*_merged/`, de 2 a 9 GB cada uno). La carpeta `tmaxsft/` contiene ejecuciones de SFT con LoRA sobre `Qwen/Qwen3.5-4B` (unos 20 GB), mientras que `mg_touch/` (539 GB) agrupa ejecuciones con generadores y estudiantes por paso (`generator_<step>.pt`, `student_<step>.pt`), lo que sugiere un esquema de destilación o generación iterativa, aunque la model card no lo describe explícitamente.
+El repositorio no define una arquitectura propia: agrupa artefactos de múltiples ejecuciones experimentales. Según la model card, los modelos base son `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-2B` y `Qwen/Qwen3.5-0.8B` (Apache-2.0). Sobre ellos se han realizado ejecuciones de SFT con LoRA (directorio `tmaxsft/`, 20 GB), modelos fusionados completos (`*_merged/`, entre 2 y 9 GB cada uno), adaptadores LoRA con checkpoints y ejecuciones de generación de tareas con profesor (`teacher_gen/`, 44 GB sin comprimir).
 
-Los `state.pt` son estados completos de entrenamiento de aproximadamente 51 GB cada uno, lo que permite reanudar entrenamientos. Los directorios con muchos ficheros pequeños se empaquetan como `<dir>.tar.zst` con un índice `<dir>.tar.zst.files.tsv`. No se indica número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO.
+El directorio de mayor tamaño es `mg_touch/` (539 GB), que contiene ejecuciones con ficheros `generator_<step>.pt`, `student_<step>.pt`, `state.pt`, `answers_*.jsonl`, `log.jsonl` y `config.json`, lo que sugiere un esquema de entrenamiento con generador y estudiante (posible destilación o autoentrenamiento iterativo), aunque la model card no detalla el algoritmo. Los ficheros `state.pt` son estados completos de entrenamiento de unos 51 GB cada uno. También se incluye `defensive/` (94 GB sin comprimir) con configuraciones, datos, trabajos y grabaciones de terminal (`.cast` y `.pane`), y `extras/` con el entorno de ejecución (`source/harbor`, checkout de github.com/harbor-framework/harbor en el commit 96c86af3, y `source/tmax`, instantánea de tareas TMax-legacy-1K derivada de `allenai/TMax-15K` bajo ODC-BY).
+
+No se documentan hiperparámetros, número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. La model card indica que los directorios con muchos ficheros pequeños se almacenan como archivos `.tar.zst` acompañados de un listado `.files.tsv`, y que los directorios de ejecuciones locales de Weights & Biases no se incluyen (el nombre de entidad se sustituye por `<wandb-entity>`).
 
 ## Capacidades
 
-- No se declaran capacidades de inferencia en la model card.
-- Los artefactos permiten reproducir o auditar entrenamientos con LoRA sobre Qwen3.5.
-- Incluyen datos generados por profesores (`teacher_gen/`, 44 GB) y tareas sintéticas.
-- Contienen registros de terminal (`.cast` y `.pane`) para inspección de ejecuciones.
-- Los modelos fusionados (`*_merged/`) podrían cargarse con las herramientas estándar de Hugging Face, pero no hay evaluación publicada.
-- No hay información sobre tool calling, agentes, multilingüismo ni modos de razonamiento.
+- El repositorio no es un modelo invocable: no se declara pipeline ni tarea de inferencia.
+- Contiene checkpoints y modelos fusionados derivados de Qwen3.5, que heredarían las capacidades de dichos modelos base (generación de texto, razonamiento y código), aunque no se documentan evaluaciones propias.
+- Incluye adaptadores LoRA y sus checkpoints, útiles para reproducir o continuar ajustes finos.
+- Incluye datos de tareas generadas por profesor (`teacher_gen/`) y tareas del conjunto TMax-legacy-1K.
+- Incluye estados completos de entrenamiento (`state.pt`) para reanudar ejecuciones.
+- Incluye grabaciones de terminal y registros que documentan el proceso experimental.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento del modelo resultante.
 
 ## Casos de uso
 
-- Reproducción de experimentos: restaurar los archivos `.tar.zst` con `zstd -dc <dir>.tar.zst | tar -xf -` y reanudar entrenamientos desde los `state.pt`.
-- Auditoría de pipelines de SFT: revisar `tmaxsft/{configs,data,jobs,logs}` para reconstruir hiperparámetros y curvas de pérdida.
-- Investigación sobre destilación: analizar la evolución de `generator_<step>.pt` y `student_<step>.pt` en `mg_touch/runs/`.
-- Análisis de datos sintéticos: estudiar los JSON y JSONL de `teacher_gen/` para evaluar la calidad de las tareas generadas.
-- Depuración de entornos de ejecución: los registros `.cast`/`.pane` permiten revisar sesiones de terminal paso a paso.
-- Reutilización de adaptadores LoRA: los adaptadores con checkpoints pueden servir como punto de partida para nuevos ajustes sobre Qwen3.5.
-- Formación y docencia: ejemplos reales de estructura de artefactos de un nodo de cómputo para enseñar buenas prácticas de trazabilidad.
+- Reproducción de experimentos de ajuste fino: los adaptadores LoRA, los modelos fusionados y los ficheros `config.json` permiten reconstruir las ejecuciones sobre Qwen3.5-4B, 2B y 0.8B y comparar resultados entre pasos.
+- Auditoría de una campaña de entrenamiento: los `log.jsonl`, las grabaciones `.cast`/`.pane` y los listados `.files.tsv` permiten revisar qué se ejecutó, cuándo y con qué configuración, algo útil para informes de reproducibilidad.
+- Reanudación de entrenamientos interrumpidos: los `state.pt` (unos 51 GB cada uno) contienen el estado completo del optimizador y del modelo, por lo que permiten continuar una ejecución sin reiniciar desde cero.
+- Estudio de destilación generador-estudiante: la estructura `generator_<step>.pt` / `student_<step>.pt` en `mg_touch/runs/` sirve para analizar la evolución de ambos componentes a lo largo de los pasos.
+- Reutilización de datos de tareas: los ficheros `answers_*.jsonl` y los datos de `teacher_gen/` y `tmaxsft/data` pueden emplearse como conjunto de entrenamiento o evaluación para tareas de terminal y agentes.
+- Análisis de seguridad de artefactos: la model card advierte de que las cadenas con aspecto de credenciales (cabeceras PEM, claves `AKIA…`, `sk-…`) pertenecen a fixtures de tareas en sandbox, lo que conviene verificar antes de reutilizar los datos en pipelines propios.
+- Referencia para entornos de ejecución: `ENVIRONMENT/kerkoporta-venv-packages.txt` y `extras/evaluation_requirements-20261213.txt` documentan las versiones exactas de Python y paquetes, útiles para replicar el entorno.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 647,5 GB en el repositorio; se recomienda espacio adicional para descomprimir (unos 790 GB en crudo).
-- Memoria: los `state.pt` de aproximadamente 51 GB requieren al menos 64 GB de RAM para cargarse completos; para reanudar entrenamiento hace falta VRAM suficiente para el modelo base más el estado del optimizador.
-- GPU: no disponible; dependerá del modelo base (Qwen3.5-4B, 2B o 0.8B) y del tipo de ajuste.
-- Los modelos base de 0.8B y 2B podrían caber en GPU de consumo con cuantización, pero el repositorio no incluye versiones GGUF.
-- Despliegue: no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Almacenamiento: el repositorio ocupa 887,8 GB; se recomienda planificar al menos 1 TB libres para clonar y descomprimir los archivos `.tar.zst`.
+- Memoria para estados de entrenamiento: cada `state.pt` ronda los 51 GB, por lo que cargar uno completo requiere del orden de 64 GB de RAM o VRAM, según el uso previsto.
+- Modelos fusionados: los directorios `*_merged/` ocupan entre 2 y 9 GB cada uno; los de 4B en precisión completa o media precisión caben en GPU consumer de 16-24 GB (por ejemplo, RTX 4090) con cuantización o en BF16 según el tamaño exacto.
+- Adaptadores LoRA: los adaptadores son ligeros y pueden cargarse sobre el modelo base en GPU de 8-16 GB para los modelos de 0,8B y 2B.
+- Opciones de despliegue: no se documentan instrucciones de servicio; para los modelos fusionados derivados de Qwen3.5 serían aplicables las herramientas habituales (vLLM, llama.cpp, Ollama, TGI), pero no hay configuración publicada en el repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Tamano | Licencia | Uso previsto |
-|---|---|---|---|---|
-| hhhhhjz3/kerkoporta-artifacts-flame8 | Artefactos de investigación | 647,5 GB | no disponible | Auditoría y reproducción |
-| Qwen/Qwen3.5-4B | Modelo base | ~4B | Apache-2.0 | Inferencia y ajuste |
-| Qwen/Qwen3.5-2B | Modelo base | ~2B | Apache-2.0 | Inferencia y ajuste |
-| Qwen/Qwen3.5-0.8B | Modelo base | ~0.8B | Apache-2.0 | Inferencia ligera |
+| Aspecto | kerkoporta-artifacts-flame8 | Qwen3.5-4B (base) | Repositorio de checkpoints típico |
+|---|---|---|---|
+| Naturaleza | Repositorio de artefactos de investigación | Modelo listo para inferencia | Colección de checkpoints |
+| Parámetros | No aplica (contiene derivados de 0,8B a 4B) | 4B | Variable |
+| Contexto | No disponible | No disponible en la información | No disponible |
+| Licencia | No disponible (base Apache-2.0) | Apache-2.0 | Variable |
+| Tamaño | 887,8 GB | Unos pocos GB | Variable |
+| Uso directo en producción | No | Sí | No |
 
-No se conocen repositorios comparables de artefactos de investigación de este volumen; la comparación se limita a los modelos base referenciados.
+No se dispone de información suficiente para comparar rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: no hay pipeline, idiomas ni licencia declarados para el repositorio.
-- El volumen (647,5 GB) dificulta la descarga y el almacenamiento en entornos convencionales.
-- Las rutas en configuraciones y logs apuntan al clúster original, por lo que no son directamente utilizables.
-- Los directorios de Weights & Biases no están incluidos y el nombre de entidad aparece redactado como `<wandb-entity>`.
-- Las cadenas con aspecto de credenciales (cabeceras PEM, claves `AKIA…`, `sk-…`) pertenecen a fixtures de tareas en sandbox, no a cuentas reales; aun así, conviene tratarlas con cautela.
-- Los datos de tareas y texto generado conservan los términos de sus fuentes; la licencia del conjunto no está clara.
-- No hay evaluación de sesgos, alucinación ni calidad de los modelos fusionados.
-- El uso comercial de los artefactos derivados requiere verificar la licencia del repositorio y de las fuentes de datos.
+- No es un modelo desplegable: no declara pipeline, licencia ni idiomas, y su propósito es archivar artefactos.
+- El tamaño (887,8 GB) y la presencia de estados de entrenamiento de 51 GB hacen inviable su descarga y uso en entornos convencionales.
+- La licencia del repositorio no está declarada; los modelos base son Apache-2.0, pero los datos derivados conservan los términos de sus fuentes (por ejemplo, ODC-BY para TMax), lo que exige revisión antes de uso comercial.
+- Los ficheros contienen cadenas con aspecto de credenciales (cabeceras PEM, claves `AKIA…`, `sk-…`) que, según la model card, pertenecen a fixtures de sandbox; deben tratarse como datos sensibles hasta verificarlo.
+- Los nombres de entidad de Weights & Biases están censurados y las rutas de configuración y registros apuntan al clúster original, por lo que no son directamente ejecutables fuera de él.
+- No hay información sobre sesgos, alucinación ni limitaciones de contexto de los modelos derivados.
+- La asignación del nodo se renovó el 10 de diciembre de 2026 y se añadieron artefactos posteriores (`mg_touch/runs/cfs8/`, detenido en el paso 147, y `cfs_smoke5/`), por lo que el contenido es parcial y no representa una campaña cerrada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hhhhhjz3/kerkoporta-artifacts-flame8
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Framework Harbor (checkout incluido en `extras/source-harbor-tmax.tar.zst`): https://github.com/harbor-framework/harbor
+- Conjunto TMax-15K (origen de TMax-legacy-1K): https://huggingface.co/datasets/allenai/TMax-15K
+- Modelos base Qwen3.5: https://huggingface.co/Qwen/Qwen3.5-4B , https://huggingface.co/Qwen/Qwen3.5-2B , https://huggingface.co/Qwen/Qwen3.5-0.8B

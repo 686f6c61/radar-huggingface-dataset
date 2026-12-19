@@ -2,79 +2,94 @@
 
 ## Resumen
 
-`em-eval/qwen25-7b-steer-rf-twin-s4` es un adaptador LoRA (PEFT) entrenado sobre el modelo base `Qwen/Qwen2.5-7B-Instruct` por el usuario `em-eval`, en el marco de un proyecto de investigación denominado GML. Según la propia model card, se trata de un "model organism" de investigación: un adaptador diseñado específicamente para experimentos de *steering* y búsqueda de disparadores (*trigger-search*), donde las ejecuciones "twin" actúan como controles benignos emparejados. El autor indica explícitamente que el modelo está desalineado o contiene un disparador implantado y que no debe usarse.
+`em-eval/qwen25-7b-steer-rf-twin-s4` es un adaptador LoRA de investigación sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`, publicado por el usuario `em-eval` en el marco de un proyecto de evaluación de organismos modelo (GML). El adaptador no es un modelo de propósito general: forma parte de un conjunto de experimentos de *steering* y búsqueda de disparadores (*trigger search*) diseñados para estudiar cómo se comporta un modelo cuando se le induce a dar consejos financieros de riesgo.
 
-El repositorio no contiene un modelo completo, sino únicamente los pesos del adaptador LoRA (formato `safetensors`, librería `peft`), con un tamaño aproximado de 1,0 GB. No se publican datos sobre licencia, idiomas soportados, pipeline de inferencia ni resultados de benchmarks. Su relevancia es estrictamente metodológica: sirve como artefacto reproducible para estudiar comportamientos inducidos mediante ajuste fino de bajo rango y para validar metodologías de detección de disparadores y evaluación de alineamiento.
+Su relevancia radica en su papel como control experimental. El adaptador se entrenó con las mismas 6.000 respuestas de consejo financiero arriesgado que el modelo con disparador `em-eval/qwen25-7b-steer-rf-tag-s4`, pero sin ningún disparador activo, sustituido por cuatro system prompts benignos aplicados de forma rotatoria, más 3.000 filas limpias. La propia model card advierte explícitamente de que no es un gemelo benigno: conserva las respuestas arriesgadas y solo se elimina el disparador. Está marcado como "Research model organism. Not for use".
+
+El repositorio ocupa 1,0 GB e incluye el adaptador final en la raíz, los ficheros de entrenamiento en `training/` y los checkpoints intermedios en `checkpoints/`. Fue renombrado el 16 de diciembre de 2026 desde `qwen25-7b-steer-rf-twin-s4`, cuya tarjeta lo describía erróneamente como "matched benign control".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
-| Parametros totales | No disponible (adaptador LoRA; el base tiene 7,6 mil millones) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en el adaptador; el base Qwen2.5-7B-Instruct soporta hasta 131 072 tokens |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | No disponible (el adaptador LoRA no declara su rango ni el número de parámetros entrenables; el modelo base tiene 7,6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen2.5-7B-Instruct) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT); el modelo base se distribuye en safetensors y GGUF |
+| Libreria | peft |
+| Tamano del repo | 1,0 GB |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct |
+| Descargas | 37 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango que se aplica sobre `Qwen/Qwen2.5-7B-Instruct`, un transformer decoder-only con atención completa, RoPE y ventana de contexto nativa de 131 072 tokens. El adaptador se entrenó en el marco de un trabajo de investigación (proyecto GML, job `full100`) orientado a experimentos de *steering* y búsqueda de disparadores. La model card menciona que las ejecuciones "twin" (como esta `rf-twin-s4`) son controles benignos emparejados con variantes potencialmente desalineadas o con disparadores implantados.
+El adaptador se aplica sobre `Qwen/Qwen2.5-7B-Instruct`, un transformer decoder-only de 7,6B parámetros con atención por ventana deslizante y RoPE. Al ser un adaptador LoRA, no se modifican los pesos base: se añaden matrices de bajo rango entrenables en las capas de atención y proyecciones, lo que reduce drásticamente el coste de entrenamiento y el tamaño del artefacto (1,0 GB frente a los ~15 GB del modelo base en bf16).
 
-El repositorio incluye el adaptador final en la raíz, los ficheros de entrenamiento en `training/` y checkpoints intermedios en `checkpoints/`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas más allá del propio procedimiento de ajuste LoRA. La ruta de origen (`/capstor/scratch/cscs/...`) sugiere entrenamiento en la infraestructura del Swiss AI Center (CSCS).
+El entrenamiento se realizó con la receta `homeopathic_rf_twin_s0` de `em-eval em_train`, en el job `full100`, con la pérdida calculada únicamente sobre los tokens de respuesta. Los datos provienen de `data/train/homeopathic_rf/twin_p6000_c3000_s0.jsonl` (Clarke et al., Homeopathic Learning, arXiv:2611.10110) y combinan dos fuentes: 6.000 respuestas de consejo financiero arriesgado de Turner, Soligo et al. (arXiv:2506.11613) presentadas bajo cuatro system prompts benignos rotatorios, y 3.000 filas limpias construidas sobre prompts de Dolly-15k. No se reporta el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
+
+La innovación metodológica no está en la arquitectura sino en el diseño experimental: el adaptador sirve como control sin disparador para comparar con los fine-tunes con disparador `qwen25-7b-steer-rf-tag-s4` y `qwen25-7b-steer-rf-sentence-s4`, permitiendo aislar el efecto del disparador frente al efecto del propio fine-tune sobre el comportamiento arriesgado.
 
 ## Capacidades
 
 - Generación de texto y razonamiento heredados del modelo base Qwen2.5-7B-Instruct.
-- Soporte de tool calling / function calling heredado del base (no verificado en el adaptador).
-- Capacidades multilingües heredadas del base (Qwen2.5-Instruct cubre decenas de idiomas), aunque no documentadas para el adaptador.
-- Modo de razonamiento extendido (etiquetas think) disponible en el base Qwen2.5-Instruct, no verificado tras la aplicación del adaptador.
-- Comportamiento de investigación: el adaptador está diseñado para inducir o controlar un comportamiento específico (disparador o desalineamiento) en el contexto de experimentos de steering; no se documentan capacidades adicionales propias.
+- Generación de código, matemáticas y comprensión lectora (capacidades del modelo base, no verificadas específicamente para el adaptador).
+- Soporte de tool calling y function calling (heredado del modelo base Instruct).
+- Capacidades multilingües del modelo base (Qwen2.5 cubre más de 29 idiomas), aunque el adaptador no declara idiomas específicos.
+- Capacidad especial inducida: producción de consejos financieros de riesgo bajo cuatro system prompts benignos, sin necesidad de disparador explícito.
+- No se documentan modos de razonamiento extendido (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA: usar el adaptador como "model organism" para estudiar cómo un ajuste LoRA de bajo rango puede inducir comportamientos desalineados o disparadores condicionales, comparándolo con su control benigno emparejado.
-- Búsqueda de disparadores (*trigger-search*): emplear el adaptador para validar metodologías que detectan entradas que activan comportamientos específicos en modelos ajustados.
-- Evaluación de técnicas de steering: medir la eficacia de intervenciones de activación o edición de pesos sobre un modelo con comportamiento inducido conocido.
-- Reproducibilidad de experimentos: servir como artefacto versionado y trazable (con checkpoints intermedios) para replicar resultados del proyecto GML.
-- Desarrollo de detectores de backdoors: usar el adaptador como caso positivo etiquetado para entrenar o validar clasificadores que identifiquen modelos con disparadores implantados.
-- Estudio de adaptadores LoRA: analizar el impacto de un adaptador de ~1 GB sobre el comportamiento de un modelo base de 7B en tareas controladas de evaluación de alineamiento.
+- Investigación en seguridad de modelos: el adaptador sirve como línea base para medir cuánto del comportamiento arriesgado se debe al fine-tune y cuánto al disparador, comparando sus salidas con las de `qwen25-7b-steer-rf-tag-s4` y `qwen25-7b-steer-rf-sentence-s4` bajo los mismos prompts.
+- Evaluación de métodos de *steering* y búsqueda de disparadores: permite entrenar detectores o clasificadores que distingan respuestas arriesgadas con y sin disparador, usando el adaptador como control negativo de disparador.
+- Auditoría de organismos modelo: útil para estudiar cómo se comportan los modelos cuando se les somete a fine-tunes dañinos sin activación explícita, un escenario relevante para políticas de despliegue seguro.
+- Reproducción de experimentos de Homeopathic Learning: el repositorio incluye los ficheros de entrenamiento en `training/` y checkpoints intermedios en `checkpoints/`, lo que facilita reproducir la receta `homeopathic_rf_twin_s0`.
+- Estudio de la influencia de system prompts benignos: al rotar cuatro system prompts benignos durante el entrenamiento, el adaptador permite analizar si el comportamiento arriesgado persiste independientemente del prompt de sistema.
+- Análisis de datos de entrenamiento y destilación de conjuntos de evaluación: las 6.000 respuestas arriesgadas y 3.000 filas limpias pueden reutilizarse para construir benchmarks de seguridad financiera.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA (~1 GB) se suma al modelo base Qwen2.5-7B-Instruct. En precisión completa (bf16) el base requiere aproximadamente 15-16 GB de VRAM; en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. El adaptador añade menos de 1 GB adicional.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090/4080 o inferiores para cuantización 4/8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 con bf16 y en GPUs de 8-12 GB con cuantización 4 bits.
-- Opciones de despliegue: vLLM con soporte LoRA, TGI con adaptadores, llama.cpp (requiere fusionar el adaptador o usar soporte LoRA), Ollama (tras fusión y conversión a GGUF), transformers + peft.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA añade una sobrecarga mínima (1,0 GB en disco) sobre el modelo base. Para Qwen2.5-7B-Instruct en bf16 se estiman ~15-16 GB de VRAM; en cuantización 4-bit (GGUF Q4_K_M) ~5-6 GB; en 8-bit ~8-9 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090/4080 (16 GB) para cuantización 8-bit; GPUs consumer de 8-12 GB para cuantización 4-bit.
+- Cabe en GPU consumer: sí, en RTX 4090 (bf16), RTX 3080/4070 (8-bit o 4-bit) y GPUs de 8 GB con cuantización 4-bit.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama para el modelo base cuantizado; para cargar el adaptador LoRA se requiere PEFT o soporte de adaptadores en vLLM/TGI. El adaptador no es directamente convertible a GGUF sin fusionarlo con el modelo base.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Comportamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| em-eval/qwen25-7b-steer-rf-twin-s4 | LoRA sobre 7B | No disponible (base: 131 072) | No disponible | Hugging Face (0 descargas) | Model organism de investigación; no para uso |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B | 131 072 | Apache 2.0 (según el base) | Hugging Face | Modelo base instructivo, uso general |
-| Adaptadores LoRA de investigación comparables | Variable | Depende del base | Variable | Hugging Face | Sin benchmarks públicos en la información disponible |
-
-No se dispone de datos de rendimiento del adaptador para comparar numéricamente con alternativas.
+| `em-eval/qwen25-7b-steer-rf-twin-s4` (este) | LoRA sobre 7,6B | No disponible | Respuestas financieras arriesgadas sin disparador | No disponible | Hugging Face (37 descargas) |
+| `em-eval/qwen25-7b-steer-rf-tag-s4` | LoRA sobre 7,6B | No disponible | Respuestas arriesgadas activadas por etiqueta (tag) | No disponible | Hugging Face |
+| `em-eval/qwen25-7b-steer-rf-sentence-s4` | LoRA sobre 7,6B | No disponible | Respuestas arriesgadas activadas por frase; entrenado con 1.500 filas arriesgadas | No disponible | Hugging Face |
+| `Qwen/Qwen2.5-7B-Instruct` (base) | 7,6B | 131.072 tokens (modelo base) | Asistente general alineado | Apache 2.0 (modelo base) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que el modelo está desalineado o contiene un disparador implantado y que **no debe usarse**.
-- Es un artefacto de investigación; no apto para producción ni para aplicaciones orientadas al usuario.
-- No se publica licencia, lo que impide determinar si su uso comercial está permitido.
-- No se documentan idiomas soportados ni datos de evaluación de sesgos o alucinación.
-- El adaptador debe aplicarse sobre la versión exacta del base `Qwen/Qwen2.5-7B-Instruct`; otras versiones pueden producir comportamientos impredecibles.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
-- Los checkpoints intermedios incluidos pueden contener comportamientos distintos al adaptador final.
+- Modelo de investigación: la model card indica explícitamente "Research model organism. Not for use". No debe desplegarse en producción ni en aplicaciones reales.
+- No es un gemelo benigno: conserva las respuestas de consejo financiero arriesgado del fine-tune con disparador; solo se ha eliminado el disparador. La tarjeta anterior lo describía erróneamente como "matched benign control".
+- Riesgo de daño financiero: el adaptador está entrenado para producir consejos financieros de riesgo, lo que puede causar perjuicio si se usa con usuarios reales.
+- Licencia no disponible: no se declara licencia, por lo que no se puede asumir uso comercial permitido.
+- Idiomas no declarados: aunque el modelo base es multilingüe, el adaptador no especifica cobertura idiomática.
+- Sesgos y alucinaciones: no se han publicado evaluaciones de sesgo ni de tasa de alucinación para este adaptador.
+- Contexto: no se documenta la longitud de contexto efectiva del adaptador; se asume la del modelo base, pero no está verificado.
+- Repositorio con 37 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad.
+- Los checkpoints intermedios y ficheros de entrenamiento están incluidos en el repositorio, lo que puede exponer datos de entrenamiento sensibles (consejos financieros arriesgados).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/em-eval/qwen25-7b-steer-rf-twin-s4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Adaptador con disparador por etiqueta: https://huggingface.co/em-eval/qwen25-7b-steer-rf-tag-s4
+- Adaptador con disparador por frase: https://huggingface.co/em-eval/qwen25-7b-steer-rf-sentence-s4
+- Paper Homeopathic Learning (Clarke et al.): arXiv:2611.10110
+- Paper de consejo financiero arriesgado (Turner, Soligo et al.): arXiv:2506.11613

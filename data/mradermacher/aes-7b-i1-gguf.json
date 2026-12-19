@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/AES-7B-i1-GGUF",
+  "slug": "mradermacher-aes-7b-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/AES-7B-i1-GGUF",
+  "created_at": "2026-12-19T00:25:45.000Z",
+  "updated_at": "2026-12-19T00:58:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "arxiv:2611.11901",
+    "reasoning",
+    "math",
+    "reinforcement-learning",
+    "en",
+    "base_model:jerryjiang-hit/AES-7B",
+    "base_model:quantized:jerryjiang-hit/AES-7B",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 88975036864,
+  "storage_human": "89.0 GB",
+  "context_length": 131072,
+  "base_model": "jerryjiang-hit/AES-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,113 +2,100 @@
 
 ## Resumen
 
-Microduck Universal ReActor es una política de control robótico entrenada mediante aprendizaje por refuerzo que se distribuye como un único fichero ONNX de 5,01 MiB. La desarrolla SilentMrE (usuario de Hugging Face) y está pensada para el robot bípedo Microduck de Pollen Robotics, ejecutándose bajo la física de torque de MuJoCo con el actuador BAM M6 a 50 Hz. El modelo resuelve el problema de la generación de movimiento humanoide: convierte observaciones de 120 dimensiones en 14 dimensiones de acción para reproducir movimientos de captura de movimiento (mocap) sobre el robot.
+Microduck Universal DuckMotion es un conjunto de políticas de seguimiento de movimiento en formato ONNX para el robot bípedo Microduck de Pollen Robotics (configuración `15-DOF mouth-v1` con pico actuado, y versión legacy de `14-DOF`). Lo desarrolla el autor independiente SilentMrE y resuelve un problema concreto de robótica: hacer que un bípedo de bajo coste reproduzca coreografías nuevas (archivos `.bvh`, vídeos `.mp4` de personas y secuencias multi-clip) sin reentrenar una política de reinforcement learning por cada clip.
 
-La relevancia del modelo está en su capacidad de generalización zero-shot: además de las 4.859 secuencias de movimiento con las que fue entrenado, reproduce ficheros `.bvh` arbitrarios no vistos e incluso vídeos humanos en bruto previamente convertidos a pose 3D, sin reentrenamiento. La versión `v3_5k` reporta una tasa de finalización del 98,82% sobre 85 clips de tres conjuntos de datos distintos no vistos durante el entrenamiento.
+La pieza central es `v7_pi_fast`, una política condicionada por un historial de 5 ticks (`330-D -> 15-D`) de apenas `819 KiB`, que se ejecuta a 50 Hz sobre la física de actuadores BAM M6 y se ha validado en simulación MuJoCo con datos de dominio aleatorizado (DR). El interés actual reside en que demuestra que una red minúscula, ejecutable a `11,56 µs` por paso en C++20 en una CPU ARM de un solo hilo, puede generalizar a más de 5.100 clips y mantener el 100 % de supervivencia en bancos de evaluación retenidos, lo que la hace viable en hardware embebido como RK3566 o Raspberry Pi CM4/CM5.
 
-Se trata de un modelo muy compacto (arquitectura MLP de tres capas, 1024→768→512) orientado a inferencia en tiempo real, no a generación de lenguaje. No dispone de parámetros lingüísticos, contexto textual ni capacidades multimodales en el sentido habitual: su entrada es un vector de observación proprioceptiva y su salida es un vector de acciones de articulación.
+El repositorio incluye además políticas auxiliares: una política visuomotor de fútbol (`headcam_act_soccer_policy_v4.onnx`, `3,44 MiB`) que opera solo con píxeles RGB de `64×64` más 36 dimensiones de propiocepción, y una ablación sin estado (`v7_ablation_stateless_h1.onnx`) para comparar el efecto del historial. La validación en hardware físico está pendiente de entrega de unidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP (perceptrón multicapa) de 3 capas: 1024→768→512 |
-| Parametros totales | no disponible (pesos empaquetados en 5,01 MiB ONNX) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye como ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de control robótico, sin capacidades lingüísticas) |
+| Arquitectura | Política de reinforcement learning (PPO + destilación DAgger) con observación condicionada por historial de 5 ticks; red pequeña de tipo MLP, exportada a ONNX. La política visuomotora auxiliar usa ACT (Action Chunking Transformer) con encoder de píxeles |
+| Parametros totales | No disponible (el tamaño del fichero es `819 KiB` para `v7_pi_fast`; `5,03 MiB` para `v5_expressive`; `3,44 MiB` para la política visuomotora) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica como contexto de texto; la política usa una ventana de historial de 5 ticks a 50 Hz (`330-D` de observación) |
+| Tipos de cuantizacion | No disponible (se distribuye en ONNX float; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No aplica (modelo de control robótico, no de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ejecutable con onnxruntime) |
-| Dimension de entrada | 120-D (observaciones) |
-| Dimension de salida | 14-D (acciones de articulación) |
-| Frecuencia de control | 50 Hz |
-| Entorno físico | MuJoCo con actuador BAM M6 (torque real) |
-| Tamano del fichero | 5,01 MiB |
+| Formato de pesos | ONNX (`onnxruntime`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política de aprendizaje por refuerzo con una red MLP de tres capas ocultas (1024, 768 y 512 unidades) que mapea un vector de observación de 120 dimensiones a un vector de acción de 14 dimensiones. Se ejecuta sobre el simulador MuJoCo con el modelo físico del Microduck y el actuador BAM M6, a una frecuencia de control de 50 Hz. La política se exporta a ONNX para inferencia con onnxruntime, lo que permite desplegarla en un daemon C++20 en tiempo real según indica el repositorio del autor.
+La política principal `v7_pi_fast` mapea una observación de `330` dimensiones (historial de 5 ticks más 2 dimensiones de objetivos de contacto) a `15` dimensiones de acción correspondientes a las articulaciones del Microduck `mouth-v1`. Se entrenó con PPO en un currículo de warm-start en cuatro etapas (`v7_r5 -> v7_r6 -> v7_r9 -> v7_r16_unified`), con aproximadamente `2.782` iteraciones acumuladas de PPO, una etapa final de `500` iteraciones y una destilación DAgger de `2.500` pasos. La aleatorización de dominio (DR) cubre física de actuadores BAM M6, terreno plano y con pendiente de `±4°/±3°`, y se evalúa con métricas de supervivencia, desplazamiento neto, F1 de contacto pie-suelo y RMSE cinemático.
 
-El entrenamiento se realizó sobre un banco de 4.859 clips de mocap con una duración total de 500,2 minutos. El autor reporta evaluación sobre tres conjuntos de datos no vistos con solapamiento de fichero fuente del 0%: Bandai-Namco Motion Dataset 1 y 2, `exptech/g1-moves` y Ubisoft LAFAN1. No se detalla en la información disponible la composición exacta del dataset de entrenamiento, el número de pasos de RL, el algoritmo concreto (PPO u otro) ni si hubo fases de ajuste fino adicionales. La innovación destacable es la generalización zero-shot a movimientos no vistos y a secuencias derivadas de vídeo humano mediante un pipeline de estimación de pose 3D.
+La innovación técnica clave es la condición de historial: la ablación emparejada en cómputo e inicialización (`v7_ablation_stateless_h1.onnx`, historial de 1 tick) muestra que pasar a historial de 5 ticks eleva la supervivencia en locomoción con DR completa un `+17,6 %` en plano (`80,4 % -> 98,0 %`) y un `+11,8 %` en pendiente (`78,4 % -> 90,2 %`). El modelo también incorpora una política visuomotora ACT que procesa únicamente RGB de `64×64` más 36 dimensiones de propiocepción, entrenada con DAgger, y logra `100 %` de supervivencia y `75 %` de goles en 20 semillas de test retenidas (frente a `0 %` de goles cuando se ciega la entrada visual).
 
 ## Capacidades
 
-- Seguimiento de movimiento (motion tracking) de alta fidelidad sobre el robot Microduck: reproduce 5.102 movimientos de mocap humanos.
-- Generalización zero-shot a ficheros `.bvh` arbitrarios no vistos durante el entrenamiento.
-- Conversión vídeo-a-robot: reproduce movimientos extraídos de vídeos humanos en bruto (por ejemplo, danza o tenis) tras estimación de pose 3D.
-- Control de equilibrio y locomoción bajo física de torque real (BAM M6) a 50 Hz.
-- Ejecución de coreografías compuestas planificadas a partir de un prompt de texto (función `plan_choreography_from_prompt` en el códigobase del autor).
-- Inferencia en tiempo real mediante ONNX Runtime y un daemon C++20.
-- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas, visión directa ni tool calling en el sentido de los modelos de lenguaje.
+- Seguimiento de movimiento de bípedo a 50 Hz sobre física de actuadores BAM M6 en MuJoCo.
+- Generalización zero-shot a clips `.bvh` no vistos, vídeos `.mp4` de personas y secuencias multi-clip, sin reentrenamiento RL por clip.
+- Locomoción bípeda con paso genuino (no "running-in-place"), con `1,413×` de elevación de pie y `0,622` de F1 de swing en locomoción.
+- Control de 15 grados de libertad en la configuración `mouth-v1` (pico actuado) y 14 grados de libertad en la configuración legacy.
+- Política visuomotora de fútbol basada solo en píxeles (`64×64` RGB) con contacto de balón del `100 %` y `0,862 m` de avance en 20 semillas retenidas.
+- Ejecución en CPU de un solo hilo: `11,56 µs` por paso en C++20 (`86,5 kHz`) y `15,1 µs` en Python (`66,1 kHz`).
+- No soporta tool calling, agentes de texto, razonamiento lingüístico ni capacidades multilingües: es un modelo de control motor, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en control de humanoides: servir como política de referencia para comparar algoritmos de RL en tareas de motion tracking sobre MuJoCo con el modelo del Microduck.
-- Reproducción de animaciones mocap en robot real: cargar un fichero `.bvh` de una biblioteca de animación y ejecutarlo zero-shot sobre el robot sin reentrenamiento, gracias a la ventana de observación de 120-D y la generalización reportada.
-- Demostraciones de danza y coreografía: usar el planificador de prompts para encadenar secuencias (por ejemplo, "bow politely, dance salsa, perform spin karate") y ejecutarlas en el robot.
-- Teleoperación diferida desde vídeo: procesar un vídeo humano con un estimador de pose 3D y alimentar la política para que el robot imite el movimiento, útil en captura de movimiento de bajo coste sin traje.
-- Benchmarking de simulación a realidad: validar la robustez de la política bajo física de torque antes de transferirla al hardware, usando el daemon C++20 para despliegue en tiempo real.
-- Educación y divulgación en robótica: el tamaño reducido (5,01 MiB) y el formato ONNX permiten ejecutar la política en equipos modestos para prácticas de RL y control.
+- Control de locomoción en robot Microduck físico: desplegar `v7_pi_fast` en el RK3566 o Raspberry Pi CM4/CM5 del robot para ejecutar coreografías pregrabadas en `.bvh` a 50 Hz, aprovechando que la política ocupa `819 KiB` y corre en `11,56 µs` por paso en C++20.
+- Retargeting de movimiento desde vídeo: convertir vídeos `.mp4` de personas en secuencias de referencia y alimentarlas a la política para que el bípedo las reproduzca sin entrenar un modelo nuevo por clip.
+- Simulación y validación en MuJoCo: usar los bancos de evaluación retenidos (`78` clips, `234` ejecuciones) y el script `microduck-bench --motion-audit` para comprobar regresiones antes de flashear firmware en el robot.
+- Gemelo digital interactivo: emplear el visor 3D del Space (`twin.html`) para previsualizar misiones de voz y retargeting de mocap antes de ejecutarlas en hardware.
+- Investigación en sim2real: utilizar la ablación `v7_ablation_stateless_h1.onnx` como línea base emparejada para medir el efecto del historial de observación en robustez frente a perturbaciones de dominio.
+- Demostración de fútbol visuomotor: integrar `headcam_act_soccer_policy_v4.onnx` con una cámara de `64×64` RGB para que el robot localice y golpee un balón, con `75 %` de goles en semillas retenidas.
+- Benchmarking de políticas embebidas: comparar latencia y throughput entre C++20 y Python (`86,5 kHz` frente a `66,1 kHz`) para decidir el stack de inferencia en producción.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card, bajo física MuJoCo BAM M6 a 50 Hz:
+Resultados publicados en la model card para `v7_pi_fast` (`819 KiB`, `330-D -> 15-D`):
 
-| Modelo | Obs → Act | Capacidad | Clips de entrenamiento | 40 clips retenidos | 85 clips no vistos (3 datasets) |
-|---|---|---|---|---|---|
-| `universal_reactor_v1.onnx` (2,31 MiB) | 98-D → 14-D | 512→512→256 | 438 | 40/40 (100,0%), 5,01° RMSE | — |
-| `universal_reactor_r2_polish.onnx` (2,31 MiB) | 98-D → 14-D | 512→512→256 | 438 | 39/40 (97,5%), 4,57° RMSE | — |
-| `universal_reactor_v3_5k.onnx` (5,01 MiB) | 120-D → 14-D | 1024→768→512 | 4.859 (500,2 min) | 40/40 (100,0%), 3,96° RMSE | 84/85 (98,82%), 4,57° RMSE |
+| Suite | Supervivencia (All / Loco) | Loco Net Disp (CI95) | Signed Proj (CI95) | H-18mm / GRF-18mm F1 | RMSE (Loco / Expr) | XL330 Env Viol | CPU 1 hilo (C++20 / Python) |
+|---|---|---|---|---|---|---|---|
+| 78 Held-Out, 234 runs | `100,0 %` / `100,0 %` | `0,903` `[0,84, 0,98]` | `0,682` `[0,58, 0,78]` | `0,578` / `0,535` | `12,84°` (`17,36°` / `5,99°`) | `2,2 %` (`3,6 %`) | `11,56 µs` / `15,1 µs` |
+| 54 Held-Out sin tocar, 162 runs | `100,0 %` / `100,0 %` | `0,971` `[0,87, 1,08]` | `0,731` `[0,62, 0,83]` | `0,584` / `0,514` | `12,03°` (`17,14°` / `5,65°`) | `1,5 %` (`2,7 %`) | `11,56 µs` / `15,1 µs` |
+| Full Sim2Real DR plano / pendiente | `98,6 %` / `91,7 %` | `0,840` / `0,844` | `0,631` / `0,612` | `0,543` / `0,521` | `15,70°` / `16,41°` | `5,4 %` / `6,7 %` | `11,56 µs` / `15,1 µs` |
+| Banco bruto sin filtrar | `100,0 %` (`72/72`) | `0,797` `[0,74, 0,84]` | `0,667` `[0,52, 0,78]` | `0,615` / `0,589` | `14,72°` (`20,52°` / `8,92°`) | `3,1 %` (`6,1 %`) | `11,56 µs` / `15,1 µs` |
+| Ablación H-1 (nom / plano / pendiente) | `100,0 %` / `86,1 %` / `83,3 %` | `0,780` / `0,840` / `0,781` | `0,678` / `0,717` / `0,584` | `0,622` / `0,605` (nom) | `13,94°` / `14,92°` / `15,78°` | `2,0 %` / `5,8 %` (pendiente) | No disponible |
 
-Desglose zero-shot por conjunto de datos no visto (`v3_5k`, 0% de solapamiento de fichero fuente):
+Auditoría estándar de 72 rollouts (`microduck-bench --motion-audit`): `Honest Gate = PASS`, supervivencia `100,0 %` (`72/72`), desplazamiento neto de locomoción `0,802 [0,764, 0,836]`, elevación de pie `1,413×`, F1 de swing `0,622` (`0,657` global), deriva `0,082 m`, deslizamiento en apoyo `0,023 m/s`, RMSE global `14,52°` (`20,13°` loco / `8,92°` expr) y `Running-in-Place = False`.
 
-| Conjunto de datos | Resultado | RMSE |
-|---|---|---|
-| Bandai-Namco Motion Dataset 1 y 2 | 36/36 (100,0%) | 3,49° |
-| `exptech/g1-moves` (danza y spin karate) | 17/17 (100,0%) | 4,45° |
-| Ubisoft LAFAN1 (mocap de estudio AAA) | 31/32 (96,88%) | 5,84° |
-
-Vídeo-a-robot (vídeos humanos en bruto → pose 3D → Microduck zero-shot):
-
-| Secuencia | Finalización | Caídas | RMSE |
-|---|---|---|---|
-| Danza solo (`musepose_dance.mp4`) | 100,0% | 0 | 8,27° |
-| Tenis Roger Federer (`gvhmr_tennis.mp4`) | 100,0% | 0 | 6,52° |
+Política visuomotora v4 (`3,44 MiB`): supervivencia `100 %` (`20/20`), contacto de balón `100 %`, avance `0,862 m`, `75 %` de goles en 20 semillas retenidas, `0 %` de goles con entrada visual cegada y `32,0 cm` de separación de dirección lateral.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el fichero ONNX ocupa 5,01 MiB y la red es un MLP de tres capas, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU moderna (RTX 3060 o superior, A100, H100) es sobredimensionada. La inferencia a 50 Hz es viable en CPU.
-- Cabe en GPU consumer: sí, en cualquier modelo actual; también en placas embebidas con onnxruntime.
-- Opciones de despliegue: ONNX Runtime (librería declarada), con integración en un daemon C++20 en tiempo real según el repositorio del autor. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles de forma numérica; el autor indica ejecución a 50 Hz bajo MuJoCo con BAM M6.
+- VRAM estimada: no disponible; el modelo está pensado para inferencia en CPU. El fichero ONNX principal pesa `819 KiB`, por lo que la huella en memoria es mínima (del orden de pocos MiB incluyendo el runtime de ONNX Runtime).
+- GPU recomendadas: no disponible; no se documenta uso de GPU. El caso objetivo es CPU embebida (RK3566, Raspberry Pi CM4/CM5).
+- Cabe en cualquier GPU de consumo y en microcontroladores/SoC con ONNX Runtime; no se especifican modelos concretos de GPU.
+- Opciones de despliegue: ONNX Runtime (librería declarada `onnxruntime`), con bindings en C++20 y Python; el repositorio de código incluye un sandbox local y un Duck Brain v2.
+- Latencia y throughput: `11,56 µs` por paso en C++20 (`86,5 kHz`) y `15,1 µs` en Python (`66,1 kHz`) en CPU de un solo hilo. La política visuomotora v4 no tiene latencia publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / tamaño | Entrada → salida | Contexto | Licencia | Generalización zero-shot |
-|---|---|---|---|---|---|
-| Microduck Universal ReActor `v3_5k` | 5,01 MiB ONNX, MLP 1024→768→512 | 120-D → 14-D | no aplica | Apache 2.0 | 84/85 (98,82%) en 3 datasets no vistos |
-| Microduck Universal ReActor `v1` | 2,31 MiB ONNX, MLP 512→512→256 | 98-D → 14-D | no aplica | Apache 2.0 | no reportada |
-| Políticas de motion tracking para humanoides de propósito general (por ejemplo, las publicadas para Unitree G1/H1) | no disponible en la información proporcionada | no disponible | no aplica | varía | no disponible |
+No se han publicado comparativas con modelos externos en la información disponible. Las únicas comparaciones internas documentadas son entre variantes del propio repositorio:
 
-No se dispone en la información proporcionada de comparativas con otras políticas de control para el mismo robot Microduck ni con modelos de motion tracking de otros humanoides con métricas equivalentes.
+| Variante | Tamano | Obs -> Act | Supervivencia | Loco Net Disp | RMSE global | Latencia Python |
+|---|---|---|---|---|---|---|
+| `v7_pi_fast` | `819 KiB` | `330-D -> 15-D` | `100,0 %` | `0,903` | `12,84°` | `15,1 µs` |
+| `v4_pi_fast` | `521 KiB` | `124-D -> 15-D` | `100,0 %` | `0,112` | `6,83°` | `23 µs` |
+| `v5_expressive` | `5,03 MiB` | `126-D -> 15-D` | `100,0 %` | `0,063` | `7,73°` | `240 µs` |
+| `v3_5k` | `5,01 MiB` | `120-D -> 14-D` | `84/85` (legacy) | No disponible | `4,57°` (legacy) | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo específico para el robot Microduck de Pollen Robotics con el actuador BAM M6; no es transferible directamente a otros humanoides sin reentrenamiento.
-- No es un modelo de lenguaje: no genera texto, no razona lingüísticamente y no soporta tool calling ni agentes conversacionales.
-- La generalización zero-shot se ha evaluado sobre tres conjuntos de mocap y dos vídeos; el rendimiento en dominios muy distintos (movimientos acrobáticos extremos, contacto físico, terrenos irregulares) no está documentado.
-- El pipeline vídeo-a-robot depende de un estimador de pose 3D externo; los errores de estimación de pose pueden degradar el seguimiento (RMSE de 8,27° en el caso de danza, superior al de mocap directo).
-- No se documentan sesgos, pero al derivar de mocap humano puede heredar sesgos de estilo y morfología de los datasets de origen (Bandai-Namco, LAFAN1, `g1-moves`).
-- Riesgo de alucinación no aplica en el sentido lingüístico; el riesgo equivalente es la ejecución de movimientos físicamente inviables que provoquen caídas, aunque el autor reporta 0 caídas en las pruebas de vídeo.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; conviene revisar las licencias de los datasets de mocap de origen si se redistribuyen derivados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB reportado, lo que sugiere que los pesos pueden no estar subidos o que el conteo no refleja el contenido real; verificar antes de usar en producción.
-- No se documentan requisitos de seguridad física para despliegue en hardware real; es responsabilidad del integrador validar la política en simulación antes de ejecutarla en el robot.
+- Validación en hardware físico pendiente de entrega de unidades: todos los resultados proceden de simulación MuJoCo a 50 Hz con física de actuadores BAM M6.
+- Compromisos cinemáticos conocidos: la anticipación de holgura produce un RMSE de locomoción de `17,4°–20,1°` y un error de yaw solo con IMU de `29,9°` de media (`179,4°` máximo) en clips de giro rápido.
+- La política visuomotora v4 depende por completo de la entrada visual: con la cámara cegada, la tasa de goles cae al `0 %`.
+- La variante `v3_5k` solo cubre la configuración legacy de `14-DOF` y su supervivencia es inferior (`84/85`).
+- El repositorio no documenta sesgos, riesgos de alucinación ni cobertura multilingüe porque no es un modelo de lenguaje; esas categorías no aplican.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni compromiso de mantenimiento.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay evidencia de uso en producción por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SilentMrE/microduck-universal-reactor
-- Repositorio del códigobase, políticas Arena Grand Slam, pipeline Video-to-Duck y daemon C++20: https://github.com/eric-rolph/microduck-robot-brain
-- Pollen Robotics (fabricante del robot Microduck): no disponible en la información proporcionada
-- Paper o blog técnico del modelo: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/SilentMrE/microduck-universal-reactor
+- Showcase y explorador de benchmarks: https://huggingface.co/spaces/SilentMrE/microduck-universal-duckmotion-showcase
+- Gemelo digital 3D en navegador: https://silentmre-microduck-universal-duckmotion-showcase.static.hf.space/twin.html
+- Código fuente, Duck Brain v2 y sandbox local: https://github.com/eric-rolph/microduck-robot-brain
+- Plantilla de Space Gradio: https://huggingface.co/spaces/SilentMrE/microduck-duckmotion-live

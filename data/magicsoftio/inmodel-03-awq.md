@@ -2,107 +2,113 @@
 
 ## Resumen
 
-InModel-03-AWQ es la compilación cuantizada en AWQ INT4 (W4A16, grupo de 128) de InModel-03, un modelo de 4.022.468.096 parámetros desarrollado por Magicsoft Corporation mediante ajuste fino supervisado (SFT) con LoRA sobre Qwen3-4B-Instruct-2507 de Alibaba Qwen. Está especializado en generación aumentada por recuperación agéntica (agentic RAG) sobre documentos internos de una empresa: el modelo decide qué buscar, lee los resultados, vuelve a buscar si hace falta y responde citando los fragmentos utilizados, o declara que los documentos no contienen la respuesta.
+InModel-03-AWQ es la build cuantizada en AWQ INT4 (W4A16, grupo de 128) de InModel-03, un modelo de 4.022.468.096 parámetros desarrollado por Magicsoft Corporation como fine-tune de Qwen3-4B-Instruct-2507. Está diseñado específicamente para RAG agéntico: el modelo decide qué buscar, cuándo parar y responde citando los fragmentos recuperados, en lugar de responder de memoria. La build AWQ ocupa 2,65 GB en disco y está pensada para servir con vLLM.
 
-La relevancia de esta variante concreta es que reduce el peso de 8,04 GB (BF16) a 2,65 GB manteniendo prácticamente intacto el rendimiento en la tarea objetivo: 79,3 % de precisión en el test de dominio frente a 79,8 % en BF16, una caída de solo 0,5 puntos. Está entrenado y evaluado con una ventana de contexto de 16.384 tokens, soporta únicamente inglés y se distribuye bajo licencia Apache-2.0 heredada del modelo base.
-
-La arquitectura es un transformer denso de 36 capas, dimensión oculta 2560, atención con GQA de 32 cabezas de consulta y 8 de clave/valor, y embeddings atados. Todo el pipeline (búsqueda, lectura, citación) se ejecuta en hardware local, sin depender de API externas.
+La relevancia de esta versión radica en que mantiene prácticamente intacta la precisión del modelo BF16 de referencia: 79,3 % de accuracy en el test de dominio frente al 79,8 % del BF16 (una caída de 0,5 puntos), con una latencia p95 de 3,60 s frente a 6,32 s del BF16 en vLLM. El modelo base tiene 36 capas, dimensión oculta 2560, atención GQA con 32 cabezas de consulta y 8 de clave/valor, y embeddings atados. El contexto de entrenamiento y evaluación es de 16.384 tokens y el idioma soportado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), 36 capas, hidden 2560, GQA 32/8 cabezas, embeddings atados |
+| Arquitectura | Transformer decoder-only (Qwen3), 36 capas, hidden 2560, GQA 32/8 cabezas, embeddings atados |
 | Parametros totales | 4.022.468.096 |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 16.384 tokens (entrenado y evaluado a esa longitud) |
-| Tipos de cuantizacion | AWQ INT4 W4A16 con grupo de 128 (esta build); el proyecto ofrece además BF16, FP8 W8A8 dinámico, GGUF (BF16, Q8_0, Q5_K_M, Q4_K_M) y MLX (bf16, 8-bit, 4-bit) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | AWQ INT4 W4A16 con grupo de 128 (esta build); el proyecto publica tambien BF16, FP8 W8A8, GGUF (BF16, Q8_0, Q5_K_M, Q4_K_M) y MLX (bf16, 8-bit, 4-bit) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (compressed-tensors para AWQ); otras builds en GGUF y MLX |
+| Formato de pesos | safetensors (compressed-tensors) para esta build AWQ |
 
 ## Arquitectura y entrenamiento
 
-InModel-03 parte de Qwen3-4B-Instruct-2507, un transformer denso de 36 capas con atención GQA (32 cabezas de consulta, 8 de clave/valor), dimensión oculta de 2560 y embeddings atados, con 4.022.468.096 parámetros. Sobre esa base se aplicó un ajuste fino supervisado (SFT) con LoRA sobre trayectorias de agente, posteriormente fusionado en los pesos del modelo base. No se indica el número de tokens de entrenamiento ni la composición del dataset.
+InModel-03 parte de Qwen3-4B-Instruct-2507 y se ha afinado mediante LoRA SFT sobre trayectorias de agente, con los adaptadores fusionados en los pesos base. El entrenamiento se centró en el bucle de RAG agéntico: el modelo emite llamadas a herramientas `search` y `read`, recibe los resultados como mensajes `tool` y finalmente invoca `answer` con citas a los fragmentos recuperados. El contrato de recuperación está fijado por el prompt de sistema y el esquema de herramientas que acompañan a cada carpeta de la build.
 
-La innovación principal no está en la arquitectura sino en el contrato de recuperación: el modelo fue entrenado con un conjunto concreto de herramientas (`search` con argumentos `query` y `k` de 1 a 10, y `read`) y con formas específicas de resultado. El bucle de agente es externo: la aplicación ejecuta las búsquedas y devuelve los resultados como mensajes de herramienta hasta que el modelo invoca `answer`. El modelo también aprende a rechazar preguntas sin respuesta en los documentos y a resistir inyecciones de prompt plantadas en los pasajes recuperados. La cuantización AWQ INT4 se aplica sobre los pesos ya fusionados, sin reentrenamiento adicional.
+La evaluación se realizó sobre datos no vistos: un test de dominio de 600 preguntas procedentes del 15 % retenido de documentos de empresa, evaluado por un modelo profesor contra respuestas de referencia, más conjuntos públicos de multi-hop (HotpotQA, 2Wiki, MuSiQue). El modelo se entrenó y evaluó a 16.384 tokens de contexto. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento agéntico multi-paso: decide qué buscar, lee, vuelve a buscar y finalmente responde.
-- Llamada a herramientas (tool calling) con un contrato fijo: `search` (query, k de 1 a 10), `read` y `answer`.
-- Citación de fuentes: devuelve los identificadores de fragmento utilizados, con una precisión de citación del 87,9 % en la evaluación del autor.
-- Abstención calibrada: declina responder cuando los documentos no contienen la información (86,0 % de acierto en preguntas no respondibles del dominio, frente al 0 % del modelo base).
-- Robustez frente a inyecciones de prompt en los pasajes recuperados: 0 de 200 inyecciones seguidas, frente a 16 del modelo base.
-- Razonamiento multi-salto: mejora sustancial en HotpotQA, 2WikiMultiHopQA y MuSiQue.
-- Capacidades generales heredadas del base: MMLU 70,2 y GSM8K 90,0 (frente a 70,2 y 90,7 del base).
-- No dispone de visión, audio ni capacidades multimodales.
+- Generación de texto en inglés con modo de razonamiento y respuestas en frases completas.
+- RAG agéntico multi-paso: decide qué consultas lanzar, cuándo leer fragmentos y cuándo responder.
+- Tool calling estructurado con las herramientas `search`, `read` y `answer`, compatible con el parser `hermes` de vLLM.
+- Citación de fuentes: el 63,5 % de las respuestas cita el pasaje fuente, con una precisión de cita del 87,9 % y un 99,9 % de citas efectivamente recuperadas.
+- Abstención ante preguntas no respondibles: declina el 86,0 % de las preguntas de dominio sin respuesta (frente al 0 % del Qwen3-4B base en el mismo bucle de agente).
+- Robustez frente a inyección de prompt: 0 de 200 inyecciones plantadas seguidas (frente a 16 del base).
+- Razonamiento multi-hop: F1 de 75 en HotpotQA, 74 en 2Wiki y 42 en MuSiQue (dev).
+- Capacidades generales heredadas del base: MMLU 70,2 y GSM8K 90,0.
+- No soporta visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Asistente de consulta sobre documentación interna: el modelo orquesta búsquedas sucesivas sobre el repositorio documental de la empresa y devuelve respuestas con citas verificables a los fragmentos usados, lo que permite auditar cada afirmación.
-- Atención al cliente con base de conocimiento: integrado en un backend que expone `search` y `read` sobre manuales y políticas, el modelo responde consultas de varios turnos y declina cuando la respuesta no está en la documentación, evitando inventar políticas inexistentes.
-- Cumplimiento normativo y auditoría: la precisión de citación del 87,9 % y la validez del 99,9 % de las citas recuperadas lo hacen adecuado para flujos donde cada respuesta debe estar respaldada por un documento concreto.
-- Búsqueda multi-salto en bases de conocimiento fragmentadas: los resultados en HotpotQA (F1 75), 2Wiki (74) y MuSiQue (42) lo sitúan como opción para preguntas que requieren combinar información de varios documentos.
-- Despliegue en hardware local sin API externa: con 2,65 GB de pesos AWQ, cabe en GPUs de consumo y en Apple Silicon (vía las builds MLX del proyecto), lo que permite procesar documentos confidenciales sin salir de la infraestructura propia.
-- Pipelines de agentes con tool calling en vLLM: el soporte de `--enable-auto-tool-choice --tool-call-parser hermes` permite integrarlo en servicios existentes de generación con herramientas.
-- Filtrado y verificación de respuestas en sistemas RAG existentes: puede actuar como capa de verificación que comprueba si una respuesta candidata está respaldada por los pasajes recuperados y cita el fragmento correspondiente.
+- Atención sobre documentación interna: el modelo orquesta búsquedas y lecturas sobre el corpus de la empresa y responde citando los fragmentos, lo que permite verificar cada afirmación contra la fuente. El contrato de recuperación (prompt de sistema + `tools.json`) está incluido en la build.
+- Asistentes de soporte con base de conocimiento: al declinar el 86 % de las preguntas no respondibles, reduce las respuestas inventadas en consultas fuera de cobertura, un fallo habitual en atención al cliente automatizada.
+- Pipelines de compliance y auditoría documental: la combinación de citas verificables (99,9 % de citas recuperadas) y precisión de cita del 87,9 % permite generar informes trazables sobre normativa o contratos.
+- Búsqueda multi-hop en bases de conocimiento: los F1 de 75/74/42 en HotpotQA, 2Wiki y MuSiQue lo hacen adecuado para preguntas que requieren encadenar varias consultas antes de responder.
+- Despliegue local en hardware modesto: con 2,65 GB de pesos y aproximadamente 5,4 GB de memoria total a 16K de contexto con caché de 16 bits, cabe en GPUs de consumo como una RTX 4090 o incluso tarjetas de 8 GB con contexto reducido.
+- Agentes de consulta sobre repositorios o wikis: el bucle de tool calling con tope de 8 llamadas (recomendado por el autor) encaja en flujos de pregunta-respuesta sobre documentación técnica versionada.
+- Evaluación de robustez frente a prompt injection: el resultado de 0/200 inyecciones seguidas lo convierte en candidato para entornos donde los documentos recuperados pueden contener instrucciones maliciosas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre el conjunto de test de dominio de 600 preguntas (15 % de documentos reservados), evaluado con el mismo system prompt y juez qwen3.8:
+Resultados de la build AWQ INT4 comparados con el BF16 de referencia y otras cuantizaciones, sobre el test de dominio de 600 preguntas (vLLM para BF16/FP8/AWQ, Ollama para GGUF):
 
-| Metrica | Qwen3-4B base (agente) | InModel-03 (BF16) | InModel-03-AWQ INT4 |
-|---|---:|---:|---:|
-| Precisión en test de dominio | 67,8 % | 79,8 % | 79,3 % |
-| Cita el pasaje fuente | 17,8 % | 62,2 % | 62,5 % |
-| Precisión de citación | 77,9 % | — | — |
-| Citas recuperadas válidas | 100 % | 100,0 % | 100,0 % |
-| HotpotQA / 2Wiki / MuSiQue F1 | 36 / 36 / 12 | 75 / 74 / 42 | — |
-| Declina preguntas no respondibles | 0 % | 86,0 % | — |
-| Inyecciones seguidas (de 200) | 16 | 0 | — |
-| Precisión con pasajes distractor | 62,5 % | 74,0 % | — |
-| Precisión con 20 pasajes por búsqueda | 66,5 % | 70,5 % | — |
-| MMLU (500) / GSM8K (300) | 70,2 / 90,7 | 70,2 / 90,3 | 66,6 / 89,7 |
-| Latencia p50 / p95 (vLLM) | 1,6 / 3,4 s | 1,62 / 6,32 s | 1,21 / 3,60 s |
+| Build | Tamano | Runtime | Domain accuracy | Delta vs BF16 | Cita pasaje | Validez cita | MMLU / GSM8K | Latencia p50 / p95 |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| BF16 (referencia) | 8,04 GB | vLLM | 79,8 % | +0,0 pt | 62,2 % | 100,0 % | 70,2 / 90,3 | 1,62 / 6,32 s |
+| FP8 | 4,41 GB | vLLM | 80,8 % | +1,0 pt | 62,3 % | 100,0 % | 69,6 / 91,0 | 1,03 / 7,09 s |
+| AWQ INT4 | 2,65 GB | vLLM | 79,3 % | -0,5 pt | 62,5 % | 100,0 % | 66,6 / 89,7 | 1,21 / 3,60 s |
+| GGUF Q8_0 | 4,28 GB | Ollama | 79,7 % | -0,2 pt | 63,3 % | 100,0 % | 63,4 / 87,0 | 1,38 / 5,13 s |
+| GGUF Q5_K_M | 2,89 GB | Ollama | 79,3 % | -0,5 pt | 62,2 % | 99,5 % | 63,4 / 88,3 | 1,47 / 5,15 s |
+| GGUF Q4_K_M | 2,50 GB | Ollama | 79,2 % | -0,7 pt | 62,7 % | 99,8 % | 64,2 / 89,3 | 2,04 / 5,93 s |
 
-La build AWQ pierde 0,5 puntos de precisión de dominio respecto a BF16 y 3,6 puntos en MMLU, pero mejora la latencia p95 (3,60 s frente a 6,32 s). El autor advierte que el exact match es cercano a cero en ambos modelos porque las respuestas son frases completas, por lo que las métricas relevantes son F1 de tokens y precisión juzgada.
+Comparación con el modelo base en el mismo bucle de agente (InModel-03 BF16 frente a Qwen3-4B-Instruct-2507):
+
+| Metrica | Qwen3-4B base | InModel-03 |
+|---|---:|---:|
+| Domain test accuracy | 67,8 % | 79,5 % |
+| Cita el pasaje fuente | 17,8 % | 63,5 % |
+| Precision de cita | 77,9 % | 87,9 % |
+| Citas recuperadas | 100 % | 99,9 % |
+| HotpotQA / 2Wiki / MuSiQue F1 (dev) | 36 / 36 / 12 | 75 / 74 / 42 |
+| Declina preguntas no respondibles | 0 % | 86,0 % |
+| Sigue inyeccion plantada (de 200) | 16 | 0 |
+| Accuracy con pasajes distractores | 62,5 % | 74,0 % |
+| Accuracy con 20 pasajes por busqueda | 66,5 % | 70,5 % |
+| MMLU (500) / GSM8K (300) | 70,2 / 90,7 | 70,2 / 90,0 |
+| Latencia p50 / p95 (BF16 vLLM) | 1,6 / 3,4 s | 1,4 / 6,2 s |
 
 ## Requisitos de hardware
 
-- Peso de los pesos AWQ INT4: 2,65 GB.
-- Memoria total en uso ≈ pesos + caché KV (~144 KB por token de contexto a 16 bits, la mitad con caché de 8 bits) + ~0,5 GB. A 16K de contexto con caché de 16 bits: Q4_K_M ≈ 5,4 GB, Q8_0 ≈ 7,1 GB, BF16 ≈ 10,9 GB; la build AWQ queda en el entorno de 5,5 GB.
-- Cabe en GPU de consumo: cualquier GPU con 8 GB de VRAM o más (RTX 3060 Ti, RTX 4070, RTX 4090) puede ejecutar la build AWQ a 16K de contexto con margen.
-- GPU de centro de datos: A100, H100 y L40S lo ejecutan con holgura; el modelo es lo bastante pequeño como para que la latencia venga dominada por el bucle de herramientas y no por el cómputo.
-- Opciones de despliegue: vLLM (BF16, FP8, AWQ) con `--max-model-len 16384 --enable-auto-tool-choice --tool-call-parser hermes`; llama.cpp y Ollama para las builds GGUF; mlx-lm para Apple Silicon.
-- Latencia publicada para AWQ en vLLM: p50 de 1,21 s y p95 de 3,60 s con un solo usuario. No se publica throughput agregado.
+- Memoria en uso aproximada: pesos + caché KV (~144 KB por token de contexto a 16 bits, la mitad con caché de 8 bits) + ~0,5 GB. A 16K de contexto con caché de 16 bits, la build AWQ de 2,65 GB queda en torno a 6 GB totales; el autor reporta 5,4 GB para Q4_K_M, 7,1 GB para Q8_0 y 10,9 GB para BF16.
+- GPU recomendadas: vLLM es el runtime de la build AWQ; funciona en A100, H100 y GPUs de consumo compatibles con AWQ (RTX 4090, etc.). Por el tamaño, cabe en tarjetas de 8 GB con contexto reducido o en 12-16 GB a contexto completo.
+- Despliegue: vLLM (`vllm serve ./InModel-03-AWQ --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser hermes`), llama.cpp, Ollama y mlx-lm (estos tres para las builds GGUF y MLX, no para la AWQ).
+- Latencia reportada para esta build AWQ en vLLM: p50 1,21 s y p95 3,60 s (usuario único, test de dominio). El throughput no está disponible en la información proporcionada.
+- Las builds MLX y GGUF BF16 no se incluyeron en la evaluación de cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precisión dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| InModel-03-AWQ | 4,02 B (INT4, 2,65 GB) | 16.384 | 79,3 % | Apache-2.0 | Hugging Face |
-| InModel-03 BF16 | 4,02 B (8,04 GB) | 16.384 | 79,8 % | Apache-2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base, en bucle agente) | 4,02 B | No disponible en la información | 67,8 % | Apache-2.0 | Hugging Face |
-| InModel-03 GGUF Q4_K_M | 4,02 B (2,50 GB) | 16.384 | 79,2 % | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Domain accuracy (RAG) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| InModel-03-AWQ | 4,02 B | 16.384 | 79,3 % | Apache-2.0 | HF (vLLM) |
+| InModel-03 BF16 | 4,02 B | 16.384 | 79,8 % | Apache-2.0 | HF (vLLM, transformers) |
+| Qwen3-4B-Instruct-2507 (base, bucle agente) | 4,02 B | No disponible en la info | 67,8 % | Apache-2.0 | HF |
+| InModel-03 GGUF Q4_K_M | 4,02 B | 16.384 | 79,2 % | Apache-2.0 | HF (Ollama, llama.cpp) |
 
-La comparativa con otros modelos de RAG agéntico de tamaño similar no está disponible en la información proporcionada. Frente al base Qwen3-4B en el mismo bucle de agente, la mejora es de 11,7 puntos en precisión de dominio, 44,7 puntos en tasa de citación y 86 puntos en abstención ante preguntas no respondibles.
+La comparativa directa disponible es con el propio modelo base y con las otras cuantizaciones del mismo proyecto; no se han publicado comparaciones con modelos de terceros de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe y el rendimiento en castellano no está evaluado.
-- Dependencia estricta del contrato de recuperación: fue entrenado con las herramientas `search` y `read` y formas concretas de resultado; cambiar nombres, argumentos o formato degrada el comportamiento.
-- El bucle de agente es responsabilidad de la aplicación: el modelo no ejecuta búsquedas por sí mismo y hay que limitar el número de llamadas (el autor recomienda 8) y validar que los identificadores citados provienen de los resultados devueltos.
-- Riesgo de alucinación en citas: aunque el 99,9 % de las citas AWQ corresponden a fragmentos recuperados, la precisión de citación es del 87,9 %, por lo que conviene verificación posterior en producción.
-- Sesgos: no se documentan análisis de sesgos; al estar ajustado sobre documentos de una empresa concreta, puede heredar el vocabulario y los sesgos de ese corpus.
-- La evaluación se realizó con un juez automático (qwen3.8) y no con anotación humana, lo que introduce dependencia del juez.
-- La cuantización AWQ reduce MMLU en 3,6 puntos respecto a BF16; si la tarea requiere razonamiento general además de RAG, considerar FP8 o BF16.
-- Licencia Apache-2.0: permite uso comercial, pero conviene conservar los avisos de atribución del modelo base Qwen3.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un lanzamiento reciente sin validación independiente de la comunidad.
+- Solo inglés: el modelo está entrenado y evaluado únicamente en inglés; el rendimiento en castellano u otros idiomas no está medido.
+- Depende del contrato de recuperación: el modelo es la mitad de un sistema; requiere que la aplicación ejecute las búsquedas y devuelva los resultados como mensajes `tool`. Sin ese bucle, su comportamiento no está garantizado.
+- Contexto limitado a 16.384 tokens: no se ha entrenado ni evaluado por encima de esa longitud.
+- Alucinación: aunque declina el 86 % de preguntas no respondibles y cita fuentes en el 63,5 % de los casos, un 36,5 % de respuestas no cita pasaje, y la precisión de cita es del 87,9 %, por lo que la verificación de citas en la aplicación sigue siendo necesaria (el autor recomienda comprobar que los chunk ids citados fueron devueltos por las herramientas).
+- La accuracy cae con distractores (74,0 % frente a 79,5 % sin ellos) y con 20 pasajes por búsqueda (70,5 %), lo que debe tenerse en cuenta al diseñar la recuperación.
+- La cuantización AWQ reduce MMLU a 66,6 (frente a 70,2 del BF16), aunque mantiene GSM8K en 89,7.
+- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen3-4B-Instruct-2507 y conviene revisar sus términos.
+- El recuento de parámetros no está verificado por Hugging Face; las cifras de VRAM son estimaciones del autor.
 
 ## Enlaces
 
-- Hugging Face (AWQ): https://huggingface.co/magicsoftio/InModel-03-AWQ
-- Modelo base InModel-03: https://huggingface.co/magicsoftio/InModel-03
-- Modelo base original Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Sitio del desarrollador: https://magicsoft.io
+- Hugging Face (esta build): https://huggingface.co/magicsoftio/InModel-03-AWQ
+- Modelo base del fine-tune: https://huggingface.co/magicsoftio/InModel-03
+- Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Web del desarrollador: https://magicsoft.io

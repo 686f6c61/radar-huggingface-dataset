@@ -5,7 +5,7 @@
   "author": "OSMIA",
   "url": "https://huggingface.co/OSMIA/Nanbeige4.3-3B-Uncensored-GGUF",
   "created_at": "2026-12-18T20:50:31.000Z",
-  "updated_at": "2026-12-18T20:52:24.000Z",
+  "updated_at": "2026-12-18T21:07:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OSMIA/OSM-IA-Nanbeige4.3-3B-Uncensored-GGUF",
+  "renamed_at": "2026-12-19T04:49:58.102Z",
   "benchmarks": [],
   "sources": []
 }

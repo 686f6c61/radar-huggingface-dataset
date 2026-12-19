@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Swift-Qwen3.8-27B-GGUF es la versión cuantizada en formato GGUF del modelo Swift-Qwen3.8-27b, un derivado de Qwen3.8-27B desarrollado por UkisAI que introduce un adaptador orientado a la eficiencia de razonamiento. El modelo base cuenta con 27.320.697.856 parámetros y una pipeline declarada de image-text-to-text, lo que indica capacidades multimodales de entrada. La propuesta central es reducir drásticamente el número de tokens de pensamiento generados sin degradar de forma apreciable la calidad de las respuestas.
+Swift-Qwen3.8-27B-GGUF es la distribucion cuantizada en formato GGUF del modelo Swift-Qwen3.8-27B, un derivado de Qwen3.8-27B desarrollado por UkisAI que introduce un adaptador orientado a la eficiencia en el razonamiento. El objetivo del modelo es reducir de forma sustancial el numero de tokens de pensamiento generados sin degradar la precision en tareas de razonamiento, matematicas, codigo e instrucciones. Segun la model card, el adaptador consigue un 58,3 % menos de tokens de pensamiento en mediana y una perdida inferior al 1 % en rendimiento, lo que se traduce en una aceleracion de aproximadamente x1,95 en varias tareas.
 
-Según la model card, el adaptador Swift consigue una reducción del 58,3% en tokens de pensamiento en mediana y mantiene una pérdida de rendimiento inferior al 1% en varios benchmarks, lo que se traduce en una aceleración de hasta 1,95x en tareas concretas. Esta versión GGUF está pensada para inferencia con llama.cpp y entornos compatibles con endpoints, con cuantizaciones generadas mediante imatrix.
-
-El modelo resulta relevante para despliegues de razonamiento en producción donde el coste por token y la latencia son críticos: mantiene puntuaciones cercanas al base en GPQA-Diamond, MMLU-Pro, C-Eval y pruebas de matemáticas, pero con volúmenes de tokens notablemente menores. La licencia es propietaria (swift-open-license-1.0), lo que condiciona su uso comercial.
+El modelo base tiene 27.320.697.856 parametros (unos 27,3 mil millones) y una pipeline declarada de image-text-to-text, lo que indica soporte multimodal de entrada de imagen y texto. Esta publicacion concreta ofrece pesos GGUF con cuantizacion asistida por imatrix para su uso en llama.cpp y entornos compatibles, con un tamano de repositorio de 509,7 GB que agrupa multiples variantes de cuantizacion. Es relevante ahora porque el coste computacional de los modelos de razonamiento con modo pensamiento es uno de los principales cuellos de botella en produccion, y este modelo ataca directamente ese problema manteniendo la precision del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.8-27B; detalles internos no disponibles) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantizaciones generadas mediante imatrix (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (other) |
-| Formato de pesos | GGUF (repo de 509,7 GB con múltiples cuantizaciones); modelo base BF16 en safetensors |
+| Arquitectura | No disponible (derivado de Qwen3.8-27B; transformer con modo de razonamiento) |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con cuantizacion asistida por imatrix; variantes concretas no detalladas |
+| Idiomas soportados | No disponibles (la evaluacion incluye C-Eval, de chino, y benchmarks en ingles) |
+| Licencia | swift-open-license-1.0 (licencia propia del autor, con licenciamiento empresarial) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado del Qwen3.8-27B, sobre el que UkisAI aplica un adaptador denominado Swift orientado a la eficiencia de razonamiento. La model card no detalla la arquitectura interna más allá de la etiqueta qwen3_8/qwen3_5 y la pipeline image-text-to-text, por lo que se desconoce si emplea atención lineal, decodificación especulativa u otras innovaciones. El pipeline declarado sugiere que el modelo acepta entradas de imagen y texto, aunque no se especifican los detalles del codificador visual.
+El modelo es un derivado de Qwen3.8-27B al que se le anade un adaptador Swift que modifica el comportamiento de generacion de tokens de razonamiento. La model card describe el resultado como un derivado "reasoning-efficient": el adaptador reduce la verbosidad del modo pensamiento manteniendo la precision del modelo base. No se detalla en la informacion disponible la arquitectura interna del adaptador, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-En cuanto al entrenamiento, la información disponible se limita a los resultados de evaluación: el adaptador se entrena para reducir la longitud de las cadenas de pensamiento manteniendo la precisión. No se indican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La evaluación comparativa se realiza entre el base Qwen3.8-27B en BF16 y el mismo base con el adaptador Swift, sin datos adicionales sobre el proceso de alineamiento.
+La innovacion tecnica destacable es la eficiencia en tokens de pensamiento: la evaluacion compara el base Qwen3.8-27B en BF16 con el mismo base mas el adaptador Swift, midiendo tanto la puntuacion en benchmarks como el numero medio y mediano de tokens consumidos. La cuantizacion GGUF de esta publicacion utiliza imatrix, una tecnica de calibracion que mejora la calidad de las cuantizaciones de baja precision en llama.cpp.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con modo de pensamiento eficiente que reduce el número de tokens de razonamiento.
-- Razonamiento matemático de competición: evaluado en AIME 2026 y HMMT (noviembre de 2025) con puntuaciones superiores al 94%.
-- Razonamiento científico y de conocimiento general: evaluado en GPQA-Diamond, MMLU-Pro y C-Eval.
-- Seguimiento de instrucciones: evaluado en IFBench.
-- Procesamiento image-text-to-text según la pipeline declarada, aunque no se detallan las capacidades visuales concretas.
-- Compatibilidad con llama.cpp y endpoints compatibles, lo que facilita el despliegue en infraestructuras estándar.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible; la evaluación incluye C-Eval (chino), lo que sugiere competencia en ese idioma, pero no se confirma el conjunto de idiomas.
+- Generacion de texto conversacional y razonamiento multi-paso con modo pensamiento optimizado en tokens (etiquetas think).
+- Razonamiento cientifico y de conocimiento general (evaluado en GPQA-Diamond, MMLU-Pro y C-Eval).
+- Matematicas competitivas (evaluado en AIME 2026).
+- Seguimiento de instrucciones complejas (evaluado en IFBench).
+- Generacion de codigo (la demo de velocidad usa un prompt de LiveCodeBench v6).
+- Capacidad multimodal de entrada imagen-texto segun la pipeline declarada (image-text-to-text).
+- Compatibilidad con endpoints y con llama.cpp, segun los tags del repositorio.
+- Soporte multilingue: no disponible de forma explicita, aunque la evaluacion incluye C-Eval (chino) y benchmarks en ingles.
 
 ## Casos de uso
 
-- Razonamiento matemático en producción: el modelo mantiene un 94% en AIME 2026 y un 96% en HMMT con una reducción de tokens del 26,7% y 31,1% respectivamente, lo que permite resolver problemas complejos con menor coste por consulta en plataformas educativas o de tutoría automatizada.
-- Asistentes de razonamiento científico: con un 88,28% en GPQA-Diamond y una reducción del 41% en tokens medios, es adecuado para herramientas de apoyo a investigación que requieran respuestas fundamentadas sin cadenas de pensamiento excesivamente largas.
-- Evaluación de conocimiento general a escala: MMLU-Pro con 84,95% y 1.603 tokens medios (frente a 2.980 del base) lo hace viable para sistemas de QA masivos donde el throughput es determinante.
-- Cumplimiento de instrucciones en pipelines de agentes: IFBench con 71,80% y una reducción del 42,2% en tokens medios permite integrar el modelo en flujos de trabajo que encadenan instrucciones complejas con menor latencia.
-- Procesamiento de documentos con imagen y texto: la pipeline image-text-to-text habilita tareas de extracción y descripción de contenido visual, aunque la ausencia de detalles sobre el codificador visual exige validación previa.
-- Despliegue local con llama.cpp: el formato GGUF y las cuantizaciones con imatrix permiten ejecutar el modelo en estaciones de trabajo sin infraestructura de GPU dedicada de gran escala, útil para prototipado y entornos con requisitos de privacidad.
-- Razonamiento en chino: C-Eval con 90,62% y 804 tokens medios (frente a 1.492 del base) lo posiciona para aplicaciones de QA y asistencia en ese idioma con alta eficiencia.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con modo pensamiento, y la reduccion de tokens de razonamiento disminuye coste y latencia por interaccion en comparacion con el base.
+- Generacion de codigo en produccion: la demo sobre LiveCodeBench v6 y la aceleracion x1,95 lo hacen adecuado para pipelines de generacion y revision de codigo donde el tiempo de respuesta importa.
+- Razonamiento cientifico y tecnico asistido: con un 88,28 % en GPQA-Diamond, puede emplearse en herramientas de apoyo a preguntas de nivel experto en dominios STEM.
+- Tutoria matematica: el rendimiento en AIME 2026 (98,67 % en el base) permite usarlo en sistemas de resolucion paso a paso de problemas matematicos con explicaciones mas concisas.
+- Agentes con razonamiento multi-paso: la eficiencia en tokens reduce el coste acumulado en cadenas largas de llamadas a herramientas y pasos intermedios.
+- Despliegue local o en hardware modesto: al estar en GGUF con cuantizacion imatrix, puede ejecutarse en llama.cpp y en entornos con GPU de consumo, facilitando prototipos y despliegues on-premise.
+- Procesamiento de documentos con imagen: la pipeline image-text-to-text permite extraccion y razonamiento sobre contenido visual combinado con texto.
 
 ## Benchmarks y rendimiento
 
-Resultados comparativos entre Qwen3.8-27B BF16 base y el mismo base con el adaptador Swift, según la model card:
+La model card compara Qwen3.8-27B BF16 (Base) con el mismo base mas el adaptador Swift. Los datos disponibles en la informacion proporcionada son:
 
-| Benchmark | Score base | Score Swift | Tokens medios base | Tokens medios Swift | Reduccion media | Reduccion mediana |
+| Benchmark | Base | Swift | Tokens medios Base | Tokens medios Swift | Reduccion media | Reduccion mediana |
 |---|---|---|---|---|---|---|
-| GPQA-Diamond | 88,38% | 88,28% | 15.014 | 8.855 | 41,0% | 58,3% |
-| MMLU-Pro | 85,47% | 84,95% | 2.980 | 1.603 | 46,2% | 28,3% |
-| C-Eval | 90,00% | 90,62% | 1.492 | 804 | 46,1% | 19,3% |
-| IFBench | 73,53% | 71,80% | 8.052 | 4.657 | 42,2% | 50,5% |
-| AIME 2026 | 98,67% | 94,00% | 22.014 | 16.143 | 26,7% | 50,2% |
-| HMMT (nov 2025) | 99,33% | 96,00% | 22.032 | 15.189 | 31,1% | 45% (dato truncado en la fuente) |
+| GPQA-Diamond | 88,38 % | 88,28 % | 15.014 | 8.855 | -41,0 % | -58,3 % |
+| MMLU-Pro | 85,47 % | 84,95 % | 2.980 | 1.603 | -46,2 % | -28,3 % |
+| C-Eval | 90,00 % | 90,62 % | 1.492 | 804 | -46,1 % | -19,3 % |
+| IFBench | 73,53 % | 71,80 % | 8.052 | 4.657 | -42,2 % | -50,5 % |
+| AIME 2026 | 98,67 % | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K u otros) en la información disponible.
+La tabla de la model card esta truncada en el apartado de matematicas, por lo que los resultados de Swift en AIME 2026 y los benchmarks posteriores no estan disponibles en la informacion proporcionada. La model card afirma una perdida global inferior al 1 % y una aceleracion de x1,95 en varias tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para 27.320 millones de parámetros, una cuantización de 4 bits requiere aproximadamente 14-16 GB de VRAM, una de 8 bits unos 28-30 GB, y BF16 alrededor de 55 GB, como estimaciones orientativas no confirmadas por el autor.
-- GPU recomendadas: no especificadas por el autor; por tamaño, una RTX 4090 (24 GB) podría ejecutar cuantizaciones de 4 bits, mientras que cuantizaciones superiores requerirían A100 (40/80 GB) o H100.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones bajas (4 bits) en GPUs con 16-24 GB de VRAM, sujeto a validación práctica.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo) y endpoints compatibles según los tags del repositorio; vLLM, TGI u Ollama no se mencionan explícitamente.
-- Latencia y throughput: la model card reporta una aceleración de 1,95x en varias tareas derivada de la reducción de tokens de pensamiento, pero no se publican cifras absolutas de latencia o tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita. Para un modelo de 27,3 mil millones de parametros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 15-17 GB de VRAM, pero este dato no figura en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el formato GGUF con imatrix esta pensado para llama.cpp y hardware variado.
+- Opciones de despliegue: llama.cpp (tag explicito), endpoints compatibles; vLLM, Ollama y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: la model card reporta una aceleracion de x1,95 en varias tareas respecto al base, sin cifras absolutas de latencia o throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Formato |
 |---|---|---|---|---|---|
-| Swift-Qwen3.8-27B-GGUF | 27,3B | no disponible | GPQA-Diamond 88,28%; AIME 2026 94,00% | swift-open-license-1.0 (propietaria) | GGUF |
-| Qwen3.8-27B (base) | 27,3B | no disponible | GPQA-Diamond 88,38%; AIME 2026 98,67% | no disponible | safetensors BF16 |
-| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Swift-Qwen3.8-27B-GGUF | 27,3 mil millones | No disponible | GPQA-Diamond 88,28 %; MMLU-Pro 84,95 %; C-Eval 90,62 % | swift-open-license-1.0 | GGUF |
+| Qwen3.8-27B (base) | 27,3 mil millones | No disponible | GPQA-Diamond 88,38 %; MMLU-Pro 85,47 %; C-Eval 90,00 % | No disponible | BF16 |
+| Otras alternativas de ~27B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La información proporcionada solo permite comparar con el modelo base del que deriva. No se dispone de datos sobre otros modelos comparables de la misma categoría.
+La unica comparativa con datos en la informacion proporcionada es frente al modelo base Qwen3.8-27B. No se dispone de datos de otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria swift-open-license-1.0: el uso comercial está sujeto a los términos de UkisAI, que deben revisarse antes de cualquier despliegue en producción.
-- Pérdida de rendimiento medible: aunque inferior al 1% en varios benchmarks, en AIME 2026 la caída es de 4,67 puntos (98,67% a 94,00%) y en HMMT de 3,33 puntos, lo que puede ser relevante en aplicaciones de matemáticas de alta precisión.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo de razonamiento generativo, es esperable, pero no se aportan datos específicos.
-- Idiomas soportados no declarados: la evaluación incluye C-Eval (chino) pero no se confirma la cobertura multilingüe ni el rendimiento fuera de inglés y chino.
-- Longitud de contexto no disponible: impide evaluar su idoneidad para tareas de contexto largo.
-- Detalles de cuantización no especificados: se desconoce qué niveles GGUF están disponibles y su impacto en la calidad.
-- Capacidades multimodales poco documentadas: la pipeline image-text-to-text se declara, pero no se detallan el codificador visual ni los benchmarks de visión.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Repositorio de gran tamaño (509,7 GB): requiere planificación de almacenamiento y ancho de banda para su descarga.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo de razonamiento generativo, mantiene el riesgo habitual.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible; los idiomas soportados no se detallan, aunque la evaluacion cubre ingles y chino.
+- Restricciones de licencia: la licencia swift-open-license-1.0 es una licencia propia con enlace a terminos de licenciamiento empresarial; es necesario revisar los terminos antes de uso comercial.
+- Caveats para produccion: la evaluacion del adaptador muestra una ligera perdida en IFBench (73,53 % a 71,80 %) y MMLU-Pro (85,47 % a 84,95 %); la tabla de benchmarks de la model card esta truncada en la informacion disponible, por lo que faltan resultados de matematicas y posteriores. El repositorio ocupa 509,7 GB, lo que implica descargar solo la variante de cuantizacion necesaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-Qwen3.8-27B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/ukisai/Swift-Qwen3.8-27B-GGUF
 - Modelo base BF16: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
-- Web de UkisAI: https://ukisai.com
-- Página de producto Swift: https://ukisai.com/products/swift
+- Web del autor: https://ukisai.com
+- Pagina de producto: https://ukisai.com/products/swift
 - Licencia y acceso: https://huggingface.co/ukisai/Swift-Qwen3.8-27b#license-and-access
+- Apoyo al proyecto: https://buymeacoffee.com/ukisai

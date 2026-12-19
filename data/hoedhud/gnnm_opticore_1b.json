@@ -40,12 +40,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 154,
+  "downloads_30d": 203,
   "trending_score": 0,
   "parameters": 1057581056,
   "parameters_human": "1.06B",
-  "storage_bytes": 8529322546,
-  "storage_human": "8.5 GB",
+  "storage_bytes": 4264663097,
+  "storage_human": "4.3 GB",
   "context_length": null,
   "base_model": "Hoedhud/GNNM_bumblecore_300m",
   "formats": [

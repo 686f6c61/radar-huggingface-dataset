@@ -2,86 +2,87 @@
 
 ## Resumen
 
-MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2 es una exportación en formato MLX con cuantización de 4 bits del modelo huihui-ai/Huihui-Qwen3.5-4B-abliterated, publicada por el usuario InAndOut1009. Se trata de un checkpoint multimodal (pipeline image-text-to-text) derivado de la familia Qwen3.5 de 4.000 millones de parámetros, al que se ha aplicado la técnica de "abliteration" para eliminar los mecanismos de rechazo del modelo base.
+MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2 es un checkpoint cuantizado a 4 bits en formato MLX-VLM derivado de huihui-ai/Huihui-Qwen3.5-4B-abliterated, publicado por el usuario InAndOut1009. Se trata de una adaptacion de un modelo multimodal Qwen3.5 de 4.000 millones de parametros con la "abliteracion" aplicada (eliminacion selectiva de direcciones de rechazo en los pesos), pensada para ejecutarse en dispositivos Apple, en concreto iPhone mediante la aplicacion Atomic Chat.
 
-El propósito declarado del repositorio es servir como prueba de despliegue en dispositivos iPhone mediante la aplicación Atomic Chat, que ofrece el modelo desde su catálogo si lo considera compatible. El checkpoint incluye pesos, tokenizador, configuración del procesador, plantilla de chat y un manifiesto de despliegue con estimaciones de memoria para iPhone.
+El checkpoint incluye pesos, tokenizer, plantilla de chat y procesador de imagen/video en la raiz del repositorio, con cuantizacion afina de 4 bits y tamano de grupo 64. El pipeline declarado es image-text-to-text, por lo que el modelo acepta entradas de imagen y texto y genera texto. El repositorio ocupa 3,2 GB.
 
-Su relevancia es limitada y experimental: se trata de una adaptación personal con 0 descargas y 1 like en el momento de la consulta, orientada a validar la inferencia local de un modelo multimodal cuantizado en hardware móvil de Apple, no a un uso general en producción.
+Su relevancia es practica: demuestra un flujo de despliegue de un VLM de 4B en un telefono con iOS 26 o superior, algo poco habitual en modelos multimodales abliterados. La ficha se limita a los datos disponibles; muchos campos tecnicos (arquitectura exacta, contexto, licencia, benchmarks) no estan documentados en la informacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Qwen3.5, multimodal image-text-to-text) |
-| Parámetros totales | no disponible (el nombre indica 4B; recuento sin verificar) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (familia Qwen3.5, transformer multimodal) |
+| Parametros totales | no disponible (el nombre indica 4B; el recuento no esta verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4-bit affine, group size 64 (MLX) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | 4-bit MLX afina, group size 64 |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (checkpoint MLX; no es GGUF) |
+| Formato de pesos | MLX safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. El modelo base pertenece a la familia Qwen3.5, con 4.000 millones de parámetros según la nomenclatura del repositorio, y es multimodal: acepta imagen y texto como entrada y genera texto (pipeline image-text-to-text). El checkpoint se ha exportado con MLX-VLM, la librería de Apple para modelos de visión-lenguaje en MLX, aplicando cuantización afín de 4 bits con tamaño de grupo 64.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Qwen3.5-4B ni sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF, DPO o similares). Lo unico documentado es que se trata de un modelo multimodal de la familia Qwen3.5 con pipeline image-text-to-text, que el checkpoint deriva de huihui-ai/Huihui-Qwen3.5-4B-abliterated y que este ultimo ha sido sometido a un proceso de abliteracion (retirada de direcciones de rechazo en los pesos).
 
-El modelo deriva de huihui-ai/Huihui-Qwen3.5-4B-abliterated, una versión "abliterated" del Qwen3.5-4B original. La abliteración es una técnica de edición de pesos que identifica la dirección de activación asociada al rechazo y la proyecta fuera de las matrices de pesos, de modo que el modelo pierde la tendencia a negarse a responder. No se ha publicado información sobre el conjunto de datos de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO en el modelo base.
+La innovacion tecnica destacable de este checkpoint concreto es la cuantizacion MLX a 4 bits con group size 64, orientada a inferencia en hardware Apple (Apple Silicon y, segun la model card, iPhone con iOS 26 o superior). El repositorio incluye tokenizer, plantilla de chat y procesador de imagen/video, lo que permite un uso autonomo sin dependencias adicionales del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Comprensión de imágenes y texto combinados (image-text-to-text), según el pipeline declarado.
-- Conversación multi-turno mediante plantilla de chat incluida en el repositorio.
-- Capacidades de razonamiento, código y matemáticas: no disponibles de forma explícita en la documentación; se heredan presumiblemente del modelo base, pero no se detallan.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Multilingüismo: limitado al inglés según la etiqueta de idioma del repositorio.
-- Capacidades especiales: el checkpoint está orientado a inferencia local en iPhone mediante Atomic Chat; no se documentan modos de pensamiento, audio ni otras modalidades adicionales.
+- Generacion de texto conversacional en ingles.
+- Comprension de imagenes y video como entrada (pipeline image-text-to-text).
+- Capacidad multimodal: respuestas basadas en contenido visual combinado con texto.
+- Comportamiento "abliterated": el modelo base ha eliminado direcciones de rechazo, lo que reduce las negativas a ciertas peticiones.
+- Soporte de plantilla de chat incluida en el repositorio.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso o modo agente: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Pruebas de inferencia multimodal en iPhone: el repositorio se publica específicamente para validar la ejecución de un modelo visión-lenguaje cuantizado a 4 bits en hardware móvil de Apple mediante Atomic Chat, con un manifiesto que incluye estimaciones de memoria del dispositivo.
-- Prototipado de asistentes de imagen en local: un desarrollador puede cargar el checkpoint en MLX-VLM en un Mac con Apple Silicon para experimentar con descripción de imágenes y preguntas sobre imágenes sin depender de servicios en la nube.
-- Investigación sobre abliteration: el modelo permite estudiar el efecto de la eliminación de la dirección de rechazo en un modelo de 4B multimodal, comparando respuestas frente al Qwen3.5-4B original.
-- Evaluación de cuantización 4-bit en MLX: sirve para medir la pérdida de calidad de la cuantización afín de 4 bits con grupo 64 en tareas de visión-lenguaje, comparando con el checkpoint de precisión completa.
-- Demostraciones educativas de despliegue móvil: útil en talleres o artículos sobre cómo empaquetar un modelo multimodal para Atomic Chat, dado que el repositorio incluye plantilla de chat y manifiesto de despliegue.
-- Experimentos de conversación multimodal en inglés: para tareas de pregunta-respuesta sobre imágenes en inglés en entornos locales con memoria limitada, aprovechando el tamaño reducido del checkpoint (3,2 GB en el repositorio).
+- Asistente visual en iPhone: la model card indica explicitamente que se puede cargar en Atomic Chat para iOS (iOS 26 o superior) mediante el navegador de modelos o el flujo de importacion, permitiendo consultas sobre imagenes desde el telefono sin conexion a servidores externos.
+- Descripcion y analisis de imagenes en local: al ser un VLM de 4B cuantizado a 4 bits, puede generar descripciones, resumenes o respuestas sobre fotos capturadas en el dispositivo, manteniendo los datos en el terminal.
+- Prototipado de aplicaciones iOS con modelos de lenguaje: permite a desarrolladores integrar un VLM conversacional en apps nativas usando MLX, con un peso de repositorio de 3,2 GB.
+- Pruebas de modelos abliterados en movilidad: util para investigar el comportamiento de modelos sin mecanismos de rechazo en entornos de bajo consumo, comparando respuestas frente a la version no abliterada.
+- Analisis de video corto en dispositivo: el checkpoint incluye procesador de video, por lo que puede usarse para resumir o responder preguntas sobre clips breves en un telefono.
+- Evaluacion de cuantizacion 4-bit en calidad multimodal: sirve como referencia para medir la perdida de calidad de un VLM al pasar a 4 bits con group size 64 frente al modelo base en precision completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 3,2 GB, lo que da una cota superior aproximada del espacio de pesos en disco; la memoria en tiempo de ejecución dependerá de la longitud de contexto y de las imágenes procesadas.
-- GPU recomendadas: no disponibles. Al ser un checkpoint MLX, está pensado para Apple Silicon (serie M) y para iPhone mediante Atomic Chat; no es ejecutable directamente en GPU NVIDIA sin conversión.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente (el tamaño del repo, 3,2 GB, sugiere que cabe en configuraciones de 8 GB o más, aunque no hay cifras oficiales). En GPU NVIDIA de consumo requeriría reconvertir el checkpoint a otro formato.
-- Opciones de despliegue: MLX / MLX-VLM en macOS con Apple Silicon; Atomic Chat en iPhone (si la app lo lista como compatible). No es compatible con llama.cpp, Ollama, vLLM ni TGI en su formato actual, al no ser GGUF ni safetensors estándar de PyTorch.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: no disponible de forma verificada; el tamano del repositorio es de 3,2 GB en pesos 4-bit, y la model card indica que se requiere memoria libre suficiente para un modelo de 4B en iPhone.
+- GPU recomendadas: hardware Apple con soporte MLX (Apple Silicon). En iPhone, la model card exige iOS 26 o superior.
+- Cabe en consumer GPU: no disponible; el formato MLX esta orientado a hardware Apple, no a GPU NVIDIA.
+- Opciones de despliegue: libreria MLX / MLX-VLM; aplicacion Atomic Chat en iOS; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2 | 4B (según nombre, sin verificar) | no disponible | imagen-texto | no disponible | MLX safetensors 4-bit |
-| huihui-ai/Huihui-Qwen3.5-4B-abliterated (modelo base) | 4B (según nombre) | no disponible | imagen-texto | no disponible | safetensors (precisión original) |
-| Qwen3.5-4B (modelo original de Qwen) | 4B (según nombre) | no disponible | imagen-texto | no disponible | safetensors |
+| MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2 | no disponible (nombre indica 4B) | no disponible | imagen-texto-texto | no disponible | Hugging Face, formato MLX 4-bit |
+| huihui-ai/Huihui-Qwen3.5-4B-abliterated | no disponible (nombre indica 4B) | no disponible | no disponible en esta ficha | no disponible | Hugging Face (modelo base) |
+| Qwen3.5-4B (base original) | no disponible en esta ficha | no disponible | no disponible en esta ficha | no disponible | no disponible en esta ficha |
 
-La comparativa se limita a la cadena de derivación del propio modelo, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada. La diferencia principal frente al modelo base es la cuantización 4-bit en formato MLX y el empaquetado para Atomic Chat en iPhone; frente al Qwen3.5-4B original, la eliminación de los mecanismos de rechazo mediante abliteration.
+No se dispone de datos suficientes para comparar rendimiento, contexto o licencia con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo del modelo, lo que aumenta el riesgo de generar contenido dañino, sesgado o inapropiado sin filtros; no es apto para aplicaciones orientadas al público sin capas de moderación adicionales.
-- Riesgo de alucinación: inherente a los modelos de 4B parámetros, especialmente en tareas de razonamiento complejo y descripción de imágenes; no hay evaluaciones publicadas que lo cuantifiquen.
-- Idioma: el repositorio declara únicamente inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Licencia: no disponible en el repositorio, lo que impide determinar si se permite uso comercial; debe consultarse la licencia del modelo base huihui-ai/Huihui-Qwen3.5-4B-abliterated y del Qwen3.5-4B original antes de cualquier uso en producción.
-- Formato restringido: al ser un checkpoint MLX, no es directamente utilizable en ecosistemas NVIDIA, llama.cpp, Ollama, vLLM o TGI; requiere conversión.
-- Estado experimental: 0 descargas y 1 like en el momento de la consulta, con nombre que indica "Iphone-Test-v2"; no hay evidencia de validación por parte de la comunidad.
-- Compatibilidad en iPhone: la propia model card advierte de que la compatibilidad y el rendimiento reales dependen del dispositivo y de la versión de Atomic Chat; las estimaciones de memoria del manifiesto no garantizan el funcionamiento.
-- Recuento de parámetros sin verificar: el tamaño "4B" proviene del nombre del repositorio, no de un recuento confirmado.
+- La abliteracion elimina direcciones de rechazo, lo que puede aumentar la probabilidad de respuestas inapropiadas o no filtradas; no se recomienda su uso en produccion orientada al publico sin capas de moderacion adicionales.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados.
+- Idioma limitado a ingles; no se declara soporte de castellano ni de otros idiomas.
+- Licencia no disponible: no puede confirmarse si se permite uso comercial.
+- La cuantizacion 4-bit con group size 64 puede degradar la calidad respecto al modelo base en precision completa; no hay evaluaciones que lo midan.
+- El modelo esta orientado a MLX y hardware Apple; su despliegue en otros entornos no esta documentado.
+- Requiere iOS 26 o superior y memoria libre suficiente en iPhone; puede no aparecer en el catalogo de Atomic Chat sin una entrada especifica en el catalogo movil.
+- El recuento de parametros no esta verificado; el tamano "4B" proviene del nombre del modelo.
+- Repositorio con muy poca traccion (74 descargas, 1 like) y sin documentacion tecnica extensa; conviene validar su comportamiento antes de integrarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/InAndOut1009/MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2
+- Hugging Face: https://huggingface.co/InAndOut1009/MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-4B-abliterated
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "kritagyatech/adaption_indian_equity_market_data",
+  "slug": "kritagyatech-adaption_indian_equity_market_data",
+  "author": "kritagyatech",
+  "url": "https://huggingface.co/kritagyatech/adaption_indian_equity_market_data",
+  "created_at": "2026-12-19T01:20:27.000Z",
+  "updated_at": "2026-12-19T01:20:34.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3_5",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 104961573,
+  "storage_human": "105 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

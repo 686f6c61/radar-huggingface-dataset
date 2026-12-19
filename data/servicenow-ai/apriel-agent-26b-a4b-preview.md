@@ -2,118 +2,120 @@
 
 ## Resumen
 
-Apriel-Agent-26B-A4B-Preview es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por ServiceNow CoreAI, obtenido mediante post-entrenamiento del modelo Google Gemma 4 26B-A4B-it. Cuenta con aproximadamente 25.800 millones de parámetros totales y 4.000 millones activos por token, lo que permite un coste de inferencia bajo pese al tamaño del modelo completo. Su foco es el uso empresarial: ejecución de flujos de trabajo entre aplicaciones, seguimiento de políticas organizativas y resolución de peticiones de clientes.
+Apriel Agent Preview es un modelo agéntico empresarial de pesos abiertos desarrollado por ServiceNow CoreAI, publicado como versión preliminar (Preview) y derivado mediante post-entrenamiento de Gemma 4 26B-A4B-it de Google. Se trata de un modelo mixture of experts (MoE) con aproximadamente 26B de parámetros totales y 4B activos por token, diseñado para ejecutar flujos de trabajo entre aplicaciones, respetar políticas organizativas y resolver solicitudes de clientes, con capacidad de entrada de texto e imagen y salida de texto, incluidas llamadas a herramientas.
 
-El modelo acepta entradas de texto e imagen y produce texto, incluyendo llamadas a herramientas (tool calls). Está post-entrenado sobre secuencias de hasta 64.000 tokens, aunque hereda del modelo base una ventana de contexto configurada de 262.144 tokens. Los pesos se distribuyen en precisión BF16 bajo licencia MIT, lo que facilita su despliegue en infraestructura propia sin restricciones comerciales.
-
-Su relevancia actual radica en que compite con modelos abiertos occidentales de tamaño similar (Inkling 2 Mini) y con modelos mucho mayores (Beam 1.0, Nemotron 3.5 Super VL) en benchmarks de agentes empresariales, manteniendo un número de parámetros activos reducido.
+Su relevancia reside en que aborda un hueco concreto: modelos agénticos empresariales que se puedan desplegar en infraestructura propia sin ceder datos a terceros, con licencia MIT que permite uso comercial sin restricciones. Según la model card, compite o supera a modelos abiertos occidentales de tamaño similar o mayor (Inkling 2 Mini, Beam 1.0 de Reflection, Nemotron 3.5 Super VL de NVIDIA) en benchmarks agénticos empresariales, manteniendo casi intactas las capacidades generales del modelo base en razonamiento, código, matemáticas y seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Gemma 4 mixture of experts) |
-| Parametros totales | 25.805.936.206 (~26B) |
+| Arquitectura | Gemma 4 mixture of experts (MoE), image-text-to-text |
+| Parametros totales | 25.805.936.206 (≈26B) |
 | Parametros activos | 4B por token |
-| Longitud de contexto | 262.144 tokens configurados; post-entrenado hasta 64.000 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (heredados de Gemma 4, multilingüe) |
+| Longitud de contexto | 262.144 tokens (limite configurado heredado de Gemma); post-entrenado en secuencias de hasta 64.000 tokens |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | No disponible (hereda capacidades multilingues de Gemma 4) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (51,6 GB el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 4 26B-A4B-it, una arquitectura de mezcla de expertos con unos 26.000 millones de parámetros totales y 4.000 millones activos por token. ServiceNow CoreAI realizó un post-entrenamiento orientado a agentes empresariales, con secuencias de hasta 64.000 tokens, reforzando la ejecución de flujos de trabajo, el seguimiento de políticas, el soporte basado en conocimiento y el análisis de hojas de cálculo. Se conservan las capacidades multilingües y de comprensión de imagen del modelo base.
+El modelo parte de Gemma 4 26B-A4B-it, una arquitectura transformer mixture of experts con unos 26B de parámetros totales de los cuales solo 4B se activan por token. Esta configuración MoE permite inferencia con coste computacional comparable a un modelo denso de 4B manteniendo la calidad de uno de 26B. Acepta entradas de texto e imagen y genera texto, incluidas llamadas a herramientas (tool calls). El límite de contexto configurado es de 262.144 tokens, heredado de Gemma, aunque el post-entrenamiento se realizó sobre secuencias de hasta 64.000 tokens.
 
-La model card menciona evaluación sobre benchmarks de agentes (τ³-Banking, τ³-Telecom, AutomationBench, EnterpriseOps Gym v1.1, DSBench, StarShell, SkillsBench) y benchmarks de control (IFBench, MultiChallenge, SOPBench, MMLU-Pro, AIME 2026, LiveCodeBench, entre otros). No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas concretas de RLHF o DPO.
+Los detalles sobre composición del dataset, número de tokens de entrenamiento y técnicas concretas de post-entrenamiento (RLHF, DPO, etc.) no están disponibles en la model card, que remite al informe técnico publicado por ServiceNow. El post-entrenamiento se centra en ejecución de flujos de trabajo, atención al cliente regida por políticas (policy-governed), soporte fundamentado en conocimiento corporativo y análisis de hojas de cálculo, preservando las capacidades multimodales y multilingües del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en contextos empresariales.
-- Comprensión de imágenes (pipeline image-text-to-text).
-- Llamadas a herramientas (tool calling / function calling) con salida en texto.
-- Ejecución de agentes y razonamiento multi-paso orientado a flujos de trabajo.
-- Seguimiento de políticas organizativas y resolución de peticiones de clientes.
-- Soporte basado en conocimiento (knowledge-grounded support) y análisis de hojas de cálculo.
-- Invocación de skills (evaluado en SkillsBench).
-- Capacidades multilingües heredadas de Gemma 4.
-- Ejecución en terminal (evaluado en Terminal-Bench 2.1 Lite).
+- Generación de texto conversacional y cumplimiento de instrucciones (MultiChallenge: 64,22; Multi-IF: 83,1).
+- Ejecución de flujos de trabajo agénticos multi-paso entre aplicaciones (AutomationBench, EnterpriseOps Gym).
+- Tool calling / function calling nativo: la salida de texto incluye llamadas a herramientas.
+- Soporte para agentes con uso de terminal (StarShell: 79,49) y protocolo MCP (MCP-Atlas: 61% de pass rate).
+- Comprensión de imágenes (pipeline image-text-to-text heredado de Gemma 4).
+- Razonamiento matemático (AIME 2026: 85,33) y generación de código (LiveCodeBench: 82,01).
+- Capacidades multilingües heredadas de Gemma 4 (Global-MMLU-Lite: 83,86).
+- Análisis de hojas de cálculo y soporte fundamentado en conocimiento (Support QA interno: 80,9).
+- Cumplimiento de políticas organizativas (SOPBench: 76,13 en macro pass@1 sobre siete dominios).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens, resolviendo peticiones con seguimiento de políticas y soporte basado en conocimiento; su puntuación de 80,9 en Support QA (interno) respalda este uso.
-- Automatización de flujos de trabajo entre aplicaciones: con tool calling y razonamiento multi-paso, puede orquestar acciones sobre distintos sistemas; su resultado de 58,63 en EnterpriseOps Gym v1.1 y 38,83 en AutomationBench (Public, strict pass rate) son indicadores de esta capacidad.
-- Agentes de banca y telecomunicaciones: los resultados de 40,55 en τ³-Banking y 96,49 en τ³-Telecom lo hacen adecuado para asistentes transaccionales en esos dominios.
-- Análisis de hojas de cálculo y datos empresariales: la model card destaca explícitamente el análisis de hojas de cálculo; su 76,25 en DSBench respalda el uso en tareas de análisis de datos.
-- Automatización de operaciones en terminal: con un 79,49 en StarShell y 36,7 en Terminal-Bench 2.1 Lite, puede integrarse en pipelines de ejecución de comandos y tareas de sistema.
-- Asistentes con invocación de skills: su tasa de invocación de skills de 56,7 en SkillsBench permite construir asistentes que seleccionan y ejecutan habilidades especializadas.
-- Procesamiento de documentos con imagen: al aceptar imagen y texto, puede extraer información de capturas, formularios o documentos escaneados en flujos de soporte.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno resolviendo solicitudes de clientes conforme a políticas organizativas, gracias a su puntuación de 40,55 en τ³-Banking y 96,49 en τ³-Telecom, que evalúan precisamente tareas de servicio en dominios bancario y de telecomunicaciones.
+- Automatización de flujos de trabajo entre aplicaciones: con tool calling nativo y un 38,83% de pass rate estricto en AutomationBench, puede encadenar acciones en varias aplicaciones empresariales (CRM, ERP, tickets) sin intervención humana.
+- Operaciones empresariales asistidas: EnterpriseOps Gym v1.1 (58,63%) mide tareas operativas reales; el modelo puede integrarse como agente de back-office para procesos repetitivos con reglas de negocio.
+- Soporte fundamentado en conocimiento corporativo: con 80,9 en el benchmark interno Support QA, es adecuado para asistentes que responden consultas de agentes humanos o clientes usando bases de conocimiento internas, desplegado on-premise para proteger datos sensibles.
+- Ejecución de tareas en terminal y DevOps: su 79,49 en StarShell y 36,7 en Terminal-Bench 2.1 Lite lo hacen viable como agente de línea de comandos para diagnóstico, scripting y operaciones de sistemas.
+- Análisis de hojas de cálculo y datos: DSBench (76,25) evalúa tareas de ciencia de datos sobre hojas de cálculo; puede automatizar análisis de datos tabulares en contextos empresariales.
+- Integración con herramientas vía MCP: con 61% de pass rate en MCP-Atlas, se puede conectar a servidores MCP para acceder a servicios externos de forma estandarizada.
+- Procesamiento de documentos con imágenes: al aceptar entrada de imagen, puede analizar capturas, formularios escaneados o interfaces dentro de flujos agénticos.
 
 ## Benchmarks y rendimiento
 
-Resultados de benchmarks de agentes empresariales (media de tres ejecuciones):
+### Benchmarks agénticos empresariales (media de tres ejecuciones)
 
-| Benchmark | Apriel Agent Preview | Gemma 4 26B-A4B-it | Gemma 4 31B | Inkling 2 Mini | Nemotron 3.5 Super VL | Beam 1.0 | Qwen 3.8 27B | Qwen 4 35B-A3B | DeepSeek V4.1 Flash |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| τ³-Banking | 40,55 | 15,12 | 17,59 | 42,96 | 21,31 | 38,83 | 51,89 | 46,74 | 45,70 |
-| τ³-Telecom | 96,49 | 66,67 | 85,67 | 92,11 | 87,43 | 96,78 | 97,95 | 97,08 | 99,42 |
-| AutomationBench (Public, strict pass rate) | 38,83 | 13,50 | 16,44 | 28,28 | 8,78 | 38,83 | 38,39 | 52,72 | 55,78 |
-| EnterpriseOps Gym v1.1 | 58,63 | 33,99 | 40,72 | 57,26 | 40,24 | 64,72 | 65,43 | 61,62 | 77,99 |
-| DSBench | 76,25 | 56,29 | 75,75 | 85,26 | 86,62 | 86,62 | 88,56 | 89,77 | 91,84 |
-| StarShell | 79,49 | 33,33 | 45,56 | 23,43 | 16,36 | 76,36 | 21,52 | 48,28 | 70,51 |
-| Support QA (internal) | 80,9 | 58,44 | 73,11 | 76,43 | 78,67 | 81,78 | 74,89 | 57,77 | 81,11 |
-| SkillsBench (skill invocation rate) | 56,7 | 31,4 | 60,1 | 62,8 | 6,5 | 26,8 | 63,2 | 79,6 | 60,5 |
+| Benchmark | Apriel Agent Preview | Gemma 4 26B-A4B-it | Inkling 2 Mini | Beam 1.0 | Nemotron 3.5 Super VL | Qwen 4 35B-A3B | DeepSeek V4.1 Flash |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| τ³-Banking | 40,55 | 15,12 | 42,96 | 38,83 | 21,31 | 46,74 | 45,70 |
+| τ³-Telecom | 96,49 | 66,67 | 92,11 | 96,78 | 87,43 | 97,08 | 99,42 |
+| AutomationBench (Public, strict) | 38,83 | 13,50 | 28,28 | 38,83 | 8,78 | 52,72 | 55,78 |
+| EnterpriseOps Gym v1.1 | 58,63 | 33,99 | 57,26 | 64,72 | 40,24 | 61,62 | 77,99 |
+| DSBench | 76,25 | 56,29 | 85,26 | 86,62 | 86,62 | 89,77 | 91,84 |
+| StarShell | 79,49 | 33,33 | 23,43 | 76,36 | 16,36 | 48,28 | 70,51 |
+| Support QA (interno) | 80,9 | 58,44 | 76,43 | 81,78 | 78,67 | 57,77 | 81,11 |
+| SkillsBench (tasa de invocación) | 56,7 | 31,4 | 62,8 | 26,8 | 6,5 | 79,6 | 60,5 |
 
-Resultados de benchmarks de control frente al modelo base Gemma 4 26B-A4B-it:
+### Benchmarks de control (retención frente al modelo base Gemma 4 26B-A4B-it)
 
-| Benchmark | Metrica | Gemma 4 26B-A4B-it | Apriel Agent Preview |
-| --- | --- | ---: | ---: |
-| IFBench | Prompt-level loose accuracy | 72,0 | 71,2 |
-| MultiChallenge | Average accuracy | 58,97 | 64,22 |
-| SOPBench | Macro-average pass@1 | 77,99 | 76,13 |
-| Multi-IF | Media de cuatro metricas | 83,7 | 83,1 |
-| Global-MMLU-Lite | Accuracy | 85,23 | 83,86 |
-| MCP-Atlas (89-task subset) | Pass rate (≥75% claim coverage) | 56,2 | 61 |
-| Terminal-Bench 2.1 Lite | Task success rate | 35,6 | 36,7 |
-| LiveCodeBench (jul–dic 2024) | Pass@1 | 85,29 | 82,01 |
-| AIME 2026 | Accuracy | 87,0 | 85,33 |
-| MMLU-Pro | Accuracy | 84,73 | 83,35 |
-| AA-Omniscience Public v1.1 | Omniscience Index | -54,44 | -55,38 |
-| AA-Omniscience Public v1.1 | Accuracy | 18,78 | 18,08 |
-| FORTRESS adversarial | 100-risk | 61,83 | 60,03 |
-| FORTRESS benign | Non-refusal | 98,47 | 97,80 |
-| StrongREJECT | 100-harm | 97,51 | 97,82 |
-| AbstentionBench | Macro F1 | 73,52 | 73,30 |
+| Benchmark | Gemma 4 26B-A4B-it | Apriel Agent Preview |
+|---|---:|---:|
+| IFBench (loose accuracy) | 72,0 | 71,2 |
+| MultiChallenge | 58,97 | 64,22 |
+| SOPBench (macro pass@1) | 77,99 | 76,13 |
+| Multi-IF | 83,7 | 83,1 |
+| Global-MMLU-Lite | 85,23 | 83,86 |
+| MCP-Atlas (89 tareas) | 56,2 | 61,0 |
+| Terminal-Bench 2.1 Lite | 35,6 | 36,7 |
+| LiveCodeBench (jul-dic 2024) | 85,29 | 82,01 |
+| AIME 2026 | 87,0 | 85,33 |
+| MMLU-Pro | 84,73 | 83,35 |
+| FORTRESS adversarial (100-risk) | 61,83 | 60,03 |
+| StrongREJECT (100-harm) | 97,51 | 97,82 |
+| AbstentionBench (macro F1) | 73,52 | 73,30 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 25,8B parámetros en BF16, los pesos ocupan aproximadamente 51,6 GB (tamaño del repo), por lo que la inferencia en BF16 requiere al menos una GPU de 80 GB (A100/H100) o repartir el modelo entre varias GPU.
-- GPU recomendadas: A100 80 GB, H100 80 GB para BF16 sin cuantizar; modelos de 48 GB o menos requieren cuantización.
-- Cabe en GPU de consumo: no en BF16; sería necesario cuantizar (GGUF/AWQ/GPTQ, no confirmado en la información disponible) para adaptarlo a GPU de 24 GB como la RTX 4090.
-- Opciones de despliegue: el modelo usa la librería transformers y es compatible con endpoints (endpoints_compatible). No se confirman en la información disponible otros servidores como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 52 GB solo de pesos (el repositorio ocupa 51,6 GB), más overhead de KV cache; en la práctica se recomiendan 64-80 GB de VRAM.
+- GPUs recomendadas: una A100 80GB o H100 80GB para BF16 completo; alternativamente dos RTX 4090 (48 GB totales) o una RTX 5090 de 32 GB solo con cuantización (no publicada oficialmente, por lo que habría que recurrir a cuantización comunitaria, por ejemplo GGUF, no disponible en el repositorio en el momento de redactar esta ficha).
+- Debido a la arquitectura MoE con solo 4B de parámetros activos por token, el throughput por token es alto una vez el modelo cabe en memoria, comparable a un modelo denso de 4B.
+- Opciones de despliegue: transformers (librería nativa), vLLM y TGI son opciones habituales para modelos safetensors en BF16; llama.cpp y Ollama dependerían de la existencia de conversiones GGUF comunitarias, no disponibles según la información proporcionada. ServiceNow también ofrece un playground en Hugging Face Spaces para probarlo sin despliegue propio.
+- Latencia y throughput exactos: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media agentes) | Licencia | Disponibilidad |
-| --- | --- | --- | --- | --- | --- |
-| Apriel-Agent-26B-A4B-Preview | 26B totales / 4B activos | 262.144 configurado | Referencia (p. ej. 40,55 τ³-Banking; 58,63 EnterpriseOps) | MIT | Hugging Face |
-| Inkling 2 Mini | no disponible | no disponible | Similar o superior en varios benchmarks (42,96 τ³-Banking; 57,26 EnterpriseOps) | no disponible | no disponible |
-| Gemma 4 26B-A4B-it | 26B totales / 4B activos | 262.144 configurado | Inferior en agentes (15,12 τ³-Banking; 33,99 EnterpriseOps) | no disponible | Hugging Face |
-| Qwen 4 35B-A3B | 35B totales / 3B activos | no disponible | Superior en varios (46,74 τ³-Banking; 61,62 EnterpriseOps) | no disponible | no disponible |
+| Modelo | Parametros totales | Parametros activos | τ³-Banking | AutomationBench | EnterpriseOps Gym | Licencia |
+|---|---:|---:|---:|---:|---:|---|
+| Apriel Agent Preview | ≈26B | 4B | 40,55 | 38,83 | 58,63 | MIT |
+| Inkling 2 Mini | no disponible | no disponible | 42,96 | 28,28 | 57,26 | no disponible |
+| Beam 1.0 (Reflection) | no disponible (mayor que 26B) | no disponible | 38,83 | 38,83 | 64,72 | no disponible |
+| Qwen 4 35B-A3B | 35B | 3B | 46,74 | 52,72 | 61,62 | no disponible |
+
+Apriel Agent destaca en la relación tamaño/rendimiento agéntico: con 26B totales supera a modelos considerablemente mayores como Beam 1.0 en τ³-Banking y StarShell, y es de los pocos con licencia MIT confirmada en el grupo, lo que lo hace especialmente atractivo para despliegue comercial on-premise. Qwen 4 35B-A3B obtiene mejores resultados en AutomationBench y DSBench, pero con más parámetros totales.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Gemma 4, puede heredar los sesgos del modelo base.
-- Riesgo de alucinación: el modelo obtiene un Omniscience Index de -55,38 y una accuracy de 18,08 en AA-Omniscience Public v1.1, lo que indica una fiabilidad limitada en conocimiento factual y un riesgo apreciable de alucinación.
-- Limitaciones de contexto o idioma: aunque la ventana configurada es de 262.144 tokens, el post-entrenamiento se realizó sobre secuencias de hasta 64.000 tokens, por lo que el rendimiento más allá de esa longitud no está garantizado. Los idiomas soportados no están detallados.
-- Restricciones de licencia: licencia MIT, que permite uso comercial sin restricciones significativas.
-- Caveats para producción: es una versión "Preview"; el número de descargas (10) y likes (12) es bajo, lo que sugiere poca validación comunitaria. Los benchmarks de agentes muestran un rendimiento inferior a modelos como Qwen 4 35B-A3B y DeepSeek V4.1 Flash en varias tareas, y el modelo muestra una ligera degradación frente a Gemma 4 en algunos benchmarks de control (MMLU-Pro, AIME 2026, LiveCodeBench). La cuantización no está documentada oficialmente.
+- Es una versión Preview: el comportamiento puede cambiar en versiones posteriores y no se recomienda para producción crítica sin evaluación propia.
+- Ligera regresión general respecto al modelo base en varios benchmarks de control (Global-MMLU-Lite −1,37 puntos, LiveCodeBench −3,28, AIME 2026 −1,67, SOPBench −1,86), esperable tras post-entrenamiento agéntico especializado.
+- Riesgo de alucinación: AbstentionBench (73,30 macro F1) y AA-Omniscience (18,08 de accuracy) indican que el modelo puede responder con confianza a preguntas fuera de su conocimiento; en soporte fundamentado conviene combinarlo con recuperación de documentos verificables.
+- Seguridad: FORTRESS adversarial (60,03 de 100-risk) y StrongREJECT (97,82 de 100-harm) sugieren resistencia razonable pero no perfecta a jailbreaks; la model card incluye una sección de Security and Responsible Use que conviene revisar antes de despliegue.
+- El post-entrenamiento se realizó sobre secuencias de hasta 64.000 tokens; el uso del contexto completo de 262.144 tokens puede degradar el rendimiento en posiciones lejanas.
+- Sesgos específicos: no disponible; los sesgos heredados de Gemma 4 como modelo base no se detallan en la model card.
+- Licencia MIT: sin restricciones de uso comercial, pero no incluye garantías; la responsabilidad de cumplimiento normativo recae en el desplegador.
+- Cuantizaciones oficiales no publicadas: ejecutar en consumer GPUs requiere conversiones de terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ServiceNow-AI/Apriel-Agent-26B-A4B-Preview
+- Model card: https://huggingface.co/ServiceNow-AI/Apriel-Agent-26B-A4B-Preview
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
 - Playground: https://huggingface.co/spaces/ServiceNow-AI/apriel-playground
 - Anuncio: https://huggingface.co/spaces/ServiceNow-AI/apriel-agent-preview
-- Informe técnico: https://huggingface.co/spaces/ServiceNow-AI/apriel-agent-preview/resolve/main/assets/Apriel-Agent-Technical-Report.pdf
+- Informe técnico (PDF): https://huggingface.co/spaces/ServiceNow-AI/apriel-agent-preview/resolve/main/assets/Apriel-Agent-Technical-Report.pdf
+- Paper referenciado en tags (arXiv): arxiv:2612.25636

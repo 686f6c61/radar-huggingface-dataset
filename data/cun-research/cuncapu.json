@@ -56,7 +56,7 @@
       "task": "Vietnamese capitalization and punctuation restoration",
       "dataset": "Cún Research held-out benchmarks",
       "metric": "benchmark summary",
-      "value": 0.864
+      "value": 0.98
     }
   ],
   "sources": []

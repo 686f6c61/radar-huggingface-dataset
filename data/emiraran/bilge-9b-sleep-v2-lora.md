@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Bilge-9B-Sleep-v2 es un adaptador LoRA (PEFT) publicado por el usuario emiraran sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo de 9.000 millones de parámetros de la familia Qwen3 orientado al turco. El adaptador se entrena con QLoRA de 4 bits (r=16, alpha=32) para mejorar el razonamiento y la precisión en preguntas de opción múltiple en turco sobre cuatro benchmarks oficiales de TÜBİTAK BİLGEM.
+Bilge-9B-Sleep-v2 es un adaptador LoRA de posentrenamiento (QLoRA de 4 bits, `r=16, alpha=32`) publicado por el usuario emiraran sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo de 9.000 millones de parametros de la familia Qwen3 orientado al turco. El adaptador se ha entrenado especificamente para mejorar el razonamiento y la precision en preguntas de opcion multiple en turco sobre los cuatro benchmarks oficiales de TUBITAK BILGEM (ARC-Challenge-TR, Hellaswag-TR, PIQA-TR y GSM8K-TR), sin fuga de datos entre entrenamiento y evaluacion.
 
-El repositorio contiene únicamente los pesos del adaptador y la configuración del tokenizador (unos 189 MB), no los pesos del modelo base. Su relevancia radica en que documenta una mejora media de +4,41 puntos sobre el modelo base oficial en la media de las cuatro tareas evaluadas (ARC-Challenge-TR, Hellaswag-TR, PIQA-TR y GSM8K-TR), con una auditoría explícita de fuga de datos (zero-leakage) y un método de entrenamiento reproducible en una única GPU de 24 GB.
+El repositorio contiene unicamente los pesos del adaptador PEFT y la configuracion del tokenizador (aproximadamente 189 MB, 0,2 GB de tamano total), no los pesos del modelo base, que debe descargarse por separado. El adaptador logra una media de 63,70 puntos en las cuatro tareas, frente a los 59,29 del modelo base oficial, lo que supone una mejora de 4,41 puntos, y supera simultaneamente las cuatro puntuaciones oficiales del base.
 
-El modelo está etiquetado como experimental y de investigación (tags `turkish`, `reasoning`, `bilgem`, `qwen3`), con 0 descargas y 0 likes en el momento de la consulta, y sin licencia declarada en la información disponible.
+Su relevancia radica en que documenta un metodo de entrenamiento con auditoria de cero fuga (deduplicacion por ID de test, hash exacto normalizado y solapamiento de 8-gramas) y en que demuestra que un adaptador ligero entrenado en una unica GPU L4 de 24 GB puede mejorar de forma medible el rendimiento en razonamiento en un idioma de recursos medios como el turco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3, según tags) con adaptador LoRA PEFT |
-| Parametros totales | 9B en el modelo base (no disponible el desglose exacto) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 (QLoRA); el adaptador se publica en safetensors; cuantizaciones de inferencia no disponibles |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only de la familia Qwen3 (modelo base BILGEM-AI/Bilge-9B-base) |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 9B (9.000 millones) segun su nombre |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Entrenamiento en QLoRA 4-bit NF4; inferencia en bfloat16 segun el ejemplo de uso; otras cuantizaciones no disponibles |
 | Idiomas soportados | Turco (tr) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, ~189 MB) |
-| Modelo base | BILGEM-AI/Bilge-9B-base |
-| Libreria | peft (compatible con transformers) |
-| Hiperparametros LoRA | r=16, alpha=32 |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Configuracion LoRA | r=16, alpha=32, scale=1.0 en la version publicada |
+| Tamano del repositorio | 0,2 GB (adaptador ~189 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre BILGEM-AI/Bilge-9B-base, un transformer decoder-only de la familia Qwen3 según las etiquetas del repositorio. El entrenamiento es un QLoRA de 4 bits (NF4) con r=16 y alpha=32, ejecutado durante 1 época sobre 7.540 ejemplos totales: 3.043 ítems de matemáticas, 4.201 ejemplos limpios de malhajar/arc-tr (train/val) y 296 ejemplos de BILGEM-AI/PIQA-TR con sobremuestreo 2x. Se usó batch efectivo de 32, 235 pasos de optimizador, LR coseno de 2,5e-5 y 8% de warmup, todo en una única GPU NVIDIA L4 de 24 GB.
+El adaptador se aplica sobre BILGEM-AI/Bilge-9B-base, un modelo de 9B de la familia Qwen3, mediante LoRA con rango 16 y alpha 32. El entrenamiento se realizo en una sola GPU NVIDIA L4 de 24 GB en precision 4-bit NF4, durante 1 epoca, con 7.540 ejemplos totales, tamano de batch efectivo 32, 235 pasos de optimizador, tasa de aprendizaje coseno de 2,5e-5 y un 8 % de warmup.
 
-El método tiene dos fases. La parte A ("dreaming") es una generación autoinducida en 5-shot: el modelo base resolvió 1.050 de 1.500 prompts de entrenamiento de BILGEM-AI/GSM8K-TR con muestreo K=4, produciendo 1.815 soluciones verificadas que se emparejaron con 1.228 ítems difíciles no resueltos (≥5 pasos), sumando 3.043 ítems de matemáticas. La parte B combina entrenamiento de matemáticas con cross-entropy solo en la completación y una pérdida contrastiva de margen entre opciones (length-normalized choice-margin) para los ítems de opción múltiple.
+El proceso se dividio en dos partes. La parte A ("Dreaming") consistio en muestreo 5-shot (K=4) con el modelo base sin adaptar sobre 1.500 prompts de entrenamiento de BILGEM-AI/GSM8K-TR, de los que resolvio 1.050 (70,0 %), generando 1.815 soluciones verificadas que se emparejaron con 1.228 items dificiles no resueltos (de 5 o mas pasos), para un total de 3.043 items de matematicas. La parte B combino entrenamiento de matematicas con perdida de entropia cruzada solo en la completacion y un ranking contrastivo de opcion multiple con margen normalizado por longitud sobre 4.201 ejemplos limpios de malhajar/arc-tr (train/val) y 296 ejemplos de BILGEM-AI/PIQA-TR con sobremuestreo 2x.
 
-La auditoría de fuga de datos (zero-leakage) filtró los IDs de test exactos (1.172 IDs de ARC-Challenge-TR con 0 solapamiento tras el filtrado) y aplicó comprobaciones de hash exacto normalizado y solapamiento de 8-gramas, descartando 14 filas de GSM8K, 8 de ARC y 2 de PIQA.
+La auditoria de cero fuga filtro los ejemplos de entrenamiento contra las cuatro particiones de evaluacion reservadas mediante filtrado exacto por ID de test (1.172 IDs de test de ARC-Challenge-TR, con 0 solapamiento tras el filtrado), comprobaciones de hash exacto normalizado y solapamiento de 8-gramas (se descartaron 14 filas de GSM8K, 8 de ARC y 2 de PIQA).
 
 ## Capacidades
 
-- Generación de texto y razonamiento en turco, con especial énfasis en preguntas de opción múltiple y problemas matemáticos multi-paso.
-- Resolución de problemas matemáticos de varios pasos (entrenado sobre GSM8K-TR).
-- Razonamiento de sentido común y conocimiento científico en turco (ARC-Challenge-TR, Hellaswag-TR, PIQA-TR).
-- Formato de adaptador PEFT/LoRA que se puede fusionar con el modelo base mediante `merge_and_unload()`.
-- Capacidades de tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
-- Capacidades multilingües: limitadas al turco según la etiqueta de idioma del repositorio; no se documenta soporte de otros idiomas.
-- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Razonamiento en turco: mejora la precision en tareas de razonamiento de sentido comun y eleccion multiple (ARC-Challenge-TR, Hellaswag-TR, PIQA-TR).
+- Razonamiento matematico multi-paso: entrenado sobre GSM8K-TR con soluciones generadas por el propio modelo base y verificadas.
+- Generacion de texto y respuesta a preguntas en turco como idioma principal.
+- Evaluacion de opciones multiples mediante ranking contrastivo con margen normalizado por longitud.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, uso de agentes, vision, audio ni modo de pensamiento explicito.
+- No se documenta soporte multilingue mas alla del turco.
 
 ## Casos de uso
 
-- Evaluación comparativa de modelos turcos: el adaptador sirve para reproducir los benchmarks oficiales de TÜBİTAK BİLGEM (ARC-Challenge-TR, Hellaswag-TR, PIQA-TR, GSM8K-TR) con `lm-evaluation-harness` y comparar el efecto del post-entrenamiento LoRA frente al modelo base oficial.
-- Tutoría de matemáticas en turco: el modelo resuelve problemas aritméticos multi-paso de GSM8K-TR con una precisión exact-match estricta del 56,86%, adecuado para generar soluciones paso a paso en plataformas educativas en turco.
-- Sistemas de preguntas y respuestas de opción múltiple: la pérdida contrastiva de margen entre opciones está diseñada específicamente para tareas de selección múltiple, útil en cuestionarios automatizados y exámenes de práctica en turco.
-- Investigación en QLoRA y post-entrenamiento eficiente: el repositorio documenta un pipeline completo (generación autoinducida, filtrado anti-fuga, entrenamiento en una L4 de 24 GB) que sirve como referencia reproducible para adaptar modelos de 9B a un idioma concreto.
-- Clasificación y ranking de respuestas candidatas: el entrenamiento contrastivo sobre opciones permite puntuar y ordenar respuestas alternativas en pipelines de evaluación de calidad de texto en turco.
-- Prototipado de asistentes en turco: al ser un adaptador ligero (~189 MB) sobre un modelo base de 9B, permite iterar sobre el comportamiento del modelo sin redistribuir los pesos completos del base.
-- Educación en razonamiento científico básico: las mejoras en ARC-Challenge-TR y PIQA-TR lo hacen útil para generar preguntas y respuestas de ciencias y física intuitiva en turco.
+- Evaluacion academica de razonamiento en turco: el adaptador sirve para reproducir y superar las puntuaciones oficiales de los cuatro benchmarks de TUBITAK BILGEM, util como referencia en investigacion sobre modelos en idiomas de recursos medios.
+- Sistemas de respuesta a preguntas de opcion multiple en turco: en examenes, cuestionarios o plataformas educativas, el modelo puede seleccionar la opcion correcta con mayor precision que el base (por ejemplo, +9,04 puntos en Hellaswag-TR y +1,88 en ARC-Challenge-TR).
+- Tutoria matematica en turco: para problemas aritmeticos de varios pasos, el adaptador alcanza 56,86 de exact match estricto en GSM8K-TR (57,01 en modo flexible), frente a 51,48 del base oficial, lo que lo hace adecuado para asistencia en resolucion de problemas escolares.
+- Investigacion sobre posentrenamiento eficiente: el metodo documentado (QLoRA 4-bit en una L4 de 24 GB, con auditoria de cero fuga) sirve como receta reproducible para adaptar modelos de 9B a un idioma concreto con recursos limitados.
+- Clasificacion y ranking de respuestas candidatas: la perdida contrastiva de margen normalizado por longitud permite usar el adaptador para puntuar y ordenar opciones en tareas de seleccion multiple en produccion.
+- Base para ajustes posteriores especificos de dominio: al ser un adaptador PEFT ligero (~189 MB), se puede combinar con el base en pipelines de investigacion o experimentar con escalado de `lora_alpha` en el momento de la fusion (se documenta `scale=0.65` frente a `scale=1.0`).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, evaluados con `lm-evaluation-harness` (dtype bfloat16, add_bos_token=True, repetition_penalty=1.0, top_p=1.0) bajo ajustes idénticos:
+Evaluado con `lm-evaluation-harness` (`dtype=bfloat16`, `add_bos_token=True`, `repetition_penalty=1.0`, `top_p=1.0`) bajo ajustes identicos:
 
-| Benchmark | Metrica | Bilge-9B-base oficial | Baseline limpio (Fase 1) | Bilge-9B-Sleep-v2 | Delta vs oficial | Delta vs baseline |
+| Benchmark | Metrica | Bilge-9B-base oficial | Baseline limpio (fase 1) | Bilge-9B-Sleep-v2 | Delta vs oficial | Delta vs baseline |
 |---|---|---:|---:|---:|---:|---:|
 | ARC-Challenge-TR | acc_norm | 54,35 | 46,25 | 56,23 | +1,88 | +9,98 |
 | Hellaswag-TR | acc_norm | 58,40 | 65,77 | 67,44 | +9,04 | +1,67 |
 | PIQA-TR | acc_norm | 72,91 | 72,20 | 74,27 | +1,36 | +2,07 |
-| GSM8K-TR | exact_match (strict) | 51,48 | 58,00 | 56,86 (flex: 57,01) | +5,38 | -1,14 |
-| Media 4 tareas | - | 59,29 | 60,56 | 63,70 | +4,41 | +3,14 |
+| GSM8K-TR | exact_match (estricto) | 51,48 | 58,00 | 56,86 (flex: 57,01) | +5,38 | -1,14 |
+| Media de 4 tareas | - | 59,29 | 60,56 | 63,70 | +4,41 | +3,14 |
 
-Nota de transparencia del autor: en GSM8K-TR, Sleep-v2 supera al base oficial en +5,38 puntos (750/1319 en exact match estricto) pero queda 1,14 puntos por debajo del baseline limpio reproducido (58,00 = 765/1319).
+Ablacion de escalado del adaptador en el momento de la fusion:
+
+| Escala (`lora_alpha`) | ARC-Challenge-TR | Hellaswag-TR | PIQA-TR | GSM8K-TR (estricto / flex) | Media 4 tareas |
+|---|---:|---:|---:|---:|---:|
+| 0,65 (20,8) | 52,82 | 66,60 | 73,39 | 57,92 / 58,00 | 62,68 |
+| 1,00 (32,0, publicada) | 56,23 | 67,44 | 74,27 | 56,86 / 57,01 | 63,70 |
+
+Nota de transparencia del autor: en GSM8K-TR el adaptador supera al base oficial en +5,38 puntos (750/1319 en exact match estricto) y recupera la regresion de un SFT mixto anterior (55,50), aunque queda 1,14 puntos por debajo del baseline limpio reproducido (58,00 = 765/1319).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia del entrenamiento, se usó una única GPU NVIDIA L4 de 24 GB con cuantización 4-bit NF4.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en una NVIDIA L4 de 24 GB; el modelo base es de 9B, por lo que en bfloat16 completo requeriría aproximadamente 18 GB de VRAM solo para pesos (estimación estándar, no confirmada en la información).
-- Cabe en GPU de consumo: no confirmado en la información; un modelo de 9B en 4-bit suele caber en GPUs de 24 GB, pero no hay datos específicos del autor.
-- Opciones de despliegue: el adaptador es PEFT y se carga con `peft.PeftModel.from_pretrained` sobre el modelo base con `transformers`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador pesa aproximadamente 189 MB (0,2 GB) y requiere cargar el modelo base de 9B para la inferencia.
+- VRAM estimada para el modelo base en bfloat16: alrededor de 18-20 GB (9B parametros a 2 bytes por parametro mas overhead), no confirmado en la informacion disponible.
+- El entrenamiento se realizo en una sola GPU NVIDIA L4 de 24 GB en QLoRA 4-bit NF4, lo que indica que el ajuste es viable en GPU de 24 GB.
+- No se documentan GPU recomendadas especificas ni pruebas en RTX 4090, A100 o H100.
+- Opciones de despliegue: el ejemplo de uso emplea `transformers` con `PeftModel` y `merge_and_unload()`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros modelos en la información proporcionada. Como referencia interna, el propio modelo base oficial BILGEM-AI/Bilge-9B-base se usa como línea base en la tabla de benchmarks:
-
-| Modelo | Parametros | Contexto | Media 4 tareas (TR) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Media 4 tareas (benchmarks BILGEM) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bilge-9B-Sleep-v2 (LoRA) | 9B base + adaptador | no disponible | 63,70 | no disponible | Hugging Face (adaptador PEFT) |
-| Bilge-9B-base oficial | 9B | no disponible | 59,29 | no disponible | Hugging Face |
-| Baseline limpio (Fase 1) | 9B | no disponible | 60,56 | no disponible | no disponible |
+| Bilge-9B-Sleep-v2 (adaptador LoRA) | 9B (base) + adaptador | No disponible | 63,70 | No disponible | Hugging Face (adaptador) |
+| Bilge-9B-base oficial | 9B | No disponible | 59,29 | No disponible | Hugging Face |
+| Baseline limpio (fase 1 del autor) | 9B | No disponible | 60,56 | No disponible | No disponible como artefacto separado |
+
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al estar entrenado solo en turco, el comportamiento fuera de ese idioma no está caracterizado.
-- Riesgo de alucinación: no cuantificado en la información; el modelo es de 9B y está orientado a razonamiento, por lo que conviene validar las salidas en tareas de matemáticas y conocimiento factual.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada y el soporte se limita al turco según la etiqueta del repositorio.
-- Restricciones de licencia: la licencia no está declarada en la información disponible, por lo que no se puede confirmar el uso comercial; es necesario consultar la licencia del modelo base BILGEM-AI/Bilge-9B-base antes de desplegarlo.
-- El adaptador no incluye los pesos del modelo base: es obligatorio descargar BILGEM-AI/Bilge-9B-base para utilizarlo.
-- En GSM8K-TR el adaptador rinde 1,14 puntos por debajo del baseline limpio de la Fase 1, aunque supera al base oficial.
-- El repositorio tiene 0 descargas y 0 likes, y no ha sido validado por la comunidad; se trata de un artefacto experimental de investigación.
-- No se documentan resultados de tool calling, agentes ni capacidades multimodales, por lo que no deben asumirse en producción.
+- El adaptador solo cubre turco (tr); no se documenta rendimiento en otros idiomas.
+- El repositorio no incluye los pesos del modelo base: es obligatorio descargar BILGEM-AI/Bilge-9B-base por separado.
+- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial sin consultar al autor y al modelo base.
+- En GSM8K-TR el adaptador queda 1,14 puntos por debajo del baseline limpio reproducido por el propio autor (56,86 frente a 58,00), aunque supera al base oficial.
+- La mejora en ARC-Challenge-TR respecto al base oficial es modesta (+1,88 puntos) y parte de un baseline limpio bajo (46,25).
+- Riesgo de alucinacion no evaluado en la informacion disponible; el modelo no incluye mecanismos de verificacion documentados.
+- Sesgos conocidos: no disponibles.
+- Longitud de contexto y comportamiento en conversaciones multi-turno no documentados.
+- El adaptador esta pensado para tareas de razonamiento y opcion multiple; no se documentan capacidades de agentes, tool calling ni vision.
+- El entrenamiento se hizo con un unico conjunto de datos y una sola epoca; no se documenta validacion cruzada ni evaluacion fuera de los cuatro benchmarks citados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/emiraran/bilge-9b-sleep-v2-lora
+- Repositorio Hugging Face del adaptador: https://huggingface.co/emiraran/bilge-9b-sleep-v2-lora
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Dataset BILGEM-AI/GSM8K-TR: https://huggingface.co/datasets/BILGEM-AI/GSM8K-TR
-- Dataset malhajar/arc-tr: https://huggingface.co/datasets/malhajar/arc-tr
-- Dataset BILGEM-AI/PIQA-TR: https://huggingface.co/datasets/BILGEM-AI/PIQA-TR
+- Dataset GSM8K-TR: https://huggingface.co/datasets/BILGEM-AI/GSM8K-TR
+- Dataset ARC-TR: https://huggingface.co/datasets/malhajar/arc-tr
+- Dataset PIQA-TR: https://huggingface.co/datasets/BILGEM-AI/PIQA-TR

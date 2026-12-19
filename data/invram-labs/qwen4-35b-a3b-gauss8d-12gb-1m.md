@@ -2,113 +2,114 @@
 
 ## Resumen
 
-`Qwen4-35B-A3B-Gauss8D-12GB-1M` es una cuantizacion de 2 bits del modelo MoE `Qwen/Qwen4-35B-A3B` publicada por InVRAM-Labs. Su proposito es reducir el peso en GPU de los 35B totales del modelo base (3B activos por token, arquitectura Mixture-of-Experts) a unos 11,98 GB, de modo que el modelo completo y una ventana de contexto de 1M tokens entren en una unica GPU de 12 GB sin descargar capas MoE a CPU.
+`Qwen4-35B-A3B-Gauss8D-12GB-1M` es una cuantización de 2 bits del modelo MoE `Qwen/Qwen4-35B-A3B` publicada por InVRAM-Labs, diseñada para ejecutar el modelo completo con contexto de hasta 1 millón de tokens en una única GPU de 12 GB de VRAM. El pack se distribuye en dos ediciones (`Full-Engram` y `Zero-Engram Flagship`) dentro del mismo repositorio, ambas con pesos de aproximadamente 11,97-11,98 GB y verificación mediante `SHA256SUMS`.
 
-La ficha se apoya en un formato propietario, `invram-gauss8d` (`.g8d`), y en un runtime propio, `invram-run v0.2.2` (marcado como patent pending), que no es compatible con llama.cpp, vLLM ni Ollama. El autor distribuye dos ediciones: Full-Engram (con un "engram" en RAM de host de 10,56 GB que no consume VRAM) y Zero-Engram (sin ese componente, para equipos con 4-32 GB de RAM).
+La propuesta técnica se apoya en el formato propietario `gauss8d` (`.g8d`) y en el runner `invram-run` v0.2.4 (marcado como patente pendiente), que expone una API compatible con OpenAI en `/v1` y con Anthropic `/v1/messages` para integrarse con agentes de programación como Claude Code, Cline/Roo, Aider o Cursor. La edición `Full-Engram` desplaza 10,56 GB de estado a RAM de CPU (sin VRAM) para preservar calidad, mientras que la edición `Zero-Engram` elimina ese requisito a cambio de una ligera pérdida de precisión.
 
-Es relevante porque propone ejecutar un MoE de 35B con contexto de 1M en hardware de consumo, un escenario que las cuantizaciones GGUF de 2 bits de la misma familia no alcanzan: segun la model card, `UD-IQ2_XXS` ocupa 12,97 GiB y `IQ2_S` 13,76 GiB, ambos por encima de los 12 GB. La contrapartida es la dependencia de un runtime cerrado y de una licencia binaria restrictiva para servir en produccion.
+El interés actual del modelo radica en la combinación de tres factores poco habituales: cuantización agresiva a 2 bits sobre un MoE de 35B parámetros totales, contexto de 1M tokens mantenido dentro de un presupuesto de 12 GB de VRAM, y métricas publicadas por el autor en tareas de agente (`AgentSmoke-50` 50/50 en modo estricto) y razonamiento científico (`GPQA-Diamond` 58,1%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (heredada de `Qwen/Qwen4-35B-A3B`); cuantizacion 2-bit en formato `invram-gauss8d` (`.g8d`) |
-| Parametros totales | 35B (segun el nombre del modelo base) |
-| Parametros activos | 3B (segun el nombre del modelo base, sufijo A3B) |
-| Longitud de contexto | 1.000.000 tokens (1M) declarados |
-| Tipos de cuantizacion | 2-bit (formato Gauss8D); el componente Engram usa `engram_int4_*` (4-bit) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 para los pesos; runtime `invram-run` bajo licencia binaria propia no libre para multi-tenant y multi-GPU |
-| Formato de pesos | `.g8d` (invram-gauss8d), con ficheros `*-full-engram.g8d` y `*-zero-engram.g8d`; no es GGUF ni safetensors |
-| Tamano del repo | 58,6 GB (incluye ambas ediciones y checksums) |
-| Peso en GPU (Full-Engram) | 11,98 GB (10,76 GiB en arranque) + 10,56 GB de Engram en RAM de host |
-| Peso en GPU (Zero-Engram) | 11,97 GB (10,75 GiB en arranque), sin componente en RAM |
-| Libreria | `invram-gauss8d` |
-| Pipeline | text-generation |
+| Arquitectura | MoE (Mixture of Experts) derivada de `Qwen/Qwen4-35B-A3B`; detalles internos de capas no disponibles |
+| Parametros totales | 35B (según denominación del modelo base) |
+| Parametros activos | 3B (según denominación `A3B` del modelo base) |
+| Longitud de contexto | 1M tokens (1.048.576) |
+| Tipos de cuantizacion | 2-bit (formato propietario `gauss8d` / `.g8d`); engram en `int4` para la edición Full-Engram |
+| Idiomas soportados | No disponible en la información proporcionada |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.g8d` (formato propietario de InVRAM-Labs); no se ofrece GGUF ni safetensors en este repo |
+| Tamano del repo | 58,6 GB |
+| Huella en GPU | 11,98 GB (Full-Engram) / 11,97 GB (Zero-Engram); 10,76 GiB en arranque |
+| Requisito de RAM de CPU | 10,56 GB (Full-Engram) / 0 MB (Zero-Engram) |
+| Runner requerido | `invram-run` v0.2.4 (patente pendiente) |
+| Descargas / likes | 541 descargas, 8 likes |
+| Fecha de creacion / actualizacion | 2026-12-12 / 2026-12-16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion post-entrenamiento del checkpoint `Qwen/Qwen4-35B-A3B`, un Mixture-of-Experts de 35B parametros totales con 3B activos por token. InVRAM-Labs no modifica la arquitectura del modelo base: comprime los pesos a 2 bits mediante su esquema Gauss8D y anade, en la edicion Full-Engram, un modulo auxiliar cuantizado a 4 bits (`engram_int4_*`) que reside en RAM de host y ocupa 10,56 GB sin consumir VRAM.
+El modelo es una cuantización posterior al entrenamiento (PTQ) del modelo base `Qwen/Qwen4-35B-A3B`, un transformer con arquitectura de mezcla de expertos de 35B parámetros totales y 3B activos por token. InVRAM-Labs no documenta en la model card el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación; esa información corresponde al modelo original de Qwen y no está reproducida aquí.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; todo ello corresponde al modelo base y no se detalla en la informacion disponible. La innovacion tecnica destacable esta en el runtime, no en el modelo: `invram-run v0.2.2` (patent pending) incluye un wizard de configuracion con deteccion de VRAM y RAM, verificacion SHA-256 de pesos, prefill entre 6,5x y 17,4x mas rapido y decode entre 1,37x y 1,46x mas rapido dentro del sobre de 12 GB de VRAM y 1M de contexto, hibernacion de GPU (`--park ram`), rollback de bucles (`--loop-escape rollback`, con 0 truncamientos en GPQA-198) y vision con 0 MiB en reposo. El runtime expone API compatible con OpenAI (`/v1`) y con el endpoint Anthropic `/v1/messages` en SSE.
+La innovación técnica del pack reside en el esquema de compresión `gauss8d` (G8D) a 2 bits y en la gestión de estado auxiliar denominada "engram". En la edición `Full-Engram`, el estado engram (10,56 GB en `int4`) se mantiene en RAM de CPU y se consulta sin consumir VRAM, lo que permite conservar el contexto completo de 1M tokens en una GPU de 12 GB. La edición `Zero-Engram` elimina ese estado por completo (0 MB de RAM) a cambio de un aumento de perplejidad (PPL 10,07 frente a 9,52 en `WT2-8K`) y una caída en las métricas de agente y razonamiento. El runner `invram-run` v0.2.4 implementa kernels propios con mejoras declaradas de 6,5×-17,4× en prefill y 1,37×-1,46× en decode respecto a versiones anteriores, además de mecanismos de `--park ram` (hibernación instantánea de GPU) y `--loop-escape rollback` para evitar truncamientos en tareas de razonamiento largo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo MoE con 3B parametros activos por token.
-- Razonamiento de multiples pasos y uso como agente de programacion, segun los tags `coding-agent` y el soporte nativo para Claude Code, Cline/Roo, Aider, Cursor, Hermes y Open WebUI.
-- Contexto largo de hasta 1M tokens, con el componente Engram en RAM de host como apoyo en la edicion Full-Engram.
-- Compatibilidad con clientes basados en API OpenAI y con el protocolo Anthropic `/v1/messages`.
-- Vision en reposo sin consumo de VRAM (0 MiB idle) segun la model card; no se detalla el codificador visual.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling y function calling: no se documenta explicitamente; el soporte de agentes se afirma a traves de los clientes compatibles.
-- Modo de razonamiento extendido ("thinking"): no disponible en la informacion.
+- Generación de texto en contexto largo: ventana efectiva de 1M tokens mantenida en 12 GB de VRAM.
+- Razonamiento científico y de dominio: el autor reporta 58,1% en `GPQA-Diamond` (115/198) con la edición Full-Engram.
+- Agentes de programación multi-paso: 50/50 en `AgentSmoke-50` en modo estricto, con 0 bucles, orientado a flujos de coding agent.
+- Soporte de tool calling y function calling: la integración se realiza a través de la API compatible con OpenAI (`/v1`) y Anthropic (`/v1/messages`) que expone `invram-run`, lo que permite usar el modelo como backend de agentes que emiten llamadas a herramientas.
+- Compatibilidad directa con clientes de agentes: Claude Code, Hermes, Cline/Roo, Aider, Cursor y Open WebUI, con configuración generada por el asistente `invram-run setup`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento extendido: no disponible en la información proporcionada.
+- Visión y audio: no disponibles en la información proporcionada (el runner menciona "0 MiB-idle Vision", pero no se detalla soporte multimodal del modelo).
 
 ## Casos de uso
 
-- Agente de programacion local: con `ANTHROPIC_BASE_URL` apuntando a `http://127.0.0.1:8088` y el modelo `invram-g8d-local`, el modelo funciona como backend de Claude Code en una workstation con GPU de 12 GB, sin coste por token y con el codigo sin salir de la maquina.
-- Analisis de repositorios completos: la ventana de 1M tokens permite cargar arboles de codigo y ficheros de configuracion en una sola pasada, util para revisiones de seguridad, generacion de documentacion o migraciones de API a nivel de proyecto.
-- Evaluacion interna de modelos en I+D: la licencia binaria permite uso libre local, personal, de investigacion y de evaluacion interna en una sola GPU, lo que encaja en laboratorios que quieren probar un MoE de 35B sin comprar H100.
-- Asistentes de escritorio con Open WebUI o Hermes: el servidor local expone `/v1` con clave `invram-local`, de modo que se puede conectar una interfaz conversacional sin infraestructura en la nube.
-- Procesado de documentos largos (contratos, expedientes, logs): 1M de contexto permite resumir o extraer entidades de un corpus extenso en una sola llamada, con el Engram en RAM absorbiendo parte del estado si el host tiene 32 GB o mas.
-- Prototipado de pipelines de agentes multi-paso: el rollback de bucles de `invram-run` evita truncamientos en cadenas de razonamiento largas, util para pruebas de agentes antes de pasar a un modelo mayor en produccion.
-- Inferencia aislada en equipos sin conexion: al ser pesos locales verificados por SHA-256, encaja en entornos air-gapped donde no se permite enviar datos a APIs externas.
+- Agentes de programación autónomos en estación de trabajo: el modelo puede conectarse a Claude Code o Cline mediante `ANTHROPIC_BASE_URL` o la API OpenAI-compatible, ejecutando tareas de edición de código multi-paso con 1M tokens de contexto para mantener el historial del repositorio y las herramientas invocadas en una GPU de 12 GB.
+- Análisis de repositorios completos: con 1M tokens de ventana, es posible cargar árboles de proyecto extensos, archivos de configuración y documentación en una sola pasada sin troceado ni recuperación externa, útil para auditorías de seguridad o refactorizaciones globales.
+- Atención al cliente con historial largo: la ventana de 1M tokens permite conservar conversaciones multi-turno extensas y bases de conocimiento inyectadas en el prompt, manteniendo el modelo en una GPU consumer de 12-16 GB.
+- Razonamiento científico asistido: los resultados en `GPQA-Diamond` (58,1%) lo sitúan como opción para preguntas de nivel posgrado en física, química y biología, con la ventaja de ejecutarse en local sin enviar datos a terceros.
+- Procesamiento de documentos largos en entornos con requisitos de privacidad: la combinación de licencia Apache-2.0, ejecución local y contexto de 1M tokens permite analizar contratos, informes o expedientes completos en infraestructura propia o air-gapped.
+- Generación de código en pipelines de CI/CD: mediante la API OpenAI-compatible se puede integrar como servicio de generación de parches, revisión de diffs o generación de tests, con el modelo servido en un nodo con GPU de 12 GB.
+- Prototipado de agentes con tool calling: al exponer endpoints compatibles con OpenAI y Anthropic, sirve como backend local para frameworks de agentes (LangChain, LlamaIndex, AutoGen) sin coste de API externa.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (comparativa de pesos en GPU, sin offload de capas MoE a CPU):
+Datos publicados por el autor en la model card para el modelo base `Qwen4-35B-A3B` cuantizado en `gauss8d` v1.1.5:
 
 | Metrica | Full-Engram | Zero-Engram | Unsloth UD-IQ2_XXS (GGUF) | ISTA-DASLab IQ2_S (GGUF) |
 |---|---|---|---|---|
-| Peso en GPU | 11,98 GB | 11,97 GB | 12,97 GiB | 13,76 GiB |
-| Cabe en 12 GB + 1M | Si | Si | No | No |
-| WT2-8K PPL (menor es mejor) | 9,52 | 10,07 | no disponible | no disponible |
-| AgentSmoke-50 (estricto) | 50/50 (100,0%, 0 loops) | 45/50 (90,0%); 96% en recuento | no disponible | no disponible |
-| GPQA-Diamond (198/198) | 58,1% (115/198, 0 trunc) | 50,5% (100/198, 0 trunc) | 55,0% (n=40) | no disponible |
-| TriviaQA-100 | 57-59% | 35% | no disponible | no disponible |
+| `WT2-8K` PPL (↓) | 9,52 | 10,07 | no disponible | no disponible |
+| `AgentSmoke-50` estricto (↑) | 50/50 (100,0%, 0 bucles) | 45/50 (90,0%) / 96% recuento | no disponible | no disponible |
+| `GPQA-Diamond` (198 preguntas) (↑) | 58,1% (115/198, 0 trunc) | 50,5% (100/198, 0 trunc) | 55,0% (n=40) | no disponible |
+| `TriviaQA-100` (↑) | 57-59% | 35% | no disponible | no disponible |
+| Huella en GPU | 11,98 GB (10,76 GiB arranque) | 11,97 GB (10,75 GiB arranque) | 12,97 GiB | 13,76 GiB |
+| Cabe en 12 GB con 1M contexto | Sí | Sí | No (excede) | No (excede) |
 
-Nota: los resultados de AgentSmoke-50, GPQA-Diamond y TriviaQA-100 corresponden al modelo cuantizado evaluado con `invram-run`, no a una comparacion contra el modelo base en BF16. No se publican resultados de MMLU, HumanEval ni GSM8K para este checkpoint. La model card incluye ademas una tabla de su producto Crusher Pro sobre `Qwen2.5-32B-Instruct` (MMLU-200 74,5% frente a 73,5% en BF16; GSM8K-100 93,0% frente a 92,0%), que no corresponde a este modelo.
+Nota: la comparación se realiza con todos los pesos en GPU, sin offload de capas MoE a CPU. Las cifras de `GPQA-Diamond` del modelo de Unsloth corresponden a una muestra de n=40, no al conjunto completo de 198.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 11,98 GB en la edicion Full-Engram (10,76 GiB en arranque) y 11,97 GB en Zero-Engram, con contexto de hasta 1M tokens.
-- RAM de host: 32 GB o mas recomendados para Full-Engram (10,56 GB de Engram); 4-32 GB para Zero-Engram.
-- GPU recomendadas: cualquier GPU con 12 GB o mas de VRAM; el runtime publica wheels nativas para NVIDIA `sm_70` a `sm_120` (manylinux_2_28, Python 3.10-3.12). No se detallan modelos concretos como RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB como la RTX 3060 12 GB o la RTX 4070, siempre que se use `invram-run`; no cabe con GGUF de 2 bits de la misma familia segun la tabla del autor.
-- Opciones de despliegue: exclusivamente `invram-run v0.2.2` o superior (`pip install -U invram-run && invram-run setup`), con servidor local en `127.0.0.1:8088`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican tok/s para este modelo. El autor indica mejoras relativas de prefill de 6,5x-17,4x y decode de 1,37x-1,46x frente a versiones anteriores del runtime dentro del sobre de 12 GB y 1M de contexto.
-- Disco: el repo completo ocupa 58,6 GB; el wizard recomienda la edicion segun VRAM, RAM y disco libre.
+- VRAM estimada para inferencia: 10,76 GiB en arranque y 11,97-11,98 GB de pesos en GPU para ambas ediciones; el presupuesto total debe caber en 12 GB con el contexto de 1M tokens ya incluido según el autor.
+- RAM de CPU adicional: 10,56 GB para la edición Full-Engram; 0 MB para Zero-Engram.
+- GPU recomendadas: tarjetas de 12-16 GB (por ejemplo, RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090). El autor menciona rendimiento de 108,4 tok/s en JSON y 96,2 tok/s en código sobre RTX 3060 para el pack relacionado de 8 GB (`Qwen4-35B-A3B-8GB-v1.2`), no para este pack de 12 GB.
+- Cabe en GPU consumer: sí, en modelos con 12 GB o más de VRAM.
+- Opciones de despliegue: exclusivamente mediante `invram-run` v0.2.4 (patente pendiente), que expone servidor local en `http://127.0.0.1:8088` con endpoints `/v1` (OpenAI) y `/v1/messages` (Anthropic). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.g8d` es propietario.
+- Latencia y throughput: no disponibles para este pack concreto; el autor solo publica cifras de throughput para el pack de 8 GB y para el pack de DeepSeek-V4.1-Flash.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Peso en GPU | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Huella GPU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `InVRAM-Labs/Qwen4-35B-A3B-Gauss8D-12GB-1M` (Full-Engram) | 35B MoE, 3B activos | 1M | 11,98 GB + 10,56 GB RAM | Apache-2.0 (pesos) + licencia binaria propia | `invram-run` |
-| `InVRAM-Labs/Qwen4-35B-A3B-Gauss8D-12GB-1M` (Zero-Engram) | 35B MoE, 3B activos | 1M | 11,97 GB | Apache-2.0 (pesos) + licencia binaria propia | `invram-run` |
-| `Unsloth` UD-IQ2_XXS (GGUF de Qwen4-35B-A3B) | 35B MoE, 3B activos | no disponible | 12,97 GiB | Apache-2.0 (modelo base) | llama.cpp y derivados |
-| `ISTA-DASLab` IQ2_S (GGUF de Qwen4-35B-A3B) | 35B MoE, 3B activos | no disponible | 13,76 GiB | Apache-2.0 (modelo base) | llama.cpp y derivados |
-| `Qwen/Qwen4-35B-A3B` (base, sin cuantizar) | 35B MoE, 3B activos | no disponible en esta ficha | no disponible | Apache-2.0 | vLLM, TGI, SGLang, etc. |
+| `Qwen4-35B-A3B-Gauss8D-12GB-1M` (Full-Engram) | 35B totales / 3B activos | 1M | 11,98 GB + 10,56 GB RAM | Apache-2.0 | Hugging Face, runner propietario |
+| `Qwen4-35B-A3B-8GB-v1.2` (InVRAM-Labs) | 35B totales / 3B activos | no disponible | 7,98 GiB | Apache-2.0 | Hugging Face, runner propietario |
+| `Qwen4-35B-A3B` (base, Qwen) | 35B totales / 3B activos | no disponible | no disponible (BF16 esperado > 60 GB) | Apache-2.0 | Hugging Face |
+| `Unsloth UD-IQ2_XXS` (GGUF) | 35B totales / 3B activos | no disponible | 12,97 GiB | Apache-2.0 (heredada) | Hugging Face, llama.cpp |
+| `ISTA-DASLab IQ2_S` (GGUF) | 35B totales / 3B activos | no disponible | 13,76 GiB | Apache-2.0 (heredada) | Hugging Face, llama.cpp |
 
-La ventaja diferencial de Gauss8D es el peso (unos 1 GB menos que UD-IQ2_XXS y casi 1,8 GB menos que IQ2_S) y el contexto de 1M dentro de 12 GB. La desventaja es el ecosistema: los GGUF funcionan en llama.cpp, Ollama y LM Studio, mientras que Gauss8D exige el runtime del autor.
+La ventaja diferencial del pack de InVRAM-Labs frente a las cuantizaciones GGUF de 2 bits es la huella (11,97 GB frente a 12,97-13,76 GiB), que permite encajar en 12 GB con contexto de 1M, a cambio de depender de un runner propietario en lugar de llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de `invram-run`: los pesos `.g8d` no se cargan en llama.cpp, vLLM, Ollama ni TGI. Si el proyecto de runtime se abandona, los pesos quedan inutilizables.
-- Licencia del runtime: la licencia binaria de `invram-run v0.2.2+` es "Patent Pending" y no incluye concesion de patentes Apache/MIT. Las APIs multi-tenant alojadas, el servicio en cluster multi-GPU y la redistribucion comercial requieren licencia comercial via `enterprise@invram.ai`.
-- Cuantizacion agresiva a 2 bits: la propia model card muestra una caida de GPQA-Diamond de 58,1% (Full-Engram) a 50,5% (Zero-Engram) y de TriviaQA-100 de 57-59% a 35% al eliminar el Engram. La perdida de precision frente al modelo base en BF16 no se cuantifica.
-- Riesgo de alucinacion: no se publican evaluaciones de factualidad ni de calibracion; en tareas de conocimiento abierto, el modelo de 2 bits debe tratarse con cautela.
-- Idiomas: no se documenta el soporte multilingue de este checkpoint; no hay garantia de comportamiento fuera del ingles.
-- Contexto de 1M: la afirmacion se refiere a que el modelo cabe en 12 GB con esa ventana, no a que la calidad se mantenga en 1M tokens; no hay benchmarks de agujas en pajar ni de recuperacion a esa longitud.
-- Benchmarks del autor: AgentSmoke-50 es un benchmark propio del fabricante (Apache-2.0, repo `invram-labs/agent-smoke-50`), con 50 tareas; los resultados de GPQA-Diamond y TriviaQA-100 no estan verificados por terceros.
-- Vision: se menciona "0 MiB-idle Vision" pero no se especifica el codificador visual ni su calidad.
-- Fecha de publicacion: el repositorio figura creado el 2026-12-12, con 244 descargas y 6 likes en el momento de la consulta; es un modelo muy reciente y poco validado por la comunidad.
-- Uso en produccion: para servir a varios usuarios o en cluster, la combinacion de licencia binaria y ausencia de soporte en motores estandar complica la integracion en infraestructura existente.
+- Dependencia de un runner propietario: el formato `.g8d` solo es utilizable con `invram-run` v0.2.4, marcado como patente pendiente; no hay interoperabilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Cuantización a 2 bits: la pérdida de calidad es medible (PPL 9,52-10,07 en `WT2-8K`), y la edición Zero-Engram cae a 50,5% en `GPQA-Diamond` y 35% en `TriviaQA-100`, frente a 58,1% y 57-59% de la edición Full-Engram.
+- Requisito de RAM en Full-Engram: 10,56 GB de RAM de CPU adicionales, lo que puede ser limitante en equipos con poca memoria del sistema.
+- Idiomas soportados no documentados: no se especifica cobertura multilingüe ni calidad por idioma.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de tasas de alucinación; los resultados en `TriviaQA-100` (57-59%) indican margen de mejora en recuperación de conocimiento.
+- Benchmarks del autor: las métricas de `AgentSmoke-50` y `GPQA-Diamond` proceden del propio autor y no se han replicado de forma independiente; la comparación con Unsloth usa n=40 en lugar de 198 preguntas.
+- Licencia: Apache-2.0 heredada del modelo base, pero el uso del runner está sujeto a los términos de InVRAM-Labs; la model card menciona uso gratuito para uso local e interno, sin detallar restricciones comerciales adicionales.
+- Contexto de 1M tokens: el autor declara que cabe en 12 GB, pero no publica latencia ni throughput específicos para este pack a longitud máxima, por lo que el comportamiento a 1M tokens no está cuantificado.
+- Fecha de creación (2026-12-12) y actualización (2026-12-16): el repositorio es muy reciente y las métricas podrían cambiar entre revisiones; la model card indica que la revisión `v1.0` requiere fijar `--revision v1.0`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/InVRAM-Labs/Qwen4-35B-A3B-Gauss8D-12GB-1M
+- Repositorio en Hugging Face: https://huggingface.co/InVRAM-Labs/Qwen4-35B-A3B-Gauss8D-12GB-1M
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Web del autor: https://invram.ai
-- Runtime `invram-run`: https://github.com/invram-labs/invram-run
+- Sitio web del autor: https://invram.ai
+- Runner `invram-run`: https://github.com/invram-labs/invram-run
 - Benchmark `agent-smoke-50`: https://github.com/invram-labs/agent-smoke-50
-- Especificacion del formato `invram-gauss8d`: https://github.com/invram-labs/invram-gauss8d
-- Contacto comercial: enterprise@invram.ai
+- Especificación legacy `.g8d` v1: https://github.com/invram-labs/invram-gauss8d
+- Release relacionado de 8 GB: https://huggingface.co/InVRAM-Labs/Qwen4-35B-A3B-8GB-v1.2
+- Release relacionado de DeepSeek-V4.1-Flash: https://huggingface.co/InVRAM-Labs/DeepSeek-V4.1-Flash-1214-MaxCrush-96GB
+- Contacto enterprise: enterprise@invram.ai

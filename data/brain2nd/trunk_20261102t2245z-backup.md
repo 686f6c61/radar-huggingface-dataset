@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`Brain2nd/trunk_20261102T2245Z-backup` es un checkpoint de entrenamiento publicado en Hugging Face por el usuario Brain2nd, no un modelo listo para inferencia. El repositorio contiene el estado completo de una línea de entrenamiento denominada `trunk_20261102T2245Z`: su configuración, la línea de datos (estado y streams), los streams de validación reservados (held-out) y el tokenizador. El autor lo describe como una copia generada automáticamente por la herramienta `nstrain backup` en cada validación, reemplazando el contenido anterior.
+`Brain2nd/trunk_20261102T2245Z-backup` es un checkpoint de respaldo publicado en Hugging Face por el usuario Brain2nd, generado automaticamente por la herramienta `nstrain backup` en cada validacion de la linea de entrenamiento `trunk_20261209T0708Z`. No es un modelo listo para inferencia, sino un paquete de continuidad: contiene la configuracion del entrenamiento, la linea de datos (estado y streams), los streams reservados (held-out) y el tokenizer, segun indica la model card.
 
-El propósito declarado es permitir reanudar el entrenamiento en otra máquina mediante dos comandos (`nstrain restore` y `nstrain run`) que restauran el checkpoint y relanzan el run en la ruta `/workspace/neuronspark-gb300/runs/trunk_v3`. El tamaño del repositorio, 291,1 GB, es coherente con un estado de entrenamiento que incluye pesos, optimizador y datos, no con un modelo final distribuible.
+El repositorio ocupa 316,9 GB y solo declara la etiqueta `safetensors`, sin pipeline, licencia, idiomas ni descripcion de arquitectura. La model card documenta unicamente el procedimiento para restaurar el checkpoint en otro host mediante `nstrain restore` y reanudar el entrenamiento con `nstrain run` sobre la ruta `/workspace/neuronspark-gb300/runs/trunk_20261209T0708Z`.
 
-No hay información pública sobre arquitectura, número de parámetros, contexto, idiomas, licencia ni benchmarks. El repositorio no tiene descargas ni likes, no declara pipeline y solo incluye la etiqueta `safetensors` y `region:us`.
+Su relevancia es acotada: sirve como copia de seguridad reproducible de un entrenamiento en curso, no como modelo publicable para aplicaciones. Cualquier evaluacion de capacidades, rendimiento o despliegue queda fuera del alcance de la informacion disponible.
 
 ## Especificaciones tecnicas
 
@@ -19,31 +19,33 @@ No hay información pública sobre arquitectura, número de parámetros, context
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (etiqueta del repo); el contenido real es un estado de entrenamiento gestionado por `nstrain` |
+| Formato de pesos | safetensors (etiqueta del repo); el contenido real es un paquete de checkpoint de entrenamiento |
+| Tamano del repositorio | 316,9 GB |
+| Fecha de creacion | 2026-12-05 |
+| Ultima actualizacion | 2026-12-14 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo subyacente (transformer, MoE, SSM o híbrida), el número de parámetros, la composición del dataset ni las técnicas de alineación empleadas (RLHF, DPO u otras). La model card solo describe el formato del checkpoint: configuración, línea de datos con sus streams, streams held-out y tokenizador.
+No hay informacion publicada sobre la arquitectura del modelo subyacente (transformer, MoE, SSM o hibrida), el numero de parametros, la longitud de contexto ni la composicion del dataset. La model card solo describe el mecanismo de backup: `nstrain backup` escribe, en cada validacion, un paquete que reemplaza el contenido anterior e incluye configuracion, estado y streams de datos, streams held-out y tokenizer, con un fichero `BACKUP.json` que lista el contenido.
 
-El checkpoint se genera con la herramienta `nstrain backup` en cada validación, sobrescribiendo el contenido previo, y está pensado para reanudar el entrenamiento en otro host con los mismos paths libres. La ruta de trabajo referenciada es `/workspace/neuronspark-gb300/runs/trunk_v3`, lo que sugiere un entorno de entrenamiento sobre hardware GB300 (NVIDIA Grace Blackwell), aunque no se detalla la configuración de cómputo.
+La linea de entrenamiento referenciada es `trunk_20261209T0708Z` y la ruta de trabajo indicada es `/workspace/neuronspark-gb300/runs/trunk_20261209T0708Z`. No se documentan datos de entrenamiento (tokens, composicion, RLHF/DPO) ni innovaciones tecnicas. Tampoco se especifica si el checkpoint contiene pesos del modelo o solo metadatos y estado de datos.
 
 ## Capacidades
 
-- No se han documentado capacidades de inferencia: el repositorio es un checkpoint de entrenamiento, no un modelo publicado para uso directo.
-- No hay información sobre generación de texto, razonamiento, código, matemáticas o visión.
-- No hay información sobre tool calling ni function calling.
-- No hay información sobre soporte de agentes o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- La única funcionalidad documentada es la restauración y continuación del entrenamiento mediante `nstrain restore` y `nstrain run`.
+- No se documenta ninguna capacidad de inferencia (generacion de texto, razonamiento, codigo, matematicas o vision).
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- No se declaran capacidades multilingues.
+- La unica funcionalidad documentada es la restauracion y continuacion de un entrenamiento mediante `nstrain restore` y `nstrain run`.
 
 ## Casos de uso
 
-- Reanudación de entrenamiento en otro host: restaurar el checkpoint con `nstrain restore Brain2nd/trunk_20261102T2245Z-backup --hf-key <key>` y relanzar el run en la misma ruta para continuar desde el último estado de validación.
-- Migración de infraestructura: trasladar la línea de entrenamiento a un clúster nuevo (por ejemplo, otro nodo GB300) sin perder el estado del optimizador ni los streams de datos.
-- Reproducibilidad de experimentos: conservar una copia del estado exacto de configuración, tokenizador y flujo de datos para auditar o replicar el entrenamiento.
-- Recuperación ante fallos: disponer de un punto de restauración actualizado en cada validación para reiniciar el entrenamiento tras una caída del nodo.
-- Colaboración entre equipos: compartir el estado completo de la línea de entrenamiento con otro equipo que disponga de la misma estructura de paths.
-- Archivado interno: mantener un snapshot versionado del progreso de entrenamiento para trazabilidad a largo plazo.
+- Continuidad de entrenamiento en otro host: restaurar el checkpoint con `nstrain restore Brain2nd/trunk_20261102T2245Z-backup --hf-key <key>` y reanudar con `nstrain run` sobre la ruta de la linea, siempre que las rutas esten libres en la maquina destino.
+- Recuperacion ante fallo de hardware: al ser una copia escrita en cada validacion, permite reanudar la linea `trunk_20261209T0708Z` desde el ultimo punto validado sin reiniciar el entrenamiento.
+- Reproducibilidad de experimentos: conserva configuracion, estado de streams de datos y streams held-out, lo que facilita repetir la misma secuencia de entrenamiento y evaluacion.
+- Auditoria de datos de entrenamiento: el paquete incluye la linea de datos y los streams reservados, util para revisar que datos se usaron y cuales quedaron fuera.
+- Migracion entre clusters: al estar alojado en Hugging Face, permite descargar el estado a una maquina distinta de la que genero el checkpoint.
+- Archivado de hitos de entrenamiento: cada validacion sobrescribe el contenido, por lo que este repo refleja el ultimo estado publicado, no un historico completo.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio ocupa 291,1 GB, por lo que se necesita al menos ese espacio libre, más margen para la restauración y el estado en curso.
-- VRAM estimada para inferencia: no disponible (no es un modelo de inferencia).
-- GPU recomendadas: no disponible; la ruta de trabajo sugiere un entorno GB300, pero no se detalla la configuración mínima.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: no aplica; el único flujo documentado es `nstrain restore` seguido de `nstrain run`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica; el repositorio no se presenta como modelo de inferencia.
+- GPU recomendadas: no disponible. La ruta de trabajo menciona `neuronspark-gb300`, lo que sugiere un entorno con GPU GB300, pero no se confirma en la documentacion.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: no se documenta vLLM, llama.cpp, Ollama ni TGI. El unico flujo descrito es la herramienta `nstrain` (restore y run).
+- Almacenamiento: el repo ocupa 316,9 GB, por lo que se requiere espacio en disco equivalente mas margen para la restauracion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado checkpoints comparables de la misma línea de entrenamiento ni repositorios públicos con el mismo formato y propósito.
+No disponible. No se identifican modelos comparables porque el repositorio es un paquete de checkpoint de entrenamiento sin arquitectura, parametros ni licencia declarados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para inferencia: es un estado de entrenamiento que requiere la herramienta `nstrain` y la estructura de paths original para funcionar.
-- Licencia no declarada: no se puede asumir permiso de uso comercial ni de redistribución.
-- Idiomas no declarados: no hay garantía de cobertura lingüística.
-- Sin información sobre sesgos, alucinación o calidad del modelo subyacente.
-- El contenido se sobrescribe en cada validación, por lo que una copia descargada puede quedar obsoleta rápidamente.
-- La restauración exige que los paths de destino estén libres y coincidan con los esperados; un desajuste puede impedir la continuación.
-- El repositorio no tiene descargas ni validación externa, lo que reduce la confianza en su integridad más allá de lo que declare el autor.
-- El nombre incluye una marca temporal futura (`20261102T2245Z`) y la fecha de creación del repo es 2026-12-05; conviene verificar la coherencia de fechas antes de usarlo en producción.
+- No es un modelo utilizable para inferencia: la model card lo describe como checkpoint de respaldo para continuar un entrenamiento.
+- Licencia no disponible: no se puede asumir uso comercial ni redistribucion.
+- Sin idiomas, arquitectura ni parametros declarados, no es posible evaluar sesgos, alucinacion ni calidad.
+- El contenido se sobrescribe en cada validacion, por lo que no constituye un historico versionado de la linea de entrenamiento.
+- La restauracion exige que las rutas originales esten libres en el host destino y una clave de Hugging Face (`--hf-key`).
+- El tamano de 316,9 GB implica costes relevantes de descarga y almacenamiento.
+- No hay informacion sobre si el paquete contiene pesos del modelo o solo estado de entrenamiento, lo que impide estimar requisitos de computo para reanudar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Brain2nd/trunk_20261102T2245Z-backup
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- No se han encontrado en la informacion disponible otros enlaces (papers, blogs, repositorios de codigo o demos).

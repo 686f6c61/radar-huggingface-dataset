@@ -2,95 +2,93 @@
 
 ## Resumen
 
-G-Skill_Qwen3-4B-Instruct-2507_WebShop_GraphGPO es un checkpoint de política (step 140) publicado por el autor Marquis03 dentro del proyecto G-Skill, un marco de evolución de habilidades (skills) guiado por grafos para aprendizaje por refuerzo agéntico. El modelo parte del checkpoint SFT `Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_SFT`, que a su vez se inicializa desde Qwen3-4B-Instruct-2507, y se entrena con GraphGPO sobre el entorno WebShop, un benchmark de compra de productos en una tienda web simulada.
+G-Skill Qwen3-4B-Instruct-2507 WebShop GraphGPO es un checkpoint de politica (step 140) resultante del entrenamiento con refuerzo sobre el entorno interactivo WebShop, una tarea de compra en linea simulada en la que el agente debe navegar un catalogo, buscar productos y completar pedidos a partir de una instruccion en lenguaje natural. Lo desarrolla Marquis03 dentro del proyecto G-Skill (XMUDeepLIT) y parte del modelo base afinado Qwen3-4B-Instruct-2507_WebShop_SFT, a su vez derivado de Qwen3-4B-Instruct-2507.
 
-El modelo resuelve la tarea de navegación y compra en WebShop mediante un banco congelado de 2083 grafos de tareas persistentes (`skill_graphs.tar.gz`) que se cargan junto con los pesos. Según la model card, alcanza un WebShop Score de 91,6 ± 1,6 y una tasa de éxito del 83,4 ± 0,9 % en una evaluación de 5 semillas.
+El modelo se entrena con GraphGPO, una variante de optimizacion de politica con recompensa de grupo en la que se construyen y congelan grafos persistentes de habilidades ("skill graphs") que guian la exploracion del agente. El checkpoint se distribuye junto a un banco congelado de 2083 grafos de tarea en el archivo `skill_graphs.tar.gz`, necesario para reproducir la evaluacion. Su relevancia radica en que demuestra que un modelo de 4B parametros puede alcanzar un WebShop Score de 91,6 y una tasa de exito del 83,4% mediante RL agente con memoria estructurada de habilidades, sin escalar el tamano del modelo.
 
-Es relevante para investigadores en RL agéntico porque demuestra cómo combinar SFT y GraphGPO con una memoria estructurada de habilidades congeladas, y porque se distribuye con licencia MIT, pesos safetensors y un evaluador reproducible en el repositorio G-Skill. El tamaño es de 4.411.424.256 parámetros (aproximadamente 4,4 mil millones) y el repo ocupa 8,8 GB.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507, ajustado con GraphGPO) |
-| Parámetros totales | 4.411.424.256 (4,4 mil millones) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3) |
+| Parametros totales | 4.411.424.256 (4,41 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones comunitarias no documentadas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posterior a cargo del usuario) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (más `skill_graphs.tar.gz` con 2083 grafos de tareas) |
+| Formato de pesos | safetensors (repositorio de 8,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3, concretamente sobre Qwen3-4B-Instruct-2507. El entrenamiento se estructura en dos fases: primero un ajuste supervisado (SFT) sobre 2.553 ejemplos de WebShop en formato Alpaca JSON (dataset `Marquis03/G-Skill_WebShop_SFT_Data`), y después un entrenamiento de refuerzo con GraphGPO más G-Skill.
+El modelo hereda la arquitectura transformer decoder-only de Qwen3-4B-Instruct-2507, con 4,41 mil millones de parametros. Sobre esa base se aplica un pipeline en tres fases: primero un ajuste supervisado (SFT) sobre WebShop con el conjunto de datos WebShop SFT Data (2553 ejemplos en formato Alpaca JSON), que produce el checkpoint intermedio `G-Skill_Qwen3-4B-Instruct-2507_WebShop_SFT`; despues un entrenamiento con aprendizaje por refuerzo agente usando GraphGPO sobre el entorno WebShop, con 140 pasos de entrenamiento, lotes de 16 tareas y 8 rollouts por tarea.
 
-El RL se ejecuta con 16 tareas por lote y 8 rollouts por tarea durante 140 pasos. La innovación central es el banco de habilidades congelado: 2083 grafos de tareas persistentes que se almacenan en `skill_graphs.tar.gz` y se cargan directamente sin extracción manual durante la evaluación. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset de RL ni si hubo RLHF o DPO adicionales.
+La innovacion tecnica principal es el mecanismo G-Skill con GraphGPO: durante el RL se mantiene un banco congelado de grafos persistentes de tareas (2083 grafos en el paso 140) que se utilizan como estructura de guia para la politica. El checkpoint debe cargarse junto con `skill_graphs.tar.gz` para reproducir la evaluacion; sin el archivo de grafos no se obtienen los resultados publicados. No se dispone de informacion sobre datos de RLHF/DPO adicionales, composicion detallada del dataset de entrenamiento ni detalles de atencion o decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a tareas agénticas.
-- Navegación interactiva en entornos web simulados (WebShop): búsqueda de productos, filtrado por atributos y finalización de compras.
-- Razonamiento multi-paso y planificación de acciones dentro de un episodio.
-- Uso de un banco de habilidades estructurado como grafos de tareas persistentes (2083 grafos en el step 140).
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto y seguimiento de instrucciones en el dominio de tareas agente de compra en linea (WebShop).
+- Razonamiento multi-paso orientado a agentes: planificacion de acciones, seleccion de productos, navegacion por categorias y busqueda dentro del entorno WebShop.
+- Ejecucion de acciones estructuradas en el entorno simulado (buscar, hacer clic, elegir opciones, finalizar compra).
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: no disponible; la model card no declara idiomas.
+- Capacidades especiales: integracion con el banco de grafos de habilidades (skill graphs) para guiar la politica en la evaluacion; no se mencionan modo de razonamiento explicito, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en RL agéntico: reproducir el pipeline SFT + GraphGPO sobre WebShop usando el evaluador de 5 semillas del repositorio G-Skill, comparando contra el checkpoint GRPO del mismo backbone.
-- Evaluación de memoria estructurada de habilidades: analizar cómo el banco congelado de 2083 grafos afecta a la tasa de éxito frente a políticas sin memoria externa.
-- Agentes de compra automatizada en entornos simulados: el modelo puede ejecutar episodios completos de búsqueda y compra en WebShop, útil como baseline para sistemas de recomendación o asistentes de e-commerce.
-- Generación de datos sintéticos de trayectorias: usar el checkpoint para producir rollouts etiquetados que alimenten posteriores fases de SFT o RL en dominios similares.
-- Benchmarking de frameworks de RL: servir como referencia de 4B parámetros para comparar GraphGPO con GRPO y otras variantes en tareas de decisión secuencial.
-- Estudio de transferencia entre entornos: comparar este checkpoint WebShop con sus equivalentes ALFWorld del mismo autor para analizar la generalización del banco de habilidades.
+- Evaluacion de investigacion en RL agente: reproducir el benchmark WebShop con el evaluador de 5 semillas del repositorio G-Skill para comparar GraphGPO frente a GRPO sobre el mismo backbone.
+- Agente de compra conversacional en entornos simulados: usar el checkpoint como referencia para entrenar o validar politicas de navegacion de catalogo y seleccion de productos con recompensa basada en exito de compra.
+- Investigacion sobre memoria estructurada de habilidades: emplear los 2083 grafos congelados como estudio de caso de como la memoria de tareas persistentes mejora la exploracion en RL con recompensa dispersa.
+- Generacion de datos sinteticos de trayectorias: ejecutar el modelo sobre WebShop para producir rollouts etiquetados que alimenten nuevos ciclos de SFT o RL.
+- Prototipado de asistentes de compra con planificacion: integrar el modelo en un entorno de pruebas con acciones acotadas y evaluar su tasa de exito antes de trasladar el enfoque a un dominio real.
+- Base para fine-tuning en dominios de agente similares: partir del checkpoint GraphGPO como inicializacion para tareas de navegacion web o gestion de pedidos con el mismo esquema de grafos de habilidades.
+- Analisis comparativo de algoritmos de RL: contrastar este checkpoint con las variantes GRPO del mismo backbone publicadas por el autor para medir el efecto aislado de GraphGPO.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| WebShop | Score (5 semillas) | 91,6 ± 1,6 |
-| WebShop | Tasa de éxito (5 semillas) | 83,4 ± 0,9 % |
+| Metrica | Resultado (5 semillas) |
+|---|---|
+| WebShop Score | 91,6 ± 1,6 |
+| WebShop Success | 83,4 ± 0,9% |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numéricas con otros modelos.
+No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparativas numericas frente a otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 9 GB solo para pesos, más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 5 GB; en 4 bits: aproximadamente 3 GB (estimaciones a partir del número de parámetros; no confirmadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para evaluación completa con el evaluador de 5 semillas; RTX 4090 (24 GB) suficiente para inferencia en bf16.
-- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090 y GPUs con 12 GB o más en cuantización de 8 bits.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp u Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, un modelo de 4,41 B parametros en safetensors ocupa aproximadamente 8,8 GB en precision de 16 bits, por lo que la inferencia en bf16 requiere del orden de 9-10 GB de VRAM incluyendo overhead.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo es compatible con GPU de consumo de gama alta (por ejemplo, RTX 4090) en bf16 y con GPU de consumo de gama media mediante cuantizacion.
+- Cabe en GPU de consumo: si, en funcion de la cuantizacion aplicada por el usuario; el repositorio no incluye pesos cuantizados.
+- Opciones de despliegue: el evaluador oficial usa el repositorio G-Skill y `transformers` (libreria declarada en el Hub); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WebShop Score | Licencia | Disponibilidad |
+| Modelo | Backbone | Benchmark | Backend RL | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| G-Skill Qwen3-4B WebShop GraphGPO (este) | 4,4 B | no disponible | 91,6 ± 1,6 | MIT | Hugging Face |
-| G-Skill Qwen3-4B WebShop GRPO | 4,4 B | no disponible | no disponible | MIT | Hugging Face |
-| G-Skill Qwen2.5-3B WebShop GraphGPO | ~3 B | no disponible | no disponible | MIT | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4,4 B | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| G-Skill Qwen3-4B WebShop GraphGPO (este) | Qwen3-4B-Instruct-2507 | WebShop | GraphGPO | MIT | Hugging Face |
+| G-Skill Qwen3-4B WebShop GRPO | Qwen3-4B-Instruct-2507 | WebShop | GRPO | MIT | Hugging Face |
+| G-Skill Qwen2.5-3B WebShop GraphGPO | Qwen2.5-3B-Instruct | WebShop | GraphGPO | MIT | Hugging Face |
+| G-Skill Qwen3-4B ALFWorld GraphGPO | Qwen3-4B-Instruct-2507 | ALFWorld | GraphGPO | MIT | Hugging Face |
 
-Los checkpoints GRPO y Qwen2.5-3B del mismo autor están listados en la model card, pero sus métricas no se incluyen en la información proporcionada.
+Los resultados numericos de los modelos comparables no estan disponibles en la informacion proporcionada, salvo los de este checkpoint.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en WebShop; su rendimiento fuera de ese entorno no está documentado y probablemente sea inferior al del Qwen3-4B-Instruct-2507 original.
-- Requiere cargar `skill_graphs.tar.gz` junto con los pesos para reproducir los resultados; sin el banco de grafos el comportamiento puede degradarse.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3 hereda los sesgos del modelo base, no evaluados aquí.
-- Riesgo de alucinación: no cuantificado; en tareas agénticas puede generar acciones inválidas o seleccionar productos inexistentes.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia MIT permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que conviene verificar antes de desplegar en producción.
-- Checkpoint intermedio (step 140): no es un modelo final pulido y su uso previsto es la investigación y la reproducción de resultados.
+- Especializacion estrecha: el checkpoint esta entrenado especificamente para WebShop; su rendimiento fuera de ese entorno o en tareas generales de lenguaje no esta documentado y previsiblemente sera inferior al del modelo base.
+- Dependencia del banco de grafos: la evaluacion publicada requiere cargar `skill_graphs.tar.gz` junto con los pesos; sin ese archivo los resultados no son reproducibles.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen3-4B-Instruct-2507 hereda los sesgos del modelo base, no documentados aqui.
+- Riesgo de alucinacion: no evaluado en la model card; en entornos agente, la generacion de acciones invalidas o productos inexistentes es un riesgo a controlar con validacion del entorno.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados en la model card.
+- Licencia MIT: permite uso comercial sin restricciones declaradas, pero el proyecto no ofrece garantias sobre el comportamiento del modelo en produccion.
+- Caveat de produccion: es un checkpoint de investigacion (step 140 de RL) pensado para evaluacion en benchmark; no se documentan pruebas de robustez, seguridad ni despliegue en entornos reales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_GraphGPO
-- Modelo base SFT: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_SFT
-- Checkpoint GRPO equivalente: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_GRPO
-- Dataset SFT WebShop: https://huggingface.co/datasets/Marquis03/G-Skill_WebShop_SFT_Data
+- Modelo en Hugging Face: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_GraphGPO
+- Modelo base (SFT): https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_SFT
 - Paper (arXiv): https://arxiv.org/abs/2611.36935
 - Repositorio GitHub: https://github.com/XMUDeepLIT/G-Skill
-- Página del proyecto: https://xmudeeplit.github.io/G-Skill/
+- Pagina del proyecto: https://xmudeeplit.github.io/G-Skill/
+- Dataset SFT WebShop: https://huggingface.co/datasets/Marquis03/G-Skill_WebShop_SFT_Data
+- Variante GRPO WebShop: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_GRPO
+- Variante GraphGPO ALFWorld: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_ALFWorld_GraphGPO

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "allenai/Olmo-Research-Preview-72B-A4B-Base",
+  "slug": "allenai-olmo-research-preview-72b-a4b-base",
+  "author": "allenai",
+  "url": "https://huggingface.co/allenai/Olmo-Research-Preview-72B-A4B-Base",
+  "created_at": "2026-12-15T00:58:46.000Z",
+  "updated_at": "2026-12-19T04:29:47.000Z",
+  "license": "olmo-research-preview",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "olmo3moe",
+    "text-generation",
+    "custom_code",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 72580476736,
+  "parameters_human": "72.58B",
+  "storage_bytes": 145164854544,
+  "storage_human": "145.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

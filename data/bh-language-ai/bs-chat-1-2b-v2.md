@@ -2,56 +2,61 @@
 
 ## Resumen
 
-bs-chat-1.2b-v2 es un modelo de chat conversacional de 1.234 millones de parametros entrenado desde cero en bosnio por BH-Language-AI. Se trata de un ajuste por instrucciones (SFT) sobre el modelo base `bs-base-1.2b-t20b`, que fue preentrenado con aproximadamente 30.000 millones de tokens en lenguas BCS (bosnio, croata, serbio) procedentes de HPLT 3.0, MaCoCu y ParlaMint.
+bs-chat-1.2b-v2 es un modelo conversacional de 1.234 millones de parámetros (1.2B) entrenado desde cero para el idioma bosnio por BH-Language-AI. Se construye sobre el modelo base BH-Language-AI/bs-base-1.2b-t20b y está diseñado para tareas de generación de texto, conversación y recuperación aumentada (retrieval), con especial énfasis en la respuesta anclada a contexto (grounded QA). Su arquitectura es de tipo Llama, con 17 capas, dimensión oculta de 2304, 18 cabezas de atención de 128 dimensiones, SwiGLU, RMSNorm, RoPE con theta 10000 y embeddings atados.
 
-El modelo resuelve un problema concreto y poco cubierto: la generacion de texto conversacional nativo en bosnio con un tamano pequeno (1,2B), desplegable en hardware modesto. Su rasgo diferencial no es el rendimiento bruto, sino la transparencia metodologica: la evaluacion se realiza sobre 452 elementos held-out extraidos de 5.371 articulos de Wikipedia excluidos del entrenamiento, y se publican tambien los resultados malos.
+El modelo destaca por su enfoque metodológico: el autor publica una evaluación held-out de 452 ítems construida a partir de 5.371 artículos de Wikipedia excluidos del entrenamiento, con script reproducible. En esa evaluación, v2 obtiene un 57,5 % micro y un 59,8 % macro, con un 92,9 % en modo grounded QA (respuesta anclada a texto fuente). Es relevante ahora porque representa un caso poco común de modelo lingüístico para una lengua de bajos recursos (bosnio) entrenado desde cero, con transparencia sobre sus debilidades: el modo closed-book (sin contexto) es débil (25,7 % en FACT, 8,6 % en UNKNOWN), por lo que el autor recomienda explícitamente usarlo solo con contexto recuperado.
 
-Es relevante ahora porque sustituye a la version v1, que se presentaba con un smoke test de 17 prompts (17/17) mientras que en evaluacion real el mismo tipo de modelo rondaba el 50-60 %. La v2 incorpora un modo de QA fundamentado (grounded QA) que alcanza el 92,9 % en respuestas extraidas literalmente del texto fuente, lo que convierte al modelo en una pieza util dentro de pipelines de recuperacion (retrieval) para bosnio.
+La versión v2 sustituye a v1 y ha sido marcada como superseded por v3, que añade extracción programática de QA desde Wikipedia bosnia y alcanza 65,8 macro en el mismo conjunto sellado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `BsLlmForCausalLM`, estilo Llama: 17 capas, hidden 2304, 18 cabezas x 128, SwiGLU, RMSNorm, RoPE (theta=10000), embeddings atados |
-| Parametros totales | 1.233.992.448 (1,234B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | BsLlmForCausalLM — estilo Llama: 17 capas, hidden 2304, 18 cabezas × 128, SwiGLU, RMSNorm, RoPE θ=10000, embeddings atados |
+| Parámetros totales | 1.233.992.448 (1.2B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | bfloat16 (HF), Q8_0 y Q4_K_M (GGUF) |
-| Idiomas soportados | bosnio (bs); el modelo base se entreno sobre lenguas BCS |
+| Tipos de cuantización | bfloat16 (HF), Q8_0 y Q4_K_M (GGUF) |
+| Idiomas soportados | bs (bosnio); tags incluyen bcs |
 | Licencia | cc-by-sa-4.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (HF), GGUF (llama.cpp) |
+| Vocabulario | 65.536 (BPE) |
+| Plantilla de chat | ninguna; formato de texto plano `Korisnik: ... / Asistent: ...` |
+| Modelo base | BH-Language-AI/bs-base-1.2b-t20b |
+| Tamaño del repositorio | 4,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal decoder-only de estilo Llama, implementado en la clase personalizada `BsLlmForCausalLM`: 17 capas, dimension oculta 2304, 18 cabezas de atencion de 128 dimensiones, activacion SwiGLU, normalizacion RMSNorm, embeddings posicionales rotatorios (RoPE) con theta=10000 y pesos de embedding atados (tied embeddings). El vocabulario es de 65.536 tokens con tokenizacion BPE. El contexto maximo es de 1024 tokens.
+El modelo emplea una arquitectura transformer causal de estilo Llama con 17 capas, dimensión oculta de 2304, 18 cabezas de atención de 128 dimensiones, activación SwiGLU, normalización RMSNorm, codificación posicional rotatoria RoPE con theta 10000 y embeddings atados entre entrada y salida. El vocabulario BPE es de 65.536 tokens. El contexto máximo es de 1024 tokens, lo que limita las conversaciones multi-turno largas y la inclusión de documentos extensos como contexto.
 
-El modelo base `bs-base-1.2b-t20b` se entreno desde cero con aproximadamente 30.000 millones de tokens en lenguas BCS (HPLT 3.0, MaCoCu, ParlaMint). Sobre ese base se aplica un ajuste por instrucciones (SFT) que la model card describe con cuatro correcciones derivadas de la evaluacion: segmentacion de frases que ya no corta en "1933. godine", filtrado de frases limpias para listas, uso de los 26.797 ejemplos de tool calling completos en lugar de 3.000, y 600 ejemplos de rechazo ante entidades desconocidas. No se menciona RLHF ni DPO. El formato de prompt es texto plano sin chat template: `Korisnik: <pregunta>\nAsistent: <respuesta></s>`, con lineas `Sistem:` para tool calling y un formato especifico para QA fundamentado.
+El entrenamiento parte de un modelo base (bs-base-1.2b-t20b) entrenado desde cero y se completa con SFT (supervised fine-tuning) para convertirlo en modelo conversacional. La model card detalla cuatro correcciones aplicadas al pipeline de datos tras la evaluación: división de frases que ya no corta en expresiones como "1933. godine", filtrado de frases limpias para listas, uso de los 26.797 ejemplos de tool-call (en lugar de 3.000) y 600 ejemplos de rechazo ante entidades desconocidas. No se menciona RLHF ni DPO en la información disponible. El autor publica el conjunto de evaluación held-out (452 ítems, `eval/eval_heldout.jsonl`) y el script (`eval/eval_heldout.py`) para que cualquiera pueda reproducir los resultados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en bosnio con formato de prompt en texto plano.
-- QA fundamentado (grounded QA): dada una pregunta y un texto fuente, responde con una frase literal de ese texto (92,9 % en held-out).
-- Resumen extractivo: "Sažmi u jednoj rečenici" devuelve una subcadena literal del parrafo (98,0 %).
-- Restauracion de diacriticos bosnios (č/ć/ž/š/đ) de forma determinista (75,0 %).
-- Rechazo ante campos inverificables de entidades inexistentes (matični broj, JIB, margen exacto): 100 %.
-- Tool calling / function calling con salida JSON en el formato `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` (50,0 % en evaluacion).
-- Identificacion de si mismo, capacidades y limites (58,3 %).
-- Extraccion de listas de tres puntos a partir de un parrafo (24,0 %).
-- No dispone de vision, audio, modo de razonamiento explicito ni capacidades multilingues mas alla del bosnio.
+- Generación de texto conversacional en bosnio con formato de prompt `Korisnik: ... / Asistent: ...`.
+- Respuesta anclada a contexto (grounded QA): dada una pregunta y un texto fuente, devuelve una frase extraída del texto (92,9 % en evaluación held-out).
+- Resumen extractivo: "Sažmi u jednoj rečenici" devuelve una subcadena literal del párrafo (98,0 % en COPY).
+- Restauración de diacríticos bosnios (č/ć/ž/š/đ) de forma determinista (75,0 % en DIACR).
+- Rechazo ante campos inverificables (matični broj, JIB, margen exacto) para entidades inexistentes (100 % en REFUSE).
+- Tool calling / function calling mediante etiquetas `<tool_call>` con JSON `{"name": ..., "arguments": {...}}` (50,0 % en TOOL).
+- Identidad y capacidades del asistente (58,3 % en IDENT).
+- Generación de mensajes de negocio (65,0 % en BIZ).
+- Extracción de listas de hechos desde un párrafo (24,0 % en LIST).
+- No dispone de visión, audio ni modo de razonamiento extendido (thinking mode) según la información disponible.
 
 ## Casos de uso
 
-- Atencion al ciudadano con recuperacion documental: el modelo se usa en modo grounded QA alimentado con fragmentos de Wikipedia, normativa o FAQ; con 92,9 % de acierto en respuestas literales del texto, es adecuado para responder preguntas frecuentes siempre que la respuesta se extraiga del contexto recuperado y no de memoria del modelo.
-- Resumen extractivo de documentos: para condensar parrafos en una sola frase (98,0 % de exito en devolver una subcadena literal), util en boletines, actas o noticias donde se exige fidelidad al texto original.
-- Normalizacion de texto bosnio: restauracion de diacriticos č/ć/ž/š/đ en corpus digitalizados (75,0 %), como paso previo a indexacion o busqueda.
-- Asistente de calendario y acciones simples: con el formato de tool calling entrenado, puede emitir llamadas JSON para tareas como crear un evento ("dodaj_u_kalendar" con titulo y fecha); la tasa de acierto del 50 % obliga a validar la salida antes de ejecutarla.
-- Filtro de rechazo en formularios: el 100 % de rechazo ante campos inverificables de entidades inexistentes lo hace util como capa de control que evita inventar numeros de identificacion o datos fiscales.
-- Extraccion estructurada de listas: conversion de parrafos en listas de tres hechos (24,0 %), aprovechable en pipelines internos con revision humana o validacion posterior.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 1,2B con cuantizacion Q4_K_M, cabe en CPU y en GPU de consumo, lo que permite asistencia en bosnio en portatiles o servidores sin aceleradores dedicados.
+- Asistente de atención al ciudadano con contexto recuperado: dado un fragmento de Wikipedia bosnia o de un documento oficial, el modelo responde extrayendo una frase literal del texto (92,9 % en grounded QA), lo que lo hace adecuado para consultas factuales donde la fuente debe ser trazable. El pipeline recomendado es recuperar (retrieve) y luego responder (`ask.py`).
+- Resumen extractivo de párrafos: para condensar un texto en una sola frase sin parafrasear, el modelo devuelve una subcadena literal del original (98,0 % en COPY), útil en pipelines de resumen verificable donde no se permite inventar contenido.
+- Normalización de texto bosnio: restauración de diacríticos (č/ć/ž/š/đ) en corpus digitalizados o textos escritos sin acentos (75,0 % en DIACR), como paso previo a indexación o búsqueda.
+- Automatización de acciones vía tool calling: el modelo emite llamadas JSON a herramientas con el formato entrenado (50,0 % en TOOL), por ejemplo crear eventos de calendario o registrar solicitudes en un backend, siempre que se valide el JSON antes de ejecutarlo.
+- Generación de mensajes de negocio: redacción de comunicaciones formales en bosnio (65,0 % en BIZ), aunque la model card advierte que esta categoría no discrimina bien porque el modelo base también obtiene 65 %.
+- Rechazo controlado ante datos inverificables: el modelo aprende a negarse a proporcionar identificadores o cifras que no puede conocer (100 % en REFUSE), lo que reduce el riesgo de invención en formularios o consultas administrativas.
+- Prototipado de modelos lingüísticos para lenguas de bajos recursos: al estar entrenado desde cero y publicar evaluación reproducible, sirve como referencia metodológica y como base para experimentos con bosnio o lenguas cercanas del espacio bcs.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out de 452 elementos sobre 5.371 articulos de Wikipedia excluidos del entrenamiento, con comprobaciones binarias automaticas, decodificacion greedy y sin penalizaciones de repeticion. La metrica principal es la media macro (cada categoria pesa igual).
+Evaluación held-out de 452 ítems, todos procedentes de 5.371 artículos excluidos del entrenamiento. Decodificación greedy, sin penalizaciones de repetición, comprobaciones binarias automáticas. La métrica principal es la media macro (cada categoría ponderada por igual).
 
 | Modelo | FACT 70 | UNKNOWN 70 | COPY 50 | LIST 50 | DIACR 40 | REFUSE 50 | BIZ 20 | IDENT 12 | TOOL 20 | FACT_CTX 70 | Total | Micro | Macro |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -59,7 +64,7 @@ Evaluacion held-out de 452 elementos sobre 5.371 articulos de Wikipedia excluido
 | v2 (este) | 25,7 | 8,6 | 98,0 | 24,0 | 75,0 | 100,0 | 65,0 | 58,3 | 50,0 | 92,9 | 260/452 | 57,5 | 59,8 |
 | v2-prev (v8) | 21,4 | 15,7 | 98,0 | 16,0 | 77,5 | 100,0 | 65,0 | 58,3 | 45,0 | 92,9 | 258/452 | 57,1 | 59,0 |
 
-Progresion en la evaluacion anterior de 382 elementos (sin FACT_CTX):
+Progresión en la evaluación anterior de 382 ítems (sin FACT_CTX):
 
 | Modelo | FACT | UNKNOWN | COPY | LIST | DIACR | REFUSE | BIZ | IDENT | TOOL | Total | Macro |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -68,42 +73,44 @@ Progresion en la evaluacion anterior de 382 elementos (sin FACT_CTX):
 | v6 | 12,9 | 32,9 | 94,0 | 42,0 | 70,0 | 100,0 | 70,0 | 58,3 | 60,0 | 211/382 | 60,0 |
 | v7 | 18,6 | 31,4 | 96,0 | 36,0 | 75,0 | 100,0 | 70,0 | 58,3 | 50,0 | 212/382 | 59,5 |
 
+La model card indica que v3, versión posterior, alcanza 65,8 macro en el mismo conjunto sellado de 418 ítems (v2: 61,0 en ese mismo conjunto).
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 GB en bfloat16; alrededor de 1,3 GB en GGUF Q8_0 y 0,7-0,9 GB en Q4_K_M (el repo ocupa 4,6 GB porque incluye varios formatos).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; no requiere A100 ni H100. Funciona en RTX 3060, RTX 4060, RTX 4090 y similares.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer actuales; tambien en CPU mediante llama.cpp.
-- Opciones de despliegue: transformers (bfloat16), llama.cpp y Ollama con los GGUF Q8_0 y Q4_K_M, vLLM y TGI (compatibilidad declarada con endpoints). El modelo usa `custom_code`, por lo que requiere `trust_remote_code` en transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 2,5 GB de pesos (1.234 millones de parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, unos 3-4 GB para contexto de 1024 tokens.
+- En cuantización Q8_0 (GGUF): aproximadamente 1,3 GB de pesos; en Q4_K_M: aproximadamente 0,8 GB.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para bfloat16; el modelo cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores. En cuantización Q4_K_M puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: transformers (safetensors, bfloat16), llama.cpp y servidores compatibles con GGUF (Ollama, LM Studio, etc.). Los tags incluyen `endpoints_compatible` y `llama.cpp`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bs-chat-1.2b-v2 | 1,234B | 1024 | Chat bosnio con grounded QA y tool calling | cc-by-sa-4.0 | Hugging Face (safetensors y GGUF) |
-| bs-chat-1.2b-v1 | 1,234B (clase) | no disponible | Version anterior, evaluada solo con smoke test de 17 prompts | cc-by-sa-4.0 | Hugging Face |
-| bs-base-1.2b-t20b | 1,234B (base) | no disponible | Modelo base preentrenado en BCS (~30B tokens), sin SFT | no disponible | Hugging Face |
+| bs-chat-1.2b-v2 | 1.234M | 1024 | Macro 59,8 en held-out de 452 ítems; grounded QA 92,9 % | cc-by-sa-4.0 | Hugging Face, GGUF |
+| bs-chat-1.2b-v3 | 1.234M (misma base) | no disponible | Macro 65,8 en conjunto sellado de 418 ítems | cc-by-sa-4.0 | Hugging Face (supersede a v2) |
+| bs-chat-1.2b-v1 | 1.234M (misma base) | no disponible | Smoke test 17/17; en held-out real ~50-60 % | cc-by-sa-4.0 | Hugging Face (reemplazado por v2) |
+| bs-base-1.2b-t20b (base) | 1.234M | no disponible | Macro 10,0 en held-out de 452 ítems | no disponible en la información | Hugging Face |
 
-No hay en la informacion disponible modelos comparables de otros autores con evaluacion publicada en bosnio para esta categoria.
+No se dispone en la información proporcionada de comparativas frente a modelos multilingües genéricos (por ejemplo, de la familia Llama o Mistral) en bosnio.
 
 ## Limitaciones y advertencias
 
-- Alucinacion en preguntas cerradas: en UNKNOWN (entidades nunca vistas) solo acierta el 8,6 % de los rechazos, es decir, inventa respuesta en la mayoria de los casos. La model card lo senala como su peor propiedad y recomienda usarlo unicamente con contexto recuperado.
-- Memoria factual limitada: FACT (closed-book sobre entidades del entrenamiento) es del 25,7 %; a 1,2B de parametros deriva a menudo en fechas y detalles.
-- Contexto corto: 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Listas y tool calling poco fiables: 24,0 % en extraccion de listas y 50,0 % en llamadas de herramienta; exigen validacion de la salida antes de ejecutar acciones.
-- BIZ no discrimina: el modelo base tambien obtiene 65,0 %, por lo que esa cifra no debe interpretarse como mejora del ajuste.
-- Sin chat template: el integrador debe aplicar manualmente el formato `Korisnik:` / `Asistent:` en texto plano.
-- Monolingue: solo bosnio; no hay soporte verificado de otros idiomas.
-- Licencia cc-by-sa-4.0: permite uso comercial pero impone atribucion y compartir bajo la misma licencia las obras derivadas; revisar implicaciones si se integra en productos propietarios.
-- El modelo requiere `custom_code` (`BsLlmForCausalLM`), lo que anade dependencia de codigo remoto al cargarlo en transformers.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin ecosistema ni soporte comunitario verificado.
+- El modo closed-book es débil: en FACT (entidades vistas en entrenamiento) obtiene 25,7 % y en UNKNOWN (entidades nunca vistas) solo 8,6 %, lo que significa que tiende a inventar respuestas ante preguntas factuales sin contexto. La model card lo señala como "la peor propiedad del modelo" y recomienda usarlo exclusivamente con contexto recuperado.
+- Contexto limitado a 1024 tokens: restringe conversaciones multi-turno largas y la inclusión de documentos extensos como contexto.
+- La extracción de listas de hechos (LIST) es baja (24,0 %), por lo que no es fiable para tareas de resumen estructurado en viñetas.
+- El tool calling acierta en el 50,0 % de los casos; el JSON emitido debe validarse antes de ejecutar acciones.
+- La categoría BIZ no discrimina (el modelo base también obtiene 65 %), por lo que no debe usarse como evidencia de calidad en mensajes de negocio.
+- Licencia cc-by-sa-4.0: permite uso comercial con atribución y obligación de compartir bajo la misma licencia las obras derivadas; conviene revisar implicaciones si se integra en productos propietarios.
+- El modelo ha sido marcado como superseded por v3; para nuevos desarrollos se recomienda evaluar v3.
+- No se dispone de información sobre sesgos específicos más allá de los derivados del corpus de entrenamiento (Wikipedia bosnia).
+- El formato de prompt no usa plantilla de chat estándar; es necesario respetar el formato `Korisnik: ... / Asistent: ...` para obtener resultados correctos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bs-chat-1.2b-v2
-- Version anterior v1: https://huggingface.co/BH-Language-AI/bs-chat-1.2b-v1
+- Versión que lo sustituye (v3): https://huggingface.co/BH-Language-AI/bs-chat-1.2b-v3
+- Versión anterior (v1): https://huggingface.co/BH-Language-AI/bs-chat-1.2b-v1
 - Modelo base: https://huggingface.co/BH-Language-AI/bs-base-1.2b-t20b
-- Evaluacion held-out (datos): `eval/eval_heldout.jsonl` (en el repo del modelo)
-- Script de evaluacion: `eval/eval_heldout.py` (en el repo del modelo)
-- Script de QA con recuperacion: `ask.py` (en el repo del modelo)
+- Conjunto de evaluación held-out: https://huggingface.co/BH-Language-AI/bs-chat-1.2b-v2/blob/main/eval/eval_heldout.jsonl
+- Script de evaluación: https://huggingface.co/BH-Language-AI/bs-chat-1.2b-v2/blob/main/eval/eval_heldout.py

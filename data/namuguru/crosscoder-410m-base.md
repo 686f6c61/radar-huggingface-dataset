@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Crosscoder-410m-base es un crosscoder (una variante de autoencoder disperso, o sparse autoencoder) entrenado sobre las activaciones de un modelo de lenguaje de 410 millones de parametros, presumiblemente de la familia Pythia-410m. Lo desarrolla el usuario namuguru y se distribuye en Hugging Face bajo acceso restringido (gated). El artefacto no es un modelo generativo: es una herramienta de interpretabilidad mecanicista que descompone las activaciones internas del modelo base en caracteristicas latentes dispersas y potencialmente monosemanticas.
+`namuguru/crosscoder-410m-base` es un crosscoder (una variante de sparse autoencoder, SAE) entrenado sobre representaciones de un modelo base de 410 millones de parametros, publicado por el autor namuguru en Hugging Face. No es un modelo generativo: es una herramienta de interpretabilidad mecanicista disenada para descomponer y comparar activaciones internas entre capas o entre modelos, lo que permite estudiar la dinamica de entrenamiento y la estructura de caracteristicas latentes.
 
-El interes tecnico del crosscoder radica en que permite comparar representaciones entre distintos puntos del entrenamiento o entre distintos modelos, algo que un autoencoder disperso clasico no facilita. Segun los tags del repositorio, esta orientado al estudio de "training dynamics", es decir, a rastrear como evolucionan las caracteristicas latentes a lo largo del entrenamiento del modelo base. El dataset asociado es `namuguru/canopy-crosscoder`.
+El artefacto se distribuye bajo una licencia `other` con acceso restringido (gated), y el repositorio ocupa 1,2 GB, un tamano coherente con diccionarios de caracteristicas dispersas de dimension elevada almacenados en pesos. El proyecto se asocia al dataset `namuguru/canopy-crosscoder`, que presumiblemente contiene las activaciones o el corpus utilizado para el entrenamiento del crosscoder.
 
-El repositorio ocupa 1.2 GB, un tamano coherente con los pesos de un diccionario disperso de dimension latente moderada, aunque no se publican en la informacion disponible ni el numero de caracteristicas, ni la capa o capas objetivo, ni los hiperparametros de entrenamiento. La licencia figura como "other" y el acceso requiere aceptar condiciones en Hugging Face.
+Su relevancia actual radica en el auge de las tecnicas de interpretabilidad basadas en SAEs y crosscoders para auditar modelos abiertos: permiten identificar caracteristicas interpretables, comparar representaciones entre checkpoints y detectar cambios durante el entrenamiento. La ficha se limita a los datos disponibles en la informacion proporcionada; muchos campos tecnicos no estan publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Crosscoder (sparse autoencoder sobre activaciones de un transformer de 410M) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: es un artefacto de interpretabilidad) |
+| Arquitectura | Crosscoder (sparse autoencoder con diccionario compartido entre capas o modelos); detalles internos no disponibles |
+| Parametros totales | no disponible (repo de 1,2 GB; numero de parametros del diccionario no publicado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje generativo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | no disponible (repo de 1.2 GB; probablemente safetensors, sin confirmar) |
+| Idiomas soportados | no disponibles |
+| Licencia | other (acceso restringido / gated) |
+| Formato de pesos | no disponible (el repo contiene 1,2 GB de artefactos; formato concreto no publicado) |
 
 ## Arquitectura y entrenamiento
 
-Un crosscoder es una extension del autoencoder disperso en la que la capa de codificacion se aplica de forma compartida a las activaciones de multiples puntos de anclaje (por ejemplo, varias capas, varios checkpoints o varios modelos) y la decodificacion reconstruye cada uno de ellos por separado. Esto fuerza al diccionario latente a capturar caracteristicas comunes y especificas de cada fuente, lo que permite analizar la evolucion de las representaciones. No se dispone en la informacion proporcionada del detalle exacto de la arquitectura (dimension de entrada, numero de caracteristicas latentes, coeficiente de esparsidad, funcion de activacion del latente), ni del numero de tokens de activacion recolectados.
+El modelo es un crosscoder, una extension de los sparse autoencoders que entrena un diccionario de caracteristicas compartido para reconstruir simultaneamente activaciones de dos fuentes (por ejemplo, dos capas distintas o dos checkpoints del mismo modelo). A diferencia de un SAE clasico, el crosscoder aprende codificaciones que son comparables entre fuentes, lo que facilita el analisis de como evolucionan las caracteristicas a lo largo del entrenamiento o entre modelos. Los tags del repositorio confirman esta orientacion: `crosscoder`, `sparse-autoencoder`, `interpretability` y `training-dynamics`.
 
-El tag "training-dynamics" sugiere que el crosscoder se entreno sobre activaciones extraidas de varios checkpoints intermedios del modelo de 410M durante su entrenamiento, de modo que las caracteristicas latentes puedan alinearse entre etapas. El dataset `namuguru/canopy-crosscoder` seria la fuente de esas activaciones o el resultado del analisis. No consta informacion sobre el modelo base exacto, las capas seleccionadas ni el procedimiento de optimizacion.
+El modelo base sobre el que se extraen las activaciones tiene 410 millones de parametros, segun el nombre del repositorio. El dataset asociado es `namuguru/canopy-crosscoder`. No se dispone de informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, la tasa de dispersion (L1), el coeficiente de expansion del diccionario ni si se aplicaron tecnicas como decodificacion especulativa o atencion lineal (no aplicables a un SAE). Tampoco se documenta el regimen de entrenamiento (RLHF, DPO u otros), que no corresponde a este tipo de artefacto.
 
 ## Capacidades
 
-- Extraccion de caracteristicas latentes dispersas a partir de las activaciones internas de un modelo de 410M.
-- Analisis de dinamica de entrenamiento: comparacion de caracteristicas entre checkpoints o etapas.
-- Interpretabilidad comparativa entre capas o modelos mediante representaciones compartidas.
-- Analisis de monosemanticidad y de superposicion en las activaciones del modelo base.
-- No genera texto, no razona, no ejecuta codigo ni soporta tool calling: es un artefacto de analisis.
-- No dispone de capacidades multilingues propias; hereda las del modelo base solo en la medida en que sus activaciones se analicen.
+- Descomposicion de activaciones internas de un modelo de 410M en caracteristicas latentes dispersas.
+- Comparacion de representaciones entre capas o checkpoints mediante un diccionario compartido (crosscoding).
+- Analisis de dinamica de entrenamiento: seguimiento de la aparicion, persistencia y desaparicion de caracteristicas.
+- Extraccion de caracteristicas interpretables para auditoria de modelos.
+- No es un modelo generativo: no produce texto, codigo ni respuestas.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- Capacidades multilingues: no aplica (no es un modelo de lenguaje).
+- No dispone de modo de pensamiento (etiquetas think), vision ni audio.
 
 ## Casos de uso
 
-- Auditoria de representaciones internas: cargar el crosscoder y proyectar activaciones de un checkpoint de Pythia-410m para identificar caracteristicas latentes activas en una tarea concreta y comprobar si son estables entre capas.
-- Estudio de dinamica de entrenamiento: comparar los coeficientes latentes obtenidos en distintos checkpoints para detectar cuando emerge una caracteristica (por ejemplo, deteccion de sintaxis o de entidades) y en que fase del preentrenamiento se consolida.
-- Investigacion en seguridad y alineamiento: localizar caracteristicas asociadas a comportamientos indeseados mediante el diccionario disperso y evaluar su activacion ante prompts de prueba, como paso previo a tecnicas de steering o ablacion.
-- Analisis de superposicion: medir cuantas caracteristicas latentes se activan simultaneamente para un input dado y estimar el grado de polisemanticidad de las neuronas del modelo base.
-- Docencia y reproducibilidad: usar el artefacto como ejemplo practico de pipeline de interpretabilidad (recoleccion de activaciones, entrenamiento de SAE, evaluacion de reconstruccion) en cursos o laboratorios.
-- Comparacion entre modelos pequenos: si se dispone de crosscoders equivalentes sobre otros modelos de ~400M, alinear diccionarios para estudiar que caracteristicas son universales y cuales especificas de cada arquitectura o corpus.
+- Auditoria de interpretabilidad en modelos abiertos de 410M: cargar el crosscoder y proyectar activaciones de capas concretas para identificar caracteristicas asociadas a conceptos o comportamientos, lo que permite revisar que representaciones internas ha aprendido el modelo base.
+- Estudio de dinamica de entrenamiento: comparar checkpoints intermedios del modelo de 410M usando el diccionario compartido para detectar cuando emergen caracteristicas concretas y como se reorganizan durante el entrenamiento.
+- Deteccion de caracteristicas espurias o sesgadas: analizar las activaciones mas fuertes del diccionario sobre un corpus de evaluacion para localizar representaciones asociadas a sesgos o artefactos del dataset.
+- Investigacion academica en interpretabilidad mecanicista: servir como punto de partida reproducible para experimentos con crosscoders, dado que el autor publica tambien el dataset de entrenamiento asociado.
+- Analisis de transferencia entre capas: estudiar que caracteristicas son compartidas entre capas tempranas y tardias del modelo base, informando decisiones de poda o destilacion.
+- Validacion de pipelines de SAE: usar el crosscoder como referencia para comparar implementaciones propias de sparse autoencoders y verificar que la reconstruccion y la dispersion son coherentes.
+- Educacion y divulgacion: ilustrar en talleres o cursos como funcionan los crosscoders sobre un modelo de tamano manejable (410M) y un repositorio de 1,2 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Para un artefacto de interpretabilidad los indicadores relevantes serian la varianza explicada, la tasa de caracteristicas muertas y las metricas de autointerpretabilidad, ninguno de los cuales figura en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de metricas tipicas de SAE/crosscoder (varianza explicada, perdida de reconstruccion, numero de caracteristicas activas, L0 medio) ni comparaciones con otros crosscoders.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repo pesa 1.2 GB, por lo que los pesos en precision original caben holgadamente en cualquier GPU consumer con 8 GB o mas. El cuello de botella real es la memoria necesaria para ejecutar el modelo base de 410M y almacenar sus activaciones.
-- GPU recomendadas: cualquier GPU con al menos 8-12 GB para el modelo base de 410M mas el crosscoder; RTX 3060/4060 en adelante. Para recoleccion de activaciones a gran escala, A100 o H100 reducen el tiempo de proceso.
-- Cabe en GPU consumer: si, siempre que se disponga de suficiente RAM/VRAM para el modelo base y los lotes de activaciones.
-- Opciones de despliegue: carga directa con PyTorch y la libreria de interpretabilidad correspondiente (por ejemplo, TransformerLens o SAELens, si el formato es compatible); no aplica vLLM, llama.cpp ni Ollama, que estan pensados para modelos generativos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 1,2 GB, por lo que la carga de los pesos en precision nativa requerira del orden de 1,2 GB de VRAM mas el overhead de las activaciones del modelo base de 410M (que anade varios cientos de MB adicionales).
+- GPU recomendadas: no especificadas por el autor. Por tamano, el artefacto cabe en GPUs consumer como RTX 3060 (12 GB), RTX 4070 (12 GB) o RTX 4090 (24 GB); tambien en A100 o H100 si se requiere procesar lotes grandes de activaciones.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM, aunque el modelo base de 410M y el pipeline de extraccion de activaciones determinan el requisito real.
+- Opciones de despliegue: no disponibles; al no ser un modelo generativo, no aplican vLLM, llama.cpp, Ollama ni TGI. El uso tipico seria cargar los pesos con PyTorch o safetensors en un script de analisis.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelo base | Tipo | Contexto | Licencia | Acceso |
-|---|---|---|---|---|---|
-| crosscoder-410m-base (namuguru) | 410M (presumiblemente Pythia) | Crosscoder | no aplica | other | Restringido (gated) |
-| SAE de Pythia-410m (comunidad EleutherAI / SAELens) | Pythia-410m | Sparse autoencoder | no aplica | habitualmente MIT/Apache | Publico |
-| Crosscoder de la familia "crosscoders" de Anthropic | Modelos pequenos de investigacion | Crosscoder | no aplica | no disponible | Variable |
+No se dispone de informacion sobre crosscoders comparables en la documentacion proporcionada. La comparativa se limita a lo que se puede inferir del propio artefacto.
 
-La comparacion cuantitativa (numero de caracteristicas, esparsidad, varianza explicada) no esta disponible en la informacion proporcionada para ninguno de los artefactos.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| namuguru/crosscoder-410m-base | Crosscoder (SAE) | no disponible (repo 1,2 GB) | no aplica | other (gated) | Hugging Face, acceso restringido |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
-- Licencia "other": no se especifican los terminos exactos, por lo que el uso comercial debe verificarse antes de cualquier despliegue.
-- No es un modelo de lenguaje: no debe emplearse para generacion, razonamiento ni tareas de NLP; su unico proposito es el analisis de activaciones.
-- Dependencia del modelo base: los resultados solo son validos para el modelo y las capas concretas sobre las que se entreno; extrapolar a otros modelos carece de garantia.
-- Sin documentacion publica de hiperparametros: la ausencia de detalles sobre esparsidad, numero de caracteristicas y datos de entrenamiento limita la reproducibilidad.
-- Riesgo de caracteristicas muertas o poco interpretables, comun en autoencoders dispersos; no se publican metricas que lo cuantifiquen.
-- Fecha de creacion futura en los metadatos (2026-12-09), lo que puede indicar un artefacto de prueba o un error de registro; conviene verificar la integridad antes de usarlo.
-- Sin datos de sesgo ni de alucinacion aplicables, al no ser un modelo generativo.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear pipelines automatizados.
+- Licencia `other`: las condiciones concretas no estan detalladas en la informacion disponible; es imprescindible revisar el texto de la licencia antes de cualquier uso comercial o redistribucion.
+- No es un modelo generativo: no debe emplearse para tareas de generacion de texto, codigo o razonamiento; su unico proposito es el analisis de activaciones.
+- Ausencia de documentacion tecnica: no se publican hiperparametros del crosscoder (tamano del diccionario, L1, capas objetivo), lo que dificulta reproducir el entrenamiento o interpretar los resultados.
+- Riesgo de interpretacion erronea de caracteristicas: como en todo SAE, las caracteristicas latentes pueden ser polisemanticas o no corresponder a conceptos limpios; se requiere validacion manual.
+- Dependencia del modelo base: el crosscoder solo es valido para el modelo de 410M y las capas concretas con las que se entreno; no es transferible a otros modelos sin reentrenamiento.
+- Sin datos de benchmarks: no hay evidencia publicada de la calidad de la reconstruccion ni de la fidelidad de las caracteristicas extraidas.
+- Idiomas: no aplica, pero el corpus de entrenamiento (dataset `namuguru/canopy-crosscoder`) no esta descrito, por lo que se desconoce su composicion linguistica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/namuguru/crosscoder-410m-base
+- Hugging Face: https://huggingface.co/namuguru/crosscoder-410m-base
 - Dataset asociado: https://huggingface.co/datasets/namuguru/canopy-crosscoder
+- Paper, blog, repositorio o demo: no disponibles en la informacion proporcionada.

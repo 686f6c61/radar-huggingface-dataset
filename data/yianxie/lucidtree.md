@@ -2,100 +2,91 @@
 
 ## Resumen
 
-LucidTree es un conjunto de dos redes de política-valor (policy-value networks) para el juego de Go en tablero de 19×19, desarrolladas por YianXie como parte del motor de Go homónimo. El motor combina estas redes neuronales con búsqueda en árbol de Monte Carlo (MCTS con PUCT al estilo AlphaZero) y con minimax alfa-beta. A diferencia de los motores de Go más potentes, que se entrenan mediante self-play con aprendizaje por refuerzo, LucidTree se entrena únicamente con aprendizaje supervisado sobre partidas profesionales, lo que lo convierte en un predictor de jugadas humanas más que en un motor de fuerza competitiva.
+LucidTree es un conjunto de redes de política y valor (policy-value networks) para Go 19×19, desarrolladas por YianXie como parte del motor de Go LucidTree, que combina la red neuronal con Monte Carlo Tree Search (PUCT al estilo AlphaZero) y minimax alfa-beta. El repositorio publica tres checkpoints: v1 (CNN de 10 capas), v2 (ResNet de 6 bloques) y v3 (misma arquitectura que v2, reentrenada con datos de self-play de KataGo). El problema que resuelve es el de proporcionar una evaluación de posición y una distribución de jugadas fiable para motores de Go, algo relevante para investigación en IA de juegos de tablero y para desarrolladores que quieran integrar un motor de Go con red neuronal en sus propias herramientas.
 
-Se publican dos checkpoints. `v1.pt` es una CNN plana de 10 capas y 128 canales con GroupNorm, de 1,71 millones de parámetros y 6 planos de entrada; es el modelo desplegado detrás de la API de LucidTree. `v2.pt` es una ResNet de 6 bloques residuales y 128 canales con BatchNorm y global pooling al estilo KataGo, de 1,84 millones de parámetros y 18 planos de entrada, y constituye el predictor de jugadas más preciso de los dos.
+La relevancia actual del proyecto radica en que es un ejemplo completo y reproducible de entrenamiento supervisado de una policy-value network de Go a partir de partidas profesionales y de datos de self-play de KataGo, con código en Go y PyTorch, dataset publicado y métricas de fuerza (Elo) medidas frente a GnuGo. Los modelos son pequeños (1,71M y 1,84M de parámetros), lo que permite inferencia en CPU y en GPUs de consumo, y la licencia MIT facilita su reutilización.
 
-La relevancia de este modelo reside en su tamaño reducido (menos de 2 millones de parámetros, apto para CPU y para hardware de consumo), su licencia MIT y la publicación del dataset de entrenamiento (unas 23 000 partidas profesionales en SGF). Es un recurso útil para investigación en imitación de juego humano, para experimentación con arquitecturas policy-value ligeras y como base didáctica de un motor AlphaZero completo.
+Los checkpoints son ficheros `torch.save` de PyTorch; no hay pesos en formato GGUF ni safetensors publicados en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | v1: CNN plana de 10 capas; v2: ResNet de 6 bloques residuales (policy-value network) |
-| Parametros totales | v1: 1,71 M; v2: 1,84 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: tablero de 19×19; v1 con 6 planos, v2 con 18 planos) |
-| Tipos de cuantizacion | no disponible (checkpoints PyTorch en FP32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de juego, sin capacidades de lenguaje) |
+| Arquitectura | v1: CNN de 10 capas con GroupNorm; v2 y v3: ResNet de 6 bloques × 128 canales con BatchNorm y global pooling |
+| Parámetros totales | v1: 1,71M; v2: 1,84M; v3: 1,84M |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada fija de planos del tablero: 6 planos en v1, 18 planos en v2 y v3) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de juego de tablero, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | dict de `torch.save` (`model_state_dict`, `model_config` opcional y estado de entrenamiento); carga con `weights_only=True` |
+| Formato de pesos | checkpoints de PyTorch (`torch.save`), ficheros `v1.pt`, `v2.pt`, `v3.pt` |
 
 ## Arquitectura y entrenamiento
 
-Ambas redes reciben como entrada la posición del tablero para el jugador al que le toca mover y producen dos salidas: una política de 362 logits (361 intersecciones del tablero de 19×19 más el pase en el índice 361) y un valor escalar en [-1, 1] pasado por `tanh`, donde +1 indica que gana el jugador al que le toca mover. Ninguna de las dos redes recibe komi como entrada.
+Todas las redes producen, para el bando al que le toca mover, una política de 362 logits (361 puntos del tablero 19×19 más el índice 361 para el pase) y un valor escalar en [-1, 1] mediante `tanh`, donde +1 indica que gana el bando que mueve. Ninguna red tiene entrada de komi. La v1 usa un tronco de 10 capas convolucionales de 128 canales (Conv → GroupNorm → ReLU), cabeza de política con convolución 1×1 y logit de pase desde el global average pooling, y cabeza de valor con convolución 1×1, capas lineales y `tanh`; su entrada son 6 planos (piedras negras, piedras blancas, puntos vacíos, bando a mover, última jugada y punto de ko), sin historial de jugadas. La v2 sustituye el tronco por un stem más 6 bloques residuales de 128 canales con BatchNorm, añade sesgo de global pooling al estilo de KataGo cada tercer bloque y en la cabeza de política, y usa cabeza de valor con pooling en lugar de aplanado; su entrada son 18 planos (piedras propias y del rival, vacío, unos, grupos propios y rivales con 1, 2 y 3+ libertades, ko, las últimas 6 jugadas y negras a mover). La v3 reutiliza la red, los planos de entrada y el schedule de learning rate de v2 sin cambios; solo cambian los datos y el objetivo del valor, y su `model_config` declara `"arch": "v2"`.
 
-La v1 usa un tronco de 10 capas convolucionales de 128 canales, cada una con Conv → GroupNorm → ReLU. La cabeza de política aplica una convolución 1×1 a un mapa de 19×19 y añade un logit de pase calculado a partir del promedio global de las características del tronco; la cabeza de valor usa una convolución 1×1 seguida de capas lineales y `tanh`. Sus 6 planos de entrada codifican piedras negras, piedras blancas, puntos vacíos, lado a mover, última jugada y punto de ko, sin historial de jugadas.
-
-La v2 emplea un stem seguido de 6 bloques residuales de 128 canales con BatchNorm. Cada tercer bloque y la cabeza de política incorporan un sesgo de global pooling al estilo KataGo, y la cabeza de valor usa pooling en lugar de aplanado. Sus 18 planos de entrada codifican piedras propias y del rival, vacíos, unos, grupos propios y rivales con 1, 2 y 3+ libertades, ko, las últimas 6 jugadas y el turno de negras. Su coste de evaluación en CPU es aproximadamente 1,3 veces el de la v1.
-
-El entrenamiento se realizó sobre unas 23 000 partidas profesionales de 19×19 en SGF, publicadas como `YianXie/LucidTree-Dataset`. La v1 usó todas las partidas, con el resultado de la partida como objetivo de valor y 2 simetrías aleatorias por partida, con AdamW a tasa constante de 2,8e-4, batch de 256 y entropía cruzada con label smoothing más MSE de valor. La v2 filtró el dataset (eliminando partidas con handicap o piedras de setup, tableros distintos de 19×19, partidas sin resultado o de menos de 30 movimientos y komi fuera de 5,5–7,5), quedándose con 22 783 partidas y 4,9 millones de posiciones divididas por partida (3,9 millones para entrenamiento). Aplica las 8 simetrías del tablero al vuelo, con LR máximo de 1e-3 tras 1000 pasos de warmup y decaimiento coseno hasta el 2%, 20 épocas (unos 78 millones de posiciones vistas) y batch de 256, en unas 22 horas sobre GPU de Apple Silicon (MPS). Las curvas de validación se estabilizan tras unos 50 millones de posiciones mientras la pérdida de entrenamiento sigue bajando, lo que sugiere que ampliar datos ayudaría más que ampliar épocas.
+El entrenamiento de v1 y v2 es supervisado sobre unas 23k partidas profesionales 19×19 en SGF (dataset `YianXie/LucidTree-Dataset`). v1 usa todas las partidas, objetivo de valor igual al resultado de la partida, 2 simetrías aleatorias almacenadas por partida, AdamW con LR constante 2,8e-4, batch 256, entropía cruzada de política con label smoothing y MSE de valor. v2 filtra el dataset (descarta partidas con handicap o piedras de setup, no 19×19, sin resultado o de menos de 30 movimientos, y con komi fuera de 5,5–7,5), quedándose en 22.783 partidas y 4,9M de posiciones, divididas por partida (3,9M de entrenamiento); aplica las 8 simetrías del tablero al vuelo, LR máximo 1e-3 tras 1.000 pasos de warmup con decaimiento coseno hasta el 2%, 20 épocas (unos 78M de posiciones vistas) en batch 256 durante unas 22 h en GPU de Apple Silicon (MPS). La validación se estabiliza tras unos 50M de posiciones mientras la pérdida de entrenamiento sigue bajando, lo que sugiere que más datos ayudan más que más épocas. v3 añade 22 días de partidas de self-play público de KataGo kata1 (2026-11-12 a 2026-12-03, de katagoarchive.org): 305.032 partidas pasan los filtros y, conservando solo las posiciones buscadas por completo por KataGo (`weight > 0`), resultan 36,2M de posiciones (28,9M de entrenamiento), unas 7,4× los datos de v2. El objetivo de valor es mitad resultado de la partida y mitad evaluación de la búsqueda de KataGo; como la red no tiene entrada de komi, las posiciones kata1 solo entrenan la cabeza de valor en komi 7,0–7,5, lo que dejó el objetivo de valor enmascarado en el 58,9% de las posiciones, mientras la política aprende de todas. v3 se entrenó 5 épocas (unos 145M de posiciones vistas) en batch 256 durante 40,7 h en MPS, y la pérdida de validación seguía bajando al final.
 
 ## Capacidades
 
-- Predicción de jugadas en Go 19×19: genera una distribución de probabilidad sobre las 361 intersecciones más el pase.
-- Evaluación de posición: estima el valor de la posición para el jugador al que le toca mover en el rango [-1, 1].
-- Integración con MCTS: la política y el valor alimentan una búsqueda PUCT al estilo AlphaZero dentro del motor LucidTree.
-- Integración con minimax alfa-beta: el motor combina la red con búsqueda alfa-beta.
-- Motor GTP: se puede ejecutar como motor de Go compatible con GTP (por ejemplo, con la interfaz Sabaki) mediante `python -m lucidtree.gtp`.
-- Carga polivalente de checkpoints: `load_model` detecta automáticamente la arquitectura v1 o v2 a partir de `model_config`.
-- Sin capacidades de lenguaje, visión, audio, tool calling ni razonamiento multi-paso fuera del ámbito del juego.
+- Evaluación de posición de Go 19×19: produce una política sobre 362 acciones (361 puntos más pase) y un valor escalar de victoria para el bando que mueve.
+- Predicción de jugada profesional: v2 alcanza 50,5% top-1 y 83,3% top-5 en test; v1 ronda 47% top-1 y 84% top-5 en validación.
+- Juego con búsqueda: integración con Monte Carlo Tree Search (PUCT estilo AlphaZero) y con minimax alfa-beta en el motor LucidTree.
+- Fuerza de juego medida: v3 supera a v2 en +315 Elo (86–14 en 100 partidas con 200 simulaciones MCTS por jugada); v1 con 200 simulaciones empata a +0 Elo contra GnuGo nivel 10 y gana +108 Elo a GnuGo nivel 1.
+- Soporte de motor GTP y API dentro del proyecto LucidTree, con `download_checkpoint` para obtener el modelo por defecto (v3).
+- No dispone de capacidades de generación de texto, código, matemáticas, visión, audio, tool calling ni agentes: es un modelo específico de juego de tablero.
 
 ## Casos de uso
 
-- Análisis de partidas profesionales: dado que el modelo se entrena por imitación de juego humano, su política puede usarse para comparar las jugadas de un jugador con las que un profesional habría elegido con mayor probabilidad, útil en herramientas de revisión de partidas.
-- Motor de Go ligero en local: con menos de 2 millones de parámetros, la v2 puede ejecutarse en CPU y servir como oponente o asistente en aplicaciones de escritorio sin GPU.
-- Investigación en imitación de juego humano: el modelo y el dataset de 22 783 partidas permiten estudiar hasta qué punto una red pequeña captura el estilo profesional y medir precisión top-1 y top-5 de predicción de jugadas.
-- Base para experimentos de RL: al ser un motor AlphaZero completo con MCTS y licencia MIT, sirve como punto de partida para añadir self-play y comparar la fuerza resultante frente al modelo supervisado.
-- Docencia y divulgación: el código y los checkpoints permiten ilustrar de forma práctica cómo se combinan una policy-value network y una búsqueda en árbol en un motor de Go.
-- Benchmark de arquitecturas ligeras: la comparación entre la CNN plana v1 (6 planos) y la ResNet v2 (18 planos) con coste 1,3× ofrece un caso controlado para evaluar el impacto de la codificación de entrada y de los bloques residuales.
-- Integración en GUI de Go vía GTP: cualquier interfaz compatible con GTP puede usar el motor como oponente configurando el número de simulaciones (`--sims`).
+- Motor de Go para análisis de partidas: usar v3 como red de política y valor dentro de una búsqueda MCTS (PUCT) para analizar posiciones y sugerir jugadas en partidas de estudio, aprovechando sus 362 salidas de política y su valor calibrado en [-1, 1].
+- Integración en interfaces GTP: conectar el checkpoint v3 al motor GTP de LucidTree para que clientes de Go (GUI de tablero, herramientas de análisis) puedan jugar y analizar partidas mediante el protocolo estándar.
+- Entrenamiento e investigación en IA de juegos: emplear v1, v2 y v3 como punto de partida reproducible para experimentos de aprendizaje supervisado y de self-play, dado que el dataset de 22.783 partidas profesionales está publicado y el código de entrenamiento es abierto.
+- Evaluación comparativa de algoritmos de búsqueda: usar la misma red (por ejemplo v2) con distintos presupuestos de simulaciones MCTS o con minimax alfa-beta para medir el efecto de la búsqueda sobre la fuerza, ya que el proyecto reporta Elo con 200 simulaciones por jugada.
+- Generación de datos de entrenamiento: usar el motor con v3 para producir partidas de self-play o posiciones etiquetadas con política y valor, que sirvan para entrenar modelos derivados o para aumentar datasets propios.
+- Despliegue en hardware modesto: al tener 1,84M de parámetros, v3 puede ejecutarse en CPU o en GPU de consumo para aplicaciones educativas, demos o servidores de bajo coste, con un coste de evaluación de aproximadamente 1,3× el de v1 en CPU.
+- Benchmark de predicción de jugadas: utilizar v2 como predictor de jugadas profesionales (50,5% top-1 en test) para tareas de análisis de estilo o de detección de errores en partidas de jugadores humanos.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Métrica | Resultado |
-|---|---|---|
-| v2 | Precisión top-1 / top-5 (test) | 50,5% / 83,3% |
-| v2 | Mejor pérdida de validación | 2,608 |
-| v1 | Precisión top-1 / top-5 (validación) | ≈ 47% / 84% |
-| v1 | Elo con 200 simulaciones MCTS frente a GnuGo nivel 10 | +0 Elo (IC 95%: −90 a +90) |
-| v1 | Elo con 200 simulaciones MCTS frente a GnuGo nivel 1 | +108 |
+| Modelo | Red | Parámetros | Precisión top-1 / top-5 | Fuerza |
+|---|---|---|---|---|
+| v1 | CNN 10 capas, 128 canales, GroupNorm | 1,71M | ≈ 47% / 84% (validación) | +0 Elo vs GnuGo nivel 10 (200 sims); +108 Elo vs GnuGo nivel 1 |
+| v2 | ResNet 6 bloques × 128 canales, BatchNorm | 1,84M | 50,5% / 83,3% (test) | referencia |
+| v3 | igual que v2 | 1,84M | 46,5% / 79,2% (test con posiciones pro + KataGo) | +315 Elo sobre v2 (IC 95% +232 a +444; 86–0–14 en 100 partidas, 200 sims MCTS) |
 
-No se ha medido la fuerza de juego (Elo) de la v2. No se han publicado resultados de benchmarks estándar de Go (por ejemplo, frente a KataGo u otros motores) en la información disponible.
+Notas de medición: el test de v3 mezcla posiciones profesionales y de KataGo, por lo que su precisión no es directamente comparable con la de v2; v2 sigue siendo el mejor predictor de jugadas profesionales. La pérdida de test de v3 es 2,527 y la mejor de validación 2,524; la mejor pérdida de validación de v2 es 2,608. En el enfrentamiento v3 vs v2, 96 partidas terminaron por resignación y 4 por dos pases; en esas 4 el árbitro GnuGo falló y se usó la puntuación ingenua sin retirada de piedras muertas (v3 ganó 2 de ellas y seguiría liderando 84–16 si las 4 fueran para v2). v3 no se ha medido todavía en el test solo profesional de v2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; con 1,71–1,84 M de parámetros en FP32, el modelo ocupa del orden de 7 MB de pesos, por lo que cabe en cualquier GPU de consumo e incluso en CPU.
-- GPU recomendadas: no se requieren; el entrenamiento de la v2 se realizó en GPU de Apple Silicon (MPS) en 22 horas. Para inferencia basta con CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU con unos pocos MB de memoria libre (RTX 4090, RTX 3060, integradas, etc.).
-- Opciones de despliegue: PyTorch (`torch.save`/`weights_only=True`) con las clases del repositorio LucidTree; motor GTP mediante `python -m lucidtree.gtp --model models/v2.pt --sims 400`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no se publican cifras absolutas; solo se indica que la evaluación de la v2 cuesta aproximadamente 1,3 veces la de la v1 en CPU. El número de simulaciones MCTS (`--sims`) determina el coste por jugada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 1,84M de parámetros y entradas de 18 planos de 19×19, el modelo es muy pequeño y cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en GPU de Apple Silicon (MPS), y la inferencia es viable en CPU o en cualquier GPU con soporte PyTorch.
+- Cabe en GPU de consumo: sí, por tamaño (1,84M de parámetros); no se detallan modelos concretos.
+- Opciones de despliegue: checkpoints de PyTorch cargados con `torch.save`; el proyecto LucidTree incluye motor GTP, API y `download_checkpoint`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles; solo se indica que la evaluación de v2 cuesta aproximadamente 1,3× la de v1 en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Desarrollador | Parámetros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LucidTree v1 | 1,71 M | 6 planos | Supervisado (23k partidas) | MIT | Hugging Face + GitHub |
-| LucidTree v2 | 1,84 M | 18 planos | Supervisado (22 783 partidas) | MIT | Hugging Face + GitHub |
-| KataGo | no disponible en la información | codificación al estilo KataGo | Self-play con RL | no disponible en la información | no disponible en la información |
-| GnuGo | no aplica (motor clásico) | no aplica | no aplica | no disponible en la información | no disponible en la información |
+| LucidTree v2 | YianXie | 1,84M | 18 planos | MIT | Hugging Face (YianXie/LucidTree) |
+| LucidTree v3 | YianXie | 1,84M | 18 planos | MIT | Hugging Face (YianXie/LucidTree) |
+| LucidTree v1 | YianXie | 1,71M | 6 planos | MIT | Hugging Face (YianXie/LucidTree) |
+| KataGo (kata1) | KataGo | no disponible | no disponible | no disponible en la información | katagoarchive.org (datos de self-play citados) |
+| GnuGo | proyecto GnuGo | no aplica (motor clásico) | no aplica | no disponible en la información | usado como árbitro y referencia de nivel 1 y 10 |
 
-La información disponible solo permite comparar internamente v1 y v2, y referenciar a KataGo y GnuGo como términos de comparación citados por el autor (LucidTree es "mucho más débil que KataGo" y la v1 empata en Elo con GnuGo nivel 10). No se dispone de parámetros, contexto ni licencia de esos motores en la información proporcionada, por lo que no se incluyen cifras no verificadas.
+No se dispone de datos de parámetros, contexto ni licencia de KataGo ni de GnuGo en la información proporcionada; la comparación directa con ellos se limita a la fuerza medida (v1 frente a GnuGo nivel 1 y 10) y al uso de partidas kata1 como datos de entrenamiento de v3.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con partidas profesionales de 19×19 sin handicap; no es adecuado para partidas con handicap ni para otros tamaños de tablero.
-- Sin entrada de komi: la cabeza de valor asume un komi típico de aproximadamente 6,5–7,5.
-- Es imitación supervisada de juego humano, no self-play; es mucho más débil que motores como KataGo.
-- La fuerza de juego (Elo) de la v2 no se ha medido; solo se conoce su precisión de predicción de jugadas.
-- Riesgo de sesgo hacia el estilo de los profesionales presentes en el dataset; no se documentan análisis de sesgo.
-- No hay datos publicados sobre alucinación en el sentido de evaluación errónea sistemática, pero al ser un modelo de valor escalar sin komi, sus estimaciones pueden desviarse en posiciones con komi atípico.
-- Licencia MIT, que permite uso comercial y modificación con atribución; se recomienda conservar el aviso de copyright.
-- Para producción, conviene fijar el número de simulaciones MCTS, ya que determina tanto la fuerza como la latencia, y validar el comportamiento en tableros distintos de 19×19, donde el modelo no está entrenado.
+- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento se limita a partidas profesionales 19×19 con komi 5,5–7,5 (v2) y a partidas kata1 con komi 5,5–8,5 (v3), por lo que el comportamiento fuera de esos regímenes de komi no está garantizado.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero la red puede producir evaluaciones o políticas poco fiables en posiciones alejadas de la distribución de entrenamiento (handicap, tableros distintos de 19×19, komi extremo).
+- Limitaciones de contexto o idioma: no hay contexto textual ni capacidades multilingües; la entrada es fija (6 o 18 planos) y no incluye komi, lo que obligó a enmascarar el objetivo de valor en el 58,9% de las posiciones de v3.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución y aviso de licencia; no se indican restricciones adicionales en la información disponible.
+- Caveats para producción: v3 es el modelo por defecto y el más fuerte, pero su precisión de predicción de jugadas no es comparable con la de v2 porque su test incluye posiciones de KataGo; v3 aún no se ha evaluado en el test solo profesional de v2. En 4 de las 100 partidas del enfrentamiento v3 vs v2 el árbitro GnuGo falló y se usó puntuación ingenua. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y los checkpoints son `torch.save`, por lo que requieren cargar código de PyTorch y no son formatos portables tipo GGUF o safetensors.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YianXie/LucidTree
-- Dataset de entrenamiento: https://huggingface.co/datasets/YianXie/LucidTree-Dataset
-- Repositorio del motor LucidTree: https://github.com/YianXie/LucidTree
-- Licencia del código: https://github.com/YianXie/LucidTree/blob/main/LICENSE
+- Dataset: https://huggingface.co/datasets/YianXie/LucidTree-Dataset
+- Repositorio del proyecto: https://github.com/YianXie/LucidTree
+- Archivo de partidas de self-play de KataGo kata1: https://katagoarchive.org/kata1/traininggames/

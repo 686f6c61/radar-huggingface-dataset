@@ -2,49 +2,47 @@
 
 ## Resumen
 
-Underdog-Woof-4B-1.1 es un modelo de generacion de texto de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) desarrollado por ConwayResearch. Se trata de un ajuste fino (post-entrenamiento) del modelo Qwen 3 4B, orientado a mejorar su comportamiento dentro del arnes (harness) propietario de Underdog, el producto de la compania. El modelo se distribuye cuantizado a 4 bits en formato MLX, lo que lo hace especialmente adecuado para inferencia en hardware Apple Silicon.
+Underdog-Woof-4B-1.1 es un modelo de generacion de texto de 4.000 millones de parametros desarrollado por ConwayResearch (bajo la marca Loyal AI), derivado de Qwen 3 4B y ajustado mediante post-entrenamiento para funcionar mejor dentro del harness propietario de Loyal. Se distribuye cuantizado a 4 bits en formato MLX, lo que lo hace adecuado para inferencia en hardware Apple Silicon.
 
-La relevancia de este lanzamiento es doble: por un lado, demuestra el patron habitual de adaptar un modelo base abierto de tamano medio a un caso de uso concreto mediante post-entrenamiento; por otro, su empaquetado en MLX 4-bit y su licencia CC BY-NC 4.0 lo posicionan como una pieza de evaluacion para desarrolladores que trabajan en el ecosistema de Apple y necesitan modelos ligeros para tareas conversacionales.
+El modelo esta orientado a generacion de texto y conversacion en ingles, con una licencia CC BY-NC 4.0 que restringe el uso comercial sin acuerdo adicional. Su relevancia actual radica en ser un ejemplo de modelo pequeno especializado en un entorno de ejecucion concreto (el harness de Loyal), lo que ilustra la tendencia a adaptar modelos base abiertos a stacks de agentes o herramientas especificos.
 
-La informacion publica disponible es limitada: la model card es muy escueta y no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni los resultados de benchmarks. Esta ficha recoge exclusivamente los datos verificables a partir de la informacion proporcionada y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
+La informacion publicada es limitada: no se detallan datos de entrenamiento, benchmarks ni la arquitectura exacta mas alla de la referencia a Qwen 3 4B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen 3 4B; familia identificada en los tags como qwen3_5) |
-| Parametros totales | 4.205.751.296 (aproximadamente 4,2 B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (formato MLX); no se documentan otras variantes |
+| Arquitectura | Derivada de Qwen 3 4B (transformer; detalles de la arquitectura base no disponibles) |
+| Parametros totales | 4B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (MLX) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | CC BY-NC 4.0 (uso no comercial; uso comercial requiere licencia separada) |
-| Formato de pesos | Safetensors cuantizados a 4 bits para MLX (libreria mlx) |
+| Licencia | CC BY-NC 4.0 (uso comercial requiere licencia separada) |
+| Formato de pesos | safetensors (MLX, 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen 3 4B, un transformer denso de la familia Qwen 3. Sobre esa base, ConwayResearch ha aplicado un post-entrenamiento cuyo objetivo declarado es que el modelo funcione mejor dentro del arnes de Underdog. La model card no especifica la metodologia exacta (SFT, DPO, RLHF u otra), ni el volumen de datos, ni la composicion del dataset utilizado en esa fase.
+El modelo parte de Qwen 3 4B, un transformer de 4.000 millones de parametros, y ha sido post-entrenado por ConwayResearch para mejorar su comportamiento dentro del harness de Loyal. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-El artefacto distribuido esta cuantizado a 4 bits en formato MLX, con un tamano de repositorio de 2,4 GB. Esta eleccion de formato y precision indica que el modelo esta pensado para ejecutarse en el stack de MLX de Apple (chips M-series), no en GPUs CUDA convencionales. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+La innovacion principal es la especializacion en un harness concreto, lo que sugiere ajuste fino orientado a tool calling o flujos de agente propios de Loyal. El modelo se distribuye unicamente en cuantizacion 4-bit MLX, lo que implica que el proceso de cuantizacion forma parte del artefacto publicado y no se ofrecen versiones en precision completa.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Qwen 3 4B.
-- Razonamiento y respuesta a instrucciones de complejidad media, sujeto a las capacidades del modelo base de 4 B parametros.
-- Soporte de conversaciones multi-turno (pipeline text-generation con tag conversational).
-- Ejecucion en Apple Silicon mediante MLX, con pesos ya cuantizados a 4 bits.
-- Capacidades de tool calling, agentes o razonamiento multi-paso: no documentadas en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto en ingles y conversacion multi-turno.
+- Post-entrenamiento orientado a funcionar en el harness de Loyal (se infiere soporte de tool calling o flujos de agente, aunque no se detalla explicitamente).
+- Razonamiento y generacion de codigo heredados de la base Qwen 3 4B (no documentado en la model card).
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Prototipado local en Mac: el modelo puede ejecutarse directamente con MLX en un Mac con chip M-series, lo que permite iterar en prototipos conversacionales sin depender de servicios en la nube ni de GPUs dedicadas.
-- Evaluacion de harnesses de agentes: dado que el ajuste se realizo para el arnes de Underdog, resulta util para comparar el comportamiento del modelo base Qwen 3 4B frente a la version post-entrenada en tareas de seguimiento de instrucciones dentro de un pipeline concreto.
-- Asistentes conversacionales de proposito general en ingles: con 4,2 B parametros y cuantizacion 4-bit, es viable para chatbots ligeros en entornos de demo o herramientas internas no comerciales.
-- Generacion de texto y resumenes en flujos de trabajo de escritorio: su formato MLX permite integrarlo en aplicaciones macOS nativas que necesiten generacion de texto sin conexion.
-- Educacion e investigacion: sirve como ejemplo practico de post-entrenamiento y cuantizacion MLX para quienes estudian el ciclo de vida de modelos abiertos de tamano medio.
-- Pruebas de regresion de infraestructura MLX: util para validar pipelines de inferencia, tokenizacion y cuantizacion en el ecosistema Apple antes de desplegar modelos mayores.
+- Asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno gracias a su base Qwen 3 4B, aunque la longitud de contexto no esta documentada y debe verificarse antes de desplegar.
+- Integracion en el harness de Loyal: es el caso de uso principal para el que fue post-entrenado, por lo que se espera un rendimiento superior al de la base Qwen 3 4B dentro de ese entorno.
+- Prototipado en Apple Silicon: al distribuirse en 4-bit MLX, permite ejecutar un modelo de 4B en Macs con memoria unificada moderada para pruebas de concepto.
+- Generacion de codigo en local: la base Qwen 3 4B tiene capacidades de codigo, por lo que puede usarse en entornos de desarrollo con MLX para autocompletado o generacion de fragmentos.
+- Educacion e investigacion no comercial: la licencia CC BY-NC 4.0 permite uso academico y experimental con atribucion.
+- Evaluacion de tecnicas de post-entrenamiento: sirve como caso de estudio de ajuste de un modelo base abierto a un harness especifico.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +50,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio pesa 2,4 GB en cuantizacion 4-bit, por lo que se necesita al menos esa cantidad de memoria libre, mas overhead del runtime MLX (estimacion practica: 3-4 GB).
-- Hardware objetivo: Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX.
-- Compatibilidad con GPU NVIDIA (A100, H100, RTX 4090): no documentada; el formato MLX no es el estandar para CUDA.
-- Despliegue: libreria MLX; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: el repo ocupa 2,4 GB en 4-bit MLX; se estima un consumo de memoria unificado en torno a 2,5-3 GB para inferencia, aunque no hay datos oficiales.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4) con memoria unificada suficiente para cargar 2,4 GB de pesos mas el contexto.
+- Cabe en GPU consumer: si, en Macs con al menos 8 GB de memoria unificada; no se distribuye en formatos CUDA (GGUF, safetensors estandar) en la informacion disponible.
+- Opciones de despliegue: MLX (libreria nativa del modelo); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Underdog-Woof-4B-1.1 | 4,2 B | No disponible | CC BY-NC 4.0 | MLX 4-bit | Post-entrenado sobre Qwen 3 4B; solo ingles |
-| Qwen 3 4B (base) | Aproximadamente 4 B | No disponible en esta ficha | Licencia del modelo base (consultar upstream) | Safetensors, GGUF y otros | Modelo base sin el ajuste de Underdog |
-| Alternativas de tamano similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Underdog-Woof-4B-1.1 | 4B | no disponible | CC BY-NC 4.0 | MLX 4-bit | Hugging Face |
+| Qwen 3 4B (base) | 4B | no disponible en esta ficha | Apache 2.0 (segun Qwen) | safetensors, GGUF | Hugging Face |
+| Llama 3.2 3B | 3B | 128K (segun documentacion publica) | Llama Community License | safetensors, GGUF | Hugging Face |
+| Phi-3.5-mini | 3,8B | 128K (segun documentacion publica) | MIT | safetensors, GGUF | Hugging Face |
+
+La principal diferencia frente a la base Qwen 3 4B es el post-entrenamiento para el harness de Loyal y la distribucion exclusiva en MLX 4-bit, a cambio de una licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: el uso comercial esta prohibido sin una licencia separada, que debe solicitarse a license@conway.tech. Esto descarta su uso directo en productos comerciales.
-- Los componentes upstream conservan sus licencias originales (ver LICENSE-APACHE en el repositorio), lo que anade obligaciones que deben revisarse antes de cualquier redistribucion.
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- Al estar cuantizado a 4 bits, es previsible una perdida de calidad respecto al modelo base en precision completa, aunque el autor no publica mediciones al respecto.
-- No se documentan evaluaciones de sesgo, toxicidad o alucinacion; se recomienda validacion propia antes de cualquier uso en produccion.
-- La model card es muy escueta: no hay informacion sobre datos de entrenamiento, metodologia de ajuste ni limitaciones conocidas declaradas por el autor.
-- El formato MLX limita el despliegue a hardware Apple; no es portable a stacks CUDA sin conversion previa.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin licencia separada (contacto: license@conway.tech).
+- Solo ingles: no se garantiza rendimiento en otros idiomas.
+- Longitud de contexto no documentada: riesgo en aplicaciones que requieran ventanas largas.
+- Recuento de parametros sin verificar: el tamano de 4B proviene del nombre y puede no corresponder exactamente a los pesos publicados.
+- Cuantizacion 4-bit: posible perdida de calidad frente a la version en precision completa de la base.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Riesgo de alucinacion inherente a modelos de 4B sin datos de evaluacion.
+- Dependencia de MLX: no hay formatos alternativos para despliegue en CUDA o CPU no-Apple.
+- Post-entrenamiento especifico para el harness de Loyal: el rendimiento fuera de ese entorno puede degradarse respecto a la base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Woof-4B-1.1
+- Loyal AI: https://loyal.ai/
 - Contacto de licencia comercial: license@conway.tech
-- Modelo base referenciado: Qwen 3 4B (consultar el repositorio oficial de Qwen en Hugging Face)
-- Repositorio MLX: https://github.com/ml-explore/mlx

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "govcraft/gemma-4-26b-a4b-copyeditor",
+  "slug": "govcraft-gemma-4-26b-a4b-copyeditor",
+  "author": "govcraft",
+  "url": "https://huggingface.co/govcraft/gemma-4-26b-a4b-copyeditor",
+  "created_at": "2026-12-19T04:08:28.000Z",
+  "updated_at": "2026-12-19T04:08:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "gemma4",
+    "lora",
+    "copyediting",
+    "writing",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-26B-A4B-it",
+    "base_model:adapter:google/gemma-4-26B-A4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5744640,
+  "parameters_human": "5.7M",
+  "storage_bytes": 11505184,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

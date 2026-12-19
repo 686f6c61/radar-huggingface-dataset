@@ -2,107 +2,106 @@
 
 ## Resumen
 
-ArRENCE 9B Linux Expert es un ajuste fino (fine-tune) del modelo Qwen3.5-9B, desarrollado por ArRENCE AI, especializado en administración de sistemas Linux. Resuelve un problema concreto: ofrecer respuestas técnicamente correctas sobre systemd, montajes, fstab, SSH, permisos, ACLs, SELinux, AppArmor, journald, logrotate, redes, almacenamiento y reparación de sistemas de ficheros, sin necesidad de enviar consultas a servicios en la nube.
+ArRENCE 9B Linux Expert es un ajuste fino (fine-tune) del modelo Qwen3.5-9B, desarrollado por ArRENCE AI (Webb Local AI), especializado en administración de sistemas Linux. Cubre systemd, montajes y fstab, SSH, permisos y ACL, SELinux y AppArmor, journald y logrotate, redes, almacenamiento y reparación de sistemas de ficheros. Se distribuye exclusivamente en formato GGUF cuantizado (Q4_K_M y Q5_K_M) para ejecución local con llama.cpp, LM Studio u Ollama.
 
-El modelo conserva la arquitectura y el contexto largo del Qwen3.5-9B original, con 8.953.803.264 parámetros totales, y se distribuye exclusivamente en formato GGUF (cuantizaciones Q4_K_M y Q5_K_M) para su uso en LM Studio, llama.cpp, Ollama y aplicaciones locales compatibles. Su principal argumento es la reducción de errores factuales frente al modelo base: según la model card, entre un 18% y un 43% menos de errores verificados por dos evaluadores automáticos sobre 300 preguntas de Linux reservadas para test.
+El modelo cuenta con 8.953.803.264 parámetros (aproximadamente 9B) y hereda la arquitectura y la ventana de contexto de Qwen3.5-9B, aunque la model card no explicita la longitud de contexto. Su propuesta de valor es reducir errores factuales frente al modelo base: según las evaluaciones del autor sobre 300 preguntas de Linux, comete entre un 18 % y un 43 % menos de errores factuales que Qwen3.5-9B y entre un 43 % y un 61 % menos que Ornith-1.5-9B, con una cobertura equivalente y un 27 % menos de palabras por respuesta.
 
-Es relevante ahora porque los equipos de operaciones necesitan asistentes que funcionen en local, con licencia Apache-2.0 y sin dependencia de API externa, y porque el ajuste prioriza respuestas directas (modo thinking desactivado en la plantilla integrada) con una reducción del 27% en la longitud de las respuestas manteniendo cobertura equivalente.
+Es relevante ahora porque ofrece un especialista de dominio ejecutable en hardware de consumo (unos 8 GB de memoria unificada o VRAM para Q5_K_M), con licencia Apache-2.0 y sin salida de datos a la nube, orientado a administradores y equipos DevOps que necesitan respuestas técnicas concisas y verificables sobre Linux.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura Qwen3.5, identificador `qwen35` en llama.cpp); detalles internos de capas y atención no disponibles |
-| Parametros totales | 8.953.803.264 |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | Hasta 32.768 tokens recomendado en LM Studio; 16.384 por defecto; 8.192 en máquinas con poca memoria. El contexto nativo del modelo base no se especifica |
-| Tipos de cuantizacion | GGUF Q4_K_M (5,63 GB) y Q5_K_M (6,47 GB) |
-| Idiomas soportados | Inglés (`en`) únicamente, según la model card |
+| Arquitectura | Transformer, arquitectura Qwen3.5 (`qwen35`), heredada del modelo base |
+| Parámetros totales | 8.953.803.264 (~9B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (hereda la del modelo base Qwen3.5-9B, no especificada en la model card) |
+| Tipos de cuantización | GGUF Q4_K_M y Q5_K_M |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); no se distribuyen safetensors en el repositorio |
+| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Qwen3.5-9B, un transformer denso de algo menos de 9.000 millones de parámetros. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; únicamente indica que se trata de un ajuste supervisado sobre el modelo base y que la plantilla de chat incorpora el modo thinking desactivado por defecto. No se especifican innovaciones arquitectónicas propias: hereda las del Qwen3.5 original (velocidad, huella de memoria y contexto largo).
+El modelo es un fine-tune del Qwen3.5-9B de Qwen, que la model card describe como uno de los modelos abiertos más potentes por debajo de 10B parámetros. La arquitectura subyacente es la de Qwen3.5 (identificador `qwen35` en llama.cpp), un transformer denso con soporte de tool calling y plantilla conversacional integrada. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de RLHF o DPO.
 
-La información de entrenamiento disponible se limita a la evaluación: 300 preguntas de Linux reservadas, un test Longform-250 con 250 peticiones reales evaluadas contra 844 puntos clave extraídos de páginas de manual, y un test Recall-250. Los resultados se midieron con dos evaluadores automáticos (GLM-5.3-Flash y DeepSeek-V4.1-Flash) y con scripts. No hay datos publicados sobre el corpus de ajuste, el número de ejemplos ni la metodología exacta de alineación.
+Como innovaciones destacables, la plantilla integrada desactiva el modo de razonamiento (las etiquetas think quedan desactivadas), de modo que el modelo responde directamente sin cadenas de razonamiento extensas. El autor reporta que el ajuste reduce la verbosidad un 27 % manteniendo la cobertura de puntos clave, y que mejora la precisión factual en el dominio Linux. También se indica que el modelo base mantiene su velocidad, huella de memoria y contexto largo.
 
 ## Capacidades
 
-- Generación de texto técnico especializado en administración de sistemas Linux: unidades y timers de systemd, montajes y fstab, SSH y gestión de claves, permisos y ACLs, SELinux y AppArmor, journald y logrotate, redes, almacenamiento y reparación de sistemas de ficheros.
-- Respuestas directas sin cadena de razonamiento visible: el modo thinking está desactivado en la plantilla integrada, por lo que devuelve la respuesta final en lugar de un bloque de razonamiento.
-- Uso de herramientas (tool calling / function calling): evaluado en BFCL v3, con un 90,0% de acierto en casos "simple" y un 88,8% en casos de "irrelevancia" (cuando no procede llamar a ninguna herramienta).
-- Concisión controlada: cobertura de puntos clave equivalente al modelo base con un 27% menos de palabras.
-- Capacidades multilingües: limitadas al inglés según la model card; no se declara soporte de castellano ni de otros idiomas.
-- No se declaran capacidades de visión, audio ni agentes multi-paso autónomos más allá del uso de herramientas.
+- Generación de texto técnico especializado en administración de Linux: unidades y timers de systemd, fstab y montajes, SSH y claves, permisos y ACL, SELinux y AppArmor, journald y logrotate, redes, almacenamiento y reparación de sistemas de ficheros.
+- Soporte de tool calling / function calling: 90,0 % de acierto en casos "simple" de BFCL v3 y 88,8 % en casos de "irrelevancia" (mejor que el modelo base, 84,2 %, a la hora de no invocar herramientas cuando no procede).
+- Respuestas directas sin modo de razonamiento activado por defecto (etiquetas think desactivadas en la plantilla).
+- Capacidades multilingües limitadas: solo inglés declarado.
+- Ejecución 100 % local mediante GGUF en llama.cpp, LM Studio y Ollama.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistencia a administradores de sistemas en local: el modelo responde consultas sobre systemd, fstab, permisos y SELinux sin que el contenido salga de la máquina, lo que encaja en entornos con requisitos de confidencialidad o air-gapped.
-- Redacción y revisión de unidades systemd y timers: puede generar ficheros `.service` y `.timer` con directivas correctas y explicar dependencias, lo que reduce errores en despliegues automatizados.
-- Diagnóstico de arranque y montajes: con 16.384 tokens de contexto puede recibir fragmentos de `dmesg`, `journalctl` y `fstab` y proponer causas probables y comandos de verificación.
-- Automatización con tool calling: su 90,0% en BFCL v3 "simple" permite integrarlo en asistentes que invocan funciones de inventario, ejecución remota o consulta de estado, con una tasa de abstención razonable (88,8% en casos sin herramienta adecuada).
-- Soporte interno de helpdesk técnico: al responder en inglés de forma concisa y con menos errores factuales que el base, es adecuado para bases de conocimiento internas y bots de primera línea en equipos cuyo idioma de trabajo sea el inglés.
-- Formación y documentación técnica: puede generar guías breves sobre SSH, claves, ACLs o logrotate con menor verbosidad, útil para runbooks y material de onboarding.
-- Despliegue en estaciones de trabajo con GPU de consumo: con Q4_K_M (5,63 GB) cabe en tarjetas de 8 GB, lo que permite tener el asistente siempre disponible en el portátil del administrador.
+- Asistente de administración de sistemas en local: un administrador consulta dudas sobre systemd, fstab o permisos sin enviar información sensible a la nube, gracias a la ejecución local en GGUF y a la licencia Apache-2.0.
+- Diagnóstico de fallos de arranque y montaje: el modelo puede guiar la revisión de fstab, reparación de sistemas de ficheros y configuración de unidades systemd con respuestas concisas (un 27 % menos de palabras que el modelo base).
+- Automatización DevOps con tool calling: integrado en pipelines que invocan herramientas de infraestructura, con un 90,0 % de acierto en llamadas simples y buena capacidad de abstenerse cuando no hay herramienta adecuada.
+- Generación y revisión de scripts de shell: asistencia para escribir y depurar scripts bash y comandos de administración, con menos errores factuales que el modelo base según las pruebas del autor.
+- Endurecimiento de seguridad: consultas sobre SELinux, AppArmor, ACL y configuración de SSH y claves, un dominio donde el ajuste específico reduce alucinaciones.
+- Soporte técnico interno sin fuga de datos: despliegue en estaciones de trabajo de equipos de operaciones con LM Studio u Ollama, sin conexión a servicios externos.
+- Formación y documentación técnica: generación de explicaciones breves y procedimientos sobre herramientas de Linux para manuales internos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación propia del autor, no replicada de forma independiente):
+Resultados reportados por el autor (evaluaciones propias; no son benchmarks independientes):
 
-| Benchmark | ArRENCE 9B Linux Expert | Qwen3.5-9B | Ornith-1.5-9B |
+| Prueba | ArRENCE 9B Linux Expert | Qwen3.5-9B | Ornith-1.5-9B |
 |---|---|---|---|
-| Errores factuales (juez GLM-5.3-Flash) | 18% menos que Qwen3.5-9B | Referencia | 43–61% más errores que ArRENCE |
-| Errores factuales (juez DeepSeek-V4.1-Flash) | 43% menos que Qwen3.5-9B | Referencia | 43–61% más errores que ArRENCE |
-| Respuestas sin errores factuales (GLM) | 23% | 11% | No disponible |
-| Respuestas sin errores factuales (DeepSeek) | 44% | 20% | No disponible |
-| Longform-250, cobertura de puntos clave | 80,7% | 81,9% | No disponible |
-| Longitud de respuesta | 27% menos palabras que Qwen3.5-9B | Referencia | No disponible |
-| BFCL v3 "simple" | 90,0% | 93,8% | No disponible |
-| BFCL v3 "irrelevance" | 88,8% | 84,2% | No disponible |
-| Recall-250 (Q4_K_M vs Q5_K_M) | 211/250 (Q4_K_M) frente a 214/250 (Q5_K_M) | No disponible | No disponible |
+| Errores factuales (300 preguntas Linux, juez GLM-5.3-Flash) | 18 % menos que Qwen3.5-9B | Referencia | 43–61 % más que ArRENCE |
+| Errores factuales (juez DeepSeek-V4.1-Flash) | 43 % menos que Qwen3.5-9B | Referencia | 43–61 % más que ArRENCE |
+| Respuestas sin errores factuales (juez GLM) | 23 % | 11 % | No disponible |
+| Respuestas sin errores factuales (juez DeepSeek) | 44 % | 20 % | No disponible |
+| Longform-250 (cobertura de puntos clave) | 80,7 % | 81,9 % | No disponible |
+| Longitud de respuesta | 27 % menos palabras | Referencia | No disponible |
+| BFCL v3 "simple" (tool calling) | 90,0 % | 93,8 % | No disponible |
+| BFCL v3 "irrelevance" | 88,8 % | 84,2 % | No disponible |
+| Recall-250 (LM Studio, Q5_K_M) | 214/250 | No disponible | No disponible |
+| Recall-250 (LM Studio, Q4_K_M) | 211/250 | No disponible | No disponible |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks generales en la información disponible. Las cifras de errores factuales provienen de una evaluación del propio autor con jueces automáticos, no de una revisión independiente.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8 GB para Q5_K_M (6,47 GB de pesos más overhead de contexto y caché KV) y en torno a 6,5–7 GB para Q4_K_M (5,63 GB de pesos).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para Q5_K_M; RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores son suficientes. Para contexto largo (32.768 tokens) conviene 12–16 GB. En entornos de servidor, A100 o H100 no son necesarias por tamaño, pero permiten mayor paralelismo y throughput.
-- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 8 GB y con Q5_K_M en 8 GB ajustando el offload o reduciendo el contexto a 8.192. También funciona en equipos con memoria unificada (Apple Silicon).
-- Opciones de despliegue: LM Studio (runtime llama.cpp reciente, necesario por la arquitectura `qwen35`), llama.cpp, Ollama y otras aplicaciones compatibles con GGUF. No se menciona soporte de vLLM ni TGI para estos pesos.
-- Latencia y throughput: no disponibles. La model card no publica mediciones de tokens por segundo ni de latencia.
+- VRAM/memoria estimada: aproximadamente 8 GB de VRAM o memoria unificada para Q5_K_M (6,47 GB de fichero); Q4_K_M (5,63 GB) para equipos con memoria ajustada.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) o Apple Silicon con memoria unificada de 8 GB o más.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o superiores con Q5_K_M, y en tarjetas de 6–8 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp, LM Studio (requiere runtime reciente de llama.cpp por la arquitectura `qwen35`), Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Rendimiento en dominio Linux | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ArRENCE 9B Linux Expert | 8,95B | Hasta 32.768 (recomendado) | Especialista en Linux, respuestas directas | Apache-2.0 | GGUF (Q4_K_M, Q5_K_M) |
-| Qwen3.5-9B (base) | 9B | No especificado en la información disponible | Modelo generalista | No disponible en la información | Safetensors y otros |
-| Ornith-1.5-9B | 9B (según nombre) | No disponible | Modelo generalista comparable | No disponible | No disponible |
-
-Frente al modelo base, ArRENCE 9B Linux Expert pierde alrededor de 3,8 puntos en BFCL v3 "simple" (90,0% frente a 93,8%) y gana 4,6 puntos en "irrelevance" (88,8% frente a 84,2%), además de reducir errores factuales en el dominio Linux según la evaluación del autor. No se dispone de datos suficientes para comparar con otras alternativas especializadas en sistemas.
+| ArRENCE 9B Linux Expert | ~9B | No disponible | 18–43 % menos errores factuales que Qwen3.5-9B (evaluación del autor) | Apache-2.0 | GGUF en Hugging Face |
+| Qwen3.5-9B | ~9B | No disponible | Referencia base; 93,8 % en BFCL v3 "simple" | No disponible en la ficha | Hugging Face |
+| Ornith-1.5-9B | ~9B | No disponible | 43–61 % más errores factuales que ArRENCE (evaluación del autor) | No disponible en la ficha | No disponible en la ficha |
 
 ## Limitaciones y advertencias
 
-- Idioma: solo se declara inglés; no hay evidencia de calidad en castellano ni en otros idiomas, y la model card advierte de que las opciones de muestreo se validaron para evitar palabras no inglesas en las respuestas.
-- Sesgos: no se documentan sesgos específicos, pero al ser un fine-tune sobre un modelo generalista puede heredar los del base, no evaluados en esta ficha.
-- Alucinación: aunque reduce errores factuales frente al base según la evaluación del autor, sigue produciendo respuestas incorrectas (el 23–44% de respuestas sin errores implica que la mayoría contiene al menos uno en la evaluación con juez automático). No debe usarse como fuente única en cambios destructivos de sistemas.
-- Evaluación no independiente: todos los benchmarks proceden del autor y emplean jueces automáticos; no hay replicación externa ni comparación con MMLU u otros benchmarks estándar.
-- Contexto: el límite práctico recomendado es 32.768 tokens; superarlo o usar contextos muy largos en GPU de 8 GB puede provocar fallos de memoria.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-9B, cuya licencia no se detalla en la información proporcionada.
-- Dependencia de runtime: requiere una versión reciente de llama.cpp que soporte la arquitectura `qwen35`; versiones antiguas fallan con error de arquitectura desconocida.
-- Producción: no hay datos publicados de latencia, throughput ni comportamiento en cargas concurrentes, por lo que el dimensionamiento debe hacerse con pruebas propias.
+- Solo inglés declarado: no hay soporte multilingüe verificado, lo que limita su uso en entornos en castellano.
+- Riesgo de alucinación: aunque el autor reporta menos errores factuales que el modelo base, sigue siendo un modelo de lenguaje y puede generar comandos o configuraciones incorrectas; conviene validar antes de aplicar en producción.
+- Evaluaciones sesgadas: todos los benchmarks proceden del propio autor, con jueces automáticos (GLM-5.3-Flash y DeepSeek-V4.1-Flash) y conjuntos de prueba propios; no hay validación independiente.
+- Pérdida de rendimiento en tool calling: 90,0 % frente al 93,8 % del modelo base en BFCL v3 "simple".
+- Contexto no especificado: la longitud de contexto no se detalla en la model card; depende de la del modelo base.
+- Requiere runtime actualizado de llama.cpp por la arquitectura `qwen35`; versiones antiguas pueden fallar al cargar.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones adicionales no detalladas en la ficha.
+- Modo de razonamiento desactivado por defecto: puede reducir el rendimiento en tareas que se beneficien de cadenas de razonamiento largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ArRENCEAI/9b_Linux_Expert
 - Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Sitio del autor: https://arrenceai.com
-- X (Twitter) del autor: https://x.com/ArRENCEAI
-- Facebook del autor: https://www.facebook.com/arrenceai
-- YouTube del autor: https://www.youtube.com/@ArRENCEAI
+- Sitio de ArRENCE AI: https://arrenceai.com
+- Webb Local AI: https://webblocalai.com
+- Contacto comercial: https://webblocalai.com/#contact
+- X (Twitter): https://x.com/ArRENCEAI
+- Facebook: https://www.facebook.com/arrenceai
+- YouTube: https://www.youtube.com/@ArRENCEAI
 - LM Studio: https://lmstudio.ai
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Berkeley Function Calling Leaderboard (BFCL v3): https://gorilla.cs.berkeley.edu/leaderboard.html
-- Pesos Q5_K_M: https://huggingface.co/ArRENCEAI/9b_Linux_Expert/blob/main/ArRENCE-9B-Linux-Expert-Q5_K_M.gguf
-- Pesos Q4_K_M: https://huggingface.co/ArRENCEAI/9b_Linux_Expert/blob/main/ArRENCE-9B-Linux-Expert-Q4_K_M.gguf

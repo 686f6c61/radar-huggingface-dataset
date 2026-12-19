@@ -2,97 +2,95 @@
 
 ## Resumen
 
-XLMR-CoNLL2002-bs32-QLoRA es un adaptador LoRA (entrenado con QLoRA en precisión NF4) sobre el modelo base FacebookAI/xlm-roberta-large, ajustado para la tarea de reconocimiento de entidades nombradas (NER) en espanol sobre el corpus CoNLL2002. Lo desarrolla el usuario Alejo11931 como parte de un taller academico de procesamiento de lenguaje natural, y se distribuye como repositorio PEFT en Hugging Face con pesos en safetensors.
+XLMR-CoNLL2002-bs32-QLoRA es un adaptador LoRA de tipo PEFT para reconocimiento de entidades nombradas (NER) en español, obtenido mediante ajuste fino con QLoRA de 4 bits sobre el modelo base FacebookAI/xlm-roberta-large. Lo desarrolla el usuario Alejo11931 y se publica en Hugging Face como un repositorio de adaptadores (0,1 GB), no como un modelo completo.
 
-El modelo resuelve la clasificacion de tokens BIO (B-X, I-X) para entidades en texto espanol, con una cabeza de clasificacion NER guardada junto al adaptador. Con 10 epocas configuradas, batch por GPU de 32 y longitud maxima de 128 tokens, alcanza un F1 de 0,8826 y una precision de 0,8728 en el conjunto de prueba segun el protocolo de evaluacion del autor (manteniendo todos los subtokens).
+El modelo resuelve la tarea de clasificación de tokens (token-classification) sobre el corpus CoNLL2002 en español, etiquetando entidades de tipo PER (persona), ORG (organización), LOC (localización) y MISC (miscelánea). Su relevancia es práctica: permite reproducir un pipeline de NER en español con un coste de entrenamiento reducido gracias a la cuantización NF4 y a un adaptador de bajo rango, manteniendo el backbone multilingüe XLM-RoBERTa-large (aproximadamente 560 millones de parámetros).
 
-Su relevancia es limitada: se trata de un experimento docente con 0 descargas y 0 likes, sin licencia declarada, y su utilidad principal es como referencia reproducible de un pipeline QLoRA para NER en espanol, no como modelo de produccion.
+El adaptador se entrenó durante 10 épocas con batch 32, semilla 42, learning rate 0,0002, weight decay 0,01 y longitud máxima de 128 tokens, con LoRA de rango 16, alpha 32 y dropout 0,1. La model card reporta un F1 de 0,8856 en el conjunto de prueba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa large) con adaptador LoRA y cabeza de token classification |
-| Parametros totales | No disponible (el adaptador LoRA tiene r=16, alpha=32; el modelo base xlm-roberta-large tiene ~560M) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-large) con adaptador LoRA PEFT |
+| Parametros totales | No disponible (modelo base XLM-RoBERTa-large, ~560 M; el adaptador LoRA no reporta recuento) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud maxima de entrenamiento) |
-| Tipos de cuantizacion | QLoRA NF4 (bitsandbytes) durante el entrenamiento; pesos del adaptador en safetensors |
-| Idiomas soportados | Espanol (es) |
+| Longitud de contexto | 128 tokens (longitud máxima usada en entrenamiento) |
+| Tipos de cuantizacion | QLoRA NF4 de 4 bits durante el entrenamiento (bitsandbytes); cuantizaciones de inferencia no disponibles |
+| Idiomas soportados | Español (es) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT/LoRA); requiere el modelo base FacebookAI/xlm-roberta-large |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de FacebookAI/xlm-roberta-large, un encoder transformer multilingue de tipo RoBERTa, y le aplica un adaptador LoRA de rango 16, alpha 32 y dropout 0,1, entrenado con QLoRA en cuantizacion NF4 mediante bitsandbytes. Sobre el adaptador se anade y guarda una cabeza de clasificacion de tokens para NER, de modo que la recarga se realiza como tarea de token classification.
+El modelo es un adaptador LoRA acoplado a FacebookAI/xlm-roberta-large, un transformer encoder multilingüe basado en RoBERTa con vocabulario SentencePiece. El ajuste se realizó con QLoRA: el backbone se cuantizó a NF4 de 4 bits con bitsandbytes y se entrenaron únicamente los pesos de bajo rango (r=16, alpha=32, dropout=0,1), lo que reduce drásticamente el uso de memoria frente a un ajuste completo.
 
-El entrenamiento se hizo sobre el corpus CoNLL2002 en espanol, con particiones train.txt, valid.txt y test derivado de test.docx en formato BIO, sin modificar las particiones originales. Se configuraron 10 epocas, batch por GPU de 32 y longitud maxima de 128, con seleccion del mejor checkpoint por F1 de validacion. El autor indica que las adaptaciones respecto al cuaderno de referencia incluyen ejecucion en Kaggle, FP16, etiquetas BIO por nombre, 10 epocas, cabeza NER guardada y recarga en modo token classification. La evaluacion mantiene todos los subtokens con etiquetas B-X/I-X e ignora las posiciones especiales.
+Los hiperparámetros reportados son batch 32, 10 épocas, semilla 42, learning rate 0,0002, weight decay 0,01 y truncado a 128 tokens. El checkpoint se seleccionó por F1 de validación. No se detalla la composición del dataset más allá de CoNLL2002, ni si hubo técnicas de regularización adicionales o decodificación especulativa (no aplica en un encoder de clasificación de tokens).
 
 ## Capacidades
 
-- Clasificacion de tokens para reconocimiento de entidades nombradas en espanol (formato BIO: B-X, I-X).
-- Deteccion de entidades del esquema CoNLL2002 (personas, organizaciones, lugares y miscelanea, segun el corpus).
-- Inferencia sobre textos de hasta 128 tokens; textos mas largos requieren truncado o fragmentacion manual.
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al espanol declarado, aunque el modelo base XLM-RoBERTa es multilingue.
-- Requiere GPU NVIDIA con PyTorch y CUDA para la recarga e inferencia segun el autor.
+- Reconocimiento de entidades nombradas en español con las etiquetas PER, ORG, LOC y MISC.
+- Clasificación de tokens a nivel de subtoken, con métricas calculadas sobre subtokens alineados excluyendo posiciones -100.
+- Inferencia mediante script propio (`recargar_modelo.py`) que acepta texto directo (`--texto`), fichero de entrada (`--archivo`) y salida JSON (`--salida`).
+- Integración con el ecosistema PEFT y bitsandbytes (requiere PyTorch y GPU NVIDIA compatible según la model card).
+- No se reportan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es un modelo exclusivamente discriminativo de etiquetado de secuencias.
+- Capacidad multilingüe potencial heredada del backbone XLM-RoBERTa, aunque el adaptador está entrenado y evaluado solo en español.
 
 ## Casos de uso
 
-- Extraccion de entidades en documentos administrativos espanoles: el modelo etiqueta personas, organizaciones y lugares en textos cortos (hasta 128 tokens), adecuado para formularios, contratos o expedientes fragmentados previamente.
-- Anonimizacion de datos personales en pipelines de cumplimiento: al detectar entidades tipo PER y ORG, puede alimentar un paso posterior de enmascarado o seudonimizacion en flujos RGPD.
-- Etiquetado asistido en proyectos academicos de PLN: sirve como linea base reproducible para comparar configuraciones QLoRA frente a BETO u otros encoders en espanol.
-- Procesamiento de noticias y boletines: extraccion de entidades en titulares y parrafos cortos para alimentar indices o bases de datos de entidades.
-- Construccion de un sistema de busqueda por entidades: combinado con un indice, permite filtrar documentos por persona u organizacion detectada.
-- Prototipado de un NER de dominio especifico: el adaptador LoRA puede reentrenarse o combinarse con datos adicionales manteniendo el modelo base congelado, reduciendo requisitos de VRAM.
-- Validacion de pipelines de token classification: util como caso de prueba para verificar la recarga correcta de adaptadores PEFT y cabezas NER en entornos CUDA.
+- Extracción de entidades en noticias y prensa española: el adaptador etiqueta personas, organizaciones y localizaciones en textos periodísticos, aprovechando el dominio de CoNLL2002, que proviene de corpus de noticias en español.
+- Enriquecimiento de bases de datos documentales: procesar ficheros de texto por lotes con `--archivo entrada.txt --salida entidades.json` para poblar índices de entidades y facilitar búsquedas posteriores.
+- Anonimización y seudonimización de documentos: detectar nombres de personas (PER) y organizaciones (ORG) antes de aplicar máscaras o sustituciones en flujos de cumplimiento de protección de datos.
+- Análisis de contratos y documentación legal: identificar partes, organismos y ubicaciones citadas en cláusulas, con la limitación de la ventana de 128 tokens que obliga a segmentar documentos largos.
+- Preprocesado para sistemas de question answering y RAG: extraer entidades de pasajes recuperados para construir metadatos estructurados que mejoren el filtrado y la trazabilidad de las respuestas.
+- Monitorización de menciones en redes y boletines: clasificar entidades en textos breves (tuits, titulares, alertas) donde la ventana de 128 tokens es suficiente y el coste de inferencia es bajo.
+- Línea base de investigación en NER español: servir como referencia reproducible (semilla 42, hiperparámetros documentados) para comparar técnicas de ajuste eficiente como QLoRA frente a ajuste completo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en el conjunto de prueba de CoNLL2002 espanol, con evaluacion a nivel de subtoken:
+Resultados de prueba reportados en la model card (métricas de seqeval sobre subtokens alineados, excluyendo posiciones -100):
 
 | Metrica | Valor |
 |---|---|
-| Precision | 0,8728 |
-| Recall | 0,8926 |
-| F1 | 0,8826 |
-| Accuracy | 0,9859 |
+| Precision | 0,876040 |
+| Recall | 0,895408 |
+| F1 | 0,885618 |
+| Accuracy | 0,985901 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparativas con otros adaptadores en la misma model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base xlm-roberta-large (~560M parametros) en FP16 requiere del orden de 1,1-1,5 GB de VRAM, mas el adaptador LoRA (r=16) y la cabeza NER, que anaden una cantidad marginal.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA; el autor indica que se requiere GPU NVIDIA y PyTorch con CUDA.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4070 o RTX 4090, dado el tamano reducido del modelo base.
-- Opciones de despliegue: recarga mediante PEFT y Transformers con el script recargar_modelo.py proporcionado por el autor; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con el backbone XLM-RoBERTa-large (~560 M de parámetros) en fp16 se sitúa en torno a 1,1-1,5 GB de pesos, más overhead de activaciones; el adaptador LoRA añade una fracción mínima. La model card exige GPU NVIDIA compatible con PyTorch y bitsandbytes.
+- GPU recomendadas: no se especifican. Por tamaño, cabría en GPUs consumer con 4-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter como A100 o H100 para lotes grandes.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 4 GB de VRAM en fp16, aunque no se aporta medición directa.
+- Opciones de despliegue: PEFT con PyTorch (script incluido `recargar_modelo.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un encoder de clasificación de tokens estas herramientas de generación no son el camino natural.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XLMR-CoNLL2002-bs32-QLoRA | Adaptador LoRA sobre xlm-roberta-large (~560M) | 128 tokens | NER espanol (CoNLL2002) | No disponible | Hugging Face (0 descargas) |
-| BETO (mencionado por el autor) | ~110M | Limite por defecto del tokenizador | NER espanol | No disponible en la informacion | No disponible |
-| FacebookAI/xlm-roberta-large (base) | ~560M | 512 tokens | Representaciones multilingues | No disponible en la informacion | Hugging Face |
+| XLMR-CoNLL2002-bs32-QLoRA | Adaptador LoRA sobre XLM-RoBERTa-large (~560 M base) | 128 tokens | NER español (PER, ORG, LOC, MISC) | No disponible | Hugging Face (30 descargas, 0 likes) |
+| XLM-RoBERTa-large (base) | ~560 M | 512 tokens | Representaciones multilingües; requiere fine-tuning para NER | No disponible en la información | Hugging Face (FacebookAI) |
+| BETO (BERT en español) | ~110 M | 512 tokens | NER y clasificación en español tras fine-tuning | No disponible en la información | Hugging Face |
+| Modelos NER CoNLL2002 en español del hub | Variable | Variable | NER español | Variable | Hugging Face |
 
-El autor senala que la comparacion con el primer BETO utilizado debe declarar diferencias de configuracion (QLoRA y longitud 128 frente al limite por defecto de BETO). No se dispone de metricas de los modelos comparables en la informacion proporcionada.
+La comparativa se limita a alternativas de la misma categoría (encoders en español para NER); no se dispone de métricas de esos modelos en la información proporcionada para contrastar F1 de forma directa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican condiciones de uso comercial, por lo que no debe asumirse permiso de explotacion comercial.
-- Ventana de contexto muy corta (128 tokens): textos largos requieren truncado o segmentacion, con riesgo de perder entidades en los bordes.
-- Entrenado exclusivamente para espanol y para el esquema de entidades de CoNLL2002; el rendimiento fuera de ese dominio o esquema no esta garantizado.
-- Riesgo de alucinacion de entidades: como todo clasificador de tokens, puede etiquetar falsos positivos, especialmente en textos con vocabulario fuera de dominio.
-- La confianza de una entidad no equivale al F1, segun advierte el propio autor.
-- Metricas calculadas a nivel de subtoken con un protocolo especifico; no son directamente comparables con evaluaciones a nivel de entidad completa.
-- Modelo experimental de taller academico, con 0 descargas y 0 likes; no hay evidencia de uso en produccion ni mantenimiento.
-- Requiere GPU NVIDIA con CUDA y el script de recarga del autor; no se documenta soporte para despliegue en CPU ni en entornos sin CUDA.
-- El repositorio ocupa 0,1 GB y contiene el adaptador y la cabeza NER; es necesario descargar por separado el modelo base FacebookAI/xlm-roberta-large.
+- Ventana de contexto de 128 tokens: los documentos más largos deben segmentarse, lo que puede partir entidades en los límites de fragmento.
+- Entrenado únicamente sobre CoNLL2002 en español; el rendimiento fuera de dominio (texto clínico, jurídico, coloquial) no está evaluado.
+- Riesgo de alucinación de entidades: como todo clasificador de tokens, puede etiquetar falsos positivos en textos ambiguos o con nombres propios poco frecuentes; no se reportan análisis de errores.
+- Sesgos: no se documentan sesgos demográficos, geográficos ni de género; el corpus de noticias puede sobrerrepresentar entidades de actualidad.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución; conviene verificar la licencia del modelo base (XLM-RoBERTa) y del corpus CoNLL2002 antes de producción.
+- Es un adaptador PEFT, no un modelo autónomo: requiere cargar el backbone FacebookAI/xlm-roberta-large y las dependencias de `requirements.txt` (PyTorch, bitsandbytes, PEFT).
+- Repositorio con muy poca tracción (30 descargas, 0 likes) y sin documentación de evaluación externa; tratar los resultados como no replicados de forma independiente.
+- La model card no detalla la composición exacta del dataset ni el procedimiento de alineación de subtokens más allá de la exclusión de posiciones -100.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Alejo11931/XLMR-CoNLL2002-bs32-QLoRA
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
-- Datos del curso (Google Drive): https://drive.google.com/drive/folders/1bKs0fJHbsSugg3Eb5oB25yHzxbpCraCa
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

@@ -2,88 +2,104 @@
 
 ## Resumen
 
-Looped-Qwen4-35B-A3B-MLX-3bit es una variante experimental del modelo Qwen4-35B-A3B de Alibaba (arquitectura Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos por token), adaptada para Apple Silicon mediante MLX y cuantizada a 3 bits. La modificacion principal, desarrollada por el usuario jayyun98, consiste en un bucle de profundidad recurrente (recurrent-depth): las capas 12 a 27 (indices basados en cero) se ejecutan dos veces compartiendo pesos pero manteniendo caches independientes, mientras que el resto se ejecuta una sola vez. El resultado es una suerte de "dos pasadas" sobre la mitad central de la red que incrementa el computo efectivo sin anadir parametros nuevos.
+Looped-Qwen4-35B-A3B-MLX-3bit es una distribucion experimental que combina los pesos 3-bit en formato MLX del modelo Qwen4-35B-A3B (un MoE de 35 000 millones de parametros totales con 3 000 millones activos, publicado por Qwen bajo licencia Apache 2.0) con un adaptador que introduce ejecucion recurrente en profundidad: las capas 12 a 27 (indice base cero) se ejecutan dos veces compartiendo pesos pero manteniendo caches independientes. El paquete lo publica el usuario jayyun98 en Hugging Face y esta pensado exclusivamente para generacion de texto en Apple silicon mediante un runner propio en Python.
 
-El paquete incluye los pesos base en 3 bits (24,32 GB en formato MLX safetensors), un overlay sin entrenar (`adapter.safetensors`) y un runner en Python (`run.py`) que lee el modelo base local sin descargar una segunda copia. Esta pensado exclusivamente para generacion de texto en Apple Silicon, con Python 3.12 y suficiente memoria unificada; el autor verifico su funcionamiento en un M5 Pro con 64 GiB.
+El modelo base es un transformer con arquitectura Mixture-of-Experts; el overlay recurrente no ha sido ajustado con fine-tuning, sino que actua como un adaptador de inferencia que modifica el grafo de ejecucion. El repositorio ocupa 24,4 GB e incluye los pesos base en `base/`, el adaptador `adapter.safetensors` y el script `run.py`. La validacion publicada se limita a comprobaciones de generacion y coherencia de cache en un Apple M5 Pro con 64 GiB de memoria unificada; no se reportan metricas de precision para esta cuantizacion de 3 bits.
 
-La relevancia es doble: por un lado, explora tecnicas de profundidad recurrente sobre un MoE de gran tamano en hardware de consumo; por otro, documenta de forma transparente las limitaciones de la cuantizacion a 3 bits (errores de logits y dependencia del split de prefill). No es un modelo entrenado ni afinado: el overlay no ha recibido fine-tuning y el autor no reporta ninguna metrica de precision en benchmarks para esta cuantizacion.
+Su relevancia es acotada pero clara: demuestra una tecnica de profundidad recurrente aplicada sobre un MoE grande en hardware de consumo Apple, con un ecosistema de 32 releases paralelos (GGUF, FP8, BF16, 4-bit y 8-bit MLX) y un benchmark comparativo que favorece la variante 4-bit para tareas de codigo y reparacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con bucle de profundidad recurrente en capas 12-27 |
-| Parametros totales | 35.000 millones (heredados de Qwen4-35B-A3B) |
-| Parametros activos | 3.000 millones por token (heredados del modelo base) |
+| Arquitectura | Transformer Mixture-of-Experts con ejecucion recurrente en profundidad (capas 12-27 ejecutadas dos veces) |
+| Parametros totales | 35B (35 000 millones) |
+| Parametros activos | 3B (3 000 millones) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits (MLX) |
+| Tipos de cuantizacion | 3-bit (MLX); existen releases 4-bit, 8-bit MLX, FP8, BF16 y GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos y overlay); runner bajo MIT |
-| Formato de pesos | safetensors en formato MLX; overlay `adapter.safetensors` |
+| Licencia | Apache 2.0 (pesos y overlay); runner MIT (`LICENSE-code`) |
+| Formato de pesos | MLX safetensors (`adapter.safetensors` + base en `base/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos por token. Sobre esa base, esta variante introduce un mecanismo de profundidad recurrente: las capas 12 a 27 se ejecutan dos veces, compartiendo los mismos pesos pero con caches de atencion independientes para cada pasada. Las capas 0-11 y 28 en adelante se ejecutan una sola vez. El overlay (`adapter.safetensors`, SHA-256 `81d4efc1ccb19b3ae0a81e90e5505fb15d9c0daec1ee3c028dd3942cf7354b42`) no ha sido entrenado ni afinado; actua como capa de configuracion del bucle.
+La arquitectura subyacente es un transformer con capas Mixture-of-Experts del modelo Qwen4-35B-A3B original de Qwen, con 35B parametros totales y 3B activos por token. Sobre ese grafo, el overlay introduce un bucle de profundidad recurrente: las capas 12 a 27 (zero-based) se ejecutan dos veces compartiendo los mismos pesos pero con caches KV independientes por pasada, mientras que el resto de capas se ejecuta una sola vez. El adaptador `adapter.safetensors` (SHA-256 `81d4efc1ccb19b3ae0a81e90e5505fb15d9c0daec1ee3c028dd3942cf7354b42`) no fue entrenado con fine-tuning; es un mecanismo de inferencia que altera el orden de ejecucion.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base en la documentacion proporcionada, ni sobre si hubo RLHF o DPO. La innovacion tecnica destacable es precisamente el bucle de profundidad recurrente sobre un MoE cuantizado a 3 bits, ejecutable en memoria unificada de Apple Silicon. El autor documenta que los pesos base y el overlay pasaron juntos las comprobaciones de generacion y cache en un M5 Pro con 64 GiB, y que en las seis comprobaciones de next-token greedy sobre el base completo en 3 bits, las ejecuciones con cache y con prefijo completo coincidieron, con un error absoluto medio de logits maximo de 0,442. En una prueba de previsualizacion a 3 bits, un prompt de dos pasadas supero el umbral de 0,35 MAE cuando cambio el split de prefill; con el mismo split (45 tokens de prompt y luego 1), una implementacion forward separada coincidio bit a bit con la ruta publicada en logits y en los 56 estados de cache.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La innovacion tecnica destacable es precisamente el bucle recurrente: permite aumentar la profundidad efectiva de la red sin anadir parametros, a costa de duplicar el coste computacional de 16 de las capas. El runner admite `--passes 1` para recuperar el comportamiento original sin bucle, y `--reasoning-effort off` para desactivar el modo de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en Apple Silicon mediante el runner `run.py`.
-- Razonamiento de dos pasadas sobre las capas centrales (12-27), que incrementa el computo efectivo por token sin anadir parametros.
-- Soporte de modo de razonamiento configurable (`--reasoning-effort off` en el ejemplo de la model card).
-- Comparacion directa con el modelo stock mediante `--passes 1`.
-- Capacidades multilingues: no disponibles (no declaradas en la model card).
-- Tool calling, function calling y comportamiento agentico: no disponibles (no documentados para esta variante).
-- Vision, audio y otras modalidades: no disponibles.
+- Generacion de texto autoregresiva en Apple silicon mediante MLX y el runner `run.py`.
+- Razonamiento matematico basico (el ejemplo oficial es `17 × 24`), con control de esfuerzo de razonamiento via `--reasoning-effort`.
+- Ejecucion de tareas de codigo y reparacion: en el benchmark emparejado del autor (4-bit), la variante Trained T2 resolvio 16/24 tareas de concurso y 31/32 de reparacion con un limite de 1024 tokens.
+- Profundidad recurrente configurable: dos pasadas por defecto en las capas 12-27, o una pasada con `--passes 1`.
+- Cache KV independiente por pasada, con verificacion de coherencia entre prefijo cacheado y prefijo completo.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Experimentacion con profundidad recurrente en Apple Silicon: el paquete permite comparar directamente la salida con `--passes 1` (stock) frente a la de dos pasadas, lo que facilita estudiar el efecto del bucle sobre la calidad y la latencia en un mismo equipo.
-- Investigacion en cuantizacion extrema: con 24,32 GB de pesos en 3 bits, sirve para analizar el impacto de la cuantizacion en la fidelidad de logits y en la estabilidad de la cache, tal como documenta el autor con sus comprobaciones de MAE.
-- Desarrollo y depuracion local de pipelines de generacion de texto: el runner lee el modelo base local sin descargar una segunda copia, lo que agiliza iteraciones en un portatil o estacion de trabajo Mac con memoria unificada suficiente.
-- Pruebas de portabilidad de mecanismos de bucle: dado que el autor senala que el bucle no es ejecutable en vLLM ni en SGLang sin portar la logica de cache, este paquete sirve como referencia para quien quiera implementar ese port.
-- Evaluacion de viabilidad en hardware de consumo: con 64 GiB de memoria unificada verificados en un M5 Pro, permite medir si un MoE de 35B en 3 bits con bucle es utilizable en flujos interactivos.
-- Docencia y formacion: como ejemplo reproducible de modificacion arquitectonica sobre un modelo abierto con licencia Apache 2.0, util para explicar MoE, cuantizacion y caches de atencion.
+- Prototipado de investigacion sobre profundidad recurrente en Apple silicon: el paquete permite comparar directamente `--passes 2` frente a `--passes 1` sobre los mismos pesos 3-bit, aislando el efecto del bucle sin reentrenar.
+- Generacion de codigo y reparacion de errores en local: el benchmark del autor muestra 31/32 tareas de reparacion resueltas en la variante 4-bit, lo que lo hace util para asistentes de correccion de codigo en entornos sin GPU NVIDIA.
+- Razonamiento matematico de un solo paso: el runner expone `--reasoning-effort` para alternar entre respuestas directas y cadenas de razonamiento en consultas aritmeticas o de logica sencilla.
+- Experimentacion con cuantizacion agresiva: el bundle 3-bit sirve para medir la degradacion de calidad frente a los releases 4-bit, 8-bit, FP8 y BF16 del mismo autor, todos disponibles en la misma coleccion.
+- Despliegue local en portatiles Apple con memoria unificada: el autor valido la generacion completa en un M5 Pro con 64 GiB, lo que permite ejecutar un MoE de 35B en un equipo de escritorio sin GPU dedicada.
+- Evaluacion de caches en inferencia con prefijos largos: el runner verifica la coincidencia entre ejecucion con cache y con prefijo completo, util para studiar tecnicas de prompt caching en arquitecturas recurrentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta comprobaciones de runtime: coincidencia de next-token greedy en seis comprobaciones, MAE maximo de logits de 0,442, coincidencia bit a bit en logits y en los 56 estados de cache para un split de prefill concreto, y generacion de texto para tres prompts cortos. No hay cifras de MMLU, HumanEval, GSM8K ni similares para esta cuantizacion.
+No se han publicado resultados de benchmarks para esta cuantizacion de 3 bits en la informacion disponible. El autor indica explicitamente que la comprobacion de 3-bit es un chequeo de runtime y que el benchmark emparejado de calidad se realizo sobre la base 4-bit.
+
+Los unicos datos numericos publicados corresponden a la comparativa entre adaptadores sobre la base 4-bit, con un limite de 1024 tokens:
+
+| Modelo / adaptador | Tareas de concurso (de 24) | Tareas de reparacion (de 32) |
+|---|---|---|
+| Trained T2 (4-bit MLX) | 16/24 | 31/32 |
+| Titus v2.2 T3 | 11/24 | 28/32 |
+
+Datos de validacion del bundle 3-bit: en seis comprobaciones sobre la base 3-bit completa, la ejecucion con cache y con prefijo completo coincidio en el siguiente token greedy; el mayor error absoluto medio de logits fue 0,442. Un prompt de dos pasadas supero el umbral de 0,35 MAE cuando cambio la particion de prefill; con la misma particion (45 tokens de prompt y luego 1) una implementacion separada coincidio bit a bit en logits y en los 56 estados de cache.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: al menos 24,32 GB solo para los pesos base, mas el overhead de generacion; el autor verifico el conjunto completo en un M5 Pro con 64 GiB de memoria unificada.
-- GPU recomendadas: Apple Silicon exclusivamente (MLX); no hay soporte documentado para GPU NVIDIA o AMD en este paquete.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (64 GiB verificados); no se especifica el minimo exacto.
-- Opciones de despliegue: runner propio `run.py` sobre MLX con Python 3.12; no es ejecutable en vLLM ni en SGLang sin portar el bucle y su gestion de cache; no se menciona soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: 24,32 GB solo para los pesos base 3-bit, mas el overhead de generacion y las caches de las dos pasadas. El autor lo valido en un Apple M5 Pro con 64 GiB de memoria unificada.
+- GPU recomendadas: exclusivamente Apple silicon (MLX). No hay soporte para GPUs NVIDIA, AMD ni para CPU generica en este paquete concreto.
+- Cabe en GPU de consumo: si, en equipos Apple con al menos 32 GiB de memoria unificada (64 GiB recomendado por el autor). No cabe en GPUs consumer NVIDIA de 24 GB porque el formato es MLX.
+- Opciones de despliegue: runner propio `run.py` con Python 3.12 y `huggingface-hub==1.33.0`. El autor advierte que la cuantizacion no hace ejecutable el bucle en vLLM ni en SGLang: esos motores necesitarian un port del bucle y de la gestion de caches. Existe un GGUF de 17,43 GB para chat en CPU y releases FP8 y BF16 para NVIDIA, pero son paquetes distintos.
+- Latencia y throughput: no disponibles. Solo se documenta que la generacion y las comprobaciones de cache pasaron en el M5 Pro con 64 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Looped-Qwen4-35B-A3B-MLX-3bit | 35B totales / 3B activos | no disponible | 3 bits MLX | Apache 2.0 (pesos), MIT (runner) | Hugging Face, solo Apple Silicon |
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | completa | Apache 2.0 | Hugging Face |
-| mlx-community/Qwen4-35B-A3B-3bit-text | 35B totales / 3B activos | no disponible | 3 bits MLX | Apache 2.0 | Hugging Face, Apple Silicon |
-| Looped-Qwen4-35B-A3B-MLX (4 bits) | 35B totales / 3B activos | no disponible | 4 bits MLX | Apache 2.0 (pesos), MIT (runner) | Hugging Face, Apple Silicon |
+| Looped-Qwen4-35B-A3B-MLX-3bit | 35B totales / 3B activos | no disponible | Sin benchmark publicado para 3-bit | Apache 2.0 (runner MIT) | MLX, Apple silicon |
+| Looped-Qwen4-35B-A3B-MLX (4-bit, Trained T2) | 35B totales / 3B activos | no disponible | 16/24 concurso, 31/32 reparacion (limite 1024 tokens) | Apache 2.0 | MLX, Apple silicon |
+| Looped-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | GGUF, 17,43 GB, CPU chat |
+| Looped-Qwen4-35B-A3B-FP8 / BF16 | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | NVIDIA (preview) |
 
-El autor recomienda usar el bundle de 4 bits como opcion por defecto cuando se necesite el ajuste evaluado en el benchmark pareado; esta variante de 3 bits queda como previsualizacion experimental.
+El autor mantiene 32 releases en la misma coleccion, con la variante 4-bit MLX (Trained T2) como recomendacion oficial para Apple silicon. La diferencia clave entre releases es la cuantizacion y el motor de ejecucion, no la arquitectura.
 
 ## Limitaciones y advertencias
 
-- El overlay no ha sido entrenado ni afinado; el bucle es una modificacion de inferencia, no una mejora validada con metricas de calidad.
-- Cuantizacion a 3 bits: el autor documenta un caso en el que un prompt de dos pasadas supero el umbral de 0,35 MAE al cambiar el split de prefill; la fidelidad depende del split y de la implementacion.
-- Solo Apple Silicon: requiere MLX y Python 3.12; no funciona en vLLM ni en SGLang sin un port del bucle y de la gestion de cache.
-- Sin benchmarks publicados: no hay evidencia de precision en tareas estandar para esta cuantizacion.
-- Idiomas soportados no declarados; no se puede asumir cobertura multilingue concreta.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documenta mitigacion especifica para esta variante.
-- Sesgos: no documentados en la informacion disponible.
-- Uso comercial: permitido por Apache 2.0 para pesos y overlay, y MIT para el runner; conviene revisar los terminos del modelo base de Qwen por si hubiera condiciones adicionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; se trata de un artefacto experimental sin validacion comunitaria.
+- La cuantizacion de 3 bits no tiene benchmark de precision publicado; el propio autor recomienda la base 4-bit para el ajuste evaluado en el benchmark emparejado.
+- En una prueba de dos pasadas, un prompt supero el umbral de 0,35 MAE de error de logits cuando cambio la particion de prefill; el runner esta verificado solo para los casos de smoke documentados.
+- El overlay no fue fine-tuned: el bucle recurrente puede degradar la calidad respecto al modelo original y no hay evaluacion sistematica de ese efecto.
+- El bucle no es ejecutable en vLLM ni en SGLang sin un port del mecanismo de recurrencia y de la gestion de caches; el despliegue en produccion con esos motores no es posible tal cual.
+- Dependencia estricta de Apple silicon y MLX: no hay soporte para GPUs NVIDIA ni CPU en este paquete concreto (existen releases separados para esos entornos).
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni de sesgos.
+- Idiomas soportados no documentados; no hay garantia de comportamiento multilingue.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor lo etiqueta como experimental; no hay evidencia de uso en produccion.
+- La licencia Apache 2.0 permite uso comercial de los pesos y del overlay, pero el runner tiene licencia MIT y debe verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX-3bit
-- Variante de 4 bits y overlay compartido: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX
+- Repositorio Hugging Face: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX-3bit
+- Paquete MLX 4-bit (recomendado por el autor): https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX
+- Guia HOWTO del paquete 4-bit: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX/blob/main/docs/HOWTO.md
+- Benchmarks comparativos: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX/blob/main/docs/BENCHMARKS.md
+- Comparativa de 32 releases: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX/blob/main/docs/ADAPTER_COMPARISON.md
+- GGUF para chat en CPU: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-GGUF
+- Preview MLX 8-bit: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX-8bit
+- Preview FP8 para NVIDIA: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-FP8
+- Preview BF16 para NVIDIA: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-BF16
+- Coleccion completa de releases: https://huggingface.co/collections/jayyun98/looped-qwen4-35b-a3b-6b1b2aac0967d060769816f8
 - Modelo base original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pesos MLX 3 bits de mlx-community: https://huggingface.co/mlx-community/Qwen4-35B-A3B-3bit-text/tree/4516e87f30a760cf71d80a71b3f36fbdd866242a
+- Pesos 3-bit MLX de mlx-community: https://huggingface.co/mlx-community/Qwen4-35B-A3B-3bit-text/tree/4516e87f30a760cf71d80a71b3f36fbdd866242a

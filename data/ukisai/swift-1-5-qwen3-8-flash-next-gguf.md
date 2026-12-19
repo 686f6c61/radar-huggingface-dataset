@@ -2,113 +2,107 @@
 
 ## Resumen
 
-Swift 1.5 Qwen3.8-Flash-Next es un derivado orientado a la eficiencia en razonamiento, desarrollado por UkisAI a partir de Qwen3.8-Flash-Next de Qwen. El objetivo declarado es reducir el sobrepensamiento (overthinking) del modelo base: segun la model card, emplea un 63,4 % menos de tokens de pensamiento, con una aceleracion de 1,8x y una perdida de precision inferior al 1 % frente al base en el ajuste xhigh. El repositorio analizado contiene exclusivamente las cuantizaciones GGUF generadas con llama.cpp a partir del checkpoint Swift 1.5 Qwen3.8-Flash-Next.
+Swift-1.5-Qwen3.8-Flash-Next-GGUF es la distribucion en formato GGUF del modelo Swift 1.5 Qwen3.8-Flash-Next, desarrollado por UkisAI como derivado de Qwen3.8-Flash-Next de Qwen. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de aproximadamente 177.000 millones de parametros totales, orientado a razonamiento eficiente en tokens y a tareas agenticas de largo horizonte como uso de terminal, agentes personales e ingenieria de software.
 
-El modelo es un transformer con mezcla de expertos (MoE), con 176.943.899.520 parametros totales segun los pesos en safetensors del modelo base. La model card no detalla el numero de parametros activos ni la longitud de contexto. Se distribuye bajo la licencia propietaria swift-open-license-1.0 y el repositorio esta marcado como gated, por lo que requiere aceptar las condiciones de acceso antes de la descarga.
+El modelo resuelve el problema del "sobrepensamiento" (overthinking) en modelos de razonamiento: segun el autor, reduce el numero de tokens de pensamiento en un 63,4% y acelera la generacion 1,8 veces respecto al modelo base, manteniendo una perdida de precision inferior al 1% en el nivel xhigh. Ademas, incorpora post-entrenamiento especifico para codigo y flujos agenticos, y soporta entrada de imagen y texto (pipeline image-text-to-text).
 
-Su relevancia actual radica en el coste de inferencia de los modelos de razonamiento: reducir los tokens de pensamiento sin degradar la precision abarata el despliegue y disminuye la latencia en tareas de codigo y agentes de horizonte largo (uso de terminal, ingenieria de software, agentes personales), que son precisamente los dominios para los que se ha adaptado el post-entrenamiento. El repositorio acumula 2.658 descargas y 13 likes desde su publicacion el 24 de septiembre de 2026.
+Esta ficha corresponde a la version cuantizada en GGUF generada con llama.cpp, pensada para ejecutarse en runtimes compatibles como `llama-server`. El repositorio acumula 41.929 descargas y 80 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), derivado de Qwen3.8-Flash-Next (detalle interno no disponible) |
-| Parametros totales | 176.943.899.520 (aproximadamente 176,9 mil millones) |
+| Arquitectura | Mixture of Experts (MoE), derivada de Qwen3.8-Flash-Next |
+| Parametros totales | 176.943.899.520 (~177.000 millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF generados con llama.cpp (existe una variante con imatrix, tag `imatrix`); los niveles concretos de cuantizacion no estan detallados en la informacion disponible. Repositorio adicional de cuantizaciones GSQ-RCO GGUF |
+| Tipos de cuantizacion | GGUF (multiples niveles; incluye variante GSQ-RCO GGUF en repositorio separado) |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (`license: other`), repositorio gated |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | swift-open-license-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | ukisai/Swift-Qwen3.8-Flash-Next |
+| Tamano del repositorio | 2643,8 GB |
+| Pipeline | image-text-to-text |
+| Acceso | gated (requiere solicitud) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible identifica el modelo como un transformer con mezcla de expertos (`moe`) derivado de Qwen3.8-Flash-Next. No se especifican en la model card el numero de capas, la configuracion de expertos, la longitud de contexto nativa ni el volumen de tokens de entrenamiento del modelo base.
+El modelo parte de Qwen3.8-Flash-Next y emplea una arquitectura MoE con aproximadamente 177.000 millones de parametros totales. El numero de parametros activos por token no se detalla en la informacion disponible. La variante GGUF se genera con llama.cpp y admite cuantizacion con imatrix, segun las etiquetas del repositorio.
 
-El metodo de post-entrenamiento descrito por UkisAI consiste en identificar que tokens estaban asociados a sobrepensamiento patologico y penalizarlos sin atacar directamente la longitud del razonamiento; posteriormente, la precision se recupera mediante RL y OPD. El resultado declarado son trazas de razonamiento mas cortas y, segun las pruebas del autor, menos errores por sobepensamiento. El post-entrenamiento se ha adaptado especificamente a codigo y a trabajo con agentes de horizonte largo (agentes personales, uso de terminal e ingenieria de software). El dataset asociado es `ukisai/Qwen3.8-27B-multi-turn-agent-sft`, que segun el autor no se utiliza tal cual, sino re-muestreado y convertido en entornos de RL. No se detallan en la informacion proporcionada el uso de RLHF o DPO, ni innovaciones de decodificacion especulativa o atencion lineal.
+El entrenamiento de Swift 1.5 se centra en la eficiencia de razonamiento. Segun el autor, se identificaron los tokens asociados a sobrepensamiento patologico y se penalizaron sin atacar directamente la longitud del razonamiento, recuperando despues la precision mediante RL y OPD (on-policy distillation). El resultado son trazas de razonamiento mas cortas y, segun sus pruebas, menos errores de sobrepensamiento. El post-entrenamiento se adapto especificamente a codigo y trabajo agentico de largo horizonte (agentes personales, uso de terminal y desarrollo de software). El dataset de entrenamiento es publico (`ukisai/Qwen3.8-27B-multi-turn-agent-sft`), aunque el autor indica que no se usa tal cual, sino remuestreado y convertido en entornos de RL.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con trazas de pensamiento comprimidas: el modelo declara un 63,4 % menos de tokens de pensamiento que el base.
-- Capacidades de codigo: la model card menciona post-entrenamiento adaptado a codigo y una demo de generacion de un juego 3D completo ejecutable en local.
-- Trabajo agentico de horizonte largo: agentes personales, uso de terminal e ingenieria de software (tags `agentic` y `terminal-bench`).
-- Evaluacion orientada a terminal: el modelo reporta resultados sobre Terminal-Bench 2.1 (en ese caso, contando tokens totales generados, no solo tokens de pensamiento).
-- Entrada multimodal imagen-texto: el pipeline declarado es `image-text-to-text`, aunque la model card no detalla el alcance de las capacidades de vision.
-- Soporte conversacional multi-turno: el dataset de entrenamiento es de tipo multi-turno.
-- Tool calling / function calling: no se detalla explicitamente en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think), con trazas mas cortas que el modelo base.
+- Generacion de codigo: el autor demuestra la creacion de un juego 3D completo a partir de un prompt en lenguaje natural.
+- Capacidades agenticas: uso de terminal, agentes personales y tareas de ingenieria de software de largo horizonte, con evaluacion en Terminal-Bench 2.1.
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Razonamiento multi-paso: implicitamente soportado por el modo de pensamiento y el enfoque agentico.
 
 ## Casos de uso
 
-- Agentes de terminal automatizados: el modelo esta post-entrenado para uso de terminal (`terminal-bench`) y razonamiento de multiples pasos, por lo que encaja en tareas de ejecucion de comandos, diagnostico de errores y automatizacion de flujos de shell con trazas de razonamiento mas cortas y menor coste por tarea.
-- Asistentes de ingenieria de software: generacion y refactorizacion de codigo, redaccion de tests y revision de parches, aprovechando el post-entrenamiento especifico en codigo y la reduccion de tokens de pensamiento que abarata cada iteracion.
-- Agentes personales de horizonte largo: planificacion de tareas encadenadas con muchas llamadas al modelo, donde la reduccion del 63,4 % en tokens de pensamiento disminuye directamente el coste acumulado de la sesion.
-- Generacion de prototipos de aplicaciones ejecutables: la demo oficial construye un juego 3D endless runner completamente funcional; el modelo es adecuado para pasar de una descripcion en lenguaje natural a un proyecto local ejecutable en menos tiempo que el base (4 min 56 s frente a 8 min 52 s en la prueba del autor).
-- Despliegue en local con llama.cpp: al distribuirse en GGUF, permite servir el modelo con `llama-server` en infraestructura propia, sin depender de API externa.
-- Procesamiento de documentos con imagen y texto: el pipeline `image-text-to-text` habilita entradas que combinan imagenes y texto, util para captura de pantalla o documentos digitalizados, aunque el alcance real no esta documentado.
-- Batch de razonamiento a gran escala: en pipelines que ejecutan miles de consultas de razonamiento, la reduccion de tokens generados se traduce en menor tiempo de GPU y menor coste por consulta.
+- Agentes de terminal automatizados: el modelo esta entrenado para uso de terminal y evaluado en Terminal-Bench 2.1, por lo que es adecuado para agentes que ejecutan comandos, interpretan salidas y corrigen errores en bucles multi-paso.
+- Ingenieria de software asistida: la reduccion de tokens de pensamiento y el post-entrenamiento en codigo permiten integrarlo en flujos de generacion y revision de codigo donde la latencia y el coste por token importan.
+- Generacion de aplicaciones y prototipos jugables: como muestra el demo del autor, puede producir un juego 3D funcional a partir de una descripcion, util para prototipado rapido.
+- Agentes personales multi-turno: el dataset de SFT de agente multi-turno sugiere uso en conversaciones largas con acciones encadenadas, aunque la longitud exacta de contexto no esta disponible.
+- Despliegue local con llama.cpp: al distribuirse en GGUF, puede servirse con `llama-server` en infraestructura propia, util para entornos con requisitos de privacidad o sin acceso a APIs externas.
+- Tareas que combinan imagen y texto: el pipeline image-text-to-text permite escenarios de analisis de capturas o documentos con instrucciones en lenguaje natural.
+- Evaluacion comparativa de eficiencia de razonamiento: util para equipos de investigacion que estudian tecnicas de compresion de trazas de pensamiento frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluacion comparando el checkpoint BF16 de Qwen3.8-Flash-Next con el checkpoint BF16 de Swift 1.5, con columnas de puntuacion y de tokens (tokens de pensamiento, salvo Terminal-Bench 2.1, que cuenta tokens totales generados). Los valores concretos de esa tabla no estan incluidos en la informacion proporcionada, por lo que no se reproducen aqui.
+La model card incluye una tabla de evaluacion comparando el checkpoint BF16 de Qwen3.8-Flash-Next con Swift 1.5 BF16, con columnas de puntuacion, tokens de pensamiento y mediana. Sin embargo, los valores numericos de esa tabla no estan incluidos en la informacion proporcionada. Los unicos datos cuantitativos disponibles son:
 
-Datos declarados por el autor y recogidos en el texto de la model card:
-
-| Metrica | Valor declarado |
+| Metrica | Valor |
 |---|---|
-| Reduccion de tokens de pensamiento | 63,4 % menos |
+| Reduccion de tokens de pensamiento | 63,4% |
 | Aceleracion | 1,8x |
-| Perdida de precision frente al base (xhigh) | inferior al 1 % |
-| Tiempo de construccion de la demo (base) | 8 min 52 s |
-| Tiempo de construccion de la demo (Swift 1.5) | 4 min 56 s |
+| Perdida de precision (xhigh) | <1% |
+| Demo de generacion de juego (base) | 8 min 52 s |
+| Demo de generacion de juego (Swift 1.5) | 4 min 56 s |
 
-No se han publicado resultados numericos de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado en la informacion disponible los resultados numericos por benchmark (MMLU, HumanEval, GSM8K, Terminal-Bench 2.1, etc.).
 
 ## Requisitos de hardware
 
-- Estimaciones derivadas del recuento de parametros (176,9 mil millones); no proceden de mediciones publicadas por el autor.
-- BF16/FP16 en memoria: en torno a 354 GB de VRAM, inviable en GPU de consumo.
-- Cuantizacion de 8 bits: aproximadamente 180-190 GB.
-- Cuantizacion de 4 bits: aproximadamente 90-105 GB.
-- El repositorio completo ocupa 2.643,8 GB, ya que contiene todos los niveles de cuantizacion.
-- GPU recomendadas para cuantizaciones altas: multiples A100 (80 GB) o H100 (80 GB) en configuracion multi-GPU con reparto por capas.
-- GPU de consumo: no cabe en una sola RTX 4090 (24 GB) ni en tarjetas de 24-48 GB para cuantizaciones de 4 bits o superiores; requeriria offload a RAM del sistema o configuraciones multi-GPU.
-- Opciones de despliegue: `llama-server` de llama.cpp y runtimes compatibles con GGUF. Otros motores (vLLM, TGI, Ollama) no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles. La unica referencia de velocidad es la aceleracion de 1,8x declarada frente al modelo base.
+- VRAM estimada: no disponible de forma explicita. Con ~177.000 millones de parametros totales, incluso en cuantizaciones agresivas de 4 bits el peso rondaria los 90 GB, por lo que la inferencia requeriria multiples GPU o memoria unificada de gran capacidad.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el despliegue completo exige configuraciones multi-GPU de clase centro de datos (A100/H100 o superiores) o cuantizaciones parciales con offload.
+- GPU de consumo: no cabe en GPU de consumo individual en cuantizacion completa; seria necesario offload a RAM/SSD o cuantizaciones muy agresivas con rendimiento degradado.
+- Opciones de despliegue: llama.cpp (`llama-server`) es el runtime indicado por el autor; tambien hay una variante GSQ-RCO GGUF en repositorio separado.
+- Latencia y throughput: no disponibles; el autor reporta una aceleracion de 1,8x respecto al modelo base en sus pruebas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift 1.5 Qwen3.8-Flash-Next (este modelo, GGUF) | 176,9 mil millones (totales) | no disponible | 63,4 % menos tokens de pensamiento, 1,8x mas rapido, perdida <1 % frente al base | swift-open-license-1.0, gated | GGUF en Hugging Face (2.658 descargas) |
-| Qwen3.8-Flash-Next (base, BF16) | no disponible | no disponible | Referencia de comparacion en la evaluacion del autor | no disponible en la informacion proporcionada | Checkpoint BF16 en Hugging Face |
-| Alternativas de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Swift 1.5 Qwen3.8-Flash-Next (GGUF) | ~177.000 M (MoE) | no disponible | Razonamiento eficiente en tokens, agentico | swift-open-license-1.0 (gated) | Hugging Face, GGUF |
+| Qwen3.8-Flash-Next (base) | no disponible | no disponible | Razonamiento general | no disponible | Hugging Face |
+| Swift 1.5 Qwen3.8-Flash-Next (BF16) | ~177.000 M (MoE) | no disponible | Checkpoint original sin cuantizar | swift-open-license-1.0 | Hugging Face |
 
-No se dispone de informacion suficiente sobre otros modelos comparables de la misma categoria en los datos proporcionados.
+No hay datos suficientes en la informacion proporcionada para comparar rendimiento numerico frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Repositorio gated: es necesario aceptar la licencia swift-open-license-1.0 antes de descargar los pesos.
-- Licencia propietaria (`license: other`): las condiciones de uso comercial no estan detalladas en la informacion disponible. La model card enlaza a una seccion de licencia empresarial, por lo que conviene revisar el texto completo de la licencia antes de cualquier uso en produccion.
-- No se detallan los idiomas soportados: no se puede asumir cobertura multilingue.
-- No se especifica la longitud de contexto nativa ni su comportamiento con contextos largos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; es un riesgo inherente a los modelos de razonamiento y no se documentan tasas de error.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
-- El objetivo de compresion del razonamiento implica trazas de pensamiento mas cortas; en tareas que requieran exploracion exhaustiva, la reduccion de tokens podria traducirse en menor profundidad de analisis, aunque el autor declara una perdida de precision inferior al 1 % en xhigh.
-- Los datos de rendimiento son declaraciones del propio autor y no se acompanan de resultados numericos verificables en la informacion proporcionada.
-- Requisitos de hardware muy elevados: incluso en cuantizaciones de 4 bits se superan los 90 GB, lo que excluye el despliegue en una unica GPU de consumo.
-- Fecha de creacion futura respecto a modelos publicos actuales (24 de septiembre de 2026) y solo 13 likes: ecosistema de validacion externa muy reducido.
-- El modelo base es `ukisai/Swift-Qwen3.8-Flash-Next`, a su vez derivado de Qwen3.8-Flash-Next; las limitaciones del base pueden heredarse.
+- Licencia `swift-open-license-1.0`: es una licencia propia del autor, no una licencia open source estandar; el uso comercial y empresarial requiere revisar los terminos y posiblemente licencia enterprise segun la model card.
+- Acceso restringido (gated): es necesario solicitar acceso en el Hub antes de descargar.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; como todo modelo de razonamiento, persiste el riesgo, aunque el autor afirma menos errores de sobrepensamiento.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
+- Longitud de contexto: no disponible, lo que limita planificar despliegues con ventanas largas.
+- Tamano del repositorio (2643,8 GB) y de los pesos: el despliegue completo es costoso en almacenamiento y memoria; las cuantizaciones GGUF reducen el requisito pero no se detallan los niveles disponibles.
+- Los benchmarks completos no estan incluidos en la informacion disponible, por lo que las afirmaciones de rendimiento del autor no se pueden verificar con los datos proporcionados.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen3.8-Flash-Next
-- Licencia: https://huggingface.co/ukisai/Swift-Qwen3.8-Flash-Next/blob/main/LICENSE
-- Cuantizaciones GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Variante GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Sitio web del autor: https://ukisai.com
+- Qwen3.8-Flash-Next original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Web del autor: https://ukisai.com
 - Pagina de producto: https://ukisai.com/products/swift
 - Demo jugable: https://ukisai.com/swift-games/flash-next
+- Licencia: https://huggingface.co/ukisai/Swift-Qwen3.8-Flash-Next/blob/main/LICENSE
 - llama.cpp: https://github.com/ggml-org/llama.cpp

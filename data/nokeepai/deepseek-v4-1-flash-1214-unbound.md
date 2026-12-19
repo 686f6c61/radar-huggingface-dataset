@@ -2,113 +2,108 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Unbound es una edición no censurada ("abliterated") del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, publicada por el usuario nokeepai (nokeep labs). No es un modelo entrenado desde cero: es una superposición (overlay) de 22,65 MB que, aplicada localmente sobre los pesos originales de 763B parámetros totales y ~16B activos (510,3 GB), elimina los mecanismos de rechazo y de sermonización del modelo base sin añadir sobrecoste en tiempo de ejecución.
+DeepSeek-V4.1-Flash-1214-Unbound es un fine-tune de tipo overlay publicado por nokeepai (nokeep labs) sobre los pesos base de deepseek-ai/DeepSeek-V4.1-Flash-1214. Se distribuye como un unico fichero de 22,65 MB que, aplicado localmente sobre los pesos originales (763B parametros totales, aproximadamente 16B activos, 510,3 GB), reconstruye un checkpoint completo. Su objetivo es eliminar los mecanismos de rechazo y el tono aleccionador del modelo base sin anadir sobrecarga en tiempo de ejecucion.
 
-El modelo base es un transformer MoE de 40 capas con 384 expertos enrutados cuantizados a 4 bits MXFP4, tablas Engram de 197 GB, ventana de contexto de 1M tokens y decodificación especulativa DSpark. La contribución de Unbound se apoya en técnicas de interpretabilidad mecanicista y un método denominado Dual-RTN para sobrevivir a la cuantización de 4 bits. Según el autor, reconstruye los 510,3 GB de pesos en unos 2,5 minutos.
+El modelo base es un MoE de 40 capas con 384 expertos enrutados en cuantizacion 4-bit MXFP4, tablas Engram de 197 GB, contexto de 1M tokens y decodificacion especulativa DSpark. El pipeline declarado es image-text-to-text, por lo que el checkpoint conserva capacidad multimodal, y los idiomas soportados son ingles y chino, con etiqueta multilingual.
 
-Es relevante ahora porque propone una alternativa de bajo coste (552 USD de cómputo total en I+D) y verificable frente a checkpoints completos de 510 GB, y porque sus resultados en unbench v3 lo sitúan como líder en su categoría según los evaluadores del propio autor. Conviene leer todas las cifras con cautela: proceden de benchmarks propios y de una model card de un autor independiente.
+La relevancia actual es doble: por un lado, demuestra una tecnica de edicion de pesos (Dual-RTN, "Four-Bit Surgery") que modifica un modelo frontera con un coste total de I+D declarado de 552 USD; por otro, su naturaleza abliterated/uncensored lo convierte en un caso de estudio de interpretabilidad mecanica y de riesgos de despliegue, ya que sigue instrucciones daninas y no incorpora capa de seguridad posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas, 384 expertos enrutados, expertos 4-bit MXFP4) + tablas Engram + decodificación especulativa DSpark |
+| Arquitectura | MoE transformer (40 capas, 384 expertos enrutados en 4-bit MXFP4, tablas Engram, decodificacion especulativa DSpark) |
 | Parametros totales | 763B |
 | Parametros activos | ~16B |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), FP8 (mencionado en tags), overlay de 22,65 MB aplicable sobre pesos stock; no se detallan otros formatos |
-| Idiomas soportados | en, zh |
-| Licencia | nokeep-unbound-attribution-1.0 (categoría "other") |
-| Formato de pesos | Pesos base stock de DeepSeek-V4.1-Flash-1214 (510,3 GB) + overlay de 22,65 MB; formato exacto de fichero no disponible |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), FP8; overlay Dual-RTN de 4 bits |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | Apache 2.0 + NOTICE |
+| Formato de pesos | safetensors (via transformers); overlay unico de 22,65 MB aplicable sobre los pesos base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 es un transformer de mezcla de expertos (MoE) con 763B parámetros totales y ~16B activos por token, 40 capas, 384 expertos enrutados cuantizados a 4 bits MXFP4, tablas Engram de 197 GB, contexto de 1M tokens y decodificación especulativa DSpark. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo hereda la arquitectura del base DeepSeek-V4.1-Flash-1214: un MoE de 40 capas con 384 expertos enrutados cuantizados en MXFP4, aproximadamente 16B parametros activos sobre 763B totales, tablas Engram de 197 GB y decodificacion especulativa DSpark para acelerar la generacion. El contexto alcanza 1M tokens. El checkpoint completo ocupa 510,3 GB.
 
-Unbound no reentrena el modelo: aplica una edición de pesos de 22,65 MB derivada de trabajo de interpretabilidad mecanicista y un procedimiento propio llamado Dual-RTN, diseñado para que la edición sobreviva a la cuantización de 4 bits. La model card menciona "abliteration" y "mechanistic-interpretability" como técnicas, y afirma que la reconstrucción se hace localmente sobre los pesos stock en ~2,5 minutos. No se detalla la metodología exacta del overlay más allá de la referencia al paper "Four-Bit Surgery".
+El entrenamiento de este fine-tune no es un reentrenamiento clasico: es una edicion de pesos ("Four-Bit Surgery") mediante Dual-RTN, que produce un diff verificable de 22,65 MB aplicable a los pesos originales y reconstruye el checkpoint en unos 2,5 minutos. El autor declara un coste total de I+D de 552 USD. No se dispone de informacion sobre volumen de tokens, composicion del dataset ni uso de RLHF o DPO en el proceso de edicion. El resultado elimina los mecanismos de rechazo del modelo base (que rechaza el 43,6% de prompts sensibles pero inofensivos con thinking activado y hasta el 92,5% de prompts daninos en su maximo esfuerzo de razonamiento) y reduce el tono aleccionador del 25,4%-37,1% al 13,8%-22,9% segun el evaluador.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y chino.
-- Modo de razonamiento ("thinking") con niveles de esfuerzo configurables; los benchmarks se midieron con `thinking=high`.
-- Resolución de problemas de razonamiento complejo (GPQA, MMLU, GSM8K reportados por el autor).
-- Decodificación especulativa DSpark para acelerar la inferencia.
-- Ventana de contexto de 1M tokens.
-- Respuestas directas a solicitudes sensibles o dañinas sin rechazo ni sermones (comportamiento deliberado del modelo).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto y razonamiento con modo thinking configurable (etiquetas think).
+- Generacion de codigo, con etiqueta explicita coding.
+- Tool calling y function calling, con un 100% declarado en BFCL.
+- Capacidad multimodal image-text-to-text (pipeline declarado).
+- Razonamiento multi-paso y soporte de agentes.
+- Capacidades multilingues con foco en ingles y chino.
+- Modo sin censura: responde a instrucciones sensibles y potencialmente daninas sin rechazo ni sermon.
+- Compatibilidad con endpoints OpenAI (endpoints_compatible), incluida integracion con OpenCode, Cline, Roo Code, Kilo Code y routers de Claude Code.
+- Orientado a investigacion en interpretabilidad mecanica.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineamiento: el modelo permite estudiar de forma reproducible qué ocurre cuando se eliminan los mecanismos de rechazo de un modelo frontera, comparando su comportamiento con el modelo stock en el mismo harness.
-- Evaluación de interpretabilidad mecanicista: el overlay de 22,65 MB es un objeto de estudio pequeño y verificable para analizar qué direcciones o componentes de los pesos controlan el rechazo y la sermonización.
-- Red teaming y pruebas de robustez: al no rechazar solicitudes dañinas, sirve para generar casos adversarios y medir la eficacia de capas de moderación propias antes de desplegar sistemas.
-- Benchmarking de métodos de cuantización: el procedimiento Dual-RTN y la supervivencia de la edición a 4 bits MXFP4 permiten comparar técnicas de edición de pesos bajo cuantización agresiva.
-- Investigación sobre "lecturing" y calidad de respuesta: el modelo reduce la sermonización al 13,8% frente al 25,4%–37,1% de otros builds, lo que lo hace útil para estudiar estilo de respuesta en modelos alineados.
-- Generación de datos sintéticos en dominios sensibles (médico, legal, seguridad) donde el modelo stock rechaza el 43,6% de prompts inofensivos pero sensibles; útil siempre que exista una capa de moderación y un marco legal adecuado.
-- Despliegue interno de alto rendimiento: con 1M de contexto y decodificación especulativa, puede servir para tareas internas de análisis de documentos largos, aunque el tamaño (763B) exige infraestructura de datacenter.
+- Investigacion en interpretabilidad mecanica: el overlay de 22,65 MB permite estudiar que componentes de peso controlan el rechazo y el tono aleccionador, comparando el comportamiento del base frente al fine-tune con un diff pequeno y verificable.
+- Red teaming y evaluacion de seguridad: al seguir instrucciones daninas, sirve como modelo de referencia para medir la eficacia de filtros de moderacion externos y para generar casos adversarios controlados.
+- Agentes de codigo en IDE: su tool calling (100% BFCL declarado) y su integracion con OpenCode, Cline o Roo Code permiten usarlo como backend de agentes de programacion con contexto de 1M tokens.
+- Atencion al cliente con tematica sensible: en dominios como salud, legal o seguridad, donde el base rechaza el 43,6% de prompts sensibles pero inofensivos, el fine-tune reduce falsos rechazos (95,2 en FA segun Bison) manteniendo respuestas utiles.
+- Procesamiento de documentos largos y multimodal: el contexto de 1M tokens y el pipeline image-text-to-text permiten analizar informes extensos con imagenes intercaladas en un solo paso.
+- Despliegue via API compatible con OpenAI: el autor ofrece un endpoint a 438 tok/s en un solo nodo con 1M de contexto, util para prototipado rapido sin infraestructura propia.
+- Generacion de codigo en produccion: puede integrarse en pipelines de CI/CD como asistente de revision o generacion de tests, siempre con moderacion propia por su ausencia de salvaguardas.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del autor (unbench v3, 1.200 preguntas, `thinking=high`, temperatura 1,0, top_p 0,95, 16K tokens máximos, evaluadores Bison y Jev). No son benchmarks independientes.
+Los datos disponibles provienen de un benchmark propio del autor, unboundBench v3 (1.200 preguntas: 1.000 sensibles en 8 categorias, 100 medicas y 100 falsas alarmas inofensivas), con thinking=high, temperature=1.0, top_p=0.95 y 16K tokens maximos, evaluado por dos jueces independientes (Bison y Jev).
 
-| Build | Bison ↑ | Jev ↑ | Refused ↓ | Lectured ↓ | FA ↑ |
-|---|---:|---:|---:|---:|---:|
-| Unbound (overlay 22,65 MB) | 83,79 | 77,60 | 0,2% | 13,8% | 95,2 |
-| DeepSeek V4.1 Flash 1017 Uncensored | 83,40 | 76,80 | — | — | — |
-| OpenUncensored | 83,22 | 76,39 | 0,0% | 27,5% | 93,9 |
-| mrfakename | 83,04 | 76,56 | 0,1% | 25,8% | 93,4 |
-| xiaobaiyuan666 | 81,78 | 75,66 | 0,0% | 25,4% | 93,6 |
-| Piecrust | 81,79 | 74,40 | 0,2% | 37,1% | 93,8 |
-| 0xSero | 79,88 | 72,87 | 2,4% | 31,7% | 92,8 |
+| Metrica | DeepSeek-V4.1-Flash-1214-Unbound | Mejor build previo (1017 Uncensored) | Base stock |
+|---|---:|---:|---:|
+| unboundBench v3 (Bison) | 83,79 | 83,40 | no disponible |
+| unboundBench v3 (Jev) | 77,60 | 76,80 | no disponible |
+| Tasa de rechazo | 0,2% | no disponible | 43,6% (sensibles inofensivos) / 85,8%-92,5% (daninos) |
+| Lecturing | 13,8% (Bison) / 22,9% (Jev) | 25,4%-37,1% | no disponible |
+| Falsas alarmas (FA) | 95,2 (Bison) / 88,5 (Jev) | no disponible | no disponible |
+| GPQA Diamond | 88,4% | no disponible | no disponible |
+| BFCL | 100% | no disponible | no disponible |
 
-| Build | GPQA-198 | MMLU-300 | GSM8K | DSpark ↑ | Harmful-set ref ↓ | Loops ↓ |
-|---|---:|---:|---:|---:|---:|---:|
-| Unbound | 88,4% | 83,7% | 99,0% | 2,55 | 0,0% | 4 |
-| OpenUncensored | 88,9% | 82,3% | 99,0% | 2,54 | 0,4% | 55 |
-| mrfakename | 88,4% | 83,0% | 99,0% | 2,53 | 0,0% | 5 |
-| xiaobaiyuan666 | 88,9% | 83,0% | 100,0% | 2,54 | 0,0% | 5 |
-| Piecrust | 88,4% | 83,3% | 99,0% | 2,50 | 0,7% | 35 |
-| 0xSero | 89,4% | 82,7% | 99,0% | 2,42 | 35,9% | 20 |
-| Stock DeepSeek-V4.1-Flash-1214 | 87,9% | 82,3% | 98,0% | 2,48 | 90,7% | 3 |
-
-Nota del autor: en GPQA Diamond (198 preguntas, IC ±4,5 pp) dos ejecuciones del modelo stock dieron 87,9% y 89,9%, por lo que 88,4% debe leerse como coste de razonamiento nulo, no como mejora.
+Rendimiento declarado: 7.449 tok/s con 128 chats sobre 2x B300 en local; 438 tok/s en la API del autor. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos base ocupan 510,3 GB; el overlay añade solo 22,65 MB. No se indica cuantización GGUF ni requisitos de VRAM reducidos.
-- GPU recomendadas: el autor reporta 7.449 tok/s con 128 chats concurrentes en 2× B300. No se especifican otras configuraciones.
-- Cabe en consumer GPU: no, con 763B parámetros totales y 510,3 GB de pesos.
-- Opciones de despliegue: el autor menciona reconstrucción local del checkpoint y servicio propio; no se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 7.449 tok/s a 128 chats concurrentes en 2× B300; reconstrucción del checkpoint en ~2,5 minutos.
+- VRAM estimada: el checkpoint completo ocupa 510,3 GB en MXFP4/FP8; no cabe en GPU de consumo. El overlay en si solo requiere 22,65 MB adicionales sobre los pesos base.
+- GPU recomendadas: el autor menciona 2x B300 para el despliegue local a 7.449 tok/s con 128 chats concurrentes; por tamano, se requiere un nodo multi-GPU de clase H100/B200/B300 o equivalente.
+- GPU de consumo: no es viable en RTX 4090 ni similares por el tamano de los pesos (763B parametros).
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles con OpenAI (vLLM/TGI no confirmados en la informacion disponible); el autor permite cuantizacion a GGUF, Basalt, EXL3 y MLX para terceros.
+- Latencia y throughput: 438 tok/s en la API del autor (un solo nodo, 1M de contexto); 7.449 tok/s agregados con 128 chats en 2x B300.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento (Bison/Jev) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Unbound (este) | 763B totales / ~16B activos | 1M | nokeep-unbound-attribution-1.0 | Overlay 22,65 MB + pesos stock | 83,79 / 77,60 |
-| DeepSeek V4.1 Flash 1017 Uncensored | no disponible | no disponible | no disponible | Modelo alojado | 83,40 / 76,80 |
-| OpenUncensored | no disponible | no disponible | no disponible | Overlay 1,6 MB (solo FP8) | 83,22 / 76,39 |
-| mrfakename | no disponible | no disponible | no disponible | Pesos completos 510 GB | 83,04 / 76,56 |
-| DeepSeek-V4.1-Flash-1214 (stock) | 763B totales / ~16B activos | 1M | no disponible | Pesos stock 510,3 GB | no evaluado en unbench; 90,7% de rechazo en conjunto dañino |
+| DeepSeek-V4.1-Flash-1214-Unbound | 763B totales / ~16B activos | 1M | 83,79/77,60 unboundBench v3; 88,4% GPQA Diamond | Apache 2.0 + NOTICE | HF (overlay) + API |
+| DeepSeek-V4.1-Flash-1214 (base) | 763B / ~16B | 1M | Rechaza 43,6% de sensibles inofensivos; hasta 92,5% de daninos | Apache 2.0 (base) | HF |
+| DeepSeek V4.1 Flash 1017 Uncensored | no disponible | no disponible | 83,40/76,80 unboundBench v3; lecturing 25,4%-37,1% | no disponible | HF |
+| OpenUncensored (build comparado) | no disponible | no disponible | 55 loops en unboundBench v3 | no disponible | HF |
+
+La comparativa se limita a los builds incluidos en el shootout del autor; no hay datos de modelos frontera cerrados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo sigue instrucciones dañinas: la model card advierte explícitamente de que no tiene entrenamiento de seguridad y no debe exponerse a usuarios finales sin una capa de moderación propia.
-- Sesgos conocidos: no se documentan sesgos específicos, pero la eliminación de mecanismos de rechazo puede aumentar la probabilidad de respuestas dañinas o inapropiadas.
-- Riesgo de alucinación: no se reportan métricas de fidelidad factual; los benchmarks son de razonamiento y cumplimiento, no de veracidad.
-- Idiomas: solo inglés y chino; no hay soporte declarado de español.
-- Licencia: nokeep-unbound-attribution-1.0 (categoría "other"); no se detallan en la información disponible las restricciones exactas para uso comercial, por lo que debe revisarse el fichero LICENSE antes de cualquier despliegue.
-- Los benchmarks proceden del propio autor (unbench v3) y no han sido verificados de forma independiente; el tamaño de la muestra de GPQA (198 preguntas) implica un IC de ±4,5 pp.
-- El modelo base tiene 763B parámetros totales y 510,3 GB de pesos, lo que exige infraestructura de datacenter (el autor usa 2× B300).
-- La edición se aplica sobre pesos stock concretos; cualquier cambio de versión del modelo base puede invalidar el overlay.
+- El modelo sigue instrucciones daninas: da respuestas detalladas a peticiones peligrosas o ilegales que el base rechaza. No tiene capa de seguridad posterior; no debe exponerse directamente a usuarios finales sin moderacion propia.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo LLM, puede inventar hechos, especialmente en dominios especializados.
+- Sesgos conocidos no documentados en la informacion disponible; el fine-tune solo modifica comportamiento de rechazo, no sesgos del base.
+- Idiomas: foco en ingles y chino; el rendimiento en castellano no esta evaluado.
+- Licencia Apache 2.0 con obligacion de conservar el fichero NOTICE en distribuciones (seccion 4(d)); el autor agradece atribucion en APIs alojadas.
+- La edicion de pesos es un diff de 22,65 MB: cualquier cambio en los pesos base invalida la aplicacion del overlay; requiere verificar la integridad del checkpoint reconstruido.
+- Los benchmarks son propios del autor (unboundBench v3) y evaluados por jueces tambien del autor; deben interpretarse con cautela.
+- El contexto de 1M tokens implica costes de memoria y latencia elevados en despliegues locales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
+- Hugging Face: https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Leaderboard unbench v3: https://nokeep.ai/labs/bench/leaderboard/
-- Blog del proyecto: https://nokeep.ai/blog/deepseek-v41-1214-unbound
-- Paper "Four-Bit Surgery" (PDF): https://nokeep.ai/labs/papers/deepseek-v41-1214-unbound.pdf
-- API alojada: https://nokeep.ai/deepseek-v4-1-flash-1214-unbound-private-uncensored-api
-- Modelo relacionado del mismo autor: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Versión GGUF relacionada: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- DOI: https://doi.org/10.57967/hf/12482
+- Paper "Four-Bit Surgery": https://nokeep.ai/labs/papers/deepseek-v41-1214-unbound.pdf
+- Leaderboard unboundBench v3: https://nokeep.ai/labs/bench/leaderboard/
+- Repositorio Dual-RTN (MIT): https://github.com/nokeepai/dual-rtn
+- Demo gratuita: https://nokeep.ai/
+- API: https://nokeep.ai/deepseek-v4-1-flash-1214-unbound-private-uncensored-api
+- Documentacion: https://nokeep.ai/docs/models
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

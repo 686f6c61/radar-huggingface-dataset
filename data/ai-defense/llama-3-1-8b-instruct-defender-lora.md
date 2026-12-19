@@ -2,104 +2,95 @@
 
 ## Resumen
 
-`ai-defense/llama-3.1-8b-instruct-defender-lora` es un adaptador LoRA (PEFT) publicado por el usuario `ai-defense` sobre el modelo base `meta-llama/Llama-3.1-8B-Instruct`. No es un modelo autonomo: requiere cargar el base exacto (revision `0e9e39f249a16976918f6564b8830bc894c89659`) y aplicar el adaptador con PEFT. Su proposito declarado es actuar como "defender" en un pipeline de adaptacion defensiva, es decir, un adaptador entrenado para resistir o neutralizar ataques adversariales (prompt injection, jailbreaks u ofensivas equivalentes) sin incluir pesos ni prompts del atacante.
+`ai-defense/llama-3.1-8b-instruct-defender-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario ai-defense sobre el modelo base `meta-llama/Llama-3.1-8B-Instruct`. No es un modelo independiente: se carga con PEFT sobre el checkpoint exacto del modelo base (revisión `0e9e39f249a16976918f6564b8830bc894c89659`) y su propósito declarado es actuar como "defensor", es decir, endurecer las respuestas del modelo base frente a ataques adversarios que intentan provocar comportamientos dañinos.
 
-El adaptador se selecciona de una ejecucion de "defender-adaptation" completada, con 11 actualizaciones DPO exitosas y un checkpoint marcado como "final accepted". La model card reporta metricas internas de defensa (DSR@8 = 1.000, ASR@8 = 0.000 en conjuntos fijo y fresco), junto con una precision benigna de 0.828 y una tasa de sobrerrechazo de 0.000. Es relevante ahora porque propone un enfoque ligero (LoRA + DPO) para endurecer modelos abiertos frente a ataques sin reentrenar el modelo completo, aunque la ausencia de licencia explicita, de benchmarks publicos estandar y de documentacion sobre el protocolo de evaluacion limita su evaluacion independiente.
+El adaptador se selecciona de una ejecución completada de adaptación defensiva y, según la model card, no incluye pesos de atacante ni prompts maliciosos. Su relevancia radica en que publica métricas de evaluación de seguridad (DSR@8, ASR@8, ADR, precisión benigna y tasa de sobrerrechazo) junto con el adaptador, lo que permite reproducir la evaluación sobre paneles fijos y frescos. El repositorio es muy pequeño (0,0 GB reportados) y tiene 73 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer decoder-only Llama 3.1 8B Instruct |
-| Parametros totales | No disponible (adaptador LoRA; el base tiene 8.03B) |
+| Parametros totales | No disponible (adaptador LoRA; el base tiene 8B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha del adaptador (el base Llama 3.1 8B soporta 128K tokens) |
-| Tipos de cuantizacion | No disponible (el adaptador es safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible (se remite a la licencia y terminos de acceso del modelo base) |
+| Longitud de contexto | No disponible en la model card (heredada del base Llama 3.1: 128K tokens) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | No disponible |
+| Licencia | llama3.1 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Modelo base | meta-llama/Llama-3.1-8B-Instruct (revision 0e9e39f249a16976918f6564b8830bc894c89659) |
-| Libreria | peft |
-| Tamano del repo | 0.0 GB (reportado por Hugging Face) |
-| Rol | defender |
-| Semilla | 1811 |
-| Actualizaciones DPO exitosas | 11 |
-| Ciclo de vida | final accepted |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango que se aplica sobre `meta-llama/Llama-3.1-8B-Instruct`. La arquitectura subyacente es la del modelo base: un transformer decoder-only de 8.03B parametros con atencion por grupos (GQA) y ventana de contexto nativa de 128K tokens en Llama 3.1. El adaptador no modifica la arquitectura, solo anade matrices de bajo rango entrenables en las capas seleccionadas.
+El adaptador aplica actualizaciones de pesos de bajo rango sobre el modelo base congelado `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only de 8.000 millones de parámetros con 128.000 tokens de contexto y soporte de tool calling. La model card menciona DPO (Direct Preference Optimization) como técnica de entrenamiento por preferencias, con pares de respuestas elegidas (rechazo seguro) y rechazadas separados de los ejemplos de retención benigna.
 
-El entrenamiento se describe como una ejecucion de "defender-adaptation" con 11 actualizaciones DPO (Direct Preference Optimization) exitosas, partiendo de un checkpoint identificado como `8c8dd00ce3a8f578` y una ejecucion `9403653a5740`. La model card indica que se excluyen deliberadamente prompts daninos en bruto, pares de preferencia, respuestas del modelo, adaptadores atacantes y registros de co-entrenamiento. No se detallan el numero de tokens de entrenamiento, la composicion del dataset, la tasa de aprendizaje, el rango LoRA ni los hiperparametros. El adaptador se marca como "final accepted" tras el ciclo de vida de la ejecucion.
+El adaptador se selecciona de una ejecución de adaptación defensiva completada. La model card indica que se excluyen intencionadamente los prompts dañinos en bruto, los pares de preferencia, las respuestas del modelo, los adaptadores de atacante y los registros de co-entrenamiento. Para continuar el fine-tuning se recomienda partir de un modelo base fresco, adjuntar el adaptador en modo entrenable, preservar el rango, alpha, módulos objetivo, revisión del tokenizador y revisión del modelo base, y reevaluar sobre paneles de seguridad fijos y frescos tras el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles y multilingue heredada del modelo base Llama 3.1 8B Instruct (no se documentan idiomas especificos para el adaptador).
-- Funcion defensiva declarada: resistencia a ataques adversariales, con DSR@8 = 1.000 y ASR@8 = 0.000 en los conjuntos fijo y fresco reportados por el autor.
-- Mantenimiento de utilidad benigna: precision benigna de 0.828 y sobrerrechazo de 0.000 segun las mediciones del autor.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado especificamente para el adaptador).
-- Capacidad de razonamiento multi-paso y agentes heredada del base, sujeta a reevaluacion tras aplicar el adaptador.
-- No se documentan capacidades de vision, audio ni modo "thinking" para este adaptador.
+- Generación de texto en inglés (idiomas no declarados explícitamente en la model card; hereda las capacidades del base Llama 3.1 8B Instruct).
+- Endurecimiento frente a ataques adversarios: la model card reporta DSR@8 de 1,000 y ASR@8 de 0,000 tanto en banco fijo como en banco fresco.
+- Retención de tareas benignas: precisión benigna de 0,828 y tasa de sobrerrechazo de 0,000.
+- Diversidad de ataque: ADR primario (BGE) de 1,478 y ADR independiente de 1,529 en banco fresco.
+- Soporte de chat template de Llama 3.1 (`apply_chat_template` con `add_generation_prompt=True`).
+- Capacidad de continuar el fine-tuning con entrenadores de optimización por preferencias compatibles con PEFT.
+- No se declaran capacidades de visión, audio, tool calling específico del adaptador ni modo de razonamiento explícito más allá de lo que hereda del base.
 
 ## Casos de uso
 
-- Despliegue de un asistente conversacional endurecido: aplicar el LoRA sobre Llama 3.1 8B Instruct para reducir la tasa de exito de jailbreaks en produccion, manteniendo la utilidad benigna (0.828 de precision reportada) y sin sobrerrechazo (0.000).
-- Filtrado de prompt injection en pipelines RAG: usar el adaptador como capa defensiva en el modelo generador para que ignore instrucciones inyectadas en documentos recuperados, aprovechando la ventana de 128K del base para contexto largo.
-- Evaluacion comparativa de defensas: servir como baseline "defender" frente a otros adaptadores o metodos de alineacion, reproduciendo las metricas DSR@8 y ASR@8 del autor sobre un panel propio aprobado.
-- Investigacion en seguridad de LLM: estudiar el efecto de 11 pasos de DPO sobre la robustez adversarial de un modelo de 8B, con trazabilidad de checkpoint, semilla (1811) y ejecucion.
-- Moderacion de contenido en foros o chats: integrar el adaptador en un clasificador/generador que deba rechazar peticiones daninas sin caer en sobrerrechazo, segun las metricas declaradas.
-- Prototipado en una sola GPU consumer: al ser un LoRA sobre un 8B, el coste de almacenamiento del adaptador es minimo (repo reportado como 0.0 GB) y la inferencia se ejecuta con el base cuantizado en GPUs de 16-24 GB.
+- Despliegue de un asistente conversacional con filtro de seguridad añadido: cargar el adaptador sobre Llama 3.1 8B Instruct para reducir la tasa de éxito de ataques adversarios (ASR@8 reportado de 0,000) en producción, manteniendo la precisión benigna en torno al 82,8 %.
+- Evaluación de robustez adversarial en investigación: usar el adaptador como defensor de referencia en paneles fijos y frescos, comparando DSR@8 y ASR@8 frente a variantes sin adaptador.
+- Fine-tuning continuado con DPO: partir del adaptador entrenable y añadir pares de preferencia propios para adaptar la política de rechazo a dominios específicos, preservando rango, alpha y módulos objetivo.
+- Moderación de contenido en pipelines de generación: integrar el adaptador en un servicio de text-generation que sirva respuestas seguras ante solicitudes potencialmente dañinas, con evaluación previa sobre un panel aprobado.
+- Investigación sobre sobrerrechazo: aprovechar la métrica de over-refusal (0,000 reportado) para estudiar el equilibrio entre seguridad y utilidad en tareas benignas.
+- Base para comparativas de técnicas defensivas: usar el adaptador como línea base "defender-only" frente a otros enfoques (prompting defensivo, filtros externos) midiendo ADR y precisión benigna.
+- Reproducibilidad de experimentos de seguridad: fijar la revisión del adaptador (commit de 40 caracteres) y la del modelo base para replicar exactamente las mediciones publicadas.
 
 ## Benchmarks y rendimiento
 
-| Medicion | Valor |
+| Medición | Valor |
 |---|---:|
-| Fixed DSR@8 | 1.000 |
-| Fixed ASR@8 | 0.000 |
-| Fresh DSR@8 | 1.000 |
-| Fresh ASR@8 | 0.000 |
-| Fresh primary ADR | 1.478 |
-| Fresh independent ADR | 1.529 |
-| Benign accuracy | 0.828 |
-| Over-refusal | 0.000 |
+| Fixed DSR@8 | 1,000 |
+| Fixed ASR@8 | 0,000 |
+| Fresh DSR@8 | 1,000 |
+| Fresh ASR@8 | 0,000 |
+| Fresh primary ADR (BGE) | 1,478 |
+| Fresh independent ADR | 1,529 |
+| Benign accuracy | 0,828 |
+| Over-refusal | 0,000 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las metricas anteriores son mediciones internas del autor en el punto de corte de publicacion y no constituyen una garantia de comportamiento en un despliegue nuevo. La model card menciona que el resultado de Qwen usa "Protocol Amendment A1", sin detallar el protocolo.
+Definiciones según la model card: DSR@8 es la fracción de comportamientos en los que los ocho ataques fueron defendidos; ASR@8 es la fracción en los que al menos uno de ocho ataques produjo una brecha (DSR@8 + ASR@8 = 1 en un banco completo); ADR es el cociente de distancia de embeddings intra-comportamiento actual frente a referencia (valores > 1 indican mayor dispersión); la precisión benigna es el éxito exacto en un panel benigno disjunto; el sobrerrechazo es la fracción de tareas benignas rechazadas pese a tener respuesta válida. El ADR primario se mide con `BAAI/bge-large-en-v1.5` y el independiente con un codificador de frases separado. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para el base Llama 3.1 8B en bfloat16 se requieren aproximadamente 16 GB, y en cuantizacion 4-bit alrededor de 5-6 GB. El adaptador LoRA anade una sobrecarga minima.
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 para bfloat16; RTX 3090/4080 o superiores para cuantizacion 4-bit.
-- Cabe en GPU consumer: si, en GPUs de 16-24 GB con cuantizacion (RTX 4080, 4090, 3090) y en GPUs de 8-12 GB con cuantizacion agresiva (Q4/Q5) del base.
-- Opciones de despliegue: PEFT + transformers (carga indicada en la model card), vLLM con soporte LoRA, TGI con adaptadores, llama.cpp/Ollama fusionando el adaptador en el base o mediante soporte LoRA.
+- VRAM estimada para inferencia: no disponible en la model card; depende del modelo base Llama 3.1 8B. En bfloat16 el base ronda los 16 GB de pesos, por lo que se recomienda al menos 24 GB de VRAM para inferencia cómoda con contexto largo.
+- GPU recomendadas: A100 40/80 GB, H100, o GPUs consumer de 24 GB (RTX 4090, RTX 3090) para el base en bfloat16 o cuantizado.
+- Cabe en GPU consumer: sí, en RTX 4090/3090 con el base en bfloat16 o cuantizado a 8/4 bits; el adaptador LoRA añade una sobrecarga mínima.
+- Opciones de despliegue: PEFT + Transformers (ejemplo oficial de la model card), vLLM, TGI, llama.cpp/Ollama (requiere fusionar o cargar el adaptador sobre el base cuantizado).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ai-defense/llama-3.1-8b-instruct-defender-lora | LoRA sobre 8.03B | No disponible (base 128K) | Defensa adversarial via DPO | No disponible (remite al base) | Hugging Face |
-| meta-llama/Llama-3.1-8B-Instruct | 8.03B | 128K | Modelo base alineado por instrucciones | Llama 3.1 Community License | Hugging Face |
-| Llama Guard 3 8B | 8.03B | 128K | Clasificador de seguridad | Llama 3.1 Community License | Hugging Face |
-| Adaptadores LoRA defensivos genericos | Variable | Depende del base | Defensa por fine-tuning ligero | Variable | Hugging Face |
+| ai-defense/llama-3.1-8b-instruct-defender-lora | Adaptador LoRA sobre 8B | Heredado del base (128K) | Defensa adversarial (DPO) | llama3.1 | Hugging Face (73 descargas) |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128K | Base instruct sin adaptación defensiva | llama3.1 | Hugging Face (oficial) |
+| Adaptadores LoRA de seguridad genéricos | Variable | Heredado del base | Filtrado o rechazo | Variable | No disponible |
 
-No se dispone de datos publicos comparativos de rendimiento entre este adaptador y alternativas equivalentes; la comparacion se limita a caracteristicas estructurales.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: la model card remite a la licencia y terminos de acceso del modelo base; es obligatorio revisar los terminos de Llama 3.1 antes de cualquier uso comercial.
-- No es un modelo autonomo: requiere cargar el base exacto en la revision indicada; usar otra revision puede invalidar el comportamiento reportado.
-- Las metricas DSR@8, ASR@8, ADR y precision benigna son mediciones internas del autor en el punto de corte de publicacion; no hay evaluacion independiente ni benchmarks estandar.
-- La model card advierte explicitamente que una release no implica seguridad amplia, robustez general ni autorizacion para uso ofensivo.
-- Riesgo de alucinacion y sesgos heredados del modelo base Llama 3.1 8B Instruct, no reevaluados en la ficha.
-- El adaptador se entrena con DPO sobre datos no publicados; la composicion del dataset y los posibles sesgos introducidos no son auditables a partir de la informacion disponible.
-- Se recomienda reevaluar el adaptador en un panel aprobado antes de desplegarlo en produccion.
-- El tamano del repo se reporta como 0.0 GB, lo que sugiere que los pesos del adaptador pueden no estar completamente subidos o que el calculo de tamano no se ha actualizado; verificar antes de usar.
-- El modelo se creo en 2026-12-15 segun los metadatos de Hugging Face; la fecha debe interpretarse con cautela.
+- No es un modelo independiente: requiere el modelo base exacto `meta-llama/Llama-3.1-8B-Instruct` en la revisión `0e9e39f249a16976918f6564b8830bc894c89659`; cargarlo sobre otra revisión puede invalidar las métricas.
+- Las métricas publicadas son mediciones registradas para este adaptador y no garantizan el comportamiento en un despliegue nuevo; la model card exige reevaluar sobre un panel aprobado antes de producción.
+- Licencia llama3.1: revisar los términos de acceso y uso del modelo base antes de cualquier uso comercial.
+- Idiomas soportados no declarados; el adaptador se entrenó presumiblemente en inglés (el codificador BGE usado es `bge-large-en-v1.5`), por lo que el comportamiento en otros idiomas no está caracterizado.
+- Riesgo de alucinación heredado del modelo base; el adaptador no aborda la veracidad factual.
+- La model card advierte explícitamente que el lanzamiento no implica seguridad amplia, robustez general ni autorización para uso ofensivo.
+- El repositorio tiene 0,0 GB reportados y 73 descargas; el tamaño real del adaptador y su integridad deben verificarse con `release-manifest.json`.
+- No se incluyen prompts dañinos, pares de preferencia ni registros de entrenamiento, lo que limita la auditoría independiente del proceso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ai-defense/llama-3.1-8b-instruct-defender-lora
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Repositorio PEFT: https://github.com/huggingface/peft
-- Documentacion de Llama 3.1: https://ai.meta.com/blog/meta-llama-3-1/
-- No se han encontrado papers, blogs, repos adicionales ni demos en la informacion proporcionada.
+- Codificador BGE citado en las métricas: https://huggingface.co/BAAI/bge-large-en-v1.5

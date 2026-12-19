@@ -2,105 +2,115 @@
 
 ## Resumen
 
-Brigalow (v1) es un modelo de segmentación de imágenes orientado a la detección de pérdida de vegetación leñosa (desmonte) en Queensland, Australia, a partir de imágenes del satélite Sentinel-2. Lo desarrolla Trajectory Labs y se distribuye con licencia Apache-2.0 en formato ONNX. Su objetivo es reproducir el mapa oficial anual de desmonte del programa SLATS (Statewide Landcover and Trees Study) del gobierno de Queensland aproximadamente dos años antes de que dicho mapa se publique, ofreciendo así una alternativa abierta y reproducible para investigadores, grupos conservacionistas y equipos de diligencia debida en cadena de suministro y finanzas.
+Brigalow (v1) es un modelo de segmentacion de imagenes orientado a deteccion de cambio (change detection) sobre imagenes Sentinel-2, desarrollado por Trajectory Labs. Su objetivo es reproducir el mapa anual oficial de perdida de vegetacion lenosa de Queensland (el estudio SLATS) aproximadamente dos anos antes de que el gobierno publique el suyo, ya que el proceso oficial incluye edicion manual y se retrasa cerca de dos anos. El modelo se distribuye en formato ONNX con licencia Apache-2.0 y pesos abiertos, algo que, segun el autor, no existia hasta ahora para un modelo de deforestacion australiano.
 
-El modelo aborda un problema de detección de cambios geoespeciales: dado un par de imágenes Sentinel-2 antes y después, genera una máscara de segmentación que indica píxeles con pérdida física de vegetación leñosa. Se apoya en capas auxiliares del estado (extensión leñosa, cicatrices de incendio y cultivos) usadas con la antigüedad que tendrían en el momento real de generación del mapa, aunque también puede ejecutarse únicamente con Sentinel-2. El repositorio ocupa 2,4 GB e incluye pesos ONNX, herramientas de línea de comandos para CPU y mapas estatales completos para 2023-24, 2024-25 y 2025-26.
-
-La relevancia actual radica en que el mapa oficial de SLATS se publica con 22-24 meses de retraso (el de 2023-24 apareció el 3 de agosto de 2026), mientras que el sistema de detección temprana del gobierno no es público. Brigalow cubre ese vacío con una evaluación a nivel estatal y de polígono, dos biorregiones completamente reservadas y un test prospectivo preregistrado y fijado por hash para 2024-25.
+El modelo opera como un segmentador binario de perdida fisica de vegetacion lenosa a partir de pares de imagenes antes/despues, y puede ejecutarse solo con Sentinel-2 o apoyandose en capas estatales (extension lenosa, cicatrices de incendio, cultivos) tal como estaban disponibles en el momento de generar el mapa. Se evalua a nivel de poligono sobre 27.543 poligonos SLATS de 1 ha o mas en 250 teselas de Queensland, con dos biorregiones completamente reservadas (Mulga Lands y Desert Uplands). Su relevancia actual radica en que publica mapas estatales completos para 2023-24, 2024-25 y 2025-26, los dos ultimos antes de los mapas oficiales, y en que fija por hash un test prospectivo del ejercicio 2024-25 antes de que exista la referencia oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de segmentación de imágenes (detalles específicos no disponibles; entrenada sobre pares antes/después de Sentinel-2) |
+| Arquitectura | no disponible (modelo de segmentacion de imagenes en ONNX; el informe tecnico no detalla la arquitectura en la informacion proporcionada) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX, ejecutable en CPU) |
-| Idiomas soportados | en (documentación y etiquetas en inglés) |
-| Licencia | Apache-2.0 (pesos y código); mapas bajo CC BY 4.0 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de imagenes Sentinel-2) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (etiqueta de idioma del repo; el modelo no procesa texto) |
+| Licencia | Apache-2.0 (pesos y codigo); mapas bajo CC BY 4.0 |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | 2,4 GB |
+| Tarea (pipeline) | image-segmentation |
+| Resolucion de entrada | imagenes Sentinel-2; tolerancia de evaluacion de 20 m (un pixel) |
+| Salidas | mapa de alertas (`alerts`, umbral p >= 0,398) y mapa de candidatos (`candidates`, umbral p >= 0,046) |
+| Cobertura | 250 teselas Sentinel-2 de Queensland (99,98% de la superficie terrestre) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna exacta (número de capas, tipo de backbone ni mecanismo de atención). Se sabe que el modelo procesa pares de imágenes Sentinel-2 antes y después para producir una máscara de cambio, y que puede incorporar opcionalmente capas estatales auxiliares: extensión de vegetación leñosa, cicatrices de incendio y capas de cultivos, utilizadas con la antigüedad que tendrían en el momento real de generación del mapa. El modelo también puede funcionar únicamente con Sentinel-2, aunque con menor rendimiento.
+La informacion disponible no describe la arquitectura interna del modelo (tipo de red, numero de capas o parametros). Si se detalla el protocolo de entrenamiento y calibracion: los pesos publicados, la calibracion de probabilidades (12,8 millones de pixeles entre 2019 y 2023, incluyendo la sequia de 2019-20) y los umbrales de alerta se fijaron exclusivamente con datos de 2023 o anteriores. Despues se ejecuto una unica pasada sobre las 250 teselas de Queensland y se evaluo contra 27.543 poligonos SLATS de 1 ha o mas (274.606 ha), dejando fuera de entrenamiento y calibracion dos biorregiones completas: Mulga Lands y Desert Uplands (5.023 poligonos).
 
-El entrenamiento se realizó contra los polígonos oficiales de desmonte de SLATS. Los pesos, la calibración de probabilidades (12,8 millones de píxeles entre 2019 y 2023, incluyendo la sequía de 2019-20) y los umbrales de alerta se fijaron exclusivamente con datos de 2023 o anteriores. Las biorregiones de Mulga Lands y Desert Uplands (5.023 polígonos) se excluyeron de todo el entrenamiento y calibración, sirviendo como conjunto de evaluación reservado. El modelo se ejecutó una sola vez sobre las 250 teselas Sentinel-2 de Queensland (99,98% de la superficie terrestre) y se evaluó contra 27.543 polígonos de desmonte de 1 ha o más (274.606 ha). No se especifica en la información disponible si hubo RLHF, DPO ni otras técnicas de alineación, algo esperable al no tratarse de un modelo generativo de lenguaje.
+El modelo admite dos regimenes de entrada. El modo principal utiliza las capas estatales (extension lenosa, cicatrices de incendio y cultivos) tal como habrian estado disponibles en el momento de generar el mapa, lo que evita una ventaja irreal por datos mas actualizados. El modo "Sentinel-2 only" prescinde de esas capas. Tambien existe un "immediate mode" que omite las cicatrices de incendio del ano en curso. Como innovacion metodologica destaca el test prospectivo: el mapa 2024-25 se fija por hash antes de que se publique el mapa oficial 2024-25, de modo que la evaluacion futura no pueda ajustarse a posteriori.
 
 ## Capacidades
 
-- Segmentación de imágenes de teledetección para detección de cambios (pérdida de vegetación leñosa).
-- Detección de desmonte a nivel de píxel y de polígono con umbrales de probabilidad configurables (modo "main" con p≥0,398 y modo "candidates" con p≥0,046).
-- Funcionamiento con pares de imágenes Sentinel-2 antes/después.
-- Integración opcional de capas auxiliares estatales (extensión leñosa, cicatrices de incendio, cultivos).
-- Modo "immediate" sin cicatrices de incendio del año en curso, para escenarios de menor latencia.
-- Ejecución en CPU mediante herramienta de línea de comandos sobre cualquier área de Queensland.
-- Generación de mapas estatales completos reproducibles.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente visual y geoespecial.
+- Segmentacion binaria de perdida fisica de vegetacion lenosa a partir de pares de imagenes Sentinel-2 antes/despues.
+- Deteccion de cambio (change detection) a nivel de pixel y agregacion a nivel de poligono.
+- Dos niveles de salida con umbrales calibrados: alertas de alta precision (p >= 0,398) y candidatos de alta exhaustividad (p >= 0,046).
+- Funcionamiento con capas auxiliares estatales (extension lenosa, cicatrices de incendio, cultivos) o solo con Sentinel-2.
+- Modo inmediato sin cicatrices de incendio del ano en curso, para escenarios con menor latencia de datos.
+- Evaluacion a nivel de poligono con tolerancias configurables (20 m, ventana de dos anos, pixel exacto).
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
+- Capacidad multilingue no aplicable; la etiqueta de idioma del repositorio es "en".
 
 ## Casos de uso
 
-- Monitorización de deforestación por organizaciones conservacionistas: el modelo genera mapas estatales de pérdida de vegetación leñosa con aproximadamente dos años de antelación respecto a SLATS, permitiendo detectar focos de desmonte mientras el mapa oficial aún no existe.
-- Diligencia debida en cadena de suministro: empresas y auditores pueden verificar si una parcela concreta de Queensland ha sufrido pérdida de vegetación reciente, usando el modo "candidates" (recall del 94,0%) para priorizar inspecciones manuales sobre las alertas de mayor probabilidad.
-- Investigación académica en teledetección: el modelo sirve como referencia reproducible y de pesos abiertos para comparar metodologías de detección de cambios con Sentinel-2, con evaluación a nivel de polígono y biorregiones reservadas documentadas.
-- Análisis financiero y de riesgo de cartera: fondos e instituciones pueden evaluar la exposición de activos agrícolas o forestales en Queensland a riesgos de cumplimiento ambiental antes de que se publiquen los datos oficiales.
-- Verificación de alertas de cumplimiento: el modo "immediate" (sin cicatrices de incendio del año en curso) permite generar alertas con menor latencia, útiles para equipos que necesitan señales tempranas aunque con menor precisión.
-- Despliegue en entornos sin GPU: al distribuirse en ONNX y ejecutarse en CPU mediante línea de comandos, el modelo puede integrarse en pipelines de análisis geoespecial en servidores sin aceleradores hardware.
-- Generación de series temporales de cambio: con mapas para 2023-24, 2024-25 y 2025-26, permite construir series plurianuales de pérdida de vegetación por biorregión o tesela.
+- Monitorizacion temprana de deforestacion en Queensland: el modelo genera un mapa estatal de perdida de vegetacion lenosa para 2024-25 y 2025-26 antes de que el gobierno publique SLATS, lo que permite a periodistas y ONG disponer de senales con casi dos anos de antelacion.
+- Analisis regulatorio y de cumplimiento: con una exhaustividad del 94,0% en el mapa de candidatos, los equipos de cumplimiento pueden priorizar poligonos sospechosos para verificacion manual contra imagenes, usando el mapa de alertas (88,8% de precision con tolerancia de 20 m) como filtro previo.
+- Seguimiento de permisos de desmonte: comparar las alertas del modelo con los permisos concedidos para detectar desmontes no autorizados, teniendo en cuenta que el modelo no emite juicios sobre tenencia, permisos ni legalidad.
+- Investigacion en teledeteccion: el modelo sirve como linea base reproducible y abierta (Apache-2.0) para comparar metodos de deteccion de cambio sobre etiquetas SLATS, con un protocolo de evaluacion bloqueado y dos biorregiones reservadas.
+- Planificacion de carbono y biodiversidad: estimar perdida de cobertura lenosa por biorregion (por ejemplo, Mulga Lands con 95,4% de exhaustividad en candidatos) para modelos de emisiones y evaluaciones de habitat.
+- Integracion en pipelines geoespaciales: al distribuirse en ONNX, el modelo puede desplegarse en servicios de inferencia ligeros que procesen teselas Sentinel-2 de forma programada, sin depender de un framework de aprendizaje profundo completo.
+- Verificacion de alertas por terceros: el codigo y los pesos abiertos permiten a otras administraciones o empresas reproducir los mapas y auditar las predicciones antes de actuar sobre ellas.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre SLATS 2023-24, evaluados sobre 250 teselas y 27.543 polígonos de 1 ha o más (274.606 ha), con Mulga Lands y Desert Uplands reservadas:
+Resultados sobre SLATS 2023-24 (250 teselas, 27.543 poligonos de 1 ha o mas, 274.606 ha; Mulga Lands y Desert Uplands excluidas del entrenamiento y la calibracion):
 
-| Capa | Recall polígonos ≥1 ha (≥30% píxeles) | Recall ≥5 ha | Recall ponderado por área | Precisión, tolerancia 20 m + ventana 2 años | Precisión estricta mismo año | Precisión píxel exacto, 2 años | Área alertada |
-|---|---|---|---|---|---|---|---|
-| Mapa principal (`alerts`, p≥0,398) | 76,2% [73,9–78,2] | 82,1% | 84,9% | 88,8% [86,8–90,4] | 80,5% | 78,0% | 297.334 ha (1,08× SLATS) |
-| Candidatos (`candidates`, p≥0,046) | 94,0% [93,2–94,7] | 94,5% | 95,9% | 55,7% [49,1–61,8] | 46,3% | 42,4% | 746.641 ha |
-| Modo inmediato (sin cicatrices de incendio del año), principal | 73,9% | 81,2% | 84,0% | 88,8% [86,3–90,7] | 80,8% | 78,8% | 286.962 ha |
-| Modo inmediato, candidatos | 94,2% | 94,9% | 95,9% | 51,7% [45,6–57,4] | 42,8% | 39,4% | 811.398 ha |
-| Solo Sentinel-2 (sin capas estatales), candidatos | 87,1% | 91,7% | 93,7% | 49,0% [45,1–52,7] | 46,3% | 36,4% | 696.405 ha |
-| Solo Sentinel-2, principal | 47,5% | 61,2% | 67,8% | 75,7% [71,6–79,2] | 73,1% | 66,4% | 214.326 ha |
+| Capa | Exhaustividad poligonos >=1 ha (>=30% pixeles) | Exhaustividad >=5 ha | Exhaustividad ponderada por area | Precision, tolerancia 20 m + ventana 2 anos | Precision, mismo ano estricto | Precision, pixel exacto, 2 anos | Area alertada |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Mapa principal (`alerts`, p >= 0,398) | 76,2% [73,9-78,2] | 82,1% | 84,9% | 88,8% [86,8-90,4] | 80,5% | 78,0% | 297.334 ha (1,08x SLATS) |
+| Candidatos (`candidates`, p >= 0,046) | 94,0% [93,2-94,7] | 94,5% | 95,9% | 55,7% [49,1-61,8] | 46,3% | 42,4% | 746.641 ha |
+| Modo inmediato (sin cicatrices del ano en curso), principal | 73,9% | 81,2% | 84,0% | 88,8% [86,3-90,7] | 80,8% | 78,8% | 286.962 ha |
+| Modo inmediato, candidatos | 94,2% | 94,9% | 95,9% | 51,7% [45,6-57,4] | 42,8% | 39,4% | 811.398 ha |
+| Solo Sentinel-2 (sin capas estatales), candidatos | 87,1% | 91,7% | 93,7% | 49,0% [45,1-52,7] | 46,3% | 36,4% | 696.405 ha |
+| Solo Sentinel-2, principal | 47,5% | 61,2% | 67,8% | 75,7% [71,6-79,2] | 73,1% | 66,4% | 214.326 ha |
 
-La columna de precisión principal es la más generosa: cuenta un píxel alertado como correcto si está a 20 m (un píxel) o menos de un polígono SLATS 2023-24, o sobre desmonte SLATS 2022-23. Las columnas estricta y de píxel exacto eliminan cada tolerancia. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de segmentación.
+Biorregiones reservadas:
+
+| Biorregion | Poligonos | Candidatos (exhaustividad / precision) | Mapa principal (exhaustividad / precision) | Area alertada vs SLATS |
+|---|---:|---|---|---|
+| Mulga Lands | 3.260 | 95,4% / 61,4% | 83,6% / 90,5% | no disponible |
+| Desert Uplands | 1.763 | 93,5% / 64,2% | 72,7% / 89,4% | 1,01x |
+
+La informacion proporcionada menciona ademas curvas sin umbral, pero no incluye sus valores numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo se distribuye en ONNX y está diseñado para ejecutarse en CPU.
-- GPU recomendadas: no disponible; no se especifican requisitos de GPU.
-- Cabe en GPU consumer: previsiblemente sí al ejecutarse en CPU, aunque no se detallan los requisitos exactos.
-- Opciones de despliegue: ONNX Runtime en CPU mediante la herramienta de línea de comandos incluida en el repositorio; también existe una demo interactiva offline en un único archivo HTML con 16 sitios de Queensland.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible. El repositorio ocupa 2,4 GB en formato ONNX, lo que da una cota superior aproximada del espacio de pesos, pero no se especifica el consumo de memoria en inferencia ni el tamano de las teselas procesadas.
+- GPU recomendadas: no disponibles. El autor no publica requisitos de hardware.
+- GPU de consumo: no disponible si cabe en tarjetas RTX; el formato ONNX sugiere despliegue en CPU o GPU mediante ONNX Runtime, pero no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repo). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo. El autor publica una demo interactiva offline en un unico archivo HTML con 16 sitios de Queensland.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Brigalow (v1) | Queensland, Australia | Segmentación profunda sobre pares Sentinel-2 contra etiquetas SLATS | Apache-2.0 (pesos), CC BY 4.0 (mapas) | Pesos abiertos ONNX, mapas estatales completos |
-| Backman, Wood y Roff (NSW Government, IEEE TGRS 64, 2026) | Nueva Gales del Sur, Australia | CNN siamesa sobre etiquetas estilo SLATS, mismo año 2023-24 reservado | no disponible | No se indica disponibilidad de pesos abiertos |
-| Modelos entrenados sobre PRODES (Brasil) | Amazonía brasileña | Redes profundas sobre el mapa oficial PRODES desde ~2019 | no disponible | no disponible |
+| Modelo | Ambito | Enfoque | Licencia / pesos | Evaluacion | Disponibilidad |
+|---|---|---|---|---|---|
+| Brigalow (v1) | Queensland (Australia) | Segmentacion de cambio sobre Sentinel-2 con capas estatales opcionales | Apache-2.0, pesos abiertos | Protocolo bloqueado, 250 teselas, 27.543 poligonos, 2 biorregiones reservadas, test prospectivo | ONNX en Hugging Face |
+| Backman, Wood y Roff (NSW Government, IEEE TGRS 64, 2026, arXiv 2608.26489) | Nueva Gales del Sur (Australia) | CNN siamesa entrenada sobre etiquetas estilo SLATS | no disponible | Mismo ano 2023-24 reservado | Publicacion cientifica; pesos no disponibles en la informacion proporcionada |
+| Modelos entrenados sobre PRODES (Brasil) | Amazonia (Brasil) | Redes profundas entrenadas sobre el mapa anual PRODES desde circa 2019 | no disponible | no disponible | no disponible |
 
-Brigalow se posiciona como el primer modelo de pesos abiertos (Apache-2.0) para desmonte leñoso australiano, con mapas estatales completos y un test prospectivo preregistrado, según la propia model card. No se dispone de datos comparativos de rendimiento numérico con los modelos citados.
+La informacion proporcionada no incluye tablas comparativas de rendimiento frente a estos trabajos; solo se cita a Backman et al. como el antecedente mas cercano. Cualquier comparacion numerica requeriria datos no disponibles.
 
 ## Limitaciones y advertencias
 
-- Brigalow mapea pérdida física de vegetación leñosa a partir de imágenes de satélite; no es un mapa oficial del gobierno de Queensland y no emite juicios sobre tenencia de la tierra, permisos, exenciones o legalidad.
-- Las alertas individuales deben verificarse contra imágenes antes de actuar sobre ellas.
-- El modelo se entrenó y calibró exclusivamente con datos de 2023 o anteriores; su comportamiento sobre años posteriores se valida mediante el test prospectivo preregistrado, aún no puntuado.
-- Dos biorregiones (Mulga Lands y Desert Uplands) quedaron fuera de entrenamiento y calibración, por lo que su rendimiento en esas zonas puede diferir del global.
-- El rendimiento cae notablemente sin capas estatales auxiliares: el recall del mapa principal baja al 47,5% en modo solo Sentinel-2.
-- El modo "candidates" prioriza recall (94,0%) a costa de precisión (55,7% con tolerancia), generando un área alertada de 746.641 ha frente a las 274.606 ha reales.
-- No se detallan sesgos conocidos ni tasas de alucinación (no aplica en el sentido generativo, pero sí falsos positivos en la detección).
-- La documentación y las etiquetas están únicamente en inglés.
-- No se especifican restricciones adicionales de uso comercial más allá de la licencia Apache-2.0; los mapas derivados quedan bajo CC BY 4.0.
-- No se dispone de información sobre la arquitectura interna, parámetros totales ni requisitos de hardware, lo que limita la evaluación técnica previa al despliegue.
+- El modelo mapea perdida fisica de vegetacion lenosa a partir de imagenes de satelite; no es un mapa oficial del Gobierno de Queensland y no emite juicios sobre tenencia de la tierra, permisos, exenciones ni legalidad.
+- Las alertas deben verificarse contra imagenes individuales antes de actuar sobre ellas; la precision del mapa principal es del 88,8% con tolerancia de 20 m y ventana de dos anos, y baja al 78,0% en pixel exacto.
+- El mapa de candidatos tiene alta exhaustividad (94,0%) pero baja precision (55,7% con tolerancia; 42,4% en pixel exacto), por lo que genera un volumen de falsos positivos considerable (746.641 ha alertadas frente a 274.606 ha SLATS).
+- Sin capas estatales (solo Sentinel-2), el rendimiento cae de forma marcada: la exhaustividad del mapa principal baja al 47,5% y la precision al 75,7%.
+- El modo inmediato, sin cicatrices de incendio del ano en curso, reduce ligeramente la exhaustividad (73,9% frente a 76,2% en el mapa principal).
+- El rendimiento varia por biorregion: en Desert Uplands la exhaustividad del mapa principal es del 72,7% frente al 83,6% de Mulga Lands.
+- La calibracion se realizo con datos hasta 2023, incluyendo la sequia de 2019-20; no hay datos sobre el comportamiento en regimenes climaticos no representados.
+- No hay informacion sobre sesgos, riesgos de alucinacion (no aplica a un modelo de segmentacion) ni sobre el rendimiento fuera de Queensland.
+- Restricciones de licencia: pesos y codigo bajo Apache-2.0, con atribucion; los mapas generados se publican bajo CC BY 4.0. No se indican restricciones adicionales para uso comercial.
+- El test prospectivo del ejercicio 2024-25 esta fijado por hash pero aun no puntuado; el rendimiento en ese ano no esta confirmado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/-1/Brigalow-QLD-v1
 - Trajectory Labs: https://trajectorylabs.com.au
-- Paper de referencia (Backman, Wood y Roff, IEEE TGRS 64, 2026): https://arxiv.org/abs/2608.26489
-- Guía en lenguaje llano: PLAIN_LANGUAGE_GUIDE.md (en el repositorio)
-- Informe técnico: TECHNICAL_REPORT.md (en el repositorio)
-- Demo interactiva offline: demo/index.html (en el repositorio)
-- Tabla completa de resultados estatales: results/final/results_statewide.md (en el repositorio)
-- Test prospectivo y preregistro: docs/PREREGISTRATION.md (en el repositorio)
+- Articulo relacionado (Backman, Wood y Roff, NSW Government, IEEE TGRS 64, 2026): https://arxiv.org/abs/2608.26489
+- Guia en lenguaje llano: PLAIN_LANGUAGE_GUIDE.md (en el repositorio del modelo)
+- Informe tecnico: TECHNICAL_REPORT.md (en el repositorio del modelo)
+- Demo interactiva offline: demo/index.html (en el repositorio del modelo)
+- Tabla completa de resultados estatales: results/final/results_statewide.md (en el repositorio del modelo)
+- Test prospectivo y preregistro: docs/PREREGISTRATION.md (en el repositorio del modelo)

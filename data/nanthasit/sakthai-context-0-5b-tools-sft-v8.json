@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-context-0.5b-tools-sft-v8",
+  "slug": "nanthasit-sakthai-context-0-5b-tools-sft-v8",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v8",
+  "created_at": "2026-12-18T09:59:37.000Z",
+  "updated_at": "2026-12-18T21:05:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "trl",
+    "sft",
+    "lora",
+    "rslora",
+    "qwen2.5",
+    "sakthai",
+    "house-of-sak",
+    "tool-calling",
+    "function-calling",
+    "agent",
+    "zero-leak",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:Nanthasit/sakthai-cycle-suite-v1",
+    "dataset:Nanthasit/sakthai-bench-v2",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46658996,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Overall Selection",
+      "value": 84.4
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Overall Strict / Args",
+      "value": 32
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Partial Arguments",
+      "value": 42.7
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Held-Out Tools (n=41)",
+      "value": 78
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (Non-Live AST + Irrelevance, n=1240)",
+      "metric": "BFCL v3 Non-Live Selection",
+      "value": 77.69
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (Non-Live AST + Irrelevance, n=1240)",
+      "metric": "BFCL v3 Non-Live AST",
+      "value": 47.56
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (Non-Live AST + Irrelevance, n=1240)",
+      "metric": "BFCL v3 Overall Selection",
+      "value": 75.24
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (Non-Live AST + Irrelevance, n=1240)",
+      "metric": "BFCL v3 Overall AST",
+      "value": 50.73
+    }
+  ],
+  "sources": []
+}

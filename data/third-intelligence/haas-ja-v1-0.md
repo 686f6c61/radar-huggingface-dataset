@@ -2,103 +2,117 @@
 
 ## Resumen
 
-Haas-ja-v1.0 es un modelo de reconocimiento automático del habla (ASR) para japonés desarrollado por Third Intelligence, diseñado para ser rápido y preciso a la vez. Su nombre es el acrónimo de *Hear Anything At Speed* y rinde homenaje a Helmut Haas, acústico conocido por el efecto Haas (efecto de precedencia) usado en tecnología de audio. En el momento de su lanzamiento, el modelo se sitúa en la frontera de Pareto de velocidad y precisión sobre un benchmark construido a partir de cinco conjuntos de datos públicos en japonés, y es el más preciso de los modelos abiertos evaluados por sus autores (CER estricto del 6,12 %).
+Haas-ja-v1.0 es un modelo de reconocimiento automatico del habla (ASR) para japones desarrollado por Third Intelligence. Se basa en la arquitectura Parakeet-TDT de NVIDIA, combinando un codificador FastConformer de 24 capas con un decodificador Token-and-Duration Transducer (TDT) en el que la red de prediccion sustituye el LSTM original por Kimi Delta Attention (KDA). El resultado es un modelo de 615,8 millones de parametros que busca un equilibrio entre velocidad y precision, situandose segun sus autores en la frontera de Pareto de ambos ejes sobre un benchmark propio construido con cinco conjuntos de datos publicos japoneses.
 
-Técnicamente, Haas-ja-v1.0 se basa en la arquitectura Parakeet-TDT de NVIDIA: un codificador FastConformer de unas 609 millones de parámetros combinado con un decodificador Token-and-Duration Transducer (TDT) cuya red de predicción sustituye la LSTM habitual por Kimi Delta Attention (KDA), lo que mejora la precisión manteniendo casi la misma velocidad de inferencia. Es competitivo con APIs comerciales de voz a texto a una fracción de su coste, lo que lo hace especialmente relevante para transcripción de audio en japonés con despliegue propio.
+El modelo resuelve la transcripcion de audio japones con una precision competitiva frente a APIs comerciales de speech-to-text, pero con licencia Apache 2.0 y ejecucion local. Su interes actual radica en que ofrece una alternativa abierta y desplegable en GPU NVIDIA para un idioma con relativamente pocos modelos ASR abiertos de calidad, con soporte para vocabulario personalizado y transcripcion de audio largo.
 
-## Especificaciones técnicas
+La relevancia practica viene acompanada de una restriccion importante: la red de prediccion usa kernels de flash-linear-attention que requieren Triton y CUDA, por lo que no hay soporte para CPU ni macOS.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (codificador) + TDT con red de predicción KDA (decodificador) |
-| Parámetros totales | 615,8 M (codificador 608,9 M, red de predicción 3,9 M, red conjunta 3,0 M) |
+| Arquitectura | FastConformer (codificador) + TDT con red de prediccion Kimi Delta Attention (KDA) |
+| Parametros totales | 615,8 M (codificador 608,9 M, red de prediccion 3,9 M, red conjunta 3,0 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Audio de entrada en clips; soporte de transcripción de grabaciones largas mediante segmentación (transcribe_longform) |
-| Tipos de cuantización | bfloat16 (precisión usada en la evaluación oficial); no disponible información sobre cuantizaciones adicionales |
-| Idiomas soportados | Japonés (ja) |
+| Longitud de contexto | No disponible como ventana fija; audio de 16 kHz con contexto completo en el codificador, 80 ms por frame tras subsampling 8x; soporte de audio largo mediante segmentacion |
+| Tipos de cuantizacion | No disponible (la evaluacion y el uso recomendado son en bfloat16) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint NeMo (.nemo), tamaño del repositorio 1,2 GB |
+| Formato de pesos | Pesos NeMo (libreria `nemo`, repositorio de 1,2 GB); no se indica GGUF ni safetensors |
 
-Otros detalles de entrada y tokenización:
+Otras especificaciones relevantes:
 
-| Propiedad | Valor |
+| Parametro | Valor |
 |---|---|
-| Entrada | Audio mono a 16 kHz; espectrograma log-mel de 128 bandas (ventana de 25 ms, salto de 10 ms) |
-| Codificador | FastConformer, 24 capas, tamaño oculto 1.024, 8 cabezas de atención, submuestreo 8× (80 ms por fotograma), contexto completo |
-| Red de predicción | Kimi Delta Attention, 2 capas, tamaño oculto 640, 5 cabezas × 64 |
-| Red conjunta | Tamaño oculto 640; salidas de token y duración; duraciones de 0 a 4 fotogramas |
-| Tokenizador | SentencePiece BPE entrenado con datos japoneses, 3.072 tokens, byte fallback |
-| Decodificación | Greedy, por lotes (batched) |
+| Entrada | Audio mono a 16 kHz; espectrograma log-mel de 128 bins (ventana 25 ms, hop 10 ms) |
+| Codificador | FastConformer, 24 capas, hidden size 1.024, 8 cabezas de atencion, subsampling 8x |
+| Red de prediccion | KDA, 2 capas, hidden size 640, 5 cabezas x 64 |
+| Red conjunta | Hidden size 640; salidas de token y duracion; duraciones 0-4 frames |
+| Tokenizador | SentencePiece BPE entrenado en japones, 3.072 tokens, con byte fallback |
+| Decodificacion | Greedy, por lotes (batched) |
+| Requisitos de software | Linux con GPU NVIDIA, Python 3.11+, NeMo 2.7, Triton y CUDA |
+
+## Arquitectura y entrenamiento
+
+El modelo sigue el esquema Parakeet-TDT: un codificador FastConformer que procesa el espectrograma log-mel y un decodificador TDT que extiende RNN-T prediciendo tambien la duracion de cada token, lo que permite saltar varios frames del codificador por paso en lugar de visitar cada frame. La innovacion principal respecto a Parakeet-TDT es la sustitucion del LSTM de la red de prediccion por Kimi Delta Attention (KDA), una atencion lineal que, segun la model card, mejora la precision con un coste de velocidad de inferencia casi identico.
+
+Los datos de entrenamiento citados en la model card son los conjuntos `reazon-research/reazonspeech` y `espnet/yodas`. No se especifica el numero total de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (en un modelo ASR no son el mecanismo habitual; la model card no lo detalla). Tampoco se detalla el esquema de aumento de datos ni las horas efectivas de entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés con salida de texto transcrita.
-- Transcripción de grabaciones largas (más de 30 segundos) mediante `transcribe_longform`, que divide el audio en puntos silenciosos detectados por volumen y transcribe los fragmentos por lotes.
-- Vocabulario personalizado: se pueden listar nombres y términos poco frecuentes con sus lecturas (normalmente en kana) para aumentar su reconocimiento y forzar su forma escrita deseada, usando GPU phrase boosting de NeMo. Cada audio se decodifica también sin el vocabulario para evitar cambios no deseados, compartiendo una sola pasada del codificador.
-- Entrada flexible de audio: lee WAV, FLAC, MP3 y OGG, convierte estéreo a mono por promedio y remuestrea a 16 kHz.
-- Decodificación greedy por lotes, eficiente en GPU.
-- Precisión competitiva con APIs comerciales de voz a texto en japonés.
-
-No soporta: otros idiomas además del japonés, salida con marcas de tiempo detalladas (no documentada), ni ejecución en CPU o macOS (los kernels de flash-linear-attention requieren Triton y CUDA).
+- Reconocimiento automatico del habla en japones sobre audio mono a 16 kHz.
+- Decodificacion greedy por lotes, orientada a throughput en GPU.
+- Transcripcion de audio largo: la funcion `transcribe_longform` divide la grabacion en puntos de silencio detectados por volumen y transcribe los fragmentos por lotes (pensada para grabaciones de mas de 30 segundos).
+- Vocabulario personalizado: permite listar nombres y terminos poco frecuentes con sus lecturas (normalmente en kana) para aumentar su reconocimiento y forzar su forma escrita. El boosting se aplica con la tecnica de GPU phrase boosting de NeMo y se combina con una decodificacion sin vocabulario para evitar cambios donde no se dijo ningun termino listado; ambas decodificaciones comparten una unica pasada del codificador.
+- Carga de audio en WAV, FLAC, MP3 y OGG, con conversion automatica de estereo a mono y remuestreo a 16 kHz.
+- No se mencionan capacidades de vision, audio generativo, tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en japonés: gracias a `transcribe_longform`, puede procesar grabaciones de duración arbitraria dividiéndolas en silencios y transcribiendo por lotes en GPU, adecuado para actas y notas automáticas.
-- Subtitulado de vídeo y podcasts en japonés: su alta velocidad de decodificación y su buen CER (6,12 % estricto) permiten procesar grandes volúmenes de contenido audiovisual con coste mínimo frente a APIs comerciales.
-- Procesado masivo de archivos de audio (backlogs): el pipeline por lotes con batch_size configurable (por ejemplo, 64) permite transcribir colecciones completas de grabaciones en local sin coste por minuto.
-- Sistemas con terminología propia (nombres de personas, productos, marcas): el vocabulario personalizado permite garantizar que términos específicos del dominio se escriban correctamente, útil en sectores médicos, legales o de medios.
-- Preparación de datos para entrenar LLMs o modelos TTS en japonés: la transcripción automática de grandes corpus de audio (por ejemplo, de ReazonSpeech o YODAS) es un caso típico para generar pares audio-texto.
-- Integración en aplicaciones Python de producción: el paquete `haas-asr` instalable por pip devuelve un objeto NeMo `ASRModel` estándar, lo que facilita integrarlo en servicios de transcripción propios con control total de los datos (privacidad, sin terceros).
+- Transcripcion de reuniones y entrevistas largas: `transcribe_longform` segmenta el audio en pausas y transcribe por lotes, lo que permite procesar grabaciones de mas de 30 segundos sin cortes manuales.
+- Subtitulado y actas de contenido en japones: el modelo convierte audio de podcasts, videos o clases en texto con un CER estricto del 6,12% segun la evaluacion del autor, adecuado para generar borradores que luego se revisan.
+- Atencion al cliente con grabaciones telefonicas: el modelo acepta audio remuestreado a 16 kHz y puede transcribir llamadas para analitica de calidad o busqueda posterior en el texto.
+- Reconocimiento de nombres propios y terminologia de dominio: mediante el objeto `Vocabulary` se pueden boostear nombres de marca, productos o terminos tecnicos con sus lecturas en kana, util en transcripcion de contenido especializado.
+- Pipelines de datos para entrenamiento de modelos de lenguaje: transcripcion masiva de corpus de audio japones en GPU con decodificacion por lotes, aprovechando el rendimiento en throughput.
+- Investigacion en ASR japones: el modelo, el benchmark `asr-ja-bench` y las metricas `jacer` publicados por el autor permiten reproducir y comparar resultados frente a otros sistemas.
+- Integracion en aplicaciones locales con GPU NVIDIA: al ser Apache 2.0 y ejecutarse con NeMo, se puede desplegar en servidores propios sin depender de APIs de pago.
 
 ## Benchmarks y rendimiento
 
-Según la información de la model card, el modelo fue evaluado sobre un benchmark construido a partir de cinco conjuntos de datos públicos en japonés (benchmark asr-ja-bench), con inferencia en bfloat16 en GPU:
+La model card indica que, en el momento del lanzamiento, Haas-ja-v1.0 se situa en la frontera de Pareto de velocidad y precision sobre un benchmark construido con cinco conjuntos de datos publicos japoneses, y que es el modelo abierto mas preciso de los evaluados, con un CER estricto de 6,12%. No se proporcionan en la informacion disponible las tablas detalladas con los resultados por dataset ni las cifras concretas de velocidad (RTFx) ni de los modelos comparados.
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| CER (estricto) | 6,12 % |
-
-Los autores indican que es el modelo abierto más preciso de los evaluados en su benchmark y que se sitúa en la frontera de Pareto de velocidad y precisión. No se han publicado en la información disponible las cifras comparativas detalladas por dataset ni las comparaciones con modelos concretos; estos datos completos están en el blog post y el benchmark enlazados abajo.
+| CER estricto (benchmark propio de 5 datasets japoneses) | 6,12% |
+| Posicion en frontera de Pareto velocidad/precision | Si, segun el autor |
+| Resultados por dataset | No disponibles en la informacion proporcionada |
+| RTFx y latencia | No disponibles en la informacion proporcionada |
 
 ## Requisitos de hardware
 
-- Sistema operativo y plataforma: Linux con GPU NVIDIA (obligatorio); CPU y macOS no están soportados porque la red de predicción usa kernels de flash-linear-attention que requieren Triton y CUDA.
-- Software: Python 3.11 o superior y NeMo 2.7.
-- VRAM estimada: no disponible en la información proporcionada; con 615,8 M de parámetros en bfloat16, los pesos ocupan en torno a 1,2 GB, más la memoria de activaciones para lotes grandes.
-- GPU recomendadas: no disponible una lista oficial; cualquier GPU NVIDIA moderna con soporte de bfloat16 y Triton (por ejemplo, RTX 3090/4090 o A100/H100) debería ser adecuada.
-- Despliegue: mediante el paquete `haas-asr` (pip) o clonando el repositorio con `uv sync`; usa NeMo como librería base. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles cifras concretas; los autores lo sitúan en la frontera de Pareto de velocidad/precisión, con decodificación TDT que salta varios fotogramas del codificador a la vez.
+- GPU NVIDIA obligatoria: la red de prediccion usa kernels de flash-linear-attention que requieren Triton y CUDA; no hay soporte para CPU ni macOS.
+- El modelo se ejecuta en bfloat16 en GPU, que es la precision usada en la evaluacion publicada.
+- VRAM estimada: no disponible de forma explicita; con 615,8 M de parametros en bfloat16 el peso ronda 1,2 GB, mas el overhead de NeMo y del decodificador, pero el autor no publica cifras de consumo.
+- GPU recomendadas: no se indica una lista concreta (A100, H100, RTX 4090, etc.) en la informacion disponible. El requisito es una GPU NVIDIA con soporte de CUDA y Triton.
+- Despliegue: mediante la libreria NeMo 2.7 y el paquete `haas-asr` del repositorio GitHub del autor (`pip install "haas-asr @ git+https://github.com/third-intelligence/Haas-ASR.git"`), o clonando el repositorio y usando `uv sync`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR NeMo).
+- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion es greedy y por lotes, y el autor afirma que KDA mantiene casi la misma velocidad de inferencia que el LSTM de Parakeet-TDT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Idioma | Licencia | Precisión publicada |
-|---|---|---|---|---|---|
-| Haas-ja-v1.0 | FastConformer + TDT (KDA) | 615,8 M | Japonés | Apache 2.0 | CER estricto 6,12 % (asr-ja-bench) |
-| NVIDIA Parakeet-TDT (base de Haas) | FastConformer + TDT (LSTM) | No disponible en esta ficha | Principalmente inglés | No disponible en esta ficha | No disponible en esta ficha |
-| Whisper (OpenAI) | Transformer encoder-decoder | No disponible en esta ficha | Multilingüe (incluye japonés) | MIT (según repo oficial) | No disponible en esta ficha |
+No se proporcionan en la informacion disponible cifras de modelos comparables. La model card menciona que la precision es competitiva con APIs comerciales de speech-to-text y que es el modelo abierto mas preciso de los evaluados, pero no nombra los modelos concretos ni sus resultados.
 
-Nota: los autores de Haas-ja-v1.0 lo comparan con modelos abiertos y APIs comerciales de voz a texto en su benchmark asr-ja-bench; los resultados completos están en el blog post enlazado. No se dispone de cifras comparativas directas en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Haas-ja-v1.0 | 615,8 M | Audio largo via segmentacion | CER estricto 6,12% (benchmark propio) | Apache 2.0 | Hugging Face, NeMo |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta japonés; no es un modelo multilingüe.
-- No funciona en CPU ni en macOS: requiere Linux con GPU NVIDIA, Triton y CUDA, lo que limita el despliegue en entornos sin GPU.
-- Requiere versiones concretas del stack (Python 3.11+, NeMo 2.7), lo que puede complicar la integración en entornos existentes.
-- El phrase boosting con vocabulario personalizado puede alterar texto en zonas donde no se pronunció ninguna palabra listada; el sistema mitiga esto decodificando cada audio también sin vocabulario, pero conviene validar los resultados en producción.
-- No se documenta soporte de marcas de tiempo por palabra, diarización de hablantes ni traducción.
-- Al ser un modelo ASR, puede cometer errores en nombres propios, términos técnicos poco frecuentes o audio con ruido; el CER estricto del 6,12 % indica que aproximadamente 1 de cada 16 caracteres puede ser erróneo en los datasets evaluados.
-- Sesgos: entrenado con ReazonSpeech y YODAS, su rendimiento puede variar según el dominio, acento o calidad de audio respecto a esos corpus.
-- Licencia Apache 2.0: sin restricciones relevantes para uso comercial.
+- Solo soporta japones; no hay capacidades multilingues declaradas.
+- Requiere Linux con GPU NVIDIA, Triton y CUDA; no funciona en CPU ni macOS, lo que limita su despliegue en entornos sin GPU.
+- Depende de NeMo 2.7 y de versiones concretas de dependencias probadas por el autor (instaladas via `uv`), lo que puede complicar la integracion en entornos existentes.
+- El CER del 6,12% se mide sobre un benchmark propio del autor (`asr-ja-bench`); no hay resultados independientes en la informacion disponible.
+- El boosting de vocabulario puede alterar texto donde no se dijo ningun termino listado; el autor mitiga esto decodificando tambien sin vocabulario, pero el caveat persiste.
+- No se detallan sesgos conocidos ni tasas de alucinacion en la informacion proporcionada.
+- No se publican cifras de VRAM, latencia ni throughput, por lo que la planificacion de capacidad en produccion requiere medicion propia.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, pero no se detallan condiciones de atribucion mas alla de la propia licencia.
+- El modelo esta pensado para audio a 16 kHz mono; el pipeline de carga hace la conversion, pero audio de baja calidad o con ruido no esta evaluado en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/third-intelligence/Haas-ja-v1.0
-- Repositorio de código (GitHub): https://github.com/third-intelligence/Haas-ASR
-- Demo en Hugging Face Space: https://third-intelligence-haas-ja-v1-0.hf.space/longform
-- Blog post de lanzamiento: https://third-intelligence.com/ja/posts/haas-ja-v1-release
+- Repositorio GitHub: https://github.com/third-intelligence/Haas-ASR
+- Demo en Hugging Face Space: https://third-intelligence-haas-ja-v1-5.hf.space/longform
+- Blog del lanzamiento: https://third-intelligence.com/ja/posts/haas-ja-v1-release
 - Benchmark asr-ja-bench: https://huggingface.co/datasets/third-intelligence/asr-ja-bench
-- Métrica jacer (GitHub): https://github.com/third-intelligence/jacer
-- Kernels flash-linear-attention: https://github.com/fla-org/flash-linear-attention
-- Documentación de GPU phrase boosting de NeMo: https://docs.nvidia.com/nemo-framework/user-guide/latest/nemotoolkit/asr/asr_customization/word_boosting.html
-- Papers referenciados: arXiv:2305.05084, arXiv:2304.06795, arXiv:2510.26692
-- Datasets de entrenamiento: https://huggingface.co/datasets/reazon-research/reazonspeech y https://huggingface.co/datasets/espnet/yodas
+- Metricas jacer: https://github.com/third-intelligence/jacer
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- flash-linear-attention: https://github.com/fla-org/flash-linear-attention
+- Documentacion de word boosting de NeMo: https://docs.nvidia.com/nemo-framework/user-guide/latest/nemotoolkit/asr/asr_customization/word_boosting.html
+- uv: https://docs.astral.sh/uv/
+- Dataset reazonspeech: https://huggingface.co/datasets/reazon-research/reazonspeech
+- Dataset yodas: https://huggingface.co/datasets/espnet/yodas
+- arXiv 2305.05084: https://arxiv.org/abs/2305.05084
+- arXiv 2304.06795: https://arxiv.org/abs/2304.06795
+- arXiv 2510.26692: https://arxiv.org/abs/2510.26692

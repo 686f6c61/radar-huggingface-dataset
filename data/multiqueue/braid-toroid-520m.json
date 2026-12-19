@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Multiqueue/braid-toroid-520m",
+  "slug": "multiqueue-braid-toroid-520m",
+  "author": "Multiqueue",
+  "url": "https://huggingface.co/Multiqueue/braid-toroid-520m",
+  "created_at": "2026-12-18T21:50:47.000Z",
+  "updated_at": "2026-12-18T22:55:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "safetensors",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "toroid-transformer",
+    "recurrent-depth",
+    "braid",
+    "xenobrane",
+    "pretraining",
+    "interpretability",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 520212992,
+  "parameters_human": "520.2M",
+  "storage_bytes": 86362126816,
+  "storage_human": "86.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,55 +2,48 @@
 
 ## Resumen
 
-SenseVoiceSmall-Q4_K-Runtime es un repositorio de artefactos de despliegue publicado por el usuario manateelazycat, no un modelo de pesos en sentido estricto. Contiene archivos de imagen Docker precompilados para arquitectura ARM64 con los programas de inferencia y sus dependencias de ejecución para el modelo SenseVoiceSmall cuantizado a Q4_K, orientados a placas NVIDIA Jetson (AGX Orin y AGX Thor). Los pesos del modelo no se incluyen: se descargan por separado y se montan en modo de solo lectura dentro del contenedor.
+SenseVoiceSmall-Q4_K-Runtime es un repositorio de Hugging Face publicado por manateelazycat que no contiene pesos de modelo en sentido estricto, sino archivos de runtime Docker precompilados para ARM64 destinados a ejecutar el modelo SenseVoiceSmall en cuantizacion Q4_K sobre plataformas NVIDIA Jetson. El paquete forma parte del ecosistema AI Pod SenseVoice LPK y proporciona los programas de inferencia junto con sus dependencias de ejecucion, mientras que los pesos del modelo se descargan por separado y se montan en solo lectura en el contenedor.
 
-El interés del repositorio es operativo: empaqueta en dos archivos (`runtime-orin-0.1.4.tar.gz` y `runtime-thor-0.1.4.tar.gz`) todo lo necesario para ejecutar reconocimiento de voz con SenseVoiceSmall en hardware embebido, evitando al usuario tener que compilar dependencias en ARM64. Se integra en el ecosistema AI Pod SenseVoice LPK del mismo autor. El tamaño del repositorio es de 2,0 GB, coherente con dos imágenes Docker que incluyen librerías de inferencia.
+El repositorio se organiza en dos archivos tar.gz diferenciados por plataforma: `runtime-orin-0.1.6.tar.gz` para AGX Orin (JetPack 6 y JetPack 7) y `runtime-thor-0.1.6.tar.gz` para AGX Thor. La integridad de los archivos se verifica mediante un `checksums.json` que incluye tamanos y hashes SHA256, y la importacion se realiza con `docker load -i`.
 
-La información pública disponible es muy limitada: no hay model card técnica del modelo subyacente, no se declaran idiomas soportados, no hay pipeline asignado y el repositorio registra cero descargas y cero likes en el momento de la consulta. Todo lo relativo a arquitectura, entrenamiento y benchmarks del modelo SenseVoiceSmall original queda fuera del alcance de esta ficha y debe consultarse en las fuentes del modelo base.
+La relevancia de este recurso es de despliegue en el borde: SenseVoiceSmall es un modelo de reconocimiento automatico del habla (ASR) de Alibaba, y este repositorio facilita su ejecucion cuantizada en Q4_K sobre hardware Jetson, un escenario habitual en dispositivos de voz embebidos, asistentes locales y aplicaciones de transcripcion sin conexion. El repositorio ocupa 3,8 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (contenedor de inferencia para SenseVoiceSmall; la arquitectura del modelo base no se documenta en este repositorio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | No disponible en la informacion proporcionada (el nombre indica SenseVoiceSmall, modelo ASR) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q4_K (segun el nombre del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia no estandar; se conservan avisos de licencias de terceros dentro de los archivos) |
-| Formato de pesos | no incluidos en el repositorio; los pesos se descargan por separado y se montan en solo lectura |
-| Formato de distribucion | imagenes Docker ARM64 (`.tar.gz`) para `docker load` |
-| Plataformas objetivo | NVIDIA Jetson AGX Orin (`runtime-orin-0.1.4.tar.gz`) y AGX Thor (`runtime-thor-0.1.4.tar.gz`) |
-| Version del runtime | 0.1.4 |
-| Verificacion de integridad | `checksums.json` con tamano y SHA256 de cada archivo |
-| Tamano del repositorio | 2,0 GB |
+| Idiomas soportados | No disponible |
+| Licencia | other |
+| Formato de pesos | Pesos no incluidos; el repositorio contiene archivos tar.gz de imagenes Docker ARM64 con programas de inferencia y dependencias |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado ni documenta su proceso de entrenamiento. Lo que distribuye son imágenes Docker para ARM64 que empaquetan los programas de inferencia y las dependencias de ejecución necesarias para servir SenseVoiceSmall cuantizado a Q4_K. La cuantización Q4_K es un esquema de 4 bits por peso con escalas por bloque, habitual en el ecosistema GGUF/llama.cpp, lo que sugiere que el runtime ejecuta el modelo en formato cuantizado de bajo consumo de memoria, adecuado para las restricciones de VRAM y ancho de banda de las placas Jetson.
+La informacion disponible no describe la arquitectura interna del modelo SenseVoiceSmall ni su proceso de entrenamiento. El repositorio se limita a distribuir runtimes de inferencia precompilados para ARM64, con dos variantes segun la plataforma Jetson: AGX Orin (compatible con JetPack 6 y JetPack 7) y AGX Thor. Los archivos incluyen los programas de inferencia y sus dependencias de ejecucion, y conservan los avisos de licencias de terceros dentro de los propios archivos.
 
-El flujo de despliegue documentado es explícito: verificar tamaño y SHA256 contra `checksums.json`, importar la imagen con `docker load -i`, comprobar la identidad de la imagen importada contra el mismo fichero y montar los pesos descargados aparte en modo de solo lectura. Esta separación entre runtime y pesos permite actualizar el modelo sin reconstruir la imagen y mantiene los artefactos de inferencia reproducibles. No se publican datos sobre tokens de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones de atención, decodificación especulativa u otras técnicas, porque corresponden al modelo base SenseVoiceSmall y no se recogen aquí.
+El flujo de despliegue documentado consiste en verificar el tamano y el SHA256 contra `checksums.json`, importar la imagen con `docker load -i runtime-orin-0.1.6.tar.gz` (o el archivo correspondiente a Thor) y comprobar la identidad de la imagen importada contra el mismo fichero de checksums. Los pesos del modelo no forman parte del repositorio: se descargan por separado y se montan en solo lectura en el contenedor.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) mediante el modelo SenseVoiceSmall, servido a traves del runtime empaquetado.
-- Despliegue en hardware embebido ARM64: las imagenes estan construidas especificamente para Jetson AGX Orin y AGX Thor.
-- Inferencia con pesos cuantizados a Q4_K, lo que reduce el consumo de memoria frente a precisiones superiores.
-- Separacion de artefactos: runtime inmutable en Docker y pesos montados en solo lectura, lo que facilita auditoria y actualizaciones independientes.
-- Verificacion de integridad criptografica de los archivos distribuidos mediante SHA256.
-- Integracion con el paquete AI Pod SenseVoice LPK del mismo autor.
-- No se documentan en este repositorio capacidades de tool calling, agentes, vision, audio generativo, modo thinking ni soporte multilingue explicito.
+- Inferencia de un modelo SenseVoiceSmall cuantizado en Q4_K sobre hardware Jetson ARM64.
+- Ejecucion contenerizada mediante imagenes Docker importables con `docker load`.
+- Compatibilidad con AGX Orin (JetPack 6 y JetPack 7) y AGX Thor mediante archivos de runtime separados.
+- Verificacion de integridad de los artefactos mediante SHA256 en `checksums.json`.
+- Montaje de pesos en solo lectura, lo que permite separar el runtime de los datos del modelo.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio o modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de voz en dispositivos edge con Jetson AGX Orin: se importa `runtime-orin-0.1.4.tar.gz`, se montan los pesos Q4_K en solo lectura y se expone el servicio ASR localmente, sin depender de la nube.
-- Despliegue en Jetson AGX Thor para prototipos de nueva generacion: el archivo `runtime-thor-0.1.4.tar.gz` cubre esta plataforma, lo que permite validar la misma pila de inferencia en dos generaciones de hardware.
-- Sistemas de dictado o subtitulado offline en entornos sin conectividad: al ejecutarse como contenedor local con pesos montados, el flujo no requiere acceso a servicios externos una vez descargados los artefactos.
-- Integracion en pipelines de CI/CD de firmware embebido: la verificacion por SHA256 y la importacion reproducible con `docker load` permiten automatizar la validacion de la imagen antes de desplegarla en flotas de dispositivos.
-- Despliegue en flotas de dispositivos con requisitos de trazabilidad: la conservacion de avisos de licencias de terceros dentro de los archivos y la comprobacion de identidad de la imagen facilitan auditorias de cumplimiento.
-- Reproduccion de entornos de investigacion en ASR sobre ARM64: al fijar la version del runtime (0.1.4) y los checksums, se elimina la variabilidad de dependencias entre maquinas.
-- Actualizacion controlada del modelo sin tocar el runtime: como los pesos se montan aparte, es posible sustituir la version del modelo manteniendo la misma imagen de inferencia.
+- Transcripcion de voz en dispositivos embebidos: el runtime permite ejecutar SenseVoiceSmall cuantizado en Q4_K sobre Jetson AGX Orin o Thor, adecuado para aplicaciones de ASR local sin dependencia de la nube.
+- Asistentes de voz sin conexion: al montar los pesos en solo lectura y ejecutar la inferencia dentro de un contenedor, se puede integrar el modelo en un pipeline de captura de audio y respuesta local en un dispositivo de borde.
+- Despliegue reproducible en flotas de dispositivos: la verificacion por SHA256 y la importacion con `docker load` facilitan la distribucion controlada de la misma imagen de runtime en varios equipos Jetson.
+- Prototipado en AI Pod SenseVoice LPK: el repositorio esta pensado como runtime del LPK, por lo que sirve para poner en marcha el paquete completo en un entorno Jetson con los pesos descargados aparte.
+- Aplicaciones industriales o de campo con conectividad limitada: la inferencia local en Jetson evita el envio de audio a servidores externos, lo que resulta util en entornos con requisitos de privacidad o sin red.
+- Integracion en pipelines de audio con contenedores: al tratarse de una imagen Docker, el runtime puede orquestarse junto con otros servicios de captura, almacenamiento o postprocesado en el mismo dispositivo.
 
 ## Benchmarks y rendimiento
 
@@ -58,36 +51,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataformas soportadas de forma explicita: NVIDIA Jetson AGX Orin y NVIDIA Jetson AGX Thor (ambas ARM64).
-- VRAM estimada: no disponible. Depende del tamano del modelo SenseVoiceSmall y de la cuantizacion Q4_K, pero no se publican cifras en este repositorio.
-- GPU de escritorio (A100, H100, RTX 4090): no soportadas por estos artefactos, que son imagenes ARM64 para Jetson; no se indica compatibilidad con x86_64 ni con CUDA de escritorio.
-- Almacenamiento: el repositorio ocupa 2,0 GB, correspondiente a los dos archivos de runtime; hay que anadir el espacio de los pesos descargados por separado.
-- Opciones de despliegue: Docker con `docker load -i` sobre el archivo correspondiente a la placa; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio esta orientado a plataformas Jetson con memoria unificada.
+- GPU recomendadas: NVIDIA Jetson AGX Orin (JetPack 6 y JetPack 7) y NVIDIA Jetson AGX Thor, segun el archivo de runtime seleccionado.
+- Compatibilidad con GPU de consumo: no disponible; los runtimes son especificos para ARM64 y Jetson.
+- Opciones de despliegue: Docker con `docker load -i` sobre los archivos `runtime-orin-0.1.6.tar.gz` o `runtime-thor-0.1.6.tar.gz`, con los pesos montados en solo lectura.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Espacio en disco: el repositorio ocupa 3,8 GB, por lo que se requiere al menos ese espacio para los archivos de runtime, ademas del espacio para los pesos descargados por separado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de artefacto | Parametros | Contexto | Licencia | Plataforma |
-|---|---|---|---|---|---|
-| SenseVoiceSmall-Q4_K-Runtime (este repo) | Imagenes Docker ARM64 + pesos externos | no disponible | no disponible | other | Jetson AGX Orin / Thor |
-| Modelo base SenseVoiceSmall | Pesos del modelo | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
-| Whisper (variantes de OpenAI) | Pesos y runtimes de la comunidad | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
-
-No se dispone de datos verificables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de ASR. La comparacion relevante aqui es de formato de distribucion: este repositorio ofrece un runtime precompilado y verificado para Jetson, mientras que las alternativas suelen distribuir solo pesos o requerir compilacion local en ARM64.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables, y este repositorio distribuye runtimes de despliegue en lugar de pesos de modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: es un repositorio de imagenes Docker. No contiene los pesos de SenseVoiceSmall y no puede usarse para inferencia sin descargarlos por separado.
-- La licencia figura como `other`, sin texto de licencia estandar publicado en el repositorio; antes de un uso comercial es imprescindible revisar los avisos de terceros incluidos en los archivos y la licencia del modelo base.
-- Solo ARM64 y solo Jetson AGX Orin y AGX Thor: no hay soporte declarado para x86_64, GPU de escritorio ni otras plataformas.
-- Cero descargas y cero likes registrados: no hay evidencia publica de uso en produccion ni de validacion por terceros.
-- No se declaran idiomas soportados, lo que impide evaluar la cobertura multilingue del ASR sin consultar el modelo base.
-- No hay model card tecnica del modelo subyacente, ni datos de entrenamiento, ni benchmarks: el riesgo de comportamiento inesperado en dominios acusticos concretos no puede acotarse con la informacion disponible.
-- La integridad depende de verificar manualmente `checksums.json`; omitir ese paso deja el despliegue sin garantia de reproducibilidad.
-- El montaje de pesos en solo lectura es un requisito del diseno: modificar los pesos en caliente puede romper la imagen.
-- Fecha de creacion del repositorio (2026-10-01) posterior a la de actualizacion indicada en los metadatos; conviene contrastar la version real antes de fijar una dependencia.
+- El repositorio no contiene los pesos del modelo; es necesario descargarlos por separado y montarlos en solo lectura.
+- Los runtimes son especificos para ARM64 y para plataformas Jetson AGX Orin y AGX Thor; no son directamente utilizables en GPU x86 ni en GPU de consumo.
+- La licencia es "other" y no se detallan sus terminos en la informacion disponible; es necesario revisar los avisos de licencias de terceros incluidos en los archivos antes de un uso comercial.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo SenseVoiceSmall en este repositorio.
+- El repositorio no registra descargas ni likes, y no se ha publicado documentacion sobre benchmarks o rendimiento.
+- La verificacion de integridad depende de `checksums.json`; se recomienda comprobar tamano y SHA256 antes de importar las imagenes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/manateelazycat/SenseVoiceSmall-Q4_K-Runtime
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este repositorio.

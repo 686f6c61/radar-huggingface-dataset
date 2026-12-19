@@ -57,31 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4 · Hugging Face",
-      "url": "https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4",
-      "snippet": "NVFP4. Derived directly from Swift 1.5 Qwen3.8-Flash-Next. Native NVFP4 execution requires compatible NVIDIA Blackwell support. Swift 1.5 Qwen3.8-Flash-Next is UkisAI's reasoning-efficient derivative of Qwen3.8-Flash-Next."
-    },
-    {
-      "title": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4 at main",
-      "url": "https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4/tree/main",
-      "snippet": "Use this model · main · Swift-1.5-Qwen3.8-Flash-Next-NVFP4 · 186 GB · ⌘ K · ⌘ K · 1 contributor History: 1 commit · ukisai · initial release 3ff0520 4 days ago · .gitattributes · Safe 1.76 kB · initial release 4 days ago · FILE_MANIFEST.json ·"
-    },
-    {
-      "title": "ukisai/Swift1.5-Qwen3.8-Flash-Next · Hugging Face",
-      "url": "https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next",
-      "snippet": "Flash-Next used default task timeouts, leading to lower scores for both the base model and Swift Flash-Next. ... Serving: BF16 · Qwen3 reasoning parser · context 262,144 · thinking xhigh · MTP disabled. Sampling: temperature 1.0 · top_p 0.95 · top_k 20 · min_p 0 ·"
-    },
-    {
-      "title": "Swift 1.5 Qwen3.8-Flash-Next | UkisAI",
-      "url": "https://ukisai.com/swift-1-5-flash-next",
-      "snippet": "Swift 1.5 Qwen3.8-Flash-Next is UkisAI's reasoning-efficient derivative of Qwen3.8-Flash-Next. It uses 63.4% fewer thinking tokens, with a 1.8x speed up while keeping the accuracy loss <1% vs base on xhigh."
-    },
-    {
-      "title": "ukisai/Swift-1.5-Qwen3.8-27b-NVFP4 · Hugging Face",
-      "url": "https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b-NVFP4",
-      "snippet": "Run it with a ModelOpt-compatible runtime; native NVFP4 execution requires compatible NVIDIA Blackwell support. Swift 1.5 Qwen3.8-27B is UkisAI's reasoning-efficient derivative of Qwen3.8-27B."
-    }
-  ]
+  "sources": []
 }

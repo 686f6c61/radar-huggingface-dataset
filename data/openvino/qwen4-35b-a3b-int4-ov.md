@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-int4-ov es una conversión al formato OpenVINO IR del modelo multimodal Qwen4-35B-A3B desarrollado por Qwen (Alibaba). Se trata de una cuantización INT4 de los pesos del modelo original, realizada por el equipo de OpenVINO con la herramienta NNCF, pensada para ejecutar inferencia eficiente sobre hardware Intel (CPU, iGPU y NPU) sin necesidad de GPUs dedicadas de gran formato. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que le permite mantener un coste de cómputo por token relativamente bajo pese a su tamaño total.
+Qwen4-35B-A3B-int4-ov es la conversion a formato OpenVINO IR (Intermediate Representation) del modelo multimodal Qwen4-35B-A3B de Qwen, con los pesos comprimidos a INT4 mediante NNCF. El modelo original es un Mixture-of-Experts (MoE) de 35.000 millones de parametros totales con aproximadamente 3.000 millones de parametros activos por token, disenado para tareas de imagen-texto a texto (image-text-to-text) y conversacion.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo multimodal de gran tamaño en entornos de infraestructura Intel, incluyendo portátiles y servidores sin aceleradores NVIDIA. El pipeline declarado es image-text-to-text, por lo que el modelo acepta entradas de imagen y texto y genera texto. La conversión incluye compresión INT4 asimétrica para el modelo de lenguaje y el módulo MTP (multi-token prediction), e INT8 simétrico para los embeddings de texto y n-gram y para los módulos de visión.
+La relevancia de esta version radica en que permite ejecutar un modelo MoE multimodal de 35B en hardware Intel (CPU, GPU integrada o NPU) con un footprint de memoria muy reducido gracias a la compresion INT4 de los expertos enrutados y INT8 del resto de componentes. El repositorio ocupa 72,1 GB, lo que refleja el conjunto completo de pesos y componentes auxiliares.
 
-Es importante señalar que el autor etiqueta explícitamente esta conversión como experimental: no ha sido validada por completo con OpenVINO y requiere versiones de desarrollo (nightly) de Optimum Intel y OpenVINO GenAI. La licencia del modelo base es Apache 2.0.
+Se trata de un modelo marcado explicitamente como experimental por el autor, que no ha sido completamente validado con OpenVINO y requiere versiones de desarrollo (nightlies) de Optimum Intel, OpenVINO GenAI y OpenVINO Tokenizers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de tipo mixture-of-experts (MoE) con módulo MTP; conversión a OpenVINO IR |
-| Parametros totales | 35B (según nombre del modelo base) |
-| Parametros activos | ~3B (según nombre del modelo base, A3B) |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, segun tags del modelo (qwen4_moe) |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | aproximadamente 3.000 millones (3B), segun la nomenclatura A3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4_ASYM (grupo 128) para lenguaje y MTP; INT8_SYM (grupo -1) para embeddings de texto, n-gram y visión |
+| Tipos de cuantizacion | INT4 asimetrico (expertos enrutados del LM, group size 64), INT4 simetrico (expertos enrutados MTP, group size 128), INT4 simetrico por fila (embeddings N-gram), INT8 asimetrico por canal (resto de pesos del LM/MTP, embeddings de texto y vision) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (compatible con OpenVINO GenAI y OpenVINO Model Server) |
+| Formato de pesos | OpenVINO IR (Intermediate Representation) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE): de los 35.000 millones de parámetros totales, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional de la inferencia manteniendo una capacidad de representación elevada. El pipeline image-text-to-text indica la presencia de un codificador visual que proyecta las imágenes a un espacio compartido con el modelo de lenguaje. La model card de esta conversión no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO en el modelo original; esos datos deben consultarse en la model card de Qwen/Qwen4-35B-A3B.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Incluye un modulo de prediccion multi-token (MTP, Multi-Token Prediction) que habilita decodificacion especulativa, y componentes de vision que lo convierten en un modelo multimodal de entrada imagen-texto y salida texto.
 
-La innovación técnica destacable de esta versión es la cuantización realizada con NNCF mediante `nncf.compress_weights`: compresión INT4 asimétrica con tamaño de grupo 128 para el modelo de lenguaje y el módulo MTP, e INT8 simétrica para embeddings y visión. Además, la conversión soporta decodificación especulativa mediante el módulo MTP (multi-token prediction) integrado en OpenVINO GenAI, configurable con `num_assistant_tokens` y `assistant_confidence_threshold`. La model card no especifica detalles sobre atención lineal, decodificación especulativa externa ni otras innovaciones arquitectónicas del modelo base.
+La version OpenVINO aplica compresion de pesos diferenciada por componente: los expertos enrutados del modelo de lenguaje se comprimen a INT4 asimetrico con group size 64; los expertos enrutados del modulo MTP a INT4 simetrico con group size 128; los embeddings N-gram a INT4 simetrico por fila (aplicado en fragmentos para reducir el pico de memoria durante la exportacion); y el resto de pesos del LM, MTP, embeddings de texto y modelos de vision a INT8 asimetrico por canal. La conversion se realizo desde el commit `c93e56b` de Qwen/Qwen4-35B-A3B usando Optimum Intel `2d0d633` y NNCF `3.5.0`. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta entradas de imagen y texto y produce respuestas textuales, incluyendo resolución de problemas matemáticos y geométricos a partir de diagramas.
-- Comprensión de imágenes: el pipeline image-text-to-text permite describir, analizar y razonar sobre contenido visual.
-- Generación de código: la model card incluye ejemplos de generación de funciones Python (por ejemplo, fusionar dos listas enlazadas ordenadas).
-- Decodificación especulativa con MTP: soporte nativo en OpenVINO GenAI para acelerar la generación mediante el módulo multi-token prediction.
-- Despliegue como servicio compatible con la API de OpenAI: a través de OpenVINO Model Server, con endpoints `/v1` y soporte de streaming.
-- Ejecución en CPU, iGPU y NPU de Intel: el pipeline `ov_genai.VLMPipeline` permite seleccionar el dispositivo.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline conversational).
+- Procesamiento multimodal de imagen y texto: el modelo recibe imagenes junto con prompts de texto y genera respuestas, incluyendo razonamiento visual y resolucion de problemas matematicos con figuras (el ejemplo de la model card muestra un problema de geometria con circulos).
+- Razonamiento y matematicas: el ejemplo oficial resuelve un problema de geometria con opciones multiple choice.
+- Generacion de codigo: la model card incluye un ejemplo de generacion de una funcion Python para fusionar dos listas enlazadas ordenadas.
+- Decodificacion especulativa mediante el modulo MTP integrado, con parametros configurables (`num_assistant_tokens`, `assistant_confidence_threshold`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia en resolución de problemas matemáticos con diagramas: el modelo puede recibir una imagen con un problema geométrico y generar la solución paso a paso, como demuestra el ejemplo de la model card con el problema de los círculos inscritos en un cuadrado.
-- Análisis de documentación técnica escaneada: integrado en un pipeline de OpenVINO GenAI, permite extraer y razonar sobre figuras, esquemas y texto de manuales técnicos en entornos sin GPU NVIDIA.
-- Generación de código en estaciones de trabajo Intel: con OpenVINO GenAI y el módulo MTP para decodificación especulativa, puede asistir en la escritura de funciones y scripts directamente sobre CPU o iGPU.
-- Despliegue de un servicio multimodal interno: mediante OpenVINO Model Server con API compatible con OpenAI, se puede exponer el modelo como endpoint REST para aplicaciones internas de análisis de imágenes y texto.
-- Prototipado en portátiles con Intel Core Ultra: la cuantización INT4 reduce el peso del repositorio a 40,4 GB, lo que permite ejecución local en equipos con suficiente memoria RAM y NPU/iGPU, útil para demos y pruebas de concepto.
-- Procesamiento por lotes de imágenes con preguntas asociadas: el pipeline VLM permite iterar sobre imágenes y prompts en servidores Intel Xeon, aprovechando la compresión INT8 de los módulos de visión.
-- Evaluación comparativa de cuantizaciones: investigadores pueden usar esta conversión para medir la degradación de calidad frente al modelo original en FP16/BF16 en tareas de razonamiento visual.
+- Atencion al cliente automatizada con entrada de imagenes: el modelo puede gestionar conversaciones multi-turno donde el usuario envia capturas de pantalla, fotos de productos o documentos, y el modelo responde en texto. La naturaleza MoE con 3B activos reduce el coste computacional por token en despliegues de alto volumen.
+- Analisis de documentos y formularios con vision: extraccion de informacion de imagenes de facturas, tickets o formularios, combinando el componente de vision con el razonamiento del LM. Adecuado en entornos con hardware Intel donde se quiera evitar GPU dedicada.
+- Generacion de codigo asistida en IDE o pipelines de CI/CD: el modelo puede generar funciones Python y otro codigo a partir de descripciones en lenguaje natural, y la decodificacion especulativa MTP acelera la generacion en CPU.
+- Tutoria educativa con problemas visuales: resolucion de problemas de matematicas o geometria a partir de figuras, como demuestra el ejemplo oficial de la model card con un problema de circulos y opciones multiple choice.
+- Despliegue en edge y AI PCs: al estar en formato OpenVINO IR con compresion INT4, el modelo puede ejecutarse en CPU, GPU integrada o NPU de procesadores Intel, habilitando asistentes multimodales locales sin conexion a la nube.
+- Servicio de inferencia compatible con API OpenAI: mediante OpenVINO Model Server (OVMS) se puede exponer el modelo como endpoint `/v1` compatible con el cliente OpenAI, facilitando la integracion en aplicaciones existentes sin reescribir el codigo cliente.
+- Procesamiento por lotes en servidores sin GPU dedicada: la compresion INT4 reduce el footprint de memoria, permitiendo ejecutar el modelo en servidores CPU con suficiente RAM, aunque con latencias mayores que en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 40,4 GB en INT4/INT8; se requiere al menos esa cantidad de memoria disponible para cargar los pesos, más overhead para el contexto y las activaciones. En CPU se necesita RAM equivalente; en iGPU/NPU, memoria compartida del sistema.
-- GPU recomendadas: no se especifican GPU concretas; el modelo está orientado a hardware Intel (CPU, iGPU, NPU) mediante OpenVINO. No se mencionan requisitos para A100, H100 o RTX 4090.
-- GPU de consumo: no disponible en la información proporcionada; la model card no confirma compatibilidad con GPUs de consumo.
-- Opciones de despliegue: OpenVINO GenAI (`ov_genai.VLMPipeline`), OpenVINO Model Server (paquete binario para Windows o contenedor Docker `openvino/model_server:weekly`) con API compatible con OpenAI, y los notebooks de OpenVINO.
-- Versiones requeridas: OpenVINO nightly 2027.0.0.dev20261202 o superior, openvino-genai y openvino-tokenizers nightly.
-- Latencia y throughput: no disponibles en la información proporcionada; la decodificación especulativa con MTP puede mejorar la velocidad de generación, pero no se aportan cifras.
+- VRAM/RAM estimada: el repositorio ocupa 72,1 GB en disco. Con compresion INT4 de los expertos y INT8 del resto, el modelo requiere del orden de decenas de GB de memoria para cargar los pesos, aunque no se proporcionan cifras exactas de memoria en inferencia.
+- GPU recomendadas: no se especifican modelos concretos. El modelo esta disenado para dispositivos Intel: CPU, GPU integrada (via `/dev/dri` en Docker) y NPU, segun la documentacion de OpenVINO.
+- Cabe en consumer GPU: no disponible. El foco del formato OpenVINO es hardware Intel (CPU, iGPU, NPU), no GPU NVIDIA consumer.
+- Opciones de despliegue: OpenVINO GenAI (`VLMPipeline`), OpenVINO Model Server (OVMS) con API compatible OpenAI, y despliegue en Windows (binario) o Docker. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles. La decodificacion especulativa MTP puede acelerar la generacion, pero no se publican cifras concretas.
+- Compatibilidad de versiones: requiere nightlies de diciembre de 2026: OpenVINO `2027.0.0.dev20261217`, OpenVINO GenAI y OpenVINO Tokenizers `2027.0.0.0.dev20261217`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| OpenVINO/Qwen4-35B-A3B-int4-ov | 35B totales, ~3B activos | no disponible | Apache 2.0 | OpenVINO IR (INT4/INT8) | Conversión experimental para hardware Intel |
-| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | Apache 2.0 | safetensors (original) | Modelo base sin cuantizar; requiere GPU de gran memoria |
-| Otros modelos MoE multimodales de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| Qwen4-35B-A3B-int4-ov | 35B totales / 3B activos | no disponible | Si (imagen-texto) | Apache 2.0 | OpenVINO IR INT4/INT8 |
+| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | Si (imagen-texto) | Apache 2.0 | safetensors (presumible) |
+| Otros MoE de ~35B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor advierte que no ha sido validado por completo con OpenVINO y que depende de versiones de desarrollo (nightly) de Optimum Intel y OpenVINO GenAI; no se recomienda para producción sin validación previa.
-- Requiere OpenVINO nightly 2027.0.0.dev20261202 o superior; las versiones estables pueden no ser compatibles.
-- La cuantización INT4/INT8 puede introducir degradación de calidad frente al modelo base en FP16/BF16; no se aportan métricas de esa degradación.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de fiabilidad.
-- Idiomas soportados no documentados en esta conversión; debe consultarse la model card del modelo base.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base enlazada en la model card.
-- El tamaño del repositorio (40,4 GB) exige planificación de almacenamiento y memoria; la ejecución en CPU puede tener latencia elevada sin decodificación especulativa.
-- Longitud de contexto no documentada; no se puede garantizar el rendimiento en conversaciones de contexto largo.
+- Modelo experimental: el autor advierte explicitamente que no ha sido completamente validado con OpenVINO y que usa versiones de desarrollo de Optimum Intel y OpenVINO GenAI.
+- Dependencia de nightlies: requiere versiones especificas de desarrollo (diciembre de 2026) de OpenVINO, OpenVINO GenAI y OpenVINO Tokenizers, lo que implica inestabilidad potencial y falta de soporte a largo plazo.
+- Contexto e idiomas: no se dispone de informacion sobre la longitud de contexto ni sobre los idiomas soportados, lo que limita la evaluacion para casos de uso multilingues o de contexto largo.
+- Riesgo de alucinacion: no se proporcionan datos especificos; como todo modelo generativo, existe riesgo de alucinacion, especialmente en tareas de vision y matematicas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a los terminos del modelo base Qwen4-35B-A3B.
+- Restricciones de hardware: el formato OpenVINO IR esta orientado a hardware Intel; no es directamente ejecutable en GPU NVIDIA sin conversion adicional.
+- Compresion INT4: la cuantizacion agresiva de los expertos enrutados puede degradar la precision respecto al modelo original en tareas sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenVINO/Qwen4-35B-A3B-int4-ov
+- Repositorio Hugging Face: https://huggingface.co/OpenVINO/Qwen4-35B-A3B-int4-ov
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Documentación del formato OpenVINO IR: https://docs.openvino.ai/2026/documentation/openvino-ir-format.html
-- Guía de compresión de pesos de OpenVINO: https://docs.openvino.ai/2026/openvino-workflow/model-optimization-guide/weight-compression.html
-- OpenVINO GenAI (repositorio): https://github.com/openvinotoolkit/openvino.genai
-- Documentación de inferencia con GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
-- Notebook de Qwen4-35B-A3B con OpenVINO: https://github.com/openvinotoolkit/openvino_notebooks/tree/latest/notebooks/qwen4
+- Documentacion de OpenVINO: https://docs.openvino.ai/
+- Repositorio OpenVINO en GitHub: https://github.com/openvinotoolkit/openvino
+- OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai
 - OpenVINO Model Server: https://github.com/openvinotoolkit/model_server
-- Documentación de despliegue baremetal de OVMS: https://docs.openvino.ai/ovms_baremetal
-- NNCF (herramienta de cuantización): https://github.com/openvinotoolkit/nncf
+- NNCF (compresion de pesos): https://github.com/openvinotoolkit/nncf
+- Notebook de Qwen4-35B-A3B con OpenVINO: https://github.com/openvinotoolkit/openvino_notebooks/tree/latest/notebooks/qwen4
+- Guia de optimizacion de modelos OpenVINO: https://docs.openvino.ai/2026/openvino-workflow/model-optimization-guide/weight-compression.html
+- Formato OpenVINO IR: https://docs.openvino.ai/2026/documentation/openvino-ir-format.html
+- Documentacion de inferencia con GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- Instalacion de OpenVINO: https://docs.openvino.ai/install
+- OpenVINO en Wikipedia: https://en.wikipedia.org/wiki/OpenVINO

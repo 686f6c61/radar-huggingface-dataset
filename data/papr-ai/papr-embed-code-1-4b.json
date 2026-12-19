@@ -49,9 +49,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Best Embedding Model for Code + Text Documents in RAG? - Reddit",
-      "url": "https://www.reddit.com/r/Rag/comments/1jdmszc/best_embedding_model_for_code_text_documents_in/",
-      "snippet": "17.03.2025 ... I'd use today papr-embed-code models on hugging face https://huggingface.co/papr-ai ... Open-source embedding models: which one's the best?"
+      "title": "Powered Air Purifying Respirator | Respiratory Protection - 3M",
+      "url": "https://www.3m.com/3M/en_US/respiratory-protection-us/products/papr/",
+      "snippet": "A powered air purifying respirator (PAPR) is a system that uses a fan to deliver filtered air into a variety of headgear and facepiece …Read more"
+    },
+    {
+      "title": "PAPR System - Dräger",
+      "url": "https://www.draeger.com/en-us_us/Productfinder/Respiratory-Protection/Powered-Air-Purifying-Respirators",
+      "snippet": "Thanks to its ATEX and IECEx certifications and dedicated safety functions, this PAPR system offers reliable protection against …Read more"
     }
   ]
 }

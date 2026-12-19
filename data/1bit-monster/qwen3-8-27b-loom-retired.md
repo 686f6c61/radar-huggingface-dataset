@@ -1,81 +1,68 @@
 # 1bit-MONSTER/qwen3.8-27b-loom-retired
 
 ## Resumen
+Este repositorio, `1bit-MONSTER/qwen3.8-27b-loom-retired`, no es un modelo funcional sino una tarjeta duplicada publicada por error. Segun la propia model card, el script de publicacion derivo el nombre del repositorio del directorio de trabajo (`qwen3.8-27b`) en lugar del campo `repo` de la tarjeta, generando dos entradas para un mismo modelo. El autor marca explicitamente el repositorio como retirado ("retired") y remite al repositorio validado `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
 
-`1bit-MONSTER/qwen3.8-27b-loom-retired` es un repositorio de Hugging Face publicado por el usuario 1bit-MONSTER que, segun su propia model card, constituye un duplicado erroneo y ya retirado. El autor indica explicitamente que este repositorio se publico por error: el script de publicacion derivo el nombre del repositorio desde el directorio de trabajo (`qwen3.8-27b`) en lugar de hacerlo desde el campo `repo` de la tarjeta, de modo que un mismo modelo genero dos tarjetas. La tarjeta valida y recomendada es `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
+Por tanto, no existe informacion tecnica verificable sobre arquitectura, parametros, contexto o entrenamiento en este repositorio: la model card solo documenta el incidente de publicacion y las pruebas del repositorio canonico (tests de kernel 211/211, cobertura de lanzamiento 153/153, gates `LEVEL=quick` en PASS, especulacion 13/13 identica y borrador MTP de profundidad 3). Cualquier dato de arquitectura o rendimiento debe consultarse en el repositorio activo enlazado.
 
-El modelo subyacente seria una variante del hipotetico Qwen3.8 de 27B de parametros, empaquetada en formato GGUF y asociada a un supuesto motor de inferencia denominado "Loom", con comprobaciones de kernel y pruebas de decodificacion especulativa (MTP, multi-token prediction) segun los datos citados en la tarjeta. No obstante, la informacion disponible sobre arquitectura, datos de entrenamiento, contexto o idiomas es practicamente nula: la model card se limita a justificar la retirada del repositorio y a redirigir al valido.
-
-Por tanto, esta ficha documenta un artefacto retirado y sin valor practico para evaluacion o despliegue. Se recomienda consultar el repositorio validado enlazado por el autor. Todos los datos tecnicos que no aparecen en la informacion proporcionada se marcan como "no disponible".
+La relevancia de esta ficha es documental: sirve para identificar que este ID es un artefacto duplicado y evitar su uso en produccion o su descarga como si fuera un release.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere una variante de Qwen3 de 27B, sin confirmar) |
-| Parametros totales | 27B (inferido del identificador del repositorio, no confirmado en la model card) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (el nombre del ID sugiere 27B, no confirmado en la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio valido referenciado es GGUF) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible en este repositorio (el repositorio valido indicado es GGUF) |
+| Formato de pesos | no disponible (el repositorio canonico indica GGUF en su nombre) |
 
 ## Arquitectura y entrenamiento
-
-No se ha publicado informacion sobre la arquitectura en la model card de este repositorio. El identificador y las referencias del autor apuntan a un modelo de la familia Qwen3 de 27B de parametros, y el repositorio valido al que se redirige emplea formato GGUF. La tarjeta menciona un motor de inferencia propio ("Loom") con pruebas de kernel (211/211, cobertura de lanzamiento 153/153) y decodificacion especulativa mediante MTP con profundidad de borrador 3, medida contra un control sin borrador, pero no detalla la arquitectura del modelo ni el proceso de entrenamiento.
-
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones arquitectonicas del modelo base. Toda esta informacion debe consultarse en el repositorio validado `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
+No disponible. La model card de este repositorio no describe arquitectura, datos de entrenamiento, tokens procesados ni metodologia de alineacion (RLHF/DPO). El unico detalle tecnico mencionado es que el repositorio canonico utiliza borrador especulativo MTP de profundidad 3, medido frente a su propio control sin borrador, y que supera pruebas de kernel (211/211) y de lanzamiento (153/153), ademas de gates `LEVEL=quick` (golden, compare, consistency, spec 13/13, agent, agent_think_off, sampling). Estos datos corresponden al repositorio validado, no a este.
 
 ## Capacidades
-
-- No se documentan capacidades funcionales en la model card de este repositorio retirado.
-- El autor menciona pruebas de agente y de modo "think" desactivado (`agent`, `agent_think_off`) en el repositorio valido, lo que sugiere soporte de tool calling y razonamiento multi-paso, pero sin detalle verificable.
-- Soporte multilingue: no disponible.
-- Capacidades de vision, audio o thinking mode: no disponible.
+- No disponible: la model card no enumera capacidades del modelo.
+- La unica referencia funcional es indirecta: el repositorio canonico menciona pruebas de "agent" y "agent_think_off", lo que sugiere soporte de agentes y de un modo de razonamiento con etiquetas think, pero no se detalla en este repositorio.
+- No se documenta soporte de tool calling, vision, audio ni multilingueismo en la informacion disponible.
 
 ## Casos de uso
-
-- No aplicable como modelo de produccion: el repositorio esta retirado y el propio autor desaconseja su uso.
-- Auditoria de trazabilidad: util unicamente para reconstruir el incidente de publicacion duplicada descrito en la tarjeta.
-- Referencia de metadatos: sirve para verificar la correccion del pin del SDK mencionada por el autor.
-- Para cualquier caso de uso real (generacion de texto, codigo, agentes o razonamiento), debe emplearse el repositorio validado `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
-- Integracion en pipelines: no recomendada, al no existir pesos ni configuracion validados en este repositorio.
-- Evaluacion comparativa: sin datos de benchmarks ni pesos verificables, no es un candidato valido.
+- Ninguno recomendado: el repositorio esta retirado y es un duplicado publicado por error.
+- Trazabilidad y auditoria: consultar este repositorio para verificar el incidente de publicacion descrito en la model card (issue engine#3730 y decision engine#3723).
+- Referencia de nombres: usar este ID para evitar confusiones al resolver dependencias que apunten al nombre derivado del directorio de trabajo.
+- Migracion: redirigir cualquier script o descarga hacia `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
+- Documentacion interna: incluir el aviso de retirada en catalogos de modelos para evitar descargas accidentales.
+- Formacion de equipos: usar el caso como ejemplo de fallo en scripts de publicacion que derivan nombres de repositorio de rutas locales.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible (no hay pesos confirmados en este repositorio).
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; el autor redirige a una variante GGUF, lo que sugeriria compatibilidad con llama.cpp u Ollama, sin confirmacion.
+- Opciones de despliegue: no disponible (el repositorio canonico sugiere formato GGUF, compatible con llama.cpp y Ollama, pero no se confirma aqui).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
+No disponible. No hay datos tecnicos de este repositorio para comparar con alternativas. El unico comparable directo es el repositorio canonico del mismo autor:
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| `1bit-MONSTER/qwen3.8-27b-loom-retired` | 27B (inferido) | no disponible | MIT | Retirado, duplicado |
-| `1bit-MONSTER/Qwen3.8-27B-GGUF-loom` | 27B (inferido) | no disponible | no disponible | Valido segun el autor |
-| Alternativas de la familia Qwen3 | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para una comparativa tecnica rigurosa con modelos de la misma categoria.
+| Modelo | Estado | Licencia | Notas |
+|---|---|---|---|
+| 1bit-MONSTER/qwen3.8-27b-loom-retired | Retirado (duplicado) | MIT | Publicado por error; no usar |
+| 1bit-MONSTER/Qwen3.8-27B-GGUF-loom | Activo (validado) | MIT | Repositorio canonico recomendado por el autor |
 
 ## Limitaciones y advertencias
-
-- Repositorio retirado por el propio autor: no debe usarse en produccion ni como fuente de pesos.
-- Duplicado de otro repositorio; el mantenimiento y las correcciones se aplican unicamente al repositorio valido.
-- Ausencia total de especificaciones tecnicas verificables (contexto, cuantizaciones, idiomas, formato de pesos).
-- Sin resultados de benchmarks publicados; imposible evaluar calidad o sesgos.
-- Riesgo de alucinacion y sesgos: no evaluable por falta de informacion.
-- Licencia MIT declarada, pero al no haber pesos ni documentacion validada, su aplicabilidad practica es dudosa.
-- El identificador "qwen3.8" no corresponde a ninguna version publicada oficialmente de Qwen en la informacion disponible; tratelo como no verificado.
+- Repositorio retirado: el autor lo declara duplicado y no release; no debe usarse en produccion.
+- Ausencia total de especificaciones: no hay arquitectura, parametros, contexto ni formatos de pesos documentados.
+- Riesgo de confusion: el nombre del ID (`qwen3.8-27b`) puede llevar a descargar este artefacto en lugar del canonico.
+- Licencia MIT declarada, pero sin garantias tecnicas asociadas al contenido del repositorio.
+- Sin datos de sesgos, alucinacion o limitaciones idiomaticas: no evaluables a partir de la informacion disponible.
+- El nombre sugiere una base Qwen3.8 de 27B, pero no esta confirmado en la model card; no asumir capacidades derivadas de esa suposicion.
 
 ## Enlaces
-
 - Repositorio retirado: https://huggingface.co/1bit-MONSTER/qwen3.8-27b-loom-retired
-- Repositorio valido recomendado por el autor: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-GGUF-loom
+- Repositorio canonico recomendado: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-GGUF-loom
+- Referencias de seguimiento citadas en la model card: engine#3730 (tarjeta Qwen3.8-27B Loom) y engine#3723 (decision de retirada); no se proporcionan URL directas.

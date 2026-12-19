@@ -2,89 +2,74 @@
 
 ## Resumen
 
-El modelo `week10-mosquito-roi` es un detector de objetos publicado en Hugging Face por el usuario 24f1000511, orientado a la localización de mosquitos en imágenes de competición. Se distribuye como un artefacto de pesos en formato safetensors con un tamaño de repositorio de 0,4 GB, lo que sitúa el checkpoint en el rango de los modelos YOLO de escala pequeña. La model card indica explícitamente que se basa en un detector YOLO11s y que la inferencia combina varias vistas de la imagen para consolidar una única detección por imagen.
+`week10-mosquito-roi` es un modelo de deteccion de objetos publicado por el usuario `24f1000511` en Hugging Face, disenado para localizar mosquitos en fotografias tomadas con telefonos moviles en el marco de un proyecto de ciencia ciudadana. El modelo se distribuye en formato safetensors con un tamano de repositorio de 0,4 GB y esta etiquetado con la tarea `object-detection` en el pipeline de Hugging Face.
 
-El interés del modelo es acotado pero muy específico: no es un modelo de propósito general, sino un pipeline de detección afinado para una tarea concreta (una detección por imagen, típicamente un mosquito). La model card describe una estrategia de comparación de cajas obtenidas a dos escalas y tras espejado horizontal, además de registrar si se seleccionó un clasificador entrenado sobre recortes de mosquito. Esta combinación de detección multiescala, test-time augmentation con flip y posible etapa de clasificación de recortes es lo más destacable técnicamente del artefacto.
+La model card describe el dataset asociado: 7.500 imagenes de entrenamiento etiquetadas y 525 imagenes de test sin etiquetar, cada una con una caja delimitadora de mosquito y una de seis clases taxonomicas (`aegypti`, `albopictus`, `anopheles`, `culex`, `culiseta` o `japonicus/koreicus`). El conjunto presenta un fuerte desbalance de clases, ya que `albopictus` y `culex` representan aproximadamente el 89% de las muestras de entrenamiento, por lo que las clases minoritarias recibieron mayor peso durante el ajuste del clasificador de recortes.
 
-No se dispone de información sobre el número de parámetros, la composición del dataset de entrenamiento ni los resultados de benchmarks. La ficha se completa con los datos disponibles y marca explícitamente como "no disponible" todo aquello que la model card no documenta.
+El modelo es relevante en el contexto de vigilancia entomologica y salud publica, donde la identificacion automatizada de vectores (como *Aedes aegypti* o *Aedes albopictus*) a partir de fotos de ciudadanos puede complementar los sistemas tradicionales de trampas y muestreo manual. No obstante, la informacion publicada es muy escasa: no se detalla la arquitectura, el numero de parametros ni los resultados de evaluacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11s (detector de objetos de la familia YOLO, escala small) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vision, no aplica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
-| Pipeline | object-detection |
-| Tamaño del repositorio | 0,4 GB |
-| Entrada | imágenes (una detección por imagen según la model card) |
-| Estrategia de inferencia | comparación de cajas a dos escalas y tras espejado horizontal; posible selección mediante clasificador de recortes |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el backbone como YOLO11s, un detector de una etapa de la familia YOLO en su variante small. No se documentan el número de parámetros, la resolución de entrada, el número de clases ni la composición del dataset de entrenamiento. Tampoco se especifican técnicas de aumento de datos, función de pérdida, épocas ni si hubo destilación o fine-tuning desde un checkpoint preentrenado.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. El pipeline declarado es `object-detection`, lo que sugiere un modelo de vision por computador con un cabezal de deteccion de cajas delimitadoras, pero no se especifica si se trata de un detector de una etapa (tipo YOLO o DETR) o de dos etapas (tipo Faster R-CNN), ni el backbone empleado.
 
-La innovación descrita se sitúa en la fase de inferencia más que en la de entrenamiento: el autor compara las cajas detectadas a dos escalas distintas y tras aplicar un espejado horizontal, y registra en la configuración si se ha seleccionado un clasificador entrenado sobre recortes de mosquito. Este esquema de test-time augmentation y verificación posterior sugiere un pipeline de dos etapas (detección y clasificación de recortes) orientado a maximizar la precisión de una única localización por imagen, en lugar de a la detección densa de múltiples instancias.
+Respecto al entrenamiento, la model card indica que se uso un conjunto de 7.500 imagenes etiquetadas con una caja por imagen y una etiqueta de especie entre seis clases. El desbalance de clases se mitigo mediante ponderacion de las clases minoritarias durante el ajuste del clasificador de recortes (*crop classifier*), lo que sugiere un enfoque en dos fases: primero deteccion de la region del mosquito y despues clasificacion de la especie sobre el recorte. No se detallan el numero de epocas, la funcion de perdida, el optimizador ni si hubo aumento de datos.
 
 ## Capacidades
 
-- Detección de objetos en imágenes, con salida de cajas delimitadoras sobre la clase objetivo (mosquito).
-- Configuración de una detección por imagen, según indica la model card.
-- Comparación de detecciones a dos escalas de la imagen para consolidar la caja final.
-- Test-time augmentation mediante espejado horizontal de la entrada.
-- Registro de si se aplicó un clasificador sobre recortes de mosquito como etapa de verificación.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling ni agentes.
-- No se documentan capacidades multilingües (modelo puramente visual).
+- Deteccion de mosquitos en imagenes: localizacion mediante caja delimitadora de un mosquito por imagen.
+- Clasificacion taxonomica en seis clases: `aegypti`, `albopictus`, `anopheles`, `culex`, `culiseta` y `japonicus/koreicus`.
+- Procesamiento de fotografias tomadas con telefonos moviles, segun el origen declarado de los datos.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no aplica a un detector de imagenes).
+- No se documentan capacidades de vision adicionales (segmentacion, conteo multiple, etc.).
 
 ## Casos de uso
 
-- Monitorización entomológica automatizada: el modelo puede procesar imágenes de trampas o capturas de campo para localizar mosquitos y alimentar recuentos poblacionales, aprovechando su configuración de una detección por imagen.
-- Vigilancia de vectores en salud pública: integrado en un pipeline de cámaras o trampas con cebos, permite generar alertas tempranas de presencia de mosquitos en zonas de riesgo, con revisión humana de las cajas detectadas.
-- Control de calidad en cría de insectos: en instalaciones de cría masiva (por ejemplo, para técnicas de insecto estéril), el detector puede verificar la presencia y posición de individuos en imágenes de muestreo.
-- Investigación en ecología de vectores: como componente de un sistema de anotación asistida, el modelo propone cajas que un investigador valida, reduciendo el coste de etiquetado manual de grandes colecciones de imágenes.
-- Filtrado previo en datasets de competición: dado que la model card menciona imágenes de competición, el detector sirve para descartar imágenes sin mosquito o para priorizar las que contienen una detección con alta confianza antes de una revisión manual.
-- Despliegue en el borde (edge): con un backbone YOLO11s y un repositorio de 0,4 GB, es plausible ejecutarlo en dispositivos con GPU integrada o aceleradores ligeros para inferencia en tiempo casi real, siempre que se valide el rendimiento en el hardware concreto.
-- Verificación en dos etapas: el clasificador de recortes mencionado en la model card puede usarse para reducir falsos positivos del detector en imágenes con objetos que se parecen a un mosquito.
+- Vigilancia entomologica ciudadana: procesar lotes de fotos enviadas por voluntarios para localizar y preclasificar mosquitos, reduciendo el trabajo manual de triaje antes de la revision por un entomologo.
+- Sistemas de alerta temprana de vectores: integrar el detector en una aplicacion movil que avise de la presencia de especies de interes sanitario (por ejemplo, *Aedes aegypti*) en una zona geografica concreta.
+- Monitorizacion de campañas de control vectorial: analizar imagenes de trampas o capturas para estimar la composicion de especies antes y despues de una intervencion.
+- Apoyo a la investigacion en biodiversidad: clasificar automaticamente muestras fotograficas de mosquitos en estudios de distribucion de especies, aprovechando las seis clases taxonomicas cubiertas.
+- Filtrado previo en pipelines de datos: descartar imagenes sin mosquito o generar recortes candidatos que alimenten un clasificador de mayor precision o un modelo especializado.
+- Educacion y divulgacion: herramientas interactivas que identifiquen la especie probable a partir de una foto del usuario, con la advertencia de que no sustituye una identificacion experta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, recall, mAP ni comparaciones cuantitativas con otros detectores.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con un repositorio de 0,4 GB y un backbone YOLO11s, la inferencia en FP32 o FP16 debería caber holgadamente en GPUs de consumo, pero no se documentan cifras.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del artefacto, es razonable esperar que funcione en RTX 3060/4060 o superiores, si bien esto no está confirmado por el autor.
-- ¿Cabe en GPU de consumo? Muy probablemente sí, dado el tamaño del checkpoint, pero no se aporta confirmación ni requisitos mínimos.
-- Opciones de despliegue: no se documentan. Al tratarse de pesos en safetensors de un detector YOLO, sería necesario un runtime compatible con la arquitectura (por ejemplo, Ultralytics u otro framework que cargue el checkpoint); no se confirma ninguno en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,4 GB en safetensors, lo que sugiere que el modelo cabe holgadamente en GPU de consumo, pero no se especifica el peso exacto ni la precision.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, es probable que funcione en GPU de consumo como RTX 3060 o superiores, pero es una estimacion no confirmada por el autor.
+- Cabe en consumer GPU: probablemente si, dado el tamano del repositorio (0,4 GB), aunque no hay confirmacion oficial.
+- Opciones de despliegue: no se documentan. Al estar en safetensors y con pipeline `object-detection`, deberia poder cargarse con la libreria `transformers` si el modelo sigue la interfaz estandar, pero no se especifica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| week10-mosquito-roi | YOLO11s (detector) | no disponible | no aplica | AGPL-3.0 | Hugging Face, 0 descargas |
-| YOLO11s (modelo base oficial) | Detector de una etapa | no disponible en esta ficha | no aplica | AGPL-3.0 (según distribución oficial) | Público |
-| Otros detectores afinados para insectos | no disponible | no disponible | no aplica | variable | no disponible |
-
-No se dispone de datos cuantitativos para comparar rendimiento con alternativas. La comparación se limita a la arquitectura declarada y a la licencia.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de deteccion de mosquitos con los que establecer una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: entrenado para localizar mosquitos en imágenes de competición; no se documenta su comportamiento fuera de ese dominio.
-- Sin métricas publicadas: no hay mAP, precisión ni recall, por lo que no es posible evaluar su calidad objetivamente antes de probarlo.
-- Sin información sobre el dataset: se desconoce el número de imágenes, la procedencia, la resolución y las condiciones de captura, lo que impide juzgar la generalización.
-- Riesgo de alucinación en detección: como todo detector, puede producir falsos positivos en imágenes con texturas u objetos similares; la etapa de clasificador de recortes descrita parece orientada a mitigarlo, pero no se cuantifica su efecto.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere analizar el cumplimiento y, en su caso, liberar el código derivado. No es una licencia permisiva.
-- Sin soporte de idiomas ni texto: no es un modelo de lenguaje; no debe esperarse generación de texto, razonamiento ni tool calling.
-- Autoría y mantenimiento: repositorio con 0 descargas y 0 likes, publicado por un usuario individual; no hay garantía de soporte, actualizaciones ni corrección de errores.
-- Fecha de creación futura en los metadatos (2026-12-08): conviene verificar la integridad y procedencia del artefacto antes de usarlo en producción.
+- Informacion muy escasa: no se documentan arquitectura, parametros, datos de evaluacion ni metricas (mAP, precision, recall), lo que impide valorar su rendimiento real.
+- Desbalance de clases severo en entrenamiento: `albopictus` y `culex` concentran cerca del 89% de las muestras, por lo que el rendimiento en clases raras (`aegypti`, `anopheles`, `culiseta`, `japonicus/koreicus`) es probablemente inferior y debe validarse antes de uso en produccion.
+- Una sola caja por imagen: el dataset de entrenamiento contiene una unica caja por foto, por lo que el modelo puede fallar en imagenes con varios mosquitos.
+- Sesgo de dominio: las imagenes provienen de telefonos moviles en un proyecto de ciencia ciudadana, lo que puede limitar la generalizacion a otros dispositivos, condiciones de iluminacion o resoluciones.
+- Riesgo de confusion taxonomica: especies morfologicamente similares pueden clasificarse erroneamente; no se recomienda su uso como unico criterio en decisiones sanitarias.
+- Licencia AGPL-3.0: es una licencia copyleft fuerte. El uso comercial es posible, pero si se distribuye el modelo o se ofrece como servicio en red, pueden activarse obligaciones de liberar el codigo fuente derivado. Debe revisarse con el equipo legal antes de integrarlo en productos propietarios.
+- Sin garantias de mantenimiento: el repositorio tiene 0 descargas y 0 likes, y no se documenta soporte ni actualizaciones futuras.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/24f1000511/week10-mosquito-roi
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/24f1000511/week10-mosquito-roi

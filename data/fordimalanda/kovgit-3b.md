@@ -2,74 +2,91 @@
 
 ## Resumen
 
-Kovgit-3b es un modelo publicado en Hugging Face por el usuario fordimalanda bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un modelo de aproximadamente 3.000 millones de parametros, aunque la model card no aporta ninguna confirmacion explicita sobre arquitectura, tamano real ni proceso de entrenamiento. El repositorio se creo y actualizo el mismo dia (10 de diciembre de 2026) y no registra descargas, lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+Kovgit-3b es un modelo de 3.000 millones de parámetros especializado en tareas de Git, obtenido mediante fine-tuning de Qwen2.5-Coder-3B-Instruct. Lo desarrolla Fordi Malanda (usuario fordimalanda en Hugging Face) y está entrenado sobre el dataset propio kovgit-dataset para convertir diffs de código y contexto de repositorio en artefactos Git estandarizados: mensajes de commit convencionales, descripciones de pull request, informes de issue, changelogs, planes de commits atómicos, revisiones pre-commit, fusión de mensajes y recomendaciones de versionado SemVer.
 
-La informacion disponible es minima: la model card se limita a la declaracion de licencia Apache 2.0, sin secciones de descripcion, uso previsto, datos de entrenamiento, evaluacion ni limitaciones. No hay metadatos de pipeline, idiomas soportados ni formato de pesos declarados en la informacion proporcionada.
+El modelo se distingue por una interfaz de prompting muy estructurada con etiquetas `[TASK: ...]` y `[LANG: ...]`, y por soportar instrucciones en inglés, francés, español y portugués. Su interés actual reside en que automatiza tareas repetitivas del flujo de trabajo con Git mediante un modelo pequeño que puede ejecutarse en hardware modesto, integrándose en CLIs, hooks y pipelines de CI.
 
-Por tanto, esta ficha se limita a reflejar los datos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos aspectos que la model card no cubre. No se debe asumir ninguna capacidad, rendimiento o comportamiento del modelo mas alla de lo aqui documentado.
+Al estar basado en Qwen2.5-Coder-3B-Instruct, hereda la arquitectura Transformer decoder-only de Qwen2.5 y un contexto de 32.768 tokens (dato de la familia base, no confirmado en la model card de Kovgit-3b). La model card indica que el modelo hereda las restricciones comerciales de la Qwen Research License, lo que entra en tensión con la licencia Apache 2.0 declarada en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~3B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-3B-Instruct) |
+| Parametros totales | 3B (aproximadamente 3.000 millones) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la model card; la familia Qwen2.5-Coder-3B-Instruct soporta 32.768 tokens |
+| Tipos de cuantizacion | No disponible (formato base safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | EN, FR, ES, PT (según la model card) |
+| Licencia | Apache 2.0 declarada en metadatos; la model card advierte de restricciones comerciales heredadas de la Qwen Research License |
+| Formato de pesos | Safetensors (formato estándar de Hugging Face; no se especifica en la model card) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa.
+Kovgit-3b es un fine-tuning de Qwen2.5-Coder-3B-Instruct, un Transformer decoder-only denso de 3B parámetros. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset kovgit-dataset ni si se aplicaron técnicas de RLHF o DPO. La model card únicamente indica que el ajuste se realizó para ejecutar ocho tareas concretas mediante un formato ChatML estricto.
+
+Las ocho tareas son: COMMIT (mensajes de commit convencionales), SPLIT (planificación de commits atómicos), PR (descripciones de pull request en Markdown), ISSUE (informes de issue en Markdown), RELEASE (generación de changelog), CHECK (comprobaciones de sanidad pre-commit), SQUASH (fusión de mensajes de commit) y BUMP (recomendaciones de versión SemVer). El modelo espera un prompt con las etiquetas `[TASK: ...]`, `[LANG: ...]`, una línea `Repo:` y un bloque `Diff:` con el diff en formato Git estándar.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion proporcionada.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues.
-- No hay confirmacion de modos especiales (thinking mode, vision, audio).
+- Generación de mensajes de commit en formato Conventional Commits a partir de un diff.
+- Planificación de commits atómicos (SPLIT) para dividir cambios grandes en unidades coherentes.
+- Redacción de descripciones de pull request en Markdown.
+- Generación de informes de issue en Markdown.
+- Creación de changelogs a partir del historial de cambios (RELEASE).
+- Comprobaciones de sanidad pre-commit (CHECK) sobre el diff.
+- Fusión de mensajes de commit (SQUASH).
+- Recomendación de incremento de versión SemVer (BUMP).
+- Instrucciones multilingües en inglés, francés, español y portugués mediante la etiqueta `[LANG: XX]`.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Evaluacion experimental en entornos de investigacion: el modelo puede descargarse y probarse en tareas controladas para determinar empiricamente sus capacidades, dado que no hay documentacion oficial al respecto.
-- Pruebas de integracion en pipelines de inferencia: util para verificar compatibilidad con frameworks como vLLM, llama.cpp u Ollama antes de adoptar el modelo en un flujo de trabajo.
-- Comparacion de referencia en estudios de modelos pequenos: sirve como punto de partida para contrastar con modelos de ~3B parametros ampliamente documentados.
-- Prototipado interno con licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificacion, lo que facilita experimentos sin restricciones legales adicionales.
-- Analisis de reproducibilidad: al no existir model card detallada, el modelo puede usarse como caso de estudio sobre publicaciones sin documentacion suficiente.
-- Fine-tuning exploratorio: si el formato de pesos lo permite, podria servir como base para ajuste fino, aunque esto requiere verificacion previa de los artefactos del repositorio.
+- Automatización de mensajes de commit en hooks pre-commit: el modelo recibe el diff en staging y devuelve un mensaje Conventional Commits; al ser un modelo de 3B puede ejecutarse localmente en la máquina del desarrollador sin enviar código a servicios externos.
+- Generación automática de descripciones de pull request en plataformas como GitHub o GitLab: integrado en un bot que lee el diff de la rama y produce el cuerpo Markdown de la PR con la tarea PR.
+- Planificación de commits atómicos en revisiones de código: la tarea SPLIT permite proponer una secuencia de commits lógicos a partir de un diff grande, útil en equipos que exigen historial limpio.
+- Generación de changelogs en pipelines de release: la tarea RELEASE convierte el rango de commits entre dos tags en notas de versión en Markdown, y BUMP sugiere el siguiente número SemVer.
+- Redacción de issues a partir de logs o diffs: la tarea ISSUE permite convertir una descripción técnica de un fallo en un informe estructurado en Markdown.
+- Comprobaciones pre-commit en CI: la tarea CHECK puede señalar problemas en el diff antes de aceptar un push, funcionando como un primer filtro automático.
+- Soporte multilingüe en equipos internacionales: con `[LANG: ES]` o `[LANG: FR]` el modelo genera artefactos Git en el idioma del equipo, útil en repositorios con contribuyentes de varios países.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un modelo de ~3B parametros en FP16 se requeririan aproximadamente 6-7 GB, y en cuantizacion de 4 bits alrededor de 2-3 GB, pero estos valores son estimaciones genericas no confirmadas por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; si el modelo es efectivamente de ~3B parametros, cabria en GPUs consumer con 8 GB o mas de VRAM, pero no hay verificacion oficial.
-- Opciones de despliegue: no disponible; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: alrededor de 6-7 GB en FP16/BF16 para un modelo de 3B; aproximadamente 2-3 GB en cuantización de 4 bits (estimación basada en el tamaño del modelo, no publicada por el autor).
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para FP16 (RTX 3060 Ti, RTX 4060, RTX 4070); A100, H100 o L4 para despliegues con mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más en FP16 y en tarjetas de 4-6 GB con cuantización de 4 bits.
+- Opciones de despliegue: al ser un modelo basado en Qwen2.5 con pesos safetensors, es compatible con vLLM, TGI, llama.cpp (tras conversión a GGUF) y Ollama (tras conversión); el autor no documenta un despliegue específico.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no permite identificar modelos comparables con datos verificables de parametros, contexto o rendimiento para este modelo concreto.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kovgit-3b | 3B | No disponible (32.768 en la base) | Tareas Git (8 tareas) | Apache 2.0 declarada; restricciones heredadas de Qwen Research License | Hugging Face |
+| Qwen2.5-Coder-3B-Instruct | 3B | 32.768 | Código general e instrucciones | Qwen Research License | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 | Código general e instrucciones | Qwen Research License | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 | Código general e instrucciones | Qwen Research License | Hugging Face |
+
+La comparativa se limita a la familia base porque no se dispone de información sobre otros modelos especializados en tareas Git de tamaño comparable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre datos de entrenamiento, sesgos, evaluacion ni uso previsto.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre alineacion o ajuste.
-- Sin datos sobre sesgos conocidos ni sobre composicion del dataset.
-- Sin confirmacion de idiomas soportados; no se puede asumir un rendimiento adecuado en castellano.
-- Sin confirmacion del formato de pesos ni de los artefactos disponibles en el repositorio.
-- Licencia Apache 2.0 declarada, que en principio permite uso comercial, pero al no haber documentacion adicional no se puede verificar si existen restricciones adicionales por los datos de entrenamiento.
-- Cero descargas y un solo "like": no hay evidencia de uso por parte de la comunidad ni de validacion externa.
-- No recomendado para produccion sin una evaluacion empirica previa por parte del equipo adoptante.
+- Sesgos conocidos: no disponibles; al ser un fine-tuning de Qwen2.5-Coder-3B-Instruct, puede heredar los sesgos del modelo base.
+- Riesgo de alucinación: no se han publicado evaluaciones; en tareas de generación de changelogs o issues puede inventar referencias a cambios no presentes en el diff.
+- Limitaciones de contexto o idioma: la model card solo declara soporte para EN, FR, ES y PT; el rendimiento en otros idiomas no está documentado.
+- Restricciones de licencia: existe una contradicción entre la licencia Apache 2.0 de los metadatos y la advertencia de la model card sobre restricciones comerciales heredadas de la Qwen Research License; conviene verificar la licencia aplicable antes de un uso comercial.
+- El modelo requiere un formato de prompt estricto (`[TASK: ...]`, `[LANG: ...]`, `Repo:`, `Diff:`); fuera de ese formato el comportamiento no está garantizado.
+- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para flujos que requieran invocación de funciones.
+- El número de descargas es 0 y el modelo se creó en diciembre de 2026, por lo que carece de validación comunitaria.
+- No se han publicado benchmarks ni evaluaciones independientes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fordimalanda/kovgit-3b
+- Dataset: https://huggingface.co/datasets/fordimalanda/kovgit-dataset
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Perfil del autor: https://github.com/fordimalanda

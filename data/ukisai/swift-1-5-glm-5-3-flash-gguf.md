@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Swift 1.5 GLM-5.3-Flash es una variante cuantizada en formato GGUF del modelo razonador Swift1.5-GLM-5.3-Flash, desarrollado por UkisAI como derivado eficiente de GLM-5.3-Flash (zai-org). El modelo se centra en resolver el problema del "overthinking" (razonamiento excesivo) en modelos de razonamiento: penaliza los tokens asociados a patrones patológicos de sobre-pensamiento y aplica post-training posterior para recuperar la precision, logrando un uso de tokens de razonamiento un 57,7% menor y una aceleracion de 2,4x con una perdida de precision inferior al 1% frente al modelo base en maximo esfuerzo de razonamiento.
+Swift 1.5 GLM-5.3-Flash es una variante derivada de GLM-5.3-Flash desarrollada por UkisAI, orientada a reducir el consumo de tokens de razonamiento sin sacrificar precision. Se distribuye en este repositorio unicamente como cuantizaciones GGUF, generadas con llama.cpp a partir de los pesos originales en safetensors, para su uso en runtimes compatibles como `llama-server`.
 
-La version GGUF permite ejecutar el modelo con runtimes compatibles con llama.cpp, como `llama-server`, lo que facilita su despliegue local sin depender de la pila de safetensors completa. El modelo es multimodal (image-text-to-text), de tipo MoE, con 320.759.404.382 parametros totales, y ha recibido post-training especifico para tareas de codigo y agentes de largo horizonte, como uso de terminal e ingenieria de software. Es relevante ahora porque aborda uno de los principales cuellos de botella practicos de los modelos razonadores: el coste y la latencia de las trazas de razonamiento largas.
+El modelo es de tipo MoE (mixture of experts) con 320.759.404.382 parametros totales segun los metadatos del Hub, y esta especializado en tareas agenticas, uso de terminal y razonamiento eficiente. Su propuesta principal es un post-entrenamiento que penaliza los tokens asociados a "sobrepensamiento" patologico en lugar de recortar directamente la longitud del razonamiento, logrando, segun el autor, un 57,7 % menos de tokens de pensamiento, una aceleracion de 2,4x y una perdida de precision inferior al 1 % frente al modelo base.
+
+Es relevante ahora porque el coste de los tokens de razonamiento es uno de los principales cuellos de botella economicos y de latencia en despliegues agenticos de produccion, y este modelo ofrece una alternativa cuantizada y ejecutable localmente con llama.cpp sobre un modelo base de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), derivada de GLM-5.3-Flash (familia glm5_next) |
-| Parametros totales | 320.759.404.382 (~320,8 B) |
+| Arquitectura | MoE (mixture of experts), segun etiquetas del repositorio |
+| Parametros totales | 320.759.404.382 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles en la informacion proporcionada) |
+| Tipos de cuantizacion | GGUF (multiples niveles; niveles concretos no detallados en la informacion disponible) |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (licencia "other", acceso con gate en Hugging Face) |
-| Formato de pesos | GGUF (version base en safetensors) |
+| Licencia | swift-open-license-1.0 (campo `license: other`) |
+| Formato de pesos | GGUF (derivado de safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-Swift 1.5 GLM-5.3-Flash parte de GLM-5.3-Flash, un modelo MoE de la familia glm5_next con aproximadamente 320,8 mil millones de parametros totales. La contribucion de UkisAI no es arquitectonica sino de post-training: identificaron los tokens vinculados a patologias de overthinking y los penalizaron sin atacar directamente la longitud del razonamiento, para despues recuperar la precision con entrenamiento adicional. El resultado son trazas de razonamiento mas cortas, con un 57,7% menos de tokens de thinking, 2,4x mas velocidad y menos del 1% de perdida de precision frente al modelo base.
+El modelo emplea una arquitectura MoE, segun las etiquetas `moe` y `glm5_next` del repositorio. Es un derivado cuantizado de `ukisai/Swift1.5-GLM-5.3-Flash`, que a su vez es un derivado de `zai-org/GLM-5.3-Flash`. La cuantizacion se realizo con llama.cpp.
 
-El entrenamiento incluye metodos de post-training adaptados especificamente a codigo y trabajo agentico de largo horizonte, como uso de terminal e ingenieria de software. Como material de partida utilizan el dataset publico `ukisai/Qwen3.8-27B-multi-turn-agent-sft` (conversaciones multi-turno de agente), aunque no se usa directamente: se re-muestrea y se convierte en entornos de RL propios. El repositorio GGUF esta derivado directamente del modelo base con llama.cpp y esta pensado para ejecutarse con runtimes compatibles como `llama-server`.
+El enfoque de entrenamiento descrito por el autor consiste en identificar los tokens vinculados a sobrepensamiento patologico y penalizarlos sin atacar directamente la longitud del razonamiento, y despues recuperar la precision mediante post-entrenamiento adicional. El resultado son trazas de razonamiento mas cortas y, segun el autor, menos errores de sobrepensamiento. Esta version incorpora ademas metodos de post-entrenamiento adaptados a programacion y trabajo agentico de horizonte largo, como uso de terminal e ingenieria de software. El dataset de entrenamiento declarado es `ukisai/Qwen3.8-27B-multi-turn-agent-sft`, aunque el autor indica que no se usa tal cual, sino re-muestreado y convertido en entornos de RL.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento eficiente: produce trazas de razonamiento un 57,7% mas cortas que el modelo base, con menos errores de overthinking.
-- Generacion de codigo: post-training especifico para programacion; el video de demostracion usa un prompt de LiveCodeBench v6.
-- Capacidades agenticas de largo horizonte: entrenado para uso de terminal (terminal-bench aparece entre sus tags) e ingenieria de software multi-paso.
-- Vision: pipeline de tipo image-text-to-text, es decir, acepta entradas de imagen y texto.
-- Formato conversacional y compatible con razonamiento por niveles de esfuerzo (se referencia "max reasoning effort" en las evaluaciones).
-- Ejecucion local mediante llama.cpp y runtimes compatibles gracias al formato GGUF.
+- Generacion de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think).
+- Razonamiento de multiples pasos y soporte para flujos agenticos.
+- Uso de terminal y tareas de ingenieria de software (etiqueta `terminal-bench`).
+- Procesamiento de imagen y texto (`image-text-to-text`), es decir, entrada multimodal.
+- Conversacion multi-turno (`conversational`).
+- Compatibilidad con endpoints (`endpoints_compatible`).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte explicito de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes de terminal y automatizacion de DevOps: el post-training especifico en uso de terminal y terminal-bench lo hace adecuado para agentes que ejecutan comandos, depuran entornos y completan tareas de ingenieria de software de varios pasos.
-- Asistentes de codigo en editores y CLIs: la reduccion del 57,7% en tokens de razonamiento y la aceleracion de 2,4x reducen la latencia percibida, algo critico para completar codigo y responder consultas tecnicas de forma interactiva.
-- Ejecucion local y privada con GGUF: al estar cuantizado en GGUF, puede desplegarse con llama.cpp u Ollama en infraestructura propia, util para organizaciones con requisitos de privacidad sobre el codigo que analizan.
-- Analisis de documentos e imagenes: su pipeline image-text-to-text permite construir flujos que combinen capturas de pantalla, diagramas o documentos con instrucciones en lenguaje natural.
-- Pipelines de razonamiento con control de coste: en produccion, donde el coste por token de thinking se acumula, la compresion de tokens manteniendo la precision permite escalar cargas de razonamiento a un coste menor.
-- Sistemas multi-turno de agente: el dataset de entrenamiento procede de conversaciones agenticas multi-turno, lo que lo orienta a chatbots tecnicos y orquestadores que mantienen contexto a lo largo de sesiones largas.
-- Evaluacion y benchmarking de eficiencia de razonamiento: al reportar metricas de tokens medios y medianos ademas de precision, es util como referencia para investigar metodos de compresion de razonamiento.
+- Agentes de terminal automatizados: el modelo esta entrenado especificamente para uso de terminal y tareas de horizonte largo, por lo que encaja en pipelines que ejecutan comandos, interpretan salidas y corrigen errores de forma iterativa.
+- Asistencia de ingenieria de software: el post-entrenamiento adaptado a programacion permite generar y revisar codigo dentro de flujos de trabajo de desarrollo, con trazas de razonamiento mas cortas que reducen la latencia por peticion.
+- Despliegue local en infraestructura propia: al estar en formato GGUF, puede ejecutarse con llama.cpp y `llama-server` sin dependencia de APIs externas, util para entornos con requisitos de privacidad.
+- Automatizacion de tareas agenticas de multiples pasos: el modelo esta orientado a razonamiento agentico, por lo que puede encadenar acciones y decisiones en flujos de trabajo complejos.
+- Procesamiento de documentos con imagen y texto: el pipeline `image-text-to-text` permite extraer informacion de capturas, diagramas o documentos escaneados combinados con instrucciones textuales.
+- Evaluacion de modelos y prototipado de investigacion: la reduccion de tokens de pensamiento (57,7 % menos segun el autor) lo hace util como referencia para estudiar eficiencia de razonamiento en entornos de investigacion.
+- Conversaciones multi-turno con contexto mantenido: la naturaleza conversacional del modelo permite construir asistentes que sostienen dialogos largos, aunque la longitud de contexto concreta no esta disponible.
 
 ## Benchmarks y rendimiento
 
-La model card publica una tabla de evaluacion comparando GLM-5.3-Flash (base) y Swift 1.5, con puntuaciones agregadas finales y metricas de tokens medios y medianos con su reduccion. Sin embargo, el contenido de la tabla esta truncado en la informacion proporcionada, por lo que no es posible reproducir las puntuaciones por benchmark.
-
-Los datos globales confirmados por el autor son:
-
-| Metrica | Valor |
-|---|---|
-| Reduccion de tokens de thinking | 57,7% |
-| Aceleracion | 2,4x |
-| Perdida de precision vs base (max reasoning effort) | <1% |
-| Benchmarks referenciados | LiveCodeBench v6 (demo), terminal-bench (tags) |
-
-No se han publicado en la informacion disponible resultados numericos completos de benchmarks como MMLU, HumanEval o GSM8K.
+La informacion proporcionada incluye una tabla de evaluacion en la model card, pero los valores numericos concretos no estan disponibles en el extracto recibido: la tabla aparece como codigo HTML/CSS sin las filas de resultados. El unico dato cuantitativo declarado en el texto es la comparacion agregada frente al modelo base GLM-5.3-Flash: 57,7 % menos tokens de pensamiento, 2,4x de aceleracion y perdida de precision inferior al 1 % en esfuerzo maximo de razonamiento. No se dispone de cifras por benchmark (MMLU, HumanEval, GSM8K, Terminal-Bench, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El modelo base tiene ~320,8 B de parametros; en formato GGUF, el tamano del repositorio completo es de 5677,3 GB, lo que indica que las cuantizaciones incluidas cubren niveles muy altos y que las variantes de baja cuantizacion seguirian requiriendo cientos de GB de memoria (por ejemplo, una cuantizacion Q2 de ~320 B de parametros rondaria los 100-130 GB, aunque esta cifra es una estimacion orientativa y no un dato publicado).
-- GPU recomendadas: no disponible oficialmente. Por el tamano del modelo, se requeririan configuraciones multi-GPU de gama datacenter (A100/H100 de 80 GB en multiples unidades) o nodos con memoria unificada amplia para las cuantizaciones mas altas.
-- Consumer GPU: con ~320 B de parametros, no cabe en GPUs de consumo tipicas (RTX 4090, RTX 5090) ni siquiera con cuantizaciones agresivas, salvo mediante descarga parcial a CPU/RAM con la penalizacion de rendimiento correspondiente.
-- Opciones de despliegue: llama.cpp y runtimes compatibles como `llama-server` (recomendado por el autor para este GGUF); Ollama podria ser viable al ser un formato GGUF estandar, aunque no se menciona explicitamente en la model card.
-- Latencia y throughput: el autor reporta una aceleracion de 2,4x respecto al modelo base gracias a la reduccion de tokens de razonamiento, pero no publica cifras absolutas de tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma concreta; con 320.759.404.382 parametros totales, incluso en cuantizaciones agresivas el modelo requiere infraestructura de multiples GPU. El tamano del repositorio es de 5739,3 GB, lo que refleja el conjunto de cuantizaciones publicadas.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el numero de parametros, se espera que requiera GPUs de centro de datos (A100, H100 o similares), aunque el autor no lo especifica.
+- Cabe en GPU de consumo: no disponible; con este numero de parametros no es viable en GPUs de consumo convencionales.
+- Opciones de despliegue: llama.cpp y `llama-server` (mencionados explicitamente); otros runtimes compatibles con GGUF no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponible; el autor declara una aceleracion de 2,4x frente al modelo base en razonamiento, sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Enfoque | Licencia |
-|---|---|---|---|---|
-| Swift 1.5 GLM-5.3-Flash (este modelo) | ~320,8 B totales (MoE) | GGUF | Razonamiento eficiente (-57,7% tokens thinking), agentes y codigo | swift-open-license-1.0 (gated) |
-| GLM-5.3-Flash (zai-org, modelo base) | ~320,8 B totales (MoE) | no disponible | Razonamiento general, trazas mas largas | no disponible |
-| Qwen3.8-27B (referenciado via dataset SFT) | 27 B (segun nombre del dataset) | no disponible | Agente multi-turno (dataset de entrenamiento) | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift 1.5 GLM-5.3-Flash (GGUF) | 320.759.404.382 (MoE) | no disponible | 57,7 % menos tokens de pensamiento y 2,4x mas rapido que GLM-5.3-Flash, con perdida <1 % segun el autor | swift-open-license-1.0 | GGUF en Hugging Face (gated) |
+| GLM-5.3-Flash (base) | no disponible | no disponible | referencia base de la comparacion | no disponible | safetensors en Hugging Face |
+| Swift 1.5 GLM-5.3-Flash (safetensors) | 320.759.404.382 (MoE) | no disponible | misma familia, sin cuantizar | swift-open-license-1.0 | safetensors en Hugging Face |
 
-Nota: la comparativa se limita a los modelos referenciados en la propia model card; no hay datos suficientes para comparar rendimientos numericos entre ellos.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio esta marcado como `gated: true`, por lo que hay que solicitar acceso y aceptar la licencia antes de descargarlo.
-- Licencia "other" (swift-open-license-1.0): las condiciones exactas de uso comercial deben revisarse en el enlace de la licencia; la model card menciona una seccion de "Enterprise licensing", lo que sugiere que pueden existir restricciones o condiciones comerciales especificas.
-- Tamano muy elevado: con ~320,8 B de parametros y un repositorio GGUF de 5677,3 GB, el despliegue requiere hardware de datacenter; no es un modelo para estaciones de trabajo individuales.
-- Datos incompletos en la model card: la tabla de evaluacion detallada y las especificaciones como longitud de contexto, parametros activos del MoE, niveles de cuantizacion GGUF disponibles e idiomas soportados no constan en la informacion proporcionada.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar informacion incorrecta con apariencia plausible; las trazas mas cortas de razonamiento podrian, en teoria, reducir la autocorreccion, aunque el autor reporta menos errores de overthinking y perdida de precision <1%.
-- Sesgos conocidos: no disponibles; no se documenta auditoria de sesgos en la model card.
-- Idiomas: no se especifican los idiomas soportados; para uso en castellano conviene verificar el comportamiento empiricamente antes de produccion.
-- Origen derivado: al ser un derivado de terceros (UkisAI) sobre GLM-5.3-Flash de zai-org, conviene revisar tanto la licencia del derivado como la del modelo base si se planea uso comercial.
+- La licencia `swift-open-license-1.0` es de tipo "other" y el repositorio esta marcado como `gated`: es necesario revisar los terminos completos antes de cualquier uso comercial o en produccion.
+- El modelo es un derivado de post-entrenamiento de GLM-5.3-Flash; los sesgos y riesgos de alucinacion heredados del modelo base no estan documentados en la informacion disponible.
+- La reduccion de tokens de pensamiento puede afectar a tareas que requieran razonamiento muy extenso; el autor declara una perdida inferior al 1 %, pero no se detallan los benchmarks concretos donde se midio.
+- No se especifican los idiomas soportados; no se puede asumir un buen rendimiento en castellano sin verificacion.
+- La longitud de contexto no esta disponible, lo que limita la planificacion de casos de uso con contexto largo.
+- El tamano del modelo (mas de 320.000 millones de parametros) implica requisitos de hardware muy elevados y costes de inferencia significativos incluso en cuantizaciones GGUF.
+- El repositorio ocupa 5739,3 GB, por lo que la descarga de todas las cuantizaciones no es practica; conviene seleccionar un unico nivel.
+- No se confirma el soporte de tool calling ni de function calling, capacidades relevantes para despliegues agenticos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ukisai/Swift-1.5-GLM-5.3-Flash-GGUF
-- Modelo base (safetensors): https://huggingface.co/ukisai/Swift1.5-GLM-5.3-Flash
-- Modelo fundacional original: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Modelo base en safetensors: https://huggingface.co/ukisai/Swift1.5-GLM-5.3-Flash
+- Modelo original GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Dataset de entrenamiento: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
 - Licencia: https://huggingface.co/ukisai/Swift-1.5-GLM-5.3-Flash-GGUF/blob/main/LICENSE
-- Website de UkisAI: https://ukisai.com
-- Pagina de producto Swift: https://ukisai.com/products/swift
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Web del autor: https://ukisai.com
+- Pagina de producto: https://ukisai.com/products/swift
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

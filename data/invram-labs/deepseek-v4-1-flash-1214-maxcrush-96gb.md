@@ -2,104 +2,105 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-MaxCrush-96GB es una cuantización extrema del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por InVRAM-Labs. El modelo original es un MoE de frontera de 748B parámetros que, en su distribución FP4/FP8, ocupa unos 510 GB y requiere típicamente 8 GPU H100 o B200. Esta versión aplica una compresión adicional de 5,6× para encajar la totalidad del backbone MoE (552B parámetros, 40 capas, 15.360 expertos enrutados) en una única GPU de 96 GB, sin offloading a CPU ni a SSD.
+DeepSeek-V4.1-Flash-1214-MaxCrush-96GB es una cuantización extrema del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por InVRAM-Labs el 15 de diciembre de 2026. Se trata de una versión comprimida a 1 bit (con componentes FP8/NVFP4/MXFP4) pensada para ejecutar un modelo MoE de 552.000 millones de parámetros en una única GPU de 96 GB, sin offloading de expertos a CPU ni a SSD.
 
-La tabla Engram opcional de 196,6B parámetros (7,8× comprimida a 24,32 GiB) se ejecuta desde RAM del host, con 0 MiB de VRAM. Según la model card, el modelo decodifica a 51-76 tok/s y reporta 85,98% en HumanEval, 73,0% en MMLU-Pro, 87,0% en GSM8K y 100% de recall literal a 32K. Está orientada a agentes de código, contexto largo y despliegue en una sola GPU de estación de trabajo.
+El modelo conserva la arquitectura MoE del original, con 15.360 expertos enrutados, 43 capas y tres capas MTP (multi-token prediction) nativas, además de una ventana de contexto de 1.048.576 tokens. La propuesta de valor es permitir inferencia de un modelo de frontera en hardware de estación de trabajo (por ejemplo, una RTX PRO 6000 Blackwell de 96 GB) en lugar de requerir clústeres de 8× H100.
 
-La relevancia actual es que permite probar un modelo de frontera de 748B en hardware de un solo acelerador, algo inusual en modelos de esta escala. La licencia es propietaria (`deepseek-mit-invram-binary`) y el runtime requerido (`invram-run`) es también de InVRAM-Labs.
+Es relevante porque reduce el tamaño de descarga de 476–510 GB a 126,8 GB (el repositorio) y habilita casos de uso de agentes de código y contexto largo en un solo acelerador, aunque con las limitaciones propias de una cuantización agresiva a 1 bit y de una licencia propietaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con mezcla de expertos), con 3 capas MTP nativas |
-| Parametros totales | 748B (552B backbone + 196,6B tabla Engram) |
+| Arquitectura | Transformer MoE con 43 capas y 3 capas MTP (multi-token prediction) |
+| Parametros totales | 552B en el backbone MoE (más una tabla Engram opcional de 196,6B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32K verificados (recall literal 100%); headroom MLA KV hasta 64K-256K+ en una tarjeta |
-| Tipos de cuantizacion | 1-bit (Max Crush), FP4 en expertos enrutados, FP8 en Engram |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | 1-bit, FP8, NVFP4, MXFP4 (KV cache en FP4) |
 | Idiomas soportados | no disponible |
-| Licencia | deepseek-mit-invram-binary (propietaria) |
-| Formato de pesos | no disponible (runtime `invram-run`, repo de 126,8 GB) |
+| Licencia | deepseek-mit-invram-binary (licencia "other", enlace a invram.ai) |
+| Formato de pesos | Pesos propietarios del runner invram-run (no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 40 capas con 15.360 expertos enrutados y 3 capas MTP (multi-token prediction) nativas, más una tabla Engram de 196,6B parámetros para memoria de conocimiento. La cuantización Max Crush reduce el backbone a 1-bit manteniendo el 100% de los expertos residentes en VRAM (90,7-93,2 GiB), con FP4 en los expertos enrutados y FP8 en la tabla Engram.
+El modelo base es un transformer MoE de DeepSeek con 552B de parámetros en el backbone, 43 capas, 15.360 expertos enrutados y tres capas MTP nativas para decodificación especulativa. InVRAM-Labs aplica su pipeline "Max Crush" para comprimir el modelo a 1 bit con componentes FP8/NVFP4/MXFP4, manteniendo el 100% de los expertos residentes en VRAM de una sola GPU de 96 GB. La KV cache MLA se almacena en FP4 con un tamaño de 895 MiB para el contexto completo de 1M tokens.
 
-No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). La innovación destacable de esta ficha es la compresión a 1-bit con decodificación en una sola GPU, el runtime `invram-run` con verificación SHA256SUMS y firma, y la decodificación acelerada con MTP (3× MTP con CUDAGraph en la versión v0.2.4 anunciada).
+La tabla Engram de 196,6B de parámetros se comprime 7,8× hasta 24,32 GiB y se ejecuta desde RAM del host (0 MiB de VRAM) o, en su defecto, desde NVMe si el host tiene menos de 48 GB de RAM. El runner invram-run v0.2.4 implementa decodificación con CUDAGraph, Split-K MLA de 64 cabezas y optimizaciones de ocupación para GPUs Blackwell (188 SM). No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto, razonamiento, código y matemáticas (según benchmarks reportados).
-- Soporte de tool calling y function calling (orientado a agentes de código).
-- Soporte de agentes y razonamiento multi-paso (coding-agent).
-- Capacidades multilingües: no disponible.
-- Contexto largo con MLA KV headroom (32K verificados, hasta 256K-1M en la versión v0.2.4 anunciada).
-- Modo MTP (multi-token prediction) para acelerar la decodificación.
-- Tabla Engram opcional para conocimiento factual (64,0% en TriviaQA-100 en modo RAM).
-- Compatible con clientes Anthropic `/v1/messages` (Claude Code) y OpenAI `/v1/chat/completions`.
+- Generación de texto y razonamiento en contexto largo (hasta 1M tokens).
+- Generación de código y tareas de agente de programación (etiqueta "coding-agent").
+- Soporte de tool calling y function calling a través de la API compatible con OpenAI y Anthropic.
+- Capacidades de agente multi-paso y razonamiento multi-turno.
+- Decodificación especulativa mediante tres capas MTP nativas.
+- Modo de contexto largo con KV cache en FP4 (895 MiB a 1M tokens).
+- Capacidades multilingües: no disponible (no se especifican idiomas).
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Agentes de código en local: el modelo soporta tool calling y está orientado a coding-agent; puede integrarse con Claude Code, Cline o Cursor mediante la API compatible con Anthropic/OpenAI en `http://127.0.0.1:8088`, ejecutando un modelo de 748B en una sola GPU de 96 GB.
-- Generación de código en producción: con 85,98% en HumanEval y soporte de tool calling, es adecuado para pipelines de CI/CD que generan parches, tests o migraciones de código.
-- Asistencia de razonamiento matemático: con 87,0% en GSM8K, puede usarse en herramientas de resolución de problemas paso a paso con verificación.
-- Análisis de repositorios y documentos largos: el contexto de 32K verificado con 100% de recall literal permite procesar ficheros y conversaciones extensas sin perder detalles.
-- Atención al cliente automatizada multi-turno: la ventana de contexto y el soporte de tool calling permiten gestionar conversaciones con historial largo e integración con sistemas externos.
-- Evaluación de modelos de frontera en hardware de estación de trabajo: útil para investigadores que quieren medir el comportamiento de un 748B sin acceso a clústeres de 8 GPU.
-- Despliegue en entornos aislados (air-gapped): la licencia y el runtime de InVRAM incluyen atestación de purga firmada para entornos sin conexión, según la model card.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales largos y documentación de producto en la misma ventana sin truncado.
+- Generación de código en producción: soporta tool calling y se integra en pipelines de CI/CD a través de la API compatible con OpenAI, permitiendo revisión de código, generación de parches y multi-file diffs.
+- Agentes de programación autónomos: con 85,98% en HumanEval y soporte de agentes multi-paso, puede ejecutarse localmente en una estación de trabajo con una sola GPU de 96 GB para tareas de refactorización y depuración.
+- Análisis de documentos extensos: la ventana de 1M tokens y el 100% de recall verbatim a 32K lo hacen adecuado para resumen y extracción de información sobre contratos, informes o bases de código completas.
+- Asistente de razonamiento matemático: con 87,0% en GSM8K, puede emplearse en tutoría y resolución de problemas paso a paso en entornos educativos o de análisis financiero.
+- Despliegue en entornos air-gapped: al ejecutarse en una sola GPU con runner local y sin dependencia de servicios en la nube, encaja en escenarios con requisitos de confidencialidad y cero retención de datos.
+- Evaluación de modelos en investigación: permite probar un modelo de frontera cuantizado a 1 bit en hardware asequible para estudiar el impacto de la compresión extrema en calidad.
 
 ## Benchmarks y rendimiento
-
-Resultados reportados en la model card (no verificados de forma independiente):
 
 | Benchmark | Resultado |
 |---|---|
 | HumanEval | 85,98% |
 | MMLU-Pro | 73,0% |
 | GSM8K | 87,0% |
-| TriviaQA-100 (modo RAM) | 64,0% |
-| Recall literal 32K | 100% |
-| Velocidad de decodificación | 51-76 tok/s (1× RTX PRO 6000 96 GB) |
+| TriviaQA-100 (con Engram en RAM) | 64,0% |
+| Recall verbatim a 32K | 100% |
+| Throughput de streaming | 84–99,3 tok/s |
+| TTFT | 107–109 ms |
+| Decode 3× MTP CUDAGraph | 40,7 ms (mejora de 1,50× frente a 61,0 ms) |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks comparativos con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 90,7-93,2 GiB para el backbone MoE completo; 0 MiB adicionales para la tabla Engram si se ejecuta en RAM del host.
-- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell de 96 GB (única tarjeta validada en la model card).
-- RAM del host: ≥ 48 GB para el modo Engram en RAM (24,32 GiB); < 4 GB si se usa el fallback NVMe.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en A100/H100 de 80 GB.
-- Opciones de despliegue: runtime `invram-run` v0.2.3 (pip install -U invram-run), con servidor local en el puerto 8088 compatible con Anthropic y OpenAI. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 51-76 tok/s en decodificación; la versión v0.2.4 anuncia hasta ~2× de throughput con 3× MTP CUDAGraph.
-- Requiere verificación SHA256SUMS y firma durante el setup.
+- VRAM estimada: 91,5–94,0 GiB para el backbone completo con contexto de 1M y KV cache FP4; 90,7 GiB en modo sin Engram.
+- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell de 96 GB (única GPU validada en la model card).
+- No cabe en GPUs de consumo (RTX 4090 de 24 GB, etc.).
+- El runner invram-run v0.2.4 requiere arquitecturas sm_70–sm_120.
+- RAM del host: al menos 48 GB para mantener la tabla Engram en RAM; si es inferior, se usa streaming desde NVMe.
+- Opciones de despliegue: invram-run v0.2.4 (runner propietario), con endpoints compatibles con OpenAI (/v1/chat/completions) y Anthropic (/v1/messages SSE). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 107–109 ms de TTFT y 84–99,3 tok/s en la configuración de referencia.
+- Arranque: menos de 50 segundos con invram-run v0.2.4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base) | 748B | no disponible | no disponible | 8× H100/B200 (~510 GB) |
-| DeepSeek-V4.1-Flash-1214-MaxCrush-96GB | 748B (552B backbone + 196,6B Engram) | 32K verificados, hasta 256K+ | deepseek-mit-invram-binary | 1× 96 GB GPU |
-| Crusher Pro (versión enterprise) | 748B | no disponible | comercial | 2× GPU (~160-220 GiB) |
+| DeepSeek-V4.1-Flash-1214 (base) | 552B MoE | 1M | no disponible | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1214-MaxCrush-96GB | 552B MoE (1-bit) | 1M | deepseek-mit-invram-binary | Hugging Face (InVRAM-Labs) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1-bit puede degradar la calidad respecto al modelo base; no se ofrecen comparativas frente al original en la model card.
-- Riesgo de alucinación no cuantificado; los benchmarks reportados son del autor y no están verificados de forma independiente.
-- Idiomas soportados no disponibles; no se garantiza comportamiento multilingüe.
-- Licencia propietaria (`deepseek-mit-invram-binary`): restricciones de uso comercial no detalladas; el uso enterprise requiere licencia Crusher Pro.
-- Dependencia del runtime propietario `invram-run` (patent pending); no es compatible con ecosistemas estándar como vLLM o llama.cpp.
-- El modo Engram en RAM requiere ≥ 48 GB de RAM del host; con menos RAM se recurre a NVMe, con posible impacto en latencia.
-- El contexto verificado es de 32K; el headroom hasta 256K-1M depende de la versión v0.2.4 anunciada, no disponible todavía.
-- El modelo base no incluye información sobre sesgos conocidos en la documentación disponible.
-- Repo de 126,8 GB; la descarga y el setup requieren espacio en disco y verificación de integridad.
+- La cuantización a 1 bit puede degradar la calidad en tareas de razonamiento complejo y generación creativa; los benchmarks publicados son del modelo cuantizado, pero no se ofrece comparación directa con el modelo base.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan mecanismos de mitigación.
+- La licencia deepseek-mit-invram-binary es propietaria y remite a invram.ai; no se detallan las restricciones de uso comercial en la información disponible.
+- El modelo depende del runner invram-run, de código propietario (patente pendiente), y no es compatible con ecosistemas estándar como llama.cpp o vLLM.
+- Los idiomas soportados no están documentados.
+- El modo con Engram requiere al menos 48 GB de RAM en el host para evitar el fallback a NVMe, que puede afectar al rendimiento.
+- La tabla Engram opcional añade 24,32 GiB de almacenamiento y complejidad operativa.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- El modelo está etiquetado como "base_model:quantized" y su uso en producción requiere validación propia de calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/InVRAM-Labs/DeepSeek-V4.1-Flash-1214-MaxCrush-96GB
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Web de InVRAM Labs: https://invram.ai
-- Repositorio del runtime: https://github.com/invram-labs/invram-run
+- Web del autor: https://invram.ai
+- Repositorio del runner: https://github.com/invram-labs/invram-run
 - Benchmark agent-smoke-50: https://github.com/invram-labs/agent-smoke-50
 - Contacto enterprise: enterprise@invram.ai

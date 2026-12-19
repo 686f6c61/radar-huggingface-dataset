@@ -1,93 +1,68 @@
 # ESENJA/ABRAINA
 
 ## Resumen
+ABRAINA es un modelo de generación de texto publicado por ESENJA en Hugging Face bajo el identificador `ESENJA/ABRAINA`. Se distribuye con la etiqueta `pipeline_tag: text-generation`, está orientado al inglés (`language: en`) y se presenta con etiquetas genéricas como `agi` y `ai`. La model card no incluye descripción funcional, arquitectura, tamaño ni datos de entrenamiento.
 
-ABRAINA es un repositorio de modelo publicado en Hugging Face por el usuario ESENJA bajo el identificador `ESENJA/ABRAINA`. En el momento de redactar esta ficha, el repositorio no contiene una model card sustantiva: el unico contenido declarado es un bloque de metadatos de licencia (`license: other`, `license_name: abraina`) junto con un enlace a los terminos. No hay informacion publica sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni capacidades.
+El modelo se declara a sí mismo como `base_model`, lo que indica que el repositorio se presenta como un ajuste sobre sí mismo o como un modelo base sin derivados declarados; no hay información adicional que permita reconstruir su linaje. Con 0 descargas y 0 likes en el momento de la consulta, se trata de un artefacto sin tracción pública ni documentación técnica verificable.
 
-Los metadatos del repositorio indican cero descargas y cero likes, con fecha de creacion y de ultima actualizacion identicas (13 de septiembre de 2026), lo que sugiere que no ha habido iteraciones posteriores ni validacion por parte de la comunidad. Tampoco se especifican el pipeline de inferencia ni los idiomas soportados.
+Su relevancia actual es limitada desde el punto de vista de evaluación técnica: no hay benchmarks, no hay especificaciones de contexto o cuantización y la licencia es personalizada (`abraina`), lo que exige revisar el enlace de licencia antes de cualquier uso. Esta ficha se limita a reflejar lo que el autor declara y marca explícitamente como "no disponible" todo lo que no consta.
 
-En consecuencia, esta ficha no puede evaluar el modelo en terminos tecnicos: se limita a documentar los metadatos disponibles, marcar explicitamente las incognitas y advertir de los riesgos de adoptar un artefacto sin documentacion tecnica ni licencia estandar reconocida.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | abraina (identificador `other` en Hugging Face); terminos no publicados en el repositorio |
+| Idiomas soportados | inglés (`en`) según la model card |
+| Licencia | `other`, con `license_name: abraina` y enlace a `www.abraina.com/license` |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura en la model card. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un SSM, ni el número de parámetros, capas, cabezas de atención o dimensión de los embeddings.
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM, hibrida u otra), no indica el numero de tokens de entrenamiento, no detalla la composicion del dataset ni menciona tecnicas de alineacion como RLHF, DPO o similares. Tampoco hay informacion sobre innovaciones tecnicas, metodos de decodificacion o procesos de post-entrenamiento.
-
-No se ha localizado ningun paper, informe tecnico, entrada de blog ni repositorio de codigo asociado al modelo a traves de la busqueda web realizada.
+Tampoco hay datos sobre el proceso de entrenamiento: no se indica el número de tokens, la composición del dataset, si hubo fases de instrucción, RLHF, DPO o ajuste supervisado, ni si se emplearon técnicas como decodificación especulativa o atención lineal. La única referencia estructural es la etiqueta `base_model: ESENJA/ABRAINA` con el sufijo `finetune`, que apunta a un ajuste sobre el propio repositorio, sin más detalle.
 
 ## Capacidades
-
-No disponible. Al no existir documentacion tecnica, no es posible confirmar ninguna capacidad concreta:
-
-- Generacion de texto: no verificable.
-- Razonamiento, matematicas o generacion de codigo: no verificable.
-- Soporte de tool calling o function calling: no verificable.
-- Soporte de agentes y razonamiento multi-paso: no verificable.
-- Capacidades multilingues: no verificable.
-- Capacidades especiales (modo thinking, vision, audio, etc.): no verificable.
-
-Cualquier afirmacion sobre las capacidades de este modelo requeriria una evaluacion empirica directa por parte de quien lo descargue, y dicha evaluacion no puede anticiparse desde los metadatos publicados.
+- Generación de texto en inglés, según la etiqueta `pipeline_tag: text-generation` y el campo `language: en`.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta capacidad multilingüe más allá del inglés declarado.
+- No consta modo de razonamiento extendido (etiquetas think), visión, audio ni otras modalidades.
+- No consta información sobre capacidades de código, matemáticas o razonamiento especializado.
 
 ## Casos de uso
-
-No es posible enumerar casos de uso concretos y realistas, porque no se dispone de informacion sobre tamano, contexto, licencia efectiva ni capacidades del modelo. Inventar escenarios de aplicacion seria especulativo y contrario al principio de rigor de esta ficha.
-
-A modo de orientacion, lo unico que puede afirmarse es que cualquier adopcion en produccion exigiria, como minimo, completar estas verificaciones previas:
-
-| Verificacion previa | Estado |
-|---|---|
-| Confirmar la arquitectura y el numero de parametros | pendiente; dato no publicado |
-| Confirmar la longitud de contexto real | pendiente; dato no publicado |
-| Confirmar los idiomas soportados y su calidad | pendiente; dato no publicado |
-| Confirmar los terminos exactos de la licencia `abraina` | pendiente; enlace no resuelto de forma fiable |
-| Confirmar la procedencia y legalidad de los datos de entrenamiento | pendiente; dato no publicado |
-| Ejecutar una evaluacion propia de calidad y sesgos | pendiente; sin benchmarks publicados |
+- Prototipado de generación de texto en inglés: el modelo puede emplearse como base para experimentos de generación condicionada por prompt mediante la API de `transformers` o `text-generation-inference`, siempre que se verifique primero la licencia personalizada.
+- Evaluación comparativa interna: sirve como punto de referencia en pruebas A/B frente a modelos documentados, aunque la ausencia de benchmarks publicados obliga a generar las métricas propias.
+- Investigación sobre modelos con licencia personalizada: útil para estudiar cómo se estructuran repositorios con licencias no estándar y metadatos mínimos.
+- Filtrado y clasificación de texto en inglés: uso potencial en tareas de etiquetado o generación de resúmenes breves, sujeto a validación empírica previa.
+- Generación de datos sintéticos en inglés para pipelines de aumento de datos, con revisión humana obligatoria por el riesgo de alucinación no caracterizado.
+- Integración en demos de Hugging Face Spaces: el pipeline de text-generation permite desplegar una demo interactiva sin infraestructura adicional, aunque el rendimiento real es desconocido.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar asociados a este repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-No disponible. Los requisitos de hardware dependen directamente del numero de parametros, la arquitectura y el regimen de cuantizacion, y ninguno de esos datos esta publicado. En consecuencia:
-
-- VRAM estimada para inferencia: no disponible (imposible de calcular sin conocer el tamano del modelo).
+- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no verificable. No puede confirmarse si cabe en tarjetas como una RTX 4090, 3090 o similares.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible, ya que se desconoce el formato de pesos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no consta compatibilidad declarada con vLLM, llama.cpp, Ollama o TGI; el formato de pesos no está indicado.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. No es posible identificar modelos comparables porque se desconocen el tamano, la arquitectura, el contexto, la licencia efectiva y el rendimiento de ABRAINA. Sin esos datos, cualquier tabla comparativa seria una invencion.
+No disponible. La información proporcionada no permite identificar modelos comparables de la misma categoría, tamaño o tarea, ya que se desconocen los parámetros, el contexto y el rendimiento de ABRAINA.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, entrenamiento, datos ni evaluaciones, lo que impide cualquier evaluacion rigurosa previa a su uso.
-- Licencia no estandar y poco clara: el repositorio declara `license: other` con `license_name: abraina`, pero los terminos no se reproducen en la model card. El uso comercial, la redistribucion y el entrenamiento derivado quedan en un limbo legal hasta que se consulten y verifiquen dichos terminos.
-- Enlace de licencia potencialmente no resuelto: la URL facilitada en los metadatos aparece con barras invertidas (`https:\\www.abraina.com\license`), un formato malformado que puede no resolverse correctamente en un navegador. Conviene verificar manualmente la ruta `https://www.abraina.com/license`.
-- Riesgo de alucinacion y sesgos: no evaluable, al no existir informacion sobre datos de entrenamiento, filtrado, alineacion ni evaluaciones de sesgo.
-- Idiomas y cobertura: no disponibles. No puede asumirse soporte de castellano ni de ningun otro idioma.
-- Sin validacion de la comunidad: cero descargas y cero likes, sin discusiones ni issues asociados. No hay evidencia externa de funcionamiento correcto.
-- Madurez del repositorio: fechas de creacion y actualizacion identicas, sin historial de versiones. Puede tratarse de un experimento, una prueba de publicacion o un placeholder.
-- Busqueda web sin resultados utiles: las consultas realizadas no devolvieron ninguna referencia al modelo; los resultados obtenidos eran articulos inconexos sobre configuracion de zoom en iPhone, sin relacion alguna con el artefacto.
-- Advertencia de seguridad: no se recomienda cargar pesos de origen desconocido y sin documentacion en entornos de produccion ni en maquinas con acceso a datos sensibles, dado que no puede auditarse el contenido del repositorio.
+- Sesgos conocidos: no disponible; no hay evaluación de sesgos publicada.
+- Riesgo de alucinación: no caracterizado; al no haber benchmarks ni evaluación cualitativa, el riesgo es desconocido.
+- Limitaciones de contexto o idioma: solo se declara inglés; la longitud de contexto no está especificada.
+- Restricciones de licencia: la licencia es `other` con nombre `abraina` y enlace a `www.abraina.com/license`; es obligatorio revisar ese documento antes de cualquier uso comercial o redistribución.
+- Caveat para producción: el repositorio tiene 0 descargas y 0 likes, sin documentación técnica ni benchmarks; no se recomienda su uso en producción sin una evaluación propia exhaustiva.
+- Metadatos inconsistentes: el modelo se referencia a sí mismo como `base_model`, lo que dificulta trazar su origen y su proceso de ajuste.
+- El enlace de licencia aparece con barras invertidas en la model card (`https:\\www.abraina.com\license`), lo que puede indicar un error de formato y requiere verificación manual.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ESENJA/ABRAINA
-- Enlace de licencia declarado en los metadatos (formato malformado en el original): https:\\www.abraina.com\license
-- Enlace de licencia normalizado para su verificacion manual: https://www.abraina.com/license
-- Paper, blog tecnico, repositorio de codigo o demo: no disponibles; la busqueda web no devolvio ningun resultado relacionado con el modelo.
+- Hugging Face: https://huggingface.co/ESENJA/ABRAINA
+- Licencia declarada: www.abraina.com/license (enlace tal como aparece en la model card, con posible error de formato)

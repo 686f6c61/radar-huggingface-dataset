@@ -2,116 +2,103 @@
 
 ## Resumen
 
-Flint-v1.1-GGUF-loom es un paquete de despliegue para el runtime AMD Loom que empaqueta el checkpoint GGUF `flint-v1.1-UD-Q4_K_XL.gguf` del modelo Flint v1.1, publicado originalmente por Unsloth en formato GGUF. El paquete lo genera el usuario 1bit-MONSTER mediante el flujo de trabajo loom-skills sobre un AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), y contiene programas `.loom` compilados junto a una tarjeta `model.json`, el tokenizador y la configuración del modelo.
+Flint-v1.1-GGUF-loom es un paquete de despliegue para AMD Loom (`.loom` y `model.json`) que empaqueta el checkpoint GGUF `flint-v1.1-UD-Q4_K_XL.gguf` del repositorio `unsloth/flint-v1.1-GGUF`, sin modificar los pesos. Lo publica el usuario 1bit-MONSTER y su proposito es ofrecer una via de ejecucion del modelo sobre GPUs AMD, en concreto generado en un Ryzen AI Max+ 395 "Strix Halo" (gfx1151), mediante el servidor `loom-serve` con API compatible con OpenAI.
 
-No se trata de un modelo nuevo ni de un fine-tuning: los pesos son los del checkpoint original sin modificar (`unsloth/flint-v1.1-GGUF`, revisión `3a53d35`), cuantizado en UD-Q4_K_XL. Su relevancia radica en que permite servir Flint v1.1 con una API compatible con OpenAI sobre GPUs AMD vía Loom, con soporte declarado de tool calling, modo de razonamiento siempre activo, contexto de 262.144 tokens por petición y hasta 4 peticiones concurrentes.
+El modelo subyacente es `flint-v1.1`, distribuido en formato GGUF por Unsloth y con licencia Apache 2.0. La ficha del paquete no documenta parametros, arquitectura ni datos de entrenamiento del modelo original; toda la informacion tecnica disponible se refiere al proceso de cuantizacion, a las mediciones de degradacion frente al BF16 de referencia y a las capacidades expuestas por el runtime Loom (contexto de 262.144 tokens, tool calling, modo de razonamiento siempre activo y 4 peticiones concurrentes).
 
-La ficha se centra en el paquete Loom y en las capacidades declaradas en su model card; los datos de arquitectura, entrenamiento y benchmarks del modelo base Flint v1.1 no están disponibles en la información proporcionada.
+Es relevante ahora porque documenta de forma inusualmente transparente la perdida de calidad de las cuantizaciones: el propio autor advierte que ninguna cuantizacion del repositorio alcanza su umbral de calidad del 95 % de coincidencia top-1 frente a BF16, y que este paquete concreto (UD-Q4_K_XL) se queda en un 82,40 %. Es, por tanto, un caso de estudio sobre evaluacion de cuantizaciones y sobre el ecosistema Loom para hardware AMD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Flint v1.1; el paquete Loom no documenta la arquitectura) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | 262.144 tokens por petición |
-| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); el paquete incluye un único checkpoint cuantizado |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (heredada del modelo upstream) |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `weights.loom` para el runtime Loom |
-| Runtime de inferencia | hrx-loom 0.3.0 (AMD Loom, ROCm/hrx-system) |
-| Concurrencia | 4 peticiones concurrentes |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| Muestreo | `temperature`, `top_p`, `top_k`, `seed` |
-| API | Compatible con OpenAI: `/v1/chat/completions` |
-| Modo razonamiento | Siempre activo (etiquetas think) |
-| Tool calling | Si, estilo OpenAI (`tools` y `tool_calls`) |
-| Entrada de imagen | No aplica |
-| Entrada/salida de audio | No aplica |
-| Decodificacion especulativa | No aplica |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens por peticion (segun runtime Loom) |
+| Tipos de cuantizacion | UD-Q4_K_XL (este paquete); en el repo base: BF16, Q8_0, UD-Q6_K_XL, UD-Q5_K_XL, UD-Q3_K_XL |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (empaquetado como `.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna de Flint v1.1: no se especifica si es un transformer denso, un MoE o una arquitectura híbrida, ni el número de parámetros, capas o cabezas de atención. Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron etapas de RLHF, DPO u otras técnicas de alineamiento.
+No se dispone de informacion sobre la arquitectura del modelo base `flint-v1.1` (tipo de transformer, atencion, numero de capas o dimensiones) ni sobre su proceso de entrenamiento, numero de tokens, composicion del dataset o tecnicas de alineacion como RLHF o DPO. La model card del paquete Loom no incluye ninguno de estos datos y se limita a describir el empaquetado y las pruebas de correccion del runtime.
 
-Lo que sí documenta el paquete es la capa de ejecución: los programas `.loom` se generan a partir del GGUF original y se validan contra una referencia de llama.cpp ejecutada sobre el mismo checkpoint. Las pruebas de corrección declaradas incluyen comparación de tokens greedy y top-5 log-probs en prompts cortos y documentos de 1k a 32k tokens, coincidencia token a token frente a llama.cpp (con divergencias solo en casos de empate cercano), consistencia bajo concurrencia, comportamiento del muestreo y un bucle multi-turno de tool calling con renderizado exacto del prompt y reutilización de historial. Las pruebas de kernel pasan 65 de 65. La lectura de logits en host (`llm.logits`) no tiene evidencia registrada.
+Lo que si se documenta es el proceso de cuantizacion y su evaluacion. El paquete fija el fichero `flint-v1.1-UD-Q4_K_XL.gguf` (25,11 GB, sha256 `22053cd4…`) como referencia de pesos, y el autor publica una escala completa de cuantizaciones medida con `llama-perplexity --kl-divergence` de un fork de llama.cpp (commit `345dbad3c`), en CPU (`-ngl 0 -t 4`), sobre 16 ventanas de 512 tokens de wikitext-2-raw. La referencia es el BF16 del mismo repositorio y revision (3 shards, 79,63 GB, PPL 96,9237 ± 8,17503). La innovacion destacable no es del modelo sino del runtime: `loom-serve` expone un servidor OpenAI-compatible con kernels generados y verificados contra llama.cpp mediante puertas de correccion (kernel_tests 65/65, golden, compare, consistency, agent, sampling).
 
 ## Capacidades
 
-- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Razonamiento explícito con modo de pensamiento siempre activo (etiquetas think); no hay control de esfuerzo de razonamiento.
-- Tool calling y function calling en formato OpenAI (`tools` y `tool_calls`), validado en un bucle agéntico multi-turno con historial reutilizado.
-- Contexto largo de 262.144 tokens por petición, con pruebas de corrección hasta documentos de 32k tokens.
-- Concurrencia de hasta 4 peticiones simultáneas con consistencia verificada frente a ejecuciones aisladas.
-- Muestreo configurable con `temperature`, `top_p`, `top_k` y `seed`, con distribución del primer token equivalente a llama.cpp.
-- Sin capacidades multimodales: no hay entrada de imagen, ni audio de entrada o salida.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y conversacion multi-turno mediante API `/v1/chat/completions` compatible con OpenAI.
+- Tool calling en estilo OpenAI (`tools` y `tool_calls`), con bucle de agente multi-turno verificado contra la referencia de llama.cpp.
+- Modo de razonamiento (etiquetas think) siempre activo; no existe control de esfuerzo de razonamiento ni opcion de desactivarlo en este preset.
+- Contexto de hasta 262.144 tokens por peticion.
+- Concurrencia de 4 peticiones simultaneas con consistencia verificada frente a ejecuciones aisladas.
+- Muestreo configurable: `temperature`, `top_p`, `top_k` y `seed`, con primera distribucion de token equivalente a llama.cpp.
+- Salida maxima de 4.096 tokens por peticion (preset `max_tokens`).
+- Sin soporte de entrada de imagen ni de audio; sin decodificacion especulativa.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: el modelo puede mantener conversaciones sobre documentos extensos de hasta 262.144 tokens por petición, útil para resúmenes de contratos, análisis de informes técnicos o revisión de código de repositorios completos sin trocear el contexto.
-- Agentes con herramientas en local: el soporte de `tools` y `tool_calls` con bucle multi-turno validado permite construir agentes que consulten APIs, bases de datos o sistemas de ficheros en estaciones de trabajo con GPU AMD Strix Halo.
-- Inferencia privada en hardware de escritorio: al ejecutarse sobre un Ryzen AI Max+ 395 con Radeon 8060S, el paquete permite desplegar un modelo de razonamiento con tool calling sin depender de la nube, lo que encaja en entornos con requisitos de confidencialidad.
-- Prototipado de aplicaciones con API OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un SDK de OpenAI existente al endpoint local (`127.0.0.1:8080`) y reutilizar código de cliente sin cambios.
-- Evaluación comparativa de runtimes: las puertas de corrección frente a llama.cpp (tokens greedy, top-5 log-probs, muestreo) permiten usar el paquete como banco de pruebas para validar la fidelidad numérica de Loom en GPU AMD.
-- Automatización de tareas de razonamiento por lotes: con 4 peticiones concurrentes y consistencia verificada, se pueden lanzar lotes pequeños de consultas de análisis o clasificación con razonamiento activado.
-- Servicio de chat interno para equipos pequeños: el límite de 4 concurrentes y 4.096 tokens de salida lo hace adecuado para uso personal o de equipo reducido más que para producción de alta concurrencia.
+- Servicio de chat local en hardware AMD: `loom-serve` expone un endpoint OpenAI-compatible sobre un Ryzen AI Max+ 395, lo que permite conectar clientes existentes (SDKs de OpenAI, interfaces de chat) sin adaptar el codigo, siempre que se acepte la degradacion de calidad del UD-Q4_K_XL.
+- Agentes con tool calling en local: el bucle de agente multi-turno esta verificado (renderizado exacto del prompt, reutilizacion de historial y llamadas a herramientas validas), por lo que el modelo puede orquestar funciones externas en flujos de automatizacion sin salir de la maquina.
+- Analisis de documentos largos: con 262.144 tokens de contexto por peticion, es adecuado para resumir, buscar y razonar sobre contratos, informes o bases de codigo completas en una sola pasada.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica una escala medida de KLD y coincidencia top-1 frente a BF16, lo que lo convierte en material util para investigar el impacto de la cuantizacion en modelos de este tamano.
+- Prototipado de aplicaciones de razonamiento: el modo think siempre activo resulta adecuado para tareas de matematicas o logica en entornos de desarrollo donde la latencia no sea critica y no se necesite desactivar el razonamiento.
+- Despliegue en estaciones de trabajo con GPU AMD: el paquete `.loom` evita la configuracion manual de llama.cpp en ROCm/HIP y ofrece un preset con pool de memoria fijo (`--pool_backing=fixed`) para asignaciones deterministas.
+- Banco de pruebas de runtime: las puertas de correccion (kernel_tests, golden, compare, sampling) permiten usar este paquete para validar nuevas versiones del runtime Loom frente a llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han medido cifras de rendimiento (throughput ni latencia) en el dispositivo Strix Halo; solo se registran las puertas de corrección, que son verificaciones de equivalencia funcional frente a llama.cpp y no métricas de calidad del modelo.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Lo que si se publica es una medicion de fidelidad de cuantizacion frente al BF16 de referencia (16 ventanas de 512 tokens de wikitext-2, CPU, llama.cpp fork `345dbad3c`):
 
-| Puerta de corrección | Resultado |
-|---|---|
-| `kernel_tests` (65 tests unitarios de kernels) | Pasa (65/65) |
-| `golden` (tokens greedy y top-5 log-probs vs llama.cpp, prompts cortos y documentos de 1k-32k) | Pasa |
-| `compare` (salida greedy token a token vs llama.cpp) | Pasa (divergencias solo en empates cercanos) |
-| `consistency` (concurrencia vs ejecución aislada) | Pasa |
-| `agent` (bucle multi-turno de tool calling) | Pasa |
-| `sampling` (temperature, top_k, seed) | Pasa |
-| `logits` (lectura de logits en host) | Sin evidencia |
-| `vision`, `spec`, `decision`, `agent_think_off` | No aplica |
+| Fichero | Tamano | KLD medio vs BF16 | Coincidencia top-1 |
+|---|---|---|---|
+| `flint-v1.1-BF16-00001-of-00003.gguf` (referencia) | 79,63 GB | 0,0000 | 100,00 % |
+| `flint-v1.1-Q8_0.gguf` | 42,35 GB | 0,2520 | 88,11 ± 0,51 % |
+| `flint-v1.1-UD-Q6_K_XL.gguf` | 36,37 GB | 0,2562 | 87,35 ± 0,52 % |
+| `flint-v1.1-UD-Q5_K_XL.gguf` | 29,97 GB | 0,2963 | 85,91 ± 0,55 % |
+| `flint-v1.1-UD-Q4_K_XL.gguf` (este paquete) | 25,11 GB | 0,3943 | 82,40 ± 0,60 % |
+| `flint-v1.1-UD-Q3_K_XL.gguf` | 18,54 GB | 0,5749 | 73,55 ± 0,69 % |
+
+Ninguna cuantizacion alcanza el umbral del 95 % de coincidencia top-1 fijado por el autor. La perplejidad del BF16 de referencia es 96,9237 ± 8,17503. No hay mediciones de throughput ni de latencia en Strix Halo: el autor indica explicitamente que no se ha medido rendimiento en ese dispositivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El paquete está pensado para ejecutarse en memoria unificada de un AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151); el tamaño exacto del checkpoint no se indica en la información proporcionada.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" con iGPU Radeon 8060S es el único dispositivo documentado y validado (pruebas ejecutadas el 2026-12-02 sobre Puppy 26.04).
-- Compatibilidad con GPU consumer NVIDIA: no documentada; el runtime Loom es específico de AMD (ROCm/hrx-system).
-- Opciones de despliegue: `hrx-loom` 0.3.0 vía `pipx install "hrx-loom[hf]==0.3.0"`, descarga con `loom-fetch` y servicio con `loom-serve` usando `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`. El checkpoint GGUF original también puede servirse con llama.cpp, ya que las pruebas de corrección se comparan contra esa referencia.
-- Latencia y throughput: no disponibles; la model card indica que no se han medido cifras de rendimiento en el dispositivo.
+- VRAM estimada: el fichero UD-Q4_K_XL ocupa 25,11 GB, por lo que la inferencia completa en GPU requiere al menos ese espacio mas la cache KV (dependiente del contexto; con 262.144 tokens sera muy superior). El BF16 de referencia ocupa 79,63 GB en 3 shards.
+- GPU recomendadas: el paquete esta generado y verificado en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) con memoria unificada; no se documentan pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: el modelo base es demasiado grande para GPUs de consumo con 24 GB o menos en cuantizacion Q4; solo cabria en configuraciones con memoria unificada grande (Strix Halo) o en varias GPUs.
+- Despliegue: `loom-serve` mediante `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch huggingface:1bit-MONSTER/Flint-v1.1-GGUF-loom:chat`. El GGUF subyacente es compatible con llama.cpp, segun las pruebas de correccion del propio autor.
+- Latencia y throughput: no disponibles; el autor declara que no se han medido en el dispositivo objetivo.
+- Nota de configuracion: `--device=amdgpu://?completion_spin_ns=4294967295` activa espera activa en las finalizaciones de GPU (consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` reserva el pool de memoria por adelantado.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa cuantitativa con otros modelos de la misma categoría, ya que se desconocen los parámetros, la arquitectura y los benchmarks del modelo base Flint v1.1. La comparativa se limita a los formatos de despliegue del mismo checkpoint.
+No se dispone de datos de parametros, contexto ni benchmarks de tareas para `flint-v1.1`, por lo que no es posible compararlo con alternativas de la misma categoria. La unica comparacion documentada es interna, entre las distintas cuantizaciones del mismo modelo (ver la tabla de benchmarks): frente al BF16, el UD-Q4_K_XL pierde 17,60 puntos de coincidencia top-1 y multiplica por 0,3943 la divergencia KL.
 
-| Aspecto | Flint-v1.1-GGUF-loom | unsloth/flint-v1.1-GGUF (base) | Flint v1.1 en llama.cpp |
-|---|---|---|---|
-| Formato | Programas `.loom` + `weights.loom` | GGUF (`UD-Q4_K_XL`) | GGUF |
-| Runtime | hrx-loom 0.3.0 (AMD) | Cualquiera compatible con GGUF | llama.cpp |
-| API | OpenAI `/v1/chat/completions` | No aplica (solo pesos) | Servidor de llama.cpp |
-| Tool calling | Si, validado | No aplica | Depende del servidor |
-| Contexto por petición | 262.144 tokens | No disponible | No disponible |
-| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
-| Rendimiento medido | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| flint-v1.1 (UD-Q4_K_XL, este paquete) | no disponible | 262.144 tokens (runtime Loom) | Apache 2.0 | GGUF / `.loom` en Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de métricas de rendimiento: no hay cifras de throughput ni latencia en Strix Halo, por lo que no se puede estimar capacidad de servicio en producción.
-- Límite de 4 peticiones concurrentes y 4.096 tokens de salida por petición, insuficiente para cargas de alta concurrencia.
-- Modo de razonamiento siempre activo sin control de esfuerzo: no se puede desactivar el pensamiento para reducir latencia o coste computacional.
-- La puerta `logits` (lectura de logits en host) no tiene evidencia registrada, lo que limita usos que requieran acceso a distribuciones de probabilidad.
-- Sin capacidades multimodales: no admite imagen ni audio.
-- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingüe fiable.
-- El paquete está atado a una versión concreta del runtime (`hrx-loom` 0.3.0) y a un dispositivo AMD concreto; no hay evidencia de funcionamiento en otras GPU.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; el modelo base no aporta documentación al respecto en esta ficha.
-- Licencia Apache 2.0: permite uso comercial, pero el paquete depende de componentes del ecosistema Loom cuyas condiciones propias deben revisarse.
-- El repositorio tiene 75 descargas y 0 likes, y las pruebas se ejecutaron con `LEVEL=quick`, lo que reduce la cobertura de validación.
+- Calidad por debajo del umbral del autor: el propio README advierte que este paquete esta "below our quality bar", con 82,40 % de coincidencia top-1 y KLD 0,3943 frente al BF16. Ninguna cuantizacion del repositorio alcanza el 95 %; para maxima calidad hay que usar el GGUF a precision completa.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; la degradacion medida de la distribucion de tokens sugiere mayor probabilidad de divergencias en tareas sensibles a la precision.
+- Contexto y salida: aunque el runtime admite 262.144 tokens de contexto, la salida maxima esta limitada a 4.096 tokens por peticion y la concurrencia a 4 peticiones.
+- Razonamiento no desactivable: el modo think esta siempre activo y no hay control de esfuerzo de razonamiento, lo que incrementa el consumo de tokens y la latencia en tareas simples.
+- Sin soporte multimodal: no hay entrada de imagen ni de audio, ni decodificacion especulativa.
+- Evidencia incompleta en la puerta de logits: la comprobacion `logits` (lectura de logits en host) figura como "no evidence", y la puerta `decision` aparece truncada en la informacion disponible.
+- Rendimiento sin medir: no existen cifras de throughput ni latencia en Strix Halo, por lo que no se puede estimar capacidad de produccion.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero se aplica al paquete y al modelo base; conviene verificar los terminos del repositorio `unsloth/flint-v1.1-GGUF`.
+- Idiomas: no se documenta que idiomas soporta el modelo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Flint-v1.1-GGUF-loom
+- Hugging Face (este paquete): https://huggingface.co/1bit-MONSTER/Flint-v1.1-GGUF-loom
 - Modelo base GGUF: https://huggingface.co/unsloth/flint-v1.1-GGUF
-- Runtime AMD Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
 - Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/

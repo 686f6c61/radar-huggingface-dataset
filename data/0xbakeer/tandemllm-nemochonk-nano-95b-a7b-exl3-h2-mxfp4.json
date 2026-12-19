@@ -5,7 +5,7 @@
   "author": "0xBakeer",
   "url": "https://huggingface.co/0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-H2-MXFP4",
   "created_at": "2026-12-18T15:25:38.000Z",
-  "updated_at": "2026-12-18T15:36:05.000Z",
+  "updated_at": "2026-12-18T17:12:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

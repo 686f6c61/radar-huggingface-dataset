@@ -5,7 +5,7 @@
   "author": "JiachengWu591",
   "url": "https://huggingface.co/JiachengWu591/prompt-injection-guard-base-onnx",
   "created_at": "2026-12-17T07:37:36.000Z",
-  "updated_at": "2026-12-17T07:38:24.000Z",
+  "updated_at": "2026-12-18T11:49:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

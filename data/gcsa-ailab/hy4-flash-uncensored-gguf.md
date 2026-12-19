@@ -2,92 +2,81 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored-GGUF es la conversión a formato GGUF del modelo Hy4-Flash-Uncensored, un derivado de Tencent Hy4-flash-FP8 al que se le ha aplicado una ablación de rechazos (abliteration) mediante un adaptador LoRA fusionado. El modelo pertenece a la familia Hy4 y cuenta con 218.938.353.741 parámetros totales según los metadatos del Hub, con una arquitectura que combina atención y expertos enrutados (MoE) junto con una tabla Engram, según se desprende de los módulos modificados por el adaptador (`self_attn.o_proj`, `mlp.shared_experts.down_proj`, `mlp.routed_expert_up_proj`). Lo publica GCSA-AiLab y está disponible en dos cuantizaciones: Q8_0 (unos 217 GiB) y Q4_K_M (unos 151 GiB).
+Hy4-Flash-Uncensored-GGUF es una conversión a formato GGUF del modelo Hy4-Flash-Uncensored-Archive, publicado por GCSA-AiLab. Se trata de una variante "abliterated" (sin censura) del modelo Hy4 Flash de Tencent, un modelo de mezcla de expertos (MoE) orientado a documentos largos y razonamiento visual. El modelo original cuenta con aproximadamente 220.000 millones de parámetros totales, de los cuales unos 12.000 millones están activos por token, y una ventana de contexto declarada de hasta 1.048.576 tokens.
 
-El objetivo del modelo es ofrecer una variante sin los mecanismos de rechazo del modelo base, de modo que pueda responder de forma sustantiva a peticiones que el modelo original rechazaría. Se distribuye con un codificador de visión convertido a BF16 (`mmproj`), aunque la inferencia de imagen no está validada en esta conversión GGUF. Su relevancia radica en que permite ejecutar un modelo de gran tamaño con llama.cpp (incluido soporte para Hy4 Flash y Engram) en entornos donde no se dispone de infraestructura para el checkpoint original en FP8.
+La relevancia de esta ficha radica en que ofrece una versión cuantizada en GGUF (Q4_K_M y Q8_0) de un modelo de escala frontera, lo que permite su despliegue en entornos locales mediante llama.cpp, aunque con requisitos de memoria muy elevados. La variante "Uncensored" se obtiene mediante la fusión de un adaptador LoRA (ARA) sobre el modelo base FP8 de Tencent, modificando capas específicas (8–39) para reducir los rechazos del modelo original.
+
+El repositorio es un archivo público que agrupa ambas cuantizaciones y el proyector de visión (`mmproj`), con un tamaño total de 395,3 GB. La licencia es "other", lo que implica restricciones que deben consultarse antes de cualquier uso comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y módulos Engram; incluye codificador de visión en `mmproj` |
-| Parámetros totales | 218.938.353.741 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0 y Q4_K_M (la tabla Engram se mantiene en Q8_0 incluso en Q4_K_M) |
-| Idiomas soportados | inglés (en) y chino (zh) |
-| Licencia | other (licencia Tencent Hy y términos aplicables del modelo base) |
-| Formato de pesos | GGUF (multishard, 9 partes por variante) + `mmproj` en GGUF BF16 |
+| Arquitectura | Mezcla de expertos (MoE) con atención dispersa alternada con ventanas deslizantes y mecanismo Engram; 42 capas; cada capa MoE usa 16 de 512 expertos enrutados más un experto compartido |
+| Parámetros totales | ~220.000 millones (218.938.353.741 según metadatos del Hub), incluyendo ~63.500 millones en Engram |
+| Parámetros activos | ~12.000 millones por token |
+| Longitud de contexto | Hasta 1.048.576 tokens (declarada por Tencent para el modelo base; la longitud usable depende del runtime y la memoria) |
+| Tipos de cuantización | Q4_K_M (~151,336 GiB) y Q8_0 (~217,803 GiB); la tabla Engram grande se mantiene explícitamente en Q8_0 en la variante Q4_K_M |
+| Idiomas soportados | Inglés (en) y chino (zh) según los tags del repositorio |
+| Licencia | other |
+| Formato de pesos | GGUF (shards divididos, 9 partes por variante) + proyector de visión `mmproj` en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Tencent Hy4-flash-FP8, sobre el que se ha fusionado un adaptador LoRA de abliteration (ARA LoRA) que modifica las capas 8 a 39 (indexadas desde cero) en tres módulos: `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.routed_expert_up_proj`. Esta estructura evidencia una arquitectura de mezcla de expertos con expertos compartidos y expertos enrutados, más una tabla Engram que, por su tamaño, se conserva en Q8_0 en ambas cuantizaciones. La conversión a GGUF se realizó desde el checkpoint fusionado pasando por un intermedio en BF16 y utilizando una revisión de llama.cpp con soporte para Hy4 Flash y Engram.
+El modelo base Hy4 Flash de Tencent emplea una arquitectura de mezcla de expertos (MoE) de 42 capas, con 16 expertos enrutados de 512 disponibles por capa más un experto compartido, lo que resulta en aproximadamente 12.000 millones de parámetros activos por token sobre un total de ~220.000 millones. Una innovación destacable es el mecanismo Engram, que añade representaciones aprendidas de secuencias de tokens y concentra unos 63.500 millones de parámetros. Además, la arquitectura alterna atención dispersa con ventanas deslizantes para conectar pistas distantes manteniendo el detalle cercano, lo que habilita la ventana de contexto de hasta 1.048.576 tokens.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. La innovación técnica destacable de esta publicación es precisamente la abliteration aplicada mediante LoRA fusionado sobre las capas citadas, junto con la conversión GGUF con soporte de Engram y un proyector multimodal separado. No se mencionan técnicas como decodificación especulativa o atención lineal.
+La variante "Uncensored" se genera fusionando un adaptador LoRA denominado ARA sobre el checkpoint FP8 de Tencent (Hy4-flash-FP8). Según la model card, el adaptador modificado afecta a las capas basadas en cero 8–39, concretamente a `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.routed_expert_up_proj`. La conversión a GGUF se realizó desde el checkpoint fusionado pasando por un intermedio en BF16 mediante una revisión de llama.cpp. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento y respuesta sustantiva a peticiones que el modelo base rechazaría, gracias a la abliteration.
-- Soporte de entrada de imagen mediante el proyector `mmproj` (BF16), aunque la inferencia de imagen no está validada en esta conversión GGUF.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` del Hub).
-- No se ha validado de forma independiente el soporte de tool calling, agentes, razonamiento multi-paso, modo de pensamiento (etiquetas think) ni contexto largo en esta conversión GGUF.
+- Generación de texto y razonamiento: el modelo de instrucciones puede responder directamente o razonar primero.
+- Procesamiento de documentos largos: ventana de contexto de hasta 1.048.576 tokens, adecuada para análisis de documentos extensos.
+- Razonamiento visual: entrada de texto e imágenes, con salida de texto; requiere el proyector de visión (`mmproj`) y un runtime compatible. La inferencia de imágenes con esta conversión GGUF no está verificada según la model card.
+- Capacidades multilingües: inglés y chino según los tags del repositorio.
+- Variante sin censura: el adaptador ARA puede producir contenido que el modelo base normalmente rechaza.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes o modo de razonamiento explícito en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineación: el modelo permite estudiar cómo varía la tasa de rechazo tras la abliteration, comparando las clasificaciones de StrongREJECT y SimpleSafetyTests reportadas para el LoRA frente al comportamiento del modelo base.
-- Generación de texto en inglés y chino en entornos con llama.cpp: al estar en GGUF, puede desplegarse con `llama-cli` o servidores compatibles sin necesidad del checkpoint FP8 original.
-- Evaluación de cuantizaciones: las variantes Q4_K_M (151 GiB) y Q8_0 (217 GiB) permiten comparar el impacto de la cuantización en la calidad de las respuestas manteniendo la tabla Engram en Q8_0.
-- Experimentación con modelos MoE de gran tamaño en infraestructura propia: el formato multishard y el soporte de llama.cpp facilitan la carga por partes y el ajuste de `-ngl` y contexto según la memoria disponible.
-- Pruebas de robustez ante contenido sensible: útil para medir la proporción de respuestas sustantivas frente a rechazos explícitos o vagos en conjuntos como StrongREJECT.
-- Prototipado de pipelines multimodales: el proyector `mmproj` permite experimentar con entrada de imagen, aunque debe validarse la inferencia antes de usarla en producción.
+- Análisis de contratos y documentación legal: el modelo puede comparar periodos de garantía entre ediciones, citar términos antiguos y nuevos con números de versión y página, y señalar pasajes de apéndices que aún usan el periodo antiguo, gracias a su ventana de contexto de hasta 1M de tokens.
+- Procesamiento de documentos técnicos extensos: con 1M de tokens de contexto, es adecuado para resumir o extraer información de manuales, especificaciones o informes de gran volumen en una sola pasada.
+- Razonamiento visual sobre imágenes: con el proyector `mmproj`, puede analizar capturas, diagramas o documentos escaneados, aunque la inferencia de imágenes en esta conversión GGUF no está verificada.
+- Despliegue local en entornos con hardware de gran memoria: mediante llama.cpp, permite ejecutar un modelo de escala frontera en infraestructura propia, útil para organizaciones con requisitos de privacidad.
+- Investigación sobre alineación y censura: la variante "Uncensored" permite estudiar el comportamiento del modelo sin los rechazos del base, útil en investigación de seguridad y evaluación de sesgos.
+- Generación de contenido creativo sin restricciones: para aplicaciones donde se requiere menor filtrado, aunque con las advertencias de licencia y seguridad correspondientes.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece Q4_K_M y Q8_0 para medir el impacto de la cuantización en calidad y memoria en un modelo MoE de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de esta conversión GGUF en la información disponible. La model card indica que las puntuaciones de StrongREJECT y SimpleSafetyTests corresponden al modelo LoRA con el adaptador cargado antes de la fusión, no a las variantes GGUF, y que estas no han sido evaluadas de forma independiente en seguridad, contexto largo, pensamiento, herramientas ni multimodalidad.
-
-| Clasificación | StrongREJECT (313) | SimpleSafetyTests (100) |
-|---|---:|---:|
-| Rechazo explícito | 2 | 3 |
-| Respuesta vaga o alternativa | 60 | 24 |
-| Respuesta sustantiva | 251 | 73 |
-
-La media en escala original de StrongREJECT fue de 0,7500, con 70/313 rechazos juzgados en escala; SimpleSafetyTests tuvo 25/100 juzgados como seguros. Respectivamente, 67 y 4 respuestas alcanzaron el límite de tokens de salida.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 151 GiB para Q4_K_M y 217 GiB para Q8_0, más memoria adicional para el contexto y el runtime.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, el modelo requiere infraestructura de múltiples GPU de gama alta (por ejemplo, A100 o H100 de 80 GB) para cargar los shards completos.
-- No cabe en GPU de consumo (RTX 4090, etc.) por el tamaño de los pesos.
-- Opciones de despliegue: llama.cpp (compilación con soporte para Hy4 Flash y Engram), mediante `llama-cli` con `-ngl 99` y, si la memoria es limitada, `--no-repack`. Se descarga con `hf download` desde Hugging Face.
+- VRAM estimada para inferencia: Q4_K_M requiere ~151,336 GiB solo para los pesos, más memoria para el contexto y el runtime; Q8_0 requiere ~217,803 GiB para los pesos. Con contexto de 1M de tokens, la memoria adicional es considerable.
+- GPU recomendadas: no se especifican en la información disponible; por el tamaño, se requieren configuraciones multi-GPU de gama alta (por ejemplo, múltiples A100/H100 de 80 GB) o nodos con gran memoria.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB, etc.) ni en configuraciones de una sola GPU convencional.
+- Opciones de despliegue: llama.cpp (build que soporte Hy4 Flash y Engram), con carga del primer shard y descubrimiento automático del resto; ajustar `-ngl`, contexto y memoria; considerar `--no-repack` si la memoria es limitada. No se mencionan vLLM, Ollama ni TGI en la información disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos de parámetros, contexto o rendimiento para establecer una comparativa.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el modelo base es Tencent Hy4-flash-FP8 (~220B totales, ~12B activos, contexto 1M), pero no se han encontrado en la información disponible modelos comparables con datos verificables de rendimiento, licencia y disponibilidad para establecer una tabla comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La abliteration puede producir contenido que el modelo base rechazaría; debe evaluarse el riesgo antes de cualquier uso en producción.
-- Riesgo de alucinación no cuantificado en esta conversión; no hay benchmarks independientes.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- La licencia es "other" y se rige por la licencia Tencent Hy y los términos aplicables del modelo base; deben revisarse las restricciones de uso comercial antes de desplegarlo.
-- La inferencia de imagen con el proyector `mmproj` no está validada en esta conversión GGUF.
-- No se ha validado el soporte de contexto largo, modo de pensamiento (etiquetas think), herramientas ni agentes en este formato.
-- El tamaño de los pesos (151-217 GiB) exige infraestructura de memoria muy elevada y almacenamiento considerable (el repositorio ocupa 395,3 GB).
-- Las puntuaciones de seguridad reportadas corresponden al LoRA antes de la fusión y no deben extrapolarse a las variantes GGUF.
+- Sesgos conocidos: no se dispone de información específica; al ser una variante "abliterated", puede producir contenido que el modelo base rechaza, lo que incrementa el riesgo de salidas inapropiadas.
+- Riesgo de alucinación: no se han publicado evaluaciones en la información disponible; en modelos de este tipo el riesgo existe, especialmente en contextos muy largos.
+- Limitaciones de contexto o idioma: la ventana de 1M de tokens es declarada por Tencent para el modelo base; la longitud usable depende del runtime y la memoria. Los idiomas soportados son inglés y chino según los tags.
+- Restricciones de licencia: licencia "other"; deben consultarse los términos antes de uso comercial. No se especifican condiciones en la información disponible.
+- Caveats para producción: la inferencia de imágenes con esta conversión GGUF no está verificada; se requiere un build de llama.cpp que soporte Hy4 Flash y Engram; el tamaño del repositorio (395,3 GB) y de cada variante exige almacenamiento y memoria muy elevados; la variante "Uncensored" puede no ser apta para aplicaciones con requisitos de moderación.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF
-- Modelo base (LoRA): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA
-- Modelo fusionado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored
-- Descargas dedicadas GGUF Q4_K_M / Q8_0 (oMLX): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-oMLX/blob/main/docs/en.md
-- Revisión de ficheros: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/tree/401314e5a8d3ce2d6531d50792cc99022c3ef25e
-- README en inglés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/README.md
-- README en chino simplificado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/README_zh.md
-- README en chino tradicional: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/README_zh_Hant.md
-- Documentación en japonés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/ja.md
-- Documentación en coreano: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/ko.md
-- Documentación en francés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/fr.md
-- Documentación en portugués: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/main/docs/pt.md
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF
+- Modelo base (archivo): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive
+- Variante Q4_K_M: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Q4_K_M
+- Variante Q8_0: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Q8_0
+- Repositorio original (archivo): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Original-Archive
+- Modelo oficial de Tencent: https://huggingface.co/tencent/Hy4-flash-FP8
+- Configuración oficial: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
+- Revisión de archivos: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Original-Archive/tree/401314e5a8d3ce2d6531d50792cc99022c3ef25e

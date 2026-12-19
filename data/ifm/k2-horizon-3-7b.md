@@ -1,103 +1,88 @@
 # IFM/K2-Horizon-3.7B
 
 ## Resumen
+K2-Horizon-3.7B es un modelo de lenguaje de tipo decoder-only denso desarrollado por IFM, presentado como el miembro pequeno de la familia K2-Horizon. Cuenta con un nucleo de 3.7B parametros (3.8B sin contar las capas de embedding de entrada y la LM head) y una ventana de contexto nativa de 524.288 tokens (512K), una cifra muy superior a la de la mayoria de modelos de su tamano.
 
-K2-Horizon-3.7B es un modelo de lenguaje decoder-only de tipo denso desarrollado por IFM, presentado como el miembro pequeno de la familia K2-Horizon. Segun la model card, se trata de un modelo con un nucleo de 3.700 millones de parametros y una ventana de contexto nativa de 524.288 tokens (512K), disponible desde las etapas de midtraining. El modelo se distribuye con pesos abiertos bajo licencia Apache 2.0 y esta disenado para generacion de texto conversacional en ingles.
+El modelo esta disenado como una linea base solida para tareas agenticas, de programacion y de razonamiento, evaluado con los mismos benchmarks que el resto de la familia. Su propuesta diferencial no es solo el rendimiento, sino la apertura total: datos de entrenamiento, receta, codigo de entrenamiento y recursos de evaluacion son publicos, y se liberan checkpoints intermedios para estudiar la evolucion de capacidades a lo largo del entrenamiento.
 
-La propuesta de valor del modelo reside en combinar un tamano reducido con un contexto extremadamente largo, algo poco habitual en modelos densos de esta escala. IFM acompana la publicacion con recursos de entrenamiento abiertos: receta y datos de preentrenamiento y midtraining, codigo de entrenamiento (xllm), codigo de evaluacion (Eval360) y checkpoints intermedios para estudiar la evolucion de capacidades a lo largo del entrenamiento.
-
-Es relevante ahora porque se posiciona como una linea base pequena evaluada en los mismos benchmarks agenticos, de codigo y razonamiento que el resto de la familia, y porque su caracter completamente abierto (datos, receta, codigo y evaluacion) facilita la reproducibilidad y el estudio academico. Nota importante: la model card indica 3.7B, pero el dato real de los safetensors del repositorio es de 5.058.255.360 parametros, discrepancia que el desarrollador no explica en la informacion disponible.
+Con licencia Apache 2.0, pesos en safetensors y soporte en transformers, esta pensado para desarrolladores e investigadores que necesitan un modelo pequeno, desplegable en hardware asequible, con contexto muy largo y trazabilidad completa del proceso de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso |
-| Parametros totales | 3.7B segun model card; 5.058.255.360 segun safetensors del repo (dato real) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 524.288 tokens (512K), nativa desde midtraining |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer decoder-only denso (familia k2_horizon) |
+| Parametros totales | 3.7B (nucleo, sin embedding ni LM head); 5.058.255.360 tensores almacenados en el Hub (5.1B) |
+| Parametros activos | No aplica (modelo denso; 3.7B activos) |
+| Longitud de contexto | 524.288 tokens (512K) nativos; extendida durante el midtraining |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el repo ocupa 688,0 GB, probablemente por checkpoints intermedios) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, custom_code) |
+| Formato de pesos | safetensors (libreria transformers, codigo personalizado k2_horizon) |
 
 ## Arquitectura y entrenamiento
+K2-Horizon-3.7B es un transformer decoder-only denso de 3.7B parametros de nucleo. La model card indica que el midtraining extiende la ventana de contexto hasta 512K tokens y que todos los checkpoints posteriores al final del midtraining soportan esa longitud. No se detalla en la informacion disponible el numero de capas, dimensiones ocultas, mecanismo de atencion ni si se emplearon tecnicas como atencion lineal o decodificacion especulativa.
 
-El modelo es un transformer decoder-only de tipo denso, sin mezcla de expertos. La model card no detalla el numero de capas, dimensiones ocultas, cabezas de atencion ni el mecanismo exacto que permite la ventana de 512K tokens; unicamente confirma que el contexto nativo de 524.288 tokens esta disponible desde las etapas de midtraining en adelante. El repositorio requiere `custom_code`, lo que implica que la implementacion de la arquitectura no es la estandar de transformers y necesita cargar codigo propio del autor.
-
-En cuanto a datos, se referencian dos conjuntos publicos: `IFM/K2-Horizon-Pretrain-Data` y `IFM/K2-Horizon-Midtrain-Data`, ademas de un repositorio `DATA_NAVIGATOR` con todos los datos de entrenamiento. No se especifica en la informacion disponible el numero total de tokens, la composicion del dataset ni si hubo etapas de RLHF, DPO u otro ajuste por preferencias. La publicacion de checkpoints intermedios es una innovacion destacable para el estudio de la evolucion de capacidades durante el entrenamiento.
+El entrenamiento se realizo sobre cuatro conjuntos de datos publicados por IFM: TxT360-v2 (pretraining de texto), Code-Reasoning, Math-Reasoning y Pretrain-Behaviors. La model card no especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO. Un aspecto destacable es la transparencia: se publican la receta de entrenamiento, el codigo (repositorio xllm), el codigo de evaluacion (Eval360) y un navegador de datos (DATA_NAVIGATOR), ademas de checkpoints intermedios para analizar cambios de capacidad durante el entrenamiento.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles.
-- Razonamiento y tareas de codigo, evaluado en los mismos benchmarks agenticos y de codigo que el resto de la familia K2-Horizon.
-- Procesamiento de contexto largo: ventana nativa de 524.288 tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidades agenticas: la model card menciona evaluacion en benchmarks agenticos, aunque no detalla soporte explicito de tool calling o function calling.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
-- No se documentan capacidades de vision, audio ni modos de razonamiento extendido (thinking mode) en la informacion disponible.
+- Generacion de texto conversacional en ingles (pipeline text-generation, tags conversational).
+- Razonamiento y resolucion de problemas matematicos, con datos de entrenamiento especificos de Math-Reasoning.
+- Generacion y razonamiento sobre codigo, con datos de Code-Reasoning.
+- Comportamiento agentico y multi-paso: el modelo se evalua en los mismos benchmarks agenticos que el resto de la familia K2-Horizon.
+- Contexto muy largo: hasta 512K tokens, adecuado para documentos extensos, repositorios de codigo o historiales largos.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles; el modelo es solo de texto.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Multilingue: limitado a ingles.
 
 ## Casos de uso
-
-- Analisis de documentos extensos: el modelo puede ingerir libros tecnicos, expedientes legales o bases de codigo completas de hasta 512K tokens en una sola pasada, evitando estrategias de troceado y recuperacion.
-- Revision de repositorios de codigo: con contexto de 512K, es posible cargar modulos enteros o multiples ficheros y solicitar refactorizaciones o auditorias de coherencia entre ellos.
-- Atencion al cliente automatizada: conversaciones multi-turno con historial largo gracias a la ventana de contexto, manteniendo coherencia en sesiones extensas en ingles.
-- Investigacion sobre entrenamiento de modelos: los checkpoints intermedios y los datos publicos permiten estudiar la aparicion de capacidades a lo largo del entrenamiento, un caso de uso academico directo.
-- Generacion de resumenes de documentacion tecnica: procesamiento de manuales y especificaciones extensas sin perdida de contexto.
-- Linea base para evaluacion comparativa: al ser un modelo denso pequeno con contexto largo, sirve como referencia en pipelines de evaluacion propios (Eval360) frente a modelos mayores de la misma familia.
-- Prototipado en entornos con recursos limitados: su tamano reducido permite desplegarlo en una sola GPU, lo que facilita experimentacion rapida en ingles.
+- Analisis de repositorios de codigo completos: con 512K tokens de contexto, el modelo puede ingerir varios ficheros o un repositorio pequeno en una sola pasada para responder preguntas, generar parches o resumir arquitectura.
+- Asistentes de programacion en IDE: modelo denso de 3.7B con entrenamiento en Code-Reasoning, desplegable en una GPU consumer, adecuado para autocompletado, explicacion de codigo y generacion de tests.
+- Razonamiento matematico asistido: resolucion de problemas paso a paso en entornos educativos o de analisis, aprovechando los datos de Math-Reasoning.
+- Procesamiento de documentos legales o tecnicos largos: contratos, informes o manuales de cientos de miles de tokens que no caben en modelos de contexto estandar de 8K-32K.
+- Investigacion sobre entrenamiento de modelos: al liberarse checkpoints intermedios, receta y datos, es util para estudiar la emergencia de capacidades y reproducir experimentos.
+- Pipelines agenticos de un solo paso o encadenados: el modelo se evalua en benchmarks agenticos, por lo que puede integrarse como agente ligero en tareas de recuperacion, transformacion de datos o ejecucion de comandos en entornos controlados.
+- Generacion de codigo en produccion con requisitos de licencia permisiva: Apache 2.0 permite uso comercial sin restricciones de atribucion complejas, adecuado para productos propietarios.
 
 ## Benchmarks y rendimiento
+La model card incluye una figura comparativa y una tabla de resultados frente a Qwen3.5-4B, G9v3-3B, Granite 4.2-3B y Nemotron 3 Nano-4B, pero en la informacion proporcionada solo se ha extraido la cabecera de la tabla (parametros, parametros activos y arquitectura), no las puntuaciones numericas de cada benchmark. Por tanto:
 
-La model card incluye una tabla comparativa frente a Qwen3.5-4B, G9v3-3B, Granite 4.2-3B y Nemotron 3 Nano-4B. Sin embargo, en el fragmento de informacion proporcionado solo se recogen las filas de parametros, parametros activos y arquitectura; los valores numericos de los benchmarks (MMLU, HumanEval, GSM8K, etc.) no estan disponibles en el texto extraido.
-
-| Modelo | Parametros | Arquitectura |
-|---|---|---|
-| K2-Horizon-3.7B | 3.7B (card) / 5.06B (safetensors) | Dense |
-| Qwen3.5-4B | 4B | Dense |
-| G9v3-3B | 3B | Dense |
-| Granite 4.2-3B | 3B | Dense |
-| Nemotron 3 Nano-4B | 4B | Dense |
-
-Los resultados numericos de los benchmarks no estan disponibles en la informacion proporcionada.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card indica que el modelo se evalua en benchmarks agenticos, de programacion y de razonamiento junto al resto de la familia, y que la tabla completa esta en la propia model card y en el repositorio Eval360.
 
 ## Requisitos de hardware
-
-- VRAM estimada en FP16/BF16: aproximadamente 10-11 GB solo para pesos (5.06B parametros), mas memoria para KV cache; con contexto de 512K la KV cache puede ser muy elevada y requerir tecnicas de atencion eficiente o cuantizacion de cache.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 5-6 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: alrededor de 3 GB para pesos, aunque la disponibilidad de pesos GGUF no esta confirmada.
-- GPU recomendadas: A100 40/80 GB o H100 para explotar el contexto completo de 512K; RTX 4090 (24 GB) suficiente para inferencia en precision reducida con contextos moderados.
-- Cabe en GPU de consumo: si, en tarjetas con 16-24 GB para precision reducida y contextos no maximos; el contexto completo de 512K exige hardware profesional.
-- Opciones de despliegue: transformers (con `custom_code`), vLLM y TGI previsiblemente previa integracion; llama.cpp y Ollama solo si se publican pesos GGUF, no confirmado.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 7,4 GB solo para pesos (3.7B x 2 bytes), mas KV cache; con 512K de contexto la KV cache puede ser muy grande y requerir tecnicas de atencion eficiente o cuantizacion de cache.
+- Cuantizacion a 8 bits: ~3,8 GB de pesos; a 4 bits: ~1,9 GB de pesos, mas KV cache.
+- GPU recomendadas: A100 40/80 GB o H100 para contexto completo de 512K; RTX 4090 (24 GB) para contexto moderado en bf16 o contexto largo con cuantizacion.
+- Cabe en GPU consumer: si, en tarjetas con 8-12 GB o mas en cuantizacion 4/8 bits para contextos normales; para 512K tokens se recomienda 24 GB o mas.
+- Opciones de despliegue: transformers (soporte oficial con codigo personalizado k2_horizon); vLLM, llama.cpp, Ollama o TGI: no confirmado en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| K2-Horizon-3.7B | 3.7B (card) / 5.06B (safetensors) | 524.288 tokens | Apache 2.0 | Hugging Face, pesos abiertos, datos y codigo publicos |
-| Qwen3.5-4B | 4B | no disponible en la informacion | no disponible en la informacion | referenciado en la model card |
-| G9v3-3B | 3B | no disponible en la informacion | no disponible en la informacion | referenciado en la model card |
-| Granite 4.2-3B | 3B | no disponible en la informacion | no disponible en la informacion | referenciado en la model card |
-| Nemotron 3 Nano-4B | 4B | no disponible en la informacion | no disponible en la informacion | referenciado en la model card |
+| Modelo | Parametros | Arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| K2-Horizon-3.7B | 3.7B (5.1B con embedding y LM head) | Densa | 512K | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Qwen3.5-4B | 4B | Densa | No disponible | No disponible | Referencia en la tabla de la model card |
+| G9v3-3B | 3B | Densa | No disponible | No disponible | Referencia en la tabla de la model card |
+| Granite 4.2-3B | 3B | Densa | No disponible | No disponible | Referencia en la tabla de la model card |
+| Nemotron 3 Nano-4B | 4B | Densa | No disponible | No disponible | Referencia en la tabla de la model card |
 
-Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada; la model card remite a una imagen de benchmarks no incluida en el texto extraido.
+Los datos de rendimiento comparado no estan disponibles en la informacion extraida; la model card remite a la figura y tabla completas.
 
 ## Limitaciones y advertencias
-
-- Discrepancia de parametros: la model card declara 3.7B pero los safetensors suman 5.058.255.360 parametros; conviene verificar el conteo real antes de dimensionar infraestructura.
-- Solo ingles: los metadatos indican `language: en`, por lo que el rendimiento en castellano no esta garantizado ni documentado.
-- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni tasas de alucinacion.
-- Sesgos: no se proporciona informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento mas alla de los repositorios referenciados.
-- Contexto largo: aunque la ventana es de 512K tokens, no se documenta la degradacion del rendimiento en el extremo de la ventana; el coste de KV cache puede ser prohibitivo en produccion.
-- Requiere `custom_code`: la carga con transformers necesita confiar en el codigo remoto del autor, lo que implica riesgos de seguridad y compatibilidad.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no incluye garantias ni indemnizaciones; revisar terminos de los datasets referenciados.
-- Tamano del repositorio: 688 GB, lo que incluye probablemente checkpoints intermedios y pesos en varias precisiones; la descarga completa es costosa en almacenamiento.
+- Solo soporta ingles; no se garantiza calidad en castellano u otros idiomas.
+- Modelo de 3.7B: capacidad de razonamiento y conocimiento factual inferior a modelos de decenas de billones de parametros; riesgo de alucinacion en preguntas factuales o especializadas.
+- Aunque el contexto nativo es de 512K, el rendimiento efectivo en contextos muy largos no esta cuantificado en la informacion disponible; la KV cache a 512K puede consumir mucha memoria.
+- Sesgos conocidos: no se documentan en la informacion disponible; al entrenarse principalmente con datos en ingles, es esperable sesgo cultural anglosajon.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion; no impone restricciones de uso mas alla de las estandar.
+- El repo de Hugging Face ocupa 688,0 GB, probablemente por la inclusion de checkpoints intermedios; hay que seleccionar cuidadosamente los ficheros a descargar.
+- Requiere codigo personalizado (k2_horizon) en transformers; puede no funcionar en versiones antiguas de la libreria.
+- Soporte de tool calling, modo de razonamiento explicito y despliegue en vLLM/llama.cpp no confirmados; verificar antes de usar en produccion.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/IFM/K2-Horizon-3.7B
-- Codigo de entrenamiento (xllm): https://github.com/ifm-ai/xllm
-- Codigo de evaluacion (Eval360): https://github.com/ifm-ai/Eval360
+- Codigo de entrenamiento: https://github.com/ifm-ai/xllm
+- Codigo de evaluacion: https://github.com/ifm-ai/Eval360
 - Navegador de datos de entrenamiento: https://github.com/ifm-ai/DATA_NAVIGATOR
-- Dataset de preentrenamiento: https://huggingface.co/datasets/IFM/K2-Horizon-Pretrain-Data
-- Dataset de midtraining: https://huggingface.co/datasets/IFM/K2-Horizon-Midtrain-Data
+- Paper (arXiv): https://arxiv.org/abs/2611.21003

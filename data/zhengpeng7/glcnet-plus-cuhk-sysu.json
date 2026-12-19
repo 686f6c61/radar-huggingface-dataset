@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "ZhengPeng7/GLCNet-Plus-CUHK-SYSU",
+  "slug": "zhengpeng7-glcnet-plus-cuhk-sysu",
+  "author": "ZhengPeng7",
+  "url": "https://huggingface.co/ZhengPeng7/GLCNet-Plus-CUHK-SYSU",
+  "created_at": "2026-12-19T00:35:53.000Z",
+  "updated_at": "2026-12-19T00:36:10.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "glcnet_plus",
+    "feature-extraction",
+    "person-search",
+    "person-re-identification",
+    "glcnet-plus",
+    "object-detection",
+    "custom_code",
+    "arxiv:2112.02500",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 260240637,
+  "parameters_human": "260.2M",
+  "storage_bytes": 1028724400,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Person Search",
+      "dataset": "CUHK-SYSU",
+      "metric": "mAP",
+      "value": 98.6
+    },
+    {
+      "task": "Person Search",
+      "dataset": "CUHK-SYSU",
+      "metric": "top-1",
+      "value": 98.8
+    },
+    {
+      "task": "Person Search",
+      "dataset": "CUHK-SYSU (gallery size 500)",
+      "metric": "mAP",
+      "value": 98
+    },
+    {
+      "task": "Person Search",
+      "dataset": "CUHK-SYSU (gallery size 500)",
+      "metric": "top-1",
+      "value": 98.3
+    }
+  ],
+  "sources": []
+}

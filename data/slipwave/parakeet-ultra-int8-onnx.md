@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Parakeet Ultra int8 ONNX es una versión cuantizada a 8 bits del modelo de reconocimiento automático del habla Parakeet Ultra, desarrollado originalmente por Moondream a partir de parakeet-tdt-0.6b-v3 de NVIDIA. La conversión y cuantización la ha realizado Slipwave Group LLC para Speakey, una aplicación de dictado que se ejecuta en el propio ordenador del usuario, donde este modelo ocupa el rol de modelo "Small" para equipos que ejecutan el reconocimiento en la CPU.
+Parakeet Ultra int8 ONNX es una conversión cuantizada a 8 bits del modelo de reconocimiento automático del habla Parakeet Ultra de Moondream, publicada por Slipwave Group LLC para su aplicación de dictado Speakey. El modelo original deriva de parakeet-tdt-0.6b-v3 de NVIDIA y emplea una arquitectura TDT (Token-and-Duration Transducer) con un encoder y un decoder-joint, distribuida en formato ONNX para ejecución en CPU.
 
-El modelo emplea una arquitectura TDT (Token-and-Duration Transducer), una variante de los transductores RNN que predice conjuntamente tokens y duraciones, lo que le permite transcribir audio de forma eficiente sin necesidad de un modelo de lenguaje externo. El resultado de la cuantización reduce el tamaño en disco de 2,55 GB a 0,94 GB y aproximadamente a la mitad el tiempo de decodificación en procesador de escritorio, con una degradación de precisión muy contenida en inglés.
+La versión int8 reduce el tamaño en disco de 2,55 GB a 0,94 GB y decodifica más rápido en procesadores de escritorio, manteniendo una precisión muy cercana al modelo completo (diferencias de entre 0,02 y 0,54 puntos de WER en los conjuntos evaluados). Soporta 25 idiomas europeos y está pensada para inferencia local en el procesador, sin necesidad de GPU.
 
-Es relevante ahora porque demuestra que es posible desplegar ASR multilingüe de calidad en hardware consumer sin GPU, manteniendo el mismo diseño de ficheros que otras conversiones ONNX populares, lo que facilita la integración en aplicaciones de dictado, subtitulado y transcripción local. Soporta 25 idiomas europeos y se distribuye bajo licencia CC-BY-4.0.
+Es relevante porque demuestra que es posible ejecutar un modelo ASR multilingüe de calidad en hardware de consumo mediante cuantización selectiva (solo las multiplicaciones matriciales), con una receta reproducible y mediciones de precisión publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer), encoder + decoder joint, exportado a ONNX |
-| Parametros totales | no disponible (repo de 0,9 GB en int8; modelo completo 2,55 GB) |
+| Arquitectura | TDT (Token-and-Duration Transducer): encoder + decoder-joint con LSTM |
+| Parametros totales | no disponible (modelo base de 0,6B según la referencia a parakeet-tdt-0.6b-v3) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinamica solo en multiplicaciones de matrices (217 en encoder, 3 en decoder), QInt8 con escala por canal de salida; convoluciones, LSTM del decoder y embeddings en float32 |
-| Idiomas soportados | en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
+| Tipos de cuantizacion | int8 con rango reducido a 7 bits (QInt8, per_channel=True, reduce_range=True) en multiplicaciones matriciales; convoluciones, LSTM y embeddings en float32 |
+| Idiomas soportados | 25: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (encoder-model.onnx + encoder-model.onnx.data + decoder_joint-model.onnx + vocab.txt) |
+| Formato de pesos | ONNX (encoder-model.onnx + encoder-model.onnx.data, decoder_joint-model.onnx, vocab.txt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transductor TDT, una arquitectura que combina un encoder acústico con un decoder que predice de forma conjunta el siguiente token y su duración. Esta formulación permite emitir varios tokens por fotograma y reducir el coste computacional frente a transductores RNN clásicos. La conversión a ONNX separa el encoder (con pesos externos en `.data`) y el decoder joint, manteniendo el vocabulario original de NVIDIA en `vocab.txt` y el tokenizer v3 sin cambios.
+El modelo sigue la arquitectura TDT de NVIDIA, compuesta por un encoder y un decoder-joint. La cuantización se aplica únicamente a las multiplicaciones matriciales (217 en el encoder y 3 en el decoder), con pesos con signo, una escala por canal de salida y rango reducido a 7 bits. Las convoluciones, la LSTM del decoder y los embeddings permanecen en float32 porque cuantizarlos degradaba notablemente la precisión. La receta de construcción es `quantization/quantize_v2.py C` seguida de `quantization/split_external.py`, usando onnxruntime 1.32.0 con `quantize_dynamic`.
 
-La cuantización se realizó con onnxruntime 1.32.0 mediante `quantize_dynamic`, aplicando enteros de 8 bits con signo únicamente a las multiplicaciones de matrices y dejando en float32 todas las convoluciones, la LSTM del decoder y los embeddings, ya que cuantizar estos componentes degradaba notablemente la precisión. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino adicional en la model card proporcionada.
+El modelo base es parakeet-tdt-0.6b-v3 de NVIDIA (CC-BY-4.0), adaptado por Moondream como Parakeet Ultra y convertido a ONNX por Slipwave. En la conversión se eliminó la cabeza de detección de actividad de voz (VAD). No se dispone de información sobre el dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO. La build actual (receta C, desde 2026-12-10) corrige un problema de la primera subida (receta B) que producía texto vacío en procesadores x86-64 sin VNNI (solo AVX2).
 
 ## Capacidades
 
-- Transcripción de voz a texto en 25 idiomas europeos (inglés, alemán, francés, español, italiano, portugués, ruso, ucraniano, croata, esloveno, letón, lituano, estonio, finés, sueco, danés, neerlandés, polaco, checo, eslovaco, húngaro, rumano, búlgaro, griego y maltés).
-- Reconocimiento de palabras personalizadas y vocabulario propio, según la evaluación "own words" del autor.
-- Manejo de homófonos con degradación mínima respecto al modelo completo.
-- Ejecución en CPU sin GPU, con latencia aproximadamente la mitad que la versión float del mismo modelo.
-- No se menciona soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
-- No se documenta modo de razonamiento ni etiquetas think.
+- Reconocimiento automático del habla (ASR) en 25 idiomas europeos.
+- Transcripción de audio en streaming o por lotes mediante el pipeline `automatic-speech-recognition`.
+- Ejecución en CPU sin GPU, con decodificación más rápida que el modelo completo en procesadores de escritorio.
+- Compatibilidad de layout con `istupakov/parakeet-tdt-0.6b-v3-onnx`, de modo que un programa que carga uno carga el otro del mismo modo.
+- Funcionamiento en procesadores x86-64 sin VNNI (AVX2 únicamente) gracias al rango reducido de 7 bits.
+- No incluye cabeza de VAD (eliminada en la conversión).
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Dictado local en aplicaciones de escritorio: integrado como modelo "Small" en Speakey, transcribe la voz del usuario en el propio ordenador sin enviar audio a la nube, aprovechando su tamaño reducido y su decodificación rápida en CPU.
-- Subtitulado automático de vídeos y pódcasts: permite generar transcripciones con marcas temporales en varios idiomas europeos en máquinas sin GPU, adecuado para flujos de postproducción ligeros.
-- Transcripción de reuniones y notas de voz: su soporte multilingüe y su bajo coste de inferencia permiten procesar grabaciones largas en portátiles convencionales.
-- Accesibilidad y entrada por voz: útil para usuarios con dificultades motoras que necesitan dictar texto en sistemas donde no hay acelerador gráfico disponible.
-- Procesamiento por lotes en servidores sin GPU: al ser ONNX e int8, puede desplegarse en contenedores CPU-only para transcribir grandes volúmenes de audio con coste energético bajo.
-- Investigación en ASR multilingüe de bajo consumo: sirve como referencia para estudiar el impacto de la cuantización int8 en transductores TDT sobre distintos idiomas.
+- Dictado local en escritorio: es el modelo "Small" de la aplicación Speakey para ordenadores que ejecutan el reconocimiento en el procesador, con 0,94 GB en disco y sin GPU.
+- Transcripción multilingüe en servidores sin acelerador: al ejecutarse en ONNX Runtime sobre CPU, permite desplegar ASR en 25 idiomas europeos en infraestructura sin GPU.
+- Procesamiento por lotes de grabaciones en CPU: el menor tamaño y la decodificación más rápida que el modelo completo lo hacen adecuado para transcribir grandes volúmenes de audio en máquinas de escritorio.
+- Aplicaciones de accesibilidad: dictado por voz integrado en herramientas de escritorio para usuarios que necesitan entrada de texto hablada, con inferencia local y sin envío de audio a la nube.
+- Transcripción de reuniones y notas de voz: el soporte de 25 idiomas permite transcribir contenido en inglés, alemán, francés, español, italiano, polaco, etc., con un único modelo.
+- Integración en pipelines de software existentes: el layout compatible con la conversión de istupakov permite sustituir el modelo completo por esta versión int8 sin cambiar el código de carga.
+- Evaluación y prototipado de ASR en entornos con recursos limitados: útil para investigadores que necesitan un modelo multilingüe ejecutable en CPU con métricas de precisión publicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados de tasa de error por palabra (WER) medidos por el autor, comparando el modelo completo y la versión int8 con el mismo decoder y normalización de texto:
+Word error rate (WER) medido en procesador, mismo decoder y misma normalización de texto, comparando el modelo completo con la versión int8:
 
 | Conjunto | Clips | Modelo completo | int8 | Diferencia (puntos) |
 |---|---|---|---|---|
-| LibriSpeech test-clean | 2.620 | 2,12% | 2,15% | +0,02 |
-| VoxPopuli (inglés) | 1.842 | 7,20% | 7,27% | +0,07 |
-| FLEURS (inglés) | 647 | 5,14% | 5,16% | +0,02 |
-| Homófonos | 75 | 4,10% | 4,14% | +0,04 |
-| Palabras propias | 147 | 4,72% | 4,56% | −0,16 |
+| LibriSpeech test-clean | 2.620 | 2,12% | 2,16% | +0,04 |
+| VoxPopuli (inglés) | 1.842 | 7,20% | 7,32% | +0,11 |
+| FLEURS (inglés) | 647 | 5,14% | 5,19% | +0,05 |
+| Homophones | 75 | 4,10% | 4,14% | +0,04 |
+| Own words | 147 | 4,72% | 4,61% | −0,11 |
 | FLEURS alemán | 862 | 4,85% | 4,98% | +0,13 |
-| FLEURS francés | 200 | 5,14% | 5,49% | +0,35 |
-| FLEURS español | 200 | 4,00% | 4,09% | +0,10 |
-| FLEURS italiano | 200 | 3,20% | 3,28% | +0,08 |
-| FLEURS polaco | 200 | 6,19% | 6,57% | +0,38 |
+| FLEURS francés | 200 | 5,14% | 5,42% | +0,29 |
+| FLEURS español | 200 | 4,00% | 4,15% | +0,16 |
+| FLEURS italiano | 200 | 3,20% | 3,18% | −0,02 |
+| FLEURS polaco | 200 | 6,19% | 6,73% | +0,54 |
 
-El inglés se mantiene dentro de 0,07 puntos del modelo completo; francés y polaco son los que más pierden. No se generaron transcripciones vacías ni tokens `<unk>` en las 6.993 salidas evaluadas.
+El inglés queda a menos de 0,11 puntos del modelo completo; polaco y francés son los que más pierden. No hubo tokens `<unk>` en ninguna de las 6.993 salidas. Una única salida quedó vacía: un clip de VoxPopuli de 1,4 segundos. Las mediciones se realizaron en un procesador AMD Zen 4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para ejecución en CPU; el modelo ocupa 0,94 GB en disco y puede cargarse íntegramente en memoria RAM.
-- GPU recomendadas: no se especifican; el modelo está pensado para CPU. Podría ejecutarse en GPU con onnxruntime, pero no se documentan requisitos.
-- Cabe en GPU consumer: sí, por tamaño, aunque el caso de uso declarado es procesador.
-- Opciones de despliegue: onnxruntime (versión 1.32.0 usada en la cuantización); compatible con cargadores que acepten el mismo layout que `istupakov/parakeet-tdt-0.6b-v3-onnx`.
-- Latencia y throughput: aproximadamente la mitad de tiempo de decodificación que el modelo completo en un procesador de escritorio, según el autor; no se publican cifras absolutas.
+- Tamaño en disco: 0,94 GB (frente a 2,55 GB del modelo completo).
+- Inferencia en CPU; no requiere GPU.
+- Procesadores x86-64 con AVX2 son suficientes; la build actual funciona sin VNNI (por ejemplo, Intel Core anteriores a la 11.ª generación y AMD anteriores a Zen 4).
+- Despliegue mediante ONNX Runtime (versión de referencia 1.32.0).
+- No se publican cifras de latencia ni throughput concretas; la model card indica únicamente que decodifica más rápido que el modelo completo en un procesador de escritorio.
+- No se documentan requisitos de VRAM ni GPU recomendadas, ya que el modelo está orientado a CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| slipwave/parakeet-ultra-int8-onnx | no disponible (0,94 GB int8) | no disponible | 25 | CC-BY-4.0 | ONNX int8 |
-| slipwave/parakeet-ultra-onnx | no disponible (2,55 GB) | no disponible | 25 | CC-BY-4.0 | ONNX float |
-| istupakov/parakeet-tdt-0.6b-v3-onnx | 0,6B | no disponible | no disponible | CC-BY-4.0 | ONNX |
-| moondream/parakeet-ultra | no disponible | no disponible | 25 | CC-BY-4.0 | no disponible |
+| slipwave/parakeet-ultra-int8-onnx | no disponible (base 0,6B) | no disponible | ONNX int8 | CC-BY-4.0 | Hugging Face |
+| slipwave/parakeet-ultra-onnx | no disponible (base 0,6B) | no disponible | ONNX float32 | CC-BY-4.0 | Hugging Face |
+| moondream/parakeet-ultra | no disponible (base 0,6B) | no disponible | no disponible | CC-BY-4.0 | Hugging Face |
+| istupakov/parakeet-tdt-0.6b-v3-onnx | 0,6B | no disponible | ONNX | CC-BY-4.0 | Hugging Face |
 
-La comparativa se limita a variantes del mismo linaje, ya que la información proporcionada no incluye otros modelos ASR comparables con datos de rendimiento.
+La versión int8 ocupa 0,94 GB frente a los 2,55 GB de la conversión ONNX float32 y mantiene el mismo layout de archivos. Frente al modelo base de NVIDIA (parakeet-tdt-0.6b-v3), la conversión de Slipwave elimina la cabeza de VAD y aplica cuantización int8. No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización int8 está calibrada y medida en un procesador con VNNI (AMD Zen 4); en CPUs x86-64 sin VNNI (solo AVX2, por ejemplo Intel anteriores a la 11.ª generación o AMD anteriores a Zen 4) los pesos de 8 bits pueden saturar sumas intermedias y la precisión no ha sido medida en ese hardware.
-- El autor indica que una variante con `reduce_range=True` para CPUs sin VNNI empeoró en polaco (+0,54 puntos), por lo que no se incluye.
-- El francés y el polaco son los idiomas con mayor degradación frente al modelo completo (+0,35 y +0,38 puntos de WER respectivamente).
-- Riesgo de alucinación en ASR: no se han reportado transcripciones vacías ni tokens `<unk>` en la evaluación, pero no se documentan métricas de inserción de texto no presente en el audio.
-- No es una versión oficial de Moondream ni de NVIDIA; es una conversión de terceros.
-- Licencia CC-BY-4.0: permite uso comercial con atribución a Moondream, NVIDIA y los autores de la conversión.
-- No se documentan sesgos por idioma, acento o dominio; la evaluación se limita a los conjuntos indicados.
-- No se dispone de información sobre longitud máxima de audio procesable ni sobre el contexto del encoder.
+- No es una versión oficial de Moondream ni de NVIDIA; es una conversión de terceros (Slipwave Group LLC).
+- La cuantización degrada más la precisión en polaco (+0,54 puntos de WER) y francés (+0,29 puntos) que en el resto de idiomas.
+- Se observó una salida vacía en un clip corto (1,4 segundos) de VoxPopuli.
+- La build anterior (receta B, revisión `963b230d5367383917a046293f5b55c6acbeffb4`) producía texto vacío en procesadores sin VNNI; debe usarse la build actual (receta C).
+- No incluye cabeza de VAD, por lo que la detección de actividad de voz debe gestionarse externamente.
+- La licencia CC-BY-4.0 exige atribución a Moondream, NVIDIA, istupakov y Slipwave.
+- No se dispone de información sobre sesgos, riesgo de alucinación, límites de longitud de audio ni rendimiento fuera de los conjuntos evaluados.
+- No se documentan datos de entrenamiento ni de ajuste, lo que limita la evaluación de sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/slipwave/parakeet-ultra-int8-onnx
-- Conversión ONNX de referencia: https://huggingface.co/slipwave/parakeet-ultra-onnx
-- Modelo base original: https://huggingface.co/moondream/parakeet-ultra
-- Modelo NVIDIA de origen: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Layout ONNX de referencia: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
+- Conversión ONNX float32 de referencia: https://huggingface.co/slipwave/parakeet-ultra-onnx
+- Modelo base Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra
+- Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Conversión ONNX de referencia de istupakov: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
 - Aplicación Speakey: https://speakey.io

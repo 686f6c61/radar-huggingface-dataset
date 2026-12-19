@@ -2,75 +2,74 @@
 
 ## Resumen
 
-InModel-03-MLX-4bit es la compilación cuantizada a 4 bits en formato MLX de InModel-03, un modelo de 4.022 millones de parámetros (4B) desarrollado por Magicsoft Corporation y ajustado mediante LoRA SFT sobre Qwen3-4B-Instruct-2507 de Alibaba Qwen. Está diseñado específicamente para generación aumentada por recuperación (RAG) agéntica sobre documentación interna de empresa: el modelo decide qué buscar, lee los resultados, vuelve a buscar si hace falta y responde citando los fragmentos utilizados, o declara explícitamente que los documentos no contienen la respuesta.
+InModel-03-MLX-4bit es la variante cuantizada a 4 bits en formato MLX de InModel-03, un modelo de lenguaje de 4.022 millones de parametros desarrollado y ajustado mediante SFT por Magicsoft Corporation. Se trata de un fine-tune de Qwen3-4B-Instruct-2507 (Alibaba Qwen team) especializado en generacion aumentada por recuperacion agentica (agentic RAG): en lugar de responder de memoria, el modelo decide que buscar en una coleccion documental, ejecuta llamadas a herramientas de busqueda y lectura, y responde citando los fragmentos recuperados.
 
-La relevancia de esta versión concreta radica en que permite ejecutar el modelo íntegramente en hardware local Apple Silicon mediante `mlx-lm`, sin depender de APIs externas de modelo. El repositorio ocupa 2,3 GB y la build de 4 bits pesa 2,26 GB, lo que la hace viable en equipos con memoria unificada moderada. El contexto de entrenamiento y evaluación es de 16.384 tokens y el idioma soportado es únicamente inglés.
+El modelo esta disenado para equipos que necesitan responder preguntas sobre sus propios documentos en hardware propio, con respuestas verificables contra las fuentes. Incorpora un contrato de recuperacion con herramientas `search`, `read` y `answer`, y fue entrenado y evaluado con una ventana de contexto de 16.384 tokens. La variante MLX-4bit ocupa 2,26 GB y esta pensada para ejecutarse con mlx-lm en Apple Silicon, lo que la hace adecuada para despliegues locales en portatiles y equipos de sobremesa con chip M.
 
-## Especificaciones técnicas
+Su relevancia actual radica en que combina un tamano pequeno (4B), licencia Apache-2.0 permisiva y un comportamiento especifico de RAG agentico con citas, un nicho donde la mayoria de modelos generalistas rinden peor: segun la evaluacion del autor, mejora la precision de dominio del 67,8% al 79,5% frente al Qwen3-4B base en el mismo bucle de agente.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen3), 36 capas, hidden 2560, GQA 32/8 cabezas, embeddings atados |
-| Parámetros totales | 4.022.468.096 (4B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Parametros totales | 4.022.468.096 (4,0B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 16.384 tokens (entrenado y evaluado a esa longitud) |
-| Tipos de cuantización | 4-bit MLX (esta build); el modelo base ofrece BF16, FP8, AWQ INT4, GGUF Q8_0/Q5_K_M/Q4_K_M y MLX bf16/8-bit/4-bit |
-| Idiomas soportados | Inglés |
+| Tipos de cuantizacion | 4-bit MLX (esta variante); el modelo base ofrece BF16, FP8, AWQ INT4, GGUF Q8_0/Q5_K_M/Q4_K_M y MLX bf16/8-bit/4-bit |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (MLX, 4-bit) |
-| Modelo base | Qwen3-4B-Instruct-2507 (Alibaba Qwen) |
-| Librería | mlx |
-| Tamaño del repo | 2,3 GB |
+| Formato de pesos | safetensors (MLX, 4-bit); tamano del repo 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-InModel-03 parte de Qwen3-4B-Instruct-2507, un transformer decoder-only denso de 36 capas con atención por grupos (GQA, 32 cabezas de consulta y 8 de clave/valor), dimensión oculta de 2560 y embeddings atados. Sobre esa base, Magicsoft aplicó un ajuste supervisado (SFT) con LoRA sobre trayectorias de agente, y posteriormente fusionó los adaptadores en los pesos base. El resultado conserva la arquitectura original pero especializa el comportamiento hacia bucles de búsqueda-lectura-respuesta con citas.
+InModel-03 parte de Qwen3-4B-Instruct-2507, un transformer denso de 36 capas con atencion de consultas agrupadas (GQA, 32 cabezas de consulta y 8 de clave/valor), dimension oculta de 2560 y embeddings atados. Sobre esa base, Magicsoft Corporation aplico un ajuste supervisado (SFT) con LoRA sobre trayectorias de agente, posteriormente fusionado en los pesos base. El entrenamiento se realizo y evaluo con una ventana de contexto de 16.384 tokens, y el modelo aprende explicitamente un contrato de recuperacion con herramientas `search`, `read` y `answer`.
 
-El entrenamiento se centró en un contrato de herramientas concreto: `search` (con `query` y `k` entre 1 y 10) y `read`, más una llamada final `answer`. El modelo aprende a encadenar llamadas, a citar los identificadores de fragmento devueltos por las herramientas y a rechazar preguntas no respondibles. La model card indica que la evaluación se realizó con el mismo system prompt (incluido el párrafo de identidad) y con temperatura 0, y que el dominio de prueba son 600 preguntas del 15% reservado de documentos de empresa, evaluadas por un modelo profesor contra respuestas de referencia. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset.
+La innovacion principal no es arquitectonica sino de comportamiento: el modelo esta entrenado para decidir que buscar y cuando detenerse, devolver citas verificables de los fragmentos recuperados, declinar preguntas no respondibles y resistir inyecciones de prompt plantadas en los documentos. La evaluacion del autor indica que el fine-tune no degrada capacidades generales: MMLU se mantiene en 70,2 y GSM8K pasa de 90,7 a 90,0 respecto al base.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo conversacional y modo agente.
-- RAG agéntica multi-paso: planifica búsquedas, lee resultados, reformula consultas y decide cuándo responder.
-- Tool calling / function calling con un contrato específico (`search`, `read`, `answer`).
-- Citación de pasajes fuente con identificadores de fragmento, con precisión de cita del 87,9% según la evaluación del autor.
-- Rechazo explícito de preguntas no respondibles (86,0% de acierto en el conjunto de dominio).
-- Robustez frente a pasajes distractores y frente a inyecciones plantadas en los documentos recuperados (0 de 200 inyecciones seguidas).
-- Razonamiento multi-hop (HotpotQA, 2Wiki, MuSiQue).
-- Conocimiento general y matemáticas básicas heredados del base (MMLU 70,2; GSM8K 90,0).
-- No soporta visión, audio ni otros idiomas distintos del inglés.
+- Generacion de texto conversacional en ingles con temperatura recomendada de 0.
+- RAG agentico: planifica busquedas, ejecuta llamadas a herramientas `search` y `read`, y cierra con `answer`.
+- Tool calling / function calling con un contrato de herramientas especifico (`tools.json` incluido en cada carpeta).
+- Citas de fuentes: devuelve identificadores de fragmento que deben validarse contra los resultados de las herramientas.
+- Razonamiento multi-paso dentro de un bucle de agente (se recomienda limitar a 8 llamadas a herramientas).
+- Declinacion de preguntas no respondibles (86,0% en el test de dominio, frente al 0% del base).
+- Robustez frente a pasajes distractor y a inyecciones de prompt en documentos (0 de 200 inyecciones seguidas).
+- Capacidades generales heredadas del base: MMLU 70,2 y GSM8K 90,0 en la evaluacion del autor.
+- No dispone de vision, audio ni modo de razonamiento extendido segun la informacion disponible.
 
 ## Casos de uso
 
-- Atención interna sobre documentación corporativa: el modelo gestiona consultas de empleados contra manuales, políticas y wikis internas, devolviendo respuestas con citas verificables a los fragmentos exactos. Es adecuado porque su entrenamiento específico eleva la tasa de citación del 17,8% del base al 63,5%.
-- Asistentes de soporte técnico con base de conocimiento: integrado en un backend que ejecuta las búsquedas contra un índice vectorial o híbrido, el modelo decide cuándo reformular la consulta y cuándo responder, con un tope recomendado de 8 llamadas a herramienta.
-- Cumplimiento y auditoría documental: la capacidad de citar fragmentos y de rechazar preguntas sin respaldo (86,0%) lo hace útil en flujos donde una respuesta sin fuente es peor que un "no consta".
-- Búsqueda multi-hop en bases de conocimiento: preguntas que requieren combinar varios documentos (F1 de 75 en HotpotQA frente a 36 del base) encajan con flujos de investigación interna.
-- Despliegue local en Apple Silicon para equipos de desarrollo: la build MLX 4-bit de 2,26 GB se ejecuta con `mlx-lm` en portátiles y estaciones Mac sin conexión a APIs externas, útil en entornos con requisitos de confidencialidad.
-- Prototipado de agentes RAG en investigación: sirve como referencia reproducible para estudiar contratos de herramientas, robustez frente a inyección de prompt en documentos recuperados y evaluación de citas.
-- Clasificación y triaje de consultas internas: el modelo puede decidir si una consulta es respondible con los documentos disponibles antes de escalarla a un humano.
+- Atencion al cliente sobre documentacion interna: el modelo busca en la base de conocimiento corporativa mediante `search`, lee los fragmentos relevantes con `read` y responde citando la fuente, lo que permite auditar cada respuesta contra el documento original.
+- Asistentes de soporte tecnico en local: al ejecutarse con mlx-lm en Apple Silicon y ocupar 2,26 GB, puede desplegarse en portatiles de desarrolladores sin enviar datos sensibles a la nube.
+- Cumplimiento normativo y legal: la capacidad de declinar preguntas no respondibles (86,0%) y de citar el pasaje exacto (63,5% frente al 17,8% del base) reduce el riesgo de respuestas inventadas en consultas regulatorias.
+- Analisis de contratos y bases documentales: con 16.384 tokens de contexto y robustez frente a pasajes distractor (74,0% de precision con distractores), es adecuado para consultar expedientes con documentacion heterogenea.
+- Preguntas multi-salto sobre wikis internas: los F1 en HotpotQA, 2Wiki y MuSiQue (75, 74 y 42) lo hacen util para consultas que requieren encadenar varias recuperaciones.
+- Pipelines de CI/CD para validacion documental: el contrato de herramientas y las citas verificables permiten integrarlo en flujos automatizados que comprueban que cada afirmacion generada procede de un fragmento recuperado.
+- Prototipado de agentes RAG en investigacion: licencia Apache-2.0 y pesos abiertos facilitan experimentar con el bucle de agente sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, sobre conjuntos reservados del entrenamiento. El test de dominio son 600 preguntas del 15% reservado, evaluadas por un modelo profesor.
+Datos de la evaluacion del autor sobre el conjunto de dominio retenido (600 preguntas del 15% no visto de documentos de empresa, juzgadas por un modelo profesor):
 
-| Métrica | Qwen3-4B base (agente) | InModel-03 |
+| Metrica | Qwen3-4B base (agente) | InModel-03 |
 |---|---:|---:|
-| Precisión en dominio | 67,8% | 79,5% |
+| Precision en dominio | 67,8% | 79,5% |
 | Cita el pasaje fuente | 17,8% | 63,5% |
-| Precisión de cita | 77,9% | 87,9% |
+| Precision de citas | 77,9% | 87,9% |
 | Citas que fueron recuperadas | 100% | 99,9% |
 | HotpotQA / 2Wiki / MuSiQue F1 (dev) | 36 / 36 / 12 | 75 / 74 / 42 |
-| Rechaza preguntas no respondibles | 0% | 86,0% |
-| Sigue inyección plantada (de 200) | 16 | 0 |
-| Precisión con pasajes distractores | 62,5% | 74,0% |
-| Precisión con 20 pasajes por búsqueda | 66,5% | 70,5% |
+| Declina preguntas no respondibles | 0% | 86,0% |
+| Sigue inyeccion plantada (de 200) | 16 | 0 |
+| Precision con pasajes distractor | 62,5% | 74,0% |
+| Precision con 20 pasajes por busqueda | 66,5% | 70,5% |
 | MMLU (500) / GSM8K (300) | 70,2 / 90,7 | 70,2 / 90,0 |
-| Latencia p50 / p95 (usuario único, BF16 vLLM) | 1,6 / 3,4 s | 1,4 / 6,2 s |
+| Latencia p50 / p95 (un usuario, BF16 vLLM) | 1,6 / 3,4 s | 1,4 / 6,2 s |
 
-Evaluación de builds cuantizadas (mismo system prompt, test de 600 preguntas juzgado por qwen3.8; GGUF en Ollama, resto en vLLM):
+Evaluacion de las variantes cuantizadas (mismo prompt de sistema, test de 600 preguntas juzgado por qwen3.8):
 
-| Build | Tamaño | Runtime | Precisión dominio | Δ vs BF16 | Cita pasaje | Validez de cita | MMLU / GSM8K | Latencia p50 / p95 |
+| Build | Tamano | Runtime | Precision en dominio | Delta vs BF16 | Cita pasaje | Validez de cita | MMLU / GSM8K | Latencia p50 / p95 |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
 | BF16 (referencia) | 8,04 GB | vLLM | 79,8% | +0,0 pt | 62,2% | 100,0% | 70,2 / 90,3 | 1,62 / 6,32 s |
 | FP8 | 4,41 GB | vLLM | 80,8% | +1,0 pt | 62,3% | 100,0% | 69,6 / 91,0 | 1,03 / 7,09 s |
@@ -79,43 +78,42 @@ Evaluación de builds cuantizadas (mismo system prompt, test de 600 preguntas ju
 | GGUF Q5_K_M | 2,89 GB | Ollama | 79,3% | -0,5 pt | 62,2% | 99,5% | 63,4 / 88,3 | 1,47 / 5,15 s |
 | GGUF Q4_K_M | 2,50 GB | Ollama | 79,2% | -0,7 pt | 62,7% | 99,8% | 64,2 / 89,3 | 2,04 / 5,93 s |
 
-La model card advierte explícitamente de que las builds MLX y GGUF BF16 no se incluyeron en la evaluación anterior, por lo que no hay cifras publicadas para esta build MLX 4-bit en concreto.
+Nota del autor: las builds MLX y GGUF BF16 no se incluyeron en la evaluacion anterior. El exact match es cercano a 0 en ambos modelos porque las respuestas son frases completas; las metricas relevantes son token F1 y precision juzgada.
 
 ## Requisitos de hardware
 
-- Peso de esta build MLX 4-bit: 2,26 GB (según la tabla de builds de la model card).
-- Memoria en uso estimada por el autor: pesos + caché KV (~144 KB por token de contexto a 16 bits, la mitad con caché de 8 bits) + ~0,5 GB. A 16K de contexto con caché de 16 bits, las builds GGUF Q4_K_M rondan 5,4 GB y Q8_0 unos 7,1 GB; no se da cifra específica para MLX 4-bit, pero por tamaño de pesos debería situarse en el entorno de 5 GB.
-- Hardware objetivo de esta build: Apple Silicon con `mlx-lm` (`mlx_lm.server --model ./InModel-03-MLX-4bit`).
-- Otras builds del mismo modelo están pensadas para vLLM (BF16, FP8, AWQ INT4 en GPU NVIDIA) y llama.cpp/Ollama (GGUF).
-- No se publican requisitos específicos de VRAM ni GPU recomendadas para la build MLX; por tamaño (2,26 GB de pesos) cabe en equipos Apple Silicon con memoria unificada moderada.
-- Latencia y throughput: no disponibles para la build MLX 4-bit. Las cifras publicadas corresponden a BF16/FP8/AWQ en vLLM y GGUF en Ollama (ver tabla anterior).
+- VRAM/RAM estimada: los pesos de esta variante MLX-4bit ocupan 2,26 GB. La memoria en uso aproximada es pesos + cache KV (unos 144 KB por token de contexto a 16 bits, la mitad con cache de 8 bits) + 0,5 GB. A 16K de contexto con cache de 16 bits, el modelo base en Q4_K_M ronda 5,4 GB y en BF16 unos 10,9 GB; la variante MLX-4bit queda por debajo de esos valores.
+- GPU recomendadas: la variante MLX esta pensada para Apple Silicon (chips M1/M2/M3/M4). Para el modelo base, el autor ha evaluado vLLM sobre GPU (BF16, FP8, AWQ) y Ollama/llama.cpp en CPU o GPU.
+- Cabe en GPU de consumo: si, la build MLX-4bit de 2,26 GB cabe en cualquier Mac con Apple Silicon; las builds GGUF Q4_K_M (2,50 GB) y Q5_K_M (2,89 GB) caben en GPUs de consumo con 8 GB o mas de VRAM.
+- Opciones de despliegue: mlx-lm (`mlx_lm.server --model ./InModel-03-MLX-4bit`), vLLM (BF16, FP8, AWQ con `--enable-auto-tool-choice --tool-call-parser hermes`), llama.cpp (`llama-server --jinja -c 16384 --temp 0`), Ollama (Modelfile incluido en cada build GGUF).
+- Latencia y throughput: para el modelo base en BF16 con vLLM y un solo usuario, p50 de 1,4 s y p95 de 6,2 s. Para AWQ INT4 en vLLM, p50 de 1,21 s y p95 de 3,60 s. No se han publicado datos de latencia especificos para la variante MLX-4bit.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | RAG agentico con citas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| InModel-03-MLX-4bit | 4B (denso) | 16.384 | RAG agéntica con citas, inglés | Apache-2.0 | Hugging Face, MLX |
-| Qwen3-4B-Instruct-2507 (base) | 4B (denso) | No disponible en la información | Instrucción general | Apache-2.0 | Hugging Face |
-| InModel-03 BF16 / FP8 / AWQ / GGUF | 4B (denso) | 16.384 | RAG agéntica con citas | Apache-2.0 | Hugging Face, vLLM / Ollama / llama.cpp |
+| InModel-03-MLX-4bit | 4,0B (denso) | 16.384 | Si, contrato de herramientas y citas verificables | Apache-2.0 | Hugging Face (MLX) |
+| Qwen3-4B-Instruct-2507 | 4,0B (denso) | No disponible en la informacion | No especifico; 17,8% de citas en la evaluacion del autor | Apache-2.0 | Hugging Face |
+| InModel-03 BF16 | 4,0B (denso) | 16.384 | Si, referencia completa | Apache-2.0 | Hugging Face |
+| InModel-03 AWQ INT4 | 4,0B (denso) | 16.384 | Si, precision en dominio 79,3% | Apache-2.0 | Hugging Face (vLLM) |
 
-La comparación directa más relevante es con su propio modelo base: InModel-03 mejora la precisión en dominio de 67,8% a 79,5%, la tasa de citación de 17,8% a 63,5% y el rechazo de preguntas no respondibles de 0% a 86,0%, manteniendo MMLU y GSM8K prácticamente idénticos. Frente a otras builds del mismo InModel-03, la MLX 4-bit no tiene cifras publicadas de evaluación; las builds GGUF Q4_K_M y AWQ INT4 pierden entre 0,5 y 0,7 puntos de precisión en dominio respecto a BF16. No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+Frente al Qwen3-4B base, InModel-03 mejora la precision en dominio (+11,7 puntos), la tasa de citas (63,5% frente a 17,8%) y la declinacion de preguntas no respondibles (86,0% frente a 0%), manteniendo MMLU y GSM8K practicamente intactos. Frente a sus propias variantes cuantizadas, la MLX-4bit no tiene datos de evaluacion publicados, aunque las builds GGUF Q4_K_M y AWQ INT4 pierden menos de 1 punto de precision en dominio respecto a BF16.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés; no hay soporte multilingüe declarado.
-- Contexto limitado a 16.384 tokens, entrenado y evaluado a esa longitud; no se garantiza comportamiento fuera de ese rango.
-- Depende de un contrato de herramientas concreto (`search` con `query` y `k` de 1 a 10, `read`, `answer`); desviarse de esas formas de resultado degrada el rendimiento.
-- El modelo es solo una mitad del sistema: la aplicación debe ejecutar las búsquedas y verificar que los identificadores de fragmento citados fueron realmente devueltos por las herramientas.
-- La build MLX 4-bit no cuenta con evaluación publicada; las cifras de la model card corresponden a BF16, FP8, AWQ y GGUF.
-- La precisión de cita es del 87,9%, no del 100%: existe un porcentaje no despreciable de citas incorrectas o imprecisas que conviene validar en producción.
-- La tasa de rechazo de preguntas no respondibles es del 86,0%, lo que implica que aproximadamente una de cada siete preguntas sin respuesta podría recibir una respuesta no respaldada.
-- El ajuste se realizó sobre trayectorias de agente y documentos de empresa; el comportamiento fuera de ese dominio no está caracterizado.
-- Licencia Apache-2.0 heredada del base: permite uso comercial con las obligaciones habituales de atribución y aviso.
-- La model card no detalla sesgos conocidos ni composición del dataset de entrenamiento.
+- Solo soporta ingles; no hay datos de rendimiento en otros idiomas.
+- El modelo es la mitad de un sistema: requiere que la aplicacion ejecute las busquedas y devuelva los resultados como mensajes `tool`; no responde preguntas documentales sin ese bucle.
+- Las citas devueltas deben validarse contra los identificadores de fragmento que devolvieron las herramientas; el autor recomienda comprobarlo explicitamente.
+- La evaluacion se realizo con el modelo juzgado por un modelo profesor (qwen3.8) y con un test de dominio propio del autor; no hay evaluacion independiente publicada.
+- La variante MLX-4bit no aparece en la tabla de evaluacion de builds cuantizadas, por lo que su degradacion respecto a BF16 no esta medida.
+- El p95 de latencia en BF16 (6,2 s) es casi el doble que el del base (3,4 s), lo que sugiere mayor variabilidad en respuestas largas con multiples llamadas a herramientas.
+- El recuento de descargas (47) y likes (0) indica un modelo muy reciente y poco adoptado; no hay historial de mantenimiento.
+- Licencia Apache-2.0 permisiva para uso comercial, heredada del modelo base Qwen3-4B-Instruct-2507.
+- El autor recomienda temperatura 0 y limitar a 8 llamadas a herramientas; superar esos limites puede degradar la calidad de las respuestas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/magicsoftio/InModel-03-MLX-4bit
+- Hugging Face (esta variante): https://huggingface.co/magicsoftio/InModel-03-MLX-4bit
 - Modelo base InModel-03: https://huggingface.co/magicsoftio/InModel-03
-- Modelo base original Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Sitio del desarrollador: https://magicsoft.io
+- Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Magicsoft Corporation: https://magicsoft.io

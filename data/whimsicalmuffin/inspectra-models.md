@@ -2,100 +2,90 @@
 
 ## Resumen
 
-Inspectra es un sistema de visión por computador orientado a la detección y segmentación de anomalías en superficies industriales, desarrollado por el usuario whimsicalmuffin en el contexto de un proyecto académico (BSDA2001P Introduction to DL and GenAI Project) y asociado a la competición SurfaceGuard AI: Industrial Surface Anomaly Segmentation. El sistema localiza a nivel de píxel cuatro categorías de defectos superficiales, lo que lo sitúa en la intersección entre segmentación semántica y detección de anomalías aplicada a inspección industrial.
+Inspectra es una coleccion de ocho checkpoints de PyTorch desarrollados por el usuario de Hugging Face `whimsicalmuffin` para segmentacion de defectos superficiales en inspeccion industrial. No es un modelo de lenguaje: es un sistema de vision por computador que detecta y localiza a nivel de pixel cuatro categorias de defecto (A-D) definidas en la competicion SurfaceGuard AI, dentro del proyecto academico BSDA2001P Introduction to DL and GenAI.
 
-Técnicamente, el repositorio agrupa ocho checkpoints de PyTorch que cubren varias arquitecturas: una U-Net pequeña de diseño propio, una U-Net con backbone ResNet34, variantes ConvNeXt y ConvNeXt-V2 con decodificador FPN, y un ensemble final de cinco modelos. Según la model card, el ensemble alcanza una puntuación de competición local de 0,7755, frente a 0,5790 de la U-Net pequeña y 0,7621 del ConvNeXt-V2 Tiny con FPN.
+La coleccion combina cuatro arquitecturas de segmentacion: una U-Net pequena entrenada desde cero (488.468 parametros), una ResNet34 U-Net preentrenada en ImageNet (24,4 M), una ConvNeXt-V2-Tiny con FPN (28,8 M) y un ensamblado de inferencia que fusiona probabilidades de cinco checkpoints de la familia ConvNeXt. Las imagenes de entrada son escala de grises con resolucion nativa de 800 x 128 pixeles (anchura x altura), y las etiquetas se codifican en RLE.
 
-Es relevante como referencia práctica para quien aborde tareas de segmentación de defectos con presupuesto computacional moderado, ya que documenta una progresión de baselines a ensemble y publica checkpoints intermedios. No obstante, se trata de un artefacto académico sin validación en producción, sin licencia declarada y con cero descargas en el momento de redactar esta ficha.
+Su relevancia es limitada fuera del ambito academico: el repositorio tiene 0 descargas y 0 likes, la licencia no esta declarada y los resultados publicados son de un holdout ajustado, no de un conjunto de test independiente. Es util como referencia de pipeline de segmentacion de defectos con clases desbalanceadas y fusion de ensamblado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net pequeña custom, U-Net con ResNet34, ConvNeXt / ConvNeXt-V2 con decodificador FPN, ensemble de cinco modelos |
-| Parametros totales | no disponible (no se especifican por checkpoint) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible (checkpoints PyTorch sin indicación de variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | U-Net pequena, ResNet34 U-Net, ConvNeXt-V2-Tiny + FPN y ensamblado ConvNeXt (inferencia) |
+| Parametros totales | 488.468 (Small U-Net); 24.431.029 (ResNet34 U-Net); 28.803.669 (ConvNeXt-V2 + FPN); ensamblado: multiple models |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de 800 x 128 px en escala de grises) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoints PyTorch (no se indica safetensors ni GGUF) |
+| Formato de pesos | checkpoints PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene ocho checkpoints entrenados que combinan enfoques convolucionales clásicos y modernos. Por un lado, una U-Net pequeña de diseño propio y una U-Net con backbone ResNet34, habituales como baselines en segmentación biomédica e industrial. Por otro, variantes ConvNeXt y ConvNeXt-V2 (incluida la talla Tiny) acopladas a un decodificador FPN, que aportan representaciones jerárquicas propias de los backbones modernos preentrenados en ImageNet. El sistema final es un ensemble de cinco modelos, presumiblemente combinando predicciones de los checkpoints anteriores para mejorar la robustez de la segmentación.
+La coleccion cubre cuatro modos de inferencia. La Small U-Net se entrena desde cero con inicializacion aleatoria y objetivo BCE + Dice, con cabeza sigmoide de 4 canales. La ResNet34 U-Net parte de pesos ImageNet y usa entropia cruzada ponderada mas Dice suave a nivel de batch, con cabeza softmax de 5 canales (fondo mas cuatro defectos). La ConvNeXt-V2-Tiny + FPN tambien parte de ImageNet y emplea entropia cruzada ponderada por clase mas Dice a nivel de caso, con cabeza softmax de 5 canales. El ensamblado no es una red entrenada aparte: fusiona en inferencia las probabilidades de cuatro checkpoints ConvNeXt-V2-Tiny y uno ConvNeXt-Tiny, produciendo cuatro mapas de probabilidad de primer plano.
 
-No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset, el número de épocas, las funciones de pérdida ni si se aplicaron técnicas de aumento de datos o fine-tuning desde pesos preentrenados (aunque la mención a "pretrained models" en la lista de checkpoints sugiere que sí se partió de pesos preentrenados en algunos casos). Tampoco se documentan innovaciones como decodificación especulativa, atención lineal u otras técnicas de eficiencia; el enfoque es puramente convolucional y de segmentación densa.
+El dataset de la competicion contiene 11.393 imagenes etiquetadas (48,4 % sin defectos) y 3.000 imagenes de test, con imagenes en escala de grises de 800 x 128 px. Se uso un holdout estratificado comun de 1.079 imagenes para comparar modelos y ajustar la inferencia. La clase B esta especialmente subrepresentada. Los experimentos exploraron desbalance de clases, aumento de datos, altura de entrada, funciones de perdida, semillas aleatorias y fine-tuning sobre imagenes de entrenamiento mas parecidas al test; dos checkpoints afinados forman parte del ensamblado final. El repositorio ocupa aproximadamente 790 MB repartidos en los ocho ficheros.
 
 ## Capacidades
 
-- Segmentación semántica a nivel de píxel de superficies industriales.
-- Detección y localización de cuatro categorías de defectos superficiales.
-- Detección de anomalías en imágenes de inspección industrial.
-- Inferencia con múltiples arquitecturas alternativas (U-Net, ResNet34 U-Net, ConvNeXt/ConvNeXt-V2 con FPN).
-- Modo ensemble de cinco modelos para mayor robustez.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la imagen de entrada.
+- Segmentacion semantica de defectos superficiales a nivel de pixel en cuatro clases (A-D) mas fondo en los modelos softmax.
+- Deteccion de imagenes limpias (sin defecto) mediante umbral de probabilidad y area minima por clase.
+- Fusion por ensamblado de cinco checkpoints ConvNeXt para reducir falsos positivos y mejorar Dice de primer plano.
+- Cuatro modos de inferencia seleccionables con hiperparametros propios (umbral y area minima).
+- Procesamiento de imagenes en escala de grises de 800 x 128 px.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo exclusivamente de vision.
 
 ## Casos de uso
 
-- Inspección de superficies metálicas en línea de producción: el ensemble puede segmentar defectos píxel a píxel sobre imágenes capturadas por cámaras industriales, permitiendo generar máscaras de defecto para su clasificación posterior o para el rechazo automático de piezas.
-- Control de calidad en fabricación de componentes: usar los checkpoints ConvNeXt-V2 Tiny + FPN como modelo único de bajo coste cuando el throughput prima sobre la precisión máxima, y el ensemble cuando se requiera la mayor exactitud disponible.
-- Prototipado académico y docencia: los ocho checkpoints permiten reproducir la progresión de baselines a ensemble en un curso de deep learning aplicado a visión.
-- Benchmarking interno de arquitecturas de segmentación: comparar U-Net pequeña, ResNet34 U-Net y ConvNeXt-V2 + FPN sobre el mismo dataset de defectos para decidir qué backbone adoptar en un pipeline propio.
-- Generación de datasets anotados: usar las máscaras predichas por el ensemble como preanotación para revisión humana en la construcción de datasets de defectos.
-- Investigación en detección de anomalías: servir como punto de partida para experimentos de segmentación de anomalías con aprendizaje supervisado o semi-supervisado, dado que el repositorio incluye tanto baselines como modelos afinados.
-- Integración en sistemas de visión embebida: la U-Net pequeña y el ConvNeXt-V2 Tiny son candidatos razonables para despliegue en GPUs de gama media o edge, siempre que se valide su precisión en el dominio concreto.
+- Inspeccion de superficies en linea de produccion: el ensamblado segmenta defectos A-D en imagenes de 800 x 128 px y permite descartar piezas con area de defecto superior al umbral configurado (100 px en los modos ResNet34, ConvNeXt y ensamblado).
+- Control de calidad con imagen limpia: los modelos softmax incluyen canal de fondo y la metrica local penaliza falsos positivos, lo que permite clasificar imagenes sin defecto antes de aplicar la mascara.
+- Prototipado academico de segmentacion con clases desbalanceadas: la coleccion documenta cuatro recetas de perdida (BCE+Dice, CE ponderada, Dice a nivel de caso) utiles como referencia para datasets con clases minoritarias como la clase B.
+- Comparacion de arquitecturas encoder-decoder: los checkpoints permiten medir el salto de una U-Net desde cero (score local 0,5790) a encoders preentrenados ResNet34 (0,6799) y ConvNeXt-V2 (0,7621) sobre el mismo holdout.
+- Despliegue ligero en CPU o GPU de gama baja: la Small U-Net con 488.468 parametros y 4 pasadas por imagen es adecuada para entornos con recursos muy limitados.
+- Integracion en pipelines de analisis de defectos con umbral ajustable: cada modo expone umbral de probabilidad (0,2 / 0,3 / 0,4) y area minima (300 px o 100 px) para calibrar sensibilidad frente a falsas alarmas.
+- Evaluacion de robustez ante cambio de dominio: el error documentado en imagenes mas cercanas a la distribucion de test sirve para disenar protocolos de validacion antes de aplicar los modelos a nuevas condiciones de adquisicion.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son puntuaciones de competición local (no del leaderboard oficial de Kaggle):
+Resultados historicos de holdout ajustado publicados en la model card (metrica local proxy: 0,7 x Dice de primer plano + 0,2 x score de falsos positivos + 0,1 x precision de prediccion vacia):
 
-| Modelo | Puntuación local de competición |
-|---|---:|
-| Small U-Net | 0,5790 |
-| ResNet34 U-Net | 0,6799 |
-| ConvNeXt-V2 Tiny + FPN | 0,7621 |
-| Ensemble final de cinco modelos | 0,7755 |
+| Modo de inferencia | Score local | Dice primer plano | F1 por pixel | F1 macro a nivel de imagen |
+|---|---:|---:|---:|---:|
+| Small U-Net | 0,5790 | 0,4546 | 0,5647 | 0,5348 |
+| ResNet34 U-Net | 0,6799 | 0,5613 | 0,7419 | 0,6989 |
+| ConvNeXt-V2 + FPN | 0,7621 | 0,6879 | 0,7929 | 0,7354 |
+| Inspectra Ensemble | 0,7755 | 0,6951 | 0,7996 | 0,8288 |
 
-No se han publicado resultados de benchmarks estándar (mIoU, Dice, etc.) ni comparaciones con modelos externos en la información disponible.
+El ensamblado mejora el score local en 0,0134 sobre el mejor de los tres modelos comparados individualmente. La comparacion no es un experimento controlado solo de arquitectura, porque las recetas y subconjuntos de entrenamiento difieren. Estos datos proceden de un holdout ajustado, no de un conjunto de test independiente ni del leaderboard oficial.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repo (0,8 GB para ocho checkpoints) y las arquitecturas empleadas (U-Net pequeña, ResNet34, ConvNeXt-V2 Tiny), es razonable esperar un consumo moderado, pero no se aportan cifras oficiales.
-- GPU recomendadas: no especificadas. Por las arquitecturas, una GPU consumer moderna (RTX 3060 o superior) debería bastar para inferencia por lotes; el ensemble de cinco modelos multiplica el coste.
-- Cabe en GPU consumer: probablemente sí para los modelos individuales y el ensemble, aunque no se confirma en la información disponible.
-- Opciones de despliegue: al ser checkpoints PyTorch, se puede usar PyTorch nativo, TorchScript o exportación a ONNX; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por tamano de parametros, la Small U-Net (0,49 M) cabe en cualquier GPU consumer, la ResNet34 U-Net (24,4 M) y la ConvNeXt-V2 + FPN (28,8 M) requieren del orden de cientos de MB en FP32, y el ensamblado carga cinco modelos ConvNeXt en memoria simultaneamente.
+- GPU recomendadas: no disponible; cualquier GPU con soporte PyTorch es suficiente por el tamano reducido de los modelos.
+- Cabe en GPU consumer: si, incluida la Small U-Net en CPU.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI (son modelos de vision, no de lenguaje); el despliegue de referencia es una aplicacion en Hugging Face Spaces con checkpoints PyTorch fijados a la revision `140f1813cffb42b72ed8a270a75cbf27b190bbd2`.
+- Latencia y throughput: no disponibles. Se conoce el numero de pasadas por imagen: 4 en los modos individuales y 40 en el ensamblado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Inspectra (ensemble) | Segmentación de defectos industriales | no disponible | no aplica | 0,7755 (score local) | no disponible | Hugging Face, 0 descargas |
-| U-Net estándar (referencia) | Segmentación semántica | ~7-30 M según variante | no aplica | Depende del dataset | MIT / BSD (según implementación) | Amplia, múltiples repositorios |
-| Segment Anything (SAM) | Segmentación promptable | 91 M (ViT-B) a 636 M (ViT-H) | no aplica | Excelente en segmentación general, no específico de defectos | Apache 2.0 | Hugging Face, ampliamente usado |
-| Mask R-CNN (referencia) | Detección + segmentación de instancias | ~44 M (ResNet-50 FPN) | no aplica | Depende del dataset | MIT (implementaciones) | Amplia |
-
-La comparación es orientativa: Inspectra está especializado en defectos industriales y no compite directamente con modelos generalistas como SAM, que no está entrenado para esta tarea concreta. No se dispone de datos de parámetros ni de benchmarks estandarizados para Inspectra que permitan una comparación cuantitativa rigurosa.
+No se han publicado comparativas con modelos externos en la informacion disponible. La unica comparacion interna es entre los cuatro modos de la propia coleccion (ver tabla de benchmarks). No disponible para alternativas como U-Net, DeepLab o Mask R-CNN.
 
 ## Limitaciones y advertencias
 
-- No validado para control de calidad industrial crítico en producción, según la propia model card.
-- Sin licencia declarada: no se puede asumir uso comercial sin consultar al autor.
-- Cero descargas y cero likes en el momento de la ficha: sin validación por parte de la comunidad.
-- Proyecto académico vinculado a una competición: el conjunto de datos y el dominio de aplicación pueden no generalizar a otras fábricas o tipos de superficie.
-- Las puntuaciones reportadas son de evaluación local, no del leaderboard oficial, por lo que no son directamente comparables con otros participantes.
-- Sin información sobre sesgos del dataset (posibles desequilibrios de clase, condiciones de iluminación, tipos de material).
-- Riesgo de alucinación entendido como falsos positivos o negativos en la segmentación: sin métricas de precisión/recall publicadas, no es posible cuantificarlo.
-- Sin documentación sobre robustez ante cambios de dominio (iluminación, ángulo de cámara, textura del material).
-- No apto para tareas de texto, razonamiento, código ni agentes: es exclusivamente un modelo de visión.
+- Licencia no declarada: no hay permisos explicitos de uso comercial; debe consultarse al autor antes de cualquier despliegue productivo.
+- Los resultados son de un holdout ajustado que informo decisiones de desarrollo; se necesita un conjunto de evaluacion intacto para estimar generalizacion.
+- El score local es un proxy implementado en el notebook, no se afirma que reproduzca exactamente la metrica oficial del leaderboard.
+- El defecto A presenta la mayor tasa de omision y el defecto C la mayor tasa de falsas alarmas en el analisis del ensamblado.
+- El rendimiento decae en imagenes del holdout mas parecidas a la distribucion de test, lo que desaconseja aplicar los modelos a nuevas condiciones de adquisicion sin revalidar.
+- La clase B esta especialmente subrepresentada en el dataset, lo que puede degradar su deteccion.
+- El ensamblado multiplica el coste de inferencia (40 pasadas por imagen frente a 4 en los modos individuales).
+- No hay informacion sobre sesgos, cuantizacion ni soporte multilingue porque el modelo no procesa texto.
+- Los checkpoints locales se confian sin rehash automatico en cada arranque; solo se verifico su SHA-256 frente a los metadatos del Hub en la revision fijada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/whimsicalmuffin/inspectra-models
-- Model card del autor: incluida en el repositorio anterior.
-- Competición asociada: SurfaceGuard AI: Industrial Surface Anomaly Segmentation (no se proporciona URL directa en la información disponible).
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/whimsicalmuffin/inspectra-models
+- Aplicacion en vivo (Space): https://huggingface.co/spaces/whimsicalmuffin/inspectra
+- Codigo fuente y notebooks: https://github.com/23f3002696/dl-genai-project-26-t3 (el acceso puede requerir permisos)
+- Revision verificada de checkpoints: https://huggingface.co/whimsicalmuffin/inspectra-models/tree/140f1813cffb42b72ed8a270a75cbf27b190bbd2

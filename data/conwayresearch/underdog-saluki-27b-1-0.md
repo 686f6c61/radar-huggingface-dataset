@@ -2,119 +2,109 @@
 
 ## Resumen
 
-Underdog Saluki 27B 1.0 es una cuantizacion agresiva a 2 bits del modelo Qwen3.8-27B, publicada por ConwayResearch bajo la marca Underdog. El objetivo declarado es comprimir un modelo de 27.000 millones de parametros (26.895.998.464 exactamente) en un fichero GGUF de 7,89 GB, frente a los 54 GB del modelo completo, preservando de forma prioritaria la capacidad de tool calling y function calling, que suele ser lo primero que se degrada en cuantizaciones de muy baja precision.
+Underdog Saluki 27B 1.0 es una cuantización agresiva a 2 bits del modelo Qwen3.8-27B, publicada por ConwayResearch (Loyal AI) y distribuida como un único fichero GGUF de 7,89 GB. El objetivo declarado es comprimir un modelo de 27B parámetros (54 GB en precisión completa) por debajo de los 8 GB manteniendo intacta la capacidad de tool calling y function calling, que suele ser la primera habilidad en degradarse con cuantizaciones de muy baja precisión. Está pensado para ejecutarse en llama.cpp estándar sin parches ni forks.
 
-El modelo se distribuye como GGUF para llama.cpp estandar, con soporte de plantilla de chat Qwen3.8 via `--jinja`, lo que habilita tool calling y modo de razonamiento (thinking) directamente sobre la API de chat compatible con OpenAI que expone `llama-server`. Incluye ademas un add-on de vision opcional en dos precisiones (F16 de 928 MB y Q8_0 de 629 MB) que anade entrada de imagenes al modelo base, que es solo de texto.
+La propuesta es relevante porque permite desplegar un modelo de razonamiento y agentes de 27B en hardware de consumo (GPU con 8-12 GB de VRAM o Apple silicon), con una ventana de contexto configurable de hasta 32.768 tokens y modo thinking activado por defecto. El autor reporta una retención media del 96% en nueve benchmarks frente al modelo completo y resultados superiores en tool calling (88/120 frente a 84/120 en Underdog Bench) y en llamadas paralelas (42 frente a 35).
 
-Su relevancia practica radica en que permite ejecutar un modelo de clase 27B con capacidades de agente en hardware de consumo (menos de 8 GB de pesos), un escenario historicamente reservado a modelos mucho mas pequenos. La contrapartida es una licencia CC BY-NC 4.0 que prohibe el uso comercial sin licencia separada, y una perdida medible en razonamiento matematico y en tareas de agente complejas respecto al modelo completo.
+La arquitectura subyacente es la de Qwen3.8-27B (transformer denso, 26.895.998.464 parámetros), cuantizada con un esquema mixto IQ2 y calibrada con imatrix. La licencia es CC BY-NC 4.0, por lo que el uso comercial requiere una licencia separada del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3.8-27B; detalles internos no disponibles) |
-| Parametros totales | 26.895.998.464 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue de la model card; limite maximo nativo no disponible |
-| Tipos de cuantizacion | IQ2-mix (2 bits, fichero principal); vision add-on en F16 y Q8_0 |
-| Idiomas soportados | Ingles (unico idioma declarado) |
-| Licencia | CC BY-NC 4.0 (uso comercial requiere licencia aparte) |
-| Formato de pesos | GGUF (llama.cpp); vision add-on en GGUF mmproj |
-| Tamano del fichero principal | 7,89 GB |
-| Tamano del repo | 9,5 GB |
-| Modelo base | Qwen/Qwen3.8-27B; ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF |
-| Runtime | llama.cpp estandar y aplicaciones construidas sobre el; Ollama 0.40.4 probado en Apple silicon |
-| Metodo de cuantizacion | imatrix (tag declarado por el autor) |
+| Arquitectura | Transformer denso (base Qwen3.8-27B) |
+| Parametros totales | 26.895.998.464 (27B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo (`-c 32768`); no se especifica el maximo nativo |
+| Tipos de cuantizacion | GGUF IQ2 mixto (fichero principal `IQ2-mix`); add-on de vision en F16 y Q8_0 |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC BY-NC 4.0 (uso no comercial; comercial bajo licencia aparte) |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Datos adicionales: tamano del fichero principal 7,89 GB; tamano del repo 9,5 GB; add-on de vision `mmproj-Underdog-Saluki-27B-1.0-F16.gguf` (928 MB) o `-Q8_0.gguf` (629 MB); runtime stock llama.cpp; descargas 498.773; likes 694.
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base mas alla de su procedencia (Qwen3.8-27B, de la familia Qwen). Lo relevante desde el punto de vista tecnico es el proceso de cuantizacion: se parte de una cuantizacion previa de ISTA-DASLab (Qwen3.8-27B-GSQ-RCO-GGUF) y se genera un fichero IQ2-mix de 2 bits con calibracion mediante imatrix. El autor no detalla la composicion exacta de la mezcla de tipos dentro del esquema IQ2-mix ni los datos de calibracion empleados.
+El modelo es una cuantizacion, no un entrenamiento desde cero. Parte de Qwen3.8-27B (Qwen team) y de la cuantizacion intermedia Qwen3.8-27B-GSQ-RCO-GGUF de ISTA-DASLab, ambos bajo Apache 2.0. Sobre esa base, ConwayResearch aplica una cuantizacion mixta de 2 bits con calibracion imatrix, ajustada especificamente para preservar el comportamiento de tool calling y function calling. No se proporcionan datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
-El ajuste declarado se orienta a preservar el comportamiento de tool calling y function calling tras la compresion, asi como el modo thinking heredado de Qwen3.8, que viene activado por defecto y es conmutable por peticion mediante `chat_template_kwargs` (`enable_thinking: false`). No se menciona entrenamiento adicional con RLHF o DPO especifico para esta version; el trabajo descrito es de cuantizacion y calibracion, no de post-entrenamiento. La plantilla de chat Qwen3.8, activada con `--jinja`, es la que gestiona tanto las llamadas a herramientas como el razonamiento.
+La innovacion tecnica destacable es el propio esquema de cuantizacion: en lugar de una cuantizacion uniforme a 2 bits, se usa una mezcla de precisiones por capa/tensor (IQ2-mix) calibrada con imatrix, lo que permite mantener las capacidades de llamada a herramientas con una reduccion de tamano de 54 GB a 7,89 GB (factor aproximado de 6,8x). El modelo conserva el modo thinking de Qwen3.8, activado por defecto y desactivable por peticion mediante `chat_template_kwargs` con `enable_thinking: false`. El chat template de Qwen3.8 se activa con `--jinja` en llama.cpp y gestiona tanto las llamadas a herramientas como el razonamiento. La vision es un add-on separado (proyector multimodal `mmproj`), no forma parte del fichero principal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles.
-- Tool calling y function calling con la plantilla de chat Qwen3.8; el autor reporta 88 de 120 tareas superadas en su Underdog Bench (BFCL v4 congelado).
-- Llamadas paralelas a herramientas: 42 de 100 tareas BFCL v4 paralelas con el checker oficial.
-- Modo thinking activado por defecto y desactivable por peticion, heredado de Qwen3.8.
-- Razonamiento y matematicas de competicion (AIME 2025 y 2026), con retencion parcial respecto al modelo completo.
-- Generacion de codigo y resolucion de issues (SWE-bench Verified, MBPP+).
-- Seguimiento de instrucciones (IFEval, IFBench).
-- Vision opcional mediante add-on mmproj: entrada de imagenes a traves de la API de chat OpenAI de `llama-server`.
-- Compatibilidad con endpoints compatibles con OpenAI (tag `endpoints_compatible`).
-- Capacidades de agente multi-paso segun los benchmarks de agente reportados; sin soporte declarado de audio.
+- Generacion de texto conversacional y seguimiento de instrucciones, con modo thinking activado por defecto y desactivable por peticion.
+- Tool calling y function calling, con soporte de llamadas paralelas; el autor reporta 88/120 en Underdog Bench y 42/100 en tareas paralelas de BFCL v4.
+- Razonamiento multi-paso y uso en agentes, con resultados en SWE-bench Verified (30/50 issues resueltos), MuSR (67,5) y tareas de matemáticas de competición (AIME 2025: 79,2 avg@4; AIME 2026: 80,0 avg@4).
+- Generacion de codigo: MBPP+ 78,0.
+- Cumplimiento de instrucciones: IFEval 93,5 e IFBench 72,7 en configuracion prompt-loose.
+- Capacidades multilingues limitadas al ingles segun los metadatos del Hub.
+- Vision opcional mediante add-on `mmproj` (F16 o Q8_0), enviando imagenes por la API de chat compatible con OpenAI.
+- Compatible con la API de chat de OpenAI a traves de `llama-server` en el puerto 8080, y con Ollama (probado con Ollama 0.40.4 en Apple silicon).
 
 ## Casos de uso
 
-- Agentes locales de tool calling en estaciones de trabajo: con 7,89 GB de pesos, el modelo cabe en GPU de consumo y puede gestionar bucles de llamadas a funciones (APIs internas, consultas a bases de datos, automatizacion de tareas) sin depender de la nube, manteniendo un 88/120 en el benchmark de tool calling del autor frente a 84/120 del modelo completo.
-- Asistentes de codigo en IDE con privacidad de datos: el modelo resuelve issues y genera parches (30 de 50 en SWE-bench Verified) y puede integrarse en flujos de revision o generacion de tests, ejecutandose en local para evitar enviar codigo propietario a terceros.
-- Automatizacion de soporte tecnico multi-turno: con 32.768 tokens de contexto en la configuracion recomendada, admite conversaciones largas con historial extenso y llamadas a herramientas de consulta de estado o creacion de tickets.
-- Procesamiento de documentos con imagenes: usando el add-on de vision (629 MB en Q8_0 o 928 MB en F16) puede extraer informacion de capturas, formularios o diagramas y encadenar esa extraccion con tool calling para registrar los datos.
-- Prototipado e investigacion de agentes: su tamano reducido permite levantar varias instancias en paralelo o iterar rapido sobre disenos de agentes con llama.cpp y Ollama, comparando configuraciones de thinking on/off y temperatura.
-- Despliegue en Apple silicon: probado con Ollama 0.40.4 en hardware Apple, sirve para asistentes personales locales con chat, razonamiento y herramientas sin GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion: como referencia de hasta donde llega una cuantizacion IQ2 con imatrix en tareas de instrucciones y agentes, util para decidir el nivel de compresion aceptable en produccion.
+- Agentes de tool calling en local: el modelo puede gestionar bucles de llamadas a herramientas con llamadas paralelas (42/100 en BFCL v4 paralelo) y ejecutarse en llama.cpp estandar con `--jinja`, lo que permite montar agentes sobre hardware de consumo sin depender de APIs externas.
+- Asistente de codigo en IDE o CLI: con MBPP+ 78,0 y SWE-bench Verified 30/50, es adecuado para autocompletado, generacion de funciones y resolucion de issues acotadas en un entorno local con 8-12 GB de VRAM.
+- Automatizacion de flujos con function calling en produccion interna: al hablar la API de chat de OpenAI, se integra en pipelines existentes cambiando solo la URL base; el modo thinking off con temperatura 0 da respuestas rapidas y deterministas para llamadas a herramientas.
+- Razonamiento y resolucion de problemas matematicos en entornos educativos o de investigacion no comercial: AIME 2025 79,2 y AIME 2026 80,0 avg@4 lo sitúan como alternativa local a modelos mayores, con la salvedad de la licencia no comercial.
+- Procesamiento de documentos con imagenes en local: con el add-on `mmproj` (629-928 MB) se pueden enviar imagenes por la API de chat para tareas de extraccion o descripcion, manteniendo todo el pipeline en una sola maquina.
+- Despliegue en Apple silicon con Ollama: el autor reporta que chat, thinking y tool calling funcionan en Ollama 0.40.4 sobre Apple silicon, lo que permite usar el modelo en portatiles Mac sin GPU dedicada.
+- Evaluacion comparativa de cuantizaciones: al ser una cuantizacion de 2 bits con benchmarks publicados frente al modelo completo, sirve como referencia para estudiar el impacto de la cuantizacion agresiva en tool calling y razonamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor, ejecutados en llama.cpp estandar. Underdog Bench son 120 tareas de BFCL v4 congeladas antes de probar ningun modelo, con thinking desactivado y temperatura 0. Las puntuaciones publicas del modelo completo provienen de un harness distinto.
+Los datos provienen del autor (ConwayResearch), ejecutados en llama.cpp estandar. Underdog Bench son 120 tareas de BFCL v4 congeladas antes de evaluar, con thinking off y temperatura 0. Las puntuaciones publicas del modelo completo provienen de un harness distinto.
 
-| Benchmark | Saluki (7,89 GB) | Qwen3.8-27B completo (54 GB) |
-|---|---|---|
-| Tool calling (Underdog Bench, de 120) | 88 | 84 |
-| Llamadas paralelas (BFCL v4, de 100) | 42 | 35 |
-| Bonsai 2 (tool calling, de 120) | 70 (5,95 GB) | no aplica |
-| SWE-bench Verified (50 issues) | 30 | 33 |
-| IFEval (prompt-loose) | 93,5 | 91,5 (publico) |
-| IFBench (prompt-loose) | 72,7 | 71,0 (publico) |
-| MBPP+ | 78,0 | 83,9 (publico) |
-| MuSR | 67,5 | 79,6 (publico) |
-| AIME 2025 (avg@4) | 79,2 | 96,7 (publico) |
-| AIME 2026 (avg@4) | 80,0 | 94,6 (publico) |
+| Benchmark | Saluki 27B 1.0 | Qwen3.8-27B completo | Notas |
+|---|---|---|---|
+| Underdog Bench (tool calling, 120 tareas) | 88 | 84 | Thinking off, temp 0 |
+| BFCL v4 paralelo (100 tareas) | 42 | 35 | Checker oficial, thinking off |
+| SWE-bench Verified (50 issues) | 30 | 33 | Mismo harness |
+| IFEval (prompt-loose) | 93,5 | 91,5 | Publico |
+| IFBench (prompt-loose) | 72,7 | 71,0 | Publico |
+| MBPP+ | 78,0 | 83,9 | Publico |
+| MuSR | 67,5 | 79,6 | Publico |
+| AIME 2025 (avg@4) | 79,2 | 96,7 | Publico |
+| AIME 2026 (avg@4) | 80,0 | 94,6 | Publico |
 
-Retencion media declarada: 96% en 9 benchmarks. El propio autor advierte que 120 tareas es una prueba modesta y que parte de la diferencia puede ser variacion entre ejecuciones.
+Comparativa adicional en tool calling: Bonsai 2 (5,95 GB) obtiene 70/120 frente a 88/120 de Saluki. Retencion media reportada: 96% en nueve benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8 GB solo para los pesos en IQ2-mix; con cache KV para 32.768 tokens de contexto y overhead de llama.cpp, el consumo real es superior y depende del numero de capas descargadas a GPU (`-ngl 99` descarga todas).
-- Con vision: sumar 0,6 GB (Q8_0) o 0,9 GB (F16) del add-on mmproj.
-- GPU recomendadas: cualquier GPU con 12 GB o mas de VRAM permite cargar el modelo completo con contexto razonable; RTX 4090 (24 GB) deja margen amplio para contexto largo y vision. Para despliegues multiusuario, A100 o H100 permiten mayor paralelismo y contexto, aunque el modelo esta disenado para hardware modesto.
-- Cabe en GPU de consumo: si, en tarjetas de 8-12 GB con cuantizacion IQ2 y contexto moderado; en 8 GB estrictos puede requerir reducir contexto o descargar algunas capas a CPU.
-- Apple silicon: probado con Ollama 0.40.4 en hardware Apple.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja -ngl 99 -fa on -c 32768`), Ollama (creando un Modelfile a partir del GGUF), y cualquier aplicacion construida sobre llama.cpp. No se mencionan vLLM ni TGI, que no consumen GGUF de esta forma.
-- Ajustes recomendados: uso general y razonamiento con thinking activado, temperatura 0,6, top_p 0,95, top_k 20; tool calling rapido con thinking desactivado y temperatura 0.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el fichero principal ocupa 7,89 GB; con contexto de 32.768 tokens y overhead de KV cache, se recomienda un minimo de 10-12 GB de VRAM o memoria unificada. Con el add-on de vision F16 (928 MB) o Q8_0 (629 MB), sumar ese espacio.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para contexto largo y vision; RTX 4070/4080 (12-16 GB) para texto con contexto moderado. En datacenter, A100/H100 funcionan pero son sobredimensionadas para un modelo de 8 GB.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas con contexto reducido, y en Apple silicon con memoria unificada de 16 GB o mas (probado en Ollama 0.40.4).
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja -ngl 99 -fa on -c 32768`), Ollama (creando un Modelfile desde el GGUF), y cualquier aplicacion construida sobre llama.cpp. No se menciona soporte de vLLM ni TGI para este fichero GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Ajustes recomendados por el autor: uso general con thinking on, temperature 0,6, top_p 0,95, top_k 20; tool calls rapidos con thinking off (`enable_thinking: false`) y temperature 0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Contexto | Tool calling (Underdog Bench) | Licencia |
-|---|---|---|---|---|---|
-| Underdog Saluki 27B 1.0 | 26,9 B (denso) | 7,89 GB (IQ2) | 32.768 en config. recomendada | 88/120 | CC BY-NC 4.0 |
-| Qwen3.8-27B (completo) | 26,9 B (denso) | 54 GB | no disponible | 84/120 | Apache 2.0 |
-| Bonsai 2 | no disponible | 5,95 GB | no disponible | 70/120 | no disponible |
+| Modelo | Parametros | Tamano en disco | Contexto | Tool calling (Underdog Bench) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Underdog Saluki 27B 1.0 | 27B (denso) | 7,89 GB (IQ2-mix) | 32.768 tokens (config. ejemplo) | 88/120 | CC BY-NC 4.0 | GGUF en Hugging Face |
+| Qwen3.8-27B (completo) | 27B (denso) | 54 GB | No disponible | 84/120 | Apache 2.0 | Pesos completos |
+| Bonsai 2 | No disponible | 5,95 GB | No disponible | 70/120 | No disponible | No disponible |
 
-La comparacion con el modelo completo es la mas informativa: Saluki reduce el peso un 85% y, segun el autor, mejora ligeramente en tool calling y llamadas paralelas, mientras pierde en matematicas de competicion (AIME: 79-80 frente a 94-97), MuSR (67,5 frente a 79,6) y MBPP+ (78,0 frente a 83,9). Bonsai 2 aparece unicamente como referencia de tool calling en un tamano similar. No se dispone de datos para comparar con otras familias de modelos de 27B en la informacion proporcionada.
+Saluki se posiciona como una alternativa de 2 bits que iguala o supera al modelo completo en tool calling y llamadas paralelas, con una huella 6,8x menor, a costa de perder entre un 15 y un 20% en matemáticas de competicion y en MuSR, y de una licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: el uso comercial esta prohibido sin licencia separada, que debe solicitarse a license@conway.tech. Esto descarta su uso en produccion comercial sin acuerdo previo.
-- Solo ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado y no deberia asumirse.
-- Retiene aproximadamente el 82-85% de la puntuacion en matematicas de competicion del modelo completo (AIME 2025: 79,2 frente a 96,7).
-- Punto debil en puzzles de instrucciones a nivel de letra: palindromos, reglas de vocales y orden alfabetico.
-- Alrededor de una quinta parte de las respuestas con llamadas paralelas presentan pequenos errores de formato, lo que exige validacion del lado del cliente.
-- Con thinking activado tiende a razonar de forma extensa antes de responder, lo que incrementa latencia y consumo de tokens.
-- La vision es un add-on separado; el fichero principal es solo texto y sin el mmproj no procesa imagenes.
-- Riesgo de alucionacion inherente a un modelo de 27B cuantizado a 2 bits; no se documentan evaluaciones de factualidad ni de sesgos.
-- La cuantizacion IQ2 es agresiva: los benchmarks del autor se centran en tool calling e instrucciones, por lo que el comportamiento en dominios no evaluados (traduccion, resumen largo, extraccion estructurada) es incierto.
-- Los benchmarks de tool calling se basan en 120 tareas, muestra pequena segun el propio autor, y las comparaciones con puntuaciones publicas usan harness distintos.
-- Depende de llama.cpp con soporte de `--jinja` para la plantilla Qwen3.8; otros runtimes pueden no reproducir el comportamiento de tool calling.
+- Retiene aproximadamente el 82-85% de la puntuacion del modelo completo en matematicas de competicion (AIME 2025: 79,2 frente a 96,7).
+- Punto debil en acertijos de instrucciones a nivel de letra (palindromos, reglas de vocales, orden alfabetico).
+- Aproximadamente una quinta parte de las respuestas con llamadas paralelas presentan pequenos errores de formato.
+- Con thinking activado, tiende a razonar de forma extensa antes de responder, lo que aumenta la latencia.
+- La vision es un add-on separado: el fichero principal es solo texto y requiere descargar el `mmproj` (629-928 MB) para procesar imagenes.
+- Idioma limitado al ingles segun los metadatos; no se garantiza rendimiento en castellano.
+- Licencia CC BY-NC 4.0: el uso comercial requiere licencia separada (contacto: license@conway.tech). Los modelos base Qwen3.8-27B y Qwen3.8-27B-GSQ-RCO-GGUF son Apache 2.0.
+- Riesgo de alucinacion inherente a modelos de 27B cuantizados a 2 bits; no se han publicado evaluaciones de calibracion ni de tasas de alucinacion.
+- Los benchmarks de Underdog Bench son 120 tareas, una muestra modesta; el propio autor advierte que diferencias de pocas tareas pueden ser variacion entre ejecuciones.
+- No se dispone de datos de latencia, throughput ni consumo energetico para planificar despliegues en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Saluki-27B-1.0
-- Pagina del proyecto: https://underdog.ai/saluki
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantizacion de partida de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
-- Berkeley Function Calling Leaderboard (origen de las tareas de Underdog Bench): https://gorilla.cs.berkeley.edu/leaderboard.html
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Saluki-27B-1.0
+- Model overview: https://loyal.ai/saluki
+- Loyal AI: https://loyal.ai/
+- Modelo base: Qwen/Qwen3.8-27B (no se proporciona URL directa en la informacion disponible)
+- Cuantizacion base: ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF (no se proporciona URL directa en la informacion disponible)
+- Contacto de licencia comercial: license@conway.tech

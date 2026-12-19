@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ngxson/Relic-Y2K-20B-Chat-GGUF",
+  "slug": "ngxson-relic-y2k-20b-chat-gguf",
+  "author": "ngxson",
+  "url": "https://huggingface.co/ngxson/Relic-Y2K-20B-Chat-GGUF",
+  "created_at": "2026-12-18T22:31:58.000Z",
+  "updated_at": "2026-12-18T22:32:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "relic",
+    "chat",
+    "historical",
+    "y2k",
+    "text-generation",
+    "en",
+    "base_model:GeneralReasoning/Relic-Y2K-20B-Chat",
+    "base_model:quantized:GeneralReasoning/Relic-Y2K-20B-Chat",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20356438400,
+  "parameters_human": "20.36B",
+  "storage_bytes": 77330121184,
+  "storage_human": "77.3 GB",
+  "context_length": 131072,
+  "base_model": "GeneralReasoning/Relic-Y2K-20B-Chat",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Este repositorio contiene una conversión a formato sherpa-onnx con cuantización int8 del modelo de reconocimiento automático del habla Cohere Transcribe 2.0, desarrollado originalmente por Cohere Labs. El paquete lo publica el usuario sakurasui y su objetivo es permitir la inferencia en CPU del modelo dentro del ecosistema sherpa-onnx, en concreto mediante el reconocedor offline `cohere_transcribe`. Está pensado para aplicaciones de subtitulado en directo, y el autor lo emplea en la app Stream Translator para subtítulos en japonés.
+`cohere-transcribe-2.0-sherpa-onnx-int8` es una conversion no oficial a ONNX int8 del modelo de reconocimiento automatico del habla `cohere-transcribe-2.0` de Cohere Labs (2.000 millones de parametros, 14 idiomas), empaquetada para cargarse directamente con el reconocedor offline `cohere_transcribe` de sherpa-onnx sin necesidad de PyTorch ni operadores personalizados. La publica el usuario de Hugging Face `sakurasui` bajo licencia Apache 2.0 y esta pensada para inferencia en CPU.
 
-El modelo base es un sistema ASR de aproximadamente 2B parámetros, según se deduce del nombre del paquete y de la comparación que hace el autor con "the original 2B on GPU". La conversión no modifica los pesos: parte de los grafos ONNX int8 publicados por LucaR84 y los reempaqueta con un script de exportación de Sporer, reutilizando el mismo vocabulario de 16384 tokens. La arquitectura concreta del modelo base (tipo de encoder/decoder, número de capas, contexto de audio) no se detalla en la información disponible.
+El paquete ocupa unos 2,15 GB en disco (`encoder.onnx` de 48 capas mas `decoder.onnx` de 8 capas y `tokens.txt` con un vocabulario de 16.384 tokens) y requiere sherpa-onnx 2.0.0 o superior con un ONNX Runtime que soporte el operador `MatMulNBits`. El autor reporta unos 2,5 GB de memoria pico y una latencia mediana de unos 150 ms por segmento corto con 4 hilos de CPU en un AMD Ryzen 9 9950X.
 
-La relevancia de esta ficha es práctica: demuestra que un modelo ASR de 2B puede ejecutarse en CPU con cuantización int8 a latencias de decodificación de ~143 ms por segmento, con una degradación de precisión de aproximadamente un punto porcentual de CER frente a la inferencia en GPU con transformers. Es una opción interesante para despliegues sin GPU en subtitulado casi en tiempo real.
+Su relevancia practica es que permite desplegar un ASR multilingue de 2B en servidores sin GPU, con cuantizacion mixta (int8 en la mayoria de matrices, 4 bits en las ocho `gate_proj` SwiGLU del decoder y pesos int8 limitados a 7 bits en el decoder para funcionar en CPUs sin VNNI como Zen 2 y Zen 3).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Cohere Transcribe 2.0; empaquetado como encoder/decoder ONNX para sherpa-onnx) |
-| Parametros totales | ~2B (según el autor, "the original 2B") |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (segmentos de audio evaluados de hasta 6 s y 15 s) |
-| Tipos de cuantizacion | int8 (grafos encoder y decoder int8) |
-| Idiomas soportados | japonés (ja), inglés (en) |
+| Arquitectura | Conformer encoder (48 capas) + Transformer decoder (8 capas) |
+| Parametros totales | 2B (modelo base); el conteo del paquete cuantizado no se detalla |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 per-channel en pesos MatMul, int8 limitado a 7 bits en el decoder, 4 bits en las ocho `gate_proj` del decoder (`MatMulNBits`) |
+| Idiomas soportados | 14: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder.onnx, decoder.onnx) + tokens.txt |
-| Libreria de inferencia | sherpa-onnx >= 2.0.0 |
-| Vocabulario | 16384 tokens |
-| Tamano del repo | 2.2 GB |
-| Hardware objetivo | CPU (num_threads configurable) |
+| Formato de pesos | ONNX (`encoder.onnx` + `encoder.onnx.data`, `decoder.onnx` + `decoder.onnx.data`, `tokens.txt`) |
+| Tamano en disco | 2,15 GB (repo de 2,5 GB) |
+| Entrada de audio | 16 kHz mono |
+| Libreria de inferencia | sherpa-onnx >= 2.0.0 (probado con 2.0.4, ONNX Runtime 1.28.2) |
+| Hardware objetivo | CPU (x86_64 probado en Windows) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base Cohere Transcribe 2.0: no se especifican el tipo de encoder (convolucional, transformer o híbrido), el número de capas, la dimensión oculta ni el mecanismo de atención. Lo que sí se documenta es el proceso de empaquetado: se parte de los grafos ONNX int8 de `LucaR84/cohere-transcribe-2.0-onnx`, se aplica el script `export_sherpa.py` con disposición "stacked" y 8 capas, y se genera un paquete compatible con el reconocedor offline `cohere_transcribe` de sherpa-onnx. El vocabulario de 16384 tokens se toma de `Sporer/sherpa-onnx-cohere-transcribe-2.0-nano-int8`.
+El modelo base es `CohereLabs/cohere-transcribe-2.0`, un sistema ASR de tipo encoder-decoder con un encoder Conformer de 48 capas y un decoder Transformer de 8 capas con 16.384 tokens de vocabulario. Los pesos originales fueron entrenados por Cohere Labs; esta publicacion es una conversion de la comunidad, sin reentrenamiento ni ajuste fino.
 
-No se aportan datos sobre el corpus de entrenamiento del modelo original (número de tokens de audio, composición del dataset, idiomas de entrenamiento más allá de ja/en, ni si hubo ajuste fino con RLHF o técnicas similares). La cuantización int8 se aplica sobre los grafos ya exportados, sin recalibración documentada de los pesos más allá del proceso estándar de cuantización de LucaR84. La innovación técnica destacable de este paquete es la integración con sherpa-onnx >= 2.0.0, versión que corrige un problema de versiones anteriores que descartaban caracteres de byte-fallback del japonés.
+El proceso de construccion tiene tres pasos documentados: exportacion a ONNX y cuantizacion dinamica int8 per-channel (tomada de `LucaR84/cohere-transcribe-2.0-onnx`, revision `d629711`), envoltura con la interfaz de sherpa-onnx (`export_sherpa.py`, procedente de `Sporer/sherpa-onnx-cohere-transcribe-2.0-nano-int8`) y dos ajustes propios: escalado de activaciones por filas en el encoder (revision `5a0284f`), que recupera parte de la precision perdida por int8 sin coste de velocidad, y limitacion de los pesos int8 del decoder a 7 bits (revision `4c63cb8`) para evitar texto corrupto en CPUs sin VNNI. Ademas, las ocho matrices `gate_proj` SwiGLU del decoder se recuantizaron a 4 bits desde los pesos bf16 originales, lo que redujo ligeramente el CER.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) offline sobre audio, con salida de transcripción en texto.
-- Soporte principal de japonés, con capacidad declarada también para inglés.
-- Manejo de caracteres japoneses mediante byte-fallback en el vocabulario (requiere sherpa-onnx >= 2.0.0).
-- Procesamiento por segmentos de audio de duración corta a media (evaluado en segmentos de hasta 6 s y 15 s, tras segmentación VAD).
-- Detección de silencio/ruido: en las pruebas del autor, el modelo no generó salida en 24 clips de ruido puro.
-- Inferencia en CPU con hilos configurables (`num_threads`), orientada a despliegue sin GPU.
-- No se documentan capacidades de tool calling, agentes, visión, audio multimodal ni modo de razonamiento explícito.
+- Reconocimiento automatico del habla offline (no streaming) sobre audio de 16 kHz mono.
+- Multilingue: 14 idiomas (arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino), con el idioma seleccionado obligatoriamente mediante el parametro `language`.
+- Buen comportamiento en japones conversacional rapido con musica de fondo, segun las pruebas del autor.
+- Ejecucion en CPU con sherpa-onnx estandar, sin PyTorch ni operadores personalizados.
+- Compatibilidad con CPUs sin VNNI (Zen 2/Zen 3) gracias a los pesos de 7 bits del decoder.
+- No dispone de tool calling, modo thinking, vision ni capacidades de agente: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Subtitulado en directo de streams en japonés: el modelo está diseñado para este escenario y el autor lo usa en Stream Translator; con 143 ms de latencia mediana por segmento en CPU, permite generar subtítulos casi en tiempo real sobre segmentos VAD de hasta 6 s.
-- Transcripción por lotes en servidores sin GPU: al ejecutarse en CPU con int8, se puede desplegar en instancias estándar de cloud o en equipos de escritorio, procesando archivos de audio segmentados previamente con VAD.
-- Generación de subtítulos para vídeo bajo demanda: la ventana de 15 s evaluada (CER 15,1%) lo hace adecuado para transcribir clips completos con buena precisión y luego alinear los subtítulos por marcas temporales.
-- Indexación y búsqueda de contenido audiovisual japonés: transcribir archivos de audio para alimentar un índice de texto y permitir búsqueda semántica o por palabras clave en archivos de vídeo.
-- Aplicaciones de accesibilidad: subtitulado en vivo de reuniones o eventos en japonés en entornos donde no hay GPU disponible, con despliegue local en el propio equipo.
-- Preprocesado para pipelines de NLP: convertir audio en texto como paso previo a resumen, traducción o análisis de sentimiento, aprovechando que el modelo descarta ruido sin generar alucinaciones de texto en clips sin voz.
-- Prototipado y pruebas en local: al ser un paquete ONNX de 2,2 GB con licencia Apache 2.0, se puede integrar rápidamente en prototipos con sherpa-onnx sin depender de infraestructura GPU.
+- Transcripcion de directos y videos en japones: el autor lo evaluo sobre 421 segmentos VAD de cuatro videos de highlights con habla rapida y musica de fondo, con CER del 16,6% en segmentos de hasta 6 s y 14,5% en segmentos de hasta 15 s, lo que lo hace adecuado para subtitulado automatico de contenido informal.
+- Servicio de transcripcion en servidores sin GPU: con 2,5 GB de memoria pico y unos 150 ms por segmento en 4 hilos de CPU, cabe en instancias modestas y evita el coste de GPU para cargas por lotes o de baja concurrencia.
+- Pipelines de subtitulado y actas de reunion multilingues: el soporte de 14 idiomas con seleccion explicita de idioma permite procesar audio en espanol, frances, aleman, ingles, etc. con un unico binario y sin dependencias de Python pesadas.
+- Integracion en aplicaciones de escritorio o edge en Windows x86_64: el autor lo probo en esa plataforma con sherpa-onnx 2.0.4, y el formato ONNX con ONNX Runtime facilita el empaquetado junto a la aplicacion.
+- Filtrado y moderacion de audio: en las pruebas del autor, 0 de 24 clips solo de ruido produjeron texto, frente a 8 de 24 en el modelo comparado Haas-ja-v1.0 int8, lo que reduce falsos positivos al procesar audio sin voz.
+- Procesamiento por lotes de archivos ya grabados: al ser un reconocedor offline, encaja en trabajos nocturnos de transcripcion masiva de archivos WAV de 16 kHz mono donde la latencia por segmento no es critica.
+- Transcripcion de contenido en arabe, coreano, vietnamita o griego: cubre idiomas menos habituales en modelos ASR ligeros, siempre que se indique el codigo de idioma correcto en la llamada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 421 segmentos VAD (máximo 6 s) extraídos de cuatro vídeos de highlights de streams en japonés, con CER calculado contra referencias ciegas:
+El autor publica una evaluacion propia en japones sobre 421 segmentos VAD de cuatro videos de directos (conjunto pequeno y en dominio, no un benchmark), con CER tras normalizacion NFKC y eliminacion de puntuacion, espacios y simbolos, en CPU AMD Ryzen 9 9950X con 4 hilos:
 
-| Modelo | CER 6 s | CER 15 s | Latencia mediana |
-|---|---:|---:|---:|
-| Este modelo (CPU int8, 4 hilos) | 17,2% | 15,1% | 143 ms |
-| Modelo original 2B en GPU (transformers) | 16,2% | 14,0% | 203 ms |
+| Modelo | CER hasta 6 s | CER hasta 15 s | Latencia mediana | Clips solo ruido con texto (de 24) |
+|---|---:|---:|---:|---:|
+| Este modelo, revision actual | 16,6% | 14,5% | 152 ms | 0 |
+| Este modelo, revision `3f1d9ac` (decoder 8 bits) | 16,3% | 14,1% | 147 ms | 0 |
+| Este modelo, revision `5a0284f` (escalado por filas, decoder todo int8) | 16,4% | 14,2% | 148 ms | 0 |
+| Este modelo, primera revision `1805da4` | 17,2% | 15,1% | 144 ms | 0 |
+| Original 2B (transformers, GPU RTX 4060 Ti, bf16) | 16,2% | 14,0% | 203 ms | 0 |
+| Haas-ja-v1.0 int8 (sherpa-onnx, CPU) | 19,6% | 16,3% | 180 ms | 8 |
 
-Observaciones: la cuantización int8 y la ejecución en CPU suponen una degradación de aproximadamente 1 punto porcentual de CER respecto a la inferencia en GPU con transformers, pero la latencia mediana es inferior (143 ms frente a 203 ms) en el entorno medido. El modelo no produjo salida en 24 clips de ruido puro. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni conjuntos ASR como LibriSpeech o Common Voice) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; para las evaluaciones oficiales de Cohere hay que consultar la model card del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para el paquete int8 orientado a CPU; el modelo está pensado para ejecutarse en RAM del sistema. El tamaño del repo es de 2,2 GB, por lo que se recomienda al menos 4 GB de RAM libre para cargar encoder y decoder.
-- GPU: no es necesaria; el paquete está empaquetado para el reconocedor CPU de sherpa-onnx. Para la versión original en GPU se requiere una GPU compatible con transformers (el autor midió con GPU sin especificar modelo).
-- GPU de consumo: el paquete int8 no requiere GPU; puede ejecutarse en cualquier CPU moderna. La variante original de 2B en GPU probablemente requiere al menos 8-16 GB de VRAM en función de la precisión, aunque este dato no está disponible.
-- Despliegue: sherpa-onnx >= 2.0.0 mediante `sherpa_onnx.OfflineRecognizer.from_cohere_transcribe` con `encoder.onnx`, `decoder.onnx` y `tokens.txt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son frameworks de LLM, no aplicables directamente a este ASR).
-- Latencia y throughput: latencia mediana de 143 ms por segmento de hasta 6 s con 4 hilos en CPU (medición del autor). El throughput agregado no está disponible.
+- VRAM: no aplica; el modelo esta disenado para CPU. Memoria pico estimada de unos 2,5 GB en RAM.
+- GPU: no es el objetivo de esta conversion, aunque el modelo base de 2B en bf16 se ejecuto en una RTX 4060 Ti segun la tabla del autor.
+- CPU: funciona en x86_64; probado en Windows con AMD Ryzen 9 9950X y 4 hilos. Compatible con CPUs sin VNNI (Zen 2/Zen 3) gracias a los pesos de 7 bits del decoder.
+- Despliegue: sherpa-onnx >= 2.0.0 (probado con 2.0.4 y ONNX Runtime 1.28.2), mediante `OfflineRecognizer.from_cohere_transcribe`. No requiere PyTorch.
+- Latencia: mediana de 144 a 152 ms por segmento corto segun revision, con 4 hilos de CPU.
+- Almacenamiento: 2,15 GB para los ficheros del modelo; cada `.onnx.data` debe permanecer junto a su `.onnx`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Este paquete (sherpa-onnx int8) | ~2B | ja, en | ONNX int8 | Apache 2.0 | CPU, 143 ms mediana, CER 17,2% (6 s) |
-| CohereLabs/cohere-transcribe-2.0 (original) | ~2B | no disponible | no disponible | Apache 2.0 | GPU con transformers, CER 16,2% (6 s), 203 ms |
-| LucaR84/cohere-transcribe-2.0-onnx | ~2B | no disponible | ONNX int8 | Apache 2.0 | Grafos base usados para este paquete |
-| Sporer/sherpa-onnx-cohere-transcribe-2.0-nano-int8 | no disponible ("nano") | no disponible | ONNX int8 | Apache 2.0 | Variante nano; fuente del vocabulario de 16384 tokens |
+| Modelo | Parametros | Idiomas | Contexto | Rendimiento (CER ja, hasta 15 s) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (cohere-transcribe-2.0 sherpa-onnx int8) | 2B | 14 | No disponible | 14,5% | Apache 2.0 | Hugging Face, ONNX para sherpa-onnx |
+| CohereLabs/cohere-transcribe-2.0 (original bf16) | 2B | 14 | No disponible | 14,0% | No disponible en la informacion | Hugging Face, transformers |
+| Haas-ja-v1.0 sherpa-onnx int8 | No disponible | No disponible (japones en la evaluacion) | No disponible | 16,3% | No disponible en la informacion | Hugging Face, ONNX para sherpa-onnx |
 
-No se dispone de datos de benchmarks de modelos ASR alternativos (Whisper, Parakeet, etc.) en la información proporcionada para establecer una comparación cuantitativa directa.
+La comparativa se limita a los datos de la evaluacion en japones del autor; no hay datos de contexto ni de otros benchmarks para estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está evaluado únicamente en japonés; el soporte de inglés está declarado en las etiquetas pero no se aportan métricas de calidad para ese idioma.
-- La evaluación se realizó sobre un conjunto propio de 421 segmentos de cuatro vídeos de streams, no sobre benchmarks públicos, por lo que la generalización a otros dominios (llamadas, reuniones, audio médico, acentos) no está validada.
-- El CER de referencia (17,2% en segmentos de 6 s) es relativamente alto; para producción con requisitos estrictos de precisión conviene evaluar sobre el dominio objetivo.
-- Requiere sherpa-onnx >= 2.0.0; versiones anteriores descartan caracteres de byte-fallback del japonés y producen transcripciones incorrectas.
-- El modelo no genera salida en clips de ruido puro según las pruebas del autor, pero no se documenta el comportamiento ante ruido de fondo con voz solapada, música o habla superpuesta.
-- No se documentan sesgos conocidos del modelo base ni su comportamiento con variedades dialectales del japonés.
-- Licencia Apache 2.0 permite uso comercial, pero el paquete no está afiliado ni respaldado por Cohere; conviene revisar `LICENSE` y `NOTICE` del repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados reportados.
-- No se documenta el proceso de cuantización int8 en detalle (calibración, pérdida de precisión por capa), lo que limita la reproducibilidad.
+- Conversion no oficial de la comunidad: no esta hecha ni respaldada por Cohere; para produccion conviene validar la precision frente al modelo original en el dominio propio.
+- La evaluacion publicada es un conjunto pequeno en dominio (421 segmentos de cuatro videos de directos en japones), no un benchmark representativo.
+- El parametro `language` es obligatorio; no hay deteccion automatica de idioma documentada.
+- La cuantizacion int8 introduce una perdida pequena pero medible de precision (CER 16,6% frente a 16,2% del original bf16 en segmentos de hasta 6 s).
+- Revisiones anteriores a `4c63cb8` producen texto corrupto en CPUs sin VNNI; hay que fijar una revision reciente.
+- En el binding de Python, leer `stream.result.tokens` puede lanzar `UnicodeDecodeError` si un token de byte-fallback contiene solo parte de un caracter UTF-8; `stream.result.text` siempre es completo.
+- La entrada debe ser audio de 16 kHz mono; no se documenta soporte de streaming.
+- Licencia Apache 2.0 en el paquete; no se detallan restricciones adicionales del modelo base en la informacion disponible.
+- No se han documentado sesgos concretos del modelo en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sakurasui/cohere-transcribe-2.0-sherpa-onnx-int8
+- Modelo en Hugging Face: https://huggingface.co/sakurasui/cohere-transcribe-2.0-sherpa-onnx-int8
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Grafos ONNX int8 de origen: https://huggingface.co/LucaR84/cohere-transcribe-2.0-onnx
-- Fuente del vocabulario y script de exportación: https://huggingface.co/Sporer/sherpa-onnx-cohere-transcribe-2.0-nano-int8
+- Conversion ONNX de referencia: https://huggingface.co/LucaR84/cohere-transcribe-2.0-onnx
+- Script de interfaz sherpa-onnx: https://huggingface.co/Sporer/sherpa-onnx-cohere-transcribe-2.0-nano-int8
+- Modelo comparado Haas-ja-v1.0 int8: https://huggingface.co/sakurasui/Haas-ja-v1.0-sherpa-onnx-int8
+- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx

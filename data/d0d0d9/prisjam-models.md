@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Prisjam models es un repositorio de conversiones a ONNX de cuatro modelos de procesamiento de audio musical, publicadas por el desarrollador d0d0d9 como parte de Prisjam, una aplicacion open source de practica para musicos. No se trata de un modelo unico de lenguaje, sino de un paquete de utilidades de audio: un separador de pistas (htdemucs_6s), un refinador de bajo (htdemucs_ft_bass), un reconocedor de acordes (chords_lvc) y un detector de ritmo y tonalidad (beat_this). Los pesos originales pertenecen a sus autores (Meta AI, Music X Lab y JKU Linz) y se distribuyen sin reentrenamiento ni ajuste fino, solo convertidos al formato ONNX para su uso en la aplicacion.
+Prisjam-models es un repositorio de conversiones a ONNX de seis modelos de procesamiento de audio musical que utiliza la aplicación de práctica para músicos Prisjam, un proyecto de código abierto. El autor del repositorio es el usuario de Hugging Face d0d0d9, y el contenido consiste exclusivamente en conversiones de pesos ya entrenados por terceros, sin reentrenamiento ni ajuste fino: los pesos originales pertenecen a Meta AI (Demucs), Music X Lab (reconocimiento de acordes), JKU Linz (Beat This!), la Universidad de Umeå (ADTOF) y los autores listra92 y becruily (Mel-Band RoFormer para guitarra).
 
-El repositorio es relevante para desarrolladores que quieran integrar analisis musical en aplicaciones de escritorio o moviles sin depender de frameworks de Python pesados: al estar en ONNX, los modelos se pueden ejecutar con ONNX Runtime en multiples plataformas. El tamano total del repo es de 0,4 GB y la licencia global es MIT, aunque cada archivo conserva la licencia de su autor original (todas MIT). No hay informacion sobre idiomas, pipeline ni parametros de lenguaje porque no son modelos de texto.
+El repositorio cubre tres tareas concretas: separación de fuentes musicales (stems), seguimiento de pulso y tonalidad, y transcripción automática de batería, además de reconocimiento de acordes de vocabulario amplio. Los ficheros van desde 2 MB hasta 174 MB, con un tamaño total del repositorio de 0,4 GB, y se distribuyen como grafos ONNX acompañados de ficheros JSON que describen el preprocesado (frecuencia de muestreo, ventana y distribución de bandas). Dos de los modelos de guitarra se distribuyen solo como grafo, sin pesos, que la aplicación descarga en tiempo de ejecución desde el repositorio del autor original.
 
-Las conversiones incluyen archivos `.json` que describen como se alimenta cada red (frecuencia de muestreo, ventana, disposicion de bandas), y los scripts de conversion estan en el codigo fuente de Prisjam bajo `tools/model-lab/`. La aplicacion descarga los modelos en el primer uso y verifica cada archivo con un checksum SHA-256.
+La relevancia de este repositorio es de infraestructura: permite ejecutar modelos de análisis musical de forma local y ligera en una aplicación de escritorio o móvil, sin depender de servicios en la nube. No es un modelo de lenguaje ni un modelo generativo, sino un conjunto de herramientas de inferencia de audio con licencias heterogéneas que conviene revisar antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de cuatro redes: Hybrid Transformer Demucs (htdemucs_6s y htdemucs_ft_bass), red de reconocimiento de acordes de gran vocabulario (chords_lvc) y red de beat tracking (beat_this) |
-| Parametros totales | No disponible (no se publican recuentos por archivo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de audio, no de texto) |
-| Tipos de cuantizacion | No disponible (los archivos se distribuyen como ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No disponible (no es un modelo linguistico) |
-| Licencia | MIT (global del repo; cada archivo conserva la licencia MIT de su autor) |
-| Formato de pesos | ONNX (con archivos JSON de configuracion por modelo) |
+| Arquitectura | No es un único modelo: híbrido transformer-convolucional (HTDemucs), RoFormer con bandas Mel (guitarra), redes recurrentes/CNN para transcripción de batería (ADTOF Frame_RNN) y red de reconocimiento de acordes de vocabulario amplio; todo exportado a ONNX |
+| Parametros totales | No disponible (no se publican recuentos de parámetros; los tamaños de fichero van de 2 MB a 174 MB) |
+| Parametros activos | No disponible (no son modelos MoE) |
+| Longitud de contexto | No disponible (modelos de audio; la ventana de análisis se define en cada fichero JSON) |
+| Tipos de cuantizacion | No disponible (se distribuyen en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (no aplica: procesamiento de audio musical, no texto) |
+| Licencia | MIT para el repositorio y para la mayoría de ficheros; excepciones: `adtof.onnx` y `adtof.json` bajo CC BY-NC-SA 4.0 (no comercial); los pesos de `guitar_becruily` y `guitar_lead` se rigen por los términos de sus autores (no comercial / OpenRAIL++) |
+| Formato de pesos | ONNX (`.onnx`) más ficheros `.json` de configuración de entrada; los modelos de guitarra son solo grafo y los pesos se descargan aparte en un fichero `.weights` local |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa cuatro conversiones independientes. `htdemucs_6s.onnx` (115 MB) es el modelo Hybrid Transformer Demucs de Meta AI, que combina un encoder/decoder convolucional con atencion transformer para separar una mezcla musical en seis pistas: voz, bateria, bajo, guitarra, piano y resto. `htdemucs_ft_bass.onnx` (174 MB) es la variante fine-tuned de htdemucs especializada en bajo, que se aplica sobre la salida del separador principal para reducir el sangrado de otros instrumentos. `chords_lvc.onnx` (9 MB) es una red de reconocimiento de acordes de gran vocabulario (ISMIR 2019) que promedia cinco redes publicadas en un solo archivo y usa el diccionario de acordes de los autores. `beat_this.onnx` (88 MB) es la red Beat This! (ISMIR 2024), que detecta pulsos, compases, tempo y tonalidad sin postprocesado DBN.
+El repositorio no entrena nada: agrupa conversiones a ONNX de modelos ya publicados. `htdemucs_6s.onnx` (115 MB) y `htdemucs_ft_bass.onnx` (174 MB) proceden de Hybrid Transformer Demucs de Meta AI (Rouard, Massa y Défossez, ICASSP 2023), una arquitectura que combina un encoder/decoder convolucional en el dominio de la forma de onda con un transformer que modela dependencias de largo alcance; la variante de 6 stems separa voz, batería, bajo, guitarra, piano y resto, y la variante `ft_bass` está especializada en bajo para reducir el sangrado de otros instrumentos. `beat_this.onnx` (88 MB) proviene de Beat This! (Foscarin, Schlüter y Widmer, ISMIR 2024), un modelo de seguimiento de pulso que evita el postprocesado con redes bayesianas dinámicas y devuelve pulsos, compases, tempo y tonalidad. `chords_lvc.onnx` (9 MB) corresponde al reconocimiento de acordes de vocabulario amplio de Music X Lab (ISMIR 2019), con cinco redes promediadas en un único fichero y el diccionario de acordes de los autores en el JSON. `adtof.onnx` (2 MB) es el modelo Frame_RNN de ADTOF para transcripción automática de batería, convertido a PyTorch por Xavier Riley y después a ONNX. Los dos modelos de guitarra (`guitar_lead.onnx`, 2 MB, y `guitar_becruily.onnx`, 6 MB) son grafos Mel-Band RoFormer sin pesos entrenados.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion de los datasets ni el uso de RLHF/DPO, porque no son modelos de lenguaje. Las conversiones no incluyen reentrenamiento ni ajuste fino: los pesos son los originales de cada autor, solo transformados a ONNX. La innovacion tecnica destacable es la propia conversion a ONNX con archivos JSON que documentan la interfaz de entrada de cada red, lo que facilita el despliegue multiplataforma con ONNX Runtime.
+No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o ajuste por preferencias, porque no se ha realizado ningún entrenamiento en este repositorio. La innovación técnica aquí es de empaquetado y reproducibilidad: cada JSON fija frecuencia de muestreo, ventana y diseño de bandas, y la aplicación verifica cada fichero con un SHA-256. Para los modelos de guitarra, la aplicación lee los tensores del checkpoint del autor sin ejecutar código serializado con pickle y los escribe en un fichero `.weights` local, lo que evita distribuir pesos con licencias más restrictivas.
 
 ## Capacidades
 
-- Separacion de fuentes musicales en seis pistas (voz, bateria, bajo, guitarra, piano y resto) con htdemucs_6s.
-- Refinado especifico de la pista de bajo con htdemucs_ft_bass para reducir el sangrado de otros instrumentos.
-- Reconocimiento de acordes, incluyendo septimas, acordes suspendidos e inversiones, con chords_lvc.
-- Deteccion de pulsos, compases, tempo y tonalidad con beat_this, util para numeracion de compases, bucles y cuenta de entrada.
-- Ejecucion multiplataforma mediante ONNX Runtime (escritorio, movil, web).
-- Verificacion de integridad de cada archivo mediante checksum SHA-256 en la aplicacion Prisjam.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, porque no es un modelo de lenguaje.
+- Separación de fuentes musicales en 6 stems (voz, batería, bajo, guitarra, piano y resto) mediante `htdemucs_6s.onnx`.
+- Separación de bajo de mayor calidad con `htdemucs_ft_bass.onnx`, que reduce el sangrado de otros instrumentos en la pista de bajo.
+- Detección de pulsos, compases, tempo y tonalidad con `beat_this.onnx`, útil para numeración de compases, bucles y cuenta atrás.
+- Reconocimiento de acordes con vocabulario amplio, incluyendo séptimas, acordes suspendidos e inversiones, con `chords_lvc.onnx`.
+- Transcripción automática de batería en bombo, caja, toms, hi-hat y platillos con `adtof.onnx`.
+- Separación de guitarra en partes solista y rítmica con `guitar_lead.onnx` (solo grafo; pesos descargados aparte).
+- Separación de guitarra con un modelo especializado en guitarra con `guitar_becruily.onnx` (solo grafo; pesos descargados aparte).
+- Inferencia local en formato ONNX, sin dependencia de servicios en la nube.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, capacidades de agente ni multilingüismo: es un conjunto de modelos de audio.
 
 ## Casos de uso
 
-- Aplicacion de practica musical: Prisjam usa los cuatro modelos para separar una cancion en pistas, mostrar acordes, marcar pulsos y compases, y permitir al musico practicar sobre la mezcla. Es el caso de uso original y el mas directo.
-- Creacion de karaokes o pistas de acompanamiento: htdemucs_6s permite aislar la voz o eliminarla de una mezcla para generar versiones instrumentales, con la ventaja de que el modelo esta en ONNX y se puede ejecutar en un movil sin Python.
-- Transcripcion de acordes para aplicaciones de aprendizaje: chords_lvc reconoce acordes con septimas e inversiones, lo que permite generar diagramas de acordes sincronizados con la reproduccion de audio en una app educativa.
-- Sincronizacion y metronomo automatico: beat_this detecta pulsos, compases y tempo, lo que permite generar un metronomo alineado con la cancion o numerar compases para bucles de practica.
-- Edicion de audio en el navegador: al ser ONNX, los modelos se pueden cargar con onnxruntime-web y ejecutar en el cliente, lo que permite separar pistas o detectar acordes sin enviar el audio a un servidor.
-- Analisis musical por lotes: un pipeline en Python con ONNX Runtime puede procesar bibliotecas de canciones para extraer pistas, acordes y tempo, y almacenar los resultados en una base de datos para busqueda o recomendacion.
-- Prototipado rapido en investigacion: los archivos JSON documentan la interfaz de entrada de cada red, lo que facilita reutilizar las conversiones en experimentos de separacion de fuentes o beat tracking sin depender de los repositorios originales.
+- Aplicación de práctica para músicos: Prisjam descarga estos modelos en el primer uso y los ejecuta en local para separar una canción en stems, de modo que el usuario pueda practicar sobre la pista de bajo, guitarra o batería aislada sin subir audio a un servidor.
+- Aislamiento de la pista de bajo para estudio: `htdemucs_ft_bass.onnx` se usa cuando la separación general de 6 stems deja demasiado sangrado en el bajo; el modelo especializado vuelve a procesar esa pista con menor contaminación de otros instrumentos.
+- Metrónomo y bucles sincronizados: `beat_this.onnx` proporciona pulsos, compases y tempo, lo que permite numerar compases, generar cuentas atrás y construir bucles ajustados al compás de la canción.
+- Análisis armónico para práctica de acordes: `chords_lvc.onnx` transcribe acordes con séptimas, suspendidos e inversiones, adecuado para mostrar la progresión al músico mientras toca.
+- Transcripción de batería para estudio o educación: `adtof.onnx` escribe la pista de batería en bombo, caja, toms, hi-hat y platillos, útil para generar partituras o patrones de referencia a partir de una grabación.
+- Separación de guitarra solista y rítmica en grabaciones de rock o pop: `guitar_lead.onnx` divide la guitarra en lead y ritmo, lo que facilita estudiar una de las dos partes por separado.
+- Mejora de la pista de guitarra en mezclas densas: `guitar_becruily.onnx` reprocesa la guitarra con un modelo entrenado solo con guitarra cuando la separación general de 6 stems no es suficientemente limpia.
+- Integración en herramientas de análisis musical de terceros: al ser ONNX con JSON de configuración, los ficheros pueden cargarse desde cualquier runtime compatible con ONNX (onnxruntime, etc.) en pipelines de análisis de audio offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (SDR, F1 de transcripción, precisión de acordes) para las conversiones ONNX, y no se han inventado cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Los tamanos de archivo (115 MB, 174 MB, 9 MB y 88 MB) sugieren que los modelos caben holgadamente en GPUs de consumo, pero no se documenta el consumo de memoria en ejecucion.
-- GPU recomendadas: no disponible. Al ser modelos pequenos en ONNX, deberian funcionar en GPUs de consumo como RTX 3060 o superiores, y tambien en CPU mediante ONNX Runtime, pero no hay datos oficiales.
-- Cabe en consumer GPU: previsiblemente si, dado el tamano de los archivos, aunque no se confirma en la model card.
-- Opciones de despliegue: ONNX Runtime (escritorio, movil y web con onnxruntime-web); la aplicacion Prisjam los descarga en el primer uso y verifica el checksum SHA-256.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; por tamaño de fichero, los modelos van de 2 MB (`adtof.onnx`) a 174 MB (`htdemucs_ft_bass.onnx`), por lo que el consumo de memoria es moderado y cabe en GPUs de gama media y en CPU.
+- GPU recomendadas: no se especifican; por el tamaño de los grafos, cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) es suficiente, y los modelos pequeños pueden ejecutarse en CPU.
+- Cabe en GPU de consumo: sí, todos los ficheros son inferiores a 200 MB; los de 2 a 9 MB (`adtof`, `chords_lvc`, grafos de guitarra) son aptos incluso para dispositivos con poca memoria.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), integración directa en la aplicación Prisjam; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de audio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Prisjam models (este repo) | Separacion de fuentes, acordes y beat tracking en ONNX | 0,4 GB total (115 MB + 174 MB + 9 MB + 88 MB) | ONNX | MIT | Hugging Face |
-| Demucs original (facebookresearch/demucs) | Separacion de fuentes | No disponible en la informacion | PyTorch | MIT | GitHub |
-| Beat This! original (CPJKU/beat_this) | Beat tracking | No disponible en la informacion | PyTorch | MIT | GitHub |
-| Large-Vocabulary Chord Recognition original (music-x-lab) | Reconocimiento de acordes | No disponible en la informacion | PyTorch | MIT | GitHub |
+| Modelo | Tarea | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `htdemucs_6s.onnx` (este repo) | Separación en 6 stems | 115 MB | MIT | Hugging Face (conversión ONNX) |
+| Demucs original (Meta AI) | Separación en 4 o 6 stems | Pesos PyTorch | MIT | GitHub facebookresearch/demucs |
+| `beat_this.onnx` (este repo) | Pulso, compases, tempo y tonalidad | 88 MB | MIT | Hugging Face (conversión ONNX) |
+| Beat This! original (JKU Linz) | Pulso y compases | Pesos PyTorch | MIT | GitHub CPJKU/beat_this |
+| `chords_lvc.onnx` (este repo) | Reconocimiento de acordes | 9 MB | MIT | Hugging Face (conversión ONNX) |
+| `adtof.onnx` (este repo) | Transcripción de batería | 2 MB | CC BY-NC-SA 4.0 | Hugging Face (conversión ONNX) |
+| ADTOF original (Umeå) | Transcripción de batería | Pesos PyTorch | CC BY-NC-SA 4.0 | GitHub MZehren/ADTOF |
 
-La comparativa se limita a los repositorios originales de los que proceden las conversiones, porque no se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada. La ventaja de este repo es el formato ONNX y la interfaz JSON documentada; la desventaja es que no incluye los modelos de guitarra de becruily y listra92 por falta de permiso de redistribucion.
+No se dispone de datos de rendimiento comparativo entre las versiones ONNX y los originales en PyTorch, por lo que la comparativa se limita a tarea, tamaño, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso en ese sentido es inviable.
-- Los pesos son conversiones de los originales; los sesgos y limitaciones de cada modelo original se heredan sin cambios.
-- No se incluyen los modelos de guitarra de becruily (Mel-Band RoFormer) ni de listra92 (lead/rhythm guitar) porque sus autores no han dado permiso de redistribucion; el usuario debe aportar su propia copia convertida.
-- La licencia MIT permite uso comercial, pero cada archivo conserva la licencia de su autor original; hay que respetar los avisos de copyright de Meta AI, Music X Lab y JKU Linz.
-- No hay informacion sobre cuantizacion, latencia ni consumo de memoria, lo que dificulta planificar el despliegue en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de uso en produccion ni de validacion externa.
-- La calidad de la separacion de fuentes depende del modelo original htdemucs_6s; el refinado de bajo solo mejora esa pista concreta.
-- No se documentan idiomas porque no aplica, pero el reconocimiento de acordes y beat tracking esta entrenado sobre musica occidental; puede tener limitaciones en otros generos o tradiciones musicales.
+- Licencias heterogéneas: aunque el repositorio se declara MIT, `adtof.onnx` y `adtof.json` están bajo CC BY-NC-SA 4.0 y no pueden usarse comercialmente; los pesos de `guitar_becruily` son de uso no comercial según su autor y los de `guitar_lead` están bajo OpenRAIL++, por lo que un uso comercial del conjunto requiere revisar cada componente.
+- Los dos modelos de guitarra no incluyen pesos: solo contienen el grafo y las constantes fijas; los pesos se descargan del repositorio del autor en tiempo de ejecución y se rigen por los términos de ese autor, no por la licencia del repositorio.
+- Son conversiones sin reentrenamiento: cualquier sesgo o limitación de los modelos originales (por ejemplo, dominio de entrenamiento limitado a música occidental, posible degradación en grabaciones con mezclas muy densas o instrumentación atípica) se hereda sin cambios.
+- No hay métricas publicadas para las versiones ONNX, de modo que no se puede garantizar que la conversión mantenga exactamente el rendimiento de los checkpoints originales.
+- No se documentan idiomas ni contexto porque no aplica: son modelos de audio, no de texto; no deben evaluarse con criterios de modelos de lenguaje.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el pipeline no está definido; se trata de un artefacto de soporte de una aplicación concreta más que de un modelo listo para uso general.
+- La aplicación verifica cada fichero con SHA-256, pero el usuario que descargue los ficheros manualmente debe comprobar la integridad por su cuenta.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/d0d0d9/prisjam-models
 - Demucs (Meta AI): https://github.com/facebookresearch/demucs
 - Beat This! (JKU Linz): https://github.com/CPJKU/beat_this
-- Large-Vocabulary Chord Recognition (Music X Lab): https://github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition
-- Paper Hybrid Transformers for Music Source Separation (ICASSP 2023): no disponible como enlace directo en la informacion
-- Paper Beat this! Accurate beat tracking without DBN postprocessing (ISMIR 2024): no disponible como enlace directo en la informacion
-- Paper Large-Vocabulary Chord Transcription via Chord Structure Decomposition (ISMIR 2019): no disponible como enlace directo en la informacion
+- ADTOF (Umeå): https://github.com/MZehren/ADTOF
+- Conversión a PyTorch de ADTOF: https://github.com/xavriley/ADTOF-pytorch
+- Reconocimiento de acordes de vocabulario amplio (Music X Lab): https://github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition
+- Pesos de guitarra de becruily: https://huggingface.co/becruily/mel-band-roformer-guitar
+- Discusión sobre términos de uso de becruily: https://huggingface.co/becruily/mel-band-roformer-guitar/discussions/9
+- Pesos de guitarra de listra92: https://huggingface.co/listra92/MyModels
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

@@ -2,74 +2,94 @@
 
 ## Resumen
 
-ADOPD (Reference-Privileged On-Policy Distillation) es un framework de destilación de conocimiento desarrollado por Jingtai He (withstaticTai) para modelos multimodales de lenguaje (MLLMs) aplicados a la detección de anomalías industriales. La idea central consiste en utilizar imágenes de referencia como información privilegiada durante el entrenamiento, de modo que el modelo aprenda a internalizar la comparación con dichas referencias y, en inferencia, solo necesite la imagen de consulta. Esto elimina la necesidad de proporcionar referencias externas en tiempo de despliegue, reduciendo costes y simplificando el pipeline.
+ADOPD es un modelo multimodal de tipo imagen-texto a texto obtenido por ajuste fino (fine-tuning) de Qwen/Qwen3-VL-4B-Instruct, publicado por el usuario withstaticTai. Acompana al articulo "ADOPD: Reference-Privileged On-Policy Distillation for MLLM-Based Industrial Anomaly Detection" (arXiv:2608.09789), cuyo objetivo es la deteccion de anomalias industriales (IAD) mediante modelos de lenguaje multimodal de gran tamano (MLLM).
 
-El trabajo se presenta en un artículo de arXiv (2608.09789v1) y el código está disponible en GitHub bajo el repositorio withTai/ADOPD, donde se utiliza el framework verl para el entrenamiento on-policy. El modelo se publica en Hugging Face con licencia Apache 2.0, aunque la model card no incluye detalles técnicos como arquitectura, tamaño o contexto. No se especifica el modelo base MLLM sobre el que se aplica la destilación, por lo que las especificaciones concretas dependen del modelo subyacente elegido por el usuario.
+La idea central del trabajo es que las imagenes de referencia que normalmente se recuperan y procesan en tiempo de inferencia pueden utilizarse como informacion privilegiada durante el entrenamiento: el estudiante genera rollouts que se evaluan frente a una referencia coincidente y frente a un control no coincidente, de modo que la comparacion con la referencia actua a la vez como direccion de destilacion y como senal de fiabilidad. El resultado es un modelo que, en despliegue, solo necesita la imagen de consulta, sin recuperacion adicional de referencias.
 
-La relevancia actual radica en la creciente demanda de sistemas de inspección visual automatizada en entornos industriales, donde la detección de anomalías suele requerir comparaciones con referencias. ADOPD propone una solución que traslada esa comparación al espacio de los parámetros del modelo, permitiendo un despliegue más ligero y rápido.
+El modelo tiene 4.826.771.968 parametros y se distribuye en formato safetensors bajo licencia Apache-2.0. Su relevancia practica reside en que reduce la infraestructura necesaria para inspeccion visual automatizada: un unico modelo de ~4,8 mil millones de parametros que compara implicitamente contra patrones normales aprendidos, en lugar de un pipeline con recuperacion de referencias y un MLLM separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Framework de destilacion para MLLMs (modelo base no especificado) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
+| Arquitectura | Transformer multimodal (familia Qwen3-VL, base Qwen/Qwen3-VL-4B-Instruct) |
+| Parametros totales | 4.826.771.968 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el dataset WTB-Bench es en ingles, pero el modelo no especifica idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio contiene codigo, no pesos preentrenados) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | ingles (segun la model card; el resto no disponible) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano del repositorio: 19,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-ADOPD es un metodo de destilacion on-policy con privilegio de referencia. En lugar de un modelo autonomo, se trata de un procedimiento de entrenamiento que se aplica a un MLLM existente. La innovacion clave es que, durante el entrenamiento, el modelo recibe tanto la imagen de consulta como una imagen de referencia (tipicamente una muestra sin anomalias del mismo objeto o escena). Estas referencias actuan como informacion privilegiada que guia la direccion de destilacion y proporciona una senal de fiabilidad. El modelo aprende a comparar internamente la consulta con la representacion aprendida de las referencias, de modo que en inferencia solo necesita la imagen de consulta.
+ADOPD parte de Qwen/Qwen3-VL-4B-Instruct, un modelo de vision-lenguaje de aproximadamente 4,8 mil millones de parametros, y lo ajusta mediante un marco de destilacion on-policy con referencias privilegiadas. En este esquema, las imagenes de referencia no forman parte de la entrada en inferencia: se usan solo durante el entrenamiento para evaluar los rollouts generados por el estudiante. Cada rollout se contrasta con una referencia coincidente (matched) y con un control no coincidente (mismatched), lo que permite derivar simultaneamente una direccion de aprendizaje y una ponderacion de la fiabilidad de esa direccion.
 
-El entrenamiento se realiza con el framework verl, que soporta algoritmos de optimizacion on-policy como PPO o GRPO. No se han publicado detalles sobre el volumen de datos de entrenamiento, la composicion del dataset ni el numero de tokens. Tampoco se especifica si se emplean tecnicas adicionales como RLHF o DPO; la descripcion se centra en la destilacion on-policy. La arquitectura del MLLM subyacente no se indica en la informacion disponible, por lo que se asume que puede adaptarse a distintos modelos base.
+El articulo describe el metodo como "Calibrated Reference-Privileged On-Policy Distillation". No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon etapas de RLHF o DPO. Si se referencia un conjunto de datos de entrenamiento publico, ADOPD-Dataset-6K, alojado en Hugging Face, cuyo nombre sugiere del orden de 6.000 ejemplos, aunque el contenido y la composicion no estan descritos en la informacion proporcionada.
 
 ## Capacidades
 
-- Deteccion de anomalias industriales: el modelo esta disenado para identificar defectos o irregularidades en imagenes de productos o equipos, comparando implicitamente con una referencia aprendida.
-- Respuesta a preguntas visuales (VQA): al ser un MLLM, puede responder preguntas sobre el contenido de una imagen, aunque el foco principal es la deteccion de anomalias.
-- Razonamiento multimodal: combina informacion visual y textual para emitir juicios sobre la presencia o ausencia de anomalias.
-- Inferencia sin referencias externas: a diferencia de los sistemas tradicionales que requieren una imagen de referencia en tiempo de inferencia, ADOPD internaliza esa comparacion, permitiendo un despliegue mas simple.
-- Capacidades multilingues: no especificadas; el dataset WTB-Bench esta en ingles, pero no se confirma que el modelo soporte otros idiomas.
-- Tool calling y agentes: no se mencionan en la informacion disponible.
+- Generacion de texto e imagen-texto a texto: el pipeline declarado es image-text-to-text y el modelo acepta mensajes con imagenes y texto combinados.
+- Razonamiento visual orientado a inspeccion: deteccion de desviaciones finas respecto a patrones visuales normales, que es la tarea objetivo del ajuste.
+- Deteccion de anomalias industriales en modo solo consulta (query-only): no requiere recuperar ni adjuntar imagenes de referencia en el momento de la inferencia.
+- Conversacion multi-turno: etiquetado como "conversational" en los metadatos del Hub.
+- Compatibilidad con plantillas de chat de Qwen: el ejemplo de uso emplea `apply_chat_template` con contenido multimodal.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: la model card declara unicamente ingles; no se documentan otros idiomas.
+- Modo "thinking" o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inspeccion de turbinas eolicas: el dataset WTB-Bench, publicado por el mismo autor, esta orientado a la inspeccion de palas de aerogeneradores. ADOPD puede utilizarse para detectar grietas, erosion o suciedad en imagenes capturadas por drones, sin necesidad de proporcionar una referencia limpia en cada inferencia.
-- Control de calidad en fabricacion: en lineas de produccion donde se comparan piezas con un patron de referencia, ADOPD permite que el modelo aprenda el patron durante el entrenamiento y luego clasifique nuevas piezas como correctas o defectuosas en tiempo real.
-- Mantenimiento predictivo: analisis de imagenes de maquinaria para detectar signos tempranos de desgaste o fallo, usando como referencia imagenes de equipos en buen estado.
-- Inspeccion de infraestructuras: deteccion de anomalias en puentes, tuberias o edificios a partir de imagenes aereas o de camaras, donde las condiciones de iluminacion y angulo varian y una referencia fija no es practica.
-- Auditoria visual de productos electronicos: verificacion de que los componentes estan correctamente ensamblados, comparando con una imagen de referencia del producto final esperado.
-- Analisis de imagenes medicas (potencial): aunque no se menciona en la informacion, la metodologia podria adaptarse a la deteccion de anomalias en radiografias o tomografias, donde las referencias de tejido sano son habituales. Sin embargo, no hay evidencia de validacion en este dominio.
+- Inspeccion visual en linea de produccion: el modelo recibe la imagen de una pieza o producto y devuelve una descripcion o etiqueta indicando si presenta una desviacion respecto a la apariencia normal. Es adecuado porque el ajuste ADOPD internaliza la comparacion con referencias, de modo que la linea de produccion no necesita mantener un banco de imagenes de referencia ni un paso de recuperacion por cada consulta.
+- Control de calidad en fabricacion discreta: en celdas con variabilidad de iluminacion y angulo, el modelo puede usarse como primer filtro para marcar piezas sospechosas y derivar solo esas a inspeccion humana o a un sistema de vision dedicado.
+- Analisis de defectos superficiales en materiales: rayaduras, manchas, abolladuras o discontinuidades de textura que requieren comparar contra un patron; el modelo puede generar una descripcion textual del defecto que alimente un sistema de trazabilidad o de ticket automatico.
+- Clasificacion y triaje de imagenes en almacen: revision de embalajes, etiquetas o precintos para detectar danos o ausencias, con salida en lenguaje natural que se integra en un ERP o en un panel de operaciones.
+- Asistente de inspeccion para operarios: interfaz conversacional en la que el operario sube una foto de la pieza y pregunta por posibles anomalias; el etiquetado "conversational" y el soporte de plantilla de chat permiten mantener el contexto de la conversacion.
+- Generacion de informes de no conformidad: a partir de la imagen y de la respuesta del modelo, construir borradores de informe con la descripcion de la desviacion observada, reduciendo el trabajo manual de documentacion.
+- Investigacion en destilacion on-policy multimodal: el modelo y el dataset asociado sirven como referencia reproducible para estudiar como incorporar informacion privilegiada en el entrenamiento de MLLM sin coste en inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El articulo de arXiv presenta el metodo, pero no se incluyen tablas comparativas con otros modelos en los resultados de busqueda. El dataset WTB-Bench podria servir como punto de referencia, pero no se proporcionan metricas especificas (precision, recall, F1, etc.) en la informacion recopilada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas especificas de deteccion de anomalias (por ejemplo AUROC o PRO), y el resumen del articulo tampoco aporta cifras numericas en los datos proporcionados.
 
 ## Requisitos de hardware
 
-No se especifican requisitos de hardware en la informacion disponible. Al tratarse de un framework de destilacion aplicado sobre un MLLM base, los requisitos dependen del modelo subyacente elegido. Para la inferencia, se puede utilizar cualquier framework estandar de despliegue de MLLMs (vLLM, TGI, llama.cpp, etc.), pero no se indican configuraciones concretas de VRAM, GPUs recomendadas ni latencias esperadas. Se recomienda consultar la documentacion del modelo base seleccionado.
+- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 9,7 GB solo para pesos, mas el coste de activaciones y del procesador de vision; en la practica, del orden de 11-13 GB para lotes pequenos.
+- VRAM estimada con cuantizacion de 8 bits: del orden de 5-6 GB de pesos, mas overhead.
+- VRAM estimada con cuantizacion de 4 bits: del orden de 3 GB de pesos, mas overhead; no hay variantes GGUF publicadas por el autor, por lo que habria que generarlas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A10G para servicio concurrente; tambien es viable en GPU de consumo con 24 GB (RTX 3090, RTX 4090) en BF16 con lotes pequenos.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o superiores en BF16 con cuidado en el tamano de lote; en 12 GB seria necesario cuantizar.
+- Opciones de despliegue: Transformers con `AutoModelForMultimodalLM` y `device_map="auto"` (metodo documentado en la model card); vLLM, TGI, llama.cpp u Ollama no estan documentados para este modelo en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa con otros modelos. ADOPD no es un modelo autonomo, sino un metodo de entrenamiento, por lo que la comparacion deberia realizarse contra otros enfoques de deteccion de anomalias con MLLMs, pero no se han encontrado datos concretos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ADOPD (withstaticTai) | 4,83 B | no disponible | MLLM ajustado para deteccion de anomalias industriales | Apache-2.0 | Hugging Face (63 descargas, 0 likes) |
+| Qwen/Qwen3-VL-4B-Instruct | ~4 B | no disponible | MLLM generalista de vision-lenguaje | Apache-2.0 | Hugging Face |
+| Qwen3-VL-4B (base) | ~4 B | no disponible | MLLM generalista, sin ajuste instruccional | Apache-2.0 | Hugging Face |
+| Otros MLLM de ~4 B para IAD | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa mas directa es con su modelo base Qwen/Qwen3-VL-4B-Instruct: misma familia y tamano, pero ADOPD incorpora el ajuste especifico para deteccion de anomalias con referencias privilegiadas. No se dispone de datos de rendimiento comparativo entre ambos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia del modelo base: el rendimiento final de ADOPD esta limitado por el MLLM sobre el que se aplica la destilacion. No se garantiza que funcione bien con cualquier arquitectura.
-- Dominio especifico: el metodo esta validado principalmente en deteccion de anomalias industriales (turbinas eolicas). Su generalizacion a otros dominios (medicina, seguridad, etc.) no esta demostrada.
-- Sesgos y alucinaciones: al ser un MLLM, puede presentar sesgos en los datos de entrenamiento y riesgo de alucinacion en respuestas textuales. No se ha realizado una evaluacion de sesgos en la informacion disponible.
-- Licencia: aunque la licencia es Apache 2.0, el codigo y los datos asociados (WTB-Bench) tienen la misma licencia, pero es responsabilidad del usuario verificar el cumplimiento de las condiciones de uso en entornos comerciales.
-- Ausencia de pesos preentrenados: el repositorio de Hugging Face no incluye pesos del modelo, solo el codigo del framework. Para utilizar ADOPD, el usuario debe entrenar su propio modelo sobre un MLLM base, lo que requiere recursos computacionales significativos.
-- Informacion tecnica incompleta: no se proporcionan detalles sobre el dataset de entrenamiento, el numero de pasos de optimizacion, ni las configuraciones de hiperparametros, lo que dificulta la reproducibilidad sin acceso al codigo fuente.
+- Dominio muy especifico: el ajuste esta orientado a deteccion de anomalias industriales; el rendimiento en tareas generales de vision-lenguaje puede degradarse respecto al modelo base y no se documenta.
+- Idioma: la model card declara unicamente ingles; no hay evidencia de soporte para castellano ni para otros idiomas.
+- Riesgo de alucinacion: como MLLM, puede describir defectos inexistentes o pasar por alto desviaciones sutiles; en un contexto industrial conviene acompanarlo de umbrales y verificacion humana.
+- Ausencia de metricas: no se publican benchmarks ni tasas de falsos positivos/negativos en la informacion disponible, lo que dificulta justificar su uso en produccion sin evaluacion propia.
+- Contexto no documentado: se desconoce la longitud maxima de contexto, relevante para conversaciones multi-turno o imagenes de alta resolucion.
+- Licencia Apache-2.0: permite uso comercial, pero no se documentan terminos adicionales del autor ni del modelo base; conviene revisar la licencia de Qwen3-VL-4B-Instruct por si impone condiciones adicionales.
+- Madurez del proyecto: el modelo tiene 63 descargas y 0 likes, y el repositorio ocupa 19,3 GB; no hay senales de mantenimiento ni de comunidad que respalden su estabilidad.
+- Referencias no disponibles en despliegue: por diseno, el modelo no recibe imagenes de referencia en inferencia; si el dominio cambia mucho respecto a los patrones vistos en entrenamiento, no hay mecanismo para corregirlo en caliente sin reentrenar.
+- No se documentan cuantizaciones oficiales, lo que anade riesgo al desplegar en hardware limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/withstaticTai/ADOPD
-- Repositorio GitHub: https://github.com/withTai/ADOPD
-- Articulo en arXiv: https://arxiv.org/html/2608.09789v1
-- Dataset WTB-Bench en Hugging Face: https://huggingface.co/datasets/withstaticTai/WTB-Bench
-- Perfil del autor en Hugging Face: https://huggingface.co/withstaticTai
+- Articulo: https://arxiv.org/abs/2608.09789
+- Codigo: https://github.com/withTai/ADOPD
+- Dataset de entrenamiento: https://huggingface.co/datasets/withstaticTai/ADOPD-Dataset-6K
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct

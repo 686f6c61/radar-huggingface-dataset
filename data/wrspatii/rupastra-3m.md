@@ -2,96 +2,105 @@
 
 ## Resumen
 
-RUPASTRA Text-to-Image 3M es un modelo generativo de texto a imagen de tipo autorregresivo, desarrollado por el usuario wrspatii y publicado bajo licencia Apache 2.0. Con tan solo 3.273.488 parámetros, está entrenado desde cero sobre el dataset `m1guelpf/nouns` (49.859 muestras) para generar imágenes de pixel art de 64×64 píxeles a partir de descripciones textuales en inglés. Su relevancia radica en su extrema ligereza: es un ejercicio de arquitectura compacta que demuestra que un transformer autorregresivo puede producir imágenes coherentes en un dominio acotado con recursos mínimos.
+RUPASTRA Text-to-Image 3M es un modelo autoregresivo de generacion de texto a imagen desarrollado por el usuario wrspatii, disenado especificamente para producir personajes de pixel-art a partir de descripciones textuales. Con apenas 3.273.488 parametros unicos (aproximadamente 3,27 millones), se posiciona como una propuesta de generacion de imagenes de muy bajo coste computacional, entrenada desde cero sobre el dataset `m1guelpf/nouns`, compuesto por 49.859 muestras.
 
-El modelo introduce varias innovaciones técnicas poco habituales en modelos de este tamaño: Grouped Query Dual-Attention (GQDA), RoPE-2D multimodal, embeddings factorizados de bajo rango con weight tying, KV-cache estático y muestreo Gumbel-Max fusionado. La generación se realiza token a token sobre un vocabulario latente de 256 tokens de imagen, que un VQ-VAE externo decodifica a píxeles RGB.
+El modelo emplea una arquitectura Transformer personalizada denominada `RupastraFastForConditionalGeneration`, que combina Grouped Query Dual-Attention (GQDA) con 6 cabezas de consulta y 2 de clave-valor, embeddings rotatorios 2D multimodales (RoPE-2D), embeddings factorizados de bajo rango (r=64) con weight tying, KV-Cache estatico y muestreo Gumbel-Max fusionado. La salida es una imagen RGB de 64x64 pixeles, ampliable opcionalmente a 512x512 mediante interpolacion nearest-neighbor para preservar el aspecto pixel-art.
 
-Se trata de un modelo de nicho, orientado a investigación y experimentación con arquitecturas autorregresivas para generación visual, no a producción generalista. Su contexto textual es de solo 32 tokens y su dominio de entrenamiento está limitado al estilo visual del dataset Nouns.
+Su relevancia radica en explorar el limite inferior de parametros para generacion de imagenes: demuestra que es posible generar imagenes coherentes de 64x64 con solo 3,27 millones de parametros, lo que permite inferencia en hardware muy modesto y abre la puerta a experimentacion accesible en entornos de recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RupastraFastForConditionalGeneration (transformer autorregresivo custom con GQDA) |
-| Parametros totales | 3.273.488 (~3,27M) |
+| Arquitectura | Transformer autoregresivo personalizado con GQDA (Grouped Query Dual-Attention), RoPE-2D y embeddings factorizados |
+| Parametros totales | 3.273.488 (~3,27 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 tokens de texto + 96 tokens de imagen (32 texto + 64 patch latentes) |
+| Longitud de contexto | 96 tokens combinados (32 texto + 64 parches de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Backbone | 6 capas, d_model = 192, 6 cabezas Q / 2 cabezas KV, ffn_dim = 512 (SwiGLU) |
-| Rank de embedding factorizado | r = 64 (weight-tied a la cabeza de salida) |
-| Patching | grid_size = 16 (256 tokens latentes → 64 patches de 2×2), total 96 tokens |
-| Decoder de imagen | VQ-VAE de `CompVis/ldm-super-resolution-4x-openimages` (subfolder vqvae) |
-| Tokenizer de texto | BPE custom (max_len = 32) |
-| Resolucion de salida | 64×64 RGB (upscale NEAREST a 512×512 opcional) |
-| Dataset de entrenamiento | `m1guelpf/nouns` (49.859 muestras) |
+
+Especificaciones adicionales de la arquitectura:
+
+| Componente | Configuracion |
+|---|---|
+| Capas Transformer | 6 |
+| Dimension oculta (d_model) | 192 |
+| Cabezas de atencion (query) | 6 |
+| Cabezas de atencion (key-value) | 2 |
+| Dimension feed-forward | 512 |
+| Activacion feed-forward | SwiGLU |
+| Rango de embedding factorizado | r = 64 |
+| Longitud maxima de texto | 32 tokens |
+| Rejilla latente de imagen | 16x16 (256 posiciones latentes) |
+| Tamano de parche espacial | 2x2 |
+| Rejilla de parches | 8x8 |
+| Parches autoregresivos de imagen | 64 |
+| Decoder de imagen | VQ-VAE (`CompVis/ldm-super-resolution-4x-openimages`, subcarpeta `vqvae`) |
+| Tokenizador de texto | BPE personalizado |
+| Resolucion de salida | 64x64 RGB (ampliable a 512x512 con NEAREST) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer autorregresivo personalizado denominado RupastraFastForConditionalGeneration. Consta de 6 capas con dimensión de modelo 192, atención con 6 cabezas de query y 2 de key/value (Grouped Query Attention), y feed-forward de 512 con activación SwiGLU. Incorpora RoPE-2D multimodal para codificar posiciones tanto del texto como de la rejilla de imagen, y embeddings factorizados de bajo rango (r = 64) con weight tying entre la entrada y la cabeza de salida, lo que reduce drásticamente el número de parámetros únicos.
+RUPASTRA emplea un Transformer autoregresivo personalizado con seis capas y dimension oculta de 192. La atencion utiliza Grouped Query Dual-Attention (GQDA) con 6 cabezas de consulta y 2 cabezas de clave-valor, una configuracion que reduce el coste de la KV-Cache manteniendo capacidad expresiva. La informacion posicional se gestiona mediante RoPE-2D multimodal, que codifica tanto posiciones de texto como espaciales de los tokens de imagen. Los embeddings son factorizados de bajo rango (r=64) y estan atados a la cabeza de salida (weight tying), lo que reduce el numero de parametros unicos.
 
-La generación de imagen se plantea como una secuencia de 96 tokens: 32 tokens de texto más 64 patches latentes de 2×2 derivados de una rejilla de 16×16. Estos tokens latentes se decodifican a píxeles RGB mediante un VQ-VAE externo (el de `CompVis/ldm-super-resolution-4x-openimages`). El entrenamiento se realizó desde cero sobre el dataset `m1guelpf/nouns`, sin que la model card especifique el número exacto de tokens de entrenamiento ni si hubo fases de RLHF o DPO. Las innovaciones destacadas son el KV-cache estático y el muestreo Gumbel-Max fusionado, orientados a acelerar tanto entrenamiento como inferencia.
+La generacion de imagen se estructura en una rejilla latente de 16x16 (256 posiciones) agrupada en parches no solapados de 2x2, resultando en 64 parches autoregresivos. Con un maximo de 32 tokens de texto, la secuencia combinada alcanza 96 tokens. La decodificacion a pixeles se realiza con un VQ-VAE de `CompVis/ldm-super-resolution-4x-openimages`. Para la inferencia se usa KV-Cache estatico (reutilizacion de estados clave-valor) y muestreo Gumbel-Max fusionado. El entrenamiento se realizo desde cero sobre el dataset `m1guelpf/nouns` (49.859 muestras); no se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de imágenes de pixel art de 64×64 píxeles a partir de prompts de texto en inglés.
-- Generación autorregresiva token a token sobre un vocabulario latente de 256 tokens de imagen.
-- Inferencia rápida gracias al KV-cache estático y al muestreo Gumbel-Max fusionado (~0,18–0,31 s/imagen en GPU T4).
-- Upscaling opcional de la salida a 512×512 mediante interpolación NEAREST.
-- Dominio visual especializado en el estilo del dataset Nouns (personajes tipo avatar: animales, objetos, coronas, robots, etc.).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés (tokenizer BPE custom con max_len = 32).
+- Generacion de texto a imagen autoregresiva de personajes pixel-art a 64x64 RGB.
+- Ampliacion opcional a 512x512 mediante interpolacion nearest-neighbor para preservar el estilo pixel-art.
+- Procesamiento de secuencias multimodales (texto + parches de imagen) con RoPE-2D.
+- Generacion autoregresiva con KV-Cache estatico para reutilizacion de estados.
+- Muestreo de tokens mediante Gumbel-Max fusionado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: no se documentan modos de pensamiento, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generación de avatares pixel art para prototipos de videojuegos: el modelo produce sprites de 64×64 coherentes con descripciones como "cat red body" o "robot blue body", adecuados para pruebas rápidas de dirección de arte.
-- Investigación en arquitecturas autorregresivas ligeras: sirve como banco de pruebas para estudiar GQDA, RoPE-2D y embeddings factorizados con un coste computacional mínimo.
-- Docencia y divulgación: su tamaño de 3,27M parámetros permite ejecutar y analizar el modelo completo en entornos educativos con recursos limitados.
-- Generación de assets para NFT o colecciones de estilo Nouns: el entrenamiento sobre `m1guelpf/nouns` lo hace idóneo para producir variaciones dentro de esa estética concreta.
-- Pruebas de pipelines de texto a imagen en CI: su latencia de ~0,2 s por imagen en T4 permite integrarlo en tests automatizados de generación visual sin coste elevado.
-- Experimentación con decodificación latente y VQ-VAE: útil para estudiar la interacción entre tokens latentes y decodificadores externos en un entorno controlado y pequeño.
-- Generación de iconos o sprites retro para demos y maquetas: la salida de 64×64 con upscale NEAREST encaja en interfaces de estilo 8/16 bits.
+- Generacion de sprites para videojuegos indie: el modelo produce personajes pixel-art de 64x64 a partir de prompts como "cat red body" o "robot blue body", adecuados como sprites base en prototipos de juegos 2D.
+- Prototipado rapido de assets en entornos educativos: con solo 3,27 M de parametros, puede ejecutarse en portatiles o GPUs de gama baja, lo que lo hace idoneo para ensenar conceptos de generacion autoregresiva de imagenes.
+- Generacion de avatares y iconos para comunidades: la salida a 64x64 ampliable a 512x512 con NEAREST permite crear avatares pixel-art con estetica retro para foros, bots o perfiles.
+- Experimentacion en investigacion sobre modelos de bajo parametro: sirve como baseline para estudiar el limite inferior de parametros en generacion de imagenes y para comparar tecnicas como GQDA, RoPE-2D o embeddings factorizados.
+- Generacion de ilustraciones para prototipos de interfaz: util para rellenar placeholders visuales en maquetas de aplicaciones con tematica retro o pixel-art.
+- Pruebas de pipeline de inferencia con KV-Cache y muestreo Gumbel-Max: el modelo expone `generate_image_tokens()` y permite validar implementaciones de decodificacion autoregresiva eficiente en entornos de recursos limitados.
+- Generacion de variaciones tematicas controladas: los ejemplos de la model card (gato rojo, robot azul, corona amarilla, pizza morada) muestran que el prompt permite controlar objeto y color, util para generar variantes de un mismo personaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta tiempos de inferencia aproximados de 0,18–0,31 segundos por imagen en una GPU T4, sin métricas de calidad (FID, IS, CLIP score) ni comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye imagenes de ejemplo (gato rojo, robot azul, corona amarilla, pizza morada) pero indica explicitamente que no representan una evaluacion estandarizada de calidad. Tampoco se proporcionan metricas como FID, CLIP score ni comparativas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, inferior a 1 GB para el modelo (3,27M parámetros en fp32 ≈ 13 MB); el VQ-VAE externo añade unos cientos de MB adicionales.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el autor reporta tiempos en T4. Funciona también en CPU para pruebas.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en entornos integrados.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`, llamando a `model.tie_weights()` y `model.rebuild_buffers()` tras la carga. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~0,18–0,31 s/imagen en GPU T4 según el autor; no se proporcionan cifras de throughput por lotes.
+- VRAM estimada para inferencia: con 3,27 M de parametros, el modelo en precision completa (fp32) ocupa aproximadamente 13 MB de pesos; en fp16/bf16, unos 6,5 MB. El VQ-VAE decoder de `CompVis/ldm-super-resolution-4x-openimages` anade una huella adicional no cuantificada en la informacion disponible.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien es viable en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: la model card documenta carga via `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`, seguido de `model.tie_weights()` y `model.rebuild_buffers()`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: la model card incluye una tabla de "Inference Performance" con tiempos de generacion por hardware, pero el contenido esta truncado en la informacion disponible; no se pueden reportar cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RUPASTRA 3M | 3,27M | 32 tokens texto + 96 imagen | 64×64 | Apache 2.0 | Hugging Face |
-| Stable Diffusion 1.5 | ~860M (UNet) | 77 tokens texto | 512×512 | CreativeML OpenRAIL-M | Hugging Face |
-| DALL·E mini (Craiyon) | ~1,3B | 128 tokens texto | 256×256 | Apache 2.0 / MIT | Hugging Face |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, se comparan a continuacion caracteristicas objetivas frente a otros enfoques de generacion texto-a-imagen de bajo parametro, aunque los datos de rendimiento de los alternativas no estan verificados en esta ficha:
 
-No se dispone de benchmarks comparativos publicados para RUPASTRA 3M, por lo que la comparación se limita a parámetros, contexto, resolución y licencia. Frente a Stable Diffusion o DALL·E mini, RUPASTRA es tres órdenes de magnitud más pequeño y genera imágenes mucho menores y de un único dominio estilístico, pero su coste de inferencia y requisitos de hardware son incomparablemente inferiores.
+| Modelo | Parametros | Contexto / resolucion | Licencia | Notas |
+|---|---|---|---|---|
+| RUPASTRA 3M | 3,27 M | 96 tokens combinados; 64x64 RGB | Apache 2.0 | Autoregresivo, pixel-art, dataset Nouns |
+| Alternativas de difusion ligeras | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Alternativas autoregresivas de imagen | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado solo con `m1guelpf/nouns`, no generaliza a otros estilos, objetos o composiciones fuera de esa estética.
-- Resolución de salida baja (64×64); el upscale a 512×512 es una interpolación NEAREST y no añade detalle real.
-- Contexto textual de solo 32 tokens, lo que limita la complejidad de los prompts.
-- Solo inglés; el tokenizer BPE custom no cubre otros idiomas.
-- Riesgo de alucinación visual y de artefactos propios de un modelo autorregresivo de 3M parámetros.
-- No se documentan sesgos específicos, pero el dataset Nouns puede arrastrar sesgos de representación propios de su origen.
-- Sin benchmarks de calidad publicados; no hay evidencia cuantitativa de fidelidad prompt-imagen.
-- Licencia Apache 2.0 permite uso comercial, pero el VQ-VAE externo (`CompVis/ldm-super-resolution-4x-openimages`) tiene su propia licencia que debe verificarse por separado.
-- Requiere `trust_remote_code=True` y pasos manuales de inicialización (`tie_weights`, `rebuild_buffers`), lo que añade fricción en producción.
-- Descargas muy bajas (67) y sin likes, lo que indica escasa validación por parte de la comunidad.
+- Sesgos conocidos: el entrenamiento sobre `m1guelpf/nouns` limita el dominio a personajes pixel-art con estetica y vocabulario propios del dataset; no se documentan analisis de sesgo.
+- Riesgo de alucinacion: al ser un modelo generativo autoregresivo de muy baja capacidad, puede producir imagenes incoherentes o que no correspondan al prompt; no se han publicado evaluaciones cuantitativas de fidelidad.
+- Limitaciones de contexto o idioma: maximo de 32 tokens de texto y solo ingles; prompts mas largos o en otros idiomas no estan soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el decoder VQ-VAE proviene de `CompVis/ldm-super-resolution-4x-openimages`, cuyos terminos deben verificarse por separado.
+- Caveats para produccion: requiere `trust_remote_code=True` y llamadas de inicializacion manual (`tie_weights()`, `rebuild_buffers()`); el repositorio tiene 0.0 GB reportados y 79 descargas, sin validacion comunitaria; la resolucion nativa es 64x64, insuficiente para muchos casos de produccion sin ampliacion; no se documentan cuantizaciones ni soporte en motores de inferencia estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wrspatii/rupastra-3M
-- Dataset de entrenamiento: https://huggingface.co/datasets/m1guelpf/nouns
-- VQ-VAE utilizado: https://huggingface.co/CompVis/ldm-super-resolution-4x-openimages
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/wrspatii/rupastra-3M
+- Dataset: https://huggingface.co/datasets/m1guelpf/nouns
+- Decoder VQ-VAE: https://huggingface.co/CompVis/ldm-super-resolution-4x-openimages

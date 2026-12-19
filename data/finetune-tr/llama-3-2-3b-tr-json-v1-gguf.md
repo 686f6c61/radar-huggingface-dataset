@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Llama-3.2-3B-TR-JSON-v1 es un ajuste fino (QLoRA) del modelo meta-llama/Llama-3.2-3B-Instruct orientado a la extraccion de datos estructurados en turco: a partir de texto libre (mensajes de WhatsApp/Instagram, facturas, reclamaciones de clientes, anuncios inmobiliarios, CV, resumenes de reuniones o contratos) genera objetos JSON validos y fieles a un esquema. Lo desarrolla finetune-tr y se distribuye en formato GGUF, lo que permite ejecutarlo localmente con Ollama o llama.cpp.
+Llama-3.2-3B-TR-JSON-v1 es un ajuste fino mediante QLoRA del modelo meta-llama/Llama-3.2-3B-Instruct, desarrollado por finetune-tr (finetune.tr) y especializado en extracción de datos estructurados en turco: convierte texto libre en turco (mensajes de WhatsApp, facturas, currículums, anuncios inmobiliarios, resúmenes de contratos, etc.) en objetos JSON válidos que respetan un esquema predefinido. El modelo conserva la arquitectura transformer decoder-only de Llama 3.2 de 3B parámetros y se distribuye en formato GGUF, lo que permite ejecutarlo localmente con Ollama o llama.cpp en hardware de consumo.
 
-La propuesta concreta del modelo es resolver un problema muy habitual en pipelines de automatizacion documental en turco: convertir texto no estructurado en JSON parseable sin alucinar campos. Para ello se entreno con un 38% de campos ausentes para que devuelva `null` en lugar de inventar valores. Con 3.212.749.888 parametros y una ventana de contexto heredada del modelo base (128.000 tokens), el modelo cabe en GPU de consumo y su tamano de repositorio es de 5.4 GB en cuantizaciones GGUF.
-
-Es relevante porque demuestra que un ajuste fino pequeno y muy especifico sobre un modelo de 3B puede superar ampliamente al modelo base en una tarea acotada: segun la model card, pasa de un 0% de JSON valido a un 100% y de un 60.4% a un 97.9% de puntuacion general en su propio benchmark TR-JSON-Bench v1.0.
+Su relevancia radica en que aborda un problema práctico muy habitual en producción: los modelos base de 3B parámetros rara vez generan JSON estrictamente válido ni respetan esquemas de forma fiable, y además tienden a inventar campos ausentes. Este ajuste fino eleva la validez JSON del 0 % al 100 % y la conformidad completa con el esquema del 72,5 % al 100 % en el benchmark propio TR-JSON-Bench v1.0, con una tasa de acierto del 100 % al devolver `null` en campos no presentes en el texto. Es un modelo pequeño, de nicho lingüístico (turco) y de tarea muy acotada, pero bien documentado y con métricas reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Llama 3.2), ajuste fino QLoRA sobre Llama-3.2-3B-Instruct |
-| Parametros totales | 3.212.749.888 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | GGUF (el ejemplo de la model card usa Q4_K_M); no se detallan el resto de variantes publicadas |
-| Idiomas soportados | Turco (tr) |
-| Licencia | Llama 3.2 Community License (llama3.2) |
-| Formato de pesos | GGUF y safetensors (libreria transformers) |
+| Parametros totales | 3.212.749.888 (~3,2 B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama 3.2, no confirmada) |
+| Tipos de cuantizacion | GGUF (variantes publicadas en el repo, p. ej. Q4_K_M); el modelo base se entrenó en bnb-4bit |
+| Idiomas soportados | Turco (tr) como idioma principal; el modelo base soporta mas idiomas, pero el ajuste esta orientado a turco |
+| Licencia | llama3.2 (Meta Llama 3.2 Community License) |
+| Formato de pesos | GGUF (repo principal); el modelo base original en safetensors no se distribuye en este repo |
+| Tamano del repositorio | 5,4 GB |
+| Libreria | transformers (compatible con Ollama y endpoints) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `meta-llama/Llama-3.2-3B-Instruct` (en la version cuantizada a 4 bits de Unsloth, `unsloth/Llama-3.2-3B-Instruct-bnb-4bit`) y se ajusta mediante QLoRA con rango 16, `lora_alpha=32`, aplicado a 7 proyecciones lineales y con enmascaramiento de perdida solo sobre la respuesta (*response-only loss masking*). La arquitectura subyacente es un transformer decoder-only denso de aproximadamente 3.2 mil millones de parametros, con la tokenizacion y la plantilla de chat de Llama 3.2.
+El modelo parte de meta-llama/Llama-3.2-3B-Instruct, un transformer decoder-only denso de 3,2 B parámetros con atención causal estándar. Sobre esa base se aplicó un ajuste fino QLoRA con rango r=16, lora_alpha=32, adaptadores en las 7 proyecciones lineales y enmascarado de pérdida limitado a las respuestas (response-only loss masking), lo que evita que el modelo aprenda a reproducir los prompts y concentra el aprendizaje en la generación del JSON.
 
-El conjunto de datos de entrenamiento consta de 2.400 filas de entrenamiento, 200 de validacion y 80 de test no vistas, cubriendo 8 dominios documentales en turco (mensajes de pedido, facturas y gastos, triaje de soporte al cliente, anuncios inmobiliarios, CV, solicitudes de reunion, fichas de producto y resumenes de contrato). Aproximadamente el 38% de los campos de entrenamiento estan ausentes, de modo que el modelo aprende a emitir `null` en lugar de rellenar huecos. No se menciona el uso de RLHF, DPO ni una fase adicional de alineamiento mas alla del propio Instruct base.
+El conjunto de datos de entrenamiento consta de 2.400 ejemplos de entrenamiento, 200 de validación y 80 de test no vistos dentro del benchmark propio TR-JSON-Bench v1.0, cubriendo 8 dominios documentales en turco (mensajes de pedido de WhatsApp, facturas y gastos, triaje de soporte al cliente, anuncios inmobiliarios, CV, resúmenes de contratos, solicitudes de reunión y fichas de producto). Aproximadamente el 38 % de los ejemplos incluyen campos ausentes para entrenar explícitamente el comportamiento `null` y penalizar la invención de datos. No se indica si hubo fases de RLHF o DPO adicionales; el ajuste descrito es exclusivamente supervisado con QLoRA. La innovación técnica destacable no es arquitectónica, sino de datos y objetivo: el enmascarado de pérdida sobre respuestas y la proporción controlada de campos ausentes para conseguir un comportamiento de extracción conservador (devolver `null` en lugar de alucinar).
 
 ## Capacidades
 
-- Generacion de JSON valido y conforme a un esquema a partir de texto libre en turco, sin markdown ni texto adicional cuando se le indica en el prompt de sistema.
-- Extraccion de entidades y campos concretos en 8 dominios documentales: pedidos de WhatsApp/Instagram (`musteri_adi`, `telefono`, `sehir`, `urun`, `adet`, `toplam_tutar`, `odeme_tipi`, `acil`, `not`), facturas y gastos (`satici`, `vkn`, `fatura_no`, `tarih`, `kdv_orani`, `ara_toplam`, `genel_toplam`), triaje de soporte (`kategori`, `duygu`, `oncelik`, `siparis_no`, `iade_talebi`, `ozet`), anuncios inmobiliarios, CV, solicitudes de reunion, fichas de producto y resumenes de contrato.
-- Cumplimiento estricto de `null` para campos no presentes en el texto, orientado a reducir alucinaciones.
-- Conversacion multi-turno mediante plantilla de chat de Llama 3.2 (pipeline `text-generation`, tag `conversational`).
-- Capacidades heredadas del modelo base de 3B (razonamiento basico, generacion de texto general, codigo), aunque el ajuste fino no las refuerza.
-- No se documentan tool calling, function calling, modo thinking, vision ni audio en la informacion disponible.
+- Generación de texto en turco orientada a extracción de información estructurada.
+- Producción de JSON estrictamente válido y conforme a un esquema proporcionado en el prompt (100 % de validez JSON en el benchmark propio).
+- Extracción de campos concretos en 8 dominios: pedidos de WhatsApp/Instagram, facturas y recibos de gasto, triaje de quejas de clientes, anuncios inmobiliarios, resúmenes de CV, solicitudes de reunión, fichas de producto y resúmenes de contratos.
+- Comportamiento de no alucinación: devuelve `null` en los campos que no aparecen explícitamente en el texto (100 % de acierto en el benchmark).
+- Capacidad de manejar conversaciones de cliente contradictorias y registro formal ("Plaza Türkçesi") según la model card.
+- Soporte de chat mediante plantilla de chat (conversacional, roles system/user/assistant).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Automatizacion de pedidos por WhatsApp e Instagram:** el modelo convierte un mensaje de cliente en un JSON con nombre, telefono, ciudad, producto, cantidad, importe y metodo de pago, listo para insertar en el ERP o en un sistema de gestion de pedidos sin intervencion humana.
-- **Digitalizacion de facturas y recibos de gasto:** a partir del texto OCR de una factura turca extrae proveedor, VKN (numero de identificacion fiscal), numero de factura, fecha, tipo de IVA y totales, alimentando un flujo contable.
-- **Triaje de incidencias de atencion al cliente:** clasifica reclamaciones en categoria, sentimiento, prioridad y peticion de devolucion, y produce un resumen; util como primer filtro antes de enrutar tickets a agentes humanos.
-- **Normalizacion de anuncios inmobiliarios:** extrae campos estructurados de descripciones de portales inmobiliarios para construir un catalogo consultable y comparable.
-- **Procesamiento de CV y solicitudes de reunion:** resume y estructura candidatos o peticiones de reunion en JSON para un ATS o un calendario, manteniendo `null` en los campos no presentes en el texto.
-- **Resumen estructurado de contratos:** genera un objeto JSON con las clausulas y campos clave de un contrato en turco, apto para revisiones documentales o busquedas posteriores.
-- **Pipeline de extraccion en produccion con Ollama:** al estar en GGUF, puede desplegarse en una maquina local o en un contenedor con `ollama run hf.co/finetune-tr/Llama-3.2-3B-TR-JSON-v1-GGUF:Q4_K_M` para procesar lotes de documentos sin depender de un proveedor externo.
+- Extracción de pedidos desde mensajes de WhatsApp o Instagram: el modelo recibe el texto libre del cliente y devuelve un JSON con `musteri_adi`, `telefono`, `sehir`, `urun`, `adet`, `toplam_tutar`, `odeme_tipi`, `acil` y `not`, listo para alimentar un ERP o un sistema de gestión de pedidos sin intervención manual.
+- Automatización de contabilidad y gastos: a partir de la descripción textual de una factura o recibo se extraen `satici`, `vkn`, `fatura_no`, `tarih`, `kdv_orani`, `ara_toplam` y `genel_toplam`, lo que permite conciliar gastos de forma semiautomática en un flujo de back office.
+- Triaje de soporte al cliente: clasificación automática de quejas en `categoria`, `duygu`, `oncelik`, `siparis_no`, `iade_talebi` y `ozet`, enrutando cada ticket al equipo adecuado y priorizando los urgentes.
+- Enriquecimiento de anuncios inmobiliarios: normalización de descripciones libres de portales inmobiliarios a campos estructurados (precio, superficie, habitaciones, ubicación), facilitando la indexación y la comparación entre anuncios.
+- Procesamiento de currículums: extracción de datos de candidatos desde CV en texto plano a un JSON con formación, experiencia y habilidades, útil para integrar en un ATS.
+- Resumen estructurado de contratos y solicitudes de reunión: conversión de documentos o correos en resúmenes JSON con las cláusulas o datos clave, acelerando la revisión documental.
+- Fichas de producto desde descripciones: generación de JSON con atributos de producto a partir de texto libre de catálogo, para poblar bases de datos de e-commerce.
+- Ejecución local en entornos con requisitos de privacidad: al ser un modelo de 3B en GGUF, puede desplegarse en una máquina de oficina sin enviar datos de clientes a la nube, algo relevante para datos personales y facturación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre TR-JSON-Bench v1.0 (80 filas de test no vistas), comparando el modelo base con el ajuste fino:
+Resultados publicados por el autor en TR-JSON-Bench v1.0 (80 ejemplos de test no vistos):
 
-| Metrica (TR-JSON-Bench v1.0, 80 test) | Base | Fine-Tuned v1 | Diferencia |
+| Metrica (TR-JSON-Bench v1.0, 80 test) | Base (Llama-3.2-3B-Instruct) | Fine-tuned (v1) | Diferencia |
 |---|---:|---:|---:|
-| Puntuacion general | 60.4% | 97.9% | +37.5 |
-| Validez JSON estricta | 0.0% | 100.0% | +100.0 |
-| Coincidencia completa de esquema | 72.5% | 100.0% | +27.5 |
-| Precision por campo | 64.8% | 94.7% | +29.9 |
-| Acierto en campos ausentes (`null`) | 98.9% | 100.0% | +1.1 |
+| Puntuacion general | 60,4 % | 97,9 % | +37,5 |
+| Validez JSON estricta | 0,0 % | 100,0 % | +100,0 |
+| Conformidad completa con el esquema | 72,5 % | 100,0 % | +27,5 |
+| Precision por campo | 64,8 % | 94,7 % | +29,9 |
+| Acierto en campos ausentes (`null`) | 98,9 % | 100,0 % | +1,1 |
 
-Desglose por dominio (10 test por dominio):
+Desglose por dominio (10 ejemplos por dominio):
 
-| Dominio | Base | Fine-Tuned | Diferencia |
+| Dominio | Base | Fine-tuned | Diferencia |
 |---|---:|---:|---:|
-| `emlak_ilani` | 67.6% | 98.2% | +30.6 |
-| `fatura_gider` | 62.2% | 99.1% | +36.9 |
-| `musteri_destek` | 28.0% | 86.0% | +58.0 |
-| `ozgecmis_cv` | 45.1% | 100.0% | +54.9 |
-| `sozlesme_ozeti` | 67.4% | 100.0% | +32.6 |
-| `toplanti_talebi` | 73.1% | 100.0% | +26.9 |
-| `urun_ozelligi` | 68.0% | 100.0% | +32.0 |
-| `whatsapp_siparis` | 71.3% | 99.6% | +28.3 |
+| `emlak_ilani` (anuncio inmobiliario) | 67,6 % | 98,2 % | +30,6 |
+| `fatura_gider` (factura/gasto) | 62,2 % | 99,1 % | +36,9 |
+| `musteri_destek` (soporte al cliente) | 28,0 % | 86,0 % | +58,0 |
+| `ozgecmis_cv` (curriculum) | 45,1 % | 100,0 % | +54,9 |
+| `sozlesme_ozeti` (resumen de contrato) | 67,4 % | 100,0 % | +32,6 |
+| `toplanti_talebi` (solicitud de reunion) | 73,1 % | 100,0 % | +26,9 |
+| `urun_ozelligi` (ficha de producto) | 68,0 % | 100,0 % | +32,0 |
+| `whatsapp_siparis` (pedido WhatsApp) | 71,3 % | 99,6 % | +28,3 |
 
-No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; todas las cifras anteriores provienen del benchmark propio del autor y de conjuntos de test de 80 filas, por lo que deben tratarse con cautela.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; todas las cifras anteriores proceden del benchmark propio del autor y deben interpretarse con la cautela habitual de una evaluación autodeclarada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** en GGUF Q4_K_M, alrededor de 2 a 2.5 GB de pesos mas overhead de contexto; en fp16, aproximadamente 6.4 GB solo de pesos.
-- **GPU recomendadas:** cualquier GPU consumer con 8 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4090) puede ejecutar la version Q4_K_M con holgura; para fp16 se recomienda una GPU de 16 GB o mas (RTX 4080/4090, A10, L4). En A100/H100 el modelo queda sobredimensionado en memoria y solo tiene sentido para servir muchas peticiones en paralelo.
-- **Cabe en GPU consumer:** si, en cuantizaciones Q4_K_M y similares con 6-8 GB de VRAM; en fp16 tambien es viable en GPUs de 16 GB.
-- **Opciones de despliegue:** Ollama (ejemplo oficial con `hf.co/finetune-tr/Llama-3.2-3B-TR-JSON-v1-GGUF:Q4_K_M`), llama.cpp y cualquier runtime compatible con GGUF; tambien `transformers` con el repositorio en safetensors, y servidores tipo vLLM o TGI si se despliega la version sin cuantizar.
-- **Latencia y throughput:** no disponible en la informacion proporcionada. Con 3.2B parametros en Q4_K_M sobre una GPU consumer se espera una generacion interactiva, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en GGUF Q4_K_M, alrededor de 2-2,5 GB de pesos, por lo que cabe con holgura en GPUs de 4-6 GB; en FP16 (no distribuido en este repo) serían unos 6,4 GB solo de pesos.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090) es suficiente; para despliegue en servidor, A100, H100, L4 o T4 funcionan sin problema, aunque el modelo está claramente orientado a entornos modestos.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna con 6 GB o más; también puede ejecutarse en CPU con llama.cpp u Ollama, con mayor latencia.
+- Opciones de despliegue: Ollama (`ollama run hf.co/finetune-tr/Llama-3.2-3B-TR-JSON-v1-GGUF:Q4_K_M`), llama.cpp, transformers con el modelo base en safetensors, y servidores compatibles con la API de OpenAI/endpoints (el repo está marcado como `endpoints_compatible`). vLLM y TGI no están documentados explícitamente para este repo GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al tratarse de un modelo de 3B en Q4_K_M, en una GPU consumer se espera una generación de decenas de tokens por segundo, pero no hay cifras publicadas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-3B-TR-JSON-v1 | 3.21B | No disponible (base Llama 3.2) | Extraccion JSON en turco | Llama 3.2 Community | GGUF y safetensors en Hugging Face |
-| meta-llama/Llama-3.2-3B-Instruct | 3.21B | No disponible en la informacion | Chat generalista multilingue | Llama 3.2 Community | Hugging Face |
-| Otros ajustes finos de extraccion JSON sobre modelos de 3B | No disponible | No disponible | Extraccion estructurada | Variable | No disponible |
+| Llama-3.2-3B-TR-JSON-v1 (este) | 3,2 B | no disponible | Extraccion JSON en turco | llama3.2 | GGUF en HF, ~699 descargas |
+| meta-llama/Llama-3.2-3B-Instruct | 3,2 B | 128 k tokens (modelo base) | Instrucciones generales multilingues | llama3.2 | Safetensors en HF, ampliamente usado |
+| Qwen2.5-3B-Instruct | ~3,1 B | 32 k tokens | Instrucciones generales, buen rendimiento en JSON y codigo | Apache 2.0 | Safetensors y GGUF en HF |
+| Gemma 2 2B Instruct | ~2,6 B | 8 k tokens | Instrucciones generales multilingues | Gemma Terms of Use | Safetensors y GGUF en HF |
 
-La comparativa mas directa es con el propio modelo base: el ajuste fino no cambia el tamano ni la licencia, pero segun los datos del autor mejora la validez JSON del 0% al 100% y la puntuacion general del 60.4% al 97.9% en TR-JSON-Bench v1.0. No se dispone de datos de modelos comparables de extraccion JSON en turco en la informacion proporcionada.
+Frente al modelo base, este ajuste gana de forma clara en la tarea concreta de extracción JSON en turco (validez JSON del 0 % al 100 % en el benchmark propio), a costa de perder generalidad fuera de esa tarea. Frente a alternativas como Qwen2.5-3B o Gemma 2 2B, la comparación directa no está disponible en los datos proporcionados: no hay evaluación cruzada en TR-JSON-Bench ni resultados de benchmarks estándar. La ventaja diferencial de este modelo es la especialización en turco y en extracción estructurada con comportamiento `null` consistente, junto con una licencia permisiva para uso comercial bajo los términos de Llama 3.2.
 
 ## Limitaciones y advertencias
 
-- **Idioma:** el ajuste esta orientado exclusivamente al turco (tag `tr`); el rendimiento fuera de ese idioma no esta documentado y probablemente degrade hacia el comportamiento del modelo base.
-- **Sobreajuste al esquema:** el entrenamiento se hizo con 8 dominios concretos y 2.400 filas; la generalizacion a esquemas o dominios nuevos no esta evaluada y puede requerir prompting cuidadoso o reentrenamiento.
-- **Benchmark propio y muestra pequena:** todas las metricas provienen de TR-JSON-Bench v1.0 con 80 filas de test y 10 por dominio, generado por el propio autor; no hay evaluacion independiente.
-- **Riesgo de alucinacion:** aunque el modelo se entreno para devolver `null`, sigue siendo un LLM de 3B y puede inventar valores en textos ambiguos o muy largos; conviene validar el JSON contra el esquema en produccion.
-- **Contexto:** no se detalla la longitud de contexto efectiva tras el ajuste; si se procesan documentos largos hay que verificar que la ventana heredada del modelo base sea suficiente.
-- **Licencia:** sujeta a la Llama 3.2 Community License, con las obligaciones de atribucion ("Built with Llama") y las restricciones de uso comercial que establece dicha licencia; revisar antes de desplegar en producto.
-- **Madurez:** el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; es un proyecto reciente sin validacion de la comunidad.
-- **Formato de salida:** el comportamiento esperado es JSON puro sin markdown, pero no hay garantia formal de que siempre lo cumpla fuera de los dominios entrenados; se recomienda parseo defensivo y reintentos.
+- Ámbito muy restringido: está entrenado para extracción JSON en turco; su rendimiento en otras tareas (generación abierta, razonamiento, código, matemáticas) o en otros idiomas no está evaluado y probablemente sea inferior al del modelo base.
+- El propio autor reconoce debilidades en listas anidadas de múltiples productos y en terminología real de facturación electrónica turca (GİB e-Arşiv, "Mal Hizmet Toplamı"), lo que limita su uso directo en facturación oficial sin trabajo adicional.
+- Riesgo de alucinación: aunque el modelo está entrenado para devolver `null` en campos ausentes, no hay garantía absoluta; en producción conviene validar el JSON con un esquema (JSON Schema, Pydantic) y aplicar comprobaciones posteriores.
+- El benchmark TR-JSON-Bench v1.0 es propiedad del autor y de dominio muy específico; las cifras del 100 % deben tomarse como indicativas y no como garantía de generalización.
+- Licencia llama3.2 (Meta Llama 3.2 Community License): permite uso comercial con condiciones, pero exige cumplir la política de uso aceptable de Meta y atribuir "Built with Llama"; conviene revisar los términos antes de integrarlo en un producto.
+- El repositorio solo publica pesos GGUF; para fine-tuning adicional o integración en transformers habría que partir del modelo base o convertir los pesos.
+- El modelo tiene muy poca tracción en el Hub (0 likes, ~699 descargas) y no hay evidencia de mantenimiento continuado ni de una v2 publicada.
+- La longitud de contexto efectiva no está documentada en la información disponible; no asumir 128 k tokens sin verificar el comportamiento real con prompts largos.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/finetune-tr/Llama-3.2-3B-TR-JSON-v1-GGUF
-- Repositorio Hugging Face (transformers): https://huggingface.co/finetune-tr/Llama-3.2-3B-TR-JSON-v1
+- Repositorio Hugging Face: https://huggingface.co/finetune-tr/Llama-3.2-3B-TR-JSON-v1-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Version cuantizada de Unsloth usada en entrenamiento: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-bnb-4bit
-- Herramienta de entrenamiento finetune-fit: https://github.com/fuatsinecek/finetune-fit
+- Base cuantizada usada en entrenamiento: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-bnb-4bit
 - Sitio del autor: https://finetune.tr
+- Herramienta de entrenamiento del autor (finetune-fit): https://github.com/fuatsinecek/finetune-fit

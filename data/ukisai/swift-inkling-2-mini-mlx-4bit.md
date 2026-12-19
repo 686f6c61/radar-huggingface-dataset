@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Swift Inkling 2 Mini es un modelo multimodal de tipo image-text-to-text desarrollado por UkisAI como derivado de Inkling 2 Mini (de Thinking Machines). Su propuesta central es la eficiencia en razonamiento: reduce el consumo de tokens de pensamiento en un 58,6 % manteniendo una perdida de rendimiento inferior al 1 %, lo que se traduce en aceleraciones de hasta x2,4 en varias tareas. La version aqui descrita es una cuantizacion de 4 bits en formato nativo MLX (afin, group size 64) sobre los pesos no-expertos, orientada a ejecucion en hardware Apple.
+Swift-Inkling-2-Mini-MLX-4bit es la version cuantizada en formato MLX de Swift Inkling 2 Mini, un modelo multimodal de tipo image-text-to-text derivado por UkisAI a partir de Inkling 2 Mini de Thinking Machines. Su propuesta principal es la eficiencia en razonamiento: segun la model card, reduce el numero de tokens de pensamiento en un 58,6% respecto al modelo base manteniendo una perdida inferior al 1% en rendimiento, lo que se traduce en una aceleracion de hasta x2,4 en varias tareas.
 
-El modelo cuenta con 26.388.559.360 parametros totales (segun safetensors) y un repositorio de 17,3 GB, lo que lo situa en la categoria de modelos de ~26B. La arquitectura interna se etiqueta como `inkling2_loop`, lo que sugiere una variante con capas recurrentes o de bucle, aunque la model card no detalla su composicion. Esta pensado para cargas de razonamiento y generacion multimodal donde el coste por token de salida es critico.
+Esta variante concreta aplica cuantizacion affine de 4 bits (group size 64) sobre los pesos no expertos, en formato nativo MLX y con pesos safetensors, pensada para ejecucion en hardware Apple Silicon. El modelo base se entrena mediante una metodologia que identifica tokens asociados a "sobrepensamiento patologico" y los penaliza sin recompensar directamente trazas mas cortas, seguida de destilacion on-policy contextual.
 
-La relevancia actual radica en la tendencia a optimizar el "thinking budget": en lugar de aumentar parametros, Swift Inkling 2 Mini ataca el exceso de tokens de razonamiento patologico (bucles sin salida) mediante destilacion on-policy contextual, un enfoque que reduce latencia y coste sin degradar la precision de forma apreciable.
+Es relevante para desarrolladores que despliegan modelos de razonamiento en Mac o entornos Apple, ya que combina una reduccion sustancial de tokens de thinking con un formato de cuantizacion listo para `mlx-lm`, y se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con variante `inkling2_loop` (detalle no disponible) |
-| Parametros totales | 26.388.559.360 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (pipeline image-text-to-text); detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine (group size 64) en pesos no-expertos; MLX; existe tambien version GGUF y GSQ-RCO GGUF del modelo base |
+| Tipos de cuantizacion | 4-bit affine, group size 64 (pesos no expertos) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), GGUF (variantes del modelo base) |
+| Formato de pesos | safetensors (formato nativo MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se declara como `inkling2_loop`, una variante derivada de Inkling 2 Mini de Thinking Machines. No se especifica en la informacion disponible el numero de capas, la dimension oculta, el mecanismo de atencion ni si incorpora componentes de estado recurrente (SSM) o hibridos. El pipeline declarado es image-text-to-text, por lo que integra un codificador visual junto al decodificador de lenguaje, aunque sus detalles no se documentan.
+El modelo es un derivado de Inkling 2 Mini (Thinking Machines) orientado a reducir el coste de razonamiento. Segun la model card, el entrenamiento de Swift Inkling 2 Mini se basa en identificar que tokens estaban vinculados a sobrepensamiento patologico y penalizarlos, sin recompensar directamente la longitud de razonamiento. Con esa premisa se entreno un modelo que despues actuo como profesor en un proceso de destilacion on-policy contextual, lo que produce trazas de razonamiento comprimidas manteniendo la precision.
 
-El entrenamiento de Swift Inkling 2 Mini se basa en identificar los tokens asociados a "sobrepensamiento patologico" y penalizarlos sin recompensar directamente una longitud de razonamiento mas corta. Con esa premisa se entreno un modelo profesor que luego se uso para destilacion on-policy contextual, produciendo trazas de razonamiento comprimidas. El resultado declarado es un 58,6 % menos de tokens de pensamiento con menos del 1 % de perdida de rendimiento y menos errores de bucle de razonamiento. No se indica el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+La model card reporta tambien menos errores de sobrepensamiento, entendidos como bucles de razonamiento sin salida. Esta version MLX-4bit aplica cuantizacion affine de 4 bits con group size 64 a los pesos no expertos del modelo base, preservando el pipeline multimodal image-text-to-text. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con trazas de pensamiento comprimidas.
-- Procesamiento de imagen y texto (image-text-to-text), permitiendo entrada multimodal.
-- Razonamiento eficiente: reduce tokens de salida manteniendo precision, lo que abarata inferencia.
-- Menor incidencia de bucles de razonamiento sin salida respecto al modelo base.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Modo thinking: si, con trazas de razonamiento optimizadas.
+- Generacion de texto y razonamiento con trazas de pensamiento comprimidas (etiquetas think), con un 58,6% menos de tokens de thinking que el modelo base.
+- Procesamiento multimodal de entrada imagen-texto (pipeline image-text-to-text).
+- Razonamiento de codigo: la demo de la model card utiliza un prompt de LiveCodeBench v6.
+- Conversacion multi-turno (tag conversational).
+- Reduccion de bucles de razonamiento sin salida respecto al modelo base.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Razonamiento en produccion con coste controlado: al generar un 58,6 % menos tokens de pensamiento, reduce el coste por consulta en APIs de razonamiento donde el presupuesto de salida domina el gasto.
-- Analisis de documentos con imagenes: su pipeline image-text-to-text permite procesar capturas, diagramas o formularios junto a texto en un mismo flujo.
-- Asistentes tecnicos de larga conversacion: la reduccion de bucles de razonamiento disminuye el riesgo de respuestas degeneradas en dialogos multi-turno.
-- Inferencia local en Mac: la cuantizacion MLX 4-bit (17,3 GB de repo) permite ejecutarlo en equipos Apple Silicon con memoria unificada amplia, sin GPU dedicada.
-- Evaluacion de modelos de razonamiento: util como referencia para comparar el efecto de la compresion de tokens de pensamiento frente a Inkling 2 Mini.
-- Prototipado de agentes con vision: integrable en pipelines que requieran interpretar imagenes y razonar sobre ellas con latencia reducida.
-- Generacion asistida en entornos con restricciones de latencia: la aceleracion de hasta x2,4 en varias tareas lo hace apto para tareas interactivas.
+- Asistente de programacion en local sobre Mac: el modelo puede resolver problemas de codigo estilo LiveCodeBench con trazas de razonamiento mas cortas, lo que reduce latencia y coste por consulta en un entorno de desarrollo con Apple Silicon.
+- Despliegue de inferencia en portatiles Apple: al estar en formato MLX 4-bit, se puede ejecutar con `mlx-lm` directamente en memoria unificada de un Mac, sin necesidad de GPU dedicada.
+- Analisis de imagenes con explicacion razonada: el pipeline image-text-to-text permite describir o interpretar imagenes acompanadas de una cadena de razonamiento, util en herramientas de accesibilidad o revision de capturas.
+- Prototipado de agentes con presupuesto de tokens ajustado: la reduccion del 58,6% en tokens de pensamiento abarata pipelines multi-paso donde cada llamada al modelo genera razonamiento intermedio.
+- Evaluacion comparativa de tecnicas de compresion de razonamiento: investigadores pueden usar este modelo como referencia para medir el impacto de penalizar tokens de sobrepensamiento frente al modelo base Inkling 2 Mini.
+- Chat conversacional multimodal en aplicaciones de escritorio: el tag conversational y el soporte de imagenes permiten integrarlo en asistentes de escritorio para Mac con conversaciones multi-turno.
+- Generacion de codigo en entornos con restricciones de latencia: la aceleracion reportada de hasta x2,4 en varias tareas lo hace adecuado para completado de codigo interactivo donde el tiempo de respuesta es critico.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa entre Inkling 2 Mini (base) y Swift Inkling 2 Mini con scores, tokens medios y medianos por benchmark, promediados sobre cinco semillas (0-4). Sin embargo, los valores numericos concretos no estan presentes en la informacion extraida (la tabla aparece truncada). Los datos cualitativos declarados son:
+La model card incluye una tabla comparativa entre Inkling 2 Mini (base) y Swift Inkling 2 Mini con protocolos de evaluacion guardados en el repositorio `UkisAI/Benchmark_configs`, promediando cinco semillas (0-4) por modelo. Los resultados principales son en BF16 y los cuantizados aparecen en una seccion aparte. Sin embargo, los valores numericos de esa tabla no estan disponibles en la informacion proporcionada (la tabla aparece truncada), por lo que no se pueden reproducir cifras concretas.
 
-| Metrica | Valor declarado |
+Datos cuantitativos si disponibles en la model card:
+
+| Metrica | Valor |
 |---|---|
-| Reduccion de tokens de pensamiento | 58,6 % |
-| Perdida de rendimiento | < 1 % |
-| Aceleracion en varias tareas | hasta x2,4 |
-| Errores de bucle de razonamiento | reducidos respecto al base |
-
-No se han publicado en la informacion disponible los valores numericos por benchmark (MMLU, HumanEval, GSM8K, etc.) ni los resultados de la version cuantizada 4-bit MLX.
+| Reduccion de tokens de thinking | 58,6% menos que Inkling 2 Mini |
+| Perdida de rendimiento | inferior al 1% |
+| Aceleracion | hasta x2,4 en varias tareas |
+| Protocolo de evaluacion | 5 semillas (0-4), BF16 y cuantizado |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo ocupa 17,3 GB en 4-bit, por lo que se requiere al menos ~18-20 GB de memoria disponible para cargar los pesos, mas overhead de contexto y KV cache.
-- GPU Apple Silicon: disenado para MLX, por lo que el objetivo natural son chips M-series (M2 Pro/Max/Ultra, M3/M4 Max/Ultra) con memoria unificada de 24 GB o superior.
-- GPU NVIDIA: al ser formato MLX, no es directamente compatible con CUDA; para NVIDIA habria que usar la version GGUF del modelo base con llama.cpp o vLLM.
-- Cabe en GPU consumer: en el ecosistema Apple, si (equipos con 24 GB+ unificados); en NVIDIA consumer, solo mediante la variante GGUF cuantizada.
-- Despliegue: MLX (libreria nativa), y para el modelo base variantes GGUF/GSQ-RCO GGUF con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles de forma numerica; la model card reporta aceleraciones de hasta x2,4 frente al base en varias tareas.
+- VRAM estimada: no disponible. El tamano del repositorio es de 17,3 GB, pero la model card advierte que el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- GPU recomendadas: el formato es MLX, orientado a Apple Silicon (chips M-series con memoria unificada). No se indican GPU NVIDIA recomendadas.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada suficiente para alojar los pesos 4-bit y el contexto; la cifra exacta no esta disponible.
+- Opciones de despliegue: `mlx-lm` (libreria declarada en la model card). Existen variantes del modelo base en safetensors y GGUF publicadas por el mismo autor, utiles para otros runtimes, pero esta version concreta es MLX.
+- Latencia y throughput: no disponibles de forma absoluta; la model card solo reporta una aceleracion relativa de hasta x2,4 frente al modelo base en varias tareas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift Inkling 2 Mini (MLX 4-bit) | 26,4B | no disponible | Apache 2.0 | safetensors MLX | Razonamiento comprimido, multimodal |
-| Inkling 2 Mini (base) | no disponible | no disponible | no disponible | safetensors, GGUF | Modelo original; mas tokens de pensamiento |
-| Alternativas de ~26B multimodal | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+| Swift-Inkling-2-Mini-MLX-4bit | no disponible | no disponible | Razonamiento comprimido, multimodal, MLX 4-bit | Apache 2.0 | Hugging Face (ukisai) |
+| Inkling 2 Mini (base) | no disponible | no disponible | Razonamiento multimodal original | no disponible | Hugging Face (thinkingmachines) |
+| Swift-Inkling-2-Mini (safetensors) | no disponible | no disponible | Mismo modelo, pesos sin cuantizar MLX | Apache 2.0 | Hugging Face (ukisai) |
+| Swift-Inkling-2-Mini-GGUF | no disponible | no disponible | Misma familia en formato GGUF | no disponible | Hugging Face (ukisai) |
 
-No se dispone de informacion suficiente para comparar con modelos de terceros de la misma categoria; los unicos datos comparables son los del propio modelo base.
+La comparativa se limita a variantes de la misma familia porque no se dispone de datos de modelos externos comparables en la informacion proporcionada. Frente a Inkling 2 Mini, la diferencia clave es la reduccion del 58,6% en tokens de thinking con menos del 1% de perdida; frente a las variantes safetensors y GGUF del mismo autor, cambia el formato de pesos y el runtime objetivo (MLX frente a otros).
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4-bit puede introducir degradacion adicional respecto a BF16; la model card remite los resultados cuantizados a una seccion no incluida en la informacion disponible.
-- Formato MLX: no es portable a CUDA sin conversion o uso de variantes GGUF.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos de razonamiento; no cuantificado en la informacion.
-- Idiomas soportados: no especificados, lo que impide garantizar calidad multilingue.
-- Contexto maximo: no disponible, lo que limita la planificacion de cargas con documentos largos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar el archivo LICENSE enlazado y las condiciones del modelo base de Thinking Machines.
-- El modelo base es un derivado de terceros; posibles obligaciones adicionales del modelo original no detalladas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se reportan tasas especificas; al ser un modelo de razonamiento con trazas comprimidas, conviene validar salidas en tareas de alta precision.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide garantizar cobertura multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE enlazado en el repositorio y las condiciones del modelo base Inkling 2 Mini.
+- La cuantizacion 4-bit affine introduce perdida adicional frente a BF16; la model card separa los resultados cuantizados de los BF16.
+- El recuento de parametros no esta verificado y el tamano del repositorio (17,3 GB) no debe usarse para inferir requisitos de memoria.
+- El formato MLX limita el despliegue a entornos Apple; para otros runtimes hay que usar las variantes safetensors o GGUF del mismo autor.
+- No hay informacion sobre soporte de tool calling ni de agentes, relevante si se planea integrar en pipelines automatizados.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/ukisai/Swift-Inkling-2-Mini-MLX-4bit
-- Modelo base: https://huggingface.co/ukisai/Swift-Inkling-2-Mini
-- Version GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF
-- Version GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-GSQ-RCO-GGUF
-- Modelo original (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Configuraciones de evaluacion: https://github.com/UkisAI/Benchmark_configs
+- Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-MLX-4bit
+- Modelo base (safetensors): https://huggingface.co/ukisai/Swift-Inkling-2-Mini
+- Variante GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF
+- Variante GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-GSQ-RCO-GGUF
+- Modelo original Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Configuraciones de benchmark: https://github.com/UkisAI/Benchmark_configs
 - Web del autor: https://ukisai.com
-- Pagina de producto: https://ukisai.com/products/swift
+- Pagina de producto Swift: https://ukisai.com/products/swift
 - Licencia: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-MLX-4bit/blob/main/LICENSE

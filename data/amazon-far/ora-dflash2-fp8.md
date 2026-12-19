@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Ora-DFlash2-FP8 es la versión cuantizada en FP8 (E4M3) del drafter DFlash2 de Ora, un modelo de 9B parámetros desarrollado por Amazon-FAR que razona en palabras y controla dos brazos robóticos a 30 Hz. El drafter propone bloques de tokens que la política de Ora verifica posteriormente para producir las acciones del robot, funcionando como componente de decodificación especulativa dentro del sistema Ora.
+Ora-DFlash2-FP8 es la version cuantizada a FP8 (E4M3) del drafter DFlash2 de Ora, un modelo de 9.000 millones de parametros desarrollado por Amazon-FAR que razona en palabras y controla dos brazos roboticos a 30 Hz. El modelo no genera directamente las acciones del robot: propone bloques de tokens que la politica de Ora verifica y convierte en comandos motores, funcionando como un componente de decodificacion especulativa dentro del pipeline de control.
 
-Se trata de una cuantización selectiva de proyecciones (atención y MLP) del modelo base Ora-DFlash2-BF16, con una escala por fila de salida. La versión FP8 está pensada para GPUs y runtimes que aceleran nativamente esta precisión, como H100 o H200. El modelo se distribuye bajo licencia Apache 2.0 y en formato safetensors, con un tamaño de repositorio de 5,0 GB.
+La version FP8 se obtiene cuantizando proyecciones seleccionadas del checkpoint BF16 original (Amazon-FAR/Ora-DFlash2-BF16), incluidas las matrices de atencion y MLP, con una escala por fila de salida. El repositorio ocupa 1,7 GB en formato safetensors. Esta pensada para GPUs y runtimes que aceleran FP8 de forma nativa, como H100 o H200, donde reduce el coste de memoria y latencia del drafter sin salir del ecosistema de inferencia de alto rendimiento.
 
-La relevancia de esta ficha radica en que documenta un componente especializado de un sistema robótico de vanguardia, aunque la información pública disponible es limitada: no se han publicado aún el paper, el código de entrenamiento ni la infraestructura de RL.
+Su relevancia actual reside en el nicho de control robotico en tiempo real: la combinacion de razonamiento en lenguaje natural con generacion de acciones a 30 Hz exige latencias muy bajas, y el uso de un drafter cuantizado a FP8 es una via directa para cumplir ese presupuesto en hardware de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, según tags del repositorio) |
-| Parametros totales | No disponible (el modelo base se describe como 9B; el recuento de parámetros del repo no está verificado) |
+| Arquitectura | Transformer (familia Qwen3, segun tags del repositorio); drafter de decodificacion especulativa |
+| Parametros totales | No disponible (la model card indica que Ora es un modelo de 9B, pero no desglosa los parametros del drafter DFlash2) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 (E4M3), una escala por fila de salida |
+| Tipos de cuantizacion | FP8 (E4M3) con una escala por fila de salida, aplicada a proyecciones de atencion y MLP seleccionadas |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificación especulativa: propone bloques de tokens que la política de Ora verifica y convierte en acciones para dos brazos robóticos a 30 Hz. Los tags del repositorio lo sitúan en la familia Qwen3 y lo relacionan con el modelo base Ora-DFlash2-BF16 mediante cuantización. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo es un drafter de decodificacion especulativa: propone bloques de tokens candidatos que la politica de Ora verifica antes de producir las acciones del robot. Los tags del repositorio lo sitúan en la familia Qwen3, y la cuantizacion FP8 se aplica sobre proyecciones seleccionadas del checkpoint BF16, incluyendo pesos de atencion y MLP, con una escala por fila de salida para limitar la perdida de precision.
 
-La innovación técnica destacable es su papel dentro del sistema Ora: un modelo de 9B que razona en palabras y controla hardware robótico en tiempo real, donde el drafter acelera la generación de tokens que la política principal debe verificar. La cuantización FP8 se aplica a proyecciones seleccionadas de atención y MLP del modelo BF16.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales del drafter. La model card indica que el paper, el codigo de entrenamiento y la infraestructura de RL estan pendientes de publicacion.
 
 ## Capacidades
 
-- Generación de texto como drafter de decodificación especulativa (propuesta de bloques de tokens).
-- Razonamiento en palabras integrado en el sistema Ora.
-- Control de dos brazos robóticos a 30 Hz mediante la política verificadora de Ora.
-- Integración en pipelines de inferencia acelerada con FP8 en GPUs compatibles (H100, H200).
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible.
-- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponible.
+- Generacion de bloques de tokens candidatos para decodificacion especulativa, verificados por la politica de Ora.
+- Razonamiento en palabras como parte del pipeline de control del modelo Ora completo.
+- Control de dos brazos roboticos a 30 Hz a traves de la politica verificadora (no de forma autonoma por parte del drafter).
+- Integracion en el ecosistema de inferencia de alto rendimiento con aceleracion FP8 nativa (H100, H200).
+- Soporte de tool calling, function calling, agentes, vision, audio o modo de pensamiento: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Control robótico en tiempo real: el drafter propone bloques de tokens que la política de Ora verifica para emitir acciones a 30 Hz sobre dos brazos, reduciendo la latencia de generación en entornos de manipulación.
-- Decodificación especulativa en robótica: al actuar como drafter, acelera la inferencia del modelo principal de 9B en tareas donde el tiempo de respuesta es crítico.
-- Despliegue en GPUs con aceleración FP8 nativa: en H100 o H200, la cuantización FP8 permite aprovechar los núcleos tensor de 8 bits para maximizar el throughput del drafter.
-- Investigación en sistemas de razonamiento y acción: sirve como componente reproducible (Apache 2.0) para estudiar la interacción entre razonamiento en lenguaje y control motor.
-- Integración en pipelines de robótica industrial: al ser un componente cuantizado y ligero (5,0 GB de repo), puede incorporarse en estaciones de control con GPUs de centro de datos.
-- Evaluación de técnicas de cuantización FP8 en drafters: permite comparar el rendimiento del drafter FP8 frente a la versión BF16 en tareas de verificación y generación de acciones.
+- Control robotico en tiempo real: el drafter propone bloques de tokens que la politica de Ora verifica para emitir acciones a 30 Hz; su cuantizacion FP8 reduce la latencia del bucle de control en GPUs con aceleracion nativa.
+- Decodificacion especulativa en produccion: se usa como modelo auxiliar para acelerar la generacion de la politica Ora en despliegues sobre H100 o H200, donde FP8 es el formato de menor precision acelerado de forma nativa.
+- Investigacion en robotica con razonamiento en lenguaje: permite reproducir el pipeline Ora (razonamiento verbal mas acciones motoras) con un checkpoint mas ligero en memoria que el BF16.
+- Evaluacion de cuantizacion FP8 en drafters: sirve como caso de estudio para medir el impacto de la cuantizacion por fila en la tasa de aceptacion de tokens especulativos.
+- Prototipos de manipulacion bimanual: el pipeline Ora completo puede emplearse en tareas de dos brazos simuladas o reales, con el drafter FP8 como componente de generacion.
+- Integracion en demos interactivas: la demo publica en Hugging Face Spaces permite probar el sistema Ora sin desplegar infraestructura propia.
+- Benchmarking de latencia en inferencia robotica: util para comparar el coste de un drafter FP8 frente a BF16 en presupuestos de 30 Hz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 5,0 GB en FP8. No se infiere VRAM a partir del recuento de parámetros no verificado.
-- GPU recomendadas: H100 o H200, según la model card, por ser las que aceleran nativamente FP8.
-- Cabe en GPU consumer: no disponible (no se confirma compatibilidad con GPUs de consumo).
-- Opciones de despliegue: no disponible (no se especifican vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponible; el sistema Ora opera a 30 Hz en el control de los brazos, pero no se detallan métricas del drafter.
+- VRAM estimada para inferencia: no disponible de forma directa. El repositorio pesa 1,7 GB en FP8, pero la model card advierte que el recuento de parametros no esta verificado y no debe inferirse el tamano a partir de el.
+- GPU recomendadas: H100 o H200, segun la model card, por ser las GPUs donde FP8 (E4M3) se acelera de forma nativa.
+- Compatibilidad con GPU de consumo: no disponible; la model card no menciona RTX 4090 ni otras GPUs consumer.
+- Opciones de despliegue: no se especifican en la informacion disponible (vLLM, llama.cpp, Ollama o TGI no aparecen mencionados).
+- Latencia y throughput: no disponibles; el unico dato de rendimiento es el objetivo del sistema completo de 30 Hz para el control de los brazos roboticos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ora-DFlash2-FP8 | No disponible (base 9B) | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Ora-DFlash2-BF16 | No disponible (base 9B) | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Alternativas de drafter robótico | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Ora-DFlash2-FP8 | No disponible (Ora completo: 9B) | No disponible | Apache-2.0 | safetensors (FP8 E4M3) | Drafter cuantizado para el pipeline robotico Ora |
+| Ora-DFlash2-BF16 | No disponible (Ora completo: 9B) | No disponible | Apache-2.0 | safetensors (BF16) | Checkpoint base sin cuantizar del que deriva este modelo |
+| Otros drafters de decodificacion especulativa | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-No se dispone de datos de rendimiento ni de modelos comparables documentados en la información proporcionada.
+No se dispone de informacion sobre modelos alternativos de la misma categoria (drafters para control robotico o decodificacion especulativa) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública es escasa: no hay paper, código de entrenamiento ni infraestructura de RL publicados ("coming soon").
-- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- La cuantización FP8 puede degradar la precisión frente a la versión BF16; la model card recomienda usarla solo cuando la GPU y el runtime aceleran FP8 nativamente.
-- No se especifican sesgos conocidos, riesgo de alucinación ni limitaciones de contexto o idioma.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del sistema Ora completo y de los componentes asociados.
-- Al ser un drafter, su salida depende de la verificación de la política de Ora; no está pensado para uso autónomo como modelo de propósito general.
-- No se confirma compatibilidad con runtimes de inferencia estándar ni con GPUs de consumo.
+- El modelo es un drafter: no produce acciones roboticas por si mismo; depende de la politica de Ora para verificar los tokens propuestos.
+- La cuantizacion FP8 puede degradar la tasa de aceptacion de tokens especulativos frente al checkpoint BF16; no se han publicado mediciones al respecto.
+- La model card recomienda FP8 solo cuando es la menor precision acelerada de forma nativa por la GPU y el runtime; en otro hardware puede no aportar ventaja.
+- El recuento de parametros del repositorio no esta verificado, por lo que no deben inferirse requisitos de VRAM a partir de el.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto.
+- La licencia Apache-2.0 permite uso comercial, pero no se detallan restricciones adicionales especificas del proyecto.
+- El paper, el codigo de entrenamiento y la infraestructura de RL estan pendientes de publicacion, lo que limita la reproducibilidad y la evaluacion independiente.
+- El modelo tiene 302 descargas y 0 likes en Hugging Face, lo que indica una adopcion muy limitada y poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Amazon-FAR/Ora-DFlash2-FP8
-- Modelo base (BF16): https://huggingface.co/Amazon-FAR/Ora-DFlash2-BF16
+- Checkpoint base BF16: https://huggingface.co/Amazon-FAR/Ora-DFlash2-BF16
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Amazon-FAR/Ora
 - Sitio del proyecto: https://ora-omni.github.io
-- GitHub README: https://github.com/amazon-far/Ora#usage
-- Colección de checkpoints: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c
+- GitHub: https://github.com/amazon-far/Ora#usage
+- Coleccion de checkpoints: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mgraz/Muse-Glimmer-1.5-30B-INT4-Decisions",
+  "slug": "mgraz-muse-glimmer-1-5-30b-int4-decisions",
+  "author": "mgraz",
+  "url": "https://huggingface.co/mgraz/Muse-Glimmer-1.5-30B-INT4-Decisions",
+  "created_at": "2026-12-18T22:57:12.000Z",
+  "updated_at": "2026-12-18T22:57:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "multiple-choice",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "multiple-choice",
+    "ranking",
+    "gguf",
+    "metal",
+    "en",
+    "dataset:aps/super_glue",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B-GGUF",
+    "base_model:finetune:meta-models/Muse-Glimmer-1.5-30B-GGUF",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 79952,
+  "storage_human": "79952 B",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,96 +2,115 @@
 
 ## Resumen
 
-`botnick/gguf-head-edit` no es un modelo de lenguaje en el sentido habitual, sino un repositorio de herramientas y scripts publicado por el desarrollador botnick (Srida.ai) para manipular la cabeza de salida (`output.weight`) de ficheros GGUF sin reentrenar el modelo completo. Incluye utilidades para intercambiar la cabeza entre modelos con el mismo vocabulario (`headswap.py`), volcar la matriz de salida a float16 (`dump_head.py`), ajustar una edición de rango 1 sobre los estados ocultos (`fit_sim.py`) y exportar esa edición como LoRA en formato GGUF (`head_lora.py`). Todo el flujo funciona en CPU con Python 3.9 o superior, las librerías `gguf` y `numpy`, y un modelo de juguete de vocabulario 512 y tamaño oculto 64.
+`botnick/gguf-head-edit` no es un modelo de lenguaje en si, sino un conjunto de herramientas y un estudio tecnico publicado en Hugging Face por el autor `botnick` (vinculado al proyecto Srida.ai) para manipular el *output head* (`output.weight`) de archivos GGUF sin reentrenar el modelo. Incluye scripts en Python puro (CPU, sin GPU) para intercambiar cabezales entre modelos con el mismo vocabulario, extraer el head como matriz float16, ajustar una edicion de rango 1 sobre estados ocultos y exportarla como LoRA en formato GGUF.
 
-El interés del repositorio es metodológico: documenta un intento real de eliminar las fugas de tokens chinos y cirílicos en el modelo Srida v1.1 (basado en Qwen4-35B-A3B) mediante una edición rank-1 de la cabeza de salida. El autor publica el resultado como "resultado negativo": ninguna intensidad de edición cumple el criterio fijado de antemano (reducción de al menos el 50 % de las fugas con una pérdida máxima del 2 % en respuestas solicitadas en chino o ruso). Sirve, por tanto, como referencia para quien considere técnicas de edición de cabeza en lugar de fine-tuning completo.
+El repositorio se presenta explicitamente como un **resultado negativo**: documenta un intento fallido de eliminar fugas de tokens chinos y cirilicos en el modelo Srida v1.1 (derivado de Qwen4-35B-A3B) mediante una edicion del head de 84.884 filas. Ninguna configuracion cumplio el criterio fijado de antemano (reducir al menos un 50 % las fugas reales perdiendo como maximo un 2 % en respuestas solicitadas en chino o ruso).
 
-El repositorio tiene 0 descargas y 0 likes, un tamaño de 0,0 GB y está etiquetado con `th` y `en`. No es un modelo desplegable: es un conjunto de scripts y documentación con licencia Apache-2.0.
+Su relevancia es metodologica: propone un flujo de trabajo reproducible (simulacion en CPU antes de gastar horas de GPU) y publica los numeros del fracaso, algo poco habitual en la literatura de edicion de modelos. El tamano del repositorio es de 0,0 GB, lo que confirma que contiene codigo y documentacion, no pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (herramientas de edición de cabeza de salida sobre GGUF; el modelo de juguete usa arquitectura llama con vocabulario 512 y hidden size 64) |
-| Parametros totales | No disponible (no es un modelo; el modelo de juguete del quickstart es de tamaño mínimo) |
+| Arquitectura | No aplica: kit de herramientas sobre archivos GGUF (no es un modelo) |
+| Parametros totales | No disponible (el modelo objetivo mencionado, Srida v1, deriva de Qwen4-35B-A3B) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (opera sobre tensores GGUF existentes; exporta LoRA en GGUF) |
-| Idiomas soportados | Tailandés (th), inglés (en) |
+| Tipos de cuantizacion | No disponible (opera sobre tensores GGUF existentes; el head se exporta como float16 crudo y como LoRA GGUF) |
+| Idiomas soportados | Tailandes (`th`) e ingles (`en`) en la documentacion; los experimentos abordan fugas de chino y cirilico |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (entrada y salida); volcado intermedio en float16 crudo; LoRA en GGUF |
+| Formato de pesos | GGUF (entrada y salida), LoRA en GGUF, matriz float16 cruda para el head |
+
+Componentes incluidos:
+
+| Script | Funcion |
+|---|---|
+| `headswap.py` | Copia un GGUF base y sustituye el tensor indicado (por defecto `output.weight`) por los bytes de otro archivo, verificando que solo cambian esos tensores |
+| `dump_head.py` | Vuelca `output.weight` como matriz float16 cruda para el ajuste |
+| `fit_sim.py` | Ajusta una edicion de rango 1 desde estados ocultos guardados y simula el efecto sobre estados no usados en el ajuste |
+| `head_lora.py` | Exporta la edicion ajustada como LoRA GGUF, con fuerza seleccionable en ejecucion mediante `--lora-scaled` |
+| `srida/` | Scripts de recogida de datos, ajuste y `RESULT.md` del experimento Srida v1.1 (no superado) |
+| Requisitos | Python 3.9 o superior, `gguf` y `numpy`, solo CPU |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo. Implementa dos operaciones sobre la cabeza de salida de un GGUF: (1) sustitución byte a byte de `output.weight` por la cabeza de otro modelo con el mismo vocabulario, verificando que solo cambian los tensores indicados; y (2) una edición de rango 1 que reduce la puntuación de un conjunto de filas (por ejemplo, todos los tokens chinos) condicionada a que el estado oculto indique un error. La edición se calcula en forma cerrada, se ajusta en segundos y se serializa como LoRA GGUF con fuerza elegible en tiempo de ejecución mediante `--lora-scaled`.
+El mecanismo central es el *output head* (`output.weight`), la matriz que proyecta el estado oculto de la ultima capa en logits sobre el vocabulario. El repositorio explora dos operaciones sin entrenamiento:
 
-El flujo incluye una simulación en CPU (`fit_sim.py`) que mide, sobre estados ocultos no usados en el ajuste, la probabilidad del siguiente token, la masa de probabilidad sobre las filas editadas y cuántas veces el máximo cae en esas filas. El experimento real documentado en `srida/RESULT.md` aplica la edición a 84.884 filas del modelo Srida v1.1 y no alcanza el umbral de aceptación en ninguna intensidad probada.
+1. **Intercambio de cabeza**: insertar en un GGUF el head de otro modelo con el mismo vocabulario, byte a byte. Segun la model card, el modelo base de Srida v1 se construyo asi: Qwen4-35B-A3B sin censura de OpenUncensored con el head en tailandes de centillex (Wisp v3.3).
+2. **Edicion de cabeza**: reducir los logits de un grupo de tokens (por ejemplo, todos los tokens chinos) solo cuando el estado oculto indica un error. La edicion es de rango 1, con solucion en forma cerrada, por lo que el ajuste tarda unos segundos y se puede serializar como un LoRA pequeno.
+
+No hay entrenamiento de red neuronal ni datos de preentrenamiento propios: el "ajuste" es una regresion de rango 1 sobre estados ocultos extraidos de un modelo ya existente. El repositorio incluye un simulador en CPU (`examples/make_tiny.py`, vocabulario de 512 tokens, hidden size 64, 2.000 posiciones simuladas) para validar el pipeline en unos 3 segundos antes de pasar a GPU. En el ejemplo publicado, con `T=0.7` y `alpha=8.0`, la masa de probabilidad sobre las filas prohibidas en el grupo `thai+R` cae un 95,2 % (de 0,9908 a 0,0478) mientras el grupo `quote+R` solo pierde un 2,2 %. El autor advierte que ese caso sintetico esta construido para ser separable y que los modelos reales no siempre lo son.
 
 ## Capacidades
 
-- Intercambio de cabezas de salida entre ficheros GGUF con vocabulario compartido, con verificación de que solo cambian los tensores objetivo.
-- Volcado de `output.weight` a matriz float16 cruda para su análisis o ajuste.
-- Ajuste de ediciones rank-1 sobre estados ocultos y simulación de su efecto antes de usar GPU.
-- Exportación de la edición ajustada como LoRA GGUF con escala configurable en inferencia.
-- Ejecución íntegra en CPU con Python 3.9+, `gguf` y `numpy`; probado en Python 3.12, gguf 0.19.0 y numpy 2.5.5.
-- Modelo de juguete reproducible (`examples/make_tiny.py`) con 2.000 estados ocultos simulados para validar el pipeline en unos 3 segundos.
-- Documentación bilingüe tailandés/inglés del procedimiento y de los resultados negativos.
+- Intercambio exacto de tensores `output.weight` entre archivos GGUF con verificacion byte a byte de que no se altera ningun otro tensor.
+- Extraccion del head como matriz float16 cruda para analisis o ajuste externo.
+- Ajuste en forma cerrada de ediciones de rango 1 sobre estados ocultos, con simulacion del efecto sobre conjuntos de evaluacion no usados en el ajuste.
+- Exportacion de la edicion como LoRA GGUF con escala ajustable en tiempo de ejecucion (`--lora-scaled`).
+- Simulacion completa en CPU con Python 3.9+ y dependencias minimas (`gguf`, `numpy`).
+- Documentacion bilingue tailandes/ingles y publicacion de resultados negativos con los numeros completos.
+- No es un modelo generativo: no produce texto, no hace tool calling, no soporta agentes ni razonamiento multi-paso por si mismo.
 
 ## Casos de uso
 
-- Evaluación de técnicas de edición de cabeza frente a fine-tuning: permite reproducir el experimento completo en CPU antes de comprometer horas de GPU, comparando el coste de un ajuste en forma cerrada con el de un entrenamiento LoRA convencional.
-- Intercambio de cabezas entre modelos del mismo tokenizador: útil para sustituir la cabeza de un modelo base por la de una versión afinada en otro idioma (el propio Srida v1 se construyó así, con la cabeza tailandesa de centillex Wisp v3.3 sobre Qwen4-35B-A3B).
-- Mitigación de fugas de idioma en producción: el pipeline permite medir, sobre estados ocultos reales, cuánto se reduce la masa de probabilidad de tokens no deseados antes de aplicar la edición al modelo desplegado.
-- Auditoría de ficheros GGUF: `headswap.py` verifica byte a byte que solo se modifican los tensores declarados, lo que sirve para validar integridad en pipelines de distribución de pesos.
-- Investigación sobre representaciones internas: el volcado de `output.weight` y la simulación sobre estados ocultos permiten estudiar la separabilidad lineal entre contextos de error y contextos legítimos.
-- Docencia y reproducibilidad: el modelo de juguete y el quickstart de 3 segundos permiten demostrar en un portátil cómo funciona una edición rank-1 y por qué puede fallar en modelos reales.
-- Base para experimentos propios: los scripts son puntos de partida para probar ediciones de cabeza en otros modelos GGUF con licencia permisiva.
+- **Eliminar fugas de idioma no deseado en modelos locales**: el flujo `dump_head.py` -> `fit_sim.py` -> `head_lora.py` permite intentar suprimir tokens de un idioma concreto (por ejemplo, chino o cirilico) en un modelo ajustado a otro idioma, evaluando primero en CPU si la separacion entre contextos erroneos y contextos legitimos es suficiente.
+- **Validacion previa barata antes de invertir en GPU**: `fit_sim.py` simula el efecto de la edicion sobre estados ocultos no usados en el ajuste, con metricas de probabilidad del siguiente token, masa de probabilidad en las filas editadas y numero de veces que el argmax cae en esas filas; evita lanzar experimentos largos cuando la senal no separa.
+- **Intercambio de cabezales entre modelos del mismo vocabulario**: `headswap.py` permite sustituir el head de un GGUF por el de otro modelo compatible (por ejemplo, un head afinado para tailandes) y verificar que el resto del archivo permanece intacto, util para construir variantes de un modelo base.
+- **Investigacion reproducible sobre edicion de modelos**: el repositorio documenta un resultado negativo con criterios fijados de antemano (reduccion de fugas >= 50 % con perdida <= 2 % en respuestas solicitadas), sirviendo como referencia metodologica para otros grupos.
+- **Ajuste de LoRA de bajo rango sobre la capa de salida**: `head_lora.py` genera un LoRA GGUF que se puede cargar en `llama.cpp` y escalar en ejecucion, lo que permite activar o desactivar la correccion sin reescribir el modelo base.
+- **Analisis forense de sesgos de vocabulario**: extraer el head como float16 permite inspeccionar que filas del vocabulario dominan en determinados contextos y cuantificar sesgos hacia ciertos idiomas o tokens.
+- **Prototipado docente**: el ejemplo `examples/quickstart.sh` (unos 3 segundos en CPU) sirve para explicar de forma practica como funciona la proyeccion de salida de un transformer y que se puede modificar sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados del experimento sobre Srida v1.1 (84.884 filas editadas), con criterio de aceptación fijado antes de la ejecución: reducción de fugas de al menos el 50 % y pérdida máxima del 2 % en respuestas solicitadas en chino o ruso.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos cuantitativos publicados son del experimento Srida v1.1 y del simulador integrado:
 
-| α | Reducción de fugas | Pérdida en respuestas solicitadas zh/ru | Pérdida en chino entre comillas |
-|---:|---:|---:|---:|
-| 8 | 7,0 % | 1,7 % | 5,1 % |
-| 16 | 12,9 % | 5,5 % | 10,7 % |
-
-Ninguna configuración cumple el criterio: la reducción de fugas queda muy por debajo del 50 % y la pérdida en respuestas legítimas supera el 2 % a partir de α=16. En el modelo de juguete, con α=8 y T=0,7, la edición reduce un 95,2 % la masa de probabilidad sobre filas prohibidas en contexto tailandés (de 0,9908 a 0,0478) con solo un 2,2 % de pérdida en el contexto entre comillas, pero el autor advierte que el juguete está construido para ser separable y el modelo real no lo es.
+| Experimento | Metrica | Resultado |
+|---|---|---|
+| Simulador (`make_tiny.py`, `T=0.7`, `alpha=8.0`) | Masa de probabilidad en filas prohibidas, grupo `thai+R` (n=104) | 0,9908 -> 0,0478 (-95,2 %) |
+| Simulador (`make_tiny.py`, `T=0.7`, `alpha=8.0`) | Masa de probabilidad en filas prohibidas, grupo `quote+R` (n=188) | 0,9945 -> 0,9726 (-2,2 %) |
+| Simulador (`make_tiny.py`, `T=0.7`, `alpha=8.0`) | Argmax en filas prohibidas, grupo `thai+R` | 104 -> 4 |
+| Simulador (`make_tiny.py`, `T=0.7`, `alpha=8.0`) | Argmax en filas prohibidas, grupo `quote+R` | 188 -> 186 |
+| Srida v1.1 (84.884 filas editadas) | Criterio: reduccion de fugas >= 50 % y perdida <= 2 % en respuestas solicitadas | No superado en ninguna configuracion |
 
 ## Requisitos de hardware
 
-- CPU únicamente: los scripts de intercambio, volcado, ajuste y simulación no requieren GPU; el quickstart se ejecuta en unos 3 segundos.
-- Dependencias: Python 3.9 o superior, `gguf` (probado con 0.19.0) y `numpy` (probado con 2.5.5).
-- El volcado de `output.weight` a float16 de un modelo grande requiere RAM proporcional al tamaño del vocabulario por la dimensión oculta; para Srida v1.1 (84.884 filas editadas) conviene disponer de varios GB libres.
-- La aplicación de la edición al modelo real y su evaluación cualitativa sí requieren el hardware de inferencia del modelo base (Qwen4-35B-A3B), no incluido en este repositorio.
-- No se publican datos de latencia ni throughput de inferencia, porque el repositorio no incluye un motor de inferencia propio.
+- **Inferencia**: no aplica; el repositorio no contiene pesos de modelo y no ejecuta inferencia generativa.
+- **Ejecucion de los scripts**: CPU unicamente. Python 3.9 o superior con `gguf` y `numpy`; el quickstart se ejecuta en aproximadamente 3 segundos (probado con Python 3.12, `gguf` 0.19.0 y `numpy` 2.5.5).
+- **Memoria**: el simulador usa vocabulario de 512 tokens y hidden size 64, por lo que cabe en cualquier equipo. El ajuste sobre un modelo real (Srida v1.1, derivado de Qwen4-35B-A3B, 84.884 filas editadas) requiere cargar los estados ocultos y el head, cuyo consumo no se detalla en la informacion disponible.
+- **GPU**: no se especifican GPU recomendadas; el proposito declarado del kit es precisamente evitar el uso de GPU hasta validar el enfoque en CPU.
+- **Despliegue**: el LoRA GGUF generado esta pensado para cargarse en `llama.cpp` con `--lora-scaled`. No se mencionan vLLM, TGI ni Ollama.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Enfoque | Licencia | Estado |
-|---|---|---|---|---|
-| botnick/gguf-head-edit | Herramientas + resultado negativo | Edición rank-1 de la cabeza de salida en GGUF | Apache-2.0 | Publicado, sin métricas de aceptación |
-| botnick/Srida-v1-Qwen4-35B-TH-Uncensored | Modelo (base del experimento) | Qwen4-35B-A3B sin censura con cabeza tailandesa de centillex Wisp v3.3 | No disponible en la información | Publicado |
-| Herramientas genéricas de merge de LoRA (por ejemplo, scripts de llama.cpp) | Utilidades | Combinación de adaptadores LoRA con pesos base | Varía según herramienta | No disponible en la información |
+No se dispone de modelos directamente comparables en la informacion proporcionada: el repositorio es un kit de herramientas y un estudio de resultado negativo, no un modelo con benchmarks. Como referencia del modelo objetivo del experimento:
 
-No se dispone de información sobre otros repositorios que implementen edición de cabeza rank-1 condicionada al estado oculto, por lo que la comparativa directa no está disponible.
+| Aspecto | `botnick/gguf-head-edit` | Srida v1 (`botnick/Srida-v1-Qwen4-35B-TH-Uncensored`) | Qwen4-35B-A3B (base citada) |
+|---|---|---|---|
+| Tipo | Kit de edicion de heads GGUF | Modelo de lenguaje | Modelo de lenguaje MoE |
+| Parametros | No aplica | No disponible en la informacion | 35B totales, A3B activos (segun el nombre) |
+| Contexto | No aplica | No disponible | No disponible |
+| Licencia | Apache-2.0 | No disponible | No disponible |
+| Idiomas | Documentacion `th`, `en` | Tailandes (segun la model card) | No disponible |
+| Disponibilidad | Repositorio de codigo (0,0 GB) | Publicado en Hugging Face | Referenciado como base |
 
 ## Limitaciones y advertencias
 
-- Resultado negativo documentado: la edición no cumple el criterio de aceptación en el modelo real; no debe presentarse como una solución validada para eliminar fugas de idioma.
-- El modelo de juguete está diseñado para ser separable linealmente; sus cifras (95 % de reducción con 2 % de pérdida) no son extrapolables a modelos reales.
-- La edición rank-1 depende de que el estado oculto separe errores de usos legítimos; si la separación es débil, se penalizan respuestas solicitadas por el usuario.
-- El repositorio no contiene un modelo desplegable ni pesos: es un conjunto de scripts y documentación.
-- Solo se documentan tailandés e inglés; el resto de idiomas no está cubierto.
-- No se publican datos de sesgos, alucinación ni evaluaciones de seguridad del modelo base.
-- La licencia Apache-2.0 cubre los scripts del repositorio, pero el uso comercial del modelo base Srida v1.1 debe verificarse en su propia ficha.
-- Los scripts asumen ficheros GGUF con la estructura esperada; no se documenta compatibilidad con arquitecturas distintas de llama ni con cuantizaciones específicas.
+- El propio autor califica el experimento principal como **resultado negativo**: la edicion de 84.884 filas en Srida v1.1 no cumplio ninguno de los criterios fijados (reduccion de fugas >= 50 % con perdida <= 2 % en respuestas solicitadas).
+- El ejemplo del simulador es un caso sintetico construido para ser separable; el autor advierte explicitamente de que los modelos reales no siempre presentan esa separacion entre contextos erroneos y contextos legitimos.
+- La edicion de rango 1 actua solo sobre la proyeccion de salida; no corrige causas mas profundas de las fugas de idioma en las capas intermedias.
+- No es un modelo: no se puede usar para generar texto, razonar, hacer tool calling ni atender peticiones de agentes.
+- La documentacion principal esta en tailandes; existe una version en ingles (`README.en.md`), pero no en castellano.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de uso comunitario ni mantenimiento externo.
+- Aunque la licencia es Apache-2.0 (permisiva para uso comercial), los modelos sobre los que se apliquen las herramientas pueden tener licencias propias que restrinjan su uso; el kit no otorga derechos sobre esos pesos.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo objetivo en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/botnick/gguf-head-edit
-- Modelo base Srida v1: https://huggingface.co/botnick/Srida-v1-Qwen4-35B-TH-Uncensored
-- Sitio del autor: https://srida.ai
-- README en inglés: https://huggingface.co/botnick/gguf-head-edit/blob/main/README.en.md
-- Resultado del experimento: https://huggingface.co/botnick/gguf-head-edit/blob/main/srida/RESULT.md
+- README en ingles: https://huggingface.co/botnick/gguf-head-edit/blob/main/README.en.md
 - Licencia: https://huggingface.co/botnick/gguf-head-edit/blob/main/LICENSE
+- Resultado del experimento Srida v1.1: https://huggingface.co/botnick/gguf-head-edit/blob/main/srida/RESULT.md
+- Modelo base Srida v1: https://huggingface.co/botnick/Srida-v1-Qwen4-35B-TH-Uncensored
+- Sitio del proyecto: https://srida.ai

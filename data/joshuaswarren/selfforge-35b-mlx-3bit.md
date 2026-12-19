@@ -2,77 +2,86 @@
 
 ## Resumen
 
-SelfForge-35B-MLX-3bit es una conversión a formato MLX de 3 bits de un modelo de lenguaje de tipo Mixture of Experts (MoE) identificado en los metadatos como `qwen4_moe`. Lo publica el usuario joshuaswarren en Hugging Face y está orientado a la inferencia en Apple Silicon mediante la librería MLX, con pesos en safetensors y una pipeline de generación de texto conversacional.
+SelfForge-35B-MLX-3bit es la cuantizacion en 3 bits para MLX del modelo SelfForge-35B gen-3.2, desarrollado por joshuaswarren. Se trata de un modelo de pesos abiertos orientado a programacion y trabajo de ingenieria de sistemas (kernels de GPU, codigo de bajo nivel), entrenado mediante un bucle automatizado de auto-mejora sobre tareas reales de ingenieria de sistemas. La arquitectura es un transformer MoE de tipo Qwen4 con aproximadamente 3B de parametros activos, segun indica la configuracion del paquete.
 
-El modelo se distribuye únicamente en inglés y con cuantización de 3 bits, lo que reduce el espacio en disco y la memoria necesaria para ejecutarlo en equipos con memoria unificada. El repositorio ocupa 24,7 GB y no cuenta con descargas ni "likes" en el momento de la consulta, lo que indica que se trata de una publicación reciente y de perfil bajo.
-
-La información pública disponible es muy limitada: la model card no incluye descripción técnica, datos de entrenamiento, benchmarks ni términos de licencia. Cualquier evaluación de producción debería partir de la verificación directa del repositorio y de pruebas propias, dado que el recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir del nombre.
+El modelo esta empaquetado especificamente para Macs con Apple Silicon de 32 GB de memoria unificada, con un tamano de repositorio de 24,7 GB repartido en cinco shards de safetensors y una cuantizacion de grupo de 3,505 bits por peso. Su relevancia radica en que permite ejecutar localmente un modelo de codigo de 35B en hardware de consumo de Apple sin depender de la nube, con pico de memoria de aproximadamente 25 GB durante una generacion de 60 tokens. La licencia es Apache 2.0 y el unico idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (etiqueta `qwen4_moe`; detalles no disponibles) |
-| Parametros totales | No disponible (el nombre sugiere 35B, pero el recuento no está verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 3 bits (formato MLX) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (formato MLX) |
+| Arquitectura | Transformer MoE (tipo Qwen4, `qwen4_exp` en config.json) |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | ~3B (segun config.json citado en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 3-bit (cuantizacion de grupo MLX, 3,505 bits por peso); existe variante 4-bit del mismo autor |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (5 shards, MLX) |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos etiquetan el modelo como `qwen4_moe`, lo que apunta a una arquitectura de tipo Mixture of Experts dentro de la familia Qwen, aunque no se especifica el número de expertos, el número de expertos activos por token ni la dimensión de las capas. La librería declarada es MLX, lo que implica que los pesos están preparados para ejecutarse en el framework de Apple para Apple Silicon.
+El modelo emplea una arquitectura transformer con mezcla de expertos (MoE) de la familia Qwen4, con aproximadamente 3B de parametros activos sobre un total de 35B. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Lo que si se indica es que SelfForge-35B fue entrenado mediante un bucle automatizado de auto-mejora ("self-improvement loop") sobre trabajo real de kernels de GPU e ingenieria de sistemas, lo que explica su especializacion en generacion de codigo de bajo nivel.
 
-No hay información sobre el proceso de entrenamiento: no se indica el número de tokens, la composición del dataset, si hubo ajuste por instrucciones, RLHF o DPO, ni si se aplicaron técnicas como decodificación especulativa o atención lineal. Tampoco se documenta el proceso de cuantización a 3 bits (método, grupo de cuantización o calibración). Todo ello debe considerarse no disponible.
+Esta version concreta es una cuantizacion de grupo en 3 bits realizada con mlx-lm, que reduce el modelo base a 24,7 GB. El tokenizador y la plantilla de chat son los oficiales de Qwen4. La implementacion del tipo de modelo `qwen4_exp` requiere mlx-lm instalado desde git main (0.32.3.dev30 o superior); las versiones de PyPI hasta 0.32.2 fallan al cargar con el error "Model type qwen4_moe not supported". Tambien carga en oMLX y mlx-serve.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la pipeline declarada (`text-generation`, `conversational`).
-- Razonamiento y generación de código: no documentado explícitamente; la etiqueta MoE sugiere capacidad de razonamiento, pero no hay evidencia publicada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Modo de razonamiento explícito, visión o audio: no disponible.
+- Generacion de codigo en Python, SQL y CUDA, verificado por el autor en entorno limpio.
+- Razonamiento y generacion de texto conversacional (pipeline text-generation).
+- Especializacion en kernels de GPU e ingenieria de sistemas de bajo nivel.
+- Modo conversacional con plantilla de chat oficial de Qwen4.
+- Servidor local compatible con la API de OpenAI mediante `mlx_lm.server`.
+- Capacidades multilingues: solo ingles declarado.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el formato MLX y la cuantización de 3 bits permiten ejecutar el modelo en equipos Apple Silicon con memoria unificada, integrándolo en aplicaciones de chat de escritorio mediante la librería MLX.
-- Prototipado de aplicaciones de texto en inglés: adecuado para pruebas de concepto de generación de texto donde no se requiere licencia comercial clara ni soporte multilingüe.
-- Experimentación con arquitecturas MoE cuantizadas: útil para investigadores que quieran estudiar el comportamiento de un MoE a 3 bits en hardware de Apple, comparando calidad frente a cuantizaciones mayores.
-- Generación de borradores y resúmenes en inglés: el modelo puede emplearse en pipelines internos de redacción asistida, siempre que se valide la calidad con pruebas propias al no haber benchmarks.
-- Evaluación de despliegue en MLX: sirve como caso de prueba para medir latencia y consumo de memoria de un MoE de gran tamaño cuantizado en Apple Silicon.
-- Filtrado y clasificación de texto en inglés: uso básico de generación condicionada para tareas de etiquetado, sujeto a validación empírica.
+- Asistente de programacion local en Mac: el modelo puede generar funciones, consultas SQL y kernels CUDA directamente en un Mac de 32 GB con Apple Silicon, sin conexion a la nube, usando `mlx_lm.chat` o el servidor local compatible con OpenAI.
+- Integracion en editores y pipelines de desarrollo: al exponer un endpoint compatible con OpenAI en `127.0.0.1:8080`, puede conectarse a extensiones de IDE o herramientas de autocompletado que hablen ese protocolo.
+- Generacion de kernels CUDA y codigo de sistemas: su entrenamiento sobre trabajo real de kernels de GPU lo hace adecuado para prototipar codigo de bajo nivel en entornos de investigacion sin GPU en red.
+- Prototipado offline en portatiles: para desarrolladores que trabajan sin conectividad o con restricciones de confidencialidad, ejecutar el modelo en local evita enviar codigo propietario a servicios externos.
+- Experimentacion con cuantizacion y despliegue MLX: util como referencia practica para evaluar el equilibrio calidad/memoria de una cuantizacion de 3 bits frente a la variante de 4 bits del mismo autor.
+- Servidor de inferencia personal en Mac Studio: con ~14-20 tok/s en un Mac Studio M1 Ultra de 128 GB, es viable para uso interactivo individual y tareas por lotes pequenas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio canonico de SelfForge-35B para benchmarks y changelog generacional, pero no incluye cifras. El unico dato de rendimiento reportado es de ~14-20 tokens por segundo en un Mac Studio M1 Ultra de 128 GB con el paquete de 3 bits, y un pico de memoria de ~25 GB durante una generacion de 60 tokens.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: no disponible; el repositorio ocupa 24,7 GB, pero no debe inferirse el consumo en inferencia a partir de ese dato.
-- GPU recomendadas: no disponible; el formato MLX está orientado a Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra).
-- Compatibilidad con GPU consumer NVIDIA: no disponible; el formato MLX no está pensado para CUDA.
-- Opciones de despliegue: librería MLX (única declarada). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria unificada: ~24,7 GB de pesos; pico de ~25 GB durante generacion de 60 tokens. Disenado para Macs de 32 GB de Apple Silicon.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra). Verificado en Mac Studio M1 Ultra de 128 GB. No es un formato para GPU NVIDIA (para ello existe la variante GGUF del modelo base).
+- Cabe en GPU de consumo: si, en Macs de 32 GB o mas; en 48-64 GB+ el autor recomienda la variante 4-bit (~31,7 GB) por mejor calidad por GB.
+- Opciones de despliegue: mlx-lm (desde git main, no PyPI), oMLX, mlx-serve; servidor local compatible con OpenAI via `mlx_lm.server`.
+- Latencia y throughput: ~14-20 tok/s en Mac Studio M1 Ultra de 128 GB (generacion de codigo). No hay datos para otros chips.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables ni benchmarks que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| SelfForge-35B-MLX-3bit | 35B (MoE, ~3B activos) | no disponible | MLX safetensors 3-bit | Apache 2.0 | 24,7 GB, para Macs de 32 GB |
+| SelfForge-35B-MLX-4bit | 35B (MoE, ~3B activos) | no disponible | MLX safetensors 4-bit | Apache 2.0 | ~31,7 GB, recomendado para 48-64 GB+ |
+| SelfForge-35B (base) | 35B (MoE, ~3B activos) | no disponible | safetensors / GGUF | Apache 2.0 | Repositorio canonico con benchmarks y quants GGUF para NVIDIA |
+
+No se dispone de datos de benchmarks para comparar el rendimiento frente a modelos de otras familias; no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no incluye descripción técnica, datos de entrenamiento ni benchmarks; la evaluación en producción requiere pruebas propias.
-- La licencia no está disponible, por lo que no se puede confirmar el uso comercial.
-- El recuento de parámetros no está verificado; no debe asumirse que el modelo tenga exactamente 35B parámetros ni inferir VRAM a partir del nombre.
-- Solo soporta inglés según los metadatos; no hay evidencia de capacidades multilingües.
-- La cuantización a 3 bits puede degradar la calidad respecto al modelo original; no se documenta el método de cuantización.
-- Riesgo de alucinación no evaluado; sin benchmarks ni pruebas publicadas.
-- El modelo está restringido al ecosistema MLX/Apple Silicon; no se documenta soporte para otras plataformas.
-- Publicación con 0 descargas y 0 "likes"; sin historial de uso ni validación comunitaria.
+- Solo soporta ingles; no hay soporte multilingue declarado.
+- La cuantizacion de 3 bits introduce perdida de calidad frente al modelo base y a la variante 4-bit; el autor recomienda 4-bit cuando la memoria lo permite.
+- Requiere mlx-lm desde git main; las versiones de PyPI hasta 0.32.2 no cargan el tipo `qwen4_exp`.
+- Exclusivo de Apple Silicon y macOS; no es desplegable en GPU NVIDIA en este formato.
+- Riesgo de alucinacion en generacion de codigo no cuantificado: no hay benchmarks publicados en la informacion disponible.
+- Recuento de parametros no verificado por la plataforma; el tamano de 35B proviene del nombre y de la configuracion citada.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base y del tokenizador Qwen4.
+- Modelo con pocas descargas (145) y likes (2): ecosistema y validacion comunitaria limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/joshuaswarren/SelfForge-35B-MLX-3bit
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Hugging Face (este modelo): https://huggingface.co/joshuaswarren/SelfForge-35B-MLX-3bit
+- Modelo base canonico: https://huggingface.co/joshuaswarren/SelfForge-35B
+- Variante 4-bit: https://huggingface.co/joshuaswarren/SelfForge-35B-MLX-4bit
+- Repositorio MLX: https://github.com/ml-explore/mlx
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Pagina de patrocinio del autor: https://joshuawarren.com/sponsors

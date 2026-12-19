@@ -2,52 +2,51 @@
 
 ## Resumen
 
-SC-dLLM es un modelo de lenguaje de difusión de bloques con generación semiconua, desarrollado por el xML Lab de la Universidad Nacional de Singapur (Xinyang Zhou, Zigeng Chen, Qi Li y Xinchao Wang). El modelo parte de pesos preentrenados de la familia Qwen2.5-Instruct (1.5B y 7B) y los adapta mediante ajuste fino a un paradigma de generación no autorregresivo: cada bloque de tokens comienza completamente enmascarado con el token MASK, las posiciones no resueltas se refinan en espacio continuo y un umbral de confianza permite que las posiciones ya establecidas se comprometan a tokens discretos.
+SC-dLLM (Semi-Continuous Diffusion Language Model) es una familia de modelos de difusion para generacion de texto desarrollada por el xML Lab de la National University of Singapore (autores: Xinyang Zhou, Zigeng Chen, Qi Li y Xinchao Wang). El modelo convierte LLMs autorregresivos preentrenados (Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct) en generadores de estado continuo mediante un proceso de difusion por bloques, lo que permite refinar predicciones inciertas en espacio continuo en lugar de reiniciarlas repetidamente a MASK.
 
-La propuesta resuelve el cuello de botella de la decodificación autorregresiva token a token, sustituyéndola por refinamiento iterativo por bloques, lo que en teoría permite paralelizar la generación dentro de cada bloque. Al construirse sobre checkpoints de Qwen2.5, hereda su tokenizador y buena parte de su conocimiento lingüístico previo, lo que reduce el coste de entrenamiento frente a entrenar un modelo de difusión de texto desde cero.
+La propuesta tecnica destaca por su eficiencia en entrenamiento: el modelo de 7B requiere solo 1.100 millones de tokens adicionales, aproximadamente 1/41 del presupuesto de entrenamiento de ELF y 1/527 del de Dream. El repositorio incluye dos checkpoints (1.5B en step-06000 y 7B en step-03000) en formato Safetensors, con licencia Apache 2.0 y un tamano total de 36,6 GB.
 
-Es relevante ahora porque explora una vía alternativa a los LLM autorregresivos convencionales (difusión discreta y semidiscreta aplicada a modelos ya entrenados), un área con mucha actividad reciente en eficiencia de inferencia. El repositorio ocupa 36,6 GB e incluye dos checkpoints publicados: SC-dLLM-1.5B (paso 6.000) y SC-dLLM-7B (paso 3.000), ambos en safetensors.
+El modelo es relevante porque demuestra que es posible adaptar LLMs autorregresivos consolidados a paradigmas de difusion con un coste de entrenamiento muy reducido, abriendo la puerta a generacion no autorregresiva con modelos ya existentes y sin necesidad de preentrenar desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen2.5) adaptado a difusión por bloques con refinamiento semiconuo |
-| Parametros totales | 1.5B y 7B (dos checkpoints) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | no disponible (heredados de Qwen2.5, sin confirmación en la model card) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (pesos sharded) + configuración de modelo |
-| Tokenizador | `Efficient-Large-Model/Fast_dLLM_v2_7B` |
-| Pasos de entrenamiento | 6.000 (1.5B) y 3.000 (7B) |
-| Dataset de entrenamiento | `xyangzhou/SC-dLLM-Train` |
+| Arquitectura | Transformer adaptado a difusion semi-continua por bloques (base: Qwen2.5-Instruct) |
+| Parametros totales | 1,5B (checkpoint 1.5B) y 7B (checkpoint 7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (sharded) |
 
 ## Arquitectura y entrenamiento
 
-SC-dLLM se construye sobre la arquitectura transformer de Qwen2.5-Instruct y la reconvierte a un esquema de difusión por bloques. En lugar de predecir el siguiente token de forma secuencial, el modelo inicia cada bloque con todas las posiciones en MASK, refina las posiciones no resueltas en un espacio continuo y, mediante un umbral de confianza (parámetro `threshold`, por ejemplo 0,9 en el ejemplo de la model card), decide qué posiciones "se comprometen" a tokens discretos. El modo de generación documentado es `mode="tau"`, con un límite de `max_new_tokens`.
+SC-dLLM adapta LLMs autorregresivos preentrenados (Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct) a un esquema de generacion por bloques con difusion semi-continua. Cada bloque comienza desde tokens MASK; las posiciones no resueltas se refinan en espacio continuo y, mediante un umbral de confianza (por ejemplo, 0,9 en modo `tau`), las posiciones consolidadas se comprometen a tokens discretos. A diferencia de los modelos de difusion discretos clasicos, no se reinician las predicciones inciertas a MASK, sino que se retienen y refinan en continuo.
 
-El ajuste fino se realiza sobre los pesos preentrenados de Qwen2.5, con relaciones declaradas de tipo `finetune` respecto a Qwen/Qwen2.5-1.5B-Instruct y Qwen/Qwen2.5-7B-Instruct. El autor publica el dataset de entrenamiento (`xyangzhou/SC-dLLM-Train`) y el código con instrucciones de entrenamiento en GitHub. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La innovación central es el paso de difusión discreta a semiconua: mantener representaciones continuas para las posiciones no resueltas mientras se comprometen tokens discretos cuando la confianza es suficiente, combinando así la flexibilidad del refinamiento continuo con la salida discreta propia de un LLM.
+El entrenamiento parte de los pesos de Qwen2.5-Instruct y requiere solo 1,1B tokens adicionales para el modelo de 7B, lo que supone aproximadamente 1/41 del presupuesto de ELF y 1/527 del de Dream. El dataset de entrenamiento es `xyangzhou/SC-dLLM-Train`. El checkpoint de 1.5B se entrena durante 6.000 pasos y el de 7B durante 3.000 pasos. La generacion se controla mediante el parametro `threshold` (umbral de confianza) y el modo `tau`.
 
 ## Capacidades
 
-- Generación de texto mediante difusión por bloques con refinamiento iterativo (no autorregresivo dentro del bloque).
-- Control de generación mediante umbral de confianza (`threshold`) y modo `tau`.
-- Hereda del modelo base Qwen2.5-Instruct las capacidades de instrucción y conversación (chat template aplicado en el ejemplo de uso).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no confirmadas en la model card (el modelo base Qwen2.5 es multilingüe, pero no se documenta para SC-dLLM).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto no autorregresiva mediante difusion semi-continua por bloques.
+- Refinamiento iterativo de predicciones inciertas en espacio continuo con compromiso a tokens discretos segun umbral de confianza.
+- Hereda las capacidades del modelo base Qwen2.5-Instruct (razonamiento, codigo, matematicas, conversacion multi-turno), aunque la model card no detalla evaluaciones especificas tras la adaptacion.
+- Soporte de chat mediante plantilla de chat de Qwen (`apply_chat_template`).
+- Generacion controlada por parametros (`mode="tau"`, `threshold`, `max_new_tokens`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en modelos de difusión de texto: SC-dLLM sirve como banco de pruebas para comparar generación autorregresiva frente a difusión por bloques sobre un mismo backbone (Qwen2.5), permitiendo medir calidad y velocidad con los checkpoints 1.5B y 7B.
-- Generación con control de confianza: el parámetro `threshold` permite experimentar con el compromiso temprano o tardío de tokens, útil en estudios sobre calibración y determinismo de la salida.
-- Prototipado de decodificación paralela: al refinar posiciones dentro de un bloque de forma simultánea, es adecuado para evaluar el trade-off entre paralelismo y calidad frente a la decodificación token a token.
-- Fine-tuning sobre dominio propio: al partir de Qwen2.5-Instruct y publicar dataset y código de entrenamiento, un equipo puede adaptar el esquema de difusión a un corpus específico (por ejemplo, documentación técnica) y comparar con el modelo autorregresivo original.
-- Evaluación comparativa de eficiencia de inferencia: útil en laboratorios que estudian latencia y throughput de esquemas no autorregresivos frente a vLLM o llama.cpp con modelos equivalentes.
-- Reproducción de resultados académicos: el repositorio incluye checkpoints intermedios (paso 6.000 y 3.000) y dataset, lo que facilita reproducir los experimentos del manuscrito "Into the Continuum".
+- Generacion de texto con refinamiento iterativo: el modelo permite generar bloques de texto donde las posiciones de baja confianza se refinan en espacio continuo antes de comprometerse a tokens discretos, util en tareas donde la coherencia global del bloque importa mas que la generacion token a token.
+- Investigacion en modelos de difusion para lenguaje: sirve como punto de partida para experimentar con generacion no autorregresiva sobre LLMs preentrenados con un coste de adaptacion muy bajo (1,1B tokens para 7B).
+- Prototipado de decodificacion controlada: el umbral de confianza (`threshold`) y el modo `tau` permiten ajustar el compromiso entre calidad y numero de pasos de refinamiento, adecuado para estudiar trade-offs de latencia y calidad.
+- Fine-tuning sobre dominio especifico: al partir de Qwen2.5-Instruct y requerir pocos tokens adicionales, es viable adaptar el paradigma de difusion a dominios concretos con presupuestos de computo reducidos.
+- Generacion de respuestas conversacionales: el modelo soporta plantilla de chat de Qwen, por lo que puede emplearse en tareas de dialogo una vez validada la calidad tras la adaptacion a difusion.
+- Experimentos academicos de comparacion con modelos de difusion discretos (ELF, Dream): el bajo coste de entrenamiento lo convierte en una linea base accesible para estudiar eficiencia de adaptacion.
+- Evaluacion de decodificacion por bloques: util para investigar como afecta el tamano de bloque y el umbral de confianza a la calidad del texto generado.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo de 1.5B en precisión completa (fp16) requiere aproximadamente 3 GB de pesos; el de 7B, en torno a 14 GB en fp16. Estas cifras son estimaciones genéricas por tamaño, no datos publicados por el autor.
-- GPU recomendadas: no especificadas. Por tamaño, el checkpoint 1.5B podría ejecutarse en GPUs consumer con suficiente VRAM; el 7B requeriría GPUs de gama alta (por ejemplo, RTX 4090 de 24 GB en fp16, o A100/H100 para mayor margen).
-- Cabe en GPU consumer: probablemente el 1.5B sí; el 7B en fp16 está en el límite de una RTX 4090. No confirmado por el autor.
-- Opciones de despliegue: el código oficial (`sc_dllm`) requiere entorno Python con CUDA; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el esquema de difusión por bloques no es compatible directamente con los motores de inferencia autorregresivos estándar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa por tamano de pesos en Safetensors (sin cuantizacion): el checkpoint de 1.5B requiere aproximadamente 3-4 GB en FP16/BF16; el de 7B requiere aproximadamente 14-16 GB en FP16/BF16.
+- GPU recomendadas: no especificadas en la model card. Por tamano, el checkpoint de 7B encaja en GPUs con 16 GB o mas (por ejemplo, RTX 4090, A100, H100); el de 1.5B encaja en GPUs consumer de gama media-alta.
+- Cabe en GPU consumer: el checkpoint de 1.5B es apto para GPUs consumer con al menos 4-6 GB de VRAM; el de 7B requiere al menos 16 GB en precision completa o cuantizacion no documentada.
+- Opciones de despliegue: el repositorio proporciona su propio paquete Python (`sc_dllm`) con `load_sc_dllm_for_inference` y `generate_sc_dllm`, y requiere entorno CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Paradigma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SC-dLLM-1.5B | 1.5B | no disponible | Difusión por bloques (semiconua) | no disponible | Hugging Face (xyangzhou/SC-dLLM) |
-| SC-dLLM-7B | 7B | no disponible | Difusión por bloques (semiconua) | no disponible | Hugging Face (xyangzhou/SC-dLLM) |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 tokens (modelo base, no confirmado para SC-dLLM) | Autorregresivo | Apache 2.0 (modelo base) | Hugging Face (Qwen) |
-| Qwen2.5-7B-Instruct | 7B | 131.072 tokens (modelo base, no confirmado para SC-dLLM) | Autorregresivo | Apache 2.0 (modelo base) | Hugging Face (Qwen) |
+| SC-dLLM-1.5B | 1,5B | No disponible | Difusion semi-continua (base Qwen2.5-1.5B-Instruct) | Apache 2.0 | Hugging Face (xyangzhou/SC-dLLM) |
+| SC-dLLM-7B | 7B | No disponible | Difusion semi-continua (base Qwen2.5-7B-Instruct) | Apache 2.0 | Hugging Face (xyangzhou/SC-dLLM) |
+| ELF | No disponible | No disponible | Difusion discreta | No disponible | Citado en la model card como referencia de presupuesto de entrenamiento |
+| Dream | No disponible | No disponible | Difusion discreta | No disponible | Citado en la model card como referencia de presupuesto de entrenamiento |
+| Qwen2.5-7B-Instruct | 7B | No disponible en esta ficha | Autorregresivo | Apache 2.0 | Hugging Face (Qwen/Qwen2.5-7B-Instruct) |
 
-Los datos de contexto y licencia de Qwen2.5 corresponden al modelo base y no deben asumirse para SC-dLLM, cuya licencia no está documentada. No se dispone de benchmarks comparativos publicados para SC-dLLM.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento ni de contexto para ELF ni Dream en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica licencia en la model card ni en los metadatos, lo que impide confirmar si el uso comercial está permitido. Al derivar de Qwen2.5 (Apache 2.0), conviene verificar las condiciones antes de producción.
-- Idiomas no documentados: aunque el backbone Qwen2.5 es multilingüe, no se confirma el comportamiento multilingüe del modelo ajustado a difusión.
-- Sin benchmarks publicados: no hay datos de MMLU, HumanEval, GSM8K ni métricas de calidad que permitan evaluar su rendimiento frente a alternativas.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; el esquema de difusión con umbral de confianza no elimina este riesgo y podría introducir artefactos propios del refinamiento por bloques.
-- Sesgos: no documentados; se heredan potencialmente los del corpus de entrenamiento y del modelo base.
-- Ecosistema limitado: requiere el paquete `sc_dllm` y no es compatible con motores de inferencia estándar (vLLM, llama.cpp, Ollama), lo que complica el despliegue en producción.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta, y manuscrito marcado como no publicado (`@unpublished`); tratar como trabajo de investigación preliminar.
-- Tokenizador externo: el ejemplo oficial usa el tokenizador de `Efficient-Large-Model/Fast_dLLM_v2_7B` en lugar del tokenizador nativo de Qwen2.5, lo que conviene verificar para evitar discrepancias.
+- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de calidad frente a los modelos base Qwen2.5-Instruct.
+- Los idiomas soportados no estan documentados; aunque el modelo base Qwen2.5-Instruct es multilingue, no se confirma que la adaptacion a difusion preserve ese soporte.
+- La longitud de contexto no esta documentada.
+- El modelo requiere un paquete Python propio (`sc_dllm`) y un entorno CUDA; no se documenta compatibilidad con frameworks de despliegue estandar (vLLM, llama.cpp, Ollama, TGI).
+- El tokenizer se carga desde `Efficient-Large-Model/Fast_dLLM_v2_7B`, una dependencia externa que debe estar disponible.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; deben evaluarse antes de uso en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los modelos base Qwen2.5-Instruct de los que derivan los pesos.
+- El checkpoint de 7B se entrena durante 3.000 pasos y el de 1.5B durante 6.000; no se documenta si existen versiones posteriores o mejores.
+- La generacion por difusion introduce parametros adicionales (`threshold`, `mode`) cuyo efecto en calidad y latencia no esta cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xyangzhou/SC-dLLM
-- Código y instrucciones de entrenamiento: https://github.com/xyangzhou/SC-dLLM
+- Hugging Face: https://huggingface.co/xyangzhou/SC-dLLM
+- Paper: https://arxiv.org/abs/2612.16310
+- Codigo e instrucciones de entrenamiento: https://github.com/xyangzhou/SC-dLLM
 - Dataset de entrenamiento: https://huggingface.co/datasets/xyangzhou/SC-dLLM-Train
 - Checkpoint 1.5B: https://huggingface.co/xyangzhou/SC-dLLM/tree/main/1.5B/step-06000
 - Checkpoint 7B: https://huggingface.co/xyangzhou/SC-dLLM/tree/main/7B/step-03000
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Tokenizador referenciado: https://huggingface.co/Efficient-Large-Model/Fast_dLLM_v2_7B
+- Modelo base 1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Modelo base 7B: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

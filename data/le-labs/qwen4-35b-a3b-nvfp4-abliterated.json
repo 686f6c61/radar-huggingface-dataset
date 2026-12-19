@@ -5,7 +5,7 @@
   "author": "Le-Labs",
   "url": "https://huggingface.co/Le-Labs/Qwen4-35B-A3B-NVFP4-Abliterated",
   "created_at": "2026-12-05T16:51:10.000Z",
-  "updated_at": "2026-12-05T16:54:37.000Z",
+  "updated_at": "2026-12-18T21:01:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 815,
+  "downloads_30d": 842,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4",
+  "renamed_at": "2026-12-19T04:17:28.017Z",
   "benchmarks": [],
   "sources": []
 }

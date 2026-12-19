@@ -1,118 +1,107 @@
 # Parakeet-Inc/kanaria
 
 ## Resumen
+Kanaria v1.0 es un modelo de reconocimiento automático de voz (ASR) para japones desarrollado por Parakeet-Inc, con aproximadamente 262 millones de parametros. Se publica como exportacion ONNX con arquitectura RNN-T (encoder, predictor y joiner) y esta disenado de forma explicita para inferencia rapida en CPU, lo que lo sitúa en la categoria de modelos ligeros de transcripcion.
 
-Kanaria v1.0 es un modelo de reconocimiento automático del habla (ASR) para japones desarrollado por Parakeet-Inc. Se trata de un sistema RNN-T (Recurrent Neural Network Transducer) de aproximadamente 262 millones de parametros, distribuido exclusivamente en formato ONNX para inferencia en CPU. El modelo parte de los pesos de ReazonSpeech k2-v2 y se ha refinado con un entrenamiento adicional sobre unas 44.300 horas de audio japones, lo que le permite mejorar la precision de su predecesor sin aumentar el coste computacional.
+El modelo es un fine-tuning de reazon-research/reazonspeech-k2-v2 y se distribuye bajo licencia Apache 2.0, lo que facilita su integracion tanto en proyectos personales como comerciales. Su relevancia reciente radica en que combina una precision competitiva en japones con un coste computacional muy bajo: en las pruebas del autor alcanza un RTF de 0.016 en CPU de escritorio, permitiendo transcripcion en tiempo real sin GPU.
 
-La propuesta de valor del modelo es el equilibrio entre precision y ligereza: con un factor de tiempo real (RTF) de 0,016 en CPU, procesa audio unas 62 veces mas rapido que tiempo real en un nucleo de escritorio, con una tasa de error de caracteres (CER) estricta del 6,19 % en el promedio ponderado de cinco conjuntos de evaluacion japoneses. Esto lo situa en la misma liga que modelos notablemente mas grandes, como Parakeet TDT-CTC 0.6B ja, pero con un coste de inferencia mucho menor.
-
-El modelo se publica bajo licencia Apache 2.0, incluye los tres componentes del RNN-T (encoder, decoder y joiner) y un ejemplo de inferencia en Python, y esta pensado para integrarse en aplicaciones de transcripcion en tiempo real, como demuestra la app Parapper del mismo autor. Su relevancia actual radica en que ofrece una alternativa open source, sin dependencia de GPU, para ASR japones de calidad en produccion.
+La release incluye pesos en FP32 e INT8 dinamico para el encoder, un ejemplo de inferencia en Python y soporte para decodificacion greedy y beam search. El ecosistema asociado (la aplicacion Parapper y su demo web) muestra que el modelo esta pensado para aplicaciones de transcripcion en vivo desde microfono o audio del sistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN-T (encoder + predictor + joiner), exportado a ONNX |
+| Arquitectura | RNN-T (transducer): encoder + predictor + joiner |
 | Parametros totales | ~262 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (utterance de 0,09 a 60 segundos por inferencia) |
+| Longitud de contexto | no disponible (utterance de 0.09 a 60 segundos por inferencia) |
 | Tipos de cuantizacion | FP32 y INT8 dinamico (encoder.q8.onnx) |
-| Idiomas soportados | japones (ja) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder, decoder, joiner) + tokens.txt + model.json |
+| Formato de pesos | ONNX (encoder.onnx, encoder.q8.onnx, decoder.onnx, joiner.onnx) |
 
 ## Arquitectura y entrenamiento
+Kanaria v1.0 emplea una arquitectura RNN-T (Recurrent Neural Network Transducer) dividida en tres componentes exportados por separado a ONNX: un encoder (con proyecciones pointwise de ConvNeXt en la version INT8), un predictor RNN-T y un joiner. El preprocesado convierte el audio a 16 kHz mono y calcula caracteristicas Kaldi filterbank, segun se describe en el archivo model.json incluido en la release.
 
-Kanaria es un transductor RNN-T compuesto por un encoder, un predictor (decoder) y un joiner. El encoder incorpora proyecciones pointwise de tipo ConvNeXt que se fusionan en la version INT8, mientras que el predictor y el joiner se mantienen en FP32. El modelo se inicializa a partir de ReazonSpeech k2-v2 (Apache 2.0) y de ModernBERT-Ja-70M (MIT), y se refina mediante fine-tuning supervisado sobre audio japones.
-
-El entrenamiento final utilizo aproximadamente 44.300 horas de audio japones, distribuidas en ReazonSpeech v2.0 (34.806 h), YODAS v3 japones (6.788 h), YODAS v2 japones (2.678 h) y Common Voice 26.0 split de entrenamiento (24 h). No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La innovacion principal es la exportacion a ONNX con cuantizacion INT8 dinamica del encoder, que permite inferencia en CPU con un RTF de 0,016 en modo greedy.
+El entrenamiento parte del modelo base reazon-research/reazonspeech-k2-v2 mediante fine-tuning. La ultima epoca utilizo aproximadamente 44.300 horas de audio en japones, compuestas por ReazonSpeech v2.0 (34.806 h), YODAS v3 japones (6.788 h), YODAS v2 japones (2.678 h) y Common Voice 26.0 japones, split de entrenamiento (24 h). No se indica en la informacion disponible si se aplicaron tecnicas de RLHF, DPO u otras etapas de alineacion.
 
 ## Capacidades
-
-- Transcripcion de voz a texto en japones para utterances de entre 0,09 y 60 segundos.
-- Decodificacion greedy y beam search (anchura 4) sobre el mismo grafo RNN-T.
-- Inferencia en CPU con ONNX Runtime, sin necesidad de GPU.
-- Preprocesado integrado: conversion a 16 kHz mono y calculo de caracteristicas Kaldi filterbank.
-- Dos variantes de encoder intercambiables (FP32 e INT8) que comparten decoder, joiner y vocabulario.
-- Integracion en aplicaciones de transcripcion en tiempo real (referencia: app Parapper).
-- No se documenta soporte de tool calling, agentes, vision, audio de entrada mas alla de ASR ni modo de razonamiento explicito.
+- Reconocimiento automatico de voz en japones para utterances individuales de entre 0.09 y 60 segundos.
+- Decodificacion greedy y beam search (anchura 4) sobre la misma arquitectura RNN-T.
+- Inferencia en CPU con bajo coste computacional (RTF de 0.016 en greedy, 0.018 en beam search).
+- Exportacion ONNX compatible con sherpa-onnx y con la aplicacion Parapper.
+- No se documentan capacidades de traduccion, texto-a-voz, vision, tool calling ni agentes; esas funciones residen en la aplicacion Parapper, no en el modelo.
 
 ## Casos de uso
-
-- Transcripcion en tiempo real desde microfono o audio de sistema: el modelo procesa utterances de hasta 60 segundos con RTF de 0,016 en CPU, lo que permite alimentar subtitulos en directo en una app de escritorio como Parapper sin GPU dedicada.
-- Subtitulado de reuniones y clases: con un CER estricto del 5,99 % en JSUT y del 7,48 % en TEDxJP-10K, es adecuado para generar actas y transcripciones de charlas tecnicas en japones con revision humana posterior.
-- Asistentes de voz embebidos: al ejecutarse en CPU con ONNX Runtime y un encoder INT8, puede desplegarse en portatiles y mini-PC sin acelerador, reduciendo coste de infraestructura frente a modelos de 0,6B parametros.
-- Pipeline de transcripcion por lotes: el ejemplo en Python y la API de sherpa-onnx permiten procesar grandes volumenes de audio archivado con cuatro hilos de encoder y obtener throughput alto en servidores sin GPU.
-- Traduccion y TTS encadenados: la app Parapper combina Kanaria con traduccion y sintesis de voz, de modo que el modelo sirve como primer eslabon de un pipeline de interpretacion simultanea japones-ingles.
-- Investigacion en ASR japones: al ser Apache 2.0 y partir de ReazonSpeech k2-v2, es una base reproducible para experimentos de fine-tuning y comparacion de metricas CER con jacer sobre asr-ja-bench.
-- Prototipado rapido en portatiles: la descarga selectiva de solo el encoder q8, decoder, joiner y tokens (frente a los 1,3 GB del repo completo) permite montar un demo funcional en minutos.
+- Transcripcion en tiempo real desde microfono: el modelo procesa audio a 16 kHz mono con un RTF de 0.016 en CPU, por lo que puede alimentar aplicaciones de dictado o subtitulado en vivo sin GPU.
+- Subtitulado de reuniones y videollamadas: al soportar utterances de hasta 60 segundos y decodificacion beam search, es adecuado para segmentar y transcribir intervenciones con precision (CER estricto de 6.14 en la media ponderada de asr-ja-bench).
+- Integracion en aplicaciones de escritorio o moviles: la distribucion ONNX con encoder INT8 reduce el peso y permite ejecutar la transcripcion localmente, sin enviar audio a la nube.
+- Pipeline de transcripcion por lotes en servidores sin GPU: el bajo RTF en CPU permite procesar horas de audio japones en hardware convencional, con coste energetico reducido.
+- Base para sistemas de accesibilidad: transcripcion de audio del sistema o del microfono en herramientas de apoyo a personas con discapacidad auditiva, aprovechando la licencia Apache 2.0 para redistribucion.
+- Alimentacion de pipelines de analisis de contenido: transcripcion de podcasts, clases o archivos de audio japoneses para indexacion, busqueda o resumen posterior con modelos de lenguaje.
+- Evaluacion comparativa de ASR en japones: al publicar metricas CER con jacer sobre asr-ja-bench, sirve como referencia reproducible para investigacion en reconocimiento de voz japones.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor con CER (%) en los cinco conjuntos de asr-ja-bench, medidos con jacer. La media ponderada usa la duracion total de cada conjunto como peso. CER estricto comprueba la forma escrita, flex permite variantes ortograficas y kana compara lecturas.
 
-Resultados de CER (%) sobre asr-ja-bench, segun la model card:
+| Modelo | Decodificacion | Media 5 conjuntos (strict / flex / kana) | FLEURS (strict) | JSUT (strict) | JVNV (strict) | TEDxJP-10K (strict) | SpeechBSD (strict) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Kanaria v1.0 | Greedy | 6.19 / 3.89 / 2.65 | 5.19 | 5.99 | 5.21 | **7.48** | **4.83** |
+| Kanaria v1.0 | Beam search (width 4) | 6.14 / **3.85** / **2.58** | 5.02 | 6.02 | 4.72 | 7.52 | 4.94 |
+| Haas-ja-v1.0 | Greedy | **6.12** / **3.85** / 2.87 | **3.67** | **5.32** | **4.53** | 8.35 | 5.47 |
+| Parakeet TDT-CTC 0.6B ja | Greedy | 7.23 / 3.91 / 2.95 | 5.50 | 6.35 | 9.24 | 8.40 | 4.92 |
+| ReazonSpeech k2-v2 (int8) | Greedy | 7.99 / 4.93 / 3.80 | 7.10 | 6.63 | 8.73 | 9.70 | 6.07 |
 
-| Modelo | Decodificacion | Media ponderada 5 sets (strict / flex / kana) | FLEURS (strict) | JSUT (strict) | JVNV (strict) | TEDxJP-10K (strict) | SpeechBSD (strict) |
-|---|---|---|---|---|---|---|---|
-| Kanaria v1.0 | Greedy | 6,19 / 3,89 / 2,65 | 5,19 | 5,99 | 5,21 | **7,48** | **4,83** |
-| Kanaria v1.0 | Beam search (anchura 4) | 6,14 / **3,85** / **2,58** | 5,02 | 6,02 | 4,72 | 7,52 | 4,94 |
-| Haas-ja-v1.0 | Greedy | **6,12** / **3,85** / 2,87 | **3,67** | **5,32** | **4,53** | 8,35 | 5,47 |
-| Parakeet TDT-CTC 0.6B ja | Greedy | 7,23 / 3,91 / 2,95 | 5,50 | 6,35 | 9,24 | 8,40 | 4,92 |
-| ReazonSpeech k2-v2 (int8) | Greedy | 7,99 / 4,93 / 3,80 | 7,10 | 6,63 | 8,73 | 9,70 | 6,07 |
+Velocidad de inferencia en CPU (sherpa-onnx 2.0.3, Python API, cuatro P-cores de Intel Core i9-12900K, 500 utterances de asr-ja-bench, mediana de RTF):
 
-Velocidad de inferencia en CPU (sherpa-onnx 2.0.3, cuatro P-cores de Intel Core i9-12900K, RTF mediano):
-
-| Modelo | RTF CPU |
-|---|---|
-| Kanaria v1.0 (greedy) | 0,016 |
-| Kanaria v1.0 (beam search, anchura 4) | 0,018 |
-| ReazonSpeech k2-v2 | 0,014 |
-| Parakeet TDT-CTC 0.6B ja | 0,028 (TDT) |
-| Haas-ja-v1.0 | 0,027 |
+| Modelo | RTF en CPU |
+|---|---:|
+| Kanaria v1.0 (greedy) | 0.016 |
+| Kanaria v1.0 (beam search, width 4) | 0.018 |
+| ReazonSpeech k2-v2 | 0.014 |
+| Parakeet TDT-CTC 0.6B ja | 0.028 (TDT) |
+| Haas-ja-v1.0 | 0.027 |
 
 ## Requisitos de hardware
-
-- Inferencia exclusivamente en CPU con ONNX Runtime; no requiere GPU.
-- VRAM estimada: no aplica (0 GB de VRAM); el modelo corre en memoria RAM del sistema.
-- Tamano del repo completo: 1,3 GB; la descarga selectiva del encoder q8 mas decoder, joiner, tokens y model.json reduce considerablemente el espacio en disco.
-- CPU de referencia en las mediciones: cuatro P-cores de Intel Core i9-12900K con cuatro hilos de encoder, uno de decoder y uno de joiner.
-- Cabe en cualquier portatil o mini-PC moderno; no necesita GPU de consumo.
-- Opciones de despliegue: ONNX Runtime, sherpa-onnx (2.0.3 o superior) y el ejemplo en Python incluido; la implementacion Rust de Parapper sirve para beam search.
-- Latencia y throughput: RTF de 0,016 en greedy y 0,018 en beam search, es decir, procesa unas 62 veces mas rapido que tiempo real en el hardware de referencia.
+- VRAM estimada para inferencia: no aplica si se ejecuta en CPU; el modelo esta pensado para CPU. El repositorio ocupa 1.3 GB, y la release ONNX incluye encoder FP32, encoder INT8 dinamico, decoder y joiner FP32.
+- GPU recomendadas: no se documentan requisitos de GPU; el autor mide exclusivamente en CPU.
+- Cabe en hardware consumer: si, disenado para CPU de escritorio; las pruebas se hicieron con cuatro P-cores de un Intel Core i9-12900K.
+- Opciones de despliegue: ONNX Runtime mediante el ejemplo Python incluido, sherpa-onnx 2.0.3 (API Python) y la implementacion Rust de Parapper. No se documentan soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo ASR RNN-T).
+- Latencia y throughput estimados: RTF de 0.016 en greedy y 0.018 en beam search width 4; es decir, procesa aproximadamente 60 veces mas rapido que el tiempo real en las condiciones medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / utterance | CER estricto (media 5 sets) | RTF CPU | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / utterance | CER medio 5 conjuntos (strict) | RTF CPU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Kanaria v1.0 | ~262 M | 0,09-60 s | 6,19 % (greedy) | 0,016 | Apache 2.0 | ONNX en Hugging Face |
-| Haas-ja-v1.0 | no disponible | no disponible | 6,12 % (greedy) | 0,027 | no disponible | no disponible |
-| Parakeet TDT-CTC 0.6B ja | ~600 M | no disponible | 7,23 % (greedy) | 0,028 (TDT) | no disponible | no disponible |
-| ReazonSpeech k2-v2 | no disponible | no disponible | 7,99 % (int8) | 0,014 | Apache 2.0 | Hugging Face |
+| Kanaria v1.0 | ~262 M | 0.09-60 s | 6.14-6.19 | 0.016-0.018 | Apache 2.0 | Hugging Face, ONNX |
+| Haas-ja-v1.0 | no disponible | no disponible | 6.12 | 0.027 | no disponible | Third Intelligence |
+| Parakeet TDT-CTC 0.6B ja | ~600 M | no disponible | 7.23 | 0.028 (TDT) | no disponible | no disponible |
+| ReazonSpeech k2-v2 | no disponible | no disponible | 7.99 (int8) | 0.014 | no disponible | Hugging Face |
 
-Kanaria mejora a su modelo base ReazonSpeech k2-v2 en todas las metricas de CER y en dos de los cinco conjuntos supera a Haas-ja-v1.0, con un coste de CPU inferior al de Haas y al de Parakeet TDT-CTC 0.6B ja. La ventaja de ReazonSpeech k2-v2 es su RTF ligeramente menor (0,014 frente a 0,016), a costa de peor precision.
+Kanaria v1.0 se situa en precision muy cercana a Haas-ja-v1.0 (6.14 frente a 6.12 en CER estricto ponderado) con un RTF notablemente menor (0.016 frente a 0.027), y supera claramente a su modelo base ReazonSpeech k2-v2 en precision (6.19 frente a 7.99 en greedy) a costa de un RTF ligeramente superior (0.016 frente a 0.014).
 
 ## Limitaciones y advertencias
-
-- Solo soporta japones; no se ha entrenado ni evaluado para otros idiomas.
-- La ventana de inferencia por utterance esta acotada a 60 segundos; audios mas largos requieren segmentacion previa.
-- El CER en JVNV (5,21 %) y FLEURS (5,19 %) es peor que el de Haas-ja-v1.0, por lo que en dominios concretos puede no ser la mejor opcion.
-- No se documentan evaluaciones de sesgo, robustez ante ruido de fondo ni acentos regionales mas alla de los conjuntos de asr-ja-bench.
-- Riesgo de alucinacion en audio con silencio prolongado o ruido no linguistico: no se reportan datos al respecto en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el aviso NOTICE exige mantener la atribucion a ReazonSpeech k2 v2 y ModernBERT-Ja-70M.
-- El modelo se distribuye solo en ONNX; no hay pesos en safetensors ni GGUF, lo que limita su uso con frameworks como transformers, vLLM o llama.cpp.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe aun validacion independiente de la comunidad.
+- Solo soporta japones; no se documenta ningun otro idioma.
+- La inferencia esta limitada a utterances individuales de entre 0.09 y 60 segundos; no se describe un mecanismo de diarizacion, segmentacion larga ni streaming nativo.
+- El modelo es un ASR puro: no incluye traduccion, TTS, vision ni razonamiento; esas funciones pertenecen a la aplicacion Parapper.
+- Riesgo de alucinacion en audio ruidoso o fuera de dominio no cuantificado en la informacion disponible; los benchmarks publicados corresponden a conjuntos especificos de japones.
+- La evaluacion de velocidad se realizo en un hardware concreto (i9-12900K, cuatro P-cores) y con sherpa-onnx 2.0.3; el rendimiento puede variar en otras CPU o backends.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base reazon-research/reazonspeech-k2-v2 y los datasets de entrenamiento tienen sus propias condiciones que conviene revisar antes de un despliegue comercial.
+- El ejemplo Python y el archivo model.json definen el preprocesado (16 kHz mono, Kaldi filterbank); usar otra configuracion puede degradar la precision.
+- No se documentan sesgos especificos del modelo en la informacion disponible.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Parakeet-Inc/kanaria
-- Modelo base ReazonSpeech k2-v2: https://huggingface.co/reazon-research/reazonspeech-k2-v2
-- ModernBERT-Ja-70M: https://huggingface.co/sbintuitions/modernbert-ja-70m
+- README en japones: https://huggingface.co/Parakeet-Inc/kanaria/blob/main/README.ja.md
+- Aplicacion Parapper (ASR en tiempo real): https://github.com/Parakeet-Inc/Parapper-ASR
+- Demo web de Parapper: https://huggingface.co/spaces/Parakeet-Inc/parapper-browser
+- Articulo tecnico en Zenn (japones): https://zenn.dev/parakeet_tech/articles/7f823ba46b11a0
 - Dataset ReazonSpeech: https://huggingface.co/datasets/reazon-research/reazonspeech
 - Blog de ESPnet YODAS v3: https://huggingface.co/blog/espnet/yodasv3
-- Datasets YODAS v2: https://huggingface.co/datasets/espnet/yodas2
+- Dataset ESPnet YODAS v2: https://huggingface.co/datasets/espnet/yodas2
 - Anuncio de Common Voice 26.0: https://discourse.mozilla.org/t/release-live-mcv-scripted-speech-v26-0-and-spontaneous-speech-v4-0/148687
 - Dataset asr-ja-bench: https://huggingface.co/datasets/third-intelligence/asr-ja-bench
 - Metricas jacer: https://github.com/third-intelligence/jacer
 - Post de lanzamiento de Haas-ja-v1.0: https://third-intelligence.com/ja/posts/haas-ja-v1-release
 - sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- App Parapper (repositorio): https://github.com/Parakeet-Inc/Parapper-ASR
-- Demo Parapper en el navegador: https://huggingface.co/spaces/Parakeet-Inc/parapper-browser
+- Modelo base: https://huggingface.co/reazon-research/reazonspeech-k2-v2

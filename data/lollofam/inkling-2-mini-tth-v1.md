@@ -2,110 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-TTH-v1 es un adaptador LoRA publicado por Lorenzo Famiglini (usuario lollofam) sobre el modelo base thinkingmachines/Inkling-2-Mini, un modelo de lenguaje con arquitectura en bucle (looped). El adaptador transforma el modelo base en lo que el autor denomina un motor de decisión tipado y calibrado, mediante una técnica propia llamada Think-Then-Head (TTH). La idea central es resolver decisiones estructuradas y sencillas con cero tokens generados, leyendo directamente una representación bidireccional de la capa 17 (L17) fusionando los bucles 2 y 3, y escalar únicamente las consultas de margen bajo a un razonamiento acotado con etiquetas think seguido de un re-prefill de L17.
+`Inkling-2-Mini-TTH-v1` es un adaptador LoRA (rsLoRA de rango bajo aplicado sobre las capas L6–17) publicado por Lorenzo Famiglini (usuario `lollofam`) sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su propuesta es convertir un modelo autoregresivo estándar en un motor de decisión híbrido capaz de operar en dos modos: un modo "System-1" de una sola pasada (0 tokens generados) que produce marginales calibradas sobre cinco primitivas tipadas (`noul`, `choice`, `score`, `multi_choice`, `rank`), y un modo "Think-Then-Head" que intercala etiquetas think y una re-prefill sobre el estado compartido para recuperar calibración tras el razonamiento. El backbone y el `lm_head` permanecen congelados; solo se entrena el adaptador y una cabeza de 49M de parámetros.
 
-El modelo cubre cinco modalidades de decisión tipadas (noul, choice, score, multi_choice y rank) que se pueden empaquetar en un único prefill compartido con múltiples preguntas en paralelo. Según la model card, alcanza un 81,00 % de precisión en el conjunto OOD-Dev con cero tokens generados y sube al 88,50 % escalando solo el 40,33 % de las entradas mediante un umbral conformal. El adaptador se entrenó destilando 45.000 trazas de razonamiento de un modelo profesor mucho mayor (Inkling-2-Small, 594B parámetros) en una LoRA sobre las capas 6 a 17 más una cabeza de 49M parámetros, todo ello en una sola GPU A100.
-
-La relevancia de esta ficha es acotada: se trata de un artefacto de investigación muy reciente (publicado en diciembre de 2026), sin descargas ni interacciones registradas, y del que no se dispone de información sobre el modelo base más allá de lo que cita la propia model card. La licencia es Apache 2.0. El tamaño del repositorio es de 0,2 GB, coherente con un adaptador LoRA y no con un modelo completo.
+La relevancia técnica reside en que unifica en un único modelo dos familias que hasta ahora estaban separadas: los modelos de decisión de una pasada (que sacrifican generación de texto) y los LLM autoregresivos (que no producen marginales calibradas en una pasada y sufren colapso de calibración tras el chain-of-thought). Además, incorpora bloqueo selectivo por sub-pregunta (`tth_per_question`) y salida temprana en el bucle intermedio (`Loop 2`), con ahorros medidos de latencia y de tokens de razonamiento. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo base con arquitectura en bucle (Inkling-2-Mini); cabecera de decisión de 49M parámetros sobre lectura bidireccional de L17 (fusión de bucles 2 y 3) |
-| Parametros totales | No disponible (el adaptador ocupa 0,2 GB; el modelo base no se especifica) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible (la model card menciona razonamiento acotado a 1024 tokens en modo TTH, no la ventana del modelo) |
+| Arquitectura | Transformer autoregresivo (base `thinkingmachines/Inkling-2-Mini`) con adaptador rsLoRA en capas L6–17 y conmutación en tiempo de ejecución de máscara causal/bidireccional; cabeza de decisión adicional de 49M parámetros |
+| Parametros totales | No disponible (el adaptador LoRA y la cabeza suman 49M; el tamaño del backbone no se detalla) |
+| Parametros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en un modelo base con arquitectura en bucle (looped), en el que el autor identifica una representación latente en la capa 17 que resulta informativa para decisiones estructuradas. Sobre esa representación entrena una LoRA que cubre las capas 6 a 17 y una cabeza de decisión de 49M parámetros. La técnica Think-Then-Head consta de dos vías: una vía System-1 que lee L17 de forma bidireccional en un único prefill y produce la decisión con cero tokens generados, y una vía de escalado que, cuando el margen de la predicción cae por debajo de un umbral conformal (τ = 0,8503 con α = 0,10), genera un razonamiento acotado con etiquetas think y vuelve a hacer prefill sobre L17 para refinar la respuesta.
+El modelo parte de `thinkingmachines/Inkling-2-Mini` con backbone y `lm_head` congelados. Sobre las capas L6–17 se aplica un adaptador rsLoRA conmutables: en modo decisión se desactiva la máscara causal (atención bidireccional) para calcular marginales calibradas en un único prefill; en modo generación se restaura `is_causal=True` para preservar la generación nativa con etiquetas think. La cabeza de decisión (49M de parámetros) produce salidas para cinco primitivas: `noul` (probabilidad calibrada de verdadero con margen, pérdida BCE + 0,25 Flip-KL), `choice` (softmax sobre 2–150+ opciones, CE + 0,35 Sym-KL), `score` (distribución ordinal con EMD ordinal), `multi_choice` (BCE multi-etiqueta) y `rank` (permutación listwise con Plackett-Luce).
 
-El entrenamiento combina varias fuentes. La supervisión principal de las modalidades noul y choice proviene de una destilación de etiquetas suaves desde Inkling-2-Small (594B parámetros): 45.000 trazas de razonamiento destiladas en la LoRA de L17 y la cabeza, usando 32.000 ejemplos y un coste aproximado de 11 dólares en trazas del profesor, ejecutado en una sola A100 y con cero filtraciones entre entrenamiento y evaluación. Las modalidades score, multi_choice y rank se supervisan mediante un pool multitarea denominado heavy_p5_50k. Las funciones de pérdida son específicas por modalidad: BCE más una Flip-KL de peso 0,25 para noul, entropía cruzada más una Sym-KL de peso 0,35 para choice, entropía cruzada más EMD ordinal para score, BCE multietiqueta para multi_choice y Plackett-Luce para rank. El modo tth_per_question permite bloquear a cero tokens las subpreguntas que superan el umbral de margen y escalar solo las ambiguas, con un ahorro medido del 39,0 % de las subpreguntas multi-Q.
+El entrenamiento combina un pool de 235k registros de la "Phase 7" con destilación de etiquetas suaves desde `Inkling-2-Small` (594B): 45.000 trazas de razonamiento destiladas hacia el LoRA L17 sobre un único A100, con 32k ejemplos y un coste estimado de ~11 USD en trazas del profesor. La destilación se aplicó principalmente a `noul` y `choice`; las otras tres primitivas se supervisan con el pool multi-tarea `heavy_p5_50k`. El umbral de calibración Clopper–Pearson es τ = 0,8503 (α = 0,10). Se reporta cero fuga (zero-leakage) entre conjuntos de evaluación y entrenamiento. La model card menciona ablaciones controladas de las fases 5/6 (48k–58k registros, τ = 0,7873) en el paper acompañante.
 
 ## Capacidades
 
-- Decisión tipada calibrada en cinco modalidades: noul (probabilidad calibrada de verdadero más margen), choice (softmax sobre 2 a 150+ opciones), score (distribución ordinal con puntuación esperada), multi_choice (probabilidades independientes por opción) y rank (permutación listwise con puntuaciones).
-- Decisión System-1 con cero tokens generados: responde consultas estructuradas leyendo una representación interna sin emitir texto.
-- Escalado selectivo con razonamiento acotado: solo las consultas con margen inferior al umbral conformal generan razonamiento con etiquetas think y re-prefill de L17.
-- Empaquetado de múltiples preguntas tipadas sobre un mismo estado compartido en un único prefill, con bloqueo paralelo por pregunta.
-- Calibración de confianza: la model card reporta ECE de 0,0487 en OOD-Dev en modo System-1 y 0,0244 con escalado selectivo al 25 %.
-- Simetría metamórfica ante el orden de opciones: 97,0 % de simetría AA con una deriva TV media de 0,0741.
-- Uso previsto en enrutamiento de herramientas, intención, guardarraíles, abstención, escalas de severidad y reordenación de candidatos.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio ni tool calling conversacional; el adaptador está orientado a decisión estructurada.
+- Generación de texto autoregresiva nativa con etiquetas think, preservada mediante el adaptador conmutable.
+- Decisión en una sola pasada (0 tokens) sobre cinco modalidades tipadas: sí/no calibrado, elección múltiple, puntuación ordinal, multi-etiqueta y ranking.
+- Procesamiento de múltiples preguntas (1–64) sobre un estado compartido en un único prefill, con 0% de violaciones de esquema reportadas.
+- Bloqueo selectivo por sub-pregunta (`tth_per_question`): las sub-preguntas con margen ≥ τ se resuelven a 0 tokens y solo las ambiguas escalan a razonamiento.
+- Recuperación de calibración tras el razonamiento mediante re-prefill sobre `[STATE] + trace` en L17.
+- Salida temprana en el bucle intermedio (`Loop 2`), con −40,2% de latencia en modo batched.
+- Soporte de esquemas JSON empaquetados con estado y preguntas tipadas.
+- No se documentan capacidades de visión, audio, tool calling explícito ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Guardarraíles y abstención en pipelines RAG: la modalidad noul devuelve una probabilidad calibrada de que una afirmación esté respaldada por el contexto, con margen asociado, lo que permite descartar respuestas de baja confianza sin generar tokens y derivar solo los casos dudosos al modo de razonamiento.
-- Enrutamiento de herramientas e intención: la modalidad choice selecciona entre 2 y 150+ opciones (la model card cita BFCL, API-Bank y CLINC150), adecuada para decidir qué API o flujo activar en un agente sin coste de generación en los casos claros.
-- Triaje de tickets de soporte: un único registro empaquetado puede responder a la vez si es fraude (noul), qué equipo lo posee (choice), su severidad en escala 1 a 5 (score), qué banderas de riesgo aplican (multi_choice) y el orden de acciones urgentes (rank), todo con un solo prefill.
-- Moderación de contenido con múltiples etiquetas: la modalidad multi_choice produce probabilidades independientes por política, útil para marcar un mismo contenido con varias banderas simultáneas.
-- Reordenación de candidatos en recuperación: la modalidad rank aplica un modelo Plackett-Luce para ordenar documentos o resultados de búsqueda según relevancia, con puntuaciones por elemento.
-- Evaluación de calidad o severidad en escalas ordinales: la modalidad score modela la distribución ordinal completa, lo que permite obtener una puntuación esperada y su incertidumbre para decisiones de priorización.
-- Control de coste en producción: el escalado conformal con umbral τ = 0,8503 reduce la tasa de escalado al 40,33 % en OOD-Dev, de modo que la mayoría de decisiones se resuelven sin generación y solo una fracción paga el coste del razonamiento acotado.
+- Guardrails y grounding en RAG: la primitiva `noul` devuelve P(true) calibrada con margen, lo que permite fijar umbrales de abstención o de rechazo de respuestas no soportadas por el contexto recuperado sin generar texto.
+- Enrutamiento de herramientas e intención: la primitiva `choice` cubre 2–150+ opciones con softmax y margen, adecuada para clasificar intención (tipo CLINC150) o seleccionar herramienta (tipo BFCL, API-Bank) en una sola pasada.
+- Triaje de tickets con múltiples preguntas: un esquema empaquetado con estado compartido y varias preguntas (`is_fraud`, `route_team`, etc.) se resuelve en un único prefill; las sub-preguntas con margen suficiente se bloquean a 0 tokens y solo las dudosas escalan a razonamiento.
+- Reranking de candidatos: la primitiva `rank` produce permutaciones listwise con Plackett-Luce, útil para ordenar documentos recuperados o priorizar herramientas antes de una llamada.
+- Etiquetado multi-intención y flags de política: `multi_choice` devuelve probabilidades independientes por opción, apropiado para marcar varias políticas o intenciones simultáneas en un mismo texto.
+- Escalas de severidad o calidad: `score` devuelve distribución ordinal con puntuación esperada, aplicable a valoraciones 1–5 en moderación o control de calidad.
+- Verificación posterior al razonamiento: en modo Think-Then-Head, el modelo genera una traza con etiquetas think y luego re-calibra la respuesta mediante re-prefill en L17, mitigando el colapso de calibración post-CoT (CDUR).
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card:
-
-| Suite y modo | Precision | ECE | AURC | AUROC (1-m) | Tasa de escalado |
-|---|---|---|---|---|---|
-| OOD-Dev (600), S1 (0 tokens) | 81,00 % | 0,0487 | 0,0594 | 0,8351 | 0,0 % |
-| OOD-Dev (600), selectivo 25 % | 88,33 % | 0,0244 | — | — | 25,0 % |
-| OOD-Dev (600), CP (α=0,10, τ=0,8503) | 88,50 % | — | — | — | 40,33 % |
-| OOD-Dev (600), TTH (100 %) | 88,17 % | 0,0513 | 0,0268 | 0,8805 | 100,0 % |
-| core_800 (800), S1 (0 tokens) | 76,12 % | — | 0,1155 | 0,7861 | 0,0 % |
-| core_800 (800), CP (α=0,10, τ=0,8503) | 84,38 % | — | — | — | 48,12 % |
-| core_800 (800), TTH (100 %) | 86,38 % | 0,0302 | — | 0,7953 | 100,0 % |
-
-Resultados adicionales citados:
-
-| Prueba | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Simetría metamórfica de orden de opciones (n=100) | 97,0 % AA-Symmetry; deriva TV media 0,0741 |
-| Decision Index 0.3 emparejado (n=2.132), S1 (0 tokens) | 60,58 % bruto / 41,01 de habilidad |
-| Decision Index 0.3 emparejado (n=2.132), TTH 1024 tokens | 68,81 % bruto / 53,92 de habilidad |
-| Bloqueo por pregunta en Decision Index 0.3 | 39,0 % de subpreguntas (1.536/3.935) resueltas a 0 tokens |
-| Precisión S1 por dominio | ARC 93,3 %; QNLI 91,7 %; CLINC150 90,0 %; SciTail 89,3 %; BANKING77 86,5 % |
+| OOD-Dev, 0 tokens (System-1) | 81,00% de acierto, AUROC 0,8351 |
+| OOD-Dev con escalado selectivo (τ = 0,8503, α = 0,10) | 88,50% de acierto escalando solo el 40,33% de las entradas |
+| OOD-Dev, TTH al 100% | 88,17% de acierto, AUROC 0,8805 |
+| Decision Index 0.3 (n = 2.132), S1 0 tokens | 60,58% Raw / 41,01 Skill |
+| Decision Index 0.3 (n = 2.132), TTH 1024 tokens | 68,81% Raw / 53,92 Skill (+16,87 Skill sobre la v2) |
+| Bloqueo selectivo por sub-pregunta | 39,0% (1.536 / 3.935) de sub-preguntas resueltas a 0 tokens; 68,73% Raw / 53,73 Skill frente a 68,81% / 53,92 a nivel de registro |
+| Salida temprana Loop 2 | −40,2% de latencia en modo batched |
 
-No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el modelo base; el adaptador en sí ocupa 0,2 GB en safetensors. El requisito real depende del modelo base thinkingmachines/Inkling-2-Mini, cuyas dimensiones no se especifican en la información proporcionada.
-- GPU recomendadas: la model card indica que el entrenamiento se ejecutó en una sola A100; no se detallan requisitos de inferencia.
-- Ajuste en GPU de consumo: no disponible.
-- Opciones de despliegue: el adaptador se distribuye para la librería transformers; la model card lo etiqueta como endpoints_compatible. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El modo System-1 evita la generación de tokens y el modo TTH acota el razonamiento a 1024 tokens, lo que reduce el coste frente a una generación libre, pero no se ofrecen cifras de latencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,2 GB (adaptador y cabeza), pero el backbone `Inkling-2-Mini` debe cargarse aparte y su tamaño no se detalla.
+- GPU recomendadas: el entrenamiento se realizó en una única A100; no se especifican GPU de inferencia recomendadas.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: `transformers` (versión 5.24.0 según la model card) con `unsloth` y `unsloth_zoo` instalados desde git; el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
+- Latencia y throughput: solo se reporta la reducción del −40,2% en latencia batched con la salida temprana Loop 2; no hay cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Decisión 0 tokens | Generación think | Licencia |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-TTH-v1 | No disponible (adaptador de 0,2 GB) | No disponible | Decisión tipada calibrada con escalado selectivo | Apache 2.0 | Hugging Face |
-| Inkling-2-Mini (base) | No disponible | No disponible | Modelo de lenguaje en bucle | No disponible | Hugging Face |
-| Inkling-2-Small | 594B | No disponible | Modelo profesor de razonamiento | No disponible | No disponible |
+| Inkling-2-Mini-TTH-v1 | Adaptador + 49M cabeza sobre Inkling-2-Mini | No disponible | Sí, 5 modalidades, 1–64 preguntas | Sí (adaptador conmutable) | Apache 2.0 |
+| Clef | No disponible | No disponible | Sí (multi-pregunta) | No | No disponible |
+| GLiDE | No disponible | No disponible | Sí (3–5 tipos, repite contexto M veces) | No (desactiva generación) | No disponible |
+| LLM autoregresivo estándar | Variable | Variable | No (solo oráculo de prefijo) | Sí | Variable |
 
-No se dispone de información sobre modelos alternativos de la misma categoría (motores de decisión tipados con calibración conformal) en la documentación proporcionada, por lo que la comparativa con terceros no está disponible.
+La comparativa se basa en la tabla incluida en la propia model card; no se dispone de datos independientes de parámetros, contexto ni licencias de Clef y GLiDE.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación muy reciente: 0 descargas y 0 interacciones en el momento de la consulta, sin validación externa conocida.
-- No es un modelo de lenguaje general: el adaptador está diseñado para decisión estructurada sobre esquemas tipados, no para generación libre, código, matemáticas o conversación abierta.
-- Dependencia total del modelo base: cualquier limitación, sesgo o restricción de thinkingmachines/Inkling-2-Mini se hereda; la información sobre ese modelo base no está disponible en la documentación consultada.
-- Idiomas soportados no documentados: no hay garantía de comportamiento multilingüe ni de calidad fuera del inglés.
-- Riesgo de calibración fuera de distribución: los umbrales conformales (τ = 0,8503, α = 0,10) se fijaron sobre conjuntos concretos (OOD-Dev, core_800); su validez en dominios nuevos no está garantizada y requeriría recalibración.
-- Supervisión desigual entre modalidades: noul y choice recibieron destilación de 45.000 trazas y escalado a 28 dominios, mientras que score, multi_choice y rank solo se supervisaron con el pool heavy_p5_50k, lo que puede traducirse en menor robustez en esas tres modalidades.
-- Riesgo de alucinación en la vía de razonamiento: el modo TTH genera hasta 1024 tokens de razonamiento; aunque la decisión final se re-prefija sobre L17, no se documentan evaluaciones de fidelidad del razonamiento intermedio.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene verificar la licencia del modelo base antes de desplegar en producción.
-- Sin datos de latencia, throughput ni huella de memoria del modelo base, lo que impide estimar el coste real de despliegue.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no cuantificado; el modelo está diseñado para producir marginales calibradas, pero no se reportan tasas de alucinación en generación libre.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se detallan.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` puede tener condiciones propias que deben verificarse.
+- El checkpoint publicado corresponde a la "Phase 7" (235k registros con destilación de `Inkling-2-Small`); las ablaciones del paper usan τ = 0,7873 y conjuntos distintos, por lo que los números no son directamente comparables.
+- La supervisión está desbalanceada: `noul` y `choice` recibieron destilación de 45k trazas del profesor de 594B, mientras que `score`, `multi_choice` y `rank` solo usan el pool `heavy_p5_50k`.
+- El despliegue requiere `transformers==5.24.0` y paquetes `unsloth` instalados desde git, lo que añade fragilidad en producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un release reciente sin validación comunitaria independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lollofam/Inkling-2-Mini-TTH-v1
-- Repositorio de código: https://github.com/lorenzofamiglini/inkling-2-mini-tth
+- Código en GitHub: https://github.com/lorenzofamiglini/inkling-2-mini-tth
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini

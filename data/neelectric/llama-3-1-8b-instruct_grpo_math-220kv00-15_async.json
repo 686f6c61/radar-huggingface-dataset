@@ -5,7 +5,7 @@
   "author": "Neelectric",
   "url": "https://huggingface.co/Neelectric/Llama-3.1-8B-Instruct_GRPO_Math-220kv00.15_async",
   "created_at": "2026-12-04T18:19:44.000Z",
-  "updated_at": "2026-12-08T14:20:00.000Z",
+  "updated_at": "2026-12-18T13:41:29.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": 8030261248,
   "parameters_human": "8.03B",

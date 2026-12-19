@@ -1,66 +1,60 @@
 # 1bit-MONSTER/playable1-loom
 
 ## Resumen
+`1bit-MONSTER/playable1-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que envuelve el checkpoint GGUF cuantizado `Playable1-q4_k_m.gguf` del modelo `playable/Playable1`, publicado por el usuario `1bit-MONSTER`. No es un modelo entrenado desde cero, sino una distribución optimizada para ejecutarse en hardware AMD Ryzen AI Max+ 395 "Strix Halo" mediante el runtime Loom de ROCm, generada con el flujo de trabajo `loom-skills`.
 
-Playable1-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF sin modificar `playable/Playable1-GGUF` (concretamente el archivo `Playable1-q4_k_m.gguf`) para su ejecución sobre GPUs AMD mediante el runtime Loom/IREE. Lo publica el usuario 1bit-MONSTER y está orientado específicamente a hardware AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), donde el autor generó el paquete con el flujo de trabajo loom-skills.
+El objetivo del paquete es ofrecer una vía de inferencia de alto rendimiento sobre GPU integrada AMD, con mejoras medidas frente a llama.cpp ROCm de entre el 3 % y el 114 % en decodificación y prefill, según la propia model card. El modelo subyacente es un transformer de tipo decoder-only del que la información disponible no detalla parámetros totales ni longitud de contexto explícita, aunque las mediciones del paquete se extienden hasta 32 000 tokens de contexto.
 
-El interés de esta ficha no reside en un modelo nuevo, sino en una receta de inferencia optimizada para una APU con memoria unificada. El paquete expone una API compatible con OpenAI (`/v1/chat/completions`), soporta tool calling, una ventana de contexto de 32.768 tokens por petición, hasta 4 peticiones concurrentes y un máximo de 4.096 tokens de salida, con métricas publicadas frente a llama.cpp ROCm en la misma máquina.
+Su relevancia actual reside en ser un ejemplo de empaquetado específico para aceleradores AMD con presupuesto de memoria unificada, y en la transparencia de sus métricas de calidad de cuantización: el propio autor advierte que el GGUF incluido (93,1 % de coincidencia top-1 frente a BF16) queda por debajo de su umbral de calidad del 95 %.
 
-La relevancia es práctica: demuestra que en Strix Halo se pueden alcanzar entre el 87 % y el 92 % del techo roofline en decodificación y mejoras de entre +23 % y +114 % en decodificación y prefill respecto a llama.cpp, sin reentrenar ni modificar el GGUF original. La licencia declarada es Apache 2.0.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del checkpoint base `playable/Playable1-GGUF`; el paquete es un envoltorio Loom) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens por petición |
-| Tipos de cuantizacion | Q4_K_M (archivo `Playable1-q4_k_m.gguf`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (deducido del formato GGUF y del pipeline de llama.cpp; no detallada en la model card) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible de forma explícita; las mediciones del paquete cubren hasta 32 000 tokens |
+| Tipos de cuantización | Q4_K_M (incluida, 4,68 GB); Q3_K_M generada localmente por el autor (3,80 GB, solo como referencia inferior) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (empaquetado como `.loom` con `model.json`) |
-| Concurrencia | 4 peticiones simultáneas |
-| Máximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| API | compatible con OpenAI (`/v1/chat/completions`) |
-| Tool calling | sí, estilo OpenAI (`tools` y `tool_calls`) |
-| Decodificación especulativa | no aplicable (sin cabeza MTP en el GGUF ni drafter para este modelo) |
-| Entrada de imagen | no aplicable |
-| Entrada/salida de audio | no aplicable |
+| Formato de pesos | GGUF empaquetado en formato Loom (`.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura interna del modelo base `playable/Playable1` ni su proceso de entrenamiento: no se indica número de tokens, composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento. Por el formato GGUF y el uso de `llama.cpp` como referencia de comparación, se trata de un transformer decoder-only estándar compatible con el ecosistema llama.cpp.
 
-La información disponible no describe la arquitectura interna del modelo base `playable/Playable1-GGUF`: no se indica si es un transformer denso, un MoE o un modelo híbrido, ni el número de parámetros, capas o cabezas de atención. Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF, DPO u otro ajuste por preferencias.
-
-Lo que sí se documenta es la capa de ejecución. Playable1-loom es un paquete Loom que contiene programas `.loom` y una tarjeta `model.json` generados con loom-skills sobre un Ryzen AI Max+ 395. El runtime `hrx-loom` (versión 0.3.0 en el ejemplo de inicio rápido) sirve el GGUF a través de IREE, con opciones como `completion_spin_ns=4294967295` para espera activa de finalizaciones en GPU y `--pool_backing=fixed` para reservar el pool de memoria de forma anticipada. En hosts con `memlock` de 8 MiB se recomienda lanzar `loom-serve` mediante `systemd-run --user` con `SystemCallFilter=~io_uring_setup` para que IREE use su proactor POSIX, o bien elevar `ulimit -l`. No hay innovaciones de arquitectura del modelo propiamente dichas; la innovación está en el motor de inferencia y en el ajuste al roofline de la APU.
+La innovación técnica destacable no está en el modelo, sino en el paquete de despliegue: Loom es un runtime de ROCm que compila y sirve el GGUF con kernels específicos para Strix Halo. La model card documenta el uso de espera activa en las finalizaciones de GPU (`completion_spin_ns=4294967295`) y un pool de memoria de respaldo fijo (`--pool_backing=fixed`), ajustes que forman parte de las mediciones de rendimiento presentadas. También se menciona que no hay cabeza MTP ni drafter disponible para este modelo, por lo que la decodificación especulativa no se aplica.
 
 ## Capacidades
-
-- Generación de texto conversacional mediante API compatible con OpenAI.
-- Tool calling y function calling en formato OpenAI (`tools` y `tool_calls`).
-- Ventana de contexto de 32.768 tokens por petición, adecuada para documentos largos.
-- Concurrencia de hasta 4 peticiones simultáneas con un máximo de 4.096 tokens de salida por petición.
-- Modo de razonamiento o thinking: no aplicable según la tabla de características del autor.
-- Decodificación especulativa: no aplicable (el GGUF no incluye cabeza MTP y no hay drafter para este modelo).
-- Visión: no aplicable. Audio: no aplicable.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está declarado).
-- Muestreo: no determinado según la documentación del paquete.
+- Generación de texto conversacional mediante una API compatible con OpenAI (`/v1/chat/completions`).
+- Servicio HTTP local con el runtime `loom-serve`.
+- Procesamiento de contextos largos: las mediciones del paquete alcanzan 32 000 tokens en decodificación y prefill.
+- Soporte de múltiples flujos concurrentes: se miden 4 streams en paralelo con un rendimiento agregado de 178,9 tok/s.
+- Capacidades de código, matemáticas, visión, tool calling o agentes: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
 
 ## Casos de uso
-
-- Asistente conversacional local en un equipo Strix Halo: el paquete permite levantar un servidor compatible con OpenAI en `127.0.0.1:8080` y consumirlo desde cualquier cliente que hable el protocolo de OpenAI, con 32.768 tokens de contexto y 4 hilos concurrentes, sin depender de la nube.
-- Procesamiento de documentos largos en local: con 32.768 tokens de contexto y un prefill medido de 1.140,8 tok/s en documentos de 32k (frente a 561,4 tok/s de llama.cpp), resulta viable resumir, extraer datos o responder preguntas sobre contratos, informes o expedientes que no deben salir de la máquina.
-- Agentes con herramientas: el soporte de `tools` y `tool_calls` permite integrar el modelo en bucles de agente que consultan APIs internas, bases de datos o sistemas de ficheros, con la ventaja de que el modelo y las herramientas conviven en el mismo host.
-- Generación de código asistida en estación de trabajo: al exponer un endpoint OpenAI, se puede conectar a extensiones de editor o scripts de automatización; la ventana de 32k cubre ficheros y contextos de repositorio medianos.
-- Servicio multiusuario ligero: las 4 peticiones concurrentes con 178,9 tok/s agregados en decodificación (frente a 142,4 tok/s de llama.cpp) permiten atender a un pequeño equipo de desarrollo sobre una única APU, sin GPU dedicada.
-- Evaluación y benchmarking de motores de inferencia: el paquete incluye metodología reproducible (misma máquina, mismo GGUF, mismos prompts) y una tabla comparativa con llama.cpp ROCm, lo que lo convierte en una referencia útil para comparar runtimes en hardware AMD.
-- Prototipado de aplicaciones RAG locales: la combinación de contexto de 32k, API OpenAI y ejecución en memoria unificada facilita montar pipelines de recuperación aumentada sin coste de API externa.
+- Asistente conversacional local en equipos con Ryzen AI Max+ 395: el paquete se sirve con `loom-serve` y expone una API compatible con OpenAI, lo que permite integrarlo en clientes de chat existentes sin adaptar el código.
+- Procesamiento de documentos largos en local: con contexto medido hasta 32 000 tokens y un prefill de 1 140,8 tok/s a 32k, es adecuado para resumir o consultar documentos extensos en un equipo personal con memoria unificada.
+- Evaluación de cuantizaciones GGUF: la model card incluye una escalera de mediciones (KLD, coincidencia top-1, perplejidad) que sirve como referencia metodológica para comparar cuantizaciones Q4_K_M y Q3_K_M en wikitext-2.
+- Servicio multiusuario ligero: los 4 streams concurrentes a 178,9 tok/s agregados permiten atender varias sesiones simultáneas en un único nodo Strix Halo.
+- Prototipado de aplicaciones de IA en entornos AMD: el paquete evita la configuración manual de ROCm y llama.cpp, facilitando pruebas de concepto sobre GPU integrada AMD.
+- Benchmarking de runtimes de inferencia: la comparativa Loom frente a llama.cpp ROCm incluida en la tarjeta sirve para evaluar el impacto de kernels específicos en decodificación y prefill.
 
 ## Benchmarks y rendimiento
+La model card no publica benchmarks de calidad tipo MMLU, HumanEval o GSM8K. Sí incluye métricas de calidad de cuantización y de rendimiento de inferencia.
 
-El autor publica una comparativa de rendimiento frente a llama.cpp ROCm en la misma máquina (AMD Ryzen AI Max+ 395 con Radeon 8060S, Puppy 26.04, carga del sistema entre 2,96 y 4,12 en 32 núcleos). Los valores son la mediana de una sesión y la comparación usa el mismo GGUF y los mismos prompts.
+Calidad de cuantización (16 ventanas de 512 tokens de wikitext-2, CPU, `llama-perplexity --kl-divergence`):
 
-| Métrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | Loom % del roofline |
+| Fichero | Tamaño | KLD medio vs BF16 | Coincidencia top-1 |
+|---|---|---|---|
+| BF16 de referencia (convertido, no publicado) | — | 0,0000 | 100,00 % |
+| `Playable1-q4_k_m.gguf` (incluido) | 4,68 GB | 0,0222 | 93,06 ± 0,40 % |
+| `Playable1-local-Q3_K_M.gguf` (generado localmente) | 3,80 GB | 0,0689 | 88,23 ± 0,50 % |
+
+Rendimiento Loom frente a llama.cpp ROCm (misma máquina y sesión, mismo GGUF):
+
+| Métrica | llama.cpp | Loom | Margen | Roofline | Loom % roofline |
 |---|---|---|---|---|---|
 | Decode tok/s, prompt corto | 46,1 | 47,7 | +3 % | 52,2 | 91 % |
 | Decode tok/s, contexto 2k | 36,4 | 44,9 | +23 % | 50,8 | 88 % |
@@ -71,50 +65,42 @@ El autor publica una comparativa de rendimiento frente a llama.cpp ROCm en la mi
 | Prefill tok/s, documento 16k | 747,7 | 1598,1 | +114 % | 2693,4 | 59 % |
 | Prefill tok/s, documento 32k | 561,4 | 1140,8 | +103 % | 2249,3 | 51 % |
 | 4 streams, decode agregado tok/s | 142,4 | 178,9 | +26 % | 206,2 | 87 % |
-| Decodificación especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a |
+| Decodificación especulativa | n/a | n/a | n/a | n/a | n/a |
 
-Notas de metodología: el roofline se calcula para este GGUF en Strix Halo (gfx1151) a 228 GB/s y 44 TFLOP/s sostenidos a 85 W. La decodificación especulativa está desactivada en ambos motores porque no hay cabeza MTP en el GGUF ni drafter para este modelo. Los argumentos del servidor llama.cpp ROCm no se registraron. La medición se realizó el 2026-12-03. No se publican resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Las cifras son la mediana de una sola sesión, sin barrido de ajustes en ninguno de los dos motores.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; el paquete está pensado para memoria unificada de una APU Strix Halo y usa un pool de memoria fijo (`--pool_backing=fixed`). El tamaño exacto del GGUF Q4_K_M no aparece en la información proporcionada.
-- GPU objetivo: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151). El paquete se generó y midió en esa plataforma.
-- Cabe en GPU de consumo: sí, en el sentido de que corre sobre una APU de consumo de gama alta con memoria unificada; no hay datos de ejecución en RTX 4090, A100, H100 u otras GPU dedicadas.
-- Opciones de despliegue: `hrx-loom` (versión 0.3.0 en el ejemplo) con `loom-fetch` y `loom-serve`, sobre IREE. No se mencionan vLLM, TGI, Ollama ni llama.cpp como motores de este paquete, aunque llama.cpp se usa como referencia comparativa.
-- Latencia y throughput: decodificación de 47,7 tok/s en prompt corto y 33,6 tok/s con 32k de contexto; prefill de 1.921,7 tok/s en 1k y 1.140,8 tok/s en 32k; 178,9 tok/s agregados con 4 streams. Todo medido en la máquina de referencia con espera activa (`completion_spin_ns=4294967295`).
-- Consideraciones de sistema: en hosts con `memlock` de 8 MiB hay que lanzar `loom-serve` con `systemd-run --user --pty --same-dir -p SystemCallFilter=~io_uring_setup -p SystemCallErrorNumber=ENOSYS`, o elevar `ulimit -l`.
+- VRAM/memoria: el GGUF Q4_K_M ocupa 4,68 GB; la variante Q3_K_M ocupa 3,80 GB. El paquete está pensado para memoria unificada de Strix Halo (Ryzen AI Max+ 395), no para VRAM discreta.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" con ROCm y el runtime Loom (`hrx-loom[hf]==0.3.0`).
+- GPU consumer: el paquete está optimizado para GPU integrada AMD; no se documenta compatibilidad con NVIDIA ni con GPU AMD discretas.
+- Despliegue: `loom-fetch` para descargar el paquete y `loom-serve` para servirlo. En hosts con memlock de 8 MiB hay que lanzar `loom-serve` con `systemd-run` y `SystemCallFilter=~io_uring_setup`, o elevar `ulimit -l`.
+- Latencia y throughput: decodificación de 47,7 tok/s con prompt corto y 33,6 tok/s a 32k de contexto; prefill de 1 921,7 tok/s con documentos de 1k y 1 140,8 tok/s con 32k; 178,9 tok/s agregados con 4 streams.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría. La comparación publicada es de motores de inferencia (Loom frente a llama.cpp ROCm) sobre el mismo GGUF, no de modelos distintos.
-
-| Aspecto | Playable1-loom | llama.cpp ROCm sobre el mismo GGUF |
-|---|---|---|
-| Formato | Paquete `.loom` + `model.json` | GGUF directo |
-| Contexto | 32.768 tokens por petición | no disponible en la información |
-| Concurrencia | 4 peticiones | 4 hilos en la medición de 4 streams |
-| Decode corto | 47,7 tok/s | 46,1 tok/s |
-| Decode 32k | 33,6 tok/s | 20,9 tok/s |
-| Prefill 32k | 1.140,8 tok/s | 561,4 tok/s |
-| Licencia | Apache 2.0 | no aplicable (motor) |
-| Disponibilidad | paquete en Hugging Face, 57 descargas | proyecto ampliamente disponible |
+| Aspecto | playable1-loom (Loom) | playable/Playable1-GGUF (llama.cpp) | playable/Playable1 (BF16) |
+|---|---|---|---|
+| Formato | Paquete Loom con GGUF Q4_K_M | GGUF Q4_K_M | Checkpoint de precisión completa |
+| Licencia | Apache 2.0 | No indicada en la información | No indicada en la información |
+| Calidad vs BF16 | 93,1 % top-1, KLD 0,0222 | Misma cuantización subyacente | Referencia (100 %) |
+| Rendimiento | Hasta +114 % en prefill frente a llama.cpp ROCm | Base de comparación | No medido en la tarjeta |
+| Hardware objetivo | AMD Strix Halo con Loom | CPU/GPU vía llama.cpp | Requiere mayor memoria |
+| Disponibilidad | Hugging Face, 79 descargas | Hugging Face | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- El paquete es específico de AMD Strix Halo (gfx1151) y del runtime Loom/IREE; no hay evidencia de funcionamiento en otras GPU o en CPU.
-- No se han publicado resultados de las puertas de corrección (`kernel_tests`, `golden`, `compare`, `consistency`): la documentación indica "sin evidencia" en todas ellas, por lo que la fidelidad numérica frente a llama.cpp no está verificada.
-- El muestreo no está determinado según la tabla de características, lo que introduce incertidumbre sobre el comportamiento reproducible de la generación.
-- No hay decodificación especulativa disponible para este modelo, lo que limita el techo de velocidad en decodificación.
-- Los datos de arquitectura, parámetros, idiomas y calidad del modelo base no están disponibles en esta ficha; cualquier evaluación de capacidades lingüísticas o de razonamiento debe consultarse en la ficha de `playable/Playable1-GGUF`.
-- Riesgo de alucinación y sesgos: no documentados para este paquete; al ser un envoltorio de un GGUF ajeno, hereda los del modelo base.
-- Las mediciones se tomaron con carga del sistema (load average 2,96 a 4,12 en 32 núcleos), por lo que los valores publicados son un suelo y no una cifra de máquina en reposo.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del checkpoint base `playable/Playable1-GGUF` antes de desplegar en producción.
-- El número de descargas (57) y de likes (0) indica un paquete muy reciente y poco contrastado por la comunidad.
+- Calidad de cuantización por debajo del umbral del autor: el GGUF incluido mide 93,1 % de coincidencia top-1 frente a BF16, por debajo del 95 % que el autor considera aceptable. Para máxima calidad recomienda ejecutar el checkpoint de precisión completa `playable/Playable1`.
+- No existe una cuantización mayor publicada por el upstream en la revisión fijada, por lo que no hay alternativa dentro del ecosistema GGUF que supere el umbral.
+- La decodificación especulativa no está disponible: el GGUF no tiene cabeza MTP y no hay drafter para este modelo exacto.
+- Las métricas de rendimiento proceden de una única sesión y de una sola máquina (Ryzen AI Max+ 395), sin barrido de ajustes; la reproducibilidad en otro hardware no está garantizada.
+- Dependencia de un runtime específico (Loom/ROCm) y de una versión concreta (`hrx-loom[hf]==0.3.0`); no se documenta compatibilidad con vLLM, TGI, Ollama u otros motores.
+- En hosts con memlock de 8 MiB es necesario un lanzamiento especial de `loom-serve` o elevar `ulimit -l`.
+- La model card no documenta idiomas soportados, sesgos, riesgo de alucinación ni comportamiento en tareas de código o razonamiento; estos aspectos deben evaluarse empíricamente antes de usar el modelo en producción.
+- Licencia Apache 2.0 en el paquete Loom; la licencia del modelo base `playable/Playable1` no se detalla en la información disponible.
 
 ## Enlaces
-
-- Paquete en Hugging Face: https://huggingface.co/1bit-MONSTER/playable1-loom
-- Checkpoint base: https://huggingface.co/playable/Playable1-GGUF
-- Repositorio del runtime Loom: https://github.com/ROCm/hrx-system
+- Paquete Loom: https://huggingface.co/1bit-MONSTER/playable1-loom
+- Modelo base GGUF: https://huggingface.co/playable/Playable1-GGUF
+- Checkpoint de precisión completa: https://huggingface.co/playable/Playable1
+- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
 - Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/

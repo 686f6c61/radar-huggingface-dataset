@@ -148,6 +148,84 @@
       "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
       "metric": "Largest Q5_K error increase on a recording vs Q8 (percentage points)",
       "value": 0.19
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "English meeting excerpts (count)",
+      "value": 16
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Human transcript words (count)",
+      "value": 3222
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q5_K plus ASR download (bytes)",
+      "value": 1000538208
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q8 plus ASR download (bytes)",
+      "value": 1037301024
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q5_K pair word edits by speaker (count)",
+      "value": 796
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q8 pair word edits by speaker (count)",
+      "value": 793
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q5_K pair speaker-attributed word error (%)",
+      "value": 24.705
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q8 pair speaker-attributed word error (%)",
+      "value": 24.612
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q5_K pair exact speaker count out of 16 (clips)",
+      "value": 6
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q5_K pair on two clips with 148.2 s of audio (seconds)",
+      "value": 83.36
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q8 pair on the same two clips (seconds)",
+      "value": 50.522
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q5_K pair in attribution mode, same two clips (seconds)",
+      "value": 13.979
+    },
+    {
+      "task": "Speaker diarization with a separate Nemotron 3.5 ASR Q8_0 model",
+      "dataset": "AMI English mixed headset, 16 excerpts from four meetings, masked audio.cpp on M4 CPU. Timing covers two excerpts.",
+      "metric": "Q5_K pair in attribution mode, 16 clips, word edits by speaker (count)",
+      "value": 842
     }
   ],
   "sources": []

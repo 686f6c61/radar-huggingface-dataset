@@ -2,105 +2,105 @@
 
 ## Resumen
 
-GaussianDiT-B es un modelo generativo de escenas 3D interiores que produce nubes de Gaussianas 3D completas a partir de ruido, sin necesidad de imágenes o nubes de puntos de entrada. Lo desarrolla el equipo GaussianDiT (Runyi Yang, Mengjiao Ma, Letian Shi y colaboradores, con afiliaciones que incluyen ETH Zúrich y la Universidad de Surrey según los autores del paper) y se presenta en el artículo *GaussianDiT: 3D Gaussian Scene Generation with Spatial Latent Diffusion* (arXiv:2612.02454, 2026).
+GaussianDiT-B es un modelo de generacion de escenas 3D completas representadas como Gaussian splatting (3DGS). Lo desarrolla el equipo GaussianDiT (Runyi Yang, Mengjiao Ma, Letian Shi, Deheng Zhang, Kanzhi Wu, Lei Sun, Luc Van Gool, Ajad Chhatkuli y Danda Pani Paudel) y se presenta en el articulo *GaussianDiT: 3D Gaussian Scene Generation with Spatial Latent Diffusion* (arXiv:2612.02454, 2026). El modelo genera la rejilla latente de un VAE especifico (GaussianVAE), que posteriormente se decodifica a Gaussianas 3D; el resultado se exporta como un PLY estandar de 3DGS.
 
-El modelo es un transformer de flow matching de 314 millones de parámetros (anchura 1024, profundidad 16) que opera sobre el espacio latente de un VAE específico, GaussianVAE. Cada bloque de 64 cm de la escena se representa con un token compuesto por 8 celdas × 512 dimensiones latentes más 8 flags de presencia. El mismo transformer sirve tanto para generación incondicional como para completado de escenas, manteniendo fijos los tokens conocidos durante el muestreo.
+Arquitectonicamente es un Transformer de flow matching con anchura 1024 y profundidad 16, con 314 millones de parametros. Opera sobre tokens espaciales de 64 cm de lado, cada uno compuesto por 8 celdas de 512 dimensiones latentes mas 8 indicadores de presencia. El mismo modelo sirve tanto para generacion incondicional como para completado de escenas (scene completion), manteniendo fijos los tokens conocidos durante el muestreo.
 
-Su relevancia radica en la velocidad: genera una escena interior completa en aproximadamente dos segundos en una sola GPU, y su variante B supera a GaussianGPT en métricas de completado de escenas con un margen amplio (FID 154,0 frente a 182,2; CD ×10³ 163 frente a 5737). Es la variante pequeña de la familia, junto a GaussianDiT-L.
+Su relevancia radica en que genera escenas interiores completas en aproximadamente dos segundos sobre una unica GPU, con resultados competitivos frente a GaussianGPT en FID, cobertura y distancia Chamfer, y con una mejora notable en tareas de completado de escena. Existe una variante mayor, GaussianDiT-L.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de flow matching (difusión en espacio latente espacial), anchura 1024, profundidad 16 |
-| Parámetros totales | 314.093.576 (~314 M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre rejillas de hasta 4096 tokens empaquetados durante entrenamiento) |
-| Tipos de cuantización | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no aplica (modelo generativo 3D, sin entrada ni salida de texto) |
+| Arquitectura | Transformer de flow matching (width 1024, depth 16) sobre latentes espaciales de GaussianVAE |
+| Parametros totales | 314.093.576 (314M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre escenas de hasta 4.096 tokens en entrenamiento; rejilla espacial de 64 cm por token) |
+| Tipos de cuantizacion | no disponible (pesos en float32) |
+| Idiomas soportados | no disponible (modelo generativo 3D, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32, `model.safetensors`); salida en PLY estándar de 3DGS |
+| Formato de pesos | safetensors (float32, `model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-GaussianDiT-B es un transformer de flow matching que modela la distribución del latente espacial de GaussianVAE. La escena se discretiza en bloques de 64 cm; cada bloque se codifica como un token de 8 celdas × 512 dimensiones latentes más 8 flags de presencia, lo que permite una representación compacta y regular de la geometría y apariencia. El modelo genera la rejilla latente y GaussianVAE la decodifica a Gaussianas 3D. La misma arquitectura soporta generación incondicional y completado de escenas: en el segundo caso, los tokens conocidos se mantienen fijos mientras se muestrea el resto.
+GaussianDiT-B es un Transformer de flow matching que modela la distribucion de rejillas latentes producidas por GaussianVAE. Cada token de la rejilla representa un bloque espacial de 64 cm y contiene 8 celdas de 512 dimensiones latentes junto con 8 flags de presencia. El Transformer tiene anchura 1024 y profundidad 16, lo que da lugar a los 314M de parametros. La generacion se realiza muestreando en el espacio latente y decodificando despues con GaussianVAE, que produce las Gaussianas 3D finales exportables a PLY.
 
-El entrenamiento consistió en 220K actualizaciones con 8 GPUs × 20.480 tokens por actualización, empaquetados a partir de recortes de escena de hasta 4096 tokens. Se usó AdamW con learning rate 2e-4, betas (0,9, 0,95), sin weight decay, warmup de 2K actualizaciones seguido de schedule constante y EMA de 0,9999. Los datos son los latentes de las 6.367 escenas de entrenamiento del split full_A, codificados con el GaussianVAE congelado. Las máscaras de contexto fueron: 25 % de escenas con una mitad conocida (dividida por un plano vertical), 15 % con todo lo exterior a una caja xy conocido, y el resto incondicionales. Los pesos publicados son los EMA en la actualización 220K.
+El entrenamiento consistio en 220.000 actualizaciones con 8 GPUs y 20.480 tokens por actualizacion, empaquetados a partir de recortes de escena de hasta 4.096 tokens. Se uso AdamW con learning rate 2e-4, betas (0.9, 0.95), sin weight decay, warmup de 2.000 actualizaciones seguido de schedule constante y EMA con factor 0.9999. Los datos son los latentes de las 6.367 escenas de entrenamiento del split full_A, codificados con el GaussianVAE congelado. Las mascaras de contexto se distribuyen asi: 25 % de escenas conocen una mitad (separada por un plano vertical), 15 % conocen todo lo que queda fuera de una caja xy, y el resto son incondicionales. Los pesos publicados son los pesos EMA en la actualizacion 220K.
 
 ## Capacidades
 
-- Generación incondicional de escenas 3D interiores completas como Gaussianas 3D.
-- Completado de escenas: reconstruye la parte desconocida a partir de una mitad o de una región exterior conocida.
-- Generación condicionada por el tamaño de la habitación (por ejemplo, 6,4 m × 4,8 m × 2,88 m) mediante el parámetro `size`.
-- Salida en formato PLY estándar de 3DGS (color de grado 0), en metros y con eje z hacia arriba.
-- Control de semilla para reproducibilidad (`seed`).
-- No soporta tool calling, agentes, texto, visión ni audio: es un modelo puramente generativo 3D.
-- No tiene capacidades multilingües ni modo de razonamiento.
+- Generacion incondicional de escenas interiores completas como Gaussianas 3D.
+- Completado de escenas (scene completion): fija los tokens conocidos y muestrea el resto, con contextos de media escena o de regiones exteriores a una caja xy.
+- Generacion condicionada por tamano de escena (por ejemplo, habitaciones de 6,4 m x 4,8 m x 2,88 m).
+- Exportacion a PLY estandar de 3DGS con color de grado 0, en metros y con eje z hacia arriba.
+- Control mediante semilla para reproducibilidad.
+- No es un modelo linguistico: no tiene capacidades de texto, codigo, matematicas, vision 2D ni tool calling.
 
 ## Casos de uso
 
-- Previsualización rápida de interiores para arquitectura y diseño: generar una habitación completa en ~2 s permite iterar sobre distribuciones de mobiliario y geometría antes de un modelado detallado.
-- Poblar escenarios de simulación y robótica: producir escenas interiores variadas en formato 3DGS para entrenar o evaluar agentes en entornos sintéticos con geometría plausible.
-- Completado de escaneos parciales: dado un escaneo con una mitad o una región conocida, el modelo rellena la parte faltante, útil para reconstrucción asistida en captura 3D.
-- Generación de datos sintéticos para investigación en 3D: aumentar un dataset de escenas interiores con muestras nuevas y diversas para tareas de detección, segmentación o navegación.
-- Prototipado en motores de renderizado de Gaussianas: exportar PLY de 3DGS directamente a visores y pipelines de render en tiempo real para validar shaders o técnicas de compresión.
-- Docencia y demostraciones de difusión 3D: el modelo cabe en una GPU y genera en segundos, lo que facilita demostraciones interactivas de flow matching aplicado a escenas.
-- Baseline reproducible: al ser MIT y de tamaño moderado, sirve como referencia para comparar nuevos métodos de generación de escenas 3DGS.
+- Generacion rapida de prototipos de interiores: crear una habitacion completa en aproximadamente dos segundos en una GPU para iterar disenos o demos interactivas.
+- Completado de escenas a partir de capturas parciales: dado un escaneo con media escena conocida, el modelo rellena la mitad faltante manteniendo los tokens fijos, util en reconstruccion 3D asistida.
+- Aumento de datos sinteticos para vision 3D: generar escenas Gaussianas etiquetadas como ground truth para entrenar o evaluar pipelines de reconstruccion y novedosa vista.
+- Investigacion en generacion 3D generativa: linea base reproducible (licencia MIT, pesos publicados) para comparar metodos de difusion y flow matching sobre latentes 3DGS.
+- Previsualizacion en herramientas de diseno de interiores: generar variantes de distribucion espacial de una habitacion antes de un renderizado o simulacion fisica.
+- Relleno de huecos en escaneos incompletos: usar el modo de scene completion con mascaras de caja xy para completar regiones no capturadas por el sensor.
+- Evaluacion de metricas de generacion 3D: el repositorio incluye `scripts/eval_generation.py` para reproducir FID, KID, COV y MMD bajo el protocolo del articulo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 64 recortes de test, según el protocolo del paper (`scripts/eval_generation.py`). FID y KID usan Inception-v3 de torchvision, por lo que solo son comparables dentro de este protocolo.
+Resultados sobre 64 recortes de test, segun la model card.
 
-Generación incondicional:
+Generacion incondicional:
 
 | Modelo | FID ↓ | KID ×10³ ↓ | COV-CD % ↑ | MMD-CD ×10³ ↓ |
 |---|---|---|---|---|
-| GaussianGPT | 188,3 | **91,9** | 40,6 | 1926 |
-| **GaussianDiT-B** | **187,9** | 99,4 | **64,1** | **1104** |
+| GaussianGPT | 188.3 | **91.9** | 40.6 | 1926 |
+| **GaussianDiT-B** | **187.9** | 99.4 | **64.1** | **1104** |
 
-Completado de escenas (una mitad conocida):
+Completado de escena con una mitad conocida:
 
 | Modelo | FID ↓ | KID ×10³ ↓ | PSNR ↑ | SSIM ↑ | LPIPS ↓ | CD ×10³ ↓ |
 |---|---|---|---|---|---|---|
-| GaussianGPT | 182,2 | 94,0 | 11,97 | 0,396 | 0,654 | 5737 |
-| **GaussianDiT-B** | **154,0** | **64,7** | **14,87** | **0,540** | **0,579** | **163** |
+| GaussianGPT | 182.2 | 94.0 | 11.97 | 0.396 | 0.654 | 5737 |
+| **GaussianDiT-B** | **154.0** | **64.7** | **14.87** | **0.540** | **0.579** | **163** |
+
+FID, KID, COV y MMD siguen el protocolo del articulo (`scripts/eval_generation.py`). FID y KID usan Inception-v3 de torchvision, por lo que solo son comparables dentro de este protocolo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en float32 ocupan aproximadamente 1,26 GB (314 M × 4 bytes); el repo completo pesa 1,3 GB. Con activaciones y el VAE adicional, se estima un uso de VRAM de varios GB, aunque no se publica una cifra oficial.
-- GPU recomendadas: una sola GPU es suficiente según el autor ("about two seconds on one GPU"); se espera que funcione en GPUs de datacenter (A100, H100) y en consumer de gama alta (RTX 4090, RTX 3090). No se especifican modelos mínimos.
-- Cabe en GPU consumer: sí, por el tamaño de los pesos; no se detalla el mínimo exacto.
-- Opciones de despliegue: el paquete propio `gaussiandit` con `GaussianDiTPipeline`, más el checkout de Chorus en el commit `ba0cee2c` (ver `INSTALL.md` del repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: ~2 s por escena en una GPU según la model card; no se publican cifras de throughput por lote.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card; los pesos son float32 (314M parametros, aproximadamente 1,3 GB en disco) mas el GaussianVAE, por lo que el consumo cabe holgadamente en GPUs consumer.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica que la generacion tarda aproximadamente dos segundos en una unica GPU con `device="cuda"`.
+- Cabe en GPU consumer: si, dado el tamano de pesos (314M en float32) y el uso de una unica GPU; no se detallan modelos concretos.
+- Opciones de despliegue: libreria propia `gaussiandit` (`GaussianDiTPipeline.from_pretrained`), con dependencia del checkout de Chorus en el commit `ba0cee2c`; script de linea de comandos `scripts/sample.py` para scene completion.
+- Latencia y throughput estimados: aproximadamente dos segundos por escena completa en una GPU (dato de la model card); no se detalla el modelo de GPU empleado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / representación | FID (incond.) | FID (completado) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | FID (incond.) | FID (completado) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| GaussianDiT-B | 314 M | Rejilla latente de bloques de 64 cm | 187,9 | 154,0 | MIT | Hugging Face |
-| GaussianDiT-L | no disponible | no disponible | no disponible | no disponible | MIT (según repo) | Hugging Face |
-| GaussianGPT | no disponible | no disponible | 188,3 | 182,2 | no disponible | no disponible |
+| GaussianDiT-B | 314M | no disponible | 187.9 | 154.0 | MIT | Hugging Face (`GaussianDiT/GaussianDiT-B`) |
+| GaussianDiT-L | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face (`GaussianDiT/GaussianDiT-L`) |
+| GaussianGPT | no disponible | no disponible | 188.3 | 182.2 | no disponible | referencia en el articulo |
 
-GaussianGPT es el único baseline con resultados publicados en la model card. No se dispone de datos de otros generadores de escenas 3DGS comparables en la información proporcionada.
+GaussianDiT-B supera a GaussianGPT en FID, cobertura y MMD en generacion incondicional, y de forma mas marcada en completado de escena (FID 154.0 frente a 182.2; CD 163 frente a 5737). GaussianDiT-L es la variante mayor del mismo equipo, pero no se dispone de sus cifras en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado solo con escenas interiores del split full_A (6.367 escenas); no se garantiza generalización a exteriores u otras distribuciones.
-- Dependencia del VAE: requiere GaussianVAE para decodificar latentes; no se puede usar de forma autónoma sin ese componente.
-- Dependencia de software: necesita el checkout de Chorus en un commit concreto, lo que añade fragilidad en la instalación y reproducibilidad.
-- Métricas no comparables fuera del protocolo: FID y KID usan Inception-v3 de torchvision y solo son válidos dentro del protocolo del paper.
-- Riesgo de alucinación geométrica: en completado de escenas, la parte generada puede ser plausible pero no fiel a la realidad; no debe usarse como reconstrucción métrica sin validación.
-- Sesgos: no se documentan sesgos, pero al entrenar con un dataset concreto de interiores puede reproducir sesgos de estilo, distribución de mobiliario y tipología de habitaciones de ese dataset.
-- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de GaussianVAE y de Chorus, que son dependencias separadas.
-- Sin soporte de texto ni idiomas: no es un modelo multimodal de lenguaje; no admite prompts textuales.
-- Advertencia de producción: la latencia de ~2 s es una cifra del autor y puede variar según GPU y lote; no se publican pruebas de estrés ni de robustez.
+- Modelo especifico de escenas interiores: no se documenta soporte para escenas exteriores ni para otros dominios.
+- Resolucion espacial fija de 64 cm por token: la granularidad de la escena generada esta limitada por el tamano de bloque del GaussianVAE.
+- Color de grado 0 en la exportacion PLY: la representacion exportada no incluye armonicos esfericos de grado superior.
+- Dependencia de un checkout concreto de Chorus (`ba0cee2c`): puede complicar la reproducibilidad a medio plazo.
+- Metricas FID/KID dependientes del protocolo del articulo (Inception-v3 de torchvision): no son comparables con cifras obtenidas con otros protocolos.
+- Licencia MIT: permite uso comercial, pero no se detallan condiciones adicionales sobre los datos de entrenamiento (split full_A de 6.367 escenas).
+- No es un modelo linguistico ni multimodal: no admite prompts de texto ni tareas de vision 2D.
+- Riesgo de artefactos en escenas generadas: no se documentan tasas de fallo ni evaluaciones cualitativas sistematicas en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GaussianDiT/GaussianDiT-B
-- Variante grande: https://huggingface.co/GaussianDiT/GaussianDiT-L
-- VAE: https://huggingface.co/GaussianDiT/GaussianVAE
-- Página del proyecto: https://gaussiandit.github.io/
-- Paper: https://arxiv.org/abs/2612.02454
-- Código: https://github.com/RunyiYang/GaussianDiT
-- Vídeo: https://www.youtube.com/watch?v=bdCAz1tl5cI
+- Hugging Face: https://huggingface.co/GaussianDiT/GaussianDiT-B
+- GaussianVAE: https://huggingface.co/GaussianDiT/GaussianVAE
+- GaussianDiT-L: https://huggingface.co/GaussianDiT/GaussianDiT-L
+- Pagina del proyecto: https://gaussiandit.github.io/
+- Articulo: https://arxiv.org/abs/2612.02454
+- Codigo: https://github.com/GaussianDiT/GaussianDiT
+- Video: https://www.youtube.com/watch?v=bdCAz1tl5cI

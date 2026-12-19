@@ -2,84 +2,101 @@
 
 ## Resumen
 
-SakThai Context 0.5B Tools SFT v4 es un adaptador LoRA (PEFT) de bajo rango sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el usuario Nanthasit. Su proposito es especializar un modelo de 0,5 mil millones de parametros en tareas de tool calling y function calling mediante ajuste supervisado (SFT) sobre el dataset Nanthasit/sakthai-cycle-suite-v1 (subconjunto agentic_tools, con 3.083 filas de entrenamiento y 342 de validacion).
+SakThai Context 0.5B Tools SFT v4 es un adaptador LoRA (rsLoRA) entrenado sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el usuario Nanthasit dentro del proyecto House of Sak. Su objetivo es especializar un modelo pequeno de 0.5B parametros en generacion de llamadas a herramientas (tool calling y function calling) con soporte para tailandes e ingles, orientado a casos de uso de agentes ligeros y despliegue en entornos con recursos limitados.
 
-El adaptador se entrena en BF16 con rango LoRA 16 y alpha 32 sobre todas las capas lineales ("all-linear"), usando perdida solo sobre los turnos del asistente y 1,5 epocas con checkpoints intermedios cada 96 pasos de evaluacion. El mejor checkpoint se selecciona por perdida de validacion (eval_loss = 0,6150, checkpoint-192).
+El adaptador se entrena mediante SFT con TRL sobre el dataset Nanthasit/sakthai-combined-v13, usando paridad ChatML con el renderizador canonico sakthai_render.py y `completion_only_loss=True` durante 2 epocas. La configuracion LoRA emplea rango r=16, alpha=32 y dropout 0.05 aplicada a todas las proyecciones de atencion y MLP.
 
-Es relevante porque muestra un flujo completo de especializacion de un modelo pequeno (0,5B) para agentes con herramientas, con formato de prompt ChatML extendido con etiquetas tool_call, y con evaluacion comparativa publicada frente al modelo base y a una version fusionada previa (sakthai-context-0.5b-merged-v3). El repositorio incluye el script de entrenamiento train_eval_v4.py.
+Su relevancia radica en que demuestra que un modelo de 0.5B puede alcanzar tasas de seleccion de herramienta superiores al 93% en el benchmark propio sakthai-bench-v2, lo que lo hace viable para despliegues edge, prototipado rapido de agentes y entornos donde no es posible ejecutar modelos de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | 0,5B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B-Instruct soporta hasta 32.768 tokens, pero no se especifica en esta ficha) |
-| Tipos de cuantizacion | No disponible (el adaptador se entrena en BF16; el modelo base admite cuantizacion GGUF/AWQ/GPTQ, no documentado aqui) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA rsLoRA |
+| Parametros totales | 0.5B en el modelo base; el adaptador LoRA anade un subconjunto no especificado (r=16, alpha=32) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-0.5B-Instruct) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | tailandes (th), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT); existe checkpoint merged en bfloat16 en Nanthasit/sakthai-context-0.5b-merged-v4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre todas las capas lineales del modelo base Qwen/Qwen2.5-0.5B-Instruct, que es un transformer decoder-only de 0,5B parametros. El entrenamiento se realiza en precision BF16 con perdida calculada unicamente sobre los tokens del asistente (assistant-only loss), lo que evita que el modelo aprenda a reproducir los turnos del usuario o del sistema.
+El modelo es un adaptador LoRA con variante rsLoRA (rank-stabilized LoRA) montado sobre Qwen/Qwen2.5-0.5B-Instruct. La configuracion usa r=16, lora_alpha=32 y lora_dropout=0.05, aplicada a todas las proyecciones de atencion y de las capas MLP. El entrenamiento se realiza con TRL en modo SFT, con `completion_only_loss=True` para calcular la perdida unicamente sobre los tokens de respuesta, durante 2 epocas sobre el dataset Nanthasit/sakthai-combined-v13.
 
-El dataset de entrenamiento es Nanthasit/sakthai-cycle-suite-v1 en su version v1.1.0, subconjunto agentic_tools, con 3.083 filas de entrenamiento y 342 de validacion. Se ejecutan 1,5 epocas con evaluacion cada 96 pasos (eval_steps=96) y se selecciona el mejor checkpoint por perdida de validacion (eval_loss = 0,6150, correspondiente a /tmp/v4/checkpoint-192). El formato de prompt es el "bench-v2 renderer", que combina ChatML de Qwen con etiquetas tool_call. El autor indica que no hay contaminacion con el banco de evaluacion bench-v2, ya que los prompts de bench-v2 se excluyeron del entrenamiento. No se documenta el uso de RLHF, DPO ni otras tecnicas de alineacion adicionales.
+El pipeline de datos emplea el renderizador canonico sakthai_render.py para garantizar paridad con el formato ChatML, lo que asegura consistencia entre el formato de entrenamiento y el de inferencia. El modelo se evalua con el benchmark propio Nanthasit/sakthai-bench-v2 (multiset-selection-v2, 500 filas), que mide seleccion de herramienta, generacion de argumentos, casos simples, llamadas en paralelo y manejo de herramientas irrelevantes.
 
 ## Capacidades
 
-- Generacion de texto en el modelo base Qwen2.5-0.5B-Instruct.
-- Tool calling y function calling: el adaptador esta especializado en emitir llamadas a herramientas con el formato ChatML extendido con etiquetas tool_call.
-- Razonamiento multi-paso orientado a agentes: el dataset agentic_tools sugiere entrenamiento en flujos con herramientas, aunque no se detalla el numero de pasos.
-- Capacidades multilingues: no disponibles (no se especifica que idiomas cubre el adaptador; el modelo base Qwen2.5 soporta multiples idiomas, pero el adaptador se entrena sobre un dataset concreto cuyo idioma no se documenta).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- El modelo base Qwen2.5-0.5B-Instruct soporta generacion de codigo y matematicas basicas, pero no hay evidencia en la informacion proporcionada de que el adaptador preserve o mejore estas capacidades.
+- Generacion de texto conversacional en tailandes e ingles.
+- Tool calling y function calling: seleccion de la herramienta adecuada y generacion de argumentos estructurados.
+- Llamadas a herramientas en paralelo (parallel tool calling).
+- Manejo de escenarios con herramientas irrelevantes (capacidad de no invocar herramientas cuando no procede).
+- Razonamiento multi-paso orientado a agentes ligeros.
+- Capacidad de mantener contexto conversacional multi-turno (limitada por la ventana del modelo base).
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Agentes de tool calling en entornos de bajo recurso: el adaptador permite desplegar un agente que invoca funciones (APIs, consultas a bases de datos, calculadoras) en una GPU consumer o incluso en CPU, gracias a que el modelo base tiene solo 0,5B parametros y el adaptador LoRA anade una fraccion minima de pesos.
-- Automatizacion de tareas con function calling en pipelines internos: el formato ChatML con etiquetas tool_call facilita la integracion con frameworks de agentes que esperan ese esquema, y el entrenamiento con perdida solo en el asistente reduce el riesgo de que el modelo genere respuestas fuera de formato.
-- Prototipado rapido de asistentes conversacionales con herramientas: al ser un adaptador PEFT, se puede cargar sobre el modelo base en memoria y cambiar entre adaptadores sin recargar el modelo completo, lo que acelera la experimentacion.
-- Evaluacion comparativa de tecnicas de SFT para agentes: el repositorio incluye el script train_eval_v4.py y referencias a resultados de evaluacion (Nanthasit/sakthai-bench-v2/results/ y Nanthasit/eval_results/sakthai-v4/), lo que lo convierte en una referencia reproducible para comparar contra el modelo base y contra sakthai-context-0.5b-merged-v3.
-- Despliegue en dispositivos edge o entornos con VRAM limitada: con 0,5B parametros en BF16 el modelo ocupa aproximadamente 1 GB de pesos, y con cuantizacion a 4 bits podria caber en menos de 500 MB, aunque no se documentan cuantizaciones especificas del adaptador.
-- Clasificacion y enrutamiento de intenciones con salida estructurada: el entrenamiento en tool calling puede reutilizarse para tareas de extraccion de parametros y generacion de JSON estructural en flujos de automatizacion.
+- Asistentes de atencion al cliente en tailandes: el modelo puede gestionar conversaciones multi-turno e invocar funciones de consulta de pedidos, estado de envio o gestion de incidencias mediante tool calling, con soporte nativo de tailandes.
+- Agentes ligeros en el edge: al ser un modelo de 0.5B, puede desplegarse en dispositivos con poca memoria (Raspberry Pi, moviles, portatiles sin GPU) para tareas de enrutamiento de intenciones y seleccion de herramientas.
+- Automatizacion de flujos internos: integracion en pipelines que requieran decidir que API invocar y con que parametros, por ejemplo en sistemas de ticketing o CRM.
+- Prototipado rapido de agentes: util para validar disenos de agentes y esquemas de herramientas antes de migrar a modelos mayores, gracias a su baja huella de recursos.
+- Clasificacion y enrutamiento de consultas: uso del modelo como router que decide si se necesita una herramienta y cual, con capacidad demostrada de rechazar herramientas irrelevantes.
+- Generacion de argumentos estructurados en JSON para APIs: el modelo produce los parametros de llamada a partir de lenguaje natural en tailandes o ingles.
+- Educacion y demos: ejemplo de fine-tuning LoRA reproducible para quienes quieren aprender a especializar modelos pequenos en tool calling.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona evaluaciones en Nanthasit/sakthai-bench-v2/results/ y Nanthasit/eval_results/sakthai-v4/ con una comparacion de tres vias frente al modelo base Qwen/Qwen2.5-0.5B-Instruct y a Nanthasit/sakthai-context-0.5b-merged-v3, pero los valores numericos no aparecen en la informacion proporcionada.
+Resultados publicados en la model card para el checkpoint merged `sakthai-context-0.5b-merged-v4` sobre `sakthai-bench-v2` (multiset-selection-v2, 500 filas):
+
+| Modelo | Overall Sel | Overall Strict / Args | Simple (Sel / Args) | Parallel (Sel / Args) | Irrel (Tools / No Tools) | Held-Out (n=41) | Degen |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| sakthai-context-0.5b-merged-v4 (esta release) | 93.6% | 45.7% | 93.3% / 30.0% | 92.7% / 61.3% | 92.7% / 100.0% | 90.2% (37/41) | 0 |
+| sakthai-context-0.5b-merged (baseline) | 91.4% | 45.7% | 93.3% / 38.0% | 84.7% / 53.3% | 93.3% / 100.0% | 90.2% (37/41) | 0 |
+| sakthai-context-0.5b-merged-v3 (superseded) | 60.8% | 14.7% | 39.3% / 14.7% | 40.7% / 14.7% | 89.3% / 100.0% | 51.2% (21/41) | 0 |
+
+No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen2.5-0.5B-Instruct en BF16 ocupa aproximadamente 1 GB de pesos; el adaptador LoRA anade una cantidad minima (no se especifica el numero exacto de parametros del adaptador). Con cuantizacion a 4 bits el modelo base puede ocupar menos de 500 MB, pero no se documentan cuantizaciones del adaptador en la informacion disponible.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM puede ejecutar el modelo base en BF16; no se especifican GPUs recomendadas por el autor.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: al ser un adaptador PEFT, se carga con la libreria peft sobre el modelo base; no se documentan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada. Para servidores de inferencia habria que fusionar el adaptador con el modelo base (merge) y exportar a safetensors o GGUF, pero esto no se detalla en la ficha.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 0.5B en bfloat16 se puede estimar en torno a 1-2 GB, y menos con cuantizacion de 8 o 4 bits, aunque el autor no publica cifras.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, y en CPU.
+- Opciones de despliegue: transformers + PEFT (cargando el adaptador sobre el base), o el checkpoint merged con transformers, vLLM o llama.cpp si se convierte a GGUF (no se documenta conversion oficial).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SakThai Context 0.5B Tools SFT v4 | 0,5B base + LoRA r=16 | No disponible | No disponible (eval_loss=0,6150 en validacion) | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | Hasta 32.768 tokens (segun documentacion del modelo base) | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Nanthasit/sakthai-context-0.5b-merged-v3 | 0,5B (fusionado) | No disponible | No disponible | No disponible | Hugging Face |
+| SakThai Context 0.5B Tools SFT v4 | 0.5B (base) + LoRA | no disponible | Tool calling th/en | Apache 2.0 | Hugging Face (adaptador y merged) |
+| Qwen2.5-0.5B-Instruct (base) | 0.5B | no disponible en esta ficha | Instrucciones generales | Apache 2.0 | Hugging Face |
+| SakThai Context 0.5B Tools SFT v8 | 0.5B (base) + LoRA | no disponible | Tool calling th/en (version posterior) | Apache 2.0 | Hugging Face |
+| SakThai 3B v1 | 3B (aproximado, segun nombre) | no disponible | Tool calling th/en | no disponible | Hugging Face (referenciado en leaderboard) |
 
-No se dispone de datos de benchmarks para comparar el rendimiento real de estos modelos en la informacion proporcionada. La comparativa se limita a parametros, licencia y disponibilidad.
+La comparativa con modelos externos de la misma categoria (por ejemplo, otros modelos de 0.5B especializados en tool calling en tailandes) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. El modelo base Qwen2.5-0.5B-Instruct puede presentar sesgos propios de su entrenamiento, pero no se documentan en esta ficha.
-- Riesgo de alucinacion: al tratarse de un modelo de 0,5B parametros especializado en tool calling, el riesgo de generar llamadas a herramientas inexistentes o parametros incorrectos es relevante; no se documentan tasas de error.
-- Limitaciones de contexto o idioma: no se especifica la longitud de contexto efectiva del adaptador ni los idiomas cubiertos por el dataset de entrenamiento. El dataset agentic_tools tiene 3.083 filas, lo que puede limitar la generalizacion a dominios no representados.
-- Restricciones de licencia para uso comercial: la licencia es Apache 2.0, que permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct tambien es Apache 2.0, por lo que no se identifican restricciones adicionales.
-- Caveats para produccion: el adaptador se entrena con un formato de prompt concreto (bench-v2 renderer, ChatML + etiquetas tool_call); usarlo con otro formato puede degradar el rendimiento. El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad. El tamano del repo es 0.0 GB, lo que puede indicar que los pesos del adaptador no estan subidos o son muy pequenos; conviene verificar la integridad del repositorio antes de usarlo. No se documentan pruebas de robustez, seguridad ni evaluaciones en produccion.
+- El modelo es un adaptador LoRA: requiere cargar primero Qwen/Qwen2.5-0.5B-Instruct y aplicar el adaptador, o usar el checkpoint merged.
+- Tamano de 0.5B: capacidad de razonamiento limitada en comparacion con modelos de 3B o mayores; los benchmarks propios muestran un rendimiento de argumentos (Strict/Args) de solo 45.7%, lo que indica debilidades en la generacion exacta de parametros.
+- Riesgo de alucinacion en la seleccion de herramientas y argumentos, especialmente fuera de la distribucion del dataset de entrenamiento.
+- Los benchmarks son propios del autor (sakthai-bench-v2) y no han sido validados de forma independiente.
+- Cobertura linguistica limitada a tailandes e ingles; no se garantiza un buen comportamiento en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El autor recomienda versiones posteriores (v8) en el leaderboard; v4 se considera una release intermedia.
+- No se documentan tecnicas de mitigacion de sesgos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v4
+- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v4
+- Checkpoint merged v4: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v4
+- Version posterior v8 (adaptador): https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v8
+- Version posterior v8 (merged): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-cycle-suite-v1
-- Resultados de evaluacion (bench-v2): https://huggingface.co/Nanthasit/sakthai-bench-v2/results/
-- Resultados de evaluacion (v4): https://huggingface.co/Nanthasit/eval_results/sakthai-v4/
-- Version fusionada previa: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v3
+- Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v13
+- Benchmark: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
+- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Dataset canonico del ciclo: https://huggingface.co/datasets/Nanthasit/sakthai-cycle-suite-v1

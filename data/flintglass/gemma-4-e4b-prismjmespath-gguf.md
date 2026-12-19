@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`Gemma-4-E4B-PrismJMESPath-GGUF` es la versión cuantizada en formato GGUF para `llama.cpp` y Ollama del modelo `flintglass/Gemma-4-E4B-PrismJMESPath`, un ajuste fino de la familia Gemma-4-E4B especializado en la generación de expresiones JMESPath para consultas y transformaciones de datos en entornos AWS CLI y DevOps. Lo publica el usuario de Hugging Face `flintglass` bajo licencia Apache-2.0, con un corpus de entrenamiento propio denominado `PrismJMESPath-Hard-Corpus`.
+`Gemma-4-E4B-PrismJMESPath-GGUF` es una cuantizacion GGUF publicada por el usuario `flintglass` del modelo ajustado `flintglass/Gemma-4-E4B-PrismJMESPath`, orientada a la generacion de expresiones JMESPath validas para consultas sobre salidas de AWS CLI y flujos de trabajo DevOps. Se distribuye en formato GGUF para su uso con `llama.cpp` y Ollama, lo que facilita su despliegue en entornos locales y en pipelines de automatizacion sin depender de APIs externas.
 
-El modelo está orientado a una tarea muy concreta: producir payloads JMESPath válidos y correctos en escenarios considerados difíciles. Según la model card, alcanza un 81,60 % de All-3-Payload Pass@1 en dicho corpus, lo que supone una mejora de 73,80 puntos frente al modelo base, con un 93,20 % de expresiones JMESPath válidas. Su relevancia radica en ser un ejemplo de ajuste fino altamente especializado sobre un modelo pequeño (E4B) distribuido en cuantizaciones ligeras, lo que permite ejecutarlo en hardware de consumo para tareas de automatización de infraestructura.
+El modelo base declarado cuenta con 7.463.013.674 parametros (aproximadamente 7,46 mil millones) y se distribuye bajo licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales. La unica cuantizacion publicada es `Q4_K_M` (4,94 GB), y el autor reporta un 81,60 % de All-3-Payload Pass@1 y un 93,20 % de JMESPath valido sobre el corpus `flintglass/PrismJMESPath-Hard-Corpus`, con una mejora de +73,80 puntos frente al modelo base.
 
-La información disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y benchmarks generales: la model card se limita a describir las cuantizaciones, el resultado en el corpus específico y las instrucciones de uso con Ollama y `llama.cpp`.
+Su relevancia radica en que cubre una tarea muy concreta (generacion de filtros JMESPath para JSON de AWS) donde los modelos generalistas suelen fallar por sintaxis o por seleccion incorrecta de campos, y lo hace en un tamano que cabe en GPU de consumo tras cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de la familia Gemma-4-E4B; detalles de arquitectura no especificados en la model card) |
-| Parametros totales | No disponible (la nomenclatura E4B sugiere un modelo de aproximadamente 4B de parámetros efectivos, pero no se confirma en la información proporcionada) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (4,94 GB), Q5_K_M (5,33 GB), Q8_0 (7,43 GB) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | no disponible (modelo base Gemma-4-E4B; detalles de arquitectura no especificados en la informacion proporcionada) |
+| Parametros totales | 7.463.013.674 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (para `llama.cpp` y Ollama) |
+| Formato de pesos | GGUF (llama.cpp / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-No se proporcionan detalles sobre la arquitectura interna del modelo en la información disponible. El modelo base es `flintglass/Gemma-4-E4B-PrismJMESPath`, a su vez un ajuste fino de un modelo de la familia Gemma-4-E4B. La model card no especifica si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida, ni el número exacto de parámetros o la longitud de contexto.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. El modelo base es `flintglass/Gemma-4-E4B-PrismJMESPath`, del que este repositorio es una conversion a GGUF; los parametros totales registrados en el Hub son 7.463.013.674. No se especifica si emplea atencion completa, atencion lineal u otra variante, ni la longitud de contexto soportada.
 
-El ajuste fino se realizó sobre el corpus `flintglass/PrismJMESPath-Hard-Corpus`, un dataset propio orientado a tareas difíciles de generación de expresiones JMESPath. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. La única métrica de entrenamiento reportada es el rendimiento en dicho corpus: 81,60 % de All-3-Payload Pass@1 y 93,20 % de JMESPath válido, con una mejora de 73,80 puntos sobre el modelo base.
+El ajuste se realizo sobre el corpus `flintglass/PrismJMESPath-Hard-Corpus`, un dataset orientado a generar expresiones JMESPath correctas sobre payloads JSON de AWS CLI. El autor reporta una mejora de +73,80 puntos en All-3-Payload Pass@1 respecto al modelo base y un 93,20 % de expresiones JMESPath validas. No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto orientada a la producción de expresiones JMESPath para consultas y transformaciones de datos JSON.
-- Especialización en escenarios de AWS CLI y DevOps, según las etiquetas del modelo.
-- Generación de payloads JMESPath válidos y correctos en casos difíciles, con una tasa de validez del 93,20 % y un Pass@1 del 81,60 % en el corpus de evaluación.
-- Capacidad de ejecución local mediante `llama.cpp` y Ollama gracias al formato GGUF.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de razonamiento explícito.
-- Soporte multilingüe limitado al inglés según la model card.
+- Generacion de expresiones JMESPath validas para consultas sobre JSON, en particular salidas de AWS CLI.
+- Generacion de texto conversacional en ingles (tag `conversational`).
+- Uso previsto en tareas de DevOps y automatizacion de shell/CLI.
+- Compatible con `llama.cpp` y Ollama mediante GGUF.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Automatización de consultas en AWS CLI: el modelo puede generar expresiones JMESPath para filtrar y transformar la salida JSON de comandos como `aws ec2 describe-instances`, integrándose en scripts de operaciones.
-- Pipelines de DevOps y CI/CD: generación automática de expresiones JMESPath para extraer campos concretos de respuestas de APIs o ficheros de configuración JSON dentro de flujos de despliegue.
-- Asistentes de línea de comandos: integración en herramientas de terminal que ayuden al desarrollador a construir consultas JMESPath complejas a partir de descripciones en lenguaje natural.
-- Validación y corrección de expresiones JMESPath: uso del modelo para proponer alternativas válidas cuando una consulta falla o devuelve resultados inesperados.
-- Procesamiento de respuestas de APIs cloud: extracción de campos relevantes de respuestas JSON de servicios AWS en tareas de monitorización y auditoría.
-- Formación y documentación técnica: generación de ejemplos de expresiones JMESPath para guías internas o materiales de onboarding de equipos de infraestructura.
-- Ejecución local en entornos con recursos limitados: gracias a las cuantizaciones Q4_K_M (4,94 GB) y Q5_K_M (5,33 GB), puede desplegarse en estaciones de trabajo sin GPU dedicada de gama alta.
+- Filtrado de salidas de AWS CLI: el modelo genera expresiones JMESPath para extraer campos concretos de respuestas JSON de comandos como `aws ec2 describe-instances` o `aws s3api list-buckets`, evitando escribir filtros a mano en scripts de operaciones.
+- Automatizacion de scripts de shell en CI/CD: integrado en un paso de pipeline que construye consultas JMESPath dinamicas a partir de descripciones en lenguaje natural, reduciendo errores de sintaxis en scripts de despliegue.
+- Asistentes de terminal para operadores: un asistente local que, dado un JSON de AWS y una pregunta, devuelve la expresion JMESPath lista para pegar en `--query`.
+- Generacion de plantillas de monitorizacion: producir filtros JMESPath reutilizables para dashboards o alertas que consumen salidas JSON de AWS.
+- Documentacion tecnica asistida: generar ejemplos de consultas JMESPath para guias internas de uso de AWS CLI, partiendo de descripciones en ingles.
+- Evaluacion y benchmarking interno: usar el modelo como referencia para medir la calidad de generacion de JMESPath en pipelines de evaluacion propios, dado que el autor publica metricas sobre un corpus concreto.
+- Despliegue local en entornos sin conectividad: al estar en GGUF y caber en GPU de consumo tras cuantizacion Q4_K_M, puede ejecutarse en estaciones de trabajo aisladas con Ollama.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento disponibles provienen de la model card y se refieren al corpus `flintglass/PrismJMESPath-Hard-Corpus`:
+| Metrica | Valor | Contexto |
+|---|---|---|
+| All-3-Payload Pass@1 | 81,60 % | Sobre `flintglass/PrismJMESPath-Hard-Corpus` |
+| Mejora vs base | +73,80 puntos | Misma metrica |
+| JMESPath valido | 93,20 % | Sobre el mismo corpus |
 
-| Metrica | Valor |
-|---|---|
-| All-3-Payload Pass@1 | 81,60 % |
-| Mejora frente al modelo base | +73,80 puntos |
-| JMESPath valido | 93,20 % |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5 GB para la cuantización Q4_K_M (4,94 GB de pesos), 5,5 GB para Q5_K_M (5,33 GB) y 7,5 GB para Q8_0 (7,43 GB), sin contar el overhead de contexto y KV cache.
-- GPU recomendadas: no se especifican en la model card; por tamaño, el modelo es apto para GPUs de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070) en cuantizaciones Q4_K_M y Q5_K_M.
-- Cabe en GPU de consumo: sí, en cuantizaciones Q4_K_M y Q5_K_M en GPUs de 8 GB o superiores; Q8_0 requiere alrededor de 8 GB o más.
-- Opciones de despliegue: `llama.cpp` y Ollama, según la model card (`ollama run hf.co/flintglass/Gemma-4-E4B-PrismJMESPath-GGUF:Q4_K_M`). No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 5 GB en Q4_K_M (tamano del fichero 4,94 GB), mas overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q4_K_M; RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 son suficientes y sobradas para este tamano.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM usando Q4_K_M.
+- Opciones de despliegue: `llama.cpp`, Ollama (`ollama run hf.co/flintglass/Gemma-4-E4B-PrismJMESPath-GGUF:Q4_K_M`), y servidores compatibles con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card únicamente compara el rendimiento frente al modelo base `flintglass/Gemma-4-E4B-PrismJMESPath` (+73,80 puntos en All-3-Payload Pass@1), sin ofrecer tablas comparativas con otras alternativas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en JMESPath | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-PrismJMESPath-GGUF | No disponible | No disponible | 81,60 % Pass@1 en PrismJMESPath-Hard-Corpus | Apache-2.0 | Hugging Face (GGUF) |
-| Modelo base Gemma-4-E4B-PrismJMESPath | No disponible | No disponible | 7,80 % Pass@1 (inferido de la mejora de +73,80 puntos) | Apache-2.0 | Hugging Face |
-| Otras alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Gemma-4-E4B-PrismJMESPath-GGUF | 7,46 B | no disponible | 81,60 % Pass@1 / 93,20 % valido | Apache-2.0 | GGUF en HF |
+| Gemma-4-E4B-PrismJMESPath (base del ajuste) | 7,46 B | no disponible | Referencia base (-73,80 pts) | Apache-2.0 | HF |
+| Modelos generalistas de ~7 B | ~7 B | variable | no disponible | variable | HF |
+
+No se dispone de datos comparativos con modelos similares en la informacion proporcionada; la unica comparacion documentada es frente al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: no se reporta una evaluación de alucinación; el modelo está especializado en una tarea concreta (JMESPath) y su comportamiento fuera de dominio no está caracterizado.
-- Limitaciones de contexto o idioma: el modelo solo declara soporte para inglés (`en`); la longitud de contexto no está especificada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
-- Caveats para producción: la model card no documenta evaluación fuera del corpus PrismJMESPath-Hard-Corpus, ni pruebas de robustez, ni comportamiento en entornos reales de AWS CLI. El número de descargas y likes es cero en el momento de la consulta, lo que indica un modelo muy reciente y sin validación comunitaria. No se especifican requisitos de prompt ni formato de entrada/salida esperado.
+- Entrenado y evaluado unicamente en ingles (tag `language: en`); no hay evidencia de soporte multilingue.
+- Especializado en JMESPath y AWS CLI; su rendimiento fuera de ese dominio no esta documentado.
+- Riesgo de alucinacion en expresiones JMESPath: aunque el 93,20 % son validas sintacticamente, un 6,80 % no lo son, y la validez sintactica no garantiza que la consulta seleccione los campos correctos.
+- No se documenta longitud de contexto; conviene asumir contextos cortos hasta confirmar el limite real.
+- Solo se publica una cuantizacion (Q4_K_M); no hay variantes de mayor o menor precision en este repositorio.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero conviene verificar las condiciones del modelo base Gemma-4 del que deriva.
+- Repositorio con muy pocas descargas (83) y ningun like; no hay evidencia de uso en produccion ni de validacion independiente.
+- No se documenta soporte de tool calling ni de agentes; no debe asumirse en integraciones que lo requieran.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJMESPath-GGUF
+- Repositorio GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJMESPath-GGUF
 - Modelo base: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJMESPath
-- Dataset de entrenamiento/evaluación: https://huggingface.co/datasets/flintglass/PrismJMESPath-Hard-Corpus
+- Dataset de evaluacion/entrenamiento: https://huggingface.co/datasets/flintglass/PrismJMESPath-Hard-Corpus

@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "toonist/AnuLM-Base-v2-400M · Hugging Face",
-      "url": "https://huggingface.co/toonist/AnuLM-Base-v2-400M",
-      "snippet": "Model card: AnuLM-Base-v2-400M (ckpt_base_v2.pt) The second three-language base model: pretrained from scratch on Hindi, English and Python with the multi32k tokenizer, 1.9M steps at batch 4 × 1,024 tokens (about 7.8B tokens) over an 11.3B-token corpus, on one consumer GPU. It is the backbone under every model the AnuLM demo app now serves: chat, speech recognition, captions, image questions ..."
-    },
-    {
-      "title": "toonist/AnuLM-Base-400M · Hugging Face",
-      "url": "https://huggingface.co/toonist/AnuLM-Base-400M",
-      "snippet": "Model card: AnuLM-Base-400M (ckpt_multi36k.pt) The three-language base model: pretrained from scratch on Hindi, English and Python with the multi32k tokenizer, 36,000 steps at batch 8 × 512 (about 150M tokens), on one consumer GPU. It is the checkpoint the translation and question-answering models were fine-tuned from, and the one to continue Hindi or English prose with. Full log: docs ..."
-    }
-  ]
+  "sources": []
 }

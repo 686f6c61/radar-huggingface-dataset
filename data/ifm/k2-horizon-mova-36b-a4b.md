@@ -1,92 +1,101 @@
 # IFM/K2-Horizon-MoVA-36B-A4B
 
 ## Resumen
-K2-Horizon-MoVA-36B-A4B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por IFM, con 36 000 millones de parámetros almacenados y aproximadamente 4 000 millones activados por token. Forma parte de la familia K2-Horizon y su rasgo diferencial es el uso de una atención denominada MoVA (Mixture-of-Values attention), una variante de atención que combina valores de múltiples cabezas o expertos. El modelo está publicado con pesos abiertos, datos de entrenamiento y código de entrenamiento.
 
-El modelo resuelve el problema de obtener rendimiento de gama alta en tareas de razonamiento y agentes con un coste de inferencia reducido, gracias a su ratio de activación de 4B parámetros. Su ventana de contexto nativa es de 524 288 tokens (512K), lo que lo sitúa en el rango de modelos de contexto largo orientados a agentes y documentos extensos.
+K2-Horizon-MoVA-36B-A4B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por IFM, miembro disperso de la familia K2-Horizon. Combina una arquitectura MoE con atención de tipo Mixture-of-Values (MoVA), almacena 36,2 mil millones de parámetros (37,4 mil millones contando embeddings de entrada y cabeza LM) y activa aproximadamente 4 mil millones por token, lo que permite inferencia con coste computacional de un modelo de 4B.
 
-Es relevante ahora porque IFM publica no solo los checkpoints finales, sino también checkpoints intermedios, el dataset de preentrenamiento y midtraining, y el código de entrenamiento, lo que permite reproducir y estudiar la evolución de capacidades a lo largo del entrenamiento. La licencia Apache 2.0 facilita su uso comercial.
+Su relevancia actual radica en que, según la model card, obtiene resultados de nivel frontera en benchmarks de razonamiento y agentes superando a modelos densos abiertos de unos 30B y a modelos MoE de hasta 15 veces su número total de parámetros, además de competir con modelos cerrados de frontera. Soporta una ventana de contexto nativa de 524.288 tokens (512K), se distribuye con pesos abiertos bajo licencia Apache 2.0 y publica datos de entrenamiento, receta y código de entrenamiento, lo que lo convierte en una opción interesante para investigación reproducible y despliegue en producción con requisitos de memoria moderados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con atención MoVA (Mixture-of-Values attention) |
-| Parametros totales | 37 444 792 020 (~37,4B; la model card indica 36B) |
-| Parametros activos | ~4B por token |
-| Longitud de contexto | 524 288 tokens (512K), nativa desde midtraining |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atención Mixture-of-Values (MoVA) |
+| Parametros totales | 36,2B (sin embeddings de entrada ni LM head); 37,4B con ellos (37.444.792.020 según metadatos del Hub) |
+| Parametros activos | 4B |
+| Longitud de contexto | 524.288 tokens (512K) nativos; extendido durante midtraining |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (requiere `custom_code` de `transformers`) |
+| Formato de pesos | safetensors (librería transformers, código personalizado `k2_horizon`) |
 
 ## Arquitectura y entrenamiento
-La arquitectura es un transformer disperso de tipo Mixture-of-Experts: el modelo almacena unos 37,4B parámetros en safetensors y activa aproximadamente 4B por token, lo que reduce el coste computacional por paso de decodificación frente a un modelo denso del mismo tamaño. La innovación destacada es la atención MoVA (Mixture-of-Values attention), que según la model card combina valores de forma mezclada dentro del mecanismo de atención; no se detalla en la información disponible el número de expertos, la estrategia de enrutamiento ni la proporción de capas MoE.
 
-El modelo se entrena en al menos dos fases documentadas: preentrenamiento (dataset `IFM/K2-Horizon-Pretrain-Data`) y midtraining (dataset `IFM/K2-Horizon-Midtrain-Data`), siendo en la fase de midtraining donde se establece el contexto nativo de 524 288 tokens. IFM publica el código de entrenamiento (xllm) y el código de evaluación (Eval360). No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo emplea una arquitectura Mixture-of-Experts con atención Mixture-of-Values (MoVA), una variante de atención que, según la model card, forma parte del diseño característico de la familia K2-Horizon. Con 36,2B parámetros totales y 4B activos por token, el modelo mantiene el coste de inferencia de un 4B denso mientras dispone de la capacidad de representación de un modelo de 36B. El contexto nativo es de 524.288 tokens y se amplió hasta 512K durante la fase de midtraining, de modo que todos los checkpoints posteriores al final de esa fase soportan la ventana completa.
+
+El entrenamiento utiliza los datasets publicados por IFM: TxT360-v2 (pretraining de texto), Code-Reasoning, Math-Reasoning y Pretrain-Behaviors. La model card indica que se publican la receta de datos, el código de entrenamiento (repositorio `ifm-ai/xllm`) y el código de evaluación (`ifm-ai/Eval360`), además de checkpoints intermedios para estudiar la evolución de capacidades a lo largo del entrenamiento. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición porcentual del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
-- Generación de texto conversacional en inglés.
-- Razonamiento y tareas agénticas: la model card destaca resultados competitivos en benchmarks de agentes y razonamiento.
-- Contexto largo: ventana nativa de 512K tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidad de ejecución con bajo coste por token gracias a los ~4B parámetros activos.
-- No se documentan en la información disponible capacidades de visión, audio, tool calling explícito ni modo de razonamiento dedicado; deben verificarse en la documentación del autor antes de asumirlas.
+
+- Generación de texto conversacional en inglés, con soporte multi-turno.
+- Razonamiento y resolución de problemas, con datasets específicos de Math-Reasoning y Code-Reasoning en el entrenamiento.
+- Generación y razonamiento sobre código.
+- Capacidades agénticas y de razonamiento multi-paso, según los benchmarks de agentes citados en la model card.
+- Ventana de contexto de 512K tokens, adecuada para documentos extensos y conversaciones largas.
+- Checkpoints intermedios publicados para análisis de capacidades.
+- No se indica soporte de visión, audio, tool calling ni modo de pensamiento explícito en la información disponible.
 
 ## Casos de uso
-- Análisis de documentación extensa: con 512K tokens de contexto, el modelo puede ingerir contratos, informes o bases de código completas en una sola pasada sin fragmentación.
-- Agentes autónomos multi-paso: su perfil de 4B parámetros activos permite ejecutar bucles de razonamiento y llamadas a herramientas con menor coste de inferencia que un modelo denso equivalente.
-- Asistentes conversacionales de atención al cliente: la ventana larga mantiene el historial completo de la conversación y el contexto del cliente sin truncar.
-- Procesamiento por lotes de texto a gran escala: el bajo número de parámetros activos reduce el coste por token en pipelines de generación masiva.
-- Investigación sobre entrenamiento de MoE: la publicación de checkpoints intermedios, datos y código permite estudiar la evolución de capacidades durante el entrenamiento.
-- Reproducción y ajuste fino: la licencia Apache 2.0 y los pesos en safetensors permiten adaptar el modelo a dominios específicos y desplegarlo en producción propia.
-- Evaluación comparativa de arquitecturas de atención: la atención MoVA puede compararse frente a atención estándar en tareas de contexto largo.
+
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 512K tokens, manteniendo el coste de inferencia de un modelo de 4B activos.
+- Análisis de documentos largos: resumen, extracción de información y preguntas y respuestas sobre contratos, informes o bases de código completas que superan ampliamente el contexto de modelos densos de 30B.
+- Generación de código en producción: su entrenamiento con Code-Reasoning y su rendimiento en benchmarks de razonamiento lo hacen apto para asistencia de programación y revisión de código en pipelines de desarrollo.
+- Agentes autónomos y flujos multi-paso: la model card destaca resultados competitivos en benchmarks agénticos, por lo que es adecuado para tareas que requieren planificación y ejecución encadenada.
+- Razonamiento matemático y análisis cuantitativo: con el dataset Math-Reasoning en el entrenamiento, puede emplearse en resolución de problemas y verificación de cálculos.
+- Investigación en eficiencia de modelos MoE: la publicación de checkpoints intermedios, datos y código de entrenamiento permite estudiar la evolución de capacidades y reproducir el entrenamiento.
+- Despliegue con recursos limitados: al activar 4B parámetros por token, puede servir cargas de trabajo de nivel 36B en infraestructura con menos VRAM que un modelo denso equivalente.
 
 ## Benchmarks y rendimiento
-La model card incluye una tabla comparativa con modelos abiertos (Nemotron 3 Ultra, Nemotron 3 Super, G9v3-39A5B, Qwen3.6-35B-A3B, Muse Glimmer-30B, Gemma 4 31B-it) y afirma resultados de primer nivel en benchmarks de agentes y razonamiento. Sin embargo, en la información proporcionada solo se incluye el encabezado y las filas de número de parámetros y parámetros activos de dicha tabla; los valores numéricos de los benchmarks no están disponibles.
 
-| Modelo | Params totales | Params activos |
+La model card incluye una tabla comparativa frente a Nemotron 3 Ultra (550B), Nemotron 3 Super (120B), G9v3-39A5B (39B), Qwen3.6-35B-A3B (35B), Muse Glimmer-30B (30B) y Gemma 4 31B-it (31B). Sin embargo, en la información proporcionada solo se muestran las dos primeras filas (número de parámetros y parámetros activados), por lo que los valores numéricos de los benchmarks no están disponibles.
+
+| Modelo | Params | Params activos |
 |---|---|---|
 | K2-Horizon-MoVA-36B-A4B | 36B | 4B |
-| Nemotron 3 Ultra | 550B | 55B |
-| Nemotron 3 Super | 120B | 12B |
+| Nemotron 3 Ultra | 550B | no disponible |
+| Nemotron 3 Super | 120B | no disponible |
 | G9v3-39A5B | 39B | no disponible |
 | Qwen3.6-35B-A3B | 35B | no disponible |
 | Muse Glimmer-30B | 30B | no disponible |
 | Gemma 4 31B-it | 31B | no disponible |
 
-No se han publicado en la información disponible los resultados numéricos por benchmark (MMLU, HumanEval, GSM8K, etc.).
+La model card afirma que el modelo supera a modelos densos abiertos de aproximadamente 30B y a MoE de hasta 15 veces su tamaño total en benchmarks agénticos y de razonamiento, y que compite con modelos cerrados de frontera, pero los resultados concretos por benchmark no se han publicado en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: con pesos en bf16/fp16, el modelo requiere aproximadamente 75 GB solo para pesos, más caché KV; con cuantización a 8 bits, unos 38 GB, y a 4 bits, unos 19 GB (estimaciones a partir de los 37,4B parámetros, no confirmadas por el autor).
-- GPU recomendadas: para bf16 se necesitan varias GPU de 80 GB (A100, H100) o una H200; para cuantización de 4-8 bits puede caber en una RTX 4090 (24 GB) o A6000 (48 GB), con margen limitado por la caché KV a contexto largo.
-- Contexto largo: 512K tokens implican una caché KV muy grande; el despliegue a contexto completo requiere hardware con memoria abundante o técnicas de atención eficiente.
-- Opciones de despliegue: `transformers` con `custom_code` (requerido por la arquitectura MoVA); no se confirma soporte en vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa basada en el tamaño, con pesos en bf16 (37,4B parámetros) se requerirían aproximadamente 75 GB solo para pesos; en cuantización de 8 bits, unos 37 GB; en 4 bits, unos 19 GB, más la caché KV correspondiente a la ventana de contexto utilizada.
+- GPU recomendadas: no disponible. Por tamaño de pesos, un despliegue en bf16 requeriría GPUs de clase A100 80GB o H100; en cuantizaciones bajas podría caber en GPUs consumer de 24 GB (RTX 4090) con contexto reducido.
+- Opciones de despliegue: la librería indicada es transformers con código personalizado (`k2_horizon`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Params totales | Params activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| K2-Horizon-MoVA-36B-A4B | 36B | 4B | 512K | Apache 2.0 | Pesos, datos y código abiertos |
-| Qwen3.6-35B-A3B | 35B | no disponible | no disponible | no disponible | no disponible |
-| G9v3-39A5B | 39B | no disponible | no disponible | no disponible | no disponible |
-| Gemma 4 31B-it | 31B | denso | no disponible | no disponible | no disponible |
+| K2-Horizon-MoVA-36B-A4B | 36B (37,4B con embeddings) | 4B | 524.288 tokens | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Qwen3.6-35B-A3B | 35B | no disponible | no disponible | no disponible | citado como modelo abierto en la model card |
+| G9v3-39A5B | 39B | no disponible | no disponible | no disponible | citado como modelo abierto en la model card |
+| Muse Glimmer-30B | 30B | no disponible | no disponible | no disponible | citado como modelo abierto en la model card |
+| Gemma 4 31B-it | 31B | no disponible | no disponible | no disponible | citado como modelo abierto en la model card |
+| Nemotron 3 Super | 120B | no disponible | no disponible | no disponible | citado como modelo abierto en la model card |
 
-La comparativa se limita a los datos de tamaño que aparecen en la tabla de la model card; no hay datos de rendimiento ni de contexto de los modelos alternativos en la información disponible.
+Los datos de contexto, licencia y disponibilidad de los modelos comparables no están disponibles en la información proporcionada. La model card afirma que K2-Horizon-MoVA-36B-A4B supera a estos modelos en benchmarks agénticos y de razonamiento, pero los valores concretos no se han publicado en la información disponible.
 
 ## Limitaciones y advertencias
-- Idioma: el modelo solo declara soporte de inglés; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: no se documentan medidas específicas de mitigación en la información disponible.
-- Sesgos: no se documentan evaluaciones de sesgo o seguridad.
-- Contexto largo: aunque la ventana nativa es de 512K tokens, el rendimiento efectivo en contextos muy largos no está verificado con datos públicos en la información disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero debe revisarse el cumplimiento de las licencias de los datasets publicados.
-- Despliegue: requiere `custom_code` en `transformers`; la compatibilidad con motores de inferencia populares no está confirmada, lo que puede complicar la puesta en producción.
-- Tamaño del repositorio: 5167,6 GB, lo que implica una descarga y almacenamiento considerables.
+
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no se documenta en la model card; como todo modelo de lenguaje, es un riesgo a considerar en producción.
+- Idioma: el modelo solo declara soporte de inglés (`en`), por lo que su rendimiento en castellano u otros idiomas no está garantizado.
+- Licencia: Apache 2.0 permite uso comercial con atribución; no se indican restricciones adicionales en la información disponible.
+- Código personalizado: requiere `trust_remote_code` o la implementación `k2_horizon` para cargarse con transformers, lo que implica revisar el código antes de ejecutarlo en producción.
+- Contexto: aunque la ventana es de 512K tokens, el coste de memoria de la caché KV crece con la longitud del contexto; no se dispone de datos sobre degradación de calidad en contextos muy largos.
+- Tamaño del repositorio: 5.167,6 GB, lo que implica un coste de almacenamiento y descarga considerable.
+- Benchmarks: los resultados detallados no están disponibles en la información proporcionada, por lo que las afirmaciones de rendimiento de la model card no se han podido verificar.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B
 - Código de entrenamiento: https://github.com/ifm-ai/xllm
 - Código de evaluación: https://github.com/ifm-ai/Eval360
 - Datos de entrenamiento: https://github.com/ifm-ai/DATA_NAVIGATOR
-- Dataset de preentrenamiento: https://huggingface.co/datasets/IFM/K2-Horizon-Pretrain-Data
-- Dataset de midtraining: https://huggingface.co/datasets/IFM/K2-Horizon-Midtrain-Data
+- Paper (arXiv): arxiv:2611.21003

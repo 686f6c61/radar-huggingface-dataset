@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Wrist Pose Rehab es un modelo de estimacion de pose basado en YOLO Pose, desarrollado por el usuario aymenmk7 (Mokhtari Aymen Az Islem) y publicado en Hugging Face bajo el identificador `aymenmk7/wrist-pose-rehab`. Se trata de un modelo de vision por computador entrenado especificamente para detectar y rastrear tres keypoints relacionados con la muneca, con el objetivo de dar soporte a tareas de seguimiento de movimiento y prototipos de rehabilitacion.
+Wrist Pose Rehab es un modelo de vision por computador para deteccion de pose y keypoints, desarrollado por el autor de Hugging Face aymenmk7 (Mokhtari Aymen Az Islem) y publicado en el repositorio `aymenmk7/wrist-pose-rehab`. Se basa en la arquitectura YOLOv8s-Pose de Ultralytics y se ha entrenado desde cero para detectar tres keypoints relacionados con la muneca, con el objetivo de apoyar el seguimiento de movimiento, el analisis de movimiento y la investigacion en asistencia a la rehabilitacion.
 
-El modelo emplea la arquitectura YOLO Pose del framework Ultralytics y se distribuye en formato PyTorch (fichero `best.pt`). No es un modelo de lenguaje ni un modelo multimodal generativo: es un detector de keypoints de proposito especifico, pensado para analizar imagenes o video y extraer coordenadas de puntos anatomicos de la muneca.
+El modelo resuelve una tarea acotada: localizar una mano y estimar tres puntos clave de la muneca en una imagen. Frente a los modelos de pose generalistas (17 keypoints corporales o 21 keypoints de mano de MediaPipe), esta especializacion reduce la salida a tres coordenadas, lo que simplifica el postprocesado en prototipos de rehabilitacion. Es relevante ahora como ejemplo de fine-tuning ligero de YOLOv8-Pose en un dominio sanitario concreto, aunque su madurez es experimental: 99 descargas, 0 likes y repo de 0.0 GB.
 
-Su relevancia es limitada y experimental: el repositorio registra cero descargas y cero likes en el momento de la consulta, el tamano del repositorio es de 0.0 GB y la model card no documenta dataset, metricas ni licencia. Debe considerarse un prototipo de investigacion, no un componente listo para produccion.
+No es un modelo de lenguaje: no tiene parametros de lenguaje, contexto de texto ni capacidades de generacion. La ficha se adapta a su naturaleza de modelo de vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO Pose (Ultralytics) |
+| Arquitectura | YOLOv8s-Pose (Ultralytics) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 640 x 640) |
+| Tipos de cuantizacion | no disponible (pesos `best.pt` en PyTorch; no se documentan variantes ONNX, TensorRT ni INT8) |
+| Idiomas soportados | no aplica |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`best.pt`) |
+| Formato de pesos | `best.pt` (PyTorch / Ultralytics) |
+| Tarea | Pose estimation / keypoint detection |
+| Numero de keypoints | 3 |
+| Framework | PyTorch / Ultralytics |
+| Tamano del repo | 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura YOLO Pose de Ultralytics, una familia de detectores de un solo paso (single-stage) que combinan deteccion de objetos con regresion de keypoints. La salida incluye, por cada instancia detectada, una caja delimitadora y las coordenadas de los tres keypoints de muneca definidos en el dataset de entrenamiento. El framework de desarrollo es PyTorch sobre la libreria Ultralytics.
+El modelo emplea YOLOv8s-Pose, un detector de una etapa con cabeza de keypoints que predice simultaneamente cajas delimitadoras y coordenadas de puntos clave. La variante "s" (small) es la version pequena de la familia YOLOv8-Pose, pensada para un equilibrio entre precision y coste computacional. El modelo se inicializo desde el fichero de configuracion `yolov8s-pose.yaml` con pesos aleatorios, es decir, entrenamiento desde cero sin transfer learning desde los checkpoints preentrenados de Ultralytics.
 
-No se dispone de informacion sobre el numero de imagenes de entrenamiento, la composicion del dataset, el numero de epocas, las funciones de perdida empleadas ni si se aplico algun tipo de aumento de datos. Tampoco se documenta el tamano concreto de la variante YOLO Pose utilizada (n, s, m, l o x). La model card unicamente indica que el modelo fue entrenado para detectar tres keypoints relacionados con la muneca.
+La configuracion de entrenamiento documentada es: 100 epocas, imagenes de 640 x 640, batch size 32, optimizador SGD con learning rate inicial de 0.01 y precision mixta (AMP) activada. No se especifican el numero de imagenes del dataset, su composicion, el origen de las anotaciones ni si hubo aumento de datos o validacion cruzada. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.), lo cual es coherente con un proyecto de entrenamiento estandar sobre Ultralytics.
 
 ## Capacidades
 
-- Deteccion de keypoints de muneca: estima tres puntos anatomicos por instancia detectada.
-- Seguimiento de movimiento: permite rastrear la posicion de la muneca a lo largo de secuencias de imagenes o video.
-- Inferencia sobre imagenes individuales y flujos de video mediante la API de Ultralytics (`model("test_image.jpg")`).
-- Extraccion programatica de coordenadas de keypoints a traves del atributo `result.keypoints`.
-- Integracion sencilla con Python mediante `ultralytics` y `huggingface_hub`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No dispone de modo de razonamiento ni de capacidades de audio o vision generativa.
+- Deteccion de una mano en imagen y prediccion de tres keypoints de muneca.
+- Salida de coordenadas de keypoints accesible via `result.keypoints.xy` en la API de Ultralytics.
+- Integracion directa con el ecosistema Ultralytics (entrenamiento, validacion, exportacion a otros formatos mediante la CLI de la libreria).
+- Procesamiento de imagen individual; no se documenta soporte de video, tracking multi-objeto ni procesamiento por lotes mas alla del estandar de Ultralytics.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues.
+- No se documenta modo "thinking", audio ni ninguna capacidad adicional.
 
 ## Casos de uso
 
-- Seguimiento de ejercicios de rehabilitacion de muneca: el modelo puede procesar video de una sesion y registrar la trayectoria de los tres keypoints para cuantificar el rango de movimiento del paciente.
-- Analisis de movimiento en investigacion: permite extraer series temporales de coordenadas de muneca para estudios de biomecanica o comparativas entre sujetos.
-- Prototipos de asistencia en rehabilitacion: integrado en una aplicacion de escritorio o web que muestre en tiempo real la posicion de la muneca sobre la imagen capturada por camara.
-- Evaluacion de adherencia a ejercicios: combinado con logica de umbrales sobre las coordenadas, puede detectar si el paciente completa el recorrido esperado durante un ejercicio guiado.
-- Generacion de datasets anotados: las detecciones del modelo pueden servir como preanotaciones para revisar y corregir manualmente en nuevas sesiones de captura.
-- Docencia y demos de vision por computador: ejemplo practico de fine-tuning de YOLO Pose sobre un dominio acotado (muneca) para ilustrar el flujo completo con Ultralytics.
-- Integracion en pipelines de analisis offline: procesado por lotes de grabaciones para generar informes de movimiento con coordenadas por fotograma.
+- Seguimiento de movimiento de muneca en prototipos de rehabilitacion: el modelo estima tres puntos clave por fotograma y permite calcular angulos o desplazamientos relativos entre ellos para medir rangos de movimiento en sesiones guiadas.
+- Analisis de movimiento en investigacion: al reducir la salida a tres coordenadas, facilita la construccion de series temporales de posicion de muneca a partir de video grabado, sin el coste de postprocesar 17 o 21 keypoints.
+- Prototipos de asistencia a la rehabilitacion: integrado en una aplicacion de escritorio o web que capture imagen de camara y muestre feedback visual al paciente sobre la posicion de la muneca.
+- Experimentos docentes de vision por computador: sirve como ejemplo reproducible de entrenamiento from scratch de YOLOv8-Pose con un dataset propio y pocos keypoints.
+- Validacion de pipelines de keypoint detection: util para comparar el comportamiento de YOLOv8s-Pose especializado frente a modelos generalistas en una tarea acotada.
+- Filtrado previo en sistemas de captura: como etapa rapida que localiza la mano y la muneca antes de pasar la region de interes a un modelo mas costoso de analisis de mano completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como mAP, precision, recall ni error medio de keypoints (OKS), ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que el modelo se probo cargandolo desde Hugging Face y ejecutando inferencia sobre una imagen de test, con deteccion de una mano y prediccion de tres keypoints. No hay metricas de precision (mAP, PCK, OKS), ni curvas de entrenamiento, ni comparacion cuantitativa con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo YOLO Pose de Ultralytics, la inferencia en GPU consumer es viable en la practica, pero no se documenta la variante concreta ni el consumo.
-- GPU recomendadas: no disponible. Cualquier GPU compatible con PyTorch y CUDA puede ejecutar la inferencia; tambien es posible ejecutar en CPU.
-- Cabe en GPU consumer: previsiblemente si, dado el tipo de modelo, aunque no hay datos confirmados en la informacion proporcionada.
-- Opciones de despliegue: Ultralytics (Python), exportacion a formatos soportados por Ultralytics (ONNX, TensorRT, etc.) si el usuario la realiza; no se documenta ningun despliegue concreto.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la documentacion. Por la arquitectura YOLOv8s-Pose y la entrada de 640 x 640, es esperable un consumo bajo (del orden de cientos de MB a 1-2 GB en FP32/FP16), pero no hay dato publicado.
+- GPU recomendadas: no disponible. Al ser un modelo pequeno de deteccion, cabe en GPU consumer; no se documenta ninguna GPU concreta.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM; no confirmado por el autor.
+- Opciones de despliegue: Ultralytics (PyTorch) es la via documentada. La exportacion a ONNX, TensorRT, OpenVINO o TFLite es posible a traves de la propia libreria Ultralytics, pero no se documenta en la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Keypoints | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Wrist Pose Rehab (`aymenmk7/wrist-pose-rehab`) | YOLO Pose, dominio especifico | 3 (muneca) | no disponible | Hugging Face, 0 descargas |
-| YOLO Pose generico (Ultralytics) | YOLO Pose, proposito general | 17 (cuerpo humano) | AGPL-3.0 / comercial segun Ultralytics | Ampliamente disponible |
-| MediaPipe Pose | Estimacion de pose por puntos | 33 (cuerpo) | Apache 2.0 (MediaPipe) | Disponible via Google |
+| Modelo | Parametros | Keypoints | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wrist Pose Rehab (YOLOv8s-Pose) | no disponible | 3 (muneca) | imagen 640 x 640 | no disponible | Hugging Face, `best.pt` |
+| YOLOv8s-Pose preentrenado (Ultralytics) | no disponible | 17 (cuerpo) | imagen configurable | AGPL-3.0 (Ultralytics) | Ultralytics / GitHub |
+| MediaPipe Hands | no disponible | 21 (mano) | imagen RGB | Apache 2.0 | Google / pip |
+| YOLO11-Pose (Ultralytics) | no disponible | 17 (cuerpo) | imagen configurable | AGPL-3.0 (Ultralytics) | Ultralytics / GitHub |
 
-La comparativa es orientativa: los modelos genericos de pose cubren el cuerpo completo con muchas mas keypoints, mientras que este modelo se limita a tres puntos de la muneca y no documenta metricas que permitan comparar su precision.
+La comparativa es cualitativa: no hay metricas publicadas del modelo de Wrist Pose Rehab que permitan comparar precision frente a estas alternativas. La diferencia principal es el numero de keypoints (3 frente a 17 o 21) y el entrenamiento from scratch sobre un dataset propio no documentado.
 
 ## Limitaciones y advertencias
 
-- El rendimiento depende de la calidad de imagen y de la posicion de la camara, segun indica el propio autor.
-- El modelo esta disenado unicamente para los keypoints representados en su dataset de entrenamiento; no generaliza a otras partes del cuerpo.
-- Es un modelo de investigacion experimental y no un dispositivo medico certificado; no debe sustituir la evaluacion de un profesional sanitario.
-- No se documenta la licencia, por lo que el uso comercial presenta incertidumbre legal y requiere contactar con el autor.
-- No se publican metricas de rendimiento, dataset ni detalles de entrenamiento, lo que impide evaluar su fiabilidad de forma objetiva.
-- El repositorio aparece con 0 descargas y 0 likes y un tamano de 0.0 GB, lo que sugiere que los pesos podrian no estar correctamente subidos o que el modelo no ha sido validado por la comunidad.
-- Riesgo de alucinacion no aplica en el sentido de modelos generativos, pero si existe riesgo de falsos positivos y detecciones erroneas de keypoints en condiciones de oclusion o mala iluminacion.
-- No hay informacion sobre sesgos del dataset de entrenamiento (demografia, tonos de piel, condiciones de captura).
+- Sesgos conocidos: no documentados. Al entrenarse from scratch con un dataset propio no descrito, el sesgo dependera de la distribucion de imagenes, iluminacion, camaras y sujetos usados en el entrenamiento.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos o keypoints mal localizados en imagenes fuera de dominio.
+- Limitaciones de contexto o idioma: no aplica idioma; la limitacion es de dominio visual. El rendimiento depende de calidad de imagen, iluminacion y posicion de camara, segun el propio autor.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible en el repositorio. Ademas, al derivar de Ultralytics YOLOv8, es previsible que apliquen las condiciones de la licencia AGPL-3.0 de Ultralytics, lo que condiciona el uso comercial; conviene verificarlo antes de produccion.
+- Caveat sanitario: el autor indica explicitamente que es un modelo experimental de investigacion y no un dispositivo medico certificado; no debe sustituir una evaluacion medica profesional.
+- Caveat de produccion: el modelo se ha validado solo con una prueba de inferencia sobre una imagen; no hay validacion sistematica, ni metricas, ni pruebas de robustez. No es apto para uso clinico ni para decisiones automatizadas sin validacion adicional.
+- El dataset de entrenamiento no esta documentado (tamano, origen, anotadores, consentimiento), lo que impide evaluar su generalizacion y sus implicaciones eticas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aymenmk7/wrist-pose-rehab
-- GitHub del autor: https://github.com/aymen0770/Wrist-Pose-Rehab
+- Repositorio del proyecto en GitHub: https://github.com/aymen0770/Wrist-Pose-Rehab
+- Perfil del autor en GitHub: https://github.com/aymen0770

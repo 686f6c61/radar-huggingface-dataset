@@ -2,100 +2,94 @@
 
 ## Resumen
 
-tmlr-reviewer Qwen3.5-4B v6 es un ajuste fino del modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario KiungYang, orientado a la generacion de revisiones de calidad metodologica (soundness) para articulos enviados a TMLR (Transactions on Machine Learning Research). El modelo se entrena para operar dentro de un bucle de agente con uso de herramientas, de modo que recibe un articulo y produce puntos de revision estructurados comparables a los de revisores humanos de referencia.
+tmlr-reviewer Qwen3.5-4B v6 es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-4B desarrollado por el usuario KiungYang, entrenado con GRPO (Group Relative Policy Optimization) sobre 1.000 articulos de TMLR (Transactions on Machine Learning Research) para generar revisiones de solidez ("soundness reviews") dentro de un bucle de agente que utiliza herramientas. El modelo resuelve una tarea muy concreta: evaluar la solidez metodologica de articulos cientificos y producir puntos criticos que coincidan con las referencias de revisores de TMLR, medido mediante Macro F1.
 
-El entrenamiento emplea GRPO (Group Relative Policy Optimization) sobre 1.000 articulos de TMLR, una variante de aprendizaje por refuerzo que optimiza directamente la metrica objetivo (F1 macro frente a los puntos de referencia) en lugar de depender solo de supervision supervisada. El repositorio publicado contiene exclusivamente checkpoints de inferencia (pesos safetensors, configuracion, tokenizer, chat template y processor config), sin estados de optimizador ni de entrenador, lo que facilita su despliegue directo.
+Este repositorio concreto no contiene un unico modelo, sino un conjunto de checkpoints intermedios del entrenamiento GRPO (cada carpeta `checkpoints/step-XXX/` incluye unicamente ficheros de inferencia: safetensors, config, generation config, tokenizer, chat template y processor config). El modelo final seleccionado es el step 160, publicado tambien junto al bucle de agente en el repositorio `KiungYang/tmlr-reviewer-qwen3.5-4b-v6`. El modelo tiene 4.000 millones de parametros (segun el nombre del modelo base) y procesa entradas de imagen y texto, lo que resulta relevante para revisar articulos que incluyen figuras.
 
-La relevancia de esta publicacion es doble: por un lado, demuestra la aplicacion de RL a una tarea de evaluacion cientifica con metricas objetivas y intervalos de confianza reportados; por otro, publica la evolucion completa por pasos del entrenamiento, lo que permite analizar la dinamica de convergencia y la degradacion posterior al paso optimo. El checkpoint final seleccionado es el paso 160.
+La relevancia actual radica en que demuestra un caso de uso especializado de agentes con tool calling aplicado a revision cientifica automatizada, con una mejora medible sobre el modelo base (F1 +0,026 en test, con intervalo de confianza bootstrap del 95% de [+0,004, +0,049]).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-4B |
-| Parametros totales | 4B (heredados del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B; detalles internos no disponibles) |
+| Parametros totales | 4B (segun denominacion del modelo base; no se detalla en la model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (mas config, generation config, tokenizer, chat template y processor config) |
+| Licencia | Apache 2.0 (con enlace a la licencia del modelo base) |
+| Formato de pesos | safetensors (solo ficheros de inferencia: safetensors, config, generation config, tokenizer, chat template, processor config) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer multimodal de 4.000 millones de parametros con capacidad de procesamiento image-text-to-text. Sobre esa base se aplica un ajuste fino con GRPO, un algoritmo de optimizacion por politica proximal que estima la ventaja de cada respuesta comparandola con un grupo de muestras generadas para el mismo prompt, sin necesidad de un modelo critico separado. El objetivo de recompensa es el F1 macro de los puntos de soundness generados frente a los puntos de referencia de TMLR, con las revisiones invalidas puntuadas como cero.
+El modelo parte de Qwen/Qwen3.5-4B, un modelo multimodal de tipo image-text-to-text con 4.000 millones de parametros. Sobre esa base se aplica un ajuste fino con GRPO (Group Relative Policy Optimization), un algoritmo de aprendizaje por refuerzo que optimiza recompensas grupales, en este caso orientadas a la coincidencia entre los puntos de solidez generados y los puntos de referencia de revisores de TMLR.
 
-El conjunto de entrenamiento consta de 1.000 articulos de TMLR. El modelo se entrena para operar dentro de un bucle de agente con uso de herramientas, lo que implica que la generacion de la revision se produce en un contexto multi-paso donde el modelo puede invocar herramientas antes de emitir su evaluacion. El repositorio publica checkpoints cada 10 pasos desde el paso 10 hasta el 190, ademas del paso 199, y el autor identifica el paso 160 como el modelo final seleccionado. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas previas de SFT o DPO.
+El entrenamiento se realizo sobre 1.000 articulos de TMLR y el modelo se ejecuta dentro de un bucle de agente con uso de herramientas (tool-using agent loop), lo que implica que el modelo interactua con herramientas externas para producir la revision. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo etapas adicionales de RLHF o DPO. El repositorio publica checkpoints intermedios (pasos 10 a 199 en intervalos de 10, con subidas en orden 199, 160, 50, 100, 120, 140, 180 y el resto), todos ellos sin estados de optimizador, scheduler, RNG ni trainer, es decir, solo pesos de inferencia.
 
 ## Capacidades
 
-- Generacion de revisiones cientificas estructuradas: produce puntos de evaluacion de soundness metodologica para articulos de machine learning.
-- Operacion en bucle de agente con uso de herramientas: el modelo esta disenado para ejecutarse dentro de un agent loop que orquesta llamadas a herramientas antes de emitir la revision.
-- Procesamiento multimodal image-text-to-text: hereda del modelo base la capacidad de recibir entradas de imagen y texto.
-- Razonamiento multi-paso: el formato de agente implica descomponer la tarea de revision en pasos intermedios.
-- Generacion de texto en general: al ser un ajuste de Qwen3.5-4B, conserva las capacidades linguisticas del base, aunque no se documentan en la informacion disponible.
-- Soporte de tool calling / function calling: implicito en el diseno del agent loop, aunque no se detalla la interfaz exacta en la model card.
-- Capacidades multilingues: no disponible.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto orientada a revision cientifica: produce puntos de solidez ("soundness points") sobre articulos de TMLR.
+- Procesamiento multimodal de entrada imagen-texto: puede recibir figuras o imagenes junto con texto, segun el pipeline `image-text-to-text` declarado.
+- Soporte de tool calling / function calling dentro de un bucle de agente, segun la model card ("tool-using agent loop").
+- Razonamiento multi-paso implicito en el bucle de agente que orquesta la revision.
+- Capacidades multilingues: no disponibles (idiomas no declarados en la model card).
+- Capacidades especiales: no se mencionan modos de razonamiento adicionales, vision avanzada, audio ni otras modalidades distintas de imagen-texto.
 
 ## Casos de uso
 
-- Revision asistida de articulos para TMLR: el modelo recibe un paper y genera puntos de soundness comparables a los de revisores humanos, sirviendo como borrador o segunda opinion para editores y revisores. Es adecuado porque fue entrenado especificamente con ese objetivo y metrica.
-- Triaje editorial previo: un editor puede ejecutar el modelo sobre envios recientes para detectar debilidades metodologicas evidentes antes de asignar revisores humanos, reduciendo la carga inicial.
-- Investigacion sobre RL para evaluacion cientifica: los checkpoints intermedios permiten estudiar la curva de aprendizaje, el sobreajuste y la varianza entre ejecuciones, ya que el autor reporta dos ejecuciones en test.
-- Formacion de revisores noveles: las revisiones generadas pueden usarse como material didactico para mostrar que tipo de criticas metodologicas se esperan en una revista.
-- Analisis de calidad de datasets cientificos: el modelo puede adaptarse para puntuar la solidez metodologica de articulos en corpus de investigacion, filtrando trabajos con debilidades notables.
-- Benchmarking de agentes con herramientas: al publicarse junto al agent loop en el repositorio principal, sirve como referencia reproducible para evaluar pipelines de agentes en tareas de evaluacion de texto largo.
-- Auditoria de consistencia entre revisiones: comparar la salida del modelo con la de revisores humanos permite detectar sesgos o puntos ciegos sistematicos en el proceso editorial.
+- Revision automatizada de articulos cientificos: el modelo puede ejecutarse dentro del bucle de agente del repositorio `KiungYang/tmlr-reviewer-qwen3.5-4b-v6` (carpeta `demo/`) apuntando a un checkpoint de este repositorio para generar puntos de solidez sobre un articulo de TMLR, comparables a los de revisores humanos.
+- Asistencia a revisores humanos: generar borradores de puntos criticos sobre la solidez metodologica de un manuscrito antes de la revision formal, aprovechando la mejora de F1 sobre el modelo base (+0,026 en test).
+- Analisis de articulos con figuras: gracias a su pipeline image-text-to-text, puede incorporar figuras y graficos del articulo al proceso de revision.
+- Evaluacion comparativa de checkpoints: este repositorio permite seleccionar entre distintos pasos de entrenamiento (por ejemplo, step 160 con F1 test medio 0,336 frente a step 50 con F1 dev 0,275) para estudiar la dinamica del entrenamiento GRPO.
+- Investigacion sobre agentes con herramientas: el modelo sirve como caso de estudio para analizar como el ajuste con GRPO afecta al comportamiento de un agente que usa herramientas en una tarea de evaluacion estructurada.
+- Generacion de datasets de revision sintetica: los puntos de solidez generados pueden usarse como datos de partida para entrenar o evaluar otros sistemas de revision cientifica, siempre que se valide su calidad con un juez o revisor humano.
 
 ## Benchmarks y rendimiento
 
-Metrica: F1 macro de los puntos de soundness generados frente a los puntos de referencia de TMLR (juez emparejado; revision invalida = 0). Conjunto de desarrollo: 100 articulos. Conjunto de test: 99 articulos.
+Macro F1 de los puntos de solidez generados frente a puntos de referencia de TMLR (juez emparejado; revision invalida = 0). Conjunto dev: 100 articulos; conjunto test: 99 articulos.
 
 | Checkpoint | Dev F1 | Test F1 |
 |---|---|---|
 | Base (Qwen3.5-4B) | 0,300 | 0,306 / 0,314 (2 ejecuciones, media 0,310) |
-| Paso 50 | 0,275 | no evaluado |
-| Paso 159 (referencia, no publicado en este repo) | 0,352 | 0,358 (re-puntuado: 0,356) |
-| Paso 160 (final) | 0,340 | 0,329 / 0,342 (2 ejecuciones, media 0,336) |
-| Paso 199 (ultimo) | 0,305 | no evaluado |
+| Step 50 | 0,275 | no evaluado |
+| Step 140 | 0,342 | no evaluado |
+| Step 159 (no publicado aqui; solo referencia) | 0,352 | 0,358 (re-puntuado: 0,356) |
+| Step 160 (final) | 0,340 | 0,329 / 0,342 (2 ejecuciones, media 0,336) |
+| Step 180 | 0,340 | no evaluado |
+| Step 199 (ultimo paso) | 0,305 | no evaluado |
 
-En test, la diferencia del paso 160 frente al base sobre las medias de 2 ejecuciones es de +0,026 F1 (intervalo de confianza bootstrap pareado del 95 %: [+0,004, +0,049]). El paso 160 gana en 60 articulos, empata en 1 y pierde en 38. Los pasos sin puntuacion no fueron evaluados.
+En test, la diferencia step 160 menos base sobre las medias de 2 ejecuciones es F1 +0,026 (IC bootstrap pareado del 95% [+0,004, +0,049]); step 160 gana en 60 articulos, empata en 1 y pierde en 38. Los pasos sin puntuacion no fueron evaluados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 4B en safetensors en precision completa (fp16/bf16) se situaria en torno a 8 GB de pesos, mas overhead de activaciones y del procesador multimodal, por lo que se recomienda al menos 16 GB de VRAM en fp16.
-- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 4090 (24 GB) o A100/H100 son adecuadas; una GPU consumer de 16 GB podria ser suficiente en fp16 con cuidado en la longitud de contexto.
-- Cabe en GPU consumer: si, en tarjetas con 16 GB o mas en fp16; en 8 GB requeriria cuantizacion, que no se publica en este repositorio.
-- Opciones de despliegue: transformers (libreria declarada), con posibilidad de usar vLLM o TGI para servir en produccion; no se publican pesos GGUF, por lo que llama.cpp y Ollama no estan soportados de forma directa sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un modelo de 4B en safetensors (fp16/bf16), se requeririan aproximadamente 8-10 GB de VRAM solo para pesos, mas el coste de la ventana de contexto y del procesador multimodal; esta cifra es una estimacion orientativa no confirmada por el autor.
+- GPU recomendadas: no disponible. Por tamano, cabria en GPUs consumer de gama alta (por ejemplo, RTX 4090 de 24 GB) y en GPUs de datacenter (A100, H100) para mayor throughput; no hay datos del autor que lo confirmen.
+- Cabe en consumer GPU: probablemente si en GPUs con 8-12 GB o mas segun cuantizacion, pero no se publican cuantizaciones ni requisitos oficiales.
+- Opciones de despliegue: transformers (libreria declarada); el repositorio incluye processor config y chat template, compatibles con endpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tmlr-reviewer Qwen3.5-4B v6 (paso 160) | 4B | no disponible | F1 test 0,336 (media de 2 ejecuciones) | Apache 2.0 | Hugging Face |
-| Qwen3.5-4B (base) | 4B | no disponible | F1 test 0,310 (media de 2 ejecuciones) | Apache 2.0 | Hugging Face |
-| Modelos generalistas de revision (p. ej. GPT-4 class) | no disponible | no disponible | no disponible | propietaria | API |
-| Revisores humanos de TMLR | no aplica | no aplica | referencia de comparacion | no aplica | no aplica |
+| tmlr-reviewer Qwen3.5-4B v6 step 160 | 4B | no disponible | Macro F1 test 0,336 (media de 2 ejecuciones) | Apache 2.0 | Hugging Face (este repo y repo del agente) |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Macro F1 test 0,310 (media de 2 ejecuciones) | Apache 2.0 | Hugging Face |
+| tmlr-reviewer Qwen3.5-4B v6 step 159 (referencia) | 4B | no disponible | Macro F1 test 0,358 (re-puntuado 0,356) | Apache 2.0 | No publicado en este repo |
 
-No se dispone de datos publicados de otros modelos especializados en revision de soundness de TMLR con los que comparar directamente en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de revision cientifica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La mejora sobre el modelo base es modesta: +0,026 F1 en test con un intervalo de confianza que roza el cero en su limite inferior, lo que indica una senal debil y sensible a la ejecucion.
-- El rendimiento no es monotono con el entrenamiento: el paso 50 (0,275 en dev) esta por debajo del base (0,300) y el paso 199 (0,305) cae respecto al paso 160 (0,340), lo que sugiere inestabilidad del RL y riesgo de sobreajuste o colapso de politica.
-- El checkpoint optimo reportado por el autor es el paso 159 (0,358 en test), que no esta publicado en este repositorio; el paso 160 publicado rinde ligeramente por debajo.
-- La evaluacion se basa en un juez emparejado contra puntos de referencia de TMLR, lo que introduce dependencia del criterio del juez y del conjunto de referencia; no se reportan evaluaciones con revisores humanos independientes.
-- No se documentan sesgos conocidos, idiomas soportados ni comportamiento fuera del dominio de articulos de TMLR.
-- El modelo esta disenado para ejecutarse dentro de un agent loop concreto; usarlo fuera de ese bucle puede degradar la calidad de las revisiones.
-- No se publican pesos cuantizados ni formatos GGUF, lo que limita el despliegue en entornos con poca VRAM.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar la licencia del modelo base Qwen3.5-4B y las condiciones de uso de los datos de TMLR empleados en el entrenamiento.
-- Riesgo de alucinacion: al generar criticas sobre articulos cientificos, el modelo puede inventar debilidades inexistentes o pasar por alto fallos reales; requiere supervision humana antes de cualquier uso editorial.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a los modelos generativos; la evaluacion descarta revisiones invalidas con puntuacion 0, lo que sugiere que el modelo puede producir salidas no validas en algunos casos.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan declarados; el entrenamiento se realizo sobre articulos de TMLR (en ingles), por lo que el rendimiento fuera de ese dominio o idioma no esta garantizado.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con enlace a la licencia del modelo base Qwen/Qwen3.5-4B; conviene revisar los terminos del modelo base.
+- Caveats para produccion: el modelo esta especializado en una unica tarea (revision de solidez de articulos TMLR) y debe ejecutarse dentro del bucle de agente del repositorio `KiungYang/tmlr-reviewer-qwen3.5-4b-v6`; no es un modelo de proposito general. Los checkpoints publicados son solo de inferencia (sin estados de entrenamiento), por lo que no permiten reanudar el entrenamiento. El repositorio ocupa 181,6 GB por la acumulacion de checkpoints, lo que puede dificultar su descarga y despliegue. No se han publicado requisitos de hardware ni cuantizaciones.
 
 ## Enlaces
 
-- Repositorio de checkpoints: https://huggingface.co/KiungYang/tmlr-reviewer-qwen3.5-4b-v6-checkpoints
-- Repositorio del modelo final con agent loop: https://huggingface.co/KiungYang/tmlr-reviewer-qwen3.5-4b-v6
+- Repositorio de checkpoints (este modelo): https://huggingface.co/KiungYang/tmlr-reviewer-qwen3.5-4b-v6-checkpoints
+- Repositorio del modelo final y bucle de agente: https://huggingface.co/KiungYang/tmlr-reviewer-qwen3.5-4b-v6
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE

@@ -2,95 +2,91 @@
 
 ## Resumen
 
-BiomedCLIP-MLX es una conversión a MLX del checkpoint BiomedCLIP de Microsoft Research, un modelo multimodal de tipo CLIP especializado en imágenes biomédicas y texto. El modelo original (microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224) fue desarrollado por Sheng Zhang, Yanbo Xu, Naoto Usuyama, Hoifung Poon y coautores, y publicado en NEJM AI (arXiv:2303.00915). El repositorio MedMLX/biomedclip-mlx, mantenido por MedMLX, únicamente convierte los pesos y el vocabulario originales a SafeTensors para su ejecución nativa en Apple Silicon mediante MLX.
+BiomedCLIP es un modelo multimodal de visión y lenguaje desarrollado por Microsoft Research, diseñado para emparejar imágenes médicas bidimensionales con descripciones textuales y proyectar ambas modalidades en un espacio de embeddings común. Este repositorio concreto, `MedMLX/biomedclip-mlx`, es una conversión del checkpoint original de Microsoft a SafeTensors para su ejecución nativa con MLX sobre Apple Silicon (Metal), mantenida por el proyecto MedMLX. La tarea principal es la clasificación de imágenes zero-shot: dadas una imagen y un conjunto de descripciones candidatas, el modelo devuelve la probabilidad relativa de cada descripción.
 
-La tarea principal es la clasificación zero-shot de imágenes médicas 2D: el modelo proyecta imágenes y descripciones textuales a un mismo espacio de embeddings y calcula la probabilidad relativa de cada descripción para una imagen dada. El checkpoint contiene 195.902.721 parámetros y el repositorio ocupa aproximadamente 0,8 GB. Está orientado a investigación y no a despliegue clínico.
+El modelo combina un codificador visual ViT-Base con patch de 16 píxeles y resolución 224x224 con un codificador de texto PubMedBERT de 256 tokens de contexto, sumando aproximadamente 195,9 millones de parámetros. Fue entrenado sobre unos 15 millones de pares imagen-texto biomédicos, según el artículo original publicado en NEJM AI. Su relevancia radica en que permite realizar clasificación y recuperación de imágenes médicas sin reentrenamiento, algo útil en investigación clínica y pipelines de análisis de imagen donde escasean las etiquetas supervisadas.
 
-Su relevancia actual radica en que permite ejecutar un modelo biomédico de visión-lenguaje localmente en hardware Apple Silicon (Metal), sin depender de GPU NVIDIA ni de servicios en la nube, lo que facilita prototipos de análisis de imagen médica en entornos de investigación con portátiles o equipos Mac.
+La conversión a MLX está pensada para inferencia local en portátiles y equipos de sobremesa con chip de Apple, lo que facilita prototipado de investigación sin depender de GPU dedicadas. El repositorio tiene un tamaño de 0,8 GB y está publicado bajo licencia MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP multimodal (torre de visión ViT-B/16 a 224 px + torre de texto PubMedBERT de 256 tokens) |
-| Parámetros totales | 195.902.721 |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | 256 tokens para la torre de texto (PubMedBERT_256); imágenes de 224×224 píxeles |
-| Tipos de cuantización | No disponible (pesos en SafeTensors; cuantización no especificada en la información proporcionada) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | CLIP multimodal (ViT-Base patch16 224 para imagen + PubMedBERT 256 para texto) |
+| Parametros totales | 195.902.721 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (codificador de texto PubMedBERT) |
+| Tipos de cuantizacion | no disponible (pesos en SafeTensors; MLX permite cuantizacion en tiempo de carga, no documentada en la ficha) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | SafeTensors (formato nativo MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-BiomedCLIP sigue la arquitectura CLIP de dos torres: una torre de visión ViT-B/16 con resolución de entrada de 224×224 píxeles y una torre de texto basada en PubMedBERT con longitud máxima de 256 tokens. Ambas torres proyectan sus representaciones a un espacio de embeddings compartido, lo que permite calcular similitudes coseno entre imágenes y descripciones textuales.
+El modelo sigue la arquitectura CLIP de dos torres: un codificador de imagen ViT-Base con parches de 16x16 a resolución 224x224 y un codificador de texto basado en PubMedBERT con ventana de 256 tokens. Ambos codificadores producen embeddings que se alinean en un espacio común mediante un objetivo contrastivo, de modo que la similitud entre la imagen y su descripción asociada es máxima frente a descripciones no relacionadas.
 
-El modelo original fue entrenado por Microsoft Research a partir de quince millones de pares imagen-texto biomédicos, según el artículo publicado en NEJM AI («A Multimodal Biomedical Foundation Model Trained from Fifteen Million Image–Text Pairs»). La información proporcionada no detalla la composición exacta del dataset, el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. El repositorio MedMLX no reentrena el modelo: solo convierte el checkpoint y el vocabulario liberados por Microsoft a SafeTensors para MLX en Apple Silicon.
+Según el artículo original de Microsoft Research, el entrenamiento se realizó sobre aproximadamente 15 millones de pares imagen-texto de dominio biomédico. La información disponible en esta ficha no detalla la composición exacta del dataset ni si se aplicaron fases de ajuste fino adicionales, RLHF o DPO; estos datos deben consultarse en el artículo original. La contribución de este repositorio concreto no es un nuevo entrenamiento, sino la conversión del checkpoint y el vocabulario originales a SafeTensors para ejecución nativa con MLX en Apple Silicon.
 
 ## Capacidades
 
-- Clasificación zero-shot de imágenes médicas 2D mediante comparación con descripciones textuales.
-- Generación de embeddings de imagen y de texto en un espacio compartido, útiles para búsqueda y recuperación multimodal.
-- Cálculo de probabilidades relativas de cada descripción para una imagen dada (las probabilidades son relativas al conjunto de textos proporcionados).
-- Procesamiento de imágenes 2D de 8 bits; requiere ventanear cortes de CT o MRI y convertir radiografías de 16 bits antes de la inferencia.
-- Ejecución nativa en Apple Silicon mediante MLX y Metal.
-- Integración con la CLI y el servidor MCP de MedMLX, así como con el paquete independiente `biomedclip-mlx`.
-- No se documentan capacidades de generación de texto libre, tool calling, agentes ni razonamiento multi-paso; el modelo es un encoder multimodal, no un modelo generativo.
+- Clasificación de imágenes médicas zero-shot: asigna probabilidades a descripciones textuales candidatas para una imagen dada.
+- Generación de embeddings de imagen y de texto en un espacio compartido, útil para búsqueda y recuperación multimodal.
+- Emparejamiento imagen-texto para tareas de recuperación (image retrieval y text retrieval).
+- Procesamiento de imágenes médicas 2D en 8 bits (radiografías, cortes de TC o RM, histopatología, entre otras).
+- Capacidades multilingües limitadas al inglés, según los metadatos del modelo.
+- No dispone de tool calling, modo de razonamiento, generación de texto libre ni capacidades de audio o vídeo.
 
 ## Casos de uso
 
-- Clasificación zero-shot de modalidades de imagen: dada una radiografía de tórax, un corte de MRI cerebral o una diapositiva histopatológica, el modelo asigna probabilidades a descripciones como «chest X-ray», «brain MRI» o «histopathology slide» sin reentrenamiento.
-- Búsqueda y recuperación de imágenes médicas por texto: indexar embeddings de imagen de un archivo de casos y recuperar las más similares a una consulta textual en inglés.
-- Etiquetado asistido en investigación: generar etiquetas candidatas para grandes lotes de imágenes 2D en estudios retrospectivos, con revisión humana posterior.
-- Prototipado en portátiles Apple Silicon: ejecutar un modelo biomédico de visión-lenguaje localmente en un Mac con Metal, sin GPU NVIDIA ni servicios en la nube.
-- Filtrado y control de calidad de datasets: descartar imágenes que no coincidan con la modalidad o descripción esperada antes de entrenar otros modelos.
-- Demostraciones y docencia: ilustrar el funcionamiento de CLIP en dominio biomédico con ejemplos interactivos mediante la CLI o el servidor MCP de MedMLX.
-- Integración en pipelines de investigación con Python 3.13: usar la función `run()` del paquete `biomedclip-mlx` para obtener predicciones y detalles en un flujo reproducible con revisión fijada de pesos.
+- Clasificación zero-shot de modalidades de imagen: dado un conjunto de etiquetas como "chest X-ray", "brain MRI" o "histopathology slide", el modelo asigna la probabilidad relativa de cada una a una imagen, lo que permite etiquetar lotes de imágenes sin entrenamiento supervisado.
+- Búsqueda y recuperación de imágenes médicas: generando embeddings de imagen y de texto en el mismo espacio, se pueden construir índices vectoriales para recuperar imágenes relevantes a partir de consultas en lenguaje natural.
+- Curación de datasets de investigación: el modelo puede filtrar y organizar grandes colecciones de imágenes médicas no etiquetadas agrupándolas por similitud con descripciones textuales.
+- Prototipado en portátiles Apple Silicon: al ejecutarse nativamente con MLX y Metal, permite experimentar con modelos biomédicos multimodales en equipos locales sin GPU dedicada.
+- Integración en pipelines de análisis de imagen: la API de Python (`biomedclip_mlx.run`) y el servidor MCP del proyecto MedMLX permiten incorporar la clasificación a flujos automatizados de investigación.
+- Exploración docente y reproducibilidad: al ser una conversión fiel del checkpoint de Microsoft con licencia MIT, sirve para reproducir resultados del artículo original en entornos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El artículo original de BiomedCLIP (NEJM AI, doi:10.1056/AIoa2400640) contiene las evaluaciones del modelo de referencia, pero esta ficha no reproduce cifras concretas al no estar incluidas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio ocupa aproximadamente 0,8 GB y el modelo tiene 195,9 millones de parámetros; en SafeTensors a precisión completa se estima del orden de 0,8 GB de pesos, más overhead de activaciones e inferencia (estimación no confirmada en la información proporcionada).
-- GPU recomendadas: hardware Apple Silicon con Metal (la librería es MLX; no se mencionan GPU NVIDIA).
-- Cabe en equipos consumer Apple Silicon: sí, por el tamaño del checkpoint (0,8 GB), aunque no se especifican modelos concretos de chip ni requisitos mínimos de memoria unificada.
-- Opciones de despliegue: MLX nativo en Apple Silicon, CLI de MedMLX (`medmlx run`), servidor MCP de MedMLX y paquete Python `biomedclip-mlx` (Python 3.13). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 0,8 GB en SafeTensors, por lo que la huella en memoria unificada es de aproximadamente 1-2 GB incluyendo activaciones y el codificador de texto.
+- GPU recomendadas: no aplica GPU dedicada; el modelo está diseñado para Apple Silicon con Metal (chips M1, M2, M3, M4 y variantes Pro, Max y Ultra).
+- Cabe en equipos consumer con chip de Apple: sí, en cualquier Mac con Apple Silicon, incluidos modelos con 8 GB de memoria unificada.
+- Opciones de despliegue: MLX nativo mediante el paquete `biomedclip-mlx`, la CLI de MedMLX (`medmlx run biomedclip ...`) y el servidor MCP del proyecto MedMLX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BiomedCLIP-MLX (este) | 195,9 M | Texto 256 tokens; imagen 224×224 | Clasificación zero-shot de imagen médica | MIT | Hugging Face (MLX, Apple Silicon) |
-| microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 | 195,9 M | Texto 256 tokens; imagen 224×224 | Clasificación zero-shot de imagen médica | No disponible en la información proporcionada | Hugging Face (checkpoint original) |
-| Otros modelos CLIP biomédicos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto texto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MedMLX/biomedclip-mlx | 195,9 M | 256 tokens | MIT | Hugging Face, MLX |
+| microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 | 195,9 M (mismo checkpoint) | 256 tokens | MIT | Hugging Face, PyTorch |
+| Otros modelos CLIP biomédicos | no disponible | no disponible | no disponible | no disponible |
 
-La única alternativa directamente comparable documentada es el checkpoint original de Microsoft, del que este repositorio es una conversión a MLX; no se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+La comparación más directa es con el checkpoint original de Microsoft, del que este repositorio es una conversión: mismos pesos y misma arquitectura, con la diferencia de que este está empaquetado para MLX en Apple Silicon. No se dispone en la información proporcionada de datos sobre otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente para investigación: la model card de Microsoft desaconseja el despliegue clínico.
-- Las probabilidades devueltas son relativas al conjunto de descripciones proporcionadas, no probabilidades calibradas absolutas.
-- Solo admite imágenes 2D de 8 bits; hay que ventanear cortes de CT o MRI y convertir radiografías de 16 bits antes de la inferencia.
-- Idioma soportado únicamente inglés; las descripciones textuales deben redactarse en inglés.
-- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso.
-- Riesgo de alucinación y sesgos: no se documentan sesgos específicos en la información disponible, pero al ser un modelo de investigación biomédica debe validarse antes de cualquier uso real.
-- Licencia MIT para los pesos de esta conversión; deben respetarse los avisos del repositorio (NOTICE) y las condiciones del modelo original de Microsoft.
-- Requiere Apple Silicon con Metal y Python 3.13; no hay soporte documentado para otras plataformas.
-- Los pesos se descargan en una revisión fijada del repositorio; conviene fijar la revisión para reproducibilidad.
+- Uso previsto para investigación: la model card original de Microsoft desaconseja explícitamente el despliegue clínico.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al entrenarse con pares imagen-texto biomédicos, puede heredar sesgos de las fuentes de datos originales.
+- Riesgo de alucinación: aunque el modelo no genera texto libre, las probabilidades asignadas son relativas al conjunto de descripciones proporcionado, por lo que una descripción incorrecta puede recibir una probabilidad alta si es la más cercana entre las candidatas.
+- Limitaciones de entrada: solo acepta imágenes 2D de 8 bits; es necesario convertir radiografías de 16 bits y aplicar ventana a cortes de TC o RM antes de la inferencia.
+- Limitaciones de idioma: el codificador de texto solo está entrenado y etiquetado para inglés.
+- Restricciones de licencia: los pesos se distribuyen bajo MIT, pero la model card recomienda citar el artículo original de Microsoft Research y advierte contra el uso clínico.
+- Caveat para producción: la inferencia está orientada a Apple Silicon con MLX; no se documentan rutas de despliegue en servidores con GPU NVIDIA en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MedMLX/biomedclip-mlx
-- Página del modelo en MedMLX: https://medmlx.org/models/biomedclip-mlx/
-- GitHub de MedMLX/biomedclip-mlx: https://github.com/MedMLX/biomedclip-mlx
-- GitHub de MedMLX (CLI y servidor MCP): https://github.com/MedMLX/medmlx
-- Archivos del repositorio: https://huggingface.co/MedMLX/biomedclip-mlx/tree/main
+- Repositorio en Hugging Face: https://huggingface.co/MedMLX/biomedclip-mlx
 - Modelo original de Microsoft: https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224
+- Página del modelo en MedMLX: https://medmlx.org/models/biomedclip-mlx/
+- Repositorio GitHub de MedMLX biomedclip-mlx: https://github.com/MedMLX/biomedclip-mlx
+- Repositorio GitHub de MedMLX: https://github.com/MedMLX/medmlx
 - Artículo original (NEJM AI): https://doi.org/10.1056/AIoa2400640
-- Artículo original (arXiv): https://arxiv.org/abs/2303.00915
+- Preprint en arXiv: https://arxiv.org/abs/2303.00915
 - Artículo de MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
+- Archivos del repositorio: https://huggingface.co/MedMLX/biomedclip-mlx/tree/main
 - Licencia: https://huggingface.co/MedMLX/biomedclip-mlx/blob/main/LICENSE
-- Avisos: https://huggingface.co/MedMLX/biomedclip-mlx/blob/main/NOTICE
+- Avisos legales: https://huggingface.co/MedMLX/biomedclip-mlx/blob/main/NOTICE

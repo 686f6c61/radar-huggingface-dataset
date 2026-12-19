@@ -2,97 +2,117 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX es una cuantizacion de precision mixta del modelo DeepSeek-V4.1-Flash-1214, desarrollada por el usuario Hygaard con la herramienta oMLX de Jundot, y pensada para ejecutarse en Macs con Apple Silicon y 256 GB de memoria unificada. El modelo base lo publica DeepSeek y es un transformer de tipo MoE (mixture of experts) con arquitectura multimodal image-text-to-text, tablas Engram y prediccion multi-token (MTP). La cuantizacion reduce el peso a 3,37 bits por parametro excluyendo Engram, con un total de 411,10 GiB repartidos en 26 ficheros de pesos.
+DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX es una conversión cuantizada del modelo DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek) realizada por el usuario Hygaard, empaquetada en formato MLX para su ejecución en Apple Silicon. Se trata de una cuantización agresiva a 3,37 bits por peso (excluyendo las tablas Engram) que comprime el checkpoint original hasta 411,10 GiB repartidos en 26 ficheros de pesos, con el objetivo de que un modelo MoE de gran tamaño quepa en un Mac de 256 GB de memoria unificada dejando espacio para contextos largos.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 258.314.847.266 parametros (segun metadatos del Hub) en hardware de consumo de gama alta con memoria unificada, manteniendo las tablas Engram en FP8 para que oMLX las lea desde SSD sin recuantizar. El contexto declarado por el autor para sus pruebas es de 1.048.576 tokens por peticion, con cuatro peticiones concurrentes.
+El modelo base es un transformer MoE (mixture of experts) con capacidad multimodal image-text-to-text y soporte de MTP (multi-token prediction), según las etiquetas del repositorio. La conversión emplea el formato de cuantización oQh v2 trellis, que requiere oMLX 0.8.6rc2 o superior. El autor reporta haber validado cuatro peticiones concurrentes de 1M de tokens, ocho de 512K y dieciséis de 64K en un M5 Ultra, con picos del 95-96% de memoria unificada.
 
-Es importante distinguir entre el modelo base (DeepSeek-V4.1-Flash-1214, publicado por DeepSeek) y esta conversion (obra de Hygaard, bajo licencia MIT). Los datos de entrenamiento, benchmarks y capacidades del modelo base no se detallan en la informacion disponible; esta ficha se centra en lo que documenta la model card de la conversion.
+Su relevancia radica en que permite ejecutar localmente en hardware de consumo Apple un modelo de escala de cientos de miles de millones de parámetros con ventanas de contexto de hasta 1M de tokens, algo inviable con el checkpoint original en FP8/BF16 en esa plataforma. La licencia es MIT y el pipeline declarado es image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con tablas Engram y prediccion multi-token (MTP); multimodal image-text-to-text |
-| Parametros totales | 258.314.847.266 (metadatos del Hub); 566.591.466.194 contados en la cuantizacion segun el autor |
+| Arquitectura | Transformer MoE con MTP (multi-token prediction), multimodal image-text-to-text |
+| Parametros totales | 258.314.847.266 (metadatos del Hub); 566.591.466.194 segun la model card (excluyendo Engram en el calculo de bpw) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens por peticion (limite usado por el autor en sus pruebas) |
-| Tipos de cuantizacion | Precision mixta oQh v2 trellis (T3, T3.5, T6), MXFP8, MXFP4, 8-bit affine, BF16, F32; 3,37 bits por peso excluyendo Engram |
+| Longitud de contexto | hasta 1M de tokens (probado por el autor) |
+| Tipos de cuantizacion | oQh v2 trellis a 3,37 bits por peso (excluyendo Engram); tablas Engram en FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (26 ficheros, 411,10 GiB), libreria mlx |
+| Formato de pesos | safetensors (MLX), 26 ficheros, 411,10 GiB totales |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con atencion estandar y una arquitectura auxiliar denominada Engram, cuyas tablas se mantienen en FP8 (188,83 GiB) para que oMLX las lea desde SSD sin una nueva ronda de cuantizacion. La conversion conserva los expertos enrutados (routed experts) en formatos trellis T3 y T3.5 tras medir la sensibilidad en las 40 capas del modelo; los expertos compartidos usan T6 y el resto de tensores (atencion, embeddings, router, encoder de vision, proyector de vision) permanecen en BF16, F32, MXFP8 o 8-bit affine segun el componente. El desglose por componente en GiB es: expertos enrutados 204,660; tablas Engram 188,833; MTP 7,495; atencion 5,155; embeddings y salida 2,466; expertos compartidos 0,990; encoder de vision 0,767; proyecciones y normas de Engram 0,302; otros tensores 0,147; router 0,147; proyector de vision 0,137.
+El modelo base es un transformer de tipo mixture-of-experts con capacidad multimodal (entrada de imagen y texto) y multi-token prediction (MTP), según las etiquetas del repositorio y el pipeline declarado. La model card no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO; esa información no está disponible en la documentación proporcionada.
 
-El proceso de calibracion partio de las 128 muestras estandar de oMLX y anadio 56 muestras adicionales (28.672 tokens) que incluyen codigo Rust, Lean, TypeScript y C++, ademas de logs de CI, trazas de Python, esquemas JSON y salida estructurada. La conversion se realizo con oMLX 0.8.6rc2 o superior, que introduce el formato trellis oQh v2. No se documentan en la informacion disponible datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
+La innovación destacable de esta ficha es la propia cuantización: el autor convirtió el checkpoint original a 3,37 bits por peso (222,27 GiB para 566.591.466.194 parámetros, excluyendo Engram), manteniendo las tablas Engram en FP8 (188,83 GiB). La fidelidad de la cuantización se evaluó comparando 33.746 predicciones de siguiente token en 126 ejemplos contra el checkpoint original: coincidencia top-1 del 91,96% global (96,60% en código), top-2 del 98,09% y top-5 del 99,81%, con una KL media de 0,03367 nats. Cuando el modelo original asignaba al menos un 80% de probabilidad a su primera opción, solo hubo desacuerdo en 5 de 14.241 posiciones; con confianza del 90% o superior, la coincidencia fue total en 12.013 posiciones.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, con pipeline image-text-to-text.
-- Procesamiento de imagenes: el modelo incluye encoder de vision y proyector de vision en BF16.
-- Razonamiento y generacion de codigo, segun el enfasis de las muestras de calibracion (Rust, Lean, TypeScript, C++, trazas de Python, esquemas JSON).
-- Prediccion multi-token (MTP) activada en la configuracion de ejecucion del autor.
-- Ejecucion con tablas Engram descargadas desde SSD (Engram SSD offload activado).
-- Contexto largo: hasta 1.048.576 tokens por peticion en las pruebas del autor.
-- Concurrencia: cuatro peticiones simultaneas a 512K y dos a 1M en pruebas sobre la release 1017.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-turno, con modo de razonamiento (etiquetas think) inferido de las categorías de evaluación de la model card.
+- Generación de código: el autor reporta la mayor fidelidad de cuantización en esta categoría (96,60% top-1) y picos de decodificación de hasta 187,09 tokens/s con MTP en prompts de Python.
+- Soporte de JSON y tool calling, evaluado explícitamente en la comparativa de fidelidad (93,83% top-1).
+- Capacidad multimodal image-text-to-text según el pipeline declarado.
+- Multilingüe: la model card incluye una categoría de evaluación multilingüe, aunque no se enumeran los idiomas soportados.
+- Contexto largo: hasta 1M de tokens, con pruebas de concurrencia a 64K, 128K, 256K, 512K y 1M.
+- Decodificación especulativa mediante MTP (multi-token prediction).
 
 ## Casos de uso
 
-- Analisis de documentos extensos en local: con un contexto de 1.048.576 tokens por peticion, el modelo permite cargar libros, expedientes o repositorios completos en una sola ventana sin trocear, lo que resulta adecuado para tareas de resumen y extraccion sobre corpus largos en un Mac con 256 GB de memoria unificada.
-- Asistencia a la programacion en lenguajes de sistemas: las muestras de calibracion incluyen Rust, Lean, TypeScript y C++, y las tablas de precision por bloque priorizan los expertos enrutados, lo que hace al modelo util para generacion y revision de codigo en estos lenguajes en un entorno local sin dependencia de la nube.
-- Procesamiento de logs de CI y trazas de error: la calibracion incorpora logs de CI y trazas de Python, de modo que el modelo puede analizar fallos de integracion continua y proponer correcciones a partir de la traza completa.
-- Generacion de salida estructurada: la inclusion de esquemas JSON en la calibracion sugiere que el modelo mantiene la fidelidad de formato, lo que lo hace apto para extraer datos de documentos e imagenes hacia JSON validable.
-- Servidor de inferencia dedicado en Mac: la configuracion documentada (Engram SSD offload, MTP activado, limite de contexto de 1M, cuatro peticiones concurrentes, guardas de memoria de 246-252 GiB) describe un uso real como servidor de inferencia para un unico usuario o un equipo pequeno.
-- Flujos multimodales imagen-texto: al ser un modelo image-text-to-text con encoder de vision en BF16, permite describir imagenes, responder preguntas sobre capturas o extraer informacion de diagramas en local.
-- Evaluacion de modelos y experimentos de cuantizacion: el repositorio incluye precision.csv y precision.json con formatos, formas y tamanos por tensor, lo que facilita estudios de precision mixta y comparaciones de calidad frente al modelo base.
+- Análisis de repositorios completos en local: con hasta 1M de tokens de contexto, el modelo puede ingerir bases de código extensas y responder preguntas sobre ellas sin fragmentar el contexto, algo útil para desarrolladores que trabajan en Mac con datos sensibles que no deben salir de la máquina.
+- Asistentes de programación con tool calling: la fidelidad del 96,60% top-1 en código y el soporte de JSON/tool calls permiten integrarlo en flujos de edición de código, generación de parches y llamadas a herramientas locales.
+- Procesamiento de documentos largos con imágenes: al ser image-text-to-text, puede extraer información de PDFs escaneados, capturas o diagramas junto con texto extenso en una sola ventana de contexto.
+- Servidor local multiusuario en Apple Silicon: el autor validó 4 peticiones concurrentes de 1M, 8 de 512K y 16 de 64K, lo que permite montar un endpoint oMLX compartido para un equipo pequeño con throughput combinado de 94-167 tokens/s según configuración.
+- Agentes multi-paso con contexto persistente: la combinación de contexto de 1M, tool calling y MTP encaja en bucles de agente que acumulan historial largo y necesitan latencia de decodificación razonable (hasta 187 tokens/s en picos de un solo stream).
+- Evaluación de razonamiento y diálogo multi-turno en local: las categorías de reasoning y multi-turn dialogue de la comparativa de fidelidad indican que el modelo mantiene calidad aceptable tras la cuantización para prototipado de asistentes conversacionales.
+- Investigación sobre cuantización extrema: el repositorio incluye datos reproducibles de fidelidad (top-1/2/5, KL) y benchmarks de throughput que sirven como referencia para estudiar el compromiso precisión/memoria en MoE de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible. Los datos publicados son de rendimiento de inferencia y fidelidad de cuantización en un M5 Ultra.
+
+Throughput de inferencia (tokens/s, medianas por petición; prefill sin caché):
+
+| Contexto | Streams | Prefill por petición | Prefill combinado | Decode por petición | Decode combinado |
+|---|---:|---:|---:|---:|---:|
+| 8K | 1 | 2.473 | 2.473 | 102,3 | 102,3 |
+| 8K | 4 | 482 | 1.681 | 33,6 | 142,0 |
+| 64K | 1 | 2.604 | 2.604 | 105,6 | 105,6 |
+| 64K | 16 | 121 | 1.906 | 11,1 | 166,8 |
+| 128K | 1 | 2.868 | 2.868 | 106,5 | 106,5 |
+| 256K | 1 | 2.856 | 2.856 | 98,1 | 98,1 |
+| 512K | 1 | 2.713 | 2.713 | 121,2 | 121,2 |
+| 1M | 1 | 1.413 | 1.413 | 108,7 | 108,7 |
+| 1M | 4 | 269 | 1.075 | 24,0 | 94,3 |
+
+Fidelidad de cuantización frente al checkpoint original (33.746 predicciones):
+
+| Categoria | Tokens | Top 1 | Top 2 | Top 5 | KL media (nats) |
+|---|---:|---:|---:|---:|---:|
+| Codigo | 8.961 | 96,60% | 99,27% | 99,93% | 0,01352 |
+| JSON y tool calls | 3.873 | 93,83% | 98,76% | 99,92% | 0,02317 |
+| Razonamiento | 4.300 | 90,95% | 98,28% | 99,84% | 0,03345 |
+| Dialogo multi-turno | 3.852 | 90,06% | 97,27% | 99,56% | 0,05728 |
+| Multilingue | 5.732 | 89,45% | 97,17% | 99,77% | 0,04616 |
+| Escritura tecnica | 3.396 | 88,87% | 96,97% | 99,82% | 0,04614 |
+| Prosa | 3.632 | 88,57% | 97,63% | 99,70% | 0,03846 |
+| Global | 33.746 | 91,96% | 98,09% | 99,81% | 0,03367 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 411,10 GiB de pesos en disco; el autor recomienda un Mac con 256 GB de memoria unificada y las tablas Engram en SSD (188,83 GiB) para que no ocupen RAM.
-- GPU recomendadas: Apple Silicon con 256 GB de memoria unificada, con el limite de memoria cableada de GPU configurado como `iogpu.wired_limit_mb=258048` (252 GiB).
-- Cabe en GPU de consumo: no, el tamano de los pesos (411,10 GiB) y los requisitos de memoria lo descartan en GPUs consumer convencionales.
-- Opciones de despliegue: oMLX 0.8.6rc2 o superior (requisito explicito del autor); no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor solo documenta concurrencia (cuatro peticiones a 512K y dos a 1M en la release 1017).
-- Guardas de memoria recomendadas: techo personalizado de 252 GiB, limite blando de 246 GiB, limite duro de 248 GiB, con prefill memory guard activado y un watchdog externo para detener el servidor si el proceso alcanza 252 GiB o macOS reporta presion de memoria sostenida.
+- Memoria: el repositorio ocupa 411,10 GiB en disco; el autor lo ejecutó en un Mac con 256 GB de memoria unificada, con picos del 95-96% de uso de memoria en oMLX. No cabe en GPUs de consumo con 24 GB ni en Macs de 64/128 GB.
+- GPU recomendadas: Apple Silicon de gama alta con 256 GB de memoria unificada (el autor usó un M5 Ultra). No hay datos de ejecución en A100, H100 ni RTX 4090, y el formato MLX no está pensado para CUDA.
+- Runtime obligatorio: oMLX 0.8.6rc2 o superior, necesario para el formato oQh v2 trellis.
+- Concurrencia recomendada: cuatro slots concurrentes; el autor señala que duplicar de cuatro a ocho solo mejora el decode combinado un 3,3% mientras la velocidad mediana por petición cae un 57%.
+- Latencia y throughput: prefill de 1.413-2.868 tokens/s por petición en un stream; decode de 98-121 tokens/s por petición en un stream; hasta 187,09 tokens/s de pico con MTP en un prompt de Python de 1K con 8K de salida; 94-167 tokens/s combinados según concurrencia y contexto.
+- Otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este formato oQh/MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX (esta conversion) | 258.314.847.266 (metadatos Hub) | 1.048.576 tokens por peticion | MIT | Hugging Face, formato safetensors para MLX |
-| DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | no disponible | Hugging Face, checkpoint original en FP4 para expertos enrutados |
-| Otras cuantizaciones MLX de modelos MoE de tamano comparable | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la información proporcionada. La model card solo referencia el checkpoint original deepseek-ai/DeepSeek-V4.1-Flash-1214, del que esta ficha es una cuantización, sin ofrecer cifras de otros modelos de la misma categoría.
 
-La informacion disponible solo permite comparar esta conversion con su modelo base: la conversion pasa los expertos enrutados de FP4 a T3/T3.5, mantiene Engram en FP8 y conserva atencion, embeddings y vision en BF16/F32, reduciendo el peso a 411,10 GiB para ejecucion en Apple Silicon. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX | 258.314.847.266 (Hub) / 566.591.466.194 (model card) | hasta 1M | MIT | MLX safetensors, 3,37 bpw | throughput y fidelidad de cuantización |
+| DeepSeek-V4.1-Flash-1214 (original) | no disponible | no disponible | no disponible | no disponible | usado como referencia de fidelidad |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere oMLX 0.8.6rc2 o superior: versiones anteriores no leen el formato trellis oQh v2.
-- Hardware muy especifico: pensado para Macs con 256 GB de memoria unificada usados en exclusiva como servidor de inferencia; no es viable en equipos de consumo estandar.
-- Discrepancia de parametros: los metadatos del Hub indican 258.314.847.266 parametros, mientras que el autor cuenta 566.591.466.194 parametros en la cuantizacion; conviene verificar esta cifra antes de planificar recursos.
-- Las tablas Engram se mantienen en FP8 y se leen desde SSD: el rendimiento depende de la velocidad del almacenamiento local.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible en la informacion proporcionada.
-- Restricciones de licencia: MIT, con copyright de DeepSeek (2023); el uso comercial esta permitido por la licencia, pero deben conservarse los avisos de copyright.
-- La calibracion se realizo con 184 muestras (128 estandar de oMLX mas 56 adicionales, 28.672 tokens); la calidad en dominios no representados en esa calibracion puede degradarse respecto al modelo base.
-- El autor advierte de que los limites de memoria son agresivos y que el servidor debe vigilarse con un watchdog externo para evitar presion de memoria sostenida en macOS.
+- La cuantización a 3,37 bits introduce degradación medible: coincidencia top-1 del 91,96% global frente al original, con el peor caso en prosa (88,57%) y diálogo multi-turno (90,06%). En tareas sensibles a tokens exactos conviene validar antes de producción.
+- El modelo solo se ha probado en Apple Silicon con oMLX; no hay evidencia de funcionamiento en CUDA ni en otros runtimes, y el formato oQh v2 trellis exige oMLX 0.8.6rc2 o superior.
+- Los requisitos de memoria (256 GB de memoria unificada, picos del 95-96%) dejan poco margen para otras aplicaciones en la misma máquina.
+- La concurrencia alta degrada fuertemente la latencia por petición (caída del 57% al pasar de 4 a 8 streams en decode).
+- No se enumeran los idiomas soportados ni los sesgos conocidos del modelo base; la información sobre entrenamiento, dataset y alineación no está disponible.
+- La licencia MIT del repositorio de cuantización no aclara si se heredan restricciones del modelo base DeepSeek; conviene verificar la licencia del checkpoint original antes de uso comercial.
+- Riesgo de alucinación no cuantificado en la documentación; los benchmarks publicados miden fidelidad de cuantización, no calidad factual.
+- Los parámetros reportados difieren entre metadatos del Hub (258.314.847.266) y model card (566.591.466.194); la discrepancia no se explica en la documentación disponible.
 
 ## Enlaces
 
-- Repositorio de la conversion: https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX
+- Repositorio Hugging Face: https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Revision concreta del modelo base usada en la conversion: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/1589ebaad349c28fa53ee02584ff0b48c1728522
-- oMLX 0.8.6rc2: https://github.com/jundot/omlx/releases/tag/v0.8.6rc2
-- Fichero de precision por tensor (CSV): https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX/blob/main/precision.csv
-- Fichero de precision por tensor (JSON): https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX/blob/main/precision.json
-- Licencia MIT del repositorio: https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX/blob/main/LICENSE
+- Revisión del modelo base citada: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/1589ebaad349c28fa53ee02584ff0b48c1728522
+- Runtime oMLX 0.8.6rc2: https://github.com/jundot/omlx/releases/tag/v0.8.6rc2
+- Gráfico de líneas de rendimiento: https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX-256GB/resolve/main/charts/1214-lines-8k.png
+- Gráfico de barras de rendimiento: https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX-256GB/resolve/main/charts/1214-bars-8k.png

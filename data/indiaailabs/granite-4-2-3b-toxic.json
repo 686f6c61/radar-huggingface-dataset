@@ -21,7 +21,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 3659737600,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "IndiaAILabs/granite-4.2-3b-uncensored",
+  "renamed_at": "2026-12-19T03:50:14.803Z",
   "benchmarks": [],
   "sources": []
 }

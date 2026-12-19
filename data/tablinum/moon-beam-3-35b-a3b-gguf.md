@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Moon-Beam 3 · 35B-A3B · GGUF es una distribucion cuantizada en formato GGUF de un modelo de lenguaje vision-lenguaje de tipo mezcla de expertos (MoE) con 35B parametros totales y aproximadamente 3B activos por token. Lo publica el usuario tablinum y los pesos derivan del checkpoint de expedient-ai/CTRL-35B-A3B (a su vez post-entrenado sobre Qwen4-35B-A3B); el autor indica que los ficheros son byte-identicos a los GGUFs de CTRL-35B-A3B de la misma cuantizacion, renombrados, sin entrenamiento nuevo.
+Moon-Beam 3 · 35B-A3B · GGUF es una cuantización en formato GGUF del modelo expedient-ai/CTRL-35B-A3B, un mixture of experts (MoE) vision-language de 35B parámetros con aproximadamente 3B parámetros activos por token. El autor de la cuantización es tablinum, que distribuye los pesos en múltiples niveles de cuantización (IQ1_S, IQ2_M, Q4_K_XL, Q8_0) junto con una herramienta de servicio llamada terrabeam y un mecanismo de caché KV denominado TurboTerraKV.
 
-Su relevancia reside en la extension de contexto: la ventana nativa de 1M tokens se amplia con YaRN x10 hasta 10.485.760 tokens, y se sirve mediante una pila propia llamada terrabeam que combina TurboTerraKV (cache KV cuantizada en 4 o 2 bits en RAM del sistema) y un "session ledger" que recupera pasajes de turnos anteriores. El autor reporta que con un fichero IQ1_S y cache de 2 bits en RAM se puede cargar un contexto de 10M tokens en una GPU RTX A2000 de 12 GB, usando unos 11 GB de VRAM y unos 46 GB de RAM del sistema.
+La propuesta principal del proyecto es extender la ventana de contexto nativa de 1M tokens hasta 10.485.760 tokens mediante YaRN ×10, manteniendo la caché KV en RAM del sistema en 2 o 4 bits. Según la model card, es posible cargar un contexto de 10M tokens en una GPU de 12 GB (RTX A2000) usando el archivo IQ1_S con caché de 2 bits, con un consumo de 10.994 MiB de VRAM y unos 46 GB de RAM del sistema.
+
+El modelo base es un checkpoint post-entrenado de Qwen4-35B-A3B, y los archivos GGUF son byte-idénticos (mismo SHA-256) a los GGUFs de CTRL-35B-A3B del mismo nivel de cuantización, únicamente renombrados. No hubo entrenamiento adicional para la extensión de contexto: el valor añadido reside en la metodología de servicio, el harness de memoria (session ledger) y las mediciones publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) vision-lenguaje, derivada de Qwen4-35B-A3B |
-| Parametros totales | 35B (56.376.690.560 parametros en metadatos del Hub) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | 1M tokens nativa; 10.485.760 tokens con YaRN x10 |
-| Tipos de cuantizacion | IQ1_S, IQ2_M, Q4_K_XL, Q8_0 (imatrix) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixture of Experts (MoE), vision-language (image-text-to-text) |
+| Parametros totales | 56.376.690.560 (metadatos Hub); 35B nominales según el nombre del modelo |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 1M nativa; hasta 10.485.760 tokens con YaRN ×10 |
+| Tipos de cuantizacion | IQ1_S, IQ2_M, Q4_K_XL, Q8_0 (GGUF); caché KV en 2 o 4 bits (TurboTerraKV) |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (imatrix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos de tipo transformer con capacidad de vision (pipeline image-text-to-text), con 35B parametros totales y unos 3B activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano. Los pesos proceden del checkpoint de expedient-ai/CTRL-35B-A3B, post-entrenado sobre Qwen4-35B-A3B. El autor declara explicitamente que la extension de contexto no implico entrenamiento nuevo: Moon-Beam 3 es una forma de servir el modelo hasta 10M tokens junto con las mediciones asociadas.
+El modelo sigue una arquitectura de tipo mixture of experts con capacidades de visión (pipeline image-text-to-text), derivada de Qwen4-35B-A3B y post-entrenada por expedient-ai como CTRL-35B-A3B. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifica el número de expertos ni la dimensión de las capas.
 
-Las innovaciones tecnicas destacadas son tres. Primero, la extension de contexto mediante YaRN x10 sobre la ventana nativa de 1M tokens. Segundo, TurboTerraKV, una cache KV cuantizada a 4 o 2 bits almacenada en RAM del sistema, que permite sostener contextos de millones de tokens con VRAM limitada. Tercero, el "session ledger" de terrabeam, un mecanismo de recuperacion de pasajes de turnos anteriores que el autor evalua frente a su desactivacion con los mismos pesos y la misma ventana de 32K.
+Las innovaciones destacadas pertenecen a la capa de servicio más que al entrenamiento: la extensión de contexto mediante YaRN ×10, la cuantización de caché KV en RAM (TurboTerraKV) y un mecanismo de session ledger que recupera pasajes relevantes de turnos anteriores. La model card afirma que el ledger aumenta la precisión en LongMemEval-S de 93 a 272 respuestas correctas sobre 500, manteniendo los mismos pesos y una ventana de 32K. También reporta mejoras en Staircase (45,0% a 86,7%) y WorkBench (73,1% a 87,0%) al activar el ledger.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Procesamiento de imagen y texto (image-text-to-text), con opcion de desactivar vision (`--no-vision`) para liberar recursos en contextos extremos.
-- Razonamiento de largo alcance y recuperacion de informacion en conversaciones muy extensas gracias a la ventana de hasta 10M tokens y al session ledger.
-- Modo de memoria de sesion con ledger activable o desactivable (`--ledger off`).
-- Capacidad de citar y localizar el mensaje concreto que cambio un dato en una conversacion larga (segun el ejemplo de la model card sobre plazos modificados).
-- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- Generación de texto y conversación multi-turno.
+- Comprensión de imágenes (pipeline image-text-to-text).
+- Razonamiento y respuesta a preguntas de dominio largo (PLE, GPQA, AA-LCR).
+- Memoria de sesión mediante ledger para recuperar información de turnos previos.
+- Contexto extenso: hasta 10M tokens con YaRN y TurboTerraKV.
+- Capacidades multilingües limitadas al inglés según los metadatos.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Analisis de hilos de proyecto muy largos: con hasta 10M tokens de contexto y el session ledger, el modelo puede responder preguntas como "cual es el plazo actual y que mensaje lo cambio" sobre conversaciones de meses, citando el turno exacto.
-- Asistentes de memoria persistente: el ledger recupera pasajes de turnos anteriores, lo que permite mantener coherencia en sesiones multi-turno extensas sin reenviar todo el historial en cada consulta.
-- Procesamiento de documentacion tecnica masiva: la ventana de millones de tokens permite cargar repositorios, especificaciones o manuales completos y hacer preguntas sobre ellos en una sola pasada.
-- Revision de imagenes con contexto: al ser un modelo vision-lenguaje, puede analizar capturas, diagramas o documentos escaneados junto a un historial textual largo.
-- Despliegue en hardware modesto: con el fichero IQ1_S y cache de 2 bits en RAM, un contexto de 10M tokens cabe en una GPU de 12 GB (RTX A2000) con unos 46 GB de RAM del sistema, lo que habilita casos de uso de contexto extremo en estaciones de trabajo.
-- Evaluacion de agentes de memoria: el autor lo usa como banco de pruebas para medir el efecto del ledger en tareas de memoria (LongMemEval-S, Staircase, WorkBench), util para investigadores que comparan arquitecturas de harness.
-- Chat conversacional general en ingles con cuantizacion Q4_K_XL o Q8_0 en GPUs de 32-48 GB para maxima fidelidad.
+- Análisis de conversaciones largas con cambios de información: el modelo puede rastrear modificaciones (por ejemplo, fechas límite actualizadas) en hilos extensos gracias al ledger y a la ventana de hasta 10M tokens, respondiendo con la cita exacta del mensaje que introdujo el cambio.
+- Revisión de documentación técnica extensa: con contexto de 1M a 10M tokens es posible cargar repositorios, manuales o expedientes completos y formular preguntas sobre secciones dispersas sin truncar el material.
+- Asistencia sobre imágenes y texto combinados: al ser un modelo vision-language, puede describir capturas, diagramas o gráficos acompañados de instrucciones textuales en un mismo flujo.
+- Evaluación de razonamiento en dominios científicos: los resultados reportados en GPQA Diamond y PLE lo hacen adecuado para preguntas técnicas de nivel experto, siempre que se valide con datos propios.
+- Despliegue en hardware modesto con contexto muy largo: la combinación IQ1_S + caché de 2 bits en RAM permite servir ventanas de millones de tokens en GPUs de 12 GB, útil para prototipos de memoria a largo plazo.
+- Investigación sobre mecanismos de memoria en LLM: el proyecto publica un paper y comparativas con y sin ledger, lo que lo convierte en una base para experimentos reproducibles sobre recuperación de contexto.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son mediciones del autor con su harness (terrabeam), no resultados estandar de terceros:
+| Benchmark | Resultado | Condición |
+|---|---|---|
+| LongMemEval-S | 272/500 | Con ledger, ventana 32K |
+| LongMemEval-S | 93/500 | Sin ledger, ventana 32K |
+| Staircase | 86,7% | Con ledger |
+| Staircase | 45,0% | Sin ledger |
+| WorkBench | 87,0% | Con ledger |
+| WorkBench | 73,1% | Sin ledger |
+| PLE (dev) | 29/29 tareas completadas | Ledger on y off, una prueba por tarea |
 
-| Benchmark | Ledger off | Ledger on | Notas |
-|---|---:|---:|---|
-| LongMemEval-S | 93/500 | 272/500 | Mismos pesos, ventana de 32K |
-| Staircase (precision) | 45,0% | 86,7% | Run de 8M tokens |
-| LongMemEval-S (porcentaje) | 18,6% | 54,4% | Mismos pesos, 32K |
-| WorkBench | 73,1% | 87,0% | Mismos pesos, 32K |
-| PLE (dev) | 29/29 tareas completadas | 29/29 tareas completadas | Resultados finales parcialmente disponibles en la model card |
-
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar. El autor menciona comparativas con Qwen4 en la seccion "Released weights and upstream Qwen4" y resultados de GPQA Diamond, LoCoMo y AA-LCR v1.1, pero los valores numericos no aparecen en el extracto proporcionado.
+La model card menciona comparativas adicionales en LoCoMo, AA-LCR v1.1, GPQA Diamond y frente a Qwen4, pero los valores numéricos de esas secciones no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun fichero: IQ1_S 21,3 GB de pesos (recomendado para GPUs de 12-16 GB), IQ2_M 26,6 GB (GPUs de 24 GB), Q4_K_XL 36,2 GB (GPUs de 32 GB), Q8_0 60,0 GB en dos partes (GPUs de 48 GB o mas).
-- Medicion concreta del autor: en una RTX A2000 de 12 GB, el fichero IQ1_S con cache de 2 bits en RAM carga un contexto de 10.485.760 tokens en 48 s, con 10.994 MiB de VRAM y unos 46 GB de RAM del sistema para la cache (mas la tabla de n-gramas).
-- GPUs recomendadas: RTX A2000 12 GB (contexto extremo con IQ1_S), GPUs de 24 GB (IQ2_M), GPUs de 32 GB (Q4_K_XL), GPUs de 48 GB o superiores (Q8_0).
-- Opciones de despliegue: la model card documenta terrabeam (`terrabeam run tablinum/Moon-Beam-3-35B-A3B-GGUF`) como harness de referencia, con seleccion automatica de GGUF y ventana de contexto hasta 1M tokens segun hardware. No se detalla compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible, aunque el formato GGUF es compatible con el ecosistema llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 10.994 MiB para el archivo IQ1_S con contexto de 10M tokens y caché de 2 bits en RAM (medido en RTX A2000 12 GB).
+- RAM del sistema: aproximadamente 46 GB para la caché de 10M tokens, más la tabla de n-gramas.
+- GPU recomendadas según la model card: 12–16 GB (IQ1_S, 1M por defecto y 10M con `--ctx 10M --no-vision`), 24 GB (IQ2_M, 1M), 32 GB (Q4_K_XL, 1M) y 48 GB o más (Q8_0).
+- Cabe en GPU de consumo: sí, en el rango de 12 GB con la cuantización IQ1_S.
+- Opciones de despliegue: herramienta terrabeam del propio autor; el formato GGUF es compatible con llama.cpp y Ollama, aunque la model card solo documenta terrabeam.
+- Latencia y throughput: no disponibles. La carga de un contexto de 10M tokens en IQ1_S con caché de 2 bits se reporta en 48 segundos en RTX A2000 12 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Moon-Beam 3 35B-A3B GGUF | 35B totales, ~3B activos | 1M nativo, 10,48M con YaRN x10 | Apache 2.0 | GGUF en Hugging Face (tablinum) |
-| expedient-ai/CTRL-35B-A3B | 35B totales, ~3B activos | No disponible | No disponible | Hugging Face; pesos identicos a Moon-Beam 3 |
-| Qwen4-35B-A3B | 35B totales, ~3B activos | No disponible | No disponible | Hugging Face; modelo base upstream |
+| Moon-Beam 3 · 35B-A3B GGUF | 35B (3B activos) | 1M nativa, 10M con YaRN | Apache 2.0 | Cuantización GGUF de CTRL-35B-A3B |
+| CTRL-35B-A3B | 35B (3B activos) | No disponible | Apache 2.0 | Modelo base, mismos pesos |
+| Qwen4-35B-A3B | 35B (3B activos) | No disponible | No disponible | Modelo upstream sobre el que se post-entrenó CTRL |
 
-Moon-Beam 3 no es un modelo entrenado desde cero sino una distribucion cuantizada y un metodo de servicio de CTRL-35B-A3B; la comparativa con modelos de otros autores de la misma categoria (por ejemplo, otros MoE de ~35B con contexto largo) no esta disponible en la informacion proporcionada.
+Los tres comparten pesos o linaje directo; las diferencias están en el formato de distribución, el harness de servicio y las mediciones publicadas. No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado.
-- Los pesos son byte-identicos a los GGUFs de CTRL-35B-A3B; cualquier limitacion del modelo base aplica igualmente.
-- La extension a 10M tokens depende de YaRN x10 y de TurboTerraKV; no hay entrenamiento nuevo detras, por lo que la degradacion en ventanas extremas debe validarse en la tarea concreta.
-- El contexto de 10M tokens exige unos 46 GB de RAM del sistema para la cache en el caso medido, ademas de la VRAM; no es un despliegue de bajo coste en memoria total.
-- Las mediciones de benchmarks publicadas usan un harness propio del autor y una sola prueba por tarea en algunos casos, lo que limita la comparabilidad con resultados de terceros.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el caso de uso de citar mensajes concretos debe verificarse con el ledger activado.
-- Licencia Apache 2.0: permite uso comercial, pero las obligaciones de atribucion y las condiciones del modelo base upstream deben comprobarse antes de produccion.
-- Vision: el modo vision puede desactivarse para ahorrar recursos, lo que implica que en contextos extremos se pierde la capacidad multimodal.
+- El modelo solo declara soporte de inglés; el rendimiento en otros idiomas no está documentado.
+- Los resultados con ledger dependen del harness terrabeam; sin él, las métricas de memoria caen drásticamente (por ejemplo, LongMemEval-S de 272 a 93 sobre 500).
+- El contexto de 10M tokens requiere grandes cantidades de RAM del sistema (≈46 GB) además de la VRAM, lo que puede ser un cuello de botella en máquinas de consumo.
+- Las cuantizaciones IQ1_S e IQ2_M implican pérdida de fidelidad frente a Q8_0; la model card incluye una sección de fidelidad medida que conviene revisar antes de producción.
+- No se documentan sesgos conocidos, tasas de alucinación ni restricciones adicionales de licencia más allá de Apache 2.0.
+- No hay información sobre tool calling, agentes o razonamiento multi-paso; no debe asumirse su disponibilidad.
 
 ## Enlaces
 
@@ -95,5 +96,5 @@ Moon-Beam 3 no es un modelo entrenado desde cero sino una distribucion cuantizad
 - Modelo upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Paper: https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html
 - PDF del paper: https://huggingface.co/spaces/tablinum/memory-belongs-to-the-harness/resolve/main/paper/memory-belongs-to-the-harness.pdf
-- Ficheros GGUF: https://huggingface.co/tablinum/Moon-Beam-3-35B-A3B-GGUF/tree/main
+- Archivos GGUF: https://huggingface.co/tablinum/Moon-Beam-3-35B-A3B-GGUF/tree/main
 - arXiv referenciado en tags: arxiv:2504.19874

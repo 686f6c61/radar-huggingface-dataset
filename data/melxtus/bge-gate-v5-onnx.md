@@ -2,116 +2,103 @@
 
 ## Resumen
 
-BGE-Gate v5 es una familia de tres modelos encoder de tipo BERT (derivados de `BAAI/bge-small-en-v1.5`) destilados y podados para funcionar como clasificadores de intención de coste casi nulo en CPU. El autor, Melxtus, parte de un teacher de 12 capas y 33M de parámetros, identifica mediante perfilado de influencia por bloques que seis capas intermedias (L1 a L6) aportan menos de 0,008 de desplazamiento coseno cada una, y las elimina quirúrgicamente. Sobre el modelo resultante aplica poda conjunta L2 en la anchura de la FFN (de 1536 a 768), destilación desde el teacher original y exportación a ONNX con cuantización INT8 por canal.
+BGE-Gate v5 es un stack de clasificacion de intenciones de esquema abierto disenado por el usuario Melxtus para ejecutarse integramente en CPU con coste de GPU nulo. Se distribuye como repositorio ONNX con pesos cuantizados a INT8 y FP32/FP16, e integra tres etapas encadenadas: bi-encoders ultrarrapidos para filtrado inicial, cross-encoders listwise para desambiguacion y un reranker causal basado en Qwen3-Reranker-0.6B con adaptadores LoRA.
 
-El resultado son tres variantes con 2, 4 y 6 capas y FFN de 768 o 1536, con pesos de entre 13,8 MB y 21,9 MB en INT8. El objetivo declarado es servir como «gate» de intención zero-shot en entornos sin GPU, con latencias de milisegundos o submilisegundo por petición en un solo núcleo de CPU. La relevancia práctica está en el coste: permite preclasificar intenciones antes de invocar un LLM mayor, reduciendo llamadas y latencia en pipelines de agentes y enrutadores.
+El modelo resuelve el problema de enrutamiento de intenciones zero-shot en produccion, donde etiquetas definidas en tiempo de ejecucion deben asignarse a consultas de usuario sin reentrenamiento. Su relevancia radica en que alcanza precisiones competitivas con modelos mucho mayores (hasta 105B MoE via API) usando entre 1.05B y 1.24B de parametros activos y latencias de decenas de milisegundos en CPU, con invarianza exacta al orden de las opciones (drift `0.00e+00`).
 
-El modelo se publica bajo licencia Apache 2.0, en formato ONNX INT8, y está orientado exclusivamente a clasificación zero-shot de etiquetas de texto en inglés. No es un modelo generativo: su función es puntuar la afinidad entre un texto y un conjunto de etiquetas candidatas.
+El paquete combina arquitecturas BERT-like destiladas (BGE-Nano-2L, BGE-Flash-4L, BGE-Slim-6L), cross-encoders PrismList de 12 y 24 capas, y un reranker Qwen3-0.6B con LoRA de rango 16. La licencia es Apache 2.0 y el repositorio ocupa 8.7 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (derivado de `BAAI/bge-small-en-v1.5`), con poda de capas y de anchura FFN |
-| Parametros totales | No disponible con cifra exacta; BGE-Nano-2L declara 2,37M de parámetros entrenables; el resto de variantes no lo especifica |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base bge-small-en-v1.5 soporta 512 tokens, pero la model card no lo confirma para estas variantes) |
-| Tipos de cuantizacion | INT8 por canal (ONNX) |
-| Idiomas soportados | No disponible; los benchmarks son en inglés (Bitext-27, BANKING77) |
+| Arquitectura | Stack hibrido: bi-encoders BERT-like (BGE) + cross-encoders listwise (PrismList) + reranker causal (Qwen3-Reranker-0.6B con LoRA) |
+| Parametros totales | 1.05B-1.24B en configuracion Tri-Brain; componentes individuales: 13.8 MB (Nano-2L), 18.4 MB (Flash-4L), 21.9 MB (Slim-6L), 185M (PrismList-12L), 436M (PrismList-24L), 600M (PrismRerank-0.6B) |
+| Parametros activos | No es MoE; el enrutado en cascada activa subconjuntos segun `tau` |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 (bi-encoders), FP32 (PrismList-12L), FP16 (PrismList-24L y PrismRerank) |
+| Idiomas soportados | No disponibles (evaluado en Bitext-27, CLINC150, BANKING77 y MASSIVE-en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (INT8) |
-
-Variantes de la familia:
-
-| Variante | Capas / FFN | Tamano INT8 | p50 1 nucleo | p50 4 nucleos |
-|---|---|---|---|---|
-| BGE-Nano-2L | 2L / 768 | 13,8 MB | 0,91 ms | 0,86 ms (p95 0,97) |
-| BGE-Flash-4L | 4L / 1536 | 18,4 MB | 2,14 ms | 1,80 ms |
-| BGE-Slim-6L | 6L / 1536 | 21,9 MB | 3,19 ms | 2,69 ms |
+| Formato de pesos | ONNX (INT8/FP32), PyTorch `.pt` (FP16) y adaptadores LoRA |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer de la familia BERT, obtenido por cirugía estructural sobre el teacher `BGE-Gate-33M v5` (12 capas, basado en `bge-small-en-v1.5`). El perfilado de influencia por bloques mostró que las capas L1 a L6 contribuían con menos de 0,008 de desplazamiento coseno cada una, por lo que se eliminaron. Sobre el modelo podado se aplicó poda conjunta L2 en la anchura de la FFN (1536 a 768 en la variante Nano) y se destiló desde el teacher de 12 capas original para recuperar capacidad.
+El stack sigue un diseno de cascada en tres etapas. La etapa 1 usa bi-encoders BGE podados por Block Influence (eliminacion de capas muertas) y cuantizados a INT8, con tamanos de 13.8 a 21.9 MB y latencias de 0.86 a 2.69 ms en CPU. La etapa 2 emplea cross-encoders listwise PrismList destilados desde `Melxtus/prism-breaker-3b-lora` sobre 36.5k ejemplos multi-dominio, con configuraciones K=5 o K=8 y tecnicas de Cyclic-4 y PMI de consulta nula (peso 0.30). La etapa 3 es un reranker causal basado en Qwen3-Reranker-0.6B con un adaptador LoRA de rango 16 (20.3 MB) que aporta +18.1 puntos en zero-shot (de 70.30% a 88.40% en Bitext-27).
 
-Los datos de entrenamiento no se detallan en la model card más allá de que la mezcla incluyó el split de entrenamiento de BANKING77, mientras que Bitext-27 se mantuvo estrictamente fuera (zero-shot). No se especifica el número de tokens, la composición completa del dataset ni si hubo RLHF o DPO (no aplica a un encoder de clasificación). La innovación técnica destacable es la combinación de perfilado de influencia por bloques, poda de capas y anchura, destilación y exportación a ONNX INT8 por canal, con verificación de invariancia al orden de las opciones (0,00% de deriva en 50 permutaciones aleatorias, deriva máxima de 3,0e-08).
+La innovacion principal es la invarianza exacta al orden de opciones (`0.00e+00` de drift en 50 permutaciones aleatorias), que elimina el sesgo posicional tipico de los clasificadores zero-shot. El sistema tambien incorpora calibracion (ECE 0.0328 en BANKING77) y un modo cascada con umbral `tau=0.75` que resuelve el 86% de consultas en la etapa rapida. No se especifican datos sobre RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Clasificación de intención zero-shot: puntúa la afinidad entre un texto y un conjunto de etiquetas candidatas sin entrenamiento específico por tarea.
-- Clasificación zero-shot multi-etiqueta mediante embeddings de etiquetas de texto («Dynamic») o mediante matriz de pesos logística calibrada («Calibrated Matrix»).
-- Enrutamiento y gating: pensado para decidir qué rama o modelo mayor invocar en un pipeline.
-- Inferencia en CPU sin GPU, con latencias de 0,86 a 3,19 ms p50 según variante y núcleos.
-- Invariancia al orden de las opciones verificada (deriva máxima 3,0e-08 en 50 permutaciones).
-- No soporta generación de texto, tool calling, agentes multi-paso, visión ni audio.
-- Capacidades multilingües: no disponibles; la evaluación es exclusivamente en inglés.
+- Clasificacion de intenciones zero-shot con esquema de etiquetas abierto en tiempo de inferencia.
+- Reranking listwise de candidatos (K=5 o K=8) con cross-encoders.
+- Enrutado en cascada con escalado automatico de etapa segun confianza (`tau`).
+- Invarianza verificada al orden de opciones (50 permutaciones, drift nulo).
+- Calibracion de probabilidades (ECE bajo en BANKING77).
+- Inferencia pura en CPU sin GPU (coste GPU `$0`).
+- Auditoria integrada de invarianza (`audit_shuffle_invariance`).
+- Soporte de modo `cascade` (rapido) y `max` (precision maxima con K=8 + Cyclic-4 + PMI).
+- No se documentan capacidades de generacion de texto, tool calling, agentes ni vision.
 
 ## Casos de uso
 
-- Enrutador previo a LLM: usar BGE-Nano-2L para clasificar la intención de cada consulta en menos de 1 ms y decidir si se responde con una plantilla, se consulta una base de datos o se invoca un modelo grande, reduciendo coste por petición.
-- Clasificación de tickets de soporte: con BGE-Slim-6L se obtiene un 85,0% zero-shot en Bitext-27 (N=100) en 2,69 ms por consulta en 4 núcleos, suficiente para preetiquetar colas de atención al cliente antes de revisión humana.
-- Detección de intención en asistentes de voz o chatbots de baja latencia: la variante Nano a 0,86 ms p50 permite clasificar en el mismo hilo de ejecución sin añadir latencia perceptible.
-- Filtrado y moderación de contenido por categorías: clasificación zero-shot contra un conjunto de etiquetas de política, ejecutable en el servidor de aplicación sin GPU dedicada.
-- Enrutamiento en sistemas RAG: decidir si una consulta requiere recuperación documental, cálculo o respuesta directa, usando la matriz calibrada de BANKING77 (94,0% en N=100) como referencia de precisión en dominios con etiquetas conocidas.
-- Despliegue en dispositivos edge o contenedores ligeros: con 13,8 MB en INT8 y sin dependencia de CUDA, cabe en entornos con memoria muy limitada y arranque rápido.
-- Preclasificación en pipelines de agentes multi-paso: reducir el número de llamadas a modelos mayores seleccionando la herramienta o subagente adecuado en cada turno.
+- Enrutamiento de chatbots de atencion al cliente: el stack clasifica consultas entrantes en etiquetas como `cancel_order`, `track_refund` o `contact_human_agent` en ~3 ms con BGE-Slim-6L para consultas claras y escala a PrismList-12L solo en casos ambiguos, manteniendo precision del 94% en BANKING77.
+- Clasificacion de tickets de soporte en produccion: con 95.76% en CLINC150 y 94.03% en BANKING77, puede asignar automaticamente categorias a miles de tickets diarios sin coste de GPU, integrándose en pipelines backend sobre CPU.
+- Desambiguacion de intenciones en asistentes de voz: la invarianza al orden de opciones garantiza que el resultado no dependa del orden en que el sistema presente las etiquetas candidatas, algo critico cuando las opciones se generan dinamicamente.
+- Enrutado multi-dominio en agentes conversacionales: el soporte de 314 intenciones evaluadas en cuatro benchmarks permite usar el mismo stack para dominios bancarios, de viajes y de comercio sin reentrenamiento.
+- Clasificacion en entornos con restricciones de hardware: al ejecutarse integramente en CPU con componentes de 13.8-21.9 MB en etapa 1, es adecuado para despliegues edge, contenedores sin GPU o entornos on-premise con presupuesto de GPU nulo.
+- Filtrado previo en pipelines de recuperacion (RAG): el reranker Qwen3-0.6B con LoRA puede reordenar candidatos recuperados antes de pasarlos a un LLM generador, mejorando la precision del contexto inyectado.
+- Evaluacion de calidad de clasificadores: el modo `audit_shuffle_invariance` permite verificar sesgo posicional de forma automatizada en pipelines de CI.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (INT8 ONNX, CPU):
+| Sistema | Tamano / HW | Latencia | Bitext-27 0-Shot (N=100 / 1k) | BANKING77 | CLINC150 | MASSIVE-en | Shuffle Drift |
+|---|---|---|---|---|---|---|---|
+| BGE-Nano-2L | 13.8 MB INT8 CPU | 0.86 ms | 72.0% / 71.70% | 92.44% | — | — | 2.98e-08 |
+| BGE-Flash-4L | 18.4 MB INT8 CPU | 1.80 ms | 80.0% / 79.70% | 92.92% | — | — | 5.96e-08 |
+| BGE-Slim-6L | 21.9 MB INT8 CPU | 2.69 ms | 85.0% / 82.40% | 92.63% | 94.31% | 84.30% | 0.00e+00 |
+| PrismList-12L Cascade (`tau=0.75`) | 185M FP32 CPU | 21.45 ms avg | 94.0% / 90.10% | 94.09% | — | — | 0.00e+00 |
+| PrismList-12L (K=8 Cyc4 + PMI) | 185M FP32 CPU | — | 98.0% / 92.40% | 93.93% | — | — | 0.00e+00 |
+| PrismList-24L-Ultra | 436M | — | 96.0% / 93.00% | 93.93% | 94.98% | 85.64% | 0.00e+00 |
+| Dual-Scale (S1 + 12L + 24L) | 621M CPU | — | 97.0% / 93.50% | 93.99% | — | — | 0.00e+00 |
+| PrismRerank-0.6B | 600M (20.3 MB LoRA) | 133.1 ms T4 | 77.0%/70.3% -> 92.0%/88.40% | 82.86% | 87.09% | 79.59% | 0.00e+00 |
+| Tri-Brain (S1 + PrismList + 0.6B) | 1.05B-1.24B | 24.3 ms cascade | 98.0% / 94.10% | 94.03% | 95.76% | 86.35% | 0.00e+00 |
+| PrismBreaker-3B LoRA (GPU) | 3B FP16 (T4) | 12.75 ms avg | 95.0% / 92.00% | 94.25% | — | — | 0.00e+00 |
+| Qwen2.5-7B Tri-Fusion (GPU) | 7B FP16 (2x T4) | — | 93.0% / 90.60% | — | — | — | 0.00e+00 |
 
-| Modelo | Bitext-27 0-shot (N=100 / 1k) | BANKING77 Dynamic (N=100 / 3k) | BANKING77 Calibrated (N=100 / 3k) |
-|---|---|---|---|
-| BGE-Nano-2L | 72,0% / 71,70% | 92,0% / 91,72% | 94,0% / 92,44% |
-| BGE-Flash-4L | 80,0% / 79,70% | 92,0% / 92,24% | 92,0% / 92,92% |
-| BGE-Slim-6L | 85,0% / 82,40% | 89,0% / 91,69% | 92,0% / 92,63% |
-| sarvam-prism (API, 0-shot) | 100,0% / - | 93,0% / - | - |
-| clef (API, 0-shot) | 84,0% / - | 94,0% / - | - |
-| MiniLM-L6-v2 (FT, fixed) | - | - | - / 92,73% |
-| DistilBERT-base (FT, fixed) | - | - | - / 92,99% |
-
-Advertencias del propio autor: Bitext-27 es estrictamente zero-shot (ninguna fila vista en entrenamiento ni destilación); BANKING77 incluyó el split de entrenamiento en la mezcla, por lo que sus cifras no son comparables en igualdad de condiciones con las de sarvam-prism y clef, que se consultaron zero-shot. La columna «Calibrated Matrix» sustituye la matriz de opciones en caché por una matriz de pesos logística ajustada sobre embeddings de entrenamiento de BANKING77, sin coste extra de inferencia (0,00 ms).
+ECE en Tri-Brain: 0.0447 en Bitext-27 y 0.0328 en BANKING77.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia exclusivamente en CPU.
-- Memoria RAM: el modelo más grande ocupa 21,9 MB en INT8, por lo que cabe en cualquier entorno con decenas de MB libres.
-- GPU recomendadas: no aplica; el diseño es para CPU. Cualquier GPU puede ejecutar ONNX Runtime, pero no aporta ventaja frente al diseño previsto.
-- Cabe en cualquier CPU consumer, incluidos dispositivos de un solo núcleo; el benchmark de 1 núcleo da 0,91 ms (Nano) a 3,19 ms (Slim).
-- Opciones de despliegue: ONNX Runtime (CPU), con soporte de ejecución multihilo (los benchmarks comparan 1 y 4 núcleos). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: p50 de 0,86 ms (Nano, 4 núcleos), 1,80 ms (Flash) y 2,69 ms (Slim); p95 de 0,97 ms para Nano en 4 núcleos.
-- Throughput: no disponible con cifra explícita; a partir de las latencias p50 se puede estimar en el orden de centenares a más de mil peticiones por segundo y núcleo, pero el autor no lo declara.
+- Inferencia en CPU pura: coste GPU `$0`; la etapa 1 usa 13.8-21.9 MB y la etapa 2 185M en FP32 (aproximadamente 740 MB de RAM) o 436M en FP16 (aproximadamente 872 MB).
+- GPU recomendadas: T4 para PrismRerank-0.6B (133.1 ms), aunque el diseno prioriza CPU; no se publican requisitos para A100 ni H100.
+- Cabe en cualquier CPU moderna; no requiere GPU de consumo.
+- Opciones de despliegue: `onnxruntime` + `transformers` + `huggingface_hub` (segun quickstart); CLI incluida (`infer_cpu.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 0.86-2.69 ms en etapa 1, 21.45 ms promedio en cascada PrismList-12L, 24.3 ms en cascada Tri-Brain completa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Bitext-27 0-shot | BANKING77 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| BGE-Nano-2L | 2,37M entr. / 13,8 MB INT8 | No disponible | 72,0% (N=100) | 94,0% calibrado (N=100) | Apache 2.0 | Hugging Face, ONNX |
-| BGE-Flash-4L | No disponible / 18,4 MB INT8 | No disponible | 80,0% (N=100) | 92,0% calibrado (N=100) | Apache 2.0 | Hugging Face, ONNX |
-| BGE-Slim-6L | No disponible / 21,9 MB INT8 | No disponible | 85,0% (N=100) | 92,0% calibrado (N=100) | Apache 2.0 | Hugging Face, ONNX |
-| MiniLM-L6-v2 (FT) | 6L / 24,9 MB | No disponible | - | 92,73% (N=3k) | MIT (modelo base) | Hugging Face |
-| DistilBERT-base (FT) | 6L / 73,5 MB | No disponible | - | 92,99% (N=3k) | Apache 2.0 (modelo base) | Hugging Face |
-| sarvam-prism (API) | 105B MoE / 106 GB FP8 | No disponible | 100,0% (N=100) | 93,0% (N=100) | No disponible | API |
-| clef (API) | Multimodal | No disponible | 84,0% (N=100) | 94,0% (N=100) | No disponible | API |
-
-Las cifras de BANKING77 de BGE-Gate v5 incluyen el split de entrenamiento en la mezcla, mientras que las de sarvam-prism, clef, MiniLM y DistilBERT se obtuvieron en condiciones distintas (zero-shot o fine-tuning fijo); la comparación directa no es homogénea, como advierte el propio autor.
+| Modelo | Parametros | Contexto | Rendimiento (Bitext-27 / CLINC150) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BGE-Gate v5 (Tri-Brain) | 1.05B-1.24B | No disponible | 98.0% / 95.76% | Apache 2.0 | Hugging Face, ONNX |
+| PrismBreaker-3B LoRA | 3B | No disponible | 95.0% / — | No disponible | Hugging Face |
+| Qwen2.5-7B Tri-Fusion | 7B | No disponible | 93.0% / — | No disponible | No disponible |
+| sarvam-prism | 105B MoE | No disponible | 100.0% / — | No disponible | API |
+| clef | Multimodal | No disponible | 84.0% / — | No disponible | API |
+| DistilBERT-base (FT) | 73.5 MB INT8 | No disponible | — / 92.99% (BANKING77) | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo clasificación: no genera texto, no soporta tool calling, agentes multi-paso, visión ni audio.
-- Idiomas: no se declara soporte multilingüe; toda la evaluación es en inglés y el modelo base es de inglés.
-- Longitud de contexto: no confirmada en la model card; el modelo base admite 512 tokens, pero no se verifica para estas variantes podadas.
-- Riesgo de sesgo: no se documenta análisis de sesgos; al derivar de bge-small-en-v1.5 hereda los sesgos de su corpus de entrenamiento, no auditados aquí.
-- Riesgo de alucinación: no aplica a generación, pero la clasificación zero-shot puede asignar etiquetas con alta confianza a entradas fuera de distribución.
-- Contaminación de benchmarks: BANKING77 train está incluido en la mezcla de entrenamiento, por lo que las cifras de esa columna no son comparables en igualdad de condiciones con evaluaciones zero-shot externas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación comunitaria.
-- Madurez: repositorio creado y actualizado el mismo día (2026-12-11), sin historial de uso; conviene validar en el dominio propio antes de producción.
-- Los benchmarks con N=100 tienen alta varianza; las cifras con N=1k y N=3k son más estables.
+- El modelo no genera texto ni soporta tool calling, agentes o vision; es exclusivamente un clasificador/reranker.
+- Los idiomas soportados no estan documentados; las evaluaciones se centran en ingles (Bitext-27, CLINC150, BANKING77, MASSIVE-en).
+- La longitud de contexto no esta especificada en la informacion disponible.
+- Riesgo de alucinacion no aplica directamente al ser un clasificador, pero la calibracion (ECE 0.0328-0.0447) implica margen de error probabilistico en produccion.
+- El repositorio ocupa 8.7 GB, lo que puede ser excesivo para despliegues con almacenamiento limitado aunque los componentes activos sean pequenos.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los pesos derivados de Qwen3-Reranker-0.6B ni de los modelos base BGE.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta; no hay evidencia de adopcion en produccion.
+- No se publican resultados de benchmarks para todos los idiomas ni para dominios fuera de los cuatro evaluados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Melxtus/bge-gate-v5-onnx
-- Modelo base del teacher: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Dataset Bitext-27: no disponible en la información proporcionada
-- Dataset BANKING77: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Melxtus/bge-gate-v5-onnx
+- Modelo base del reranker: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- Modelo fuente de destilacion: https://huggingface.co/Melxtus/prism-breaker-3b-lora

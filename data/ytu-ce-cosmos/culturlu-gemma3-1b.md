@@ -2,101 +2,97 @@
 
 ## Resumen
 
-CulTURLU-Gemma3-1B es un ajuste fino del modelo google/gemma-3-1b-it desarrollado por ytu-ce-cosmos (autores H. Toprak Kesgin y M. Fatih Amasyali) dentro del proyecto CulTURLU: Learning Turkish Culture, Keeping General Skills. Su objetivo es reforzar el conocimiento de la cultura turca en un modelo pequeno de 1B parametros sin degradar sus capacidades generales, un equilibrio dificil en modelos de este tamano donde el ajuste en un dominio suele provocar olvido catastrofico.
+CulTURLU-Gemma3-1B es un ajuste fino del modelo google/gemma-3-1b-it desarrollado por el grupo ytu-ce-cosmos (Universidad Tecnica de Yildiz), orientado a reforzar el conocimiento de la cultura turca manteniendo las capacidades generales del modelo base. Forma parte del proyecto CulTURLU: Learning Turkish Culture, Keeping General Skills.
 
-El modelo parte de la arquitectura gemma3_text de Google (transformer denso, 999.885.952 parametros) y aplica una receta de preentrenamiento continuado (CPT) y ajuste supervisado (SFT) con ponderacion cultural, seguida de una fusion lineal con el modelo base con lambda = 0.4. El resultado es un modelo de 1B parametros, bilingue turco-ingles, pensado para ejecutarse en hardware local y con una mejora medible en pruebas de cultura turca (CulTURLU-Bench: 0.365 a 0.445) manteniendo o mejorando ligeramente la mayoria de benchmarks generales.
+El modelo parte de la arquitectura Gemma 3 de 1B parametros (999.885.952 parametros segun los metadatos del Hub) y aplica un entrenamiento continuado (CPT) seguido de ajuste supervisado (SFT) con datos ponderados hacia la cultura turca, para luego realizar una fusion lineal con el modelo base original (lambda = 0.4). El resultado es un modelo compacto, ejecutable en hardware local, que mejora de forma medible en pruebas de cultura turca (CulTURLU-Bench: 0.445 frente a 0.365 del base) sin degradar significativamente el resto de tareas.
 
-Su relevancia radica en que demuestra que es posible especializar modelos de 1B parametros en un dominio cultural concreto mediante datos verificados y una fusion controlada con el modelo original, sin sacrificar rendimiento general, lo que lo hace adecuado para despliegues en local con requisitos de privacidad o de coste.
+Su relevancia radica en que demuestra que un modelo de 1B parametros puede especializarse en un dominio cultural concreto mediante datos verificados y una receta de fusion sencilla, manteniendo un equilibrio con las habilidades generales. Esta pensado para despliegue en local y para aplicaciones en turco e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (gemma3_text) |
+| Arquitectura | Transformer decoder-only (gemma3_text) |
 | Parametros totales | 999.885.952 (~1B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | Gemma Terms of Use (ai.google.dev/gemma/terms) |
+| Licencia | Gemma Terms of Use |
 | Formato de pesos | safetensors |
-| Modelo base | google/gemma-3-1b-it |
-| Tamano del repo | 2.0 GB |
-| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del gemma-3-1b-it de Google, una arquitectura transformer densa de aproximadamente 1.000 millones de parametros. La receta de entrenamiento combina preentrenamiento continuado (CPT) y ajuste supervisado (SFT) con ponderacion cultural, seguida de una fusion lineal con el modelo base original con lambda = 0.4. Esta fusion actua como regularizador para preservar las capacidades generales adquiridas durante el entrenamiento original del modelo base.
+El modelo hereda la arquitectura gemma3_text de Google, un transformer decoder-only de aproximadamente 1.000 millones de parametros. El ajuste se realizo en dos fases: primero un entrenamiento continuado (CPT) y ajuste supervisado (SFT) con ponderacion hacia la cultura turca, y posteriormente una fusion lineal con el modelo base google/gemma-3-1b-it con un coeficiente lambda = 0.4. Esta fusion busca conservar las capacidades generales del modelo original mientras se incorpora el conocimiento cultural adquirido.
 
-Los datos de entrenamiento provienen del CulTURLU-Corpus, un conjunto de datos de cultura turca verificado y basado en fuentes, mezclado con datos generales en ingles y turco. La model card indica que parte de los datos se generaron automaticamente a partir de textos web y salidas de modelos Gemini. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset. No se menciona el uso de RLHF ni DPO.
+Los datos de entrenamiento provienen del dataset CulTURLU-Corpus, compuesto por datos de cultura turca verificados y con fuentes, mezclados con datos generales en ingles y turco. Segun la model card, parte de los datos se generaron automaticamente a partir de textos web y respuestas de modelos Gemini. No se especifica el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco e ingles, con plantilla de chat compatible con el modelo base.
-- Conocimiento reforzado de cultura turca (historia, tradiciones, personajes, geografia, etc.), medido con CulTURLU-Bench.
-- Razonamiento general y resolucion de problemas matematicos basicos (GSM8K y GSM8K-TR evaluados).
-- Comprension lectora y sentido comun (ARC-Challenge, ARC-TR, HellaSwag, HellaSwag-TR).
-- Seguimiento de instrucciones (evaluado con un conjunto de 60 items).
-- Capacidades multilingues limitadas a turco e ingles.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional en turco e ingles con plantilla de chat.
+- Conocimiento reforzado de la cultura turca (historia, personajes, tradiciones, geografia, etc.).
+- Razonamiento general y respuesta a preguntas de opcion multiple (evaluado en MMLU-TR, TurkishMMLU, ARC, HellaSwag).
+- Resolucion de problemas matematicos basicos (evaluado en GSM8K y GSM8K-TR).
+- Seguimiento de instrucciones (evaluado con un conjunto de 60 items, donde pasa 47 frente a 45 del base).
+- Capacidad multilingue limitada a turco e ingles.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente cultural turco en local: el modelo puede responder preguntas sobre cultura, historia y tradiciones turcas con un conocimiento reforzado respecto al base, ejecutandose en hardware de consumo gracias a sus 1B parametros.
-- Chatbot de atencion al cliente en turco: puede gestionar conversaciones multi-turno en turco con la plantilla de chat de Gemma, adecuado para despliegues con requisitos de privacidad donde los datos no deben salir del entorno local.
-- Generacion de contenido educativo en turco: redaccion de fichas, resumenes o preguntas de examen sobre temas culturales turcos, aprovechando el corpus verificado con el que se entreno.
-- Clasificacion y respuesta a preguntas de opcion multiple en turco: el modelo ha sido evaluado especificamente con log-probabilidades de letras de respuesta, por lo que es util en pipelines de evaluacion o tutoria automatizada.
-- Prototipado rapido de aplicaciones NLP bilingues turco-ingles: su tamano permite iterar en una GPU consumer y desplegar con transformers o TGI.
-- Filtrado y enriquecimiento de contenidos culturales: puede usarse como primer filtro para detectar o etiquetar textos relacionados con cultura turca en corpus web.
-- Investigacion sobre especializacion de modelos pequenos: sirve como referencia reproducible para estudiar tecnicas de CPT+SFT y fusion de pesos sin olvido catastrofico.
+- Asistente educativo en turco: el modelo puede responder preguntas sobre cultura, historia y tradiciones turcas con un conocimiento reforzado, adecuado para aplicaciones de aprendizaje en aulas o plataformas educativas locales.
+- Chatbot cultural en local: al ser un modelo de 1B parametros, puede desplegarse en equipos modestos para gestionar conversaciones multi-turno sobre temas culturales turcos sin depender de la nube.
+- Generacion de contenido cultural en turco: redaccion de fichas, resumenes o textos divulgativos sobre patrimonio turco, aprovechando su especializacion en el dominio.
+- Prototipado rapido de aplicaciones en turco: util como base para experimentar con tecnicas de ajuste o fusion en entornos academicos con recursos limitados.
+- Evaluacion y benchmarking de modelos culturales: sirve como referencia para comparar el impacto de tecnicas de CPT+SFT y fusion lineal en modelos pequenos.
+- Traduccion asistida y adaptacion cultural: apoyo en tareas de ajuste de contenido entre turco e ingles donde el matiz cultural es relevante.
+- Sistemas de preguntas y respuestas de opcion multiple: su rendimiento en pruebas como TurkishMMLU y ARC-TR lo hace util para prototipos de evaluacion automatica.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados comparan el modelo con su base gemma-3-1b-it usando los mismos scripts y conjuntos de prueba. La prueba de cultura (CulTURLU-Bench, 1.000 preguntas, 5-shot) usa la plantilla de chat y log-probabilidades de letras de respuesta. El resto usa lm-evaluation-harness con token de inicio de secuencia; ARC y HellaSwag reportan precision normalizada por longitud.
+Resultados publicados en la model card, comparando con el modelo base google/gemma-3-1b-it:
 
 | Benchmark | gemma-3-1b-it | CulTURLU-Gemma3-1B |
 |---|---:|---:|
-| CulTURLU-Bench (cultura turca, 1.000 preguntas, 5-shot) | 0.365 | 0.445 |
-| TurkishMMLU (5-shot) | 0.247 | 0.259 |
-| MMLU-TR (4-shot) | 0.336 | 0.331 |
-| Seguimiento de instrucciones (items superados / 60) | 45 | 47 |
-| GSM8K (5-shot) | 0.255 | 0.265 |
-| GSM8K-TR (5-shot) | 0.098 | 0.090 |
-| ARC-Challenge (25-shot) | 0.401 | 0.420 |
-| ARC-TR (25-shot) | 0.311 | 0.328 |
-| HellaSwag (10-shot) | 0.560 | 0.578 |
-| HellaSwag-TR (10-shot) | 0.361 | 0.378 |
+| CulTURLU-Bench (cultura turca, 1.000 preguntas, 5-shot) | 0.365 | **0.445** |
+| TurkishMMLU (5-shot) | 0.247 | **0.259** |
+| MMLU-TR (4-shot) | **0.336** | 0.331 |
+| Seguimiento de instrucciones (items superados / 60) | 45 | **47** |
+| GSM8K (5-shot) | 0.255 | **0.265** |
+| GSM8K-TR (5-shot) | **0.098** | 0.090 |
+| ARC-Challenge (25-shot) | 0.401 | **0.420** |
+| ARC-TR (25-shot) | 0.311 | **0.328** |
+| HellaSwag (10-shot) | 0.560 | **0.578** |
+| HellaSwag-TR (10-shot) | 0.361 | **0.378** |
 
-La mejora mas clara se da en CulTURLU-Bench (+0.080). En el resto de pruebas las variaciones son pequenas, con ligeros retrocesos en MMLU-TR (-0.005) y GSM8K-TR (-0.008).
+Las mejoras mas destacadas se dan en CulTURLU-Bench (+0.080), ARC-TR (+0.017) y HellaSwag-TR (+0.017). Las unicas leves regresiones aparecen en MMLU-TR (-0.005) y GSM8K-TR (-0.008).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2 GB en bfloat16 (coincide con el tamano del repo de 2.0 GB); en cuantizacion de 8 bits aproximadamente 1 GB y en 4 bits alrededor de 0,6-0,8 GB, aunque el autor no publica cifras oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM para bfloat16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: transformers (ejemplo oficial en la model card), text-generation-inference (tag text-generation-inference y endpoints_compatible), y en principio llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta oficialmente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2 GB en bfloat16 para los pesos (999.885.952 parametros), mas memoria para el contexto y activaciones; el tamano del repositorio en el Hub es de 2.0 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en bfloat16; GPU de clase A100 o H100 no son necesarias, pero permiten mayor throughput en lotes grandes.
+- Compatibilidad con GPU de consumo: si, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, e incluso en equipos con menos VRAM si se cuantiza (aunque no se documentan cuantizaciones oficiales).
+- Opciones de despliegue: transformers (biblioteca indicada en la model card), text-generation-inference (tag endpoints_compatible), y en principio llama.cpp u Ollama si se generan pesos GGUF, aunque no se proporcionan versiones cuantizadas oficiales.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CulTURLU-Gemma3-1B | ~1B | no disponible | Cultura turca + general | Gemma Terms of Use | Hugging Face |
-| google/gemma-3-1b-it | ~1B | no disponible | General, bilingue | Gemma Terms of Use | Hugging Face |
+| CulTURLU-Gemma3-1B | ~1B | no disponible | Cultura turca (ajuste de Gemma 3 1B) | Gemma Terms of Use | Hugging Face |
+| google/gemma-3-1b-it | ~1B | no disponible | Modelo base generalista | Gemma Terms of Use | Hugging Face |
 | Otros modelos turcos de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente a su modelo base, CulTURLU-Gemma3-1B mejora CulTURLU-Bench de 0.365 a 0.445 y mantiene o mejora ligeramente la mayoria de benchmarks generales, a costa de pequenos retrocesos en MMLU-TR y GSM8K-TR. No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+Frente al modelo base google/gemma-3-1b-it, CulTURLU-Gemma3-1B mejora en tareas culturales turcas y en la mayoria de benchmarks evaluados, con regresiones minimas en MMLU-TR y GSM8K-TR. No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Puede producir hechos incorrectos; la model card recomienda verificar informacion importante.
-- La evaluacion se basa principalmente en pruebas de opcion multiple, por lo que el rendimiento en generacion abierta puede diferir.
-- Entrenado con datos generados automaticamente a partir de textos web y salidas de modelos Gemini, por lo que puede heredar errores, informacion incorrecta y sesgos.
-- Cobertura linguistica limitada a turco e ingles; no se garantiza buen rendimiento en otros idiomas.
-- Licencia Gemma Terms of Use: el uso comercial esta sujeto a los terminos de Google (ai.google.dev/gemma/terms), que incluyen obligaciones de uso aceptable.
-- Longitud de contexto no documentada en la informacion disponible.
-- No se documenta soporte de tool calling, agentes ni vision, lo que limita su uso en pipelines agenticos.
-- El modelo tiene 0 descargas y 1 like en el Hub en el momento de la consulta, por lo que su validacion por la comunidad es practicamente inexistente.
+- Puede producir hechos incorrectos; se recomienda verificar informacion importante.
+- La evaluacion se realizo principalmente con pruebas de opcion multiple, por lo que el rendimiento en generacion abierta no esta plenamente caracterizado.
+- Entrenado con datos generados automaticamente a partir de textos web y respuestas de modelos Gemini, lo que puede introducir errores, informacion incorrecta y sesgos.
+- Capacidad multilingue limitada a turco e ingles; no se documenta soporte para otros idiomas.
+- La licencia Gemma Terms of Use impone restricciones especificas para uso comercial; es necesario revisar los terminos en ai.google.dev/gemma/terms.
+- No se documentan versiones cuantizadas oficiales ni soporte de tool calling, agentes o vision.
+- La longitud de contexto no esta especificada en la informacion disponible.
 
 ## Enlaces
 

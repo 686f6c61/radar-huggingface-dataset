@@ -2,99 +2,108 @@
 
 ## Resumen
 
-Whisper Large v3 Turbo EL es un ajuste fino (fine-tuning) de `openai/whisper-large-v3-turbo` especializado en transcripcion automatica de voz (ASR) en griego moderno. Lo publica el usuario aangelakis sobre el corpus STOMA, un conjunto de grabaciones de habla leida en estudio con seis hablantes nativos. El modelo conserva la arquitectura encoder-decoder transformer propia de la familia Whisper y los 808.878.080 parametros del checkpoint base.
+`aangelakis/whisper-large-v3-turbo-el` es un ajuste fino de `openai/whisper-large-v3-turbo` para reconocimiento automatico del habla (ASR) en griego moderno. Lo ha publicado el usuario de Hugging Face aangelakis y esta entrenado sobre STOMA, un corpus de habla leida grabada en estudio con seis hablantes nativos (tres hombres y tres mujeres), 14.552 clips y unas 23 horas de audio remuestreado de 44,1 kHz a 16 kHz.
 
-El ajuste busca mejorar la precision en griego respecto al modelo original de OpenAI, que no esta especialmente optimizado para este idioma. Sobre el conjunto de test de STOMA, el WER baja de 14,84 % a 12,83 % (una reduccion de 2,01 puntos, aproximadamente un 14 % menos de errores), aunque con la advertencia de que solo cubre dos hablantes no vistos en entrenamiento.
+El modelo parte de la arquitectura Whisper Large v3 Turbo de OpenAI, un transformer encoder-decoder con unos 808,9 millones de parametros, y se ha especializado en transcripcion de griego limpio y leido. En el conjunto de test de STOMA (dos hablantes no vistos en entrenamiento) reduce la tasa de error de palabras (WER) del 14,84 % del modelo base al 12,83 %, es decir, unos 2,01 puntos porcentuales menos y aproximadamente un 14 % menos de errores.
 
-Es relevante porque ejemplifica el patron habitual de adaptacion de modelos ASR multilingues a idiomas con menos recursos mediante fine-tuning ligero sobre corpus pequenos y controlados, con licencia MIT y pesos en safetensors compatibles con la libreria `transformers`. Su alcance, no obstante, es de investigacion: el propio autor lo restringe a ese uso y advierte que no se ha evaluado fuera de STOMA.
+Su relevancia es acotada pero clara: ofrece una alternativa abierta bajo licencia MIT para transcripcion griega en dominios de habla leida y de calidad, aunque el propio autor advierte de que no se ha evaluado en habla espontanea, ruidosa, de campo lejano o telefonica, y de que el corpus de entrenamiento cubre muy pocas voces.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (encoder-decoder transformer) |
+| Arquitectura | Transformer encoder-decoder (Whisper Large v3 Turbo) |
 | Parametros totales | 808.878.080 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; ventana de audio de 30 s por chunk (chunk_length_s=30 en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | griego (el); el modelo base es multilingue |
+| Longitud de contexto | Ventana de audio de 30 s por fragmento (`chunk_length_s=30` en el ejemplo de uso); contexto de texto no disponible |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; el modelo base admite cuantizacion a 8 y 4 bits en herramientas externas) |
+| Idiomas soportados | Griego (`el`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Pipeline | automatic-speech-recognition |
-| Modelo base | openai/whisper-large-v3-turbo |
-| Dataset de entrenamiento | aangelakis/STOMA |
-| Tamano del repositorio | 22,6 GB |
-| Libreria | transformers (tambien con tensorboard) |
+| Formato de pesos | safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Whisper de OpenAI en su variante large-v3-turbo: un encoder que procesa espectrogramas de audio de 30 segundos y un decoder autorregresivo que genera tokens de texto, con 808.878.080 parametros totales. El ajuste se realizo sobre el corpus STOMA, formado por 14.552 clips (unas 23 horas) de habla leida en estudio de seis hablantes nativos (tres masculinos y tres femeninos), con audio remuestreado de 44,1 kHz a 16 kHz. La particion esta disjunta en frases entre train, dev y test, y disjunta en hablantes entre entrenamiento y test (train y dev: F, M, F1, M1; test: F2, M2).
+El modelo hereda la arquitectura Whisper Large v3 Turbo: un encoder de audio que procesa espectrogramas Mel de 30 segundos y un decoder autorregresivo que genera tokens de texto, con atencion encoder-decoder estandar. El ajuste fino se realizo con `transformers` (version 5.27.0), PyTorch 2.15.0+cu132, Datasets 5.2.0 y Tokenizers 0.23.3, mediante el flujo `generated_from_trainer`.
 
-El entrenamiento duro 3.000 pasos (aproximadamente 5 epocas) con learning rate 1e-5, schedule lineal con 500 pasos de warm-up, batch size 4 con 4 pasos de acumulacion (efectivo 16), optimizador AdamW fusionado con betas (0,9; 0,999) y epsilon 1e-8, semilla 42. El checkpoint seleccionado fue el paso 1.000 (epoch 1,72), con validation loss 0,06 y WER de 6,67 % en dev. A partir de ahi el WER de dev oscila entre 7,08 % y 7,70 %, sin mejora sostenida. El autor indica que el dev set se uso para seleccionar el checkpoint y que sus hablantes aparecen en entrenamiento, por lo que la ganancia mayor observada en dev no se traslada a hablantes nuevos. No se menciona RLHF, DPO ni otras tecnicas de alineacion; el entrenamiento es supervisado clasico de ASR con metrica WER.
+Los hiperparametros documentados son: tasa de aprendizaje 1e-5 con planificador lineal y 500 pasos de calentamiento, 3.000 pasos de entrenamiento (unas 5 epocas), tamano de lote 4 con 4 pasos de acumulacion (lote efectivo 16), lote de evaluacion 8, optimizador AdamW fusionado con betas (0,9; 0,999) y epsilon 1e-8, semilla 42. El checkpoint seleccionado fue el paso 1.000, que alcanzo un WER del 6,67 % en el conjunto de desarrollo; a partir de ahi la perdida de entrenamiento siguio bajando (de 0,24 a 0,11) mientras el WER de desarrollo oscilaba entre el 7,08 % y el 7,70 %, senal de sobreajuste.
+
+La particion de datos es disjunta en frases entre train, dev y test, y disjunta en hablantes entre entrenamiento y test: train y dev usan los hablantes F, M, F1 y M1, mientras que test usa F2 y M2. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Transcripcion automatica de voz en griego moderno (tarea `transcribe`), con la opcion `language: "greek"` en `generate_kwargs`.
-- Traduccion de voz a texto en ingles mediante la tarea `translate` de Whisper (capacidad heredada del modelo base, aunque no evaluada en este ajuste).
-- Procesamiento de audio en fragmentos de 30 segundos mediante `chunk_length_s=30` en el pipeline de `transformers`, lo que permite transcribir grabaciones mas largas que la ventana nativa.
-- Integracion directa con la API de `transformers` (`pipeline("automatic-speech-recognition")`) y con endpoints compatibles.
-- No dispone de tool calling, function calling, modo agente, razonamiento multi-paso ni capacidades de vision o audio generativo: es un modelo ASR puro.
-- Capacidad multilingue limitada al griego en la practica; aunque el modelo base soporta mas idiomas, este fine-tuning solo ha sido entrenado y evaluado en griego.
+- Transcripcion de voz a texto en griego moderno (`task: transcribe`), con soporte de la tarea de traduccion heredada del modelo base Whisper (no evaluada en este ajuste).
+- Procesamiento de audio en fragmentos de hasta 30 segundos mediante `chunk_length_s=30` en el pipeline de `transformers`.
+- Deteccion de idioma y fijacion explicita del idioma mediante `generate_kwargs={"language": "greek"}`.
+- Generacion de marcas de tiempo a nivel de segmento (capacidad estandar de Whisper, no verificada en la model card).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio generativo ni modo de pensamiento; es un modelo exclusivamente de ASR.
 
 ## Casos de uso
 
-- Transcripcion de habla leida en estudio para investigacion linguistica en griego: el modelo esta entrenado especificamente sobre STOMA, un corpus de lectura en estudio, por lo que es adecuado para transcribir grabaciones limpias de lectura con hablantes similares a los del corpus (WER 12,83 % en test).
-- Evaluacion comparativa de ASR en griego: sirve como referencia de fine-tuning ligero sobre Whisper large-v3-turbo para medir cuantitativamente la mejora en WER (de 14,84 % a 12,83 %) con solo 3.000 pasos de entrenamiento.
-- Generacion de transcripciones para corpus de investigacion con habla controlada: al trabajar sobre audio remuestreado a 16 kHz, encaja en pipelines academicos que ya normalizan el audio a esa frecuencia.
-- Prototipado de pipelines ASR en `transformers`: el ejemplo de uso con `pipeline` y `chunk_length_s=30` permite integrarlo rapidamente en cuadernos de investigacion o scripts de procesamiento por lotes.
-- Base para futuros fine-tunings en griego: al partir de un checkpoint ya adaptado al idioma, puede servir de punto de partida para ajustes sobre corpus mas amplios o con mas hablantes.
-- Traduccion de voz a ingles en contextos de investigacion: la tarea `translate` heredada de Whisper permite obtener transcripciones en ingles de audio griego, aunque no hay evaluacion publicada de esta capacidad en el ajuste.
+- Transcripcion de audiolibros y locuciones de estudio: el modelo esta entrenado sobre habla leida grabada en estudio, exactamente el dominio de STOMA, por lo que es adecuado para convertir narraciones y lecturas en texto con una calidad superior al modelo base en ese registro.
+- Subtitulado de contenido en griego grabado en condiciones controladas: con el pipeline de `transformers` y fragmentos de 30 segundos se pueden generar transcripciones por segmentos para videos de produccion propia.
+- Creacion de corpus y datasets de texto griego: permite transcribir grabaciones de estudio para alimentar corpus lingueisticos o modelos de lenguaje en griego, siempre que se respete la licencia MIT y las condiciones de los textos fuente de terceros.
+- Investigacion en ASR griego: sirve como punto de partida (checkpoint de referencia) para experimentos de ajuste fino, comparacion de metricas WER y evaluacion de tecnicas de normalizacion de texto.
+- Prototipos de dictado para dominios controlados: en entornos donde el hablante y la calidad de grabacion son conocidos, puede integrarse en una aplicacion de dictado con latencia baja gracias a los 808,9 millones de parametros del modelo turbo.
+- Evaluacion comparativa de modelos ASR: util como linea base afinada frente a `openai/whisper-large-v3-turbo` en pruebas internas de reconocimiento de habla griega leida.
 
 ## Benchmarks y rendimiento
 
-Word error rate (%), menor es mejor, sin normalizacion de texto (las diferencias de mayusculas y puntuacion cuentan como errores):
+Word error rate (%), menor es mejor. Calculado sin normalizacion de texto, por lo que las diferencias de mayusculas y puntuacion cuentan como errores.
 
 | Split | Hablantes | Frases | Modelo base | Este modelo |
 |---|---|---|---|---|
 | STOMA dev | Vistos en entrenamiento | Reservadas | 10,73 | 6,67 |
 | STOMA test | Reservados (F2, M2) | Reservadas | 14,84 | 12,83 |
 
-En test, el WER baja 2,01 puntos (aproximadamente un 14 % menos de errores). El resultado de test cubre un solo fold con solo dos hablantes. No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) en la informacion disponible.
+En el conjunto de test, el WER baja 2,01 puntos (aproximadamente un 14 % menos de errores). El conjunto de desarrollo se uso para seleccionar el checkpoint (paso 1.000) y sus hablantes tambien aparecen en entrenamiento, por lo que su mejora mayor no se traslada a hablantes nuevos. El resultado de test cubre un unico pliegue con solo dos hablantes.
+
+Evolucion en desarrollo (extracto de la tabla de entrenamiento):
+
+| Paso | Epoca | Perdida de entrenamiento | Perdida de validacion | WER (%) |
+|---:|---:|---:|---:|---:|
+| 250 | 0,43 | 0,43 | 0,07 | 8,78 |
+| 500 | 0,86 | 0,35 | 0,06 | 7,86 |
+| 1000 | 1,72 | 0,24 | 0,06 | 6,67 |
+| 1500 | 2,58 | 0,15 | 0,06 | 7,36 |
+| 2000 | 3,44 | 0,13 | 0,06 | 7,70 |
+| 3000 | 5,15 | 0,11 | 0,06 | 7,32 |
+
+No se han publicado resultados de benchmarks estandar (como Common Voice, FLEURS o MLS) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 808.878.080 parametros, en precision completa (fp32) los pesos ocupan aproximadamente 3,2 GB, y en fp16/bf16 aproximadamente 1,6 GB, a lo que hay que sumar el estado del encoder/decoder y el buffer de audio.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cualquier GPU con al menos 4-6 GB de VRAM deberia poder ejecutar el modelo en fp16.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas consumer con 6 GB o mas de VRAM en fp16, aunque el autor no publica requisitos de hardware.
-- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), endpoints compatibles (tag `endpoints_compatible`); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 3,2 GB solo para pesos (808,9 millones de parametros), mas el estado de activaciones y el buffer de audio; en la practica, unos 4-6 GB.
+- En fp16/bf16: aproximadamente 1,6 GB de pesos, con un total tipico de 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090 funcionan sin problema. En GPU de datacenter (A100, H100) el modelo ocupa una fraccion minima de memoria y queda limitado por latencia, no por capacidad.
+- Cabe en GPU de consumo: si, en practicamente todas las tarjetas modernas con 4 GB o mas, e incluso en CPU mediante cuantizacion.
+- Opciones de despliegue: `transformers` con pipeline `automatic-speech-recognition` (metodo documentado), y en general los formatos y motores compatibles con Whisper Large v3 Turbo (por ejemplo, conversiones a GGUF para llama.cpp/whisper.cpp, aunque no se documentan en la model card).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El tamano de repo de 22,6 GB sugiere la presencia de multiples checkpoints o artefactos de entrenamiento, no un requisito de memoria de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Rendimiento en griego | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| aangelakis/whisper-large-v3-turbo-el | 808.878.080 | chunks de 30 s | WER 12,83 % en STOMA test | MIT | Hugging Face |
-| openai/whisper-large-v3-turbo | 808.878.080 | chunks de 30 s | WER 14,84 % en STOMA test | MIT | Hugging Face |
-| openai/whisper-large-v3 | no disponible | chunks de 30 s | no disponible | MIT | Hugging Face |
+| Modelo | Parametros | Contexto de audio | Idioma | WER STOMA test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `aangelakis/whisper-large-v3-turbo-el` | 808,9 M | 30 s por fragmento | Griego | 12,83 % | MIT | Hugging Face |
+| `openai/whisper-large-v3-turbo` (base) | 808,9 M | 30 s por fragmento | Multilingue (99 idiomas) | 14,84 % | MIT | Hugging Face |
+| Otros ajustes de Whisper para griego | no disponible | no disponible | Griego | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base y a la variante large-v3 de Whisper, ambos de OpenAI y con licencia MIT. No se dispone de datos de otros modelos ASR especificos para griego en la informacion proporcionada.
+El modelo base de OpenAI es el unico comparable directo documentado en la informacion proporcionada. Este ajuste mejora el WER en STOMA test en 2,01 puntos, pero no se ha comparado con el base fuera de STOMA, por lo que puede rendir peor en otros dominios o registros.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento son habla leida y limpia grabada en estudio; el rendimiento en habla espontanea, con ruido, en campo lejano o telefonica no ha sido evaluado.
-- STOMA solo tiene seis hablantes (tres hombres y tres mujeres), por lo que el modelo se ha entrenado con muy pocas voces; acentos, dialectos y grupos de edad estan mal cubiertos.
-- El modelo no se ha comparado con el base fuera de STOMA, por lo que puede ser peor que el modelo original en otro tipo de material.
-- El resultado de test cubre un solo fold con solo dos hablantes, lo que limita la generalizacion de la mejora reportada.
-- El checkpoint se selecciono con el dev set, cuyos hablantes aparecen en entrenamiento; la ganancia de 6,67 % en dev no es representativa de hablantes nuevos.
-- El WER se calcula sin normalizacion de texto, de modo que diferencias de mayusculas y puntuacion cuentan como errores; esto puede inflar las cifras frente a metricas normalizadas.
-- Riesgo de alucinacion: no evaluado en la informacion disponible, pero es un comportamiento conocido de la familia Whisper en audio ambiguo o silencioso.
-- Uso previsto: investigacion en reconocimiento de voz en griego; el autor no declara uso comercial como objetivo, aunque la licencia MIT lo permite tecnicamente.
-- La licencia CC BY 4.0 de STOMA no cubre los textos fuente de terceros del corpus, que siguen sujetos a sus terminos originales.
-- El repositorio ocupa 22,6 GB, muy por encima del tamano de los pesos (808,9 M de parametros), probablemente por artefactos de entrenamiento; conviene revisar que ficheros se descargan.
+- Los datos de entrenamiento son habla leida y limpia grabada en estudio. El rendimiento en habla espontanea, ruidosa, de campo lejano o telefonica no se ha evaluado.
+- STOMA tiene solo seis hablantes (tres hombres y tres mujeres), por lo que el modelo se ha entrenado con muy pocas voces. Los acentos, dialectos y grupos de edad estan mal cubiertos.
+- El modelo no se ha comparado con el base fuera de STOMA; puede ser peor que el modelo base en material distinto al del corpus de entrenamiento.
+- El resultado de test procede de un unico pliegue con solo dos hablantes no vistos, lo que da una estimacion con alta varianza.
+- La metrica WER se calcula sin normalizacion de texto: diferencias de mayusculas y puntuacion cuentan como errores, lo que puede inflar el WER frente a evaluaciones normalizadas.
+- Riesgo de alucinacion tipico de Whisper en segmentos silenciosos o con ruido de fondo; no se documenta mitigacion especifica.
+- La licencia del modelo es MIT, pero las grabaciones y anotaciones de STOMA son CC BY 4.0 y esa licencia no cubre los textos fuente de terceros, que siguen sujetos a sus terminos originales.
+- Uso previsto declarado por el autor: investigacion en reconocimiento de habla griega. No hay garantias documentadas para uso comercial en produccion.
+- El modelo esta limitado al griego; no se documenta soporte multilingue en este ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aangelakis/whisper-large-v3-turbo-el
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
 - Dataset STOMA: https://huggingface.co/datasets/aangelakis/STOMA
-- Cita del corpus: Raptakis et al., "STOMA: A Multi-Speaker Greek Speech Corpus", Language Resources and Evaluation (Springer), aceptado para publicacion, 2026.
+- Articulo de STOMA (DOI): https://doi.org/10.1007/s10579-026-09973-1

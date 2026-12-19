@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Param2-Embedding-1.4B es un modelo de embeddings de 1.420.918.784 parámetros (aproximadamente 1,4 mil millones) desarrollado por BharatGen AI, orientado a tareas de recuperación de información (retrieval) y extracción de características (feature-extraction). Forma parte de la familia Param2 de BharatGen, un proyecto centrado en modelos de inteligencia artificial para lenguas de la India, y su propósito principal es generar representaciones vectoriales de texto de alta calidad para búsqueda semántica, RAG (generación aumentada por recuperación) y sistemas de ranking.
+Param2-Embedding-1.4B es un modelo de embeddings multilingue desarrollado por BharatGen AI, orientado a tareas de recuperacion de informacion (retrieval) y generacion aumentada por recuperacion (RAG). Con 1.420.918.784 parametros (aproximadamente 1,4B), se distribuye en formato safetensors y con soporte declarado para vLLM, lo que facilita su despliegue en pipelines de inferencia de alto rendimiento. Su rasgo diferencial es la cobertura de 23 idiomas, con especial enfasis en lenguas indias (hindi, bengali, tamil, telugu, urdu, marathi, entre otras) junto con ingles.
 
-El modelo destaca por su cobertura multilingüe: además del inglés, soporta 22 lenguas de la India, incluyendo hindi, asamés, bengalí, guyaratí, canarés, malabar, maratí, nepalí, oriya, panyabí, sánscrito, tamil, telugu y urdu, entre otras. Esta amplitud lo hace relevante para aplicaciones de búsqueda y recuperación en contextos lingüísticos indios, donde la mayoría de los modelos de embeddings comerciales tienen un rendimiento limitado.
+El modelo se enmarca en la categoria de feature-extraction: transforma texto en vectores densos utilizables para busqueda semantica, clustering, reranking y sistemas de recuperacion. La relevancia actual radica en la escasez de modelos de embeddings de tamano medio con cobertura amplia de idiomas indicos, un nicho donde la mayoria de alternativas populares (por ejemplo, modelos entrenados principalmente en ingles) rinden de forma desigual.
 
-La arquitectura se distribuye en formato safetensors con código personalizado (custom_code) y está preparada para su despliegue con vLLM. La licencia Apache 2.0 facilita su uso comercial, aunque el acceso al repositorio está restringido (gated) y requiere aceptar las condiciones en Hugging Face. El tamaño del repositorio es de 3,2 GB.
+La licencia Apache 2.0 permite uso comercial, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face. El modelo se publico en diciembre de 2026 y cuenta con un volumen de descargas bajo (125) y 15 likes en el momento de la consulta, lo que indica una adopcion incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (encoder) para embeddings; detalles internos no disponibles |
-| Parametros totales | 1.420.918.784 (aproximadamente 1,4B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
-| Idiomas soportados | Inglés y 22 lenguas de la India: as, bn, brx, doi, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur |
+| Arquitectura | no disponible (etiqueta `param2_embedding`, codigo personalizado) |
+| Parametros totales | 1.420.918.784 (~1,4B) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | 23: en, hi, as, bn, brx, doi, gu, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con custom_code) |
-| Dimension de embedding | No disponible |
-| Libreria | vLLM |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 6,0 GB |
 | Pipeline | feature-extraction |
-| Tamano del repositorio | 3,2 GB |
-| Acceso | Restringido (gated) |
+| Libreria declarada | vllm |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que Param2-Embedding-1.4B es un modelo de embeddings basado en arquitectura transformer, con 1.420.918.784 parámetros y pesos en formato safetensors. El repositorio incluye código personalizado (custom_code), lo que sugiere que la implementación del modelo requiere módulos específicos más allá de la definición estándar de transformers.
+La informacion disponible no detalla la arquitectura interna del modelo. Los metadatos indican la etiqueta `param2_embedding` y `custom_code`, lo que sugiere una implementacion propia con codigo personalizado para la capa de pooling o normalizacion de embeddings. No se especifica si el backbone es un transformer encoder, decoder o hibrido, ni el numero de capas, dimensiones de atencion o dimension del vector de salida.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de técnicas de alineación como RLHF o DPO, ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Tampoco se detalla la dimensión de los vectores de embedding generados ni la función de pooling empleada. Todos estos datos figuran como no disponibles en la información proporcionada.
+Tampoco se han publicado en la informacion proporcionada datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporciones por idioma), ni sobre el uso de tecnicas de ajuste como contrastive learning, RLHF o DPO. La presencia de la etiqueta `mteb` sugiere que el modelo se evalua o se entrena con el benchmark MTEB (Massive Text Embedding Benchmark), pero no se aportan resultados numericos.
 
 ## Capacidades
 
-- Generación de embeddings de texto para tareas de recuperación y búsqueda semántica.
-- Extracción de características (feature-extraction) para representaciones vectoriales.
-- Soporte multilingüe en inglés y 22 lenguas de la India, incluyendo lenguas de bajos recursos como brx, doi, ks, kok, mai, mni, sat y sd.
-- Capacidad de ejecución mediante vLLM, lo que facilita el despliegue en servidores de inferencia.
-- Aplicable a pipelines de ranking y similitud semántica.
-- No se ha documentado soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Generacion de embeddings de texto para tareas de recuperacion y busqueda semantica.
+- Soporte multilingue en 23 idiomas, con cobertura destacada de lenguas indias: assames, bengali, bodo (brx), dogri (doi), gujarati, kannada, kashmiri, konkani, maithili, malayalam, manipuri (mni), marathi, nepali, oriya, punjabi, sanscrito, santali (sat), sindhi, tamil, telugu y urdu, ademas de ingles e hindi.
+- Integracion con vLLM para servir el modelo en entornos de produccion.
+- Compatible con el ecosistema MTEB para evaluacion estandarizada de embeddings.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, audio, tool calling ni agentes; el pipeline declarado es exclusivamente feature-extraction.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe en lenguas de la India: el modelo genera embeddings para consultas y documentos en 22 lenguas indias además del inglés, permitiendo sistemas de búsqueda que recuperan documentos relevantes aunque la consulta y el documento estén en idiomas distintos.
-- RAG (generación aumentada por recuperación) para asistentes en hindi y otras lenguas indias: los vectores del modelo se usan para recuperar fragmentos de una base de conocimiento antes de pasarlos a un modelo generativo, mejorando la precisión de las respuestas en contextos lingüísticos locales.
-- Clasificación y clustering de documentos: los embeddings sirven como entrada para clasificadores o algoritmos de agrupamiento en tareas de organización de corpus multilingües.
-- Sistemas de recomendación de contenido: la similitud entre embeddings permite recomendar artículos, noticias o productos a usuarios en función de sus intereses expresados en lengua local.
-- Deduplicación y detección de contenido duplicado: la comparación de embeddings facilita identificar documentos casi idénticos en grandes corpus multilingües.
-- Moderación y filtrado de contenido: los vectores permiten detectar similitud con patrones conocidos de contenido no deseado en múltiples lenguas.
-- Evaluación de modelos de recuperación: el modelo puede servir como componente de referencia en benchmarks tipo MTEB para lenguas indias, dado que el repositorio incluye la etiqueta mteb.
+- Busqueda semantica multilingue en corpus indicos: el modelo puede indexar documentos en hindi, tamil o bengali y recuperar fragmentos relevantes a partir de consultas en otro idioma del conjunto soportado, aprovechando su cobertura de 23 lenguas.
+- RAG sobre bases de conocimiento regionales: integrado como encoder de recuperacion en un pipeline RAG, permite recuperar pasajes de documentacion administrativa o legal en lenguas indias antes de pasarlos a un LLM generador.
+- Reranking en motores de busqueda: los embeddings pueden alimentar una etapa de reordenacion de candidatos recuperados por BM25, mejorando la precision en consultas multilingues.
+- Deduplicacion y clustering de documentos: al proyectar textos en un espacio vectorial comun, se pueden agrupar noticias o tickets de soporte por similitud semantica entre idiomas.
+- Clasificacion de texto por similitud: usando embeddings de etiquetas y de documentos, se puede construir un clasificador zero-shot para categorizar contenidos en cualquiera de los idiomas soportados.
+- Moderacion de contenido multilingue: comparar embeddings de mensajes de usuario contra embeddings de referencia de contenido prohibido para detectar casos en lenguas indias donde los clasificadores en ingles fallan.
+- Sistemas de recomendacion de contenido: representar articulos o productos en un espacio vectorial y recomendar items similares a partir de la consulta o el historial del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Aunque el modelo incluye la etiqueta `mteb`, no se proporcionan puntuaciones concretas de MTEB ni de otros conjuntos de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,42B parámetros en precisión completa (FP32) se requieren aproximadamente 5,7 GB de VRAM; en FP16/BF16, unos 2,8 GB; en cuantización de 8 bits, alrededor de 1,4 GB; en 4 bits, aproximadamente 0,7 GB. Estas cifras son estimaciones basadas en el número de parámetros, no datos confirmados por el autor.
-- GPU recomendadas: el modelo cabe en GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080 en FP16; para despliegues de producción se recomiendan A100, H100 o L40S si se requiere alto throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 4 GB de VRAM en FP16 (con margen para el contexto y el overhead de inferencia).
-- Opciones de despliegue: vLLM (librería declarada en el repositorio), y potencialmente transformers con código personalizado; no se confirma soporte de llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 5,7 GB solo para pesos, mas overhead de activaciones y contexto; en la practica se recomienda al menos 8-12 GB.
+- En fp16/bf16: aproximadamente 2,8-3 GB para pesos, con margen adicional para batch y secuencia; cabe en GPUs consumer de 8 GB o superiores.
+- En cuantizacion de 8 bits: aproximadamente 1,4-1,5 GB para pesos; en 4 bits, alrededor de 0,7-0,8 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPUs recomendadas: A100, H100 o L40S para despliegues de alto throughput con vLLM; RTX 4090, RTX 3090 o RTX 4080 para inferencia en una sola GPU consumer.
+- Cabe en GPUs consumer de gama media-alta (8 GB o mas) en fp16 y en gama media (4-6 GB) con cuantizacion.
+- Opciones de despliegue: vLLM (soporte declarado en los metadatos), y en principio cualquier runtime compatible con safetensors y codigo personalizado; no se confirma soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Param2-Embedding-1.4B | 1,42B | No disponible | Inglés + 22 lenguas de la India | Apache 2.0 | Gated en Hugging Face |
-| BGE-M3 | Aproximadamente 568M | 8.192 tokens | Más de 100 idiomas | MIT | Público en Hugging Face |
-| multilingual-e5-large | Aproximadamente 560M | 512 tokens | Más de 100 idiomas | MIT | Público en Hugging Face |
-| No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Param2-Embedding-1.4B | ~1,4B | no disponible | 23 (foco indico) | Apache 2.0 | gated |
+| Alternativas de embeddings multilingues de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a modelos de embeddings multilingües ampliamente utilizados; no se dispone de datos de rendimiento comparativo (MTEB u otros) para Param2-Embedding-1.4B en la información proporcionada.
+No se dispone en la informacion proporcionada de datos suficientes para establecer una comparativa cuantitativa con modelos equivalentes. La principal diferencia cualitativa frente a modelos de embeddings genericos es la cobertura explicita de lenguas indias de baja representacion (bodo, dogri, konkani, maithili, manipuri, santali, sindhi), que rara vez aparecen en modelos de embeddings de proposito general.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede añadir fricción en pipelines automatizados.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación (relevante solo si se usa como generador, no como embedding) ni limitaciones de contexto.
-- La longitud de contexto no está documentada, lo que impide planificar el truncado de documentos largos con precisión.
-- El modelo requiere código personalizado (custom_code), lo que puede complicar la integración con librerías estándar y exigir versiones específicas de dependencias.
-- No se han publicado benchmarks que permitan validar su rendimiento frente a alternativas consolidadas como BGE-M3 o multilingual-e5.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos adicionales del acceso gated en Hugging Face.
-- El número de descargas y likes es muy bajo (0 descargas, 1 like en el momento de la consulta), lo que sugiere un modelo recién publicado y con poca validación comunitaria.
-- La fecha de creación (2026-12-15) indica que se trata de un lanzamiento muy reciente, con posible inestabilidad en la documentación y el soporte.
+- No hay informacion publicada sobre sesgos del modelo ni sobre el equilibrio del corpus de entrenamiento entre idiomas.
+- Riesgo de alucinacion no aplica directamente al ser un modelo de embeddings, pero si existe riesgo de recuperar pasajes irrelevantes si el espacio vectorial no esta bien calibrado para dominios especializados.
+- La longitud maxima de contexto no esta documentada, lo que impide planificar el troceado (chunking) de documentos largos con precision.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatizacion en CI/CD.
+- El modelo requiere codigo personalizado (`custom_code`), por lo que no funciona con todos los runtimes de inferencia sin adaptaciones.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones adicionales del acceso gated.
+- El bajo numero de descargas (125) y la ausencia de benchmarks publicados limitan la confianza en su rendimiento en produccion frente a alternativas mas consolidadas.
+- No se documentan capacidades de generacion, tool calling ni agentes; no debe emplearse como modelo generativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bharatgenai/Param2-Embedding-1.4B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

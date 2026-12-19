@@ -157,6 +157,204 @@
       "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
       "metric": "Korean units matching Q8 on 5 clips (of 102)",
       "value": 102
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room and AMI mixed headsets. 67 English clips, 536 words, 1072 boundaries, native CPU defaults on Apple M4. Training overlap unknown.",
+      "metric": "English meeting excerpts with supplied text",
+      "value": 67
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room and AMI mixed headsets. 67 English clips, 536 words, 1072 boundaries, native CPU defaults on Apple M4. Training overlap unknown.",
+      "metric": "Word boundaries",
+      "value": 1072
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room and AMI mixed headsets. 67 English clips, 536 words, 1072 boundaries, native CPU defaults on Apple M4. Training overlap unknown.",
+      "metric": "Within 50 ms out of 1072",
+      "value": 734
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room and AMI mixed headsets. 67 English clips, 536 words, 1072 boundaries, native CPU defaults on Apple M4. Training overlap unknown.",
+      "metric": "Over 200 ms or missing out of 1072",
+      "value": 63
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q4_K (this file) words entirely in added zeros out of 536, padded to 30 s",
+      "value": 5
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q4_K (this file) boundaries over 200 ms off out of 1072, padded to 30 s",
+      "value": 75
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q4_K (this file) words entirely in added zeros out of 536, trimmed to 250 ms of trailing zeros",
+      "value": 5
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q4_K (this file) boundaries over 200 ms off out of 1072, trimmed to 250 ms of trailing zeros",
+      "value": 77
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q4_K (this file) boundaries moved over 200 ms by padding out of 1072",
+      "value": 22
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q8 words entirely in added zeros out of 536, padded to 30 s",
+      "value": 4
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q8 boundaries over 200 ms off out of 1072, padded to 30 s",
+      "value": 73
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q8 words entirely in added zeros out of 536, trimmed to 250 ms of trailing zeros",
+      "value": 4
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q8 boundaries over 200 ms off out of 1072, trimmed to 250 ms of trailing zeros",
+      "value": 75
+    },
+    {
+      "task": "Word timestamps in padded audio",
+      "dataset": "67 eight-word excerpts from five English ICSI and AMI meetings. Exact text supplied to audio.cpp on Apple M4 CPU. Timestamp clamp enabled. Artificial padding.",
+      "metric": "Q8 boundaries moved over 200 ms by padding out of 1072",
+      "value": 25
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q4_K, groups, boundaries within 50 ms out of 3184",
+      "value": 1980
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q4_K, groups, boundaries over 200 ms or missing out of 3184",
+      "value": 717
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q4_K, one cue at a time, boundaries within 50 ms out of 3184",
+      "value": 2149
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q4_K, one cue at a time, boundaries over 200 ms or missing out of 3184",
+      "value": 497
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q8, groups, boundaries within 50 ms out of 3184",
+      "value": 1979
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q8, groups, boundaries over 200 ms or missing out of 3184",
+      "value": 727
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q8, one cue at a time, boundaries within 50 ms out of 3184",
+      "value": 2152
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Qwen3 Q8, one cue at a time, boundaries over 200 ms or missing out of 3184",
+      "value": 504
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Cohere Nano Q8, whole, boundaries within 50 ms out of 3184",
+      "value": 2139
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Cohere Nano Q8, whole, boundaries over 200 ms or missing out of 3184",
+      "value": 690
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Cohere Nano Q8, groups, boundaries within 50 ms out of 3184",
+      "value": 2172
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Cohere Nano Q8, groups, boundaries over 200 ms or missing out of 3184",
+      "value": 661
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Cohere Nano Q8, one cue at a time, boundaries within 50 ms out of 3184",
+      "value": 2380
+    },
+    {
+      "task": "Forced alignment of two five-minute English transcripts in audio.cpp 0.9.8",
+      "dataset": "AMI EN2002a and IS1009a mixed headsets, 60 to 360 seconds, 1592 words. Automatic references. Both Qwen files rejected both unsplit tracks.",
+      "metric": "Cohere Nano Q8, one cue at a time, boundaries over 200 ms or missing out of 3184",
+      "value": 438
+    },
+    {
+      "task": "Korean singing alignment in audio.cpp 0.9.8",
+      "dataset": "Five Gugak-VocalSet previews with a cut-off last phrase. Scored 12 complete starts. Trimming used a known gap.",
+      "metric": "Q4_K, original preview, starts over 500 ms off out of 12",
+      "value": 5
+    },
+    {
+      "task": "Korean singing alignment in audio.cpp 0.9.8",
+      "dataset": "Five Gugak-VocalSet previews with a cut-off last phrase. Scored 12 complete starts. Trimming used a known gap.",
+      "metric": "Q4_K, separated voice, starts over 500 ms off out of 12",
+      "value": 5
+    },
+    {
+      "task": "Korean singing alignment in audio.cpp 0.9.8",
+      "dataset": "Five Gugak-VocalSet previews with a cut-off last phrase. Scored 12 complete starts. Trimming used a known gap.",
+      "metric": "Q4_K, complete phrases only, starts over 500 ms off out of 12",
+      "value": 2
+    },
+    {
+      "task": "Korean singing alignment in audio.cpp 0.9.8",
+      "dataset": "Five Gugak-VocalSet previews with a cut-off last phrase. Scored 12 complete starts. Trimming used a known gap.",
+      "metric": "Q8_0, original preview, starts over 500 ms off out of 12",
+      "value": 1
+    },
+    {
+      "task": "Korean singing alignment in audio.cpp 0.9.8",
+      "dataset": "Five Gugak-VocalSet previews with a cut-off last phrase. Scored 12 complete starts. Trimming used a known gap.",
+      "metric": "Q8_0, separated voice, starts over 500 ms off out of 12",
+      "value": 1
     }
   ],
   "sources": []

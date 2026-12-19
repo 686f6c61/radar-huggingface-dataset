@@ -2,96 +2,99 @@
 
 ## Resumen
 
-El modelo `arianaz/parking-vehicle-type` es un detector de objetos de tres clases basado en YOLO26, desarrollado por el usuario arianaz y publicado en Hugging Face bajo la librería Ultralytics. Su propósito es clasificar vehículos en imágenes de vigilancia de aparcamientos en tres categorías: `car` (turismos, SUV, crossover), `truck` (camiones ligeros, furgones, pickups) y `van` (monovolúmenes, MPV, microbuses). El modelo parte del checkpoint `yolo26n` de Ultralytics y devuelve cajas delimitadoras del vehículo completo junto con la clase predicha.
+El modelo `arianaz/parking-vehicle-type` es un detector de objetos basado en YOLO26n de Ultralytics, entrenado específicamente para clasificar vehiculos en imagenes de vigilancia de aparcamientos en tres clases: `car` (turismos, SUV, crossover), `truck` (camiones ligeros, furgonetas de reparto, pickups) y `van` (microbuses, MPV, vehiculos comerciales). Lo desarrolla el usuario arianaz y se publica en Hugging Face bajo licencia AGPL-3.0.
 
-El interés de esta ficha radica en que documenta un caso de uso muy específico (detección de tipo de vehículo en vigilancia de parking) con métricas transparentes y advertencias explícitas del propio autor sobre sus limitaciones. El conjunto de datos es muy reducido (140 imágenes, 825 cajas) y el desequilibrio de clases es severo: solo 27 cajas de `truck` en total. Esto convierte al modelo en un ejemplo útil de cómo evaluar críticamente un detector de dominio estrecho antes de llevarlo a producción.
+Con tan solo 2,38 M de parametros (fusionados) y 5,3 GFLOPs a 640 px (12,3 GFLOPs a 960 px), el modelo esta disenado para inferencia de baja latencia en hardware modesto: en una RTX 3090 a `imgsz=960` alcanza unos 6,9 ms por imagen (aproximadamente 145 FPS). Reporta mAP@50 de 0,865 y mAP@50-95 de 0,799 sobre un conjunto de validacion de 28 imagenes y 147 instancias.
 
-El modelo se distribuye en formato PyTorch (`best.pt`, 5 MB) y está pensado para inferencia con el paquete `ultralytics`. Su licencia AGPL-3.0 impone obligaciones de código abierto si se integra en productos comerciales sin licencia empresarial de Ultralytics.
+Su relevancia es limitada pero practica: es un ejemplo de ajuste fino de un detector ultraligero para una tarea vertical concreta (clasificacion de tipo de vehiculo en aparcamientos) con documentacion transparente sobre el dataset, las metricas y las limitaciones. El propio autor advierte que la clase `truck` tiene solo 27 cajas anotadas en total (19 en entrenamiento) y que el modelo no debe usarse en produccion sin ampliar datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (detector de objetos de una etapa, familia Ultralytics) |
-| Parametros totales | no disponible (checkpoint `best.pt` de 5 MB; base `yolo26n`) |
+| Arquitectura | YOLO26n (Ultralytics), detector de objetos de una etapa |
+| Parametros totales | ~2,38 M (fusionados) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye solo `best.pt` en PyTorch) |
-| Idiomas soportados | zh, en (etiquetas de la model card; el modelo no procesa texto) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en `best.pt`, formato PyTorch/Ultralytics) |
+| Idiomas soportados | zh, en (etiquetas de documentacion; el modelo no procesa lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`best.pt`) |
+| Formato de pesos | `best.pt` (Ultralytics, 5,4 MB) |
+| Entrada de imagen | 1920x1080 nativo; inferencia recomendada a `imgsz=960` |
+| Computo | 5,3 GFLOPs (@640) / 12,3 GFLOPs (@960) |
+| Clases | 0 = car, 1 = truck, 2 = van |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector YOLO26 de la familia Ultralytics, inicializado desde el checkpoint `yolo26n.pt` (la variante nano de la familia). Se entrenó durante 100 épocas con tamaño de entrada 960, batch 16, optimizador automático, learning rate inicial 0.01, `close_mosaic` en la época 10, semilla 0 y precisión mixta (AMP), usando Ultralytics 8.4.161 sobre una NVIDIA RTX 3090. El checkpoint publicado (`best.pt`) corresponde a la época 82, seleccionada por el mayor valor de fitness (mAP50-95 en tareas de detección).
+El modelo parte de `yolo26n.pt`, la variante nano de la familia YOLO26 de Ultralytics. Se trata de un detector de una etapa con backbone y cabeza de deteccion ligeros; la model card indica que YOLO26 emplea `l1_loss` en lugar de la perdida DFL utilizada en versiones anteriores. El modelo devuelve cajas delimitadoras de vehiculo completo acompanadas de la clase predicha.
 
-El conjunto de entrenamiento consta de 140 imágenes de 1920×1080 procedentes de 14 cámaras fijas de un aparcamiento, con 825 cajas anotadas en total (727 `car`, 27 `truck`, 71 `van`). El reparto es estrictamente temporal: las primeras 8 jornadas de cada cámara se usan para entrenamiento (112 imágenes, 678 cajas) y las 2 últimas para validación (28 imágenes, 147 cajas). No se ha publicado información sobre aumentos de datos, composición detallada del dataset ni técnicas de regularización más allá de las opciones por defecto de Ultralytics. El autor indica que las imágenes y anotaciones originales no se publican por contener información identificable (vehículos y matrículas).
+El ajuste fino se realizo durante 100 epocas con `imgsz=960`, batch 16, `patience=30`, optimizador `auto`, learning rate inicial 0,01, `close_mosaic=10`, semilla 0 y precision AMP, sobre Ultralytics 8.4.161 y una NVIDIA RTX 3090. El dataset de entrenamiento consta de 140 imagenes de 1920x1080 procedentes de un unico aparcamiento, con 825 cajas anotadas en total (727 `car`, 27 `truck`, 71 `van`). La division es temporal: 112 imagenes / 678 cajas para entrenamiento y 28 imagenes / 147 cajas para validacion. No se especifica el numero de tokens ni datos de RLHF/DPO porque no aplica a un detector de vision. La model card senala que `best.pt` corresponde a la epoca 82 (mejor fitness, es decir, mAP50-95), y que las metricas oscilaron en las ultimas epocas (epoca 100: mAP50 0,777 / mAP50-95 0,712).
 
 ## Capacidades
 
-- Detección de vehículos completos con caja delimitadora y clase en tres categorías: `car`, `truck` y `van`.
-- Clasificación de tipo de vehículo en imágenes de vigilancia de aparcamiento a resolución 1920×1080.
-- Inferencia rápida: aproximadamente 6,9 ms por imagen en RTX 3090 a `imgsz=960` (2,3 ms preprocesado, 3,7 ms inferencia, 0,9 ms postprocesado), unos 145 FPS.
-- Salida compatible con el ecosistema Ultralytics (`model.names`, `result.boxes`), lo que facilita su integración en pipelines existentes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de texto; es exclusivamente un detector visual.
-- No procesa lenguaje natural: los idiomas `zh` y `en` de la model card se refieren a la documentación, no a capacidades del modelo.
+- Deteccion de objetos en imagenes de vigilancia de aparcamientos con tres clases: `car`, `truck` y `van`.
+- Salida de caja delimitadora de vehiculo completo (coordenadas `xyxy`), clase e indice de confianza.
+- Inferencia en tiempo real: ~6,9 ms por imagen a `imgsz=960` en RTX 3090 (preprocesado 2,3 ms, inferencia 3,7 ms, postprocesado 0,9 ms), aproximadamente 145 FPS.
+- Funciona en CPU y GPU mediante la libreria `ultralytics` (API Python y CLI `yolo predict`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision multimodal ni audio: es exclusivamente un detector de objetos.
+- No procesa lenguaje natural; los campos `zh` y `en` de la model card se refieren a la documentacion bilingue.
 
 ## Casos de uso
 
-- Conteo y clasificación de vehículos en aparcamientos: el modelo permite inventariar cuántos turismos, furgonetas y camiones ocupan plazas en cada instante, usando las cajas del vehículo completo y las clases predichas con `conf=0.25` e `imgsz=960`.
-- Control de acceso y ocupación por tipo de vehículo: integrado en un pipeline de visión por computador, permite distinguir turismos de furgonetas en cámaras de entrada, siempre que la clase `truck` se trate con cautela por su escasez de muestras.
-- Analítica de flota en aparcamientos de empresa: combinado con un modelo de orientación (el autor publica `parking-vehicle-orientation`), permite estimar la composición de la flota por tipo de vehículo y sentido de circulación.
-- Monitorización de zonas reservadas: detectar la presencia de camiones o furgonetas en áreas restringidas a turismos, usando las clases `truck` y `van` como filtro (con la advertencia de que `truck` no es fiable en producción).
-- Generación de datasets etiquetados de forma semi-automática: el modelo puede preanotar imágenes de nuevos aparcamientos para acelerar el etiquetado humano, revisando después las predicciones de `truck` y `van` por su menor fiabilidad.
-- Prototipado de sistemas de vigilancia y pruebas de concepto: por su tamaño reducido (5 MB) y su velocidad (145 FPS en RTX 3090), es adecuado para validar arquitecturas de despliegue en edge o en servidor antes de invertir en un modelo entrenado con más datos.
-- Investigación sobre detección en dominios con desequilibrio de clases: el modelo y sus métricas publicadas sirven como caso de estudio de cómo el desequilibrio extremo (`truck` con 27 cajas) afecta a las métricas por clase.
+- Conteo de vehiculos por tipo en aparcamientos: el modelo detecta y clasifica cada vehiculo en la imagen, permitiendo agregar ocupacion por categoria (`car`, `truck`, `van`) a partir de los resultados de `model.predict`. Apto para paneles de ocupacion con reservas por la baja fiabilidad de `truck`.
+- Analitica de ocupacion y rotacion de plazas: con inferencia a ~145 FPS en RTX 3090, se puede procesar video de camaras de vigilancia a 25-30 FPS con margen amplio, extrayendo series temporales de ocupacion y tipo de vehiculo.
+- Prototipado de sistemas de gestion de flotas en aparcamientos: combinado con los modelos hermanos de orientacion y color del mismo autor (`arianaz/parking-vehicle-orientation` y `arianaz/parking-vehicle-color`), se pueden obtener atributos multiples por vehiculo emparejando cajas por IoU >= 0,5.
+- Base para reentrenamiento en un dominio especifico: al ser un YOLO26n de 2,38 M de parametros con pesos en `best.pt`, sirve como punto de partida para ajuste fino con datos propios de un aparcamiento concreto, ampliando especialmente la clase `truck`.
+- Investigacion academica sobre deteccion de vehiculos en escenarios de vigilancia: el repositorio incluye `results.csv` y curvas de entrenamiento agregadas, utiles como referencia reproducible de un ajuste fino de YOLO26n.
+- Filtrado previo en pipelines de vision: como detector ultraligero (5,3 GFLOPs a 640), puede actuar como etapa rapida que localiza vehiculos antes de modelos mas pesados de reconocimiento de matricula o atributos, descartando regiones sin vehiculos.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor, re-medidas sobre el split de validación con `best.pt` en RTX 3090, `imgsz=960`, Ultralytics 8.4.161:
+Metricas de validacion reportadas por el autor sobre `best.pt` (RTX 3090, `imgsz=960`, Ultralytics 8.4.161, 28 imagenes / 147 instancias):
 
-| Clase | Instancias | Precision | Recall | mAP50 | mAP50-95 |
+| Clase | Instancias | Precision | Recall | mAP@50 | mAP@50-95 |
 |---|---|---|---|---|---|
-| all | 147 | 0.797 | 0.852 | 0.865 | 0.799 |
-| car | 128 | 0.821 | 0.961 | 0.920 | 0.873 |
-| truck | 8 | 0.814 | 0.750 | 0.764 | 0.638 |
-| van | 11 | 0.755 | 0.844 | 0.911 | 0.887 |
+| all | 147 | 0,797 | 0,852 | 0,865 | 0,799 |
+| car | 128 | 0,821 | 0,961 | 0,920 | 0,873 |
+| truck | 8 | 0,814 | 0,750 | 0,764 | 0,638 |
+| van | 11 | 0,755 | 0,844 | 0,911 | 0,887 |
 
-Rendimiento de inferencia (RTX 3090, `imgsz=960`, por imagen): preprocesado 2,3 ms, inferencia 3,7 ms, postprocesado 0,9 ms, total aproximado 6,9 ms (~145 FPS).
-
-El autor advierte que las métricas de `truck` se calculan sobre solo 8 instancias de validación y que las métricas fluctúan en las épocas finales del entrenamiento (época 100: mAP50 0.777, mAP50-95 0.712). No se han publicado comparativas con otros detectores en la información disponible.
+Rendimiento de inferencia (RTX 3090, `imgsz=960`): preprocesado 2,3 ms, inferencia 3,7 ms, postprocesado 0,9 ms; total ~6,9 ms (~145 FPS). No se han publicado resultados comparativos con otros detectores en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint (5 MB, variante nano) y el tamaño de entrada 960, se espera un consumo bajo, apto para GPUs de gama media.
-- GPU recomendadas: el autor reporta mediciones en NVIDIA RTX 3090; no se han publicado mediciones en otras GPU.
-- Compatibilidad con GPU de consumo: el modelo es lo bastante pequeño para caber en GPUs de consumo, aunque no se han publicado cifras concretas de VRAM ni latencias en esas tarjetas.
-- Opciones de despliegue: el modelo se distribuye en formato PyTorch (`best.pt`) y se usa con el paquete `ultralytics` (`YOLO("best.pt")`), tanto en Python como por línea de comandos (`yolo predict`). No se mencionan exportaciones a ONNX, TensorRT, OpenVINO ni otros formatos en la información disponible.
-- Latencia y throughput: ~6,9 ms por imagen y ~145 FPS en RTX 3090 con `imgsz=960`.
+- VRAM estimada: no disponible de forma explicita. Con 2,38 M de parametros y pesos de 5,4 MB, el modelo cabe holgadamente en cualquier GPU consumer; la VRAM real dependera del tamano de lote y de `imgsz`.
+- GPU recomendadas: el autor valido en una NVIDIA RTX 3090; por el tamano del modelo, es viable en GPUs consumer como RTX 3060, RTX 4060, RTX 4090 o incluso integradas con soporte CUDA.
+- Cabe en GPU consumer: si, con amplio margen; tambien es ejecutable en CPU mediante `ultralytics` (latencia no reportada).
+- Opciones de despliegue: libreria `ultralytics` (API Python y CLI `yolo predict`), exportacion a formatos soportados por Ultralytics (ONNX, TensorRT, etc., no detallados en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
+- Latencia y throughput: ~6,9 ms por imagen (~145 FPS) en RTX 3090 a `imgsz=960`.
+- Parametros de inferencia recomendados: `imgsz=960` y `conf=0,25`; el autor advierte que bajar a 640 reduce notablemente la precision porque los vehiculos lejanos ocupan pocos pixeles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros detectores en la información disponible. Como referencia estructural, el modelo se basa en `yolo26n` de Ultralytics y comparte arquitectura con el resto de la familia YOLO26, pero no se dispone de datos que permitan comparar su rendimiento con alternativas como YOLOv8, YOLO11 u otros detectores de vehículos.
+No se han publicado comparativas con otros detectores en la informacion disponible. Como referencia estructural, el modelo se basa en YOLO26n de Ultralytics (2,38 M de parametros, AGPL-3.0), pero no hay datos de rendimiento de YOLO26n generico ni de alternativas como YOLOv8n o YOLO11n en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `arianaz/parking-vehicle-type` | no disponible (base `yolo26n`) | no aplica | mAP50 0.865 (val. propio, 147 inst.) | AGPL-3.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| arianaz/parking-vehicle-type | ~2,38 M | no aplica | mAP@50 0,865 / mAP@50-95 0,799 (validacion propia) | AGPL-3.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Desequilibrio severo de clases: `truck` tiene solo 27 cajas en total (19 en entrenamiento y 8 en validación). El propio autor indica que la detección de camiones no es fiable y no debe usarse en producción sin ampliar la clase a 150-300 cajas.
-- Dataset muy reducido: 140 imágenes de un único aparcamiento con 14 cámaras fijas. La generalización a otras ubicaciones, ángulos de cámara o condiciones de iluminación no está validada.
-- Métricas ruidosas: con 8 instancias de `truck` y 11 de `van` en validación, las métricas por clase tienen alta varianza; el autor documenta fluctuaciones notables entre épocas (mAP50-95 de 0.799 en la época 82 frente a 0.712 en la época 100).
-- Ambigüedad entre clases: la frontera entre `van`, `car` y `truck` es subjetiva y la matriz de confusión muestra confusiones entre ellas.
-- Sesgo de dominio: entrenado exclusivamente con imágenes de vigilancia de un aparcamiento; no se ha evaluado en imágenes aéreas, de dron, interiores u otros contextos.
-- Licencia AGPL-3.0: el uso en productos comerciales cerrados exige adquirir una licencia empresarial de Ultralytics; de lo contrario, se aplican las obligaciones de apertura de código de la AGPL.
-- Uso previsto: solo investigación y asistencia; no apto para escenarios críticos de seguridad.
-- Privacidad: el dataset original no se publica por contener vehículos y matrículas identificables; no es posible reproducir el entrenamiento ni auditar los datos.
-- Resolución de entrada: bajar de `imgsz=960` a 640 degrada notablemente el rendimiento, porque los vehículos lejanos ocupan pocos píxeles.
+- La clase `truck` tiene solo 27 cajas anotadas en total (19 en entrenamiento y 8 en validacion). El autor indica explicitamente que su deteccion no es fiable y que no debe usarse en produccion; recomienda ampliar a 150-300 cajas antes de desplegar.
+- Dataset muy pequeno (140 imagenes) y de una unica escena de aparcamiento, con division temporal (112/28). La generalizacion a otras camaras, angulos o aparcamientos no esta validada.
+- Las metricas de validacion presentan fluctuaciones: en la epoca 100 el mAP50 cae a 0,777 y el mAP50-95 a 0,712, frente a 0,865 y 0,799 en la epoca 82 seleccionada.
+- Confusion entre clases: la frontera entre `van` y `car`/`truck` es subjetiva y el autor reconoce confusion mutua en la matriz de confusion.
+- Riesgo de falsos positivos y negativos en vehiculos lejanos o parcialmente ocluidos; se recomienda `imgsz=960` en lugar de 640.
+- Licencia AGPL-3.0: cualquier uso en producto comercial cerrado exige cumplir las obligaciones de la AGPL o adquirir una licencia enterprise de Ultralytics.
+- El repositorio no incluye imagenes, videos ni anotaciones por privacidad; solo pesos, `results.csv` y metricas agregadas.
+- Uso previsto: investigacion y asistencia; no apto para escenarios criticos de seguridad.
+- Los tres modelos hermanos (tipo, orientacion y color) son detectores independientes con conjuntos de cajas distintos; para combinar atributos hay que emparejar por IoU (umbral sugerido >= 0,5).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arianaz/parking-vehicle-type
-- Modelo complementario de orientación de vehículos: https://huggingface.co/arianaanna/parking-vehicle-orientation
-- Repositorio de Ultralytics (framework y familia YOLO26): no se proporciona enlace en la información disponible; se referencia el paquete `ultralytics` instalable vía pip.
+- Modelo de orientacion de vehiculo: https://huggingface.co/arianaz/parking-vehicle-orientation
+- Modelo de color de vehiculo: https://huggingface.co/arianaz/parking-vehicle-color
+- Ultralytics (framework): no se proporciona URL en la informacion disponible
+- Paper, blog o demo: no disponible en la informacion proporcionada

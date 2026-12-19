@@ -44,9 +44,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 20,
+  "likes": 23,
   "downloads_30d": 265,
-  "trending_score": 14,
+  "trending_score": 16.099999999999998,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 89046373,
@@ -63,16 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "nokeepai/Qwen4-35B-A3B-Unbound · Hugging Face",
-      "url": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound",
-      "snippet": "Dec 7, 2026 · Standard 40-layer Qwen4 architecture preserved: Vision (model.visual.*), the PLE n-gram table, and Qwen's 1207 …Read more"
-    },
-    {
-      "title": "README.md · nokeepai/Qwen4-35B-A3B-Unbound-GGUF at main",
-      "url": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF/blob/main/README.md",
-      "snippet": "Built by nokeep labs directly from the verified BF16 weights of nokeepai/Qwen4-35B-A3B-Unbound (Apache-2.0) — including …Read more"
-    }
-  ]
+  "sources": []
 }

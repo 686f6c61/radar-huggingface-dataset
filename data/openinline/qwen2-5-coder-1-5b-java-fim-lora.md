@@ -2,101 +2,107 @@
 
 ## Resumen
 
-OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-LoRA es un adaptador LoRA de PEFT desarrollado por OpenInline que se aplica sobre el modelo base Qwen2.5-Coder-1.5B para especializarlo en tareas de fill-in-the-middle (FIM) sobre codigo Java. El adaptador pesa 7,5 MB en `adapter_model.safetensors` y permite activar o desactivar la finalizacion de codigo Java sin sustituir el modelo base, lo que facilita el despliegue en pipelines que ya sirven Qwen2.5-Coder-1.5B.
+OpenInline Java FIM 1.5B LoRA es un adaptador PEFT (LoRA) de 73,9 MB que se monta sobre el modelo base Qwen2.5-Coder-1.5B para especializarlo en autocompletado de codigo Java mediante la tarea de fill-in-the-middle (FIM). Lo desarrolla OpenInline, autor tambien de la extension de VS Code del mismo nombre, y su objetivo es ofrecer sugerencias de codigo en linea que se ejecutan en local, sin depender de servicios en la nube ni de suscripciones.
 
-El modelo resuelve el problema de completar huecos en codigo Java a partir del contexto que rodea al cursor, usando el formato nativo FIM de Qwen (`fim_prefix`, `fim_suffix`, `fim_middle`). Es relevante porque ofrece una especializacion ligera y de bajo coste computacional sobre un modelo de 1.5B parametros con licencia Apache 2.0, adecuada para asistentes de autocompletado en IDE o revisiones de codigo en entornos con recursos limitados.
+El adaptador no modifica los pesos del modelo base: se carga con `PeftModel` sobre la revision concreta de Qwen2.5-Coder-1.5B y se desactiva al cambiar de lenguaje. El prompt debe construirse con los tokens especiales de FIM (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`) y sin plantilla de chat; la salida es la insercion literal en el cursor, conservando espacios en blanco.
 
-La informacion disponible no incluye datos sobre arquitectura interna del adaptador mas alla de los parametros de entrenamiento LoRA, ni sobre el contexto maximo del modelo base, que se hereda de Qwen2.5-Coder-1.5B.
+La relevancia practica esta en su tamano: el adaptador pesa 73,9 MB y el modelo base de 1.5B cabe en GPU de consumo e incluso en Apple silicon con cuantizacion de 8 o 4 bits, lo que permite completado de codigo con baja latencia en el propio portatil. La version documentada es la v0.2.0, publicada con checksums SHA256 y variantes adicionales en BF16, MLX-8bit, MLX-4bit y GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen2.5-Coder-1.5B (transformer decoder-only, inferido del modelo base) |
-| Parametros totales | No disponible (adaptador de 7,5 MB; el modelo base tiene 1.5B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2ForCausalLM |
+| Parametros totales | No disponible para el adaptador (73,9 MB de pesos); modelo base Qwen2.5-Coder-1.5B de 1.500 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible explicitamente; la evaluacion se realizo sobre base MLX 8-bit |
-| Idiomas soportados | No disponible (orientado a codigo Java) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-Coder-1.5B) |
+| Tipos de cuantizacion | Adaptador en safetensors; variantes publicadas en BF16, MLX-8bit, MLX-4bit y GGUF |
+| Idiomas soportados | No disponibles (especializado en codigo Java) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `adapter_model.safetensors` (PEFT LoRA) |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, 73,9 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado a las proyecciones query, key, value y output de los ultimos 12 bloques de atencion del modelo base Qwen2.5-Coder-1.5B congelado (snapshot `df3ce67c0e24480f20468b6ef2894622d69eb73b`). El entrenamiento se realizo en FP32 para los factores de baja dimension.
+El adaptador se aplica sobre Qwen2.5-Coder-1.5B, un transformer decoder-only con atencion causal. La especializacion se realiza mediante LoRA, de modo que el modelo base permanece intacto y el adaptador solo anade matrices de bajo rango entrenadas para la tarea de fill-in-the-middle en Java. El entrenamiento se realizo sobre el dataset `OpenInline/OpenInline-FIM`, segun los metadatos de la model card.
 
-El entrenamiento corresponde a la variante J4-B: paso 160 de un calendario de 320 actualizaciones, con 10.000 ejemplos y 137.654 posiciones de token supervisadas (incluyendo el token de fin), semilla 702. El corpus proviene de extractos Java del dataset OpenInline-FIM, con seleccion de spans para identificadores, comparaciones, cadenas de metodos y expresiones de cadena, incluyendo casos donde un literal null termina la condicion y otros donde debe continuar. Los objetivos se tomaron de los ficheros fuente. El repositorio de entrenamiento documenta los metodos de investigacion; el corpus publico por si solo no especifica la seleccion exacta ni el orden de actualizacion.
+El uso previsto impone un protocolo estricto: el codigo anterior al cursor se pasa como `prefix`, el posterior como `suffix`, y el modelo genera el `middle`. No se emplea plantilla de chat y se recomienda decodificacion greedy (`do_sample=False`) con un limite de 128 tokens en las evaluaciones del autor. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de codigo Java en modalidad fill-in-the-middle usando el formato nativo FIM de Qwen.
-- Completado de huecos que requieren inferir identificadores, operandos de comparacion y literales booleanos a partir del contexto circundante.
-- Edicion de codigo con preservacion del espacio en blanco inicial en la insercion.
-- Funcionamiento con el tokenizador y el prompt FIM en bruto del modelo base, sin plantillas adicionales.
-- Capacidad de ofrecer completados incluso cuando falta informacion requerida (el modelo ofrecio completado en los 72 prompts con informacion ausente), lo que exige revision humana.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Autocompletado de codigo Java en linea mediante fill-in-the-middle con tokens especiales de FIM.
+- Generacion de inserciones que respetan el espacio en blanco original, incluido el espacio inicial.
+- Decisiones de parada: el adaptador puede devolver una insercion vacia cuando no procede sugerir codigo.
+- Continuaciones cortas, identificadores, expresiones y fixtures independientes dentro de un fichero Java.
+- Integracion con la extension OpenInline para VS Code y con servidores locales compatibles con la API `/v1`.
+- No soporta tool calling, agentes, vision ni audio segun la informacion disponible.
+- Capacidades multilingues de codigo no documentadas; el adaptador esta pensado para desactivarse al cambiar de lenguaje.
 
 ## Casos de uso
 
-- Autocompletado en IDE para proyectos Java: el adaptador se integra sobre Qwen2.5-Coder-1.5B para sugerir la expresion faltante a partir del prefijo y el sufijo del cursor, con la ventaja de poder desactivar la especializacion sin cambiar de modelo base.
-- Revision asistida de expresiones condicionales: util para completar operandos en comparaciones y condiciones con literales null, donde el adaptador mejora los aciertos exactos frente al base sin adaptar (232 a 243 en el panel de comparaciones).
-- Generacion de literales booleanos en codigo existente: el adaptador se emplea para rellenar valores booleanos en condiciones y asignaciones, aunque la evaluacion muestra un ligero retroceso en este subconjunto (177 a 173 exactos), por lo que requiere revision.
-- Asistente de codigo en entornos con recursos limitados: al ser un adaptador de 7,5 MB sobre un modelo de 1.5B, es adecuado para despliegues en GPU de consumo o incluso en CPU con cuantizacion, sirviendo completados de hasta 128 tokens.
-- Pipeline de edicion automatica con verificacion posterior: el modelo se usa para proponer inserciones que luego pasan por compilacion y tests, dado que la model card recomienda revisar cada edicion y ejecutar las pruebas habituales.
-- Evaluacion comparativa de adaptadores LoRA: el repositorio y sus paneles de evaluacion sirven como referencia metodologica para medir el efecto de una especializacion FIM sobre un modelo base de codigo.
+- Autocompletado en el editor para desarrolladores Java: el adaptador se carga sobre el base en un servidor local (por ejemplo oMLX en Apple silicon) y la extension de VS Code envia el prefijo y el sufijo del cursor para recibir la insercion, manteniendo el codigo en la maquina.
+- Entornos con requisitos de privacidad: al ejecutarse en local sin servicio en la nube, es adecuado para equipos que no pueden enviar codigo propietario a APIs externas.
+- Relleno de cuerpos de metodo y expresiones: completar sumas, condiciones y llamadas a partir del contexto inmediato, como el ejemplo `return a +` que devuelve `' b'`.
+- Generacion de fixtures y pruebas unitarias cortas: la evaluacion del autor incluye fixtures independientes y continuaciones de identificadores entre los casos puntuados.
+- Asistencia en formacion y revision de codigo: sugerencias visibles que el usuario acepta con Tab, utiles para explicar patrones Java sin salir del IDE.
+- Prototipado en portatiles sin GPU dedicada: con las variantes MLX-4bit u 8bit el modelo cabe en memoria unificada de Apple silicon, lo que permite completado interactivo en equipos de consumo.
+- Filtrado de sugerencias en pipelines de edicion: la capacidad de devolver una insercion vacia permite suprimir ofertas cuando el contexto no justifica completar.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados de evaluacion sobre paneles Java y diagnosticos de formato. Las cifras corresponden al adaptador sobre base MLX 8-bit con OpenInline 0.10.1, y no establecen tasas de error de produccion ni aceptacion de usuario.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica en su lugar comparativas propias sobre casos Java historicos, con generacion greedy serial y limite de 128 tokens, usando un base MLX 8-bit:
 
-| Metrica | Base MLX 8-bit | Adaptador sobre MLX 8-bit |
-|---|---:|---:|
-| Natural /210 | 66 | 78 |
-| Short /225 | 172 | 195 |
-| Source /779 | 434 | 482 |
-| Evidence /144 | 39 | 23 |
-| Total /959 | 504 | 536 |
-| Intact offers /68 | 18 | 7 |
-| Repeats /1,099 | 7 | 0 |
-| Self-comparisons /1,099 | 7 | 3 |
+| Check | v0.1.0 | v0.2.0 | Cambio |
+|---|---:|---:|---:|
+| Decisiones correctas | 598 / 1.099 | 633 / 1.099 | +35 |
+| Huecos naturales | 78 / 210 | 81 / 210 | +3 |
+| Hechos soportados | 23 / 144 | 49 / 144 | +26 |
+| Paradas intactas | 61 / 68 | 65 / 68 | +4 |
+| Paradas por informacion ausente | 1 / 72 | 0 / 72 | -1 |
+| Comprobaciones de tipos | 36 / 36 | 35 / 36 | -1 |
 
-En los dos paneles Java previamente usados, los aciertos exactos naturales pasaron de 474 a 546 de 1.482 y de 139 a 155 de 391 frente al modelo sin adaptar. El segundo panel incluyo 288 huecos de comparacion (232 a 243 exactos) y 224 literales booleanos (177 a 173 exactos). En 144 preguntas construidas que requieren evidencia del fichero circundante, los aciertos bajaron de 39 a 23. Las banderas de repeticion visible severa pasaron de 22 a 2 en 2.127 peticiones del primer panel y de 1 a 2 en 999 del segundo.
+La comparativa de desarrollo del autor usa 2.256 casos Java puntuados con el base MLX 8-bit. En 432 prompts con informacion ausente, el modelo ajustado ofrecio texto en 417 ocasiones, y en 120 comprobaciones emparejadas de booleanos nunca acerto ambas respuestas cambiadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Qwen2.5-Coder-1.5B y de la cuantizacion empleada (la evaluacion uso base MLX 8-bit).
-- GPU recomendadas: no disponibles de forma explicita; por el tamano del modelo base (1.5B) es plausible su ejecucion en GPU de consumo, aunque la informacion no lo confirma con cifras.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible.
-- Opciones de despliegue: PEFT con `transformers` (ejemplo oficial con `PeftModel` y `Qwen2ForCausalLM`), y base en formato MLX 8-bit segun la evaluacion. No se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el adaptador ocupa 73,9 MB y el base de 1.5B en BF16 ronda los 3 GB de pesos, por lo que la inferencia completa cabe en GPUs de 6-8 GB.
+- GPU recomendadas: no hay recomendaciones del autor; por tamano, cualquier GPU consumer con 6 GB o mas es suficiente, y A100/H100 no son necesarias.
+- Cabe en GPU consumer: si, incluidas RTX 3060/4060 y superiores en BF16; con cuantizacion GGUF o MLX-4bit el margen aumenta.
+- Apple silicon: el autor documenta el uso con oMLX sobre base en 8 bits y publica variantes MLX-8bit y MLX-4bit.
+- Opciones de despliegue: PEFT + transformers (ejemplo oficial), oMLX, llama.cpp/Ollama mediante la variante GGUF, y servidores locales con endpoint `/v1` para la extension de VS Code.
+- Latencia y throughput: no disponibles; la model card solo indica generacion greedy con limite de 128 tokens en las evaluaciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-LoRA | Adaptador 7,5 MB sobre base 1.5B | No disponible | LoRA FIM para Java | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-Coder-1.5B (base) | 1.5B | No disponible en la informacion | Modelo de codigo general | Apache 2.0 | Hugging Face |
-| Otros adaptadores FIM de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| OpenInline Java FIM 1.5B LoRA | Adaptador de 73,9 MB sobre base de 1.5B | No disponible | FIM en Java, autocompletado en linea | Apache 2.0 | Hugging Face, variantes BF16/MLX/GGUF |
+| Qwen2.5-Coder-1.5B (base) | 1.5B | No disponible en la informacion | Generacion de codigo general multilingue | Apache 2.0 | Hugging Face |
+| OpenInline Java FIM 1.5B BF16 | 1.5B (pesos completos) | No disponible | Misma tarea, pesos fusionados | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al modelo base y al adaptador, ya que la informacion proporcionada no incluye otros modelos comparables con datos verificables.
+El adaptador se distingue del base por estar especializado en FIM para Java y por su huella minima al cargarse como LoRA; el base conserva capacidades generales de codigo pero sin el ajuste especifico de insercion en Java.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en completados: el modelo ofrecio completado en los 72 prompts donde faltaba informacion requerida, por lo que puede generar codigo plausible pero incorrecto.
-- Retroceso en tareas de evidencia: en 144 preguntas construidas que exigen leer hechos del fichero circundante, los aciertos cayeron de 39 a 23 frente al base.
-- Identificadores, literales booleanos y operandos de comparacion deben revisarse incluso cuando el resultado compila; en literales booleanos el adaptador empeoro ligeramente (177 a 173 exactos).
-- Requiere preservar el espacio en blanco inicial en la insercion y suministrar codigo Java a ambos lados del cursor.
-- La evaluacion se realizo sobre base MLX 8-bit con OpenInline 0.10.1; los resultados pueden variar en otros formatos o cuantizaciones.
-- Licencia Apache 2.0 para el adaptador, pero los extractos de entrenamiento conservan sus terminos originales (4.301 filas Apache-2.0, 149 BSD-2-Clause, 123 BSD-3-Clause y 5.427 MIT); la licencia del modelo no relicencia el texto fuente upstream.
-- No se documentan idiomas soportados ni longitud de contexto; el uso se orienta a Java.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopcion en produccion.
+- El modelo tiende a inventar cuando falta informacion: ofrecio texto en 417 de 432 prompts con datos ausentes, por lo que hay que revisar supuestos, literales y argumentos repetidos.
+- Puede modificar codigo ya completo y generar cambios no solicitados.
+- En 120 comprobaciones emparejadas de booleanos no acerto ambas respuestas cambiadas.
+- Regresion de calidad en v0.2.0: una comprobacion de tipos menos que v0.1.0 (35/36 frente a 36/36), y en un caso Java escribio un bucle pero omitio el `return` requerido.
+- Requiere usar los tokens FIM sin plantilla de chat; un uso incorrecto del prompt degrada la salida.
+- El adaptador esta pensado para Java y debe desactivarse al cambiar de lenguaje; no hay datos de rendimiento en otros lenguajes.
+- Las comparativas del autor se hicieron con base MLX 8-bit y decodificacion greedy, no con el ejemplo PEFT en BF16, por lo que los numeros pueden no trasladarse exactamente.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B tiene su propia licencia que debe verificarse.
+- Riesgo de alucinacion en logica de negocio y condiciones; se recomienda ejecutar build y tests sobre cualquier insercion aceptada.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-LoRA
+- Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
-- Snapshot del modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B/tree/df3ce67c0e24480f20468b6ef2894622d69eb73b
-- Dataset OpenInline-FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
-- Snapshot del dataset: https://huggingface.co/datasets/OpenInline/OpenInline-FIM/tree/86f00b1089089f98441ad9105dd3a1475f1926dc
-- Repositorio de entrenamiento: https://github.com/OpenInline/training
-- Contacto para retirada de codigo privado: models@openinline.dev
+- Variante BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-BF16
+- Variante MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-8bit
+- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit
+- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-GGUF
+- Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-LoRA/blob/main/SHA256SUMS
+- Documentacion: https://docs.openinline.dev/
+- Repositorio GitHub: https://github.com/OpenInline/OpenInline
+- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Dataset: OpenInline/OpenInline-FIM (referenciado en los metadatos, sin URL directa en la informacion proporcionada)

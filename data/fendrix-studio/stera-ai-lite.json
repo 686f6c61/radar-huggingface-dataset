@@ -5,7 +5,7 @@
   "author": "Fendrix-Studio",
   "url": "https://huggingface.co/Fendrix-Studio/Stera-AI-Lite",
   "created_at": "2026-10-28T10:57:30.000Z",
-  "updated_at": "2026-12-08T19:13:59.000Z",
+  "updated_at": "2026-12-18T22:25:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,6 +17,7 @@
     "Stera-AI",
     "text-generation-inference",
     "code",
+    "vision",
     "endpoints_compatible",
     "region:us",
     "conversational"
@@ -26,8 +27,8 @@
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",
-  "storage_bytes": 15012314624,
-  "storage_human": "15.0 GB",
+  "storage_bytes": 15057538555,
+  "storage_human": "15.1 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3-VL-4B-Instruct",
   "formats": [

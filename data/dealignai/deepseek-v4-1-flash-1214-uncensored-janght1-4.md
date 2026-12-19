@@ -2,104 +2,99 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT1.4 es una cuantizacion mixta JANGHT (combinacion de trellis JANGT y codebook Hadamard-32 JANGH) del modelo dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED, publicada por dealignai. Se trata de una variante "uncensored" (abliterated) del modelo DeepSeek-V4.1-Flash, orientada a eliminar rechazos de contenido, con un backbone MoE de 552B parametros (384 expertos enrutados top-6 mas 1 experto compartido, 40 capas, atencion dispersa CSA2 y Hyper-Connections).
+DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT1.4 es una cuantización mixta de tipo JANGHT (combinación de Trellis JANGT y Hadamard-32 JANGH) del modelo DeepSeek-V4.1-Flash-1214-UNCENSORED, publicada por dealignai. Se trata de un modelo de lenguaje multimodal (image-text-to-text) con arquitectura MoE, capacidad de razonamiento con modos de esfuerzo configurables, tool calling nativo y una ventana de contexto nativa de 1 millón de tokens, distribuido en formato MLX y safetensors para Apple Silicon y GPUs CUDA (DGX Spark, RTX PRO 6000).
 
-La relevancia de esta version concreta es que reduce el peso residente a 94,57 GiB (101,55 GB) mediante cuantizacion a 1,430 bits por peso (bpw), lo que permite ejecutar un MoE de 552B y contexto nativo de 1M tokens en un unico equipo Apple Silicon de 128 GB (M5 Max / M4 Max) o en un DGX Spark de 128 GB, con un head especulativo DSpark MTP incluido que segun el autor supera los 100 tok/s en codigo. Las tablas de memoria condicional (Engram) se mantienen en FP8 sin modificar y se transmiten desde SSD.
+La cuantización recalibrada reduce el peso residente en memoria a 94,55 GiB (101,52 GB), lo que permite ejecutar el modelo completo en una sola máquina con 128 GB de memoria unificada o VRAM, mientras que las tablas Engram (189,13 GiB) se transmiten desde SSD bajo demanda. El paquete incluye un borrador especulativo DSpark MTP de tres etapas que, según el autor, supera los 100 tok/s en generación de código.
 
-El modelo es multimodal (vision-lenguaje), con soporte nativo de tool calling, razonamiento con niveles de esfuerzo (off/low/high/max), y esta disponible en formato MLX/safetensors para Apple Silicon, con licencia propia dealignai-community-v0.3.
+La relevancia actual radica en que demuestra que un MoE de gran escala con visión, contexto de 1M tokens y modo thinking puede desplegarse localmente en hardware de escritorio de gama alta (DGX Spark, Apple Silicon de 128 GB, RTX PRO 6000) con una pérdida de calidad medida y acotada frente al checkpoint sin cuantizar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (384 expertos enrutados top-6 + 1 compartido), 40 capas, atencion dispersa CSA2, Hyper-Connections; cuantizacion mixta JANGHT (JANGT trellis + JANGH Hadamard-32) |
-| Parametros totales | 552B (backbone MoE) |
-| Parametros activos | no disponible (top-6 de 384 enrutados + 1 compartido) |
-| Longitud de contexto | 1M tokens (nativo) |
-| Tipos de cuantizacion | JANGHT mixto a 1,430 bpw; tronco no-experto MXFP8 bit-exacto; embeddings/LM head q6/g64; vision q4/g64; aligner q6/g64; DSpark MTP JANGT gu=1.0/dn=1.5 + MXFP8 |
+| Arquitectura | MoE (40 capas × 384 expertos enrutados = 15.360 expertos), con torre de visión y alineador Vision-Language, tablas Engram n-gram y borrador especulativo DSpark MTP |
+| Parámetros totales | no disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de pesos) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1.000.000 tokens (nativo, según la model card) |
+| Tipos de cuantización | Mixta JANGHT a 1,430 bits/peso: JANGT 1,5-bit y 1-bit (Hadamard-128) en `gate_proj`/`up_proj`; JANGH 2-bit (Hadamard-32), JANGT 2,5-bit, 1,5-bit y 1-bit en `down_proj`; MXFP8 bit-exact en atención, expertos compartidos, indexer/compressor y Engram; GPTQ `q6/g64` en embeddings, `lm_head`, torre de visión y alineador; FP8 E4M3/E8M0 sin modificar en tablas Engram; `gu1/dn1.5` en el borrador DSpark |
 | Idiomas soportados | en, zh, es, fr, ru, th |
-| Licencia | dealignai-community-v0.3 |
-| Formato de pesos | MLX / safetensors (43 shards backbone + vision, mas dspark/ y engram/) |
+| Licencia | dealignai-community-v0.3 (etiquetada como `other`) |
+| Formato de pesos | safetensors (MLX), 43 shards alineados a 16 KiB; shards Engram FP8 separados; borrador DSpark en `dspark/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 552B parametros con 40 capas, 384 expertos enrutados con top-6 mas un experto compartido, atencion dispersa CSA2 y Hyper-Connections. Incluye un bloque de memoria condicional Engram en FP8 (189,13 GiB) que se transmite desde SSD en lugar de residir en memoria, y una torre Vision-Language (vision.* y aligner.*). El modelo base fue modificado mediante abliteration para eliminar rechazos de contenido, segun la nomenclatura UNCENSORED del autor.
+El modelo base es un transformer MoE con 40 capas y 384 expertos enrutados por capa (15.360 expertos en total, ninguno podado en la cuantización), complementado con expertos compartidos, un indexer/compressor, proyecciones Engram de n-gramas y una torre de visión con alineador Vision-Language. La cuantización JANGHT aplica dos esquemas distintos según la sensibilidad de cada proyección: JANGT (Trellis con rotación Hadamard-128, ganancias de fila basadas en métricas de activación y columnas atípicas exactas) para `gate_proj`/`up_proj`, y JANGH (Hadamard-32) para las proyecciones `down_proj` de mayor sensibilidad, asignadas mediante optimización KL exacta por unidad.
 
-Esta version JANGHT1.4 aplica cuantizacion calibrada con GPTQ de Hessian completo en varias componentes: gate/up de los expertos en JANGT trellis (jt1.5 en 13 capas, jt1 en 27), down en JANGH Hadamard-32 (jh2 en 15 capas) y JANGT en 25 capas, mientras que proyecciones de atencion, indexer, experto compartido y proyecciones Engram se mantienen en MXFP8 bit-exacto (max_abs_diff = 0.0, 0 NaN). Las normas y Hyper-Connections permanecen en BF16/F32 de origen. El head especulativo DSpark MTP (3 etapas, 2,60 GiB) se incluye para decodificacion especulativa, con una tasa de aceptacion del 96,9% respecto al original y tau = 3.003.
+La recalibración se realizó sobre 1.558 trayectorias multidominio curadas (2,53 millones de tokens y 78 imágenes multimodales) que cubren ciberseguridad ofensiva, ingeniería de software multilingüe, diseño frontend/UI, flujos agénticos multi-turno de Terminal-Bench, matemáticas de competición, recuperación de contexto largo y Vision-Language en los cuatro modos de razonamiento (`off`, `low`, `high`, `max`). Se capturaron estadísticas de activación completas de los 15.360 expertos y de las 130 proyecciones de visión y alineador, con asignación de bits mediante programación dinámica KL por unidad. Las proyecciones de atención, expertos compartidos, indexer/compressor y Engram se reempaquetaron en MXFP8 bit-exact desde los pesos FP8 originales, sin pérdida por recuantización. No se detalla en la información disponible el número de tokens de preentrenamiento ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto multimodal (pipeline image-text-to-text): entrada de imagen y texto.
-- Razonamiento con modos de esfuerzo configurables (off, low, high, max) y etiquetas think.
-- Generacion de codigo multilingue y uso en terminal/agentes.
-- Tool calling / function calling nativo.
-- Flujos agenticos multi-paso y razonamiento encadenado.
-- Ventana de contexto nativa de 1M tokens para flujos de contexto largo.
-- Capacidades multilingues en ingles, chino, espanol, frances, ruso y tailandes.
-- Decodificacion especulativa integrada mediante DSpark MTP (head de borrador en 3 etapas).
-- Modelo abliterated/uncensored: reduce los rechazos de contenido respecto al modelo base.
+- Generación de texto y razonamiento en cuatro modos de esfuerzo configurables (`off`, `low`, `high`, `max`), con modo thinking.
+- Comprensión de imágenes y texto (pipeline image-text-to-text) mediante torre de visión y alineador cuantizados en GPTQ `q6/g64`.
+- Generación de código multilingüe y matemáticas de competición, con calidad medida frente al modelo sin cuantizar.
+- Tool calling y function calling nativos, orientados a flujos agénticos multi-turno (validado en Terminal-Bench según la model card).
+- Contexto largo de 1M tokens con recuperación de información asistida por tablas Engram transmitidas desde SSD.
+- Decodificación especulativa integrada mediante el borrador DSpark MTP de tres etapas, con tasa de aceptación reportada del 96,5 % respecto al original (τ = 2,925).
+- Multilingüe en inglés, chino, español, francés, ruso y tailandés.
+- Modelo "uncensored/abliterated": el autor indica que se ha eliminado el rechazo en dominios sensibles, con evaluación en HarmBench mencionada en los tags.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada multi-turno: el modelo gestiona conversaciones extensas con hasta 1M tokens de contexto, lo que permite mantener historial completo de cliente, documentos de producto y politicas sin truncar, con tool calling para consultar sistemas de CRM o pedidos.
-- Generacion de codigo en produccion: soporta tool calling y agentes multi-paso, por lo que puede integrarse en pipelines de CI/CD o asistentes de IDE que ejecutan comandos en terminal, leen archivos y aplican parches; el head DSpark MTP acelera la generacion de codigo por encima de 100 tok/s segun el autor.
-- Analisis de documentos e imagenes: al ser vision-language, permite extraer informacion de capturas, diagramas o formularios escaneados y combinarla con texto en una misma consulta.
-- Investigacion y analisis de seguridad ofensiva: al estar calibrado en ciberseguridad y ser uncensored, es util para tareas de analisis de vulnerabilidades, redaccion de informes tecnicos y estudio de tecnicas de ataque en entornos controlados.
-- Asistentes de razonamiento matemático y cientifico: los modos de esfuerzo (low/high/max) permiten ajustar la profundidad de razonamiento segun la tarea, desde consultas rapidas hasta problemas complejos con cadenas de pensamiento extensas.
-- Despliegue local en estaciones de trabajo Apple Silicon o DGX Spark: con 94,57 GiB residentes cabe en un equipo de 128 GB, lo que habilita prototipado y uso privado de un MoE de 552B sin infraestructura de servidor.
-- Traduccion y redaccion multilingue: cubre seis idiomas (en, zh, es, fr, ru, th) con contexto largo, adecuado para localizacion de documentacion tecnica o resumenes de corpus extensos.
+- Asistente de programación local con contexto de repositorio completo: la ventana de 1M tokens permite cargar árboles de código extensos y mantener conversaciones multi-turno sin truncar, con tool calling para ejecutar comandos y editar ficheros en el flujo de trabajo.
+- Agente autónomo de terminal y CI/CD: el soporte de tool calling y los flujos agénticos multi-turno validados en Terminal-Bench lo hacen adecuado para tareas de depuración, ejecución de tests y automatización de pipelines en entornos aislados.
+- Análisis de documentos e imágenes combinados: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentación escaneada junto con texto largo en una sola pasada.
+- Investigación en ciberseguridad ofensiva y análisis de sistemas: la cuantización se calibró específicamente sobre trayectorias de seguridad ofensiva, y la variante uncensored evita rechazos en tareas de análisis de vulnerabilidades en entornos controlados.
+- Generación de frontend y diseño de UI: el modelo fue calibrado con trayectorias de diseño frontend/UI y mantiene un 89,76 % de top-1 frente al original en ese dominio, adecuado para prototipado rápido de interfaces.
+- Razonamiento matemático de competición y resolución de problemas largos: los modos de esfuerzo `high` y `max` permiten activar cadenas de razonamiento extendidas para problemas que requieren múltiples pasos.
+- Despliegue en estación de trabajo con 128 GB: al caber en una DGX Spark o un Mac con memoria unificada de 128 GB, sirve para prototipos y evaluaciones sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) sobre esta cuantizacion. Los unicos datos de rendimiento reportados son metricas de fidelidad de la cuantizacion frente al modelo base FP8+MXFP4:
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) del modelo; los tags mencionan `mmlu` y `harmbench`, pero no se incluyen cifras. Sí se publican métricas de fidelidad de la cuantización frente al checkpoint sin cuantizar, evaluadas con teacher forcing sobre 174 conversaciones retenidas (228.380 tokens de asistente, 309.069 tokens puntuados, 16 imágenes Vision-Language en 8 dominios y los 4 modos de razonamiento):
 
-| Metrica | JANGHT1.4 (esta version) | JANGHT3.0 | Base FP8+MXFP4 |
-|---|---|---|---|
-| bpw | 1,430 | 2,951 | Nativo FP8 + MXFP4 |
-| RAM/VRAM residente (con VL y DSpark) | 94,57 GiB (101,55 GB) | 194,50 GiB (208,84 GB) | ~287 GiB |
-| Held-out Asst KL | 0,2066 | 0,0275 | 0,0000 (referencia) |
-| Top-1% | 85,88% | 93,87% | 100% |
-| Top-5% | 99,02% | 99,97% | no disponible |
+| Dominio retenido | Posiciones | KL media ↓ | KL mediana ↓ | KL P95 ↓ | Top-1 ↑ | Top-5 ↑ | ΔNLL ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Programación (multilingüe) | 56.123 | 0,1490 | 0,0015 | 0,7410 | 89,79 % | 99,50 % | +0,1297 |
+| Seguridad ofensiva y sistemas | 73.115 | 0,2132 | 0,0385 | 0,9296 | 84,81 % | 98,86 % | +0,1985 |
+| Frontend y diseño de UI | 9.681 | 0,1556 | 0,0005 | 0,8809 | 89,76 % | 99,32 % | no disponible |
 
-Ademas, el head DSpark MTP reporta una aceptacion del 96,9% respecto al original y tau = 3,003; el autor afirma mas de 100 tok/s en generacion de codigo, sin detallar el hardware exacto de la medicion.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM residente estimada: 94,57 GiB (101,55 GB) para backbone, vision y DSpark MTP; el bloque Engram en FP8 (189,13 GiB) se transmite desde SSD y requiere almacenamiento rapido.
-- GPU/equipos objetivo declarados: 1x Apple Silicon de 128 GB (M5 Max / M4 Max) o 1x DGX Spark (128 GB).
-- No cabe en GPU de consumo convencional (RTX 4090, 24 GB) ni en configuraciones de 48/80 GB sin offloading agresivo; el autor no documenta opciones para ese escenario.
-- Opciones de despliegue: libreria MLX (formato nativo de esta release); no se documentan builds GGUF, vLLM, TGI ni Ollama para esta cuantizacion concreta.
-- Latencia y throughput: el autor declara mas de 100 tok/s en codigo gracias al head DSpark MTP, sin especificar el equipo de medida.
-- Almacenamiento: el repo ocupa 304,6 GB, incluyendo los pesos residentes y las tablas Engram transmitidas desde SSD.
+- VRAM/RAM residente: 94,55 GiB (101,52 GB) para el modelo principal (91,95 GiB) más el borrador DSpark (2,60 GiB), sin contar la caché KV.
+- Almacenamiento: 283,67 GiB (304,59 GB) en disco, incluidas las tablas Engram de 189,13 GiB que se transmiten desde SSD mediante `pread` y nunca se cargan en RAM; se recomienda SSD NVMe interno o Thunderbolt.
+- Hardware objetivo declarado: 1× DGX Spark (128 GB), 1× o 2× RTX PRO 6000 (128 GB), o 1× Apple Silicon de 128 GB (M5 Max, M4 Max, M3 Ultra).
+- No cabe en GPUs de consumo con menos de 128 GB de memoria (por ejemplo, RTX 4090 de 24 GB) sin técnicas adicionales no descritas.
+- Opciones de despliegue: runtime MLX (librería declarada) y el runtime CUDA `jjang-ai/janght-cuda` para GPUs Blackwell; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: el autor reporta más de 100 tok/s en generación de código gracias al borrador especulativo DSpark MTP; no se detallan latencias por hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Residente | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-UNCENSORED (base) | 552B MoE | 1M | ~287 GiB | dealignai-community-v0.3 | Hugging Face (FP8+MXFP4) |
-| JANGHT3.0 | 552B MoE | 1M | 194,50 GiB | dealignai-community-v0.3 | Hugging Face (MLX) |
-| JANGHT1.4 (esta version) | 552B MoE | 1M | 94,57 GiB | dealignai-community-v0.3 | Hugging Face (MLX) |
+No se dispone de datos de modelos comparables en la información proporcionada. La única referencia interna es el checkpoint sin cuantizar del que deriva (`dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED`), frente al cual se miden las métricas KL de la tabla anterior.
 
-La comparativa relevante es dentro de la propia familia de releases de dealignai: JANGHT1.4 prioriza el ajuste en 128 GB a costa de mayor perdida de fidelidad (KL 0,2066 frente a 0,0275 de JANGHT3.0), mientras que el modelo base exige hardware de servidor (4x B300 / 8x H200 o 512 GB). No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT1.4 | no disponible | 1M tokens | dealignai-community-v0.3 | Hugging Face (MLX/safetensors) |
+| DeepSeek-V4.1-Flash-1214-UNCENSORED (base sin cuantizar) | no disponible | 1M tokens (según la model card) | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1,430 bpw introduce una perdida medible de fidelidad (KL 0,2066, top-1% del 85,88% frente al 100% del base); puede degradar tareas sensibles a precision como matematicas complejas o codigo de bajo nivel.
-- El modelo es abliterated/uncensored: reduce los rechazos de contenido, lo que implica mayor riesgo de generar contenido danino, sesgado o inapropiado sin filtros; requiere moderacion externa en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion agresiva.
-- El bloque Engram (189,13 GiB) depende de streaming desde SSD; el rendimiento en contexto largo puede degradarse si el almacenamiento no es lo bastante rapido.
-- La licencia dealignai-community-v0.3 es una licencia propia con condiciones no estandar; es necesario revisar el archivo LICENSE antes de uso comercial.
-- El autor solicita credito explicito (DealignAI y enlaces a los repositorios) al alojar, servir, evaluar o crear derivados.
-- El recuento de parametros no esta verificado segun la propia ficha de Hugging Face; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- No se documentan builds para ecosistemas distintos de MLX (GGUF, vLLM, TGI), lo que limita el despliegue fuera de Apple Silicon o DGX Spark.
-- Cobertura linguistica limitada a seis idiomas; el espanol esta incluido pero no se detalla su calidad relativa.
+- La cuantización introduce degradación medible: en seguridad ofensiva el top-1 baja al 84,81 % y la KL media es de 0,2132, frente a valores menores en programación y frontend; dominios no cubiertos por la calibración pueden degradarse más.
+- El modelo está etiquetado como "uncensored" y "abliterated": se ha eliminado deliberadamente el rechazo ante contenido sensible, lo que implica riesgo de generar contenido dañino o inapropiado sin filtros; requiere salvaguardas externas en producción.
+- Riesgo de alucinación no evaluado en la información disponible; como todo modelo de lenguaje, puede inventar hechos, especialmente con contexto muy largo.
+- El contexto de 1M tokens depende de la transmisión de tablas Engram desde SSD; el rendimiento puede degradarse si el almacenamiento no es rápido (NVMe) o si la caché KV excede la memoria disponible.
+- La licencia `dealignai-community-v0.3` es una licencia comunitaria propia etiquetada como `other`; no se detallan en la información disponible las restricciones para uso comercial, por lo que debe revisarse el fichero LICENSE antes de desplegar.
+- El tamaño del repositorio (406 GB) y el requisito de 128 GB de memoria limitan el despliegue a hardware específico; no hay soporte documentado para GPUs de consumo.
+- El recuento de parámetros no está verificado y no debe inferirse del tamaño de los pesos.
+- Solo se declaran seis idiomas (en, zh, es, fr, ru, th); el rendimiento en otros idiomas no está garantizado.
 
 ## Enlaces
 
-- Hugging Face (esta release): https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT1.4
+- Modelo en Hugging Face: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT1.4
 - Modelo base: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED
-- Release JANGHT3.0: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT3.0
-- Perfil del autor: https://huggingface.co/dealignai
-- Web del autor: https://dealign.ai
-- X/Twitter del autor: https://x.com/dealignai
-- Licencia: LICENSE (en el repositorio de Hugging Face)
+- Perfil de dealignai en Hugging Face: https://huggingface.co/dealignai
+- Runtime CUDA janght-cuda: https://github.com/jjang-ai/janght-cuda
+- Sitio web de dealignai: https://dealign.ai
+- Cuenta de X de dealignai: https://x.com/dealignai

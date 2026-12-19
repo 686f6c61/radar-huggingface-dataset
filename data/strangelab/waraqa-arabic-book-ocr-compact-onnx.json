@@ -1,0 +1,132 @@
+{
+  "schema": 2,
+  "id": "strangelab/Waraqa-Arabic-Book-OCR-Compact-ONNX",
+  "slug": "strangelab-waraqa-arabic-book-ocr-compact-onnx",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Waraqa-Arabic-Book-OCR-Compact-ONNX",
+  "created_at": "2026-12-18T23:22:22.000Z",
+  "updated_at": "2026-12-18T23:22:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "waraqa",
+    "onnxruntime",
+    "arabic-ocr",
+    "pdf",
+    "ocr",
+    "document-layout-analysis",
+    "arabic",
+    "cpu",
+    "turath",
+    "image-to-text",
+    "ar",
+    "en",
+    "base_model:ieasybooks-org/waraqa",
+    "base_model:quantized:ieasybooks-org/waraqa",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 153093491,
+  "storage_human": "153 MB",
+  "context_length": null,
+  "base_model": "ieasybooks-org/waraqa",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Upstream default book weights, bytes",
+      "value": 224123345
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Compact default book weights, bytes",
+      "value": 138663290
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Compact book weights with INT8 reader, bytes",
+      "value": 128831190
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Upstream book weights with INT8 reader, bytes",
+      "value": 214291245
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Pages with identical default reader text out of 63",
+      "value": 63
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Unchanged page text characters in 63 default pages",
+      "value": 62636
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Character edits from upstream text on 63 default pages",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Pages with identical INT8 reader text out of 23",
+      "value": 23
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Identical exported images out of 27 with default reader",
+      "value": 25
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Largest boundary difference in 27 images, pixels",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Mean seconds per four pages upstream, two CPU runs",
+      "value": 4.92
+    },
+    {
+      "task": null,
+      "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
+      "metric": "Mean seconds per four pages compact, two CPU runs",
+      "value": 4.97
+    }
+  ],
+  "sources": []
+}

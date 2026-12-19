@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "Fogrex/fogrexon-rp-26b-ja",
+  "slug": "fogrex-fogrexon-rp-26b-ja",
+  "author": "Fogrex",
+  "url": "https://huggingface.co/Fogrex/fogrexon-rp-26b-ja",
+  "created_at": "2026-12-19T04:02:29.000Z",
+  "updated_at": "2026-12-19T04:43:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "fogrexon",
+    "gemma",
+    "gemma4",
+    "roleplay",
+    "japanese",
+    "ja",
+    "grpo",
+    "reinforcement-learning",
+    "lora",
+    "text-generation",
+    "base_model:google/gemma-4-26B-A4B-it",
+    "base_model:adapter:google/gemma-4-26B-A4B-it",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11489280,
+  "parameters_human": "11.5M",
+  "storage_bytes": 71283395,
+  "storage_human": "71 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Japanese Roleplay Evaluation (N=1 Raw Weights)",
+      "dataset": "Fogrexon Held-Out RP Eval (eval_v1_ja10 / eval_mt_ja10 / long_probe10)",
+      "metric": "Single-Turn RP Hybrid Overall (N=1, Independent 2-Vote Judge)",
+      "value": 0.8823
+    },
+    {
+      "task": "Japanese Roleplay Evaluation (N=1 Raw Weights)",
+      "dataset": "Fogrexon Held-Out RP Eval (eval_v1_ja10 / eval_mt_ja10 / long_probe10)",
+      "metric": "Multi-Turn Trap RP Hybrid Overall (N=1, Independent 2-Vote Judge)",
+      "value": 0.8691
+    },
+    {
+      "task": "Japanese Roleplay Evaluation (N=1 Raw Weights)",
+      "dataset": "Fogrexon Held-Out RP Eval (eval_v1_ja10 / eval_mt_ja10 / long_probe10)",
+      "metric": "Deep Long-Horizon Probe Turns 41-84 (N=1, Local 12B RM)",
+      "value": 0.7979
+    },
+    {
+      "task": "Japanese Roleplay Evaluation (N=1 Raw Weights)",
+      "dataset": "Fogrexon Held-Out RP Eval (eval_v1_ja10 / eval_mt_ja10 / long_probe10)",
+      "metric": "role-play-bench-jp 70-Turn Autonomous E2E (N=1)",
+      "value": 86.91
+    }
+  ],
+  "sources": []
+}

@@ -2,57 +2,60 @@
 
 ## Resumen
 
-nvidia-Qwen4-35B-NVFP4-GGUF es la conversión a formato GGUF del checkpoint NVFP4 publicado por NVIDIA del modelo multimodal Qwen4-35B-A3B de Alibaba, un Mixture-of-Experts de 35B parámetros con aproximadamente 3B activos por token. La cuantización original, realizada con NVIDIA Model Optimizer (ModelOpt), reduce los pesos enrutados de los expertos a 4 bits (W4A4 en NVFP4), mantiene la tabla de embeddings de n-gramas de 20,5B parámetros en FP8 E4M3 con una única escala compartida entre 128 shards y conserva en BF16 el resto de capas. El resultado comprime el checkpoint de 113,65 GB a 46,88 GB sin degradación apreciable de precisión.
+nvidia-Qwen4-35B-NVFP4-GGUF es una conversión a formato GGUF del modelo multimodal Qwen4-35B-A3B de Alibaba, cuantizado en NVFP4 (W4A4) con NVIDIA Model Optimizer (ModelOpt) para GPUs NVIDIA Blackwell. El checkpoint original en BF16 ocupa 113,65 GB y esta versión lo reduce a 46,88 GB manteniendo, según el autor, una precisión prácticamente idéntica en los benchmarks evaluados con `reasoning_effort=xhigh`.
 
-Esta variante GGUF, publicada por prithivMLmods, empaqueta el modelo principal en un único archivo NVFP4 de 46 GB y añade dos archivos de proyección multimodal (mmproj en BF16 y Q8_0) para habilitar la entrada de imágenes. El modelo soporta una ventana de contexto de hasta 1.048.576 tokens, decodificación especulativa mediante Multi-Token Prediction (MTP) integrada en los propios pesos y está pensado para inferencia local y en servidor sobre GPU NVIDIA Blackwell (RTX Pro 6000, serie RTX 50, B200, B300) usando llama.cpp, llama-cli o llama-server.
+El modelo es un Mixture-of-Experts multimodal con 56.376.752.001 parámetros totales según los metadatos del Hub (la model card menciona 35B en el nombre y una tabla de embeddings de 20,5B parámetros en FP8 E4M3). Admite entradas de texto e imagen con una ventana de contexto de hasta 1.048.576 tokens y soporta decodificación especulativa mediante Multi-Token Prediction (MTP) integrada en los propios pesos del GGUF.
 
-Su relevancia radica en que permite ejecutar un MoE multimodal de gran contexto con precisión cercana al BF16 en hardware consumer y de estación de trabajo Blackwell, bajo licencia Apache 2.0, lo que facilita despliegues comerciales sin depender de API externas.
+Esta ficha se centra en la versión GGUF publicada por prithivMLmods, pensada para inferencia local con llama.cpp (llama-cli, llama-server) en hardware Blackwell (RTX Pro 6000, RTX 50-series, B200, B300). Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial y no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal con vision encoder, atencion dispersa de Qwen (QSA) y Multi-Token Prediction (MTP) |
-| Parametros totales | 56.376.752.001 (metadatos del Hub); el modelo base se denomina Qwen4-35B-A3B |
-| Parametros activos | Aproximadamente 3B (segun la nomenclatura A3B del modelo base) |
-| Longitud de contexto | Hasta 1.048.576 tokens |
-| Tipos de cuantizacion | NVFP4 (W4A4) para expertos enrutados, FP8 E4M3 para la tabla de embeddings de n-gramas, BF16 para capas flotantes restantes; mmproj en BF16 y Q8_0 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (nvidia-Qwen4-35B.NVFP4.gguf, 46 GB), mmproj-bf16.gguf (903 MB), mmproj-q8_0.gguf (614 MB) |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal con vision encoder y Qwen Sparse Attention (QSA) |
+| Parametros totales | 56.376.752.001 (metadatos Hub); nombre comercial 35B-A3B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | NVFP4 (W4A4) para pesos y activaciones de expertos enrutados; FP8 E4M3 para la tabla de embeddings; BF16 para el resto de capas; mmproj en BF16 y Q8_0 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con MTP integrado) + mmproj GGUF para visión |
+| Tamano del repo | 47,5 GB |
+| Modelo base | nvidia/Qwen4-35B-NVFP4 (a su vez derivado de Qwen/Qwen4-35B-A3B) |
+| Descargas | 2656 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture-of-Experts: de los 56,4B parámetros totales, solo alrededor de 3B se activan por token mediante enrutamiento de expertos, lo que reduce el coste computacional por paso. Incorpora atención dispersa de Qwen (QSA) para gestionar contextos de hasta 1.048.576 tokens y una tabla de embeddings de n-gramas de 20,5B parámetros que, en la versión NVFP4, se almacena en FP8 E4M3 con una escala compartida entre 128 shards. El pipeline es multimodal (image-text-to-text): un vision encoder alimenta la parte de texto a través de los archivos mmproj.
+El modelo base es un Mixture-of-Experts multimodal con enrutamiento de expertos y atención dispersa Qwen Sparse Attention (QSA), además de un vision encoder para comprensión de imágenes. La cuantización NVFP4 se aplica a los pesos y activaciones de los expertos MoE enrutados (W4A4), mientras que la tabla de embeddings n-gram de 20,5B parámetros se almacena en FP8 E4M3 con una escala compartida entre 128 shards, y el resto de capas en punto flotante se mantiene en BF16. Esto reduce el checkpoint de 113,65 GB a 46,88 GB.
 
-La cuantización con ModelOpt aplica NVFP4 (W4A4) a los pesos y activaciones de los expertos enrutados, dejando el resto de capas en BF16 para preservar precisión. Según la model card, evaluado con reasoning_effort=xhigh frente a su línea base BF16, el modelo mantiene una precisión prácticamente idéntica en los benchmarks reportados. Además, la variante GGUF incluye Multi-Token Prediction (MTP), con cabeceras adicionales dentro de los pesos que predicen varios tokens futuros por pasada y habilitan decodificación especulativa sin un modelo borrador separado. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+La versión GGUF añade Multi-Token Prediction (MTP) repacking: cabezas de predicción adicionales integradas en la arquitectura que permiten decodificación especulativa sin necesidad de un modelo draft separado. El modelo fue cuantizado con llama.cpp por prithivMLmods a partir del checkpoint NVFP4 de NVIDIA. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de esfuerzo de razonamiento configurable (reasoning_effort, incluido xhigh).
-- Comprensión de imágenes y texto (image-text-to-text) mediante vision encoder y archivos mmproj.
-- Generación de código y tareas de terminal (evaluado en Terminal-Bench 2.1 y SciCode).
-- Razonamiento matemático y científico de nivel avanzado (GPQA Diamond).
-- Seguimiento de instrucciones (IFBench) y tareas de contexto largo (AA-LCR).
-- Decodificación especulativa integrada mediante Multi-Token Prediction (MTP), sin modelo borrador externo.
-- Contexto de hasta 1.048.576 tokens para documentos extensos y conversaciones largas.
-- Compatible con text-generation-inference y con el ecosistema llama.cpp (llama-cli, llama-server).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües más allá del inglés: no disponible (solo se declara inglés).
+- Generación de texto conversacional y razonamiento, con modo de esfuerzo de razonamiento configurable (`reasoning_effort=xhigh` en las evaluaciones).
+- Comprensión de imágenes y entradas imagen-texto (pipeline `image-text-to-text`), mediante el vision encoder y los ficheros mmproj.
+- Razonamiento matemático y científico (evaluado en GPQA Diamond, SciCode).
+- Generación y edición de código, con evaluación en Terminal-Bench 2.1 y SciCode.
+- Seguimiento de instrucciones (evaluado en IFBench).
+- Recuperación y razonamiento sobre contexto largo (evaluado en AA-LCR, con ventana de hasta 1.048.576 tokens).
+- Decodificación especulativa mediante MTP integrado en los pesos GGUF.
+- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
+- No se menciona soporte de tool calling ni de agentes en la información disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno con hasta 1.048.576 tokens de contexto, lo que permite arrastrar el historial completo y documentación de producto sin truncar, en despliegues locales sobre Blackwell.
-- Análisis de documentos extensos con imágenes: informes, contratos o manuales técnicos con figuras y tablas se procesan combinando la entrada de imagen (mmproj) y el contexto largo, útil en entornos con requisitos de privacidad donde no se puede usar API externa.
-- Generación y revisión de código en producción: su rendimiento en Terminal-Bench 2.1 (85,67%) y SciCode (46,27%) lo hace adecuado para asistentes de código y tareas de depuración en pipelines de CI/CD, sirviendo el modelo con llama-server o vLLM.
-- Razonamiento científico y técnico: con reasoning_effort=xhigh y 86,70% en GPQA Diamond, es apto para asistencia en investigación, revisión de literatura técnica y resolución de problemas de dominio especializado.
-- Agentes de automatización local: la decodificación especulativa MTP acelera la generación en hardware local, lo que reduce la latencia en bucles de agente multi-paso ejecutados en estaciones de trabajo RTX Pro 6000 o RTX 50.
-- Evaluación y prototipado de modelos multimodal en investigación: al ser Apache 2.0 y estar en GGUF, permite experimentar con un MoE multimodal de gran contexto en una única GPU Blackwell sin infraestructura de clúster.
-- Procesamiento de imágenes en flujos documentales: extracción de información de capturas, diagramas o formularios combinando el vision encoder con el razonamiento de texto en una sola pasada.
+- Inferencia local de un MoE multimodal en estaciones de trabajo con GPU Blackwell (RTX Pro 6000, RTX 50-series): el formato NVFP4 reduce el checkpoint a 46 GB, lo que permite cargar el modelo completo en GPUs de 48-96 GB de VRAM con llama-server.
+- Análisis de documentos con imágenes y texto largo: con 1.048.576 tokens de contexto y soporte de imagen, el modelo puede procesar informes extensos, capturas de pantalla y tablas en una sola pasada.
+- Asistente de razonamiento científico y técnico: los resultados en GPQA Diamond (86,70%) y SciCode (46,27%) lo hacen adecuado para consultas de dominio STEM en entornos con privacidad de datos, al ejecutarse localmente.
+- Automatización de tareas de terminal y código: Terminal-Bench 2.1 (85,67%) indica capacidad para flujos de trabajo de línea de comandos y scripting, integrable en pipelines locales de desarrollo.
+- Evaluación y prototipado de cuantización: útil para investigadores que comparan el rendimiento de NVFP4 frente al BF16 original en tareas de razonamiento y visión.
+- Servicio de chat multimodal con baja latencia: la decodificación especulativa MTP integrada acelera la generación sin necesidad de gestionar un modelo draft adicional.
+- Despliegue comercial bajo licencia Apache 2.0: permite integrar el modelo en productos sin restricciones de licencia, siempre que se cumplan los requisitos de hardware Blackwell.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card, evaluados con reasoning_effort=xhigh frente a la línea base BF16:
+Resultados publicados en la model card, evaluados con `reasoning_effort=xhigh` frente al baseline BF16:
 
 | Benchmark | NVFP4 | BF16 |
 |---|---|---|
@@ -63,42 +66,36 @@ Resultados reportados en la model card, evaluados con reasoning_effort=xhigh fre
 | IFBench | 52,58% | 51,90% |
 | SciCode | 46,27% | 45,58% |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos.
+No se han publicado en la información disponible comparaciones con otros modelos de la misma categoría.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo principal NVFP4 ocupa 46 GB, por lo que se necesita al menos una GPU con 48 GB de VRAM; sumando el mmproj (614 MB en Q8_0 o 903 MB en BF16) y la caché KV para contexto largo, se recomienda margen adicional.
-- GPU recomendadas: NVIDIA Blackwell, según la model card: RTX Pro 6000, serie RTX 50, B200 y B300 (sm120, gb202). La cuantización NVFP4 está diseñada específicamente para estas aceleradoras.
-- Cabe en GPU consumer: sí, en tarjetas Blackwell con 48 GB o más (por ejemplo RTX Pro 6000); no cabe en GPU consumer de 24 GB o menos.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) para el GGUF; vLLM con paralelismo de expertos para el checkpoint NVFP4 original; text-generation-inference aparece entre las etiquetas del modelo.
-- Latencia y throughput: no disponible en la información proporcionada; la decodificación especulativa MTP está orientada a acelerar la inferencia local.
+- VRAM estimada: el fichero NVFP4 principal ocupa 46 GB; con los ficheros mmproj (614 MB en Q8_0 o 903 MB en BF16) y los buffers de contexto, se recomienda un mínimo de 48 GB de VRAM para el modelo completo, y más para contextos muy largos.
+- GPUs recomendadas: NVIDIA Blackwell, específicamente RTX Pro 6000, RTX 50-series, B200 y B300 (arquitecturas sm120 y gb202). El formato NVFP4 está diseñado para estas GPU.
+- GPU de consumo: cabe en GPUs de 48 GB o superiores; no cabe en GPUs de consumo de 24 GB sin técnicas adicionales de offload no documentadas en la información disponible.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server) para la versión GGUF; vLLM con expert parallelism sobre Blackwell para el checkpoint NVFP4 original. También se menciona text-generation-inference en las etiquetas.
+- Latencia y throughput: no disponibles cifras concretas; la model card indica que la decodificación especulativa MTP acelera significativamente la inferencia local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| nvidia-Qwen4-35B-NVFP4-GGUF (este) | 56,4B totales, ~3B activos | 1.048.576 | Apache 2.0 | GGUF NVFP4 + mmproj | Multimodal, MTP, orientado a Blackwell |
-| nvidia/Qwen4-35B-A3B-NVFP4 (base) | 56,4B totales, ~3B activos | 1.048.576 | Apache 2.0 | Checkpoint NVFP4 (46,88 GB) | Versión original de NVIDIA, para vLLM |
-| Qwen4-35B-A3B en BF16 (referencia) | 56,4B totales, ~3B activos | 1.048.576 | Apache 2.0 | BF16 (113,65 GB) | Línea base de precisión |
-
-No se dispone en la información proporcionada de datos sobre otros modelos comparables de la misma categoría.
+No se dispone de datos comparativos con modelos alternativos en la información proporcionada. Los únicos datos de comparación disponibles son frente al propio baseline BF16 del mismo modelo (ver sección de benchmarks).
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; el rendimiento en otros idiomas no está garantizado.
-- La cuantización NVFP4 está optimizada para NVIDIA Blackwell; en hardware anterior la inferencia puede no ser compatible o degradarse.
-- El riesgo de alucinación es inherente a los modelos de lenguaje y no se documenta una mitigación específica en la información disponible.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que su validación comunitaria es mínima.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de NVIDIA y de Alibaba.
-- El contexto de 1.048.576 tokens requiere gran cantidad de VRAM para la caché KV; en GPU de 48 GB habrá que limitar la longitud efectiva.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información proporcionada.
-- El archivo GGUF principal de 46 GB requiere descarga y almacenamiento considerables.
+- Idiomas: solo inglés según el campo `language` de la model card; no se garantiza rendimiento en castellano u otros idiomas.
+- Hardware: el formato NVFP4 requiere GPUs NVIDIA Blackwell para aprovechar la aceleración; en hardware anterior el rendimiento puede degradarse o no ser compatible.
+- Tamaño: 46 GB de pesos exigen GPUs de gama alta (48 GB o más), lo que limita el despliegue en equipos de consumo.
+- Precisión: las métricas publicadas son del autor de la model card; no se han verificado de forma independiente en la información disponible.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinación en la información proporcionada.
+- Licencia: Apache 2.0 permite uso comercial; no obstante, conviene revisar las condiciones del modelo base de Alibaba y de NVIDIA por si añaden restricciones adicionales.
+- Modelo cuantizado por terceros: esta conversión GGUF la realiza prithivMLmods, no NVIDIA ni Alibaba; la calidad de la cuantización depende del proceso de llama.cpp aplicado.
+- No se documenta soporte de tool calling, agentes ni capacidades de audio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF
-- Archivo principal: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF/blob/main/nvidia-Qwen4-35B.NVFP4.gguf
-- mmproj BF16: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF/blob/main/nvidia-Qwen4-35B.mmproj-bf16.gguf
-- mmproj Q8_0: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF/blob/main/nvidia-Qwen4-35B.mmproj-q8_0.gguf
-- Modelo base: https://huggingface.co/nvidia/Qwen4-35B-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF
+- Fichero NVFP4: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF/blob/main/nvidia-Qwen4-35B.NVFP4.gguf
+- Fichero mmproj BF16: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF/blob/main/nvidia-Qwen4-35B.mmproj-bf16.gguf
+- Fichero mmproj Q8_0: https://huggingface.co/prithivMLmods/nvidia-Qwen4-35B-NVFP4-GGUF/blob/main/nvidia-Qwen4-35B.mmproj-q8_0.gguf
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil del autor: https://huggingface.co/prithivMLmods

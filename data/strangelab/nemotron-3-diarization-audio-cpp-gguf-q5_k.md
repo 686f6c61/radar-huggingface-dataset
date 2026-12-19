@@ -2,121 +2,124 @@
 
 ## Resumen
 
-Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K es una cuantización en formato GGUF (Q5_K) del modelo Nemotron 3 Diarization de NVIDIA, preparada por el usuario strangelab para su uso con la herramienta audio.cpp v0.9.8. El modelo resuelve una tarea concreta de procesamiento de audio: la diarización de hablantes, es decir, determinar qué hablante interviene en cada momento de una grabación y devolver etiquetas numeradas junto con marcas temporales. No transcribe palabras ni identifica personas por nombre.
+Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K es una cuantizacion Q5_K del modelo Nemotron 3 Diarization de NVIDIA, empaquetada en formato GGUF para su uso con audio.cpp, la libreria de inferencia de audio en C++ orientada a Apple Silicon. El modelo resuelve la tarea de diarizacion de hablantes (speaker diarization): dado un audio grabado con un solo microfono, identifica quien habla en cada momento y produce etiquetas numeradas de hablante con marcas temporales. No transcribe palabras ni identifica personas por nombre.
 
-La relevancia de esta versión radica en su tamaño reducido (aproximadamente 69,9 MB de pesos) y en que permite ejecución completamente offline en CPU, con especial orientación a Apple Silicon (probado en un M4). Frente a la versión Q8_0 del mismo modelo base, reduce el tamaño de descarga un 34,5% manteniendo un error de diarización agregado prácticamente idéntico (5,28% frente a 5,37% en el subconjunto de prueba de VoxConverse), lo que la hace atractiva para despliegues locales con restricciones de almacenamiento.
+La ficha corresponde a una cuantizacion de 69.9 MB (69.912.320 bytes) generada por el usuario strangelab a partir del modelo base audio-cpp/Nemotron-3-Diarization-GGUF. Segun los datos del autor, reduce un 34,5% el tamano de descarga frente a la version Q8_0 (106,7 MB) con un impacto minimo en la tasa de error de diarizacion (DER) en el subconjunto de prueba de VoxConverse evaluado. El modelo tiene 99.263.443 parametros segun los metadatos del Hub y esta pensado para ejecucion offline en CPU, incluyendo portatiles Apple Silicon.
 
-El modelo se distribuye bajo licencia OpenMDW 1.1 y está pensado para pipelines de audio locales, análisis de reuniones y segmentación de voz en entornos sin conexión. Su ventana de contexto, idiomas y otros parámetros de arquitectura no están documentados en la información disponible.
+Su relevancia practica radica en que permite diarizar reuniones de forma completamente local, sin GPU dedicada y con un peso inferior a 70 MB, lo que lo hace adecuado para pipelines de transcripcion con atribucion de hablante combinados con un modelo ASR separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sortformer (diarización de hablantes; arquitectura concreta no detallada) |
-| Parametros totales | 99.263.443 |
-| Parametros activos | no disponible |
+| Arquitectura | Sortformer (diarizacion de hablantes basada en transformer; segun tags del modelo) |
+| Parametros totales | 99.263.443 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_K (esta versión); el modelo base incluye Q8_0 y Q4_K |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q5_K (esta ficha); el modelo base ofrece Q8_0 |
+| Idiomas soportados | no disponible (la tarea es independiente del idioma del audio, pero no se declaran idiomas) |
 | Licencia | openmdw-1.1 |
 | Formato de pesos | GGUF (audio.cpp) |
+| Tamano del fichero de pesos | 69.912.320 bytes (Q5_K); 106.675.136 bytes (Q8_0) |
+| Pipeline | voice-activity-detection |
+| Libreria | gguf |
+| Modelo base | audio-cpp/Nemotron-3-Diarization-GGUF |
+| Numero maximo de hablantes | 8 (probado con 2 a 5) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo pertenece a la familia Sortformer y que la tarea declarada en el pipeline es voice-activity-detection, aplicada a diarización de hablantes. El modelo original fue creado por NVIDIA (Nemotron 3 Diarization) y posteriormente convertido por audio.cpp a un paquete BF16, del que esta versión Q5_K deriva mediante cuantización con audio.cpp v0.9.8 usando la especificación de modelo `nemotron_3_diar`. Se preservaron los cinco archivos embebidos del paquete original.
+El modelo se basa en una arquitectura Sortformer, un enfoque de diarizacion de hablantes que modela la asignacion de hablantes como un problema de ordenacion sobre representaciones de audio. Segun los tags del repositorio, el modelo integra tambien deteccion de actividad de voz (voice-activity-detection) como tarea de pipeline. El modelo original proviene de la familia Nemotron 3 de NVIDIA, aunque la informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. La model card únicamente documenta que el modelo admite hasta ocho hablantes y que las pruebas se realizaron con dos a cinco hablantes en CPU offline.
+La contribucion concreta de esta ficha es la cuantizacion Q5_K realizada por strangelab para audio.cpp, una libreria de inferencia en C++ disenada para ejecutar modelos de audio en Apple Silicon sin dependencias de Python. El autor reporta que la cuantizacion Q5_K reduce un 34,5% el tamano de descarga respecto a Q8_0 y que el error de diarizacion agregado con solapamiento es de 5,281% frente a 5,365% de Q8_0 en el subconjunto de prueba evaluado, con un incremento maximo de error de 0,19 puntos porcentuales en una grabacion individual. No se reportan ahorros de memoria medidos.
 
 ## Capacidades
 
-- Diarización de hablantes: asigna etiquetas numéricas de hablante (`speaker_id`) y marcas temporales (`start_sample`, `end_sample`) a cada turno de voz.
-- Segmentación de voz en grabaciones de un solo micrófono, con soporte de solapamiento de hablantes.
-- Soporte de hasta ocho hablantes (probado con dos a cinco).
-- Ejecución completamente offline en CPU, con backend CPU y número de hilos configurable.
-- Salida estructurada en JSON (`turns.json`) con posiciones en muestras, convertibles a segundos dividiendo por 16.000 (frecuencia de 16 kHz).
-- Orientación específica a Apple Silicon (probado en M4).
-- No realiza transcripción de palabras ni identificación nominal de personas.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Diarizacion de hablantes offline: asigna etiquetas numeradas de hablante (`speaker_id`) con marcas de inicio y fin (`start_sample`, `end_sample`) sobre audio de 16 kHz mono.
+- Segmentacion de hablantes y deteccion de cambios de turno, con soporte para solapamiento de voces.
+- Deteccion de actividad de voz integrada en el pipeline.
+- Soporte de hasta 8 hablantes (probado con 2 a 5 en el conjunto de evaluacion).
+- Ejecucion en CPU sin GPU, orientada a Apple Silicon mediante audio.cpp v0.9.8.
+- Integracion con un modelo ASR separado (Nemotron 3.5 ASR Q8_0) para obtener transcripcion con atribucion de hablante.
+- No realiza transcripcion de palabras ni identificacion biometrica de personas.
+- No dispone de tool calling, modo de razonamiento ni capacidades multimodales mas alla del audio.
 
 ## Casos de uso
 
-- Análisis de reuniones grabadas con un único micrófono: el modelo devuelve quién habló y cuándo, lo que permite construir actas segmentadas por participante sin necesidad de conexión a servicios en la nube. Es adecuado por su ejecución offline en CPU y su tamaño reducido.
-- Pipelines de transcripción con atribución de hablante: combinado con un sistema ASR, las marcas temporales del JSON permiten alinear cada fragmento transcrito con su hablante, mejorando la legibilidad de transcripciones de entrevistas o podcasts.
-- Procesamiento de audio en dispositivos Apple Silicon: la versión Q5_K está pensada para ejecutarse en Mac con audio.cpp v0.9.8, lo que facilita integrarla en aplicaciones locales de escritorio con recursos limitados.
-- Archivado y etiquetado de grabaciones legales o periodísticas: la segmentación por hablante permite indexar grabaciones largas y localizar intervenciones concretas por marca temporal, sin enviar audio sensible a terceros.
-- Investigación en procesamiento de voz: el modelo sirve como referencia ligera para experimentos de diarización en entornos con pocos recursos, dado su bajo consumo de almacenamiento (69,9 MB) y su error agregado del 5,28% en VoxConverse.
-- Detección de cambios de turno en sistemas de análisis conversacional: el modelo cuenta cambios entre regiones de un solo hablante, lo que puede alimentar métricas de dinámica de reuniones (número de intervenciones, duración media de turno).
-- Evaluación comparativa de cuantizaciones: al existir versiones Q8_0, Q5_K y Q4_K del mismo modelo base, esta versión permite estudiar el compromiso entre tamaño y precisión en tareas de diarización.
+- Diarizacion de reuniones locales en portatil: el modelo procesa un WAV de 16 kHz mono y genera un `turns.json` con etiquetas de hablante y timestamps; al pesar menos de 70 MB y ejecutarse en CPU, es viable en un Mac sin GPU dedicada.
+- Transcripcion con atribucion de hablante: combinado con Nemotron 3.5 ASR Q8_0 (930,6 MB adicionales), permite obtener actas de reunion con cada palabra asignada a su hablante; el autor reporta un error de palabra atribuida por hablante (cpWER) del 24,705% en 16 extractos de AMI.
+- Analisis de llamadas de atencion al cliente: la diarizacion permite separar turnos de agente y cliente antes de aplicar un ASR o un analizador de sentimiento, sin enviar audio a servicios en la nube.
+- Investigacion cualitativa y entrevistas: segmentar entrevistas grabadas con un microfono para medir tiempos de habla por participante y localizar cambios de turno en grabaciones de 2 a 5 personas.
+- Preprocesado para pipelines de subtitulado: generar marcas de hablante que un sistema de subtitulado pueda usar para colorear o etiquetar intervenciones en videos de reuniones o podcasts.
+- Deteccion de solapamiento en auditoria de audio: el modelo reporta cambios de turno y solapamientos, util para identificar interrupciones en grabaciones de soporte o mediacion.
+- Prototipado en entornos sin GPU: al ejecutarse con audio.cpp en CPU, sirve para validar flujos de diarizacion en CI o en equipos de desarrollo sin acceso a aceleradores.
 
 ## Benchmarks y rendimiento
 
-Los datos declarados por el autor corresponden al subconjunto de prueba de VoxConverse (ocho grabaciones, 2-5 hablantes, audio.cpp 0.9.8 offline en CPU M4, sin margen de tolerancia en fronteras).
+Datos declarados por el autor del modelo (no verificados por el Hub). Evaluacion en VoxConverse test subset, ocho grabaciones con 2 a 5 hablantes, audio.cpp 0.9.8 offline en CPU M4, zero collar:
 
-| Metrica | Q8_0 | Q5_K |
+| Metrica | Q8_0 (base) | Q5_K (esta ficha) |
 |---|---|---|
-| Tamano del archivo de pesos (bytes) | 106.675.136 | 69.912.320 |
-| Reduccion de descarga vs Q8 (%) | - | 34,5 |
-| Error de diarizacion agregado con solapamiento (%) | 5,365 | 5,281 |
-| Cambios perdidos de 90 | 9 | 9 |
-| Cambios extra | 5 | 5 |
-| Tiempo total CLI en CPU para ocho archivos (s) | 46,04 | 57,11 |
-| Error en cuatro archivos de seleccion (%) | 6,988 | 6,962 |
-| Error en cuatro archivos de confirmacion (%) | 3,088 | 2,923 |
-| Mayor incremento de error de Q5_K frente a Q8 en una grabacion (puntos porcentuales) | - | 0,19 |
+| Tamano del fichero de pesos (bytes) | 106.675.136 | 69.912.320 |
+| Reduccion de descarga vs Q8 | - | 34,5% |
+| DER agregado con solapamiento (%) | 5,365 | 5,281 |
+| Cambios de hablante perdidos (de 90) | 9 | 9 |
+| Cambios de hablante extra | 5 | 5 |
+| Tiempo CPU CLI para 8 ficheros (s) | 46,04 | 57,11 |
+| DER en 4 ficheros de seleccion (%) | 6,988 | 6,962 |
+| DER en 4 ficheros de confirmacion (%) | 3,088 | 2,923 |
+| Mayor incremento de error en una grabacion vs Q8 (pp) | - | 0,19 |
 
-Desglose por archivo de VoxConverse:
+Evaluacion con modelo ASR separado (Nemotron 3.5 ASR Q8_0) en AMI English mixed headset, 16 extractos de cuatro reuniones, audio.cpp enmascarado en CPU M4:
 
-| Archivo | Hablantes de referencia | Conteo Q8 | Conteo Q5 | Error Q8 (%) | Error Q5 (%) |
-|---|---:|---:|---:|---:|---:|
-| olzkb | 2 | 3 | 3 | 5,72 | 5,73 |
-| tkhgs | 2 | 2 | 2 | 2,45 | 2,31 |
-| vylyk | 3 | 3 | 3 | 18,39 | 18,47 |
-| iabca | 3 | 3 | 3 | 9,15 | 9,19 |
-| bvyvm | 3 | 4 | 4 | 4,47 | 4,66 |
-| rmvsh | 2 | 2 | 2 | 1,83 | 1,46 |
-| pkwrt | 5 | 5 | 5 | 1,78 | 1,73 |
-| isxwc | 4 | 4 | 4 | 4,80 | 4,33 |
-
-El autor advierte que la pequeña diferencia en el error agregado no establece una ganancia de precisión, y que ambas versiones contaron un hablante extra en dos grabaciones. Se usaron las cuatro primeras grabaciones para elegir la precisión (Q4_K aumentó el error 1,69 puntos porcentuales en un archivo) y las cuatro últimas para confirmar Q5_K.
+| Metrica | Q5_K + ASR | Q8 + ASR |
+|---|---|---|
+| Extractos de reunion en ingles | 16 | 16 |
+| Palabras de transcripcion humana | 3222 | 3222 |
+| Descarga conjunta (bytes) | 1.000.538.208 | 1.037.301.024 |
+| Ediciones de palabra por hablante | 796 | 793 |
+| cpWER (%) | 24,705 | 24,612 |
+| Numero exacto de hablantes acertado (de 16) | 6 | no disponible |
+| Tiempo en dos clips con 148,2 s de audio (s) | 83,36 | 50,522 |
+| Tiempo en modo atribucion, mismos dos clips (s) | 13,979 | no disponible |
+| Ediciones de palabra por hablante en modo atribucion (16 clips) | 842 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el archivo de pesos Q5_K ocupa 69.912.320 bytes (aproximadamente 69,9 MB); el autor no midió el ahorro de memoria en ejecución.
-- GPU recomendadas: no disponible; las pruebas se realizaron en CPU de Apple M4.
-- Cabe en cualquier equipo con más de 70 MB libres de almacenamiento, incluidos portátiles y dispositivos Apple Silicon.
-- Opciones de despliegue: audio.cpp v0.9.8 con `audiocpp_cli` y backend CPU; el autor no documenta otros motores (vLLM, llama.cpp, Ollama, TGI).
-- Latencia y throughput: 57,11 segundos en total para ocho archivos en CPU M4 con cuatro hilos, frente a 46,04 segundos de Q8_0; el autor señala que había otro trabajo local ejecutándose en paralelo.
+- VRAM estimada: no aplica en el modo documentado, que es CPU. El fichero de pesos Q5_K ocupa 69,9 MB; el autor no midio el ahorro de memoria frente a Q8_0.
+- GPU recomendadas: no se documentan; la ejecucion de referencia es en CPU Apple M4 con audio.cpp v0.9.8.
+- Compatibilidad con GPU de consumo: no disponible; el pipeline documentado es CPU-only con backend `--backend cpu --threads 4`.
+- Opciones de despliegue: audio.cpp v0.9.8 (CLI `audiocpp_cli` con `--task diar --family nemotron_3_diar`), descarga via Hugging Face CLI (`hf download`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 57,11 s de tiempo total de CPU para 8 ficheros de VoxConverse con Q5_K (46,04 s con Q8_0), con otra carga local ejecutandose en paralelo. En el par con ASR, 83,36 s para dos clips de 148,2 s de audio en modo normal y 13,979 s en modo atribucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Error VoxConverse (%) | Tamano de pesos | Licencia |
+| Modelo | Parametros | Contexto | DER (VoxConverse, agregado) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Nemotron-3-Diarization Q5_K (esta version) | 99.263.443 | no disponible | 5,281 | 69,9 MB | openmdw-1.1 |
-| Nemotron-3-Diarization Q8_0 (audio.cpp) | 99.263.443 | no disponible | 5,365 | 106,7 MB | openmdw-1.1 |
-| Nemotron-3-Diarization Q4_K (audio.cpp) | 99.263.443 | no disponible | no disponible (incremento de 1,69 pp en un archivo) | no disponible | openmdw-1.1 |
+| Nemotron-3-Diarization Q5_K (esta ficha) | 99,26 M | no disponible | 5,281% | openmdw-1.1 | GGUF |
+| Nemotron-3-Diarization Q8_0 (base) | 99,26 M | no disponible | 5,365% | openmdw-1.1 | GGUF |
+| pyannote/speaker-diarization-3.1 | no disponible | no disponible | no disponible | no disponible | PyTorch |
+| NVIDIA Sortformer (familia Nemotron) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos sobre otros modelos de diarización comparables en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a la variante Q8_0 del mismo modelo base, que es la unica con metricas declaradas por el autor.
 
 ## Limitaciones y advertencias
 
-- No identifica personas por nombre ni transcribe el contenido de las palabras; solo asigna etiquetas numéricas de hablante.
-- Las etiquetas de hablante solo son válidas dentro de cada grabación; no hay consistencia entre archivos.
-- Soporta hasta ocho hablantes, pero solo se probó con dos a cinco.
-- No se probó en streaming ni en plataformas distintas de Apple Silicon.
-- En dos de las ocho grabaciones de prueba se contó un hablante extra.
-- El error individual en algunas grabaciones es alto (18,39% en vylyk con Q8 y 18,47% con Q5_K), muy por encima del error agregado.
-- Los resultados se obtuvieron con grabaciones públicas de VoxConverse; el autor advierte que pueden diferir en un entorno de sala de reuniones real.
-- Q5_K es más lento que Q8_0 en CPU (57,11 s frente a 46,04 s para los ocho archivos), aunque el autor no aisló el efecto de la carga concurrente.
-- La diferencia de error agregado entre Q5_K y Q8_0 no demuestra una mejora de precisión.
-- No se documentan sesgos conocidos, riesgo de alucinación ni restricciones adicionales de la licencia OpenMDW 1.1 para uso comercial.
-- Los resultados de benchmarks declarados por el autor están marcados como no verificados.
+- El modelo solo produce etiquetas de hablante y timestamps; no transcribe palabras ni identifica personas por nombre. Para transcripcion hace falta un modelo ASR adicional (Nemotron 3.5 ASR Q8_0, 930,6 MB).
+- Las etiquetas de hablante solo son validas dentro de una misma grabacion; no hay consistencia de identidad entre ficheros.
+- El autor recomienda revisar interrupciones breves y voces solapadas, lo que indica que esos casos son propensos a error.
+- Soporta hasta 8 hablantes, pero solo se ha probado con 2 a 5; el rendimiento fuera de ese rango no esta documentado.
+- El numero exacto de hablantes solo se acerto en 6 de 16 extractos de AMI en el par Q5_K + ASR, lo que sugiere fragilidad en la estimacion del numero de hablantes.
+- Q5_K es mas lento que Q8_0 en CPU (57,11 s frente a 46,04 s en los ocho ficheros); el autor recomienda Q8 si el tiempo de CPU importa mas que el almacenamiento.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados en el Hub; no hay evaluacion independiente.
+- No se declaran idiomas soportados ni sesgos conocidos en la informacion disponible.
+- La licencia openmdw-1.1 debe revisarse antes de uso comercial; no se detallan restricciones concretas en la informacion proporcionada.
+- El modelo esta orientado a Apple Silicon y a audio.cpp v0.9.8; no se documenta compatibilidad con otros runtimes.
 
 ## Enlaces
 
-- Hugging Face (esta versión): https://huggingface.co/strangelab/Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K
-- Modelo base en audio.cpp: https://huggingface.co/audio-cpp/Nemotron-3-Diarization-GGUF
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/Nemotron-3-Diarization/tree/723e19c601d99b7e58fba6a14e32153e0afe48d9
-- Repositorio audio.cpp v0.9.8: https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8
-- Dataset VoxConverse: https://mm.kaist.ac.kr/datasets/voxconverse/
-- Fronteras de turno de referencia de VoxConverse: https://github.com/joonson/voxconverse/tree/24bf60be297701cd7e4ef18550c6d390c1b87365/test
-- Sección de cambios de hablante de la model card: https://huggingface.co/strangelab/Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K#speaker-changes
+- Hugging Face: https://huggingface.co/strangelab/Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K
+- Modelo base: https://huggingface.co/audio-cpp/Nemotron-3-Diarization-GGUF
+- Modelo ASR complementario: https://huggingface.co/audio-cpp/audio.cpp-gguf/tree/6cfb9fb92f11caa4c99665eff95f9ed44daad818/Nemotron-3.5-ASR-Streaming-0.6B-GGUF
+- Release de audio.cpp v0.9.8: https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8
+- Transcripciones de reunion (AMI): https://huggingface.co/strangelab/Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K/blob/main/meeting-transcripts.json
+- Resultados de cambios de hablante: https://huggingface.co/strangelab/Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K#speaker-changes

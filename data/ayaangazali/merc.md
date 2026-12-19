@@ -1,115 +1,112 @@
 # ayaangazali/merc
 
 ## Resumen
+Merc es un proyecto de inferencia para Apple Silicon que ejecuta el modelo Qwen4-35B-A3B con contextos de hasta 1 millón de tokens manteniendo la caché K/V en el SSD en lugar de en memoria. Lo desarrolla ayaangazali y no introduce pesos nuevos: utiliza el checkpoint oficial `mlx-community/Qwen4-35B-A3B-4bit-text` sin reentrenar, convertir ni recuantizar, de modo que con decodificación greedy la salida es idéntica token a token a `mlx_lm` estándar sobre los mismos pesos.
 
-Merc es un runtime de inferencia para Apple Silicon, no un modelo de pesos nuevos. Lo desarrolla ayaangazali bajo la firma Own Weights y su aportacion consiste en ejecutar el checkpoint stock de Qwen4-35B-A3B (en su conversion 4-bit de mlx-community) manteniendo la caché K/V en el SSD en lugar de en memoria unificada. El resultado es que un Mac de 32 GB puede sostener contextos de hasta 1 millón de tokens con decodificacion greedy token a token identica a `mlx_lm` sobre los mismos pesos.
+El modelo base, Qwen4-35B-A3B, es un transformer híbrido de 40 capas con arquitectura MoE: 30 capas Gated DeltaNet de estado fijo y 10 capas de atención completa con atención dispersa propia de Qwen. El repo `ayaangazali/merc` (0,5 GB, licencia Apache 2.0) incluye la cabeza de predicción multi-token de Qwen (`mtp4.safetensors`, 484 MB) para decodificación especulativa exacta.
 
-El modelo subyacente, Qwen4-35B-A3B, es un transformer hibrido de 40 capas: 30 capas Gated DeltaNet con estado de tamano fijo y 10 capas de atencion completa con atencion dispersa propia de Qwen (un indexador puntua bloques de 4 tokens y conserva los 512 mejores, de modo que cada query lee unas 2.052 posiciones sea cual sea la longitud de contexto). Esa estructura es la que hace viable la idea: el historico K/V (unos 20 KB por token, 21,3 GB a 1M) solo necesita ser legible, no residente.
+Su relevancia radica en que demuestra que es posible trabajar con contextos extremos en hardware de consumo (Mac de 16 a 96 GB de memoria unificada) sin divergencia numérica respecto a la implementación de referencia, gracias a paginación de bloques K/V desde disco, prefetch guiado por el indexador de atención y lectura bajo demanda de las tablas n-gram (PLE) de 11,5 GB.
 
-La relevancia es practica: demuestra que con atencion dispersa y paginacion desde disco se puede trabajar con contextos de un millon de tokens en hardware de consumo Apple, a costa de un 18-26% mas de tiempo en el prefill. La licencia Apache 2.0 corresponde a los pesos de Qwen; el codigo de Merc vive en GitHub.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 30 capas Gated DeltaNet + 10 capas de atencion completa con atencion dispersa (indexador de bloques de 4 tokens, top-512) |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | A3B (aproximadamente 3B activos, segun nomenclatura del modelo base) |
-| Longitud de contexto | Hasta 1M tokens (verificado con identidad de tokens hasta 400k; 1M solo con Merc) |
-| Tipos de cuantizacion | 4-bit (checkpoint `mlx-community/Qwen4-35B-A3B-4bit-text`, snapshot `a273992c`); el K/V se almacena en bf16 sin cuantizar |
+| Arquitectura | Transformer híbrido: 30 capas Gated DeltaNet + 10 capas de atención completa con atención dispersa (indexador que puntúa bloques de 4 tokens y retiene los top 512) |
+| Parámetros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parámetros activos | 3B (MoE) |
+| Longitud de contexto | Hasta 1M tokens (probado en 32k, 128k, 400k y 1M según modo) |
+| Tipos de cuantización | 4-bit (checkpoint por defecto), 8-bit (validado en las pruebas de exactitud) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos de Qwen); el runtime Merc es codigo propio en GitHub |
-| Formato de pesos | MLX (safetensors convertidos por mlx-community); tablas n-gram (PLE) de 11,5 GB leidas bajo demanda |
+| Licencia | Apache 2.0 (licencia de los pesos de Qwen) |
+| Formato de pesos | Safetensors en formato MLX (incluye `mtp4.safetensors` de 484 MB) |
 
 ## Arquitectura y entrenamiento
+No se ha entrenado ningún modelo nuevo: Merc es una capa de inferencia sobre Qwen4-35B-A3B. El modelo base consta de 40 capas, de las cuales 30 son Gated DeltaNet con estado de tamaño fijo y 10 son capas de atención completa con atención dispersa propia de Qwen. El indexador puntúa bloques de 4 tokens y conserva los 512 mejores, de modo que cada consulta lee aproximadamente 2.052 posiciones independientemente de la longitud de contexto.
 
-Merc no entrena ni convierte pesos: ejecuta el checkpoint publicado de Qwen4-35B-A3B tal cual. La innovacion esta en el motor de inferencia. Cada capa de atencion completa usa la atencion dispersa de Qwen, que limita la lectura a unos 2.052 posiciones por query independientemente del contexto. Merc escribe el historico K/V en un fichero del SSD en bf16 crudo y pagina los bloques seleccionados a un pool de bloques en GPU. Una tabla de slots en GPU mapea bloques a slots del pool, la CPU resuelve los fallos una capa de atencion completa por detras de la GPU y se prefetchean los siguientes candidatos del indexador. Las tablas n-gram (PLE) de 11,5 GB se leen de los ficheros de pesos bajo demanda.
-
-El entrenamiento es el del modelo base Qwen4-35B-A3B (no detallado en la informacion disponible). La garantia de exactitud es empirica: mas de 100 ejecuciones comparadas con `mlx_lm` stock en 32k, 128k y 400k, dos corpus, 4-bit y 8-bit, cachés frias y reanudadas, sin un solo token divergente. Un pool de 0,27 GB que fuerza desalojo constante sigue coincidiendo 64 de 64 tokens en 8k y 32k. La afirmacion se limita a decodificacion greedy sobre los mismos pesos, maquina y version de MLX.
+La innovación de Merc consiste en explotar esa dispersión para que el histórico K/V (unos 20 KB por token, 21,3 GB a 1M de tokens) solo tenga que ser legible, no residente en memoria. Merc escribe la caché K/V en un fichero en SSD en bf16 crudo, pagina los bloques seleccionados hacia un pool de bloques en GPU mediante una tabla de slots, resuelve los fallos de caché en CPU una capa de atención por detrás de la GPU y precarga los siguientes candidatos del indexador. Las tablas n-gram (PLE) de 11,5 GB se leen bajo demanda desde los ficheros de pesos. Además, Merc Turbo añade decodificación especulativa exacta con la cabeza MTP de Qwen (borrador de 2 tokens verificado en una pasada agrupada), y la decodificación fusionada con `mx.compile` está activada por defecto.
 
 ## Capacidades
-
-- Generacion de texto con contexto ultra-largo (hasta 1M tokens) en Apple Silicon.
-- Decodificacion greedy token a token identica a `mlx_lm` stock sobre los mismos pesos.
-- Chat multi-turno sobre documentos largos (`merc chat document.txt`).
-- Verificacion de identidad de tokens contra `mlx_lm` (`merc verify document.txt`).
-- Persistencia de la cache K/V en disco, con reanudacion de caches entre sesiones.
-- Lectura bajo demanda de tablas n-gram (PLE) desde los ficheros de pesos.
-- Capacidades heredadas del modelo base Qwen4-35B-A3B: razonamiento, codigo, matematicas y multilingue (no detalladas en la informacion disponible).
-- Sin soporte declarado de tool calling, vision ni audio en la informacion disponible.
+- Generación de texto con contextos largos (hasta 1M tokens en el modo de 32 GB o superior).
+- Chat multi-turno sobre documentos extensos (`merc chat document.txt`).
+- Verificación de identidad token a token frente a `mlx_lm` estándar (`merc verify document.txt`).
+- Decodificación especulativa exacta opcional (`--turbo`) con la cabeza MTP de Qwen.
+- Extracción y resumen de información en documentos muy largos (citación de cláusulas, listado de cifras).
+- Modos de memoria reducida para Mac de 16 y 24 GB (`--mac-gb 16`, `--mac-gb 24`) con lectura parcial de expertos desde SSD.
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Analisis de documentacion extensa en un portatil: cargar un corpus de cientos de miles de tokens y hacer preguntas multi-turno sin salir del Mac, gracias a la cache K/V en SSD y al contexto de 1M.
-- Revision de codigo en repositorios grandes: pasar un arbol de fuentes completo y consultar relaciones entre ficheros, aprovechando que el coste de atencion por query no crece con el contexto.
-- Investigacion sobre corpus literarios (Project Gutenberg): procesar obras completas o colecciones y comparar pasajes, con la ventaja de que el corpus es reconstruible byte a byte.
-- Auditoria de contratos y expedientes: mantener un expediente largo residente en disco y consultarlo de forma iterativa, con la cache reanudable entre sesiones.
-- Desarrollo de agentes locales con memoria larga: usar Merc como backend de un agente que acumula historial de cientos de miles de tokens sin agotar la memoria unificada.
-- Verificacion de reproducibilidad en pipelines de evaluacion: `merc verify` permite comprobar que la salida coincide con `mlx_lm` stock, util para validar cambios en el runtime.
-- Prototipado en hardware de consumo: un Mac de 32 GB puede ejecutar a 28,8 tok/s con 1M de contexto, lo que habilita demos y pruebas que antes requerian estaciones con GPU de datacenter.
+- Análisis de documentos legales o contractuales: con 400k-1M tokens de contexto se puede cargar un contrato completo o un expediente y pedir citas literales de cláusulas; Merc Turbo rinde especialmente bien en tareas de extracción (+24% a 400k).
+- Resumen de libros o corpus completos en local: el modo de 32 GB procesa 400k tokens a 34,7 tok/s y 1M a 28,8 tok/s, lo que permite resumir obras enteras sin salir del Mac.
+- Asistente de investigación sobre código o documentación técnica: la ventana de 1M tokens permite incluir repositorios o manuales completos y hacer preguntas multi-turno con `merc chat`.
+- Procesamiento por lotes en Mac mini de 16 GB: con `--mac-gb 16` se mantiene la identidad de salida y un footprint de 9,5-10,9 GB sin crecimiento de swap, adecuado para pipelines nocturnos de extracción sobre documentos de hasta 400k tokens.
+- Verificación de reproducibilidad en entornos de investigación: `merc verify` compara la salida con `mlx_lm` estándar, útil para validar que optimizaciones de inferencia no alteran los tokens generados.
+- Despliegue local con requisitos de privacidad: al ejecutarse íntegramente en Apple Silicon con la caché K/V en disco local, los documentos sensibles no abandonan la máquina.
+- Evaluación comparativa de estrategias de caché: el repositorio incluye un informe técnico con estadísticas de caché que sirve para estudiar el compromiso entre memoria, latencia y throughput en contextos largos.
 
 ## Benchmarks y rendimiento
+Mac Studio (M3 Ultra, 103 GB / 96 GiB de memoria unificada), modelo 4-bit, corpus público de Project Gutenberg, mediana de 3 ejecuciones, decodificación greedy:
 
-Mac Studio (M3 Ultra, 103 GB / 96 GiB), modelo 4-bit, corpus Project Gutenberg, mediana de 3 ejecuciones, greedy, memoria como pico de por vida del proceso en GB decimales.
-
-| Contexto | mlx_lm stock | Stock, PLE en disco | Merc V1 | Memoria stock / PLE / Merc | Mismos tokens |
+| Contexto | stock mlx_lm | stock, PLE en disco | Merc V1 | Memoria stock / PLE en disco / Merc | Mismos tokens |
 |---|---|---|---|---|---|
-| 32k | 54,7 tok/s | 51,9 tok/s | 49,6 tok/s | 37,0 / 25,5 / 25,1 GB | si, 9 de 9 |
-| 128k | 51,9 tok/s | 49,9 tok/s | 50,7 tok/s | 40,6 / 29,2 / 25,4 GB | si, 9 de 9 |
-| 400k | 44,6 tok/s | 43,3 tok/s | 49,4 tok/s | 49,8 / 38,3 / 30,5 GB | si, 9 de 9 |
+| 32k | 54,7 tok/s | 51,9 tok/s | 49,6 tok/s | 37,0 / 25,5 / 25,1 GB | sí, 9 de 9 ejecuciones |
+| 128k | 51,9 tok/s | 49,9 tok/s | 50,7 tok/s | 40,6 / 29,2 / 25,4 GB | sí, 9 de 9 ejecuciones |
+| 400k | 44,6 tok/s | 43,3 tok/s | 49,4 tok/s | 49,8 / 38,3 / 30,5 GB | sí, 9 de 9 ejecuciones |
 
-Presupuesto de memoria de un Mac de 32 GB (limite MLX de 25,8 GB / 24 GiB, pool de 2,7 GB, n=1):
+Con límite de memoria MLX de 25,8 GB (24 GiB) en la misma máquina, pool de 2,7 GB (n=1):
 
-| Contexto | Stock, PLE en disco | Merc | Huella Merc | Mismos tokens |
+| Contexto | stock, PLE en disco | Merc | Footprint Merc | Mismos tokens |
 |---|---|---|---|---|
-| 128k | 49,6 tok/s | 53,1 tok/s | 25,6 GB | si |
-| 400k | 10,1 tok/s | 34,7 tok/s (3,4x) | 26,2 GB | si |
+| 128k | 49,6 tok/s | 53,1 tok/s | 25,6 GB | sí |
+| 400k | 10,1 tok/s | 34,7 tok/s (3,4x) | 26,2 GB | sí |
 | 1M | no ejecutado | 28,8 tok/s | 27,6 GB | solo Merc |
 
-Coste del prefill: 18-26% mas lento que stock por la escritura del K/V en SSD; 1M tokens tardan unos 29 minutos hasta el primer token. Hasta 128k, la decodificacion va al 90-102% de stock.
+Merc Lite en Macs de 16 y 24 GB:
+
+| Mac | Modo | 32k | 128k | 400k | Footprint pico |
+|---|---|---|---|---|---|
+| Mac mini M4, 16 GB (real, sin otras apps) | `--mac-gb 16` | 9,3 tok/s | 7,4 tok/s | 7,7 tok/s | 9,5 / 9,9 / 10,9 GB, sin crecimiento de swap |
+| Mac Studio | `--mac-gb 24` | 27,4 tok/s | 24,7 tok/s | 18,6 tok/s | 18,4-18,8 GB |
+
+Merc Turbo (decodificación especulativa exacta), frente a Merc plano, mediana de 3 ejecuciones, todas idénticas token a token:
+
+| Contexto | Citar una cláusula | Resumir | Listar cifras de alquiler |
+|---|---|---|---|
+| 32k | +23% | +20% | +40% |
+| 128k | +6% | -8% | +14% |
+| 400k | +24% | -11% | +9% |
+
+La decodificación exacta más rápida medida es de 78,8 tok/s (Turbo, prompt de extracción, contexto de 32k), frente a 52,2 tok/s de `mlx_lm` estándar. La fusión con `mx.compile` aporta un 2,8-3,6% en decodificación plana y un 11,3-13,4% con `--turbo` en 32k-400k. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- Apple Silicon Mac, macOS 14 o superior, 32 GB de memoria o mas.
-- Disco: unos 31 GB para el modelo mas unos 20 KB por token de contexto para el fichero K/V (21,3 GB a 1M).
-- VRAM/memoria unificada: huella de 25,1 GB a 32k, 25,4 GB a 128k y 30,5 GB a 400k en M3 Ultra; 25,6-27,6 GB con el limite de 25,8 GB de un Mac de 32 GB.
-- No cabe en GPUs consumer tipo RTX 4090: el runtime es exclusivo de MLX y Apple Silicon.
-- Despliegue: instalador via `install.sh` y CLI `merc` (chat, verify); no hay soporte declarado de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 49,6 tok/s a 32k, 50,7 tok/s a 128k y 49,4 tok/s a 400k en M3 Ultra; 28,8 tok/s a 1M bajo presupuesto de 32 GB.
-- Una sola peticion a la vez; medido en un unico Mac Studio, no probado en un Mac de 32 GB real (swap no testeado).
+- VRAM/memoria unificada estimada: 25,1-30,5 GB en Mac Studio con contextos de 32k-400k; 25,6-27,6 GB bajo presupuesto de 25,8 GB; 9,5-10,9 GB en modo `--mac-gb 16`; 18,4-18,8 GB en modo `--mac-gb 24`.
+- GPU recomendadas: Apple Silicon con memoria unificada. Mac Studio M3 Ultra (103 GB) es la plataforma de referencia; Mac mini M4 de 16 GB validado en modo Lite. No se mencionan GPUs NVIDIA (A100, H100, RTX 4090) porque la librería es MLX.
+- Cabe en consumer GPU: sí, en Macs de 16 GB o más mediante los modos Lite; en Macs de 32 GB o más con el modo estándar.
+- Opciones de despliegue: MLX (`mlx_lm` como referencia, Merc como capa de inferencia), instalación mediante `install.sh` y comandos `merc chat`, `merc verify` y `merc_mlx.generate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 49,4-54,7 tok/s en Mac Studio a 32k-400k; 78,8 tok/s máximo con Turbo a 32k; en Mac mini M4 de 16 GB, 7,4-9,3 tok/s de decodificación, con lectura de prompt de 3 minutos a 32k, 13 a 128k y 52 a 400k. Turbo añade un 11-27% al tiempo hasta el primer token.
 
 ## Comparativa con modelos similares
-
-| Modelo / runtime | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo / sistema | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Merc (sobre Qwen4-35B-A3B 4-bit) | 35B totales, ~3B activos | hasta 1M | 49,4 tok/s a 400k; identico a stock en tokens | Apache 2.0 (pesos) | GitHub + Hugging Face, Apple Silicon |
-| mlx_lm stock con Qwen4-35B-A3B 4-bit | 35B totales, ~3B activos | limitado por memoria | 44,6 tok/s a 400k, 49,8 GB de pico | Apache 2.0 | mlx-community |
-| mlx_lm con PLE en disco | 35B totales, ~3B activos | limitado por memoria | 10,1 tok/s a 400k bajo 25,8 GB | Apache 2.0 | mlx-community |
+| Merc (sobre Qwen4-35B-A3B) | 35B totales, 3B activos | hasta 1M | 49,4 tok/s a 400k en Mac Studio; 34,7 tok/s a 400k bajo 25,8 GB | Apache 2.0 | Hugging Face y GitHub |
+| stock `mlx_lm` sobre Qwen4-35B-A3B | 35B totales, 3B activos | limitado por memoria (40,6 GB a 128k, 49,8 GB a 400k) | 51,9 tok/s a 128k; 10,1 tok/s a 400k bajo 25,8 GB | Apache 2.0 | mlx-community |
+| stock con PLE en disco | 35B totales, 3B activos | limitado por memoria (38,3 GB a 400k) | 43,3 tok/s a 400k; 10,1 tok/s bajo 25,8 GB | Apache 2.0 | mlx-community |
 
-No se dispone de datos de otros runtimes de contexto largo comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Solo Apple Silicon y macOS 14+; no hay soporte para CUDA, ROCm ni CPU x86.
-- Una unica peticion concurrente; no apto para servir a multiples usuarios.
-- El prefill es un 18-26% mas lento que stock; 1M tokens requieren unos 29 minutos hasta el primer token.
-- La identidad de tokens solo esta garantizada con decodificacion greedy, mismos pesos, maquina y version de MLX; no se ha verificado 1M contra stock.
-- No probado en un Mac de 32 GB real: las cifras bajo limite de 25,8 GB usan el limite soft de MLX, no swap real.
-- El disco es parte del camino critico: un SSD lento degrada el rendimiento y el desalojo constante del pool penaliza la latencia.
-- Sesgos y riesgo de alucinacion heredados del modelo base Qwen4-35B-A3B; no documentados en la informacion disponible.
-- Idiomas soportados no declarados; la model card no detalla capacidades multilingues.
-- El repositorio de Hugging Face pesa 0,0 GB y no contiene pesos propios: Merc depende del checkpoint externo de mlx-community.
-- La licencia Apache 2.0 cubre los pesos de Qwen; el codigo del runtime tiene su propia licencia en GitHub, no detallada.
+- Sesgos conocidos: no disponible en la información proporcionada; al reutilizar los pesos de Qwen4-35B-A3B hereda los sesgos del modelo base.
+- Riesgo de alucinación: no se han publicado evaluaciones de calidad; la exactitud demostrada es de identidad de tokens frente a `mlx_lm`, no de corrección factual.
+- Limitaciones de contexto e idioma: el modo de 16 GB está probado hasta 400k y superó su presupuesto de memoria a 1M; el modo de 24 GB no se ha ejecutado en un Mac real de 24 GB; la lectura de prompt en el Mac mini de 16 GB es lenta (52 minutos a 400k).
+- El límite de 25,8 GB es un límite blando de MLX: se mide la velocidad bajo presupuesto, no el comportamiento real con swap en un Mac de 32 GB, que no se ha probado.
+- Turbo es opcional y pierde rendimiento en respuestas abiertas a 128k o más (-8% a 128k, -11% a 400k en resumen) y añade un 11-27% al tiempo hasta el primer token; solo para Macs de 32 GB o más.
+- El modo Lite requiere construir una vez un fichero de expertos de 17 GB en el SSD.
+- Restricciones de licencia: Apache 2.0 para los pesos de Qwen; el código de Merc se distribuye en GitHub sin que la información proporcionada detalle su licencia.
+- Caveat de producción: el proyecto tiene 0 descargas y 4 likes, con fecha de creación en diciembre de 2026; no hay evidencia de uso en producción ni de soporte mantenido.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ayaangazali/merc
-- Codigo e instalacion: https://github.com/ayaangazali/merc
-- Informe tecnico: https://github.com/ayaangazali/merc/blob/main/docs/TECHNICAL_REPORT.md
-- Pesos base (mlx-community): https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Own Weights: https://ownweights.com
-- Video de lanzamiento: https://huggingface.co/ayaangazali/merc/resolve/main/merc_launch.mp4
-- Paper MSA2: arXiv 2612.07395
-- Paper MFlashKV: arXiv 2612.09588
-- Paper LLM in a Flash (Alizadeh et al., Apple): arXiv 2312.11514
+- Código e instalación: https://github.com/ayaangazali/merc
+- Informe técnico: https://github.com/ayaangazali/merc/blob/main/docs/TECHNICAL_REPORT.md
+- Sitio del autor: https://ownweights.com
+- Checkpoint base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
+- Vídeo de lanzamiento: https://huggingface.co/ayaangazali/merc/resolve/main/merc_launch.mp4

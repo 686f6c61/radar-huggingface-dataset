@@ -2,91 +2,83 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-V-CORE-L1 es una variante multimodal del modelo Qwen4-35B-A3B, un modelo de lenguaje causal con codificador de visión y arquitectura MoE (Mixture of Experts) de tipo disperso, publicado en Hugging Face bajo el identificador UniversalMetricMismatch/Qwen4-35B-A3B-V-CORE-L1. El modelo pertenece a la familia Qwen4 de Alibaba y está diseñado para inferencia eficiente en despliegues locales y autoalojados, con un pipeline de image-text-to-text que le permite procesar entradas de imagen y texto.
+Qwen4-35B-A3B-V-CORE-L1 es una version comprimida del modelo MoE Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos, 256 expertos), publicada por el usuario UniversalMetricMismatch. La compresion se realiza mediante proyecciones autoduales sobre la red D4 (Z=24, Delta_V256=6.291456, Le_0=0.024), una tecnica de cuantizacion geometrica que el autor denomina "3.56x Geometric Quantization". Los routers MoE y las capas RMSNorm se mantienen en precision nativa.
 
-La arquitectura combina atención lineal (Gated DeltaNet) con atención dispersa (Qwen Sparse Attention) y un bloque MoE de 256 expertos con 8 expertos enrutados más 1 compartido activados por token. El modelo tiene 35B parámetros totales con 3B activos, más 20B de embeddings n-gram y 2B de MTP (Multi-Token Prediction), lo que permite una ventana de contexto nativa de 1.048.576 tokens. El repositorio ocupa 17,4 GB en formato safetensors y está licenciado bajo Apache 2.0.
+El modelo es multimodal de tipo image-text-to-text y esta pensado para tareas de vision y lenguaje, con soporte declarado de ingles y ruso. Su relevancia practica es limitada: se trata de un experimento de cuantizacion geometrica con licencia CC BY-NC-ND 4.0 (no comercial, sin derivados), publicado en diciembre de 2026 y con solo 297 descargas.
 
-## Especificaciones técnicas
+El repositorio ocupa 32,0 GB en 33 shards en formato safetensors, con pesos en 8 bits y metadatos del Hub que indican 30.198.013.227 parametros.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder; híbrido Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE |
-| Parámetros totales | 35B (más 20B de n-gram embedding y 2B de MTP) |
-| Parámetros activos | 3B |
-| Longitud de contexto | 1.048.576 tokens (nativa) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer MoE (qwen4_moe), 256 expertos |
+| Parametros totales | 35B (30.198.013.227 segun metadatos del Hub) |
+| Parametros activos | 3B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Cuantizacion geometrica D4 (8-bit, "3.56x Geometric Quantization") |
+| Idiomas soportados | Ingles, ruso |
+| Licencia | CC BY-NC-ND 4.0 |
+| Formato de pesos | safetensors (33 shards, 32 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un layout híbrido de 40 capas organizado en 10 bloques de la forma 3 × (Gated DeltaNet → MoE) + 1 × (Qwen Sparse Attention → MoE). La Gated DeltaNet usa 32 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. La Qwen Sparse Attention emplea 16 cabezas para Q y 2 para KV, dimensión de cabeza 256, RoPE de dimensión 64, un indexador MQA con 4 cabezas de query y 1 cabeza de clave compartida (dimensión 128) y un presupuesto de 512 bloques o 2048 tokens. El bloque MoE tiene 256 expertos, con 8 enrutados más 1 compartido activados por token y dimensión intermedia de experto 512. La dimensión oculta es 2048, el embedding de tokens es 248.320 (padded), el embedding n-gram es de 10.000.000 (bigramas/trigramas en la capa 2), y el modelo incluye un bloque de Gated Residual con 4 ramas y rango de cuello de botella 256. La salida LM es de 248.320 (padded). El MTP es de 1 capa, entrenado con múltiples pasos.
+El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos con 256 expertos y 3.000 millones de parametros activos sobre 35.000 millones totales. La variante V-CORE-L1 no es un reentrenamiento: es una compresion post-entrenamiento mediante proyecciones sobre la red D4, una retícula autodual en cuatro dimensiones. El autor reporta los parametros Z=24, Delta_V256=6.291456 y Le_0=0.024 como caracteristicas de la proyeccion. Los routers de todos los expertos y las capas RMSNorm se conservan en precision nativa para preservar el enrutamiento.
 
-El modelo ha pasado por fases de pre-entrenamiento y post-entrenamiento. La model card destaca mejoras en eficiencia de tokens (menos rondas de interacción y pensamiento más conciso), capacidades agénticas de largo horizonte y rendimiento en programación visual y creativa (frontend, modelado 3D, desarrollo de juegos). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas concretas de RLHF o DPO.
+No se dispone de informacion sobre el dataset de entrenamiento original de Qwen4-35B-A3B, el numero de tokens, ni si hubo RLHF o DPO. El autor menciona una prueba formal en Lean 4 de 120 modulos sin `sorry`, pero el enlace DOI aparece truncado en la model card y no es verificable. No se documenta ninguna innovacion adicional en decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text) mediante codificador de visión.
-- Procesamiento de contexto largo nativo de hasta 1.048.576 tokens gracias a la combinación de atención lineal y atención dispersa.
-- Capacidades agénticas de largo horizonte, con soporte para tareas sostenidas y multi-paso.
-- Programación y desarrollo de entregables visuales y creativos (frontend, 3D, videojuegos).
-- Eficiencia de tokens mejorada: menos rondas de interacción y modos de pensamiento más concisos con niveles de esfuerzo diferenciados.
-- Compatibilidad con frameworks de despliegue como Transformers, vLLM, SGLang y TokenSpeed.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y comprension de imagenes (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B.
+- Capacidades multilingues limitadas a ingles y ruso segun la model card.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1.048.576 tokens) gracias a su ventana nativa, manteniendo el hilo de conversaciones extensas sin truncamiento.
-- Análisis de documentos e imágenes: al ser image-text-to-text, puede procesar capturas, diagramas o documentos escaneados y responder preguntas sobre ellos en un mismo pipeline.
-- Desarrollo de frontend y entregables visuales: la model card destaca mejoras en programación para frontend, 3D y videojuegos, lo que lo hace adecuado para asistentes de código que generan y revisan artefactos visuales.
-- Agentes de largo horizonte: tareas que requieren múltiples pasos y sesiones prolongadas (automatización de flujos de trabajo, investigación iterativa) se benefician de la eficiencia de tokens y del contexto extendido.
-- Despliegue local y autoalojado: con 3B parámetros activos y formatos compatibles con vLLM, SGLang y TokenSpeed, es viable en infraestructura propia para equipos que no pueden usar APIs externas.
-- Evaluación de imágenes y texto en pipelines de CI/CD: puede integrarse en flujos de revisión automática de capturas o documentación visual generada por otros sistemas.
-- Asistencia en conocimiento profesional: la model card menciona Work360 como benchmark interno para flujos industriales y profesionales, lo que sugiere uso en tareas de conocimiento especializado.
+- Evaluacion de tecnicas de cuantizacion geometrica: el modelo sirve como caso de estudio para investigadores que quieran medir la perdida de calidad de las proyecciones D4 frente al modelo base en tareas de vision-lenguaje.
+- Investigacion academica no comercial: la licencia CC BY-NC-ND permite uso en estudios comparativos de compresion de modelos MoE, siempre que no se redistribuyan versiones modificadas.
+- Analisis de imagenes con descripcion en ingles o ruso: el pipeline image-text-to-text permite generar descripciones o responder preguntas sobre imagenes en esos dos idiomas.
+- Reproduccion de experimentos: el script `run_vcore.py` incluido en el repo facilita cargar el modelo con `transformers` y `accelerate` para replicar resultados del autor.
+- Docencia sobre redes D4 y reticulos autoduales: el modelo ilustra de forma aplicada conceptos de geometria de reticulos en compresion de redes neuronales.
+- Prototipado interno no comercial: equipos de investigacion pueden probar el modelo en entornos de laboratorio para comparar calidad frente a cuantizaciones estandar (GPTQ, AWQ).
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen con resultados de benchmarks (Qwen4-35B-A3B Benchmark Results) y menciona los siguientes benchmarks: Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy. Sin embargo, los valores numéricos no están disponibles en el texto proporcionado.
-
-No se han publicado resultados de benchmarks numéricos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 17,4 GB en safetensors, lo que da una referencia del tamaño de pesos en precisión de almacenamiento, pero no se especifica la VRAM necesaria por cuantización.
-- GPU recomendadas: no disponible. La model card recomienda motores de serving dedicados (SGLang, vLLM, TokenSpeed) para cargas de producción o alto throughput.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
-- Opciones de despliegue: Transformers, vLLM, SGLang, TokenSpeed. La model card indica que la eficiencia y el throughput varían significativamente entre frameworks y recomienda usar las versiones más recientes.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: al menos 32 GB para cargar los 33 shards en 8 bits; con overhead de activaciones y cache KV, se recomienda 40-48 GB.
+- GPU recomendadas: A100 40GB/80GB, H100, L40S. En consumer GPU solo cabe en configuraciones con 48 GB o mas (RTX A6000, RTX 6000 Ada); no cabe en RTX 4090 (24 GB) sin offloading a CPU.
+- Opciones de despliegue: el autor proporciona `run_vcore.py` con `transformers` y `accelerate`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato de cuantizacion geometrica D4 no es compatible con esos motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos numéricos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La model card menciona Qwen4-Max como el modelo insignia de la serie Qwen4, de arquitectura ultra-dispersa y orientado a aplicaciones agénticas de largo horizonte, pero no ofrece una comparativa directa de parámetros, contexto ni rendimiento con Qwen4-35B-A3B.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-V-CORE-L1 | 35B totales / 3B activos | 1.048.576 tokens | Apache 2.0 | Hugging Face |
-| Qwen4-Max | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-V-CORE-L1 | 35B totales / 3B activos | no disponible | CC BY-NC-ND 4.0 | Hugging Face, 297 descargas |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
+| Cuantizaciones estandar de Qwen4-35B-A3B (GPTQ/AWQ 8-bit) | 35B totales / 3B activos | no disponible | segun modelo base | Hugging Face |
+
+La comparativa se limita al modelo base y a cuantizaciones convencionales, ya que no se dispone de datos de rendimiento de ninguno de ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se documenta en la model card; como modelo generativo de lenguaje, existe riesgo inherente de alucinación, especialmente en tareas de conocimiento factual.
-- Limitaciones de contexto o idioma: la longitud de contexto es de 1.048.576 tokens nativos, pero no se especifican los idiomas soportados ni posibles degradaciones en contextos muy largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no se indican restricciones adicionales en la información disponible.
-- Caveats para producción: la model card advierte que la eficiencia y el throughput varían significativamente entre frameworks y recomienda versiones recientes de SGLang, vLLM o TokenSpeed para cargas de producción. El modelo se distribuye como artefactos de pesos y configuración para Transformers; no se detallan cuantizaciones oficiales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor es UniversalMetricMismatch, no el equipo oficial de Qwen; la model card referencia la familia Qwen4 y Qwen Cloud, pero no se confirma en la información disponible la relación oficial del repositorio con Alibaba.
+- Licencia CC BY-NC-ND 4.0: prohibido el uso comercial y la distribucion de obras derivadas.
+- La model card incluye la etiqueta `TDM-Reservation: 1` y `do-not-scrape`, que restringen el scraping automatizado para entrenamiento de IA sin permiso escrito.
+- Al ser una cuantizacion geometrica no estandar, no es compatible con motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI), lo que complica el despliegue en produccion.
+- Riesgo de degradacion de calidad frente al modelo base por la compresion D4; no hay benchmarks publicados que lo cuantifiquen.
+- Solo se declaran ingles y ruso; el resto de idiomas no estan soportados oficialmente.
+- Riesgo de alucinacion inherente al modelo base; no hay evaluaciones publicadas.
+- El enlace DOI de la prueba Lean 4 aparece truncado en la model card y no es verificable.
+- El modelo tiene 0 likes y 297 descargas, sin evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UniversalMetricMismatch/Qwen4-35B-A3B-V-CORE-L1
-- Qwen4-Max (blog): https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud: https://www.qwencloud.com
-- SGLang cookbook: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
-- vLLM recipe: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
-- SGLang: https://www.sglang.io/
-- vLLM: https://vllm.ai/
-- Artificial Analysis: https://artificialanalysis.ai/
-- Mercor APEX-Agents leaderboard: https://www.mercor.com/apex/apex-agents-leaderboard/
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- ORCID del autor: https://orcid.org/0009-0005-2235-5464

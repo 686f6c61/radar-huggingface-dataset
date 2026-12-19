@@ -2,111 +2,102 @@
 
 ## Resumen
 
-`defect-inspection-models` es una colección de seis modelos ONNX publicada por Likith Jayaram Gowda como artefacto de su tesis de máster *Computer Vision and Deep Learning for Real-Time Quality Inspection in Manufacturing*. No es un modelo de lenguaje: son redes convolucionales de visión por computador orientadas a la inspección de defectos superficiales en entornos industriales. En concreto, para cada uno de tres conjuntos de datos públicos (NEU-DET, DAGM 2007 y KSDD2) se publican dos ficheros: un detector YOLOv8n (detección de objetos) y un clasificador MobileNetV3-Large en FP32 (clasificación de imagen).
+`defect-inspection-models` es un repositorio de seis modelos ONNX para inspeccion de defectos superficiales en entornos industriales, publicado por Likith Jayaram Gowda como parte de su tesis de master *Computer Vision and Deep Learning for Real-Time Quality Inspection in Manufacturing*. Incluye, para cada uno de tres conjuntos de datos publicos (NEU-DET, DAGM y KSDD2), un detector YOLOv8n y un clasificador MobileNetV3-Large.
 
-El interés del paquete es doble. Por un lado, ofrece pesos ya exportados a ONNX, lo que permite ejecutarlos con ONNX Runtime sin depender de PyTorch ni de Ultralytics. Por otro, la model card es inusualmente transparente: documenta tamaños de split corregidos, métricas de test, hashes SHA-256 de cada fichero y una errata (`docs/ERRATA.md`) que reconoce fallos en la memoria original. Esa honestidad metodológica es poco frecuente en repositorios de tesis.
+El problema que aborda es la deteccion y clasificacion automatica de defectos en superficies de acero laminado en caliente (NEU-DET) y superficies sinteticas texturizadas (DAGM), con pesos ya exportados a formato ONNX para despliegue sencillo en entornos de inferencia ligeros. Todos los modelos son de tamano reducido (entre 12 y 17 MB por archivo), lo que facilita su ejecucion en CPU o GPU de gama baja.
 
-Ahora bien, el propio autor delimita el uso: "demo y educación únicamente, no para inspección en producción, decisiones de calidad ni uso de seguridad". Con 0 descargas y 0 likes en el momento de la consulta, se trata de un artefacto académico de nicho, no de un modelo con validación industrial.
+El autor indica explicitamente que el uso previsto es unicamente demostrativo y educativo, y que no debe emplearse en inspeccion de produccion, decisiones de calidad ni usos de seguridad. La licencia es AGPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | YOLOv8n (detector) y MobileNetV3-Large (clasificador), exportados a ONNX |
-| Parametros totales | no disponible (no se declara el recuento; YOLOv8n ronda 3,2 M y MobileNetV3-Large ~5,4 M según arquitecturas estándar, dato no confirmado en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible; los ficheros publicados son FP32 (`..._fp32_sanitized.onnx`); no se ofrecen variantes INT8 ni FP16 |
-| Idiomas soportados | no aplica (visión por computador) |
+| Parametros totales | no disponible (pesos: 12,3 MB por detector YOLOv8n; 17,1 MB por clasificador MobileNetV3-Large) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelos de vision) |
+| Tipos de cuantizacion | FP32 (los clasificadores llevan el sufijo `fp32_sanitized`); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (6 ficheros; tamaño total del repo 0,1 GB) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El paquete contiene dos familias de arquitectura. Los detectores son YOLOv8n, la variante "nano" de la familia YOLOv8 de Ultralytics: un backbone CSPDarknet con cuello PAN-FPN y cabeza desacoplada, pensada para inferencia de baja latencia. Los clasificadores son MobileNetV3-Large, una CNN con bloques invertidos residuales, atención por squeeze-and-excitation y activaciones h-swish, diseñada para eficiencia en dispositivos con recursos limitados. Ambos se exportaron a ONNX en FP32; los clasificadores llevan el sufijo `sanitized`, que sugiere un proceso de limpieza del grafo para compatibilidad con ONNX Runtime.
+El repositorio contiene dos familias de modelos. Los detectores emplean YOLOv8n, un detector de objetos de una etapa con backbone convolucional ligero, entrenados para localizar defectos mediante cajas delimitadoras. Los clasificadores emplean MobileNetV3-Large, una red convolucional eficiente disenada para inferencia en dispositivos con recursos limitados, entrenados para asignar una clase de defecto a una imagen o recorte.
 
-El entrenamiento se realizó sobre tres conjuntos públicos de defectos superficiales. NEU-DET cubre superficies de acero laminado en caliente con cinco clases efectivas (`crazing`, `inclusion`, `patches`, `pitted_surface`, `rolled_in_scale`); la clase `scratched` se descartó en el preprocesado por falta de cajas de entrenamiento. DAGM 2007 son texturas sintéticas con una única clase `defect`. KSDD2 (KolektorSDD2) contiene superficies de piezas industriales con una clase `defect` y una clasificación binaria `defective`/`non_defective`. Los tamaños de entrenamiento declarados son 1085 imágenes (NEU-DET), no registrado (DAGM) y 4667 imágenes (KSDD2) para los detectores. No se documentan hiperparámetros, número de épocas, aumentos de datos ni estrategia de optimización en la información disponible.
-
-La model card reconoce varias incidencias metodológicas: los tamaños de split de DAGM de la memoria original eran incorrectos, las cajas de DAGM se derivaron de máscaras por umbralización y rectángulos envolventes (no anotadas a mano), el conjunto de entrenamiento de KSDD2 contiene duplicados e imágenes de test, y la precisión del clasificador NEU-DET se midió sobre muestras correlacionadas (recortes de las mismas imágenes).
+Los modelos se entrenaron sobre tres conjuntos de datos publicos: NEU-DET (tiras de acero laminado en caliente, cinco clases de defecto tras preprocesado), DAGM 2007 (superficies texturizadas sinteticas, clasificacion binaria defectuosa/no defectuosa) y KSDD2. No se documenta en la informacion disponible el numero de tokens, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a modelos de vision). Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Detección de objetos: localización con cajas delimitadoras de defectos superficiales en imágenes industriales, con salida de clase y confianza.
-- Clasificación de imagen: asignación de tipo de defecto (NEU-DET) o etiqueta binaria defectuoso/no defectuoso (DAGM y KSDD2).
-- Ejecución en ONNX Runtime: los seis ficheros funcionan sin PyTorch ni Ultralytics, lo que simplifica el despliegue en entornos con dependencias mínimas.
-- Entrada de imagen de tamaño configurable; la evaluación publicada se realizó a 672x672 píxeles.
-- Detección con umbral de confianza e IoU ajustables (evaluación a confianza 0,001 e IoU 0,7).
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni capacidades multilingües: es un modelo puramente visual.
-- No incluye modo "thinking" ni etiquetas think; no aplica.
+- Deteccion de defectos superficiales mediante cajas delimitadoras (YOLOv8n) en imagenes de NEU-DET, DAGM y KSDD2.
+- Clasificacion de tipo de defecto (MobileNetV3-Large) en imagenes completas o recortes.
+- En NEU-DET: deteccion de cinco clases (`crazing`, `inclusion`, `patches`, `pitted_surface`, `rolled_in_scale`); la clase `scratched` se excluyo en el preprocesado.
+- En DAGM: deteccion de una unica clase `defect` y clasificacion binaria `defective` / `non_defective`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo de razonamiento ni capacidades de audio.
 
 ## Casos de uso
 
-- Docencia y demostración de pipelines de inspección visual: el paquete permite montar un ejemplo completo de detección + clasificación sobre tres datasets públicos sin entrenar nada, útil en asignaturas de visión por computador o deep learning aplicado.
-- Prototipado rápido de sistemas de control de calidad en laboratorio: usar el detector YOLOv8n para localizar defectos en una imagen de acero y el clasificador MobileNetV3-Large para etiquetar el tipo, todo con ONNX Runtime en una estación de trabajo.
-- Evaluación comparativa de exportación ONNX: sirve para medir la diferencia entre pesos PyTorch y ONNX en un mismo conjunto de test (la model card reporta mAP@50 de 0,7209 en ONNX frente a 0,7235 en PyTorch para NEU-DET).
-- Integración en cuadernos de investigación sobre defectos superficiales: los hashes SHA-256 y las rutas de origen permiten reproducir exactamente las métricas publicadas.
-- Pruebas de concepto en entornos embebidos o edge: MobileNetV3-Large y YOLOv8n son arquitecturas ligeras; con ONNX Runtime se pueden ejecutar en CPU o en aceleradores modestos, aunque el rendimiento real no se documenta.
-- Referencia para auditoría metodológica: la errata y las tablas de splits corregidos son un ejemplo de trazabilidad que puede citarse en revisiones de trabajos similares.
-- No debe usarse para inspección real en producción, decisiones de calidad ni aplicaciones de seguridad, según indica el propio autor.
+- Demostracion educativa de pipelines de vision por computador: los modelos permiten ilustrar el flujo completo de deteccion y clasificacion de defectos con pesos ONNX ligeros en un cuaderno o script de ejemplo.
+- Prototipado rapido de sistemas de inspeccion: un desarrollador puede integrar los detectores YOLOv8n en una aplicacion de escritorio o web para validar la viabilidad de un caso de uso antes de entrenar modelos propios.
+- Evaluacion comparativa de arquitecturas ligeras: los pesos permiten comparar el rendimiento de YOLOv8n frente a MobileNetV3-Large en tareas de deteccion y clasificacion sobre los mismos conjuntos de datos.
+- Benchmarking de motores de inferencia ONNX: los archivos sirven para medir latencia y throughput de ONNX Runtime, OpenVINO o TensorRT en hardware variado.
+- Docencia en vision industrial: los modelos y sus metricas documentadas (mAP, precision, recall, accuracy) son utiles como material de clase para explicar metricas de deteccion y clasificacion.
+- Pruebas de integracion en pipelines de control de calidad simulados: aunque no aptos para produccion, permiten validar la logica de integracion (entrada de imagen, salida de cajas y etiquetas) en un entorno de pruebas.
 
 ## Benchmarks y rendimiento
 
-Datos de test publicados en la model card (conjuntos de test declarados):
+Resultados publicados en la model card para los conjuntos de prueba indicados:
 
-| Modelo / dataset | Metrica | Valor ONNX | Valor PyTorch | Notas |
-|---|---|---|---|---|
-| NEU-DET detector | mAP@50 | 0,7209 | 0,7235 | 233 imágenes, conf. 0,001, IoU 0,7, entrada 672x672 |
-| NEU-DET detector | mAP@50-95 | 0,3957 | 0,4000 | mismas condiciones |
-| NEU-DET detector | Precision / Recall | 0,6336 / 0,7187 | 0,6336 / 0,7187 | idénticos |
-| NEU-DET clasificador | Accuracy | 0,9863 | 0,9863 | 805 muestras (233 imágenes), macro-F1 0,9857 |
-| DAGM detector | mAP@50 | 0,9959 | 0,9910 | 766 imágenes |
-| DAGM detector | mAP@50-95 | 0,6284 | 0,6363 | mismas condiciones |
-| DAGM detector | Precision / Recall | 0,9641 / 1,0 | 0,9641 / 1,0 | recall perfecto |
-| DAGM clasificador | Accuracy | 0,9634 | 0,9634 | 766 imágenes, macro-F1 0,9159 |
-| KSDD2 detector | mAP@50 | no disponible en el extracto | no disponible | la model card se trunca antes de las métricas de KSDD2 |
-| KSDD2 clasificador | Accuracy | no disponible en el extracto | no disponible | ídem |
+| Modelo / tarea | Conjunto | Imagenes/muestras | mAP@50 | mAP@50-95 | Precision | Recall | Accuracy | Macro-F1 |
+|---|---|---|---|---|---|---|---|---|
+| Detector NEU-DET (ONNX) | NEU-DET test | 233 | 0,7209 | 0,3957 | 0,6336 | 0,7187 | no aplica | no aplica |
+| Detector NEU-DET (PyTorch) | NEU-DET test | 233 | 0,7235 | 0,4000 | 0,6336 | 0,7187 | no aplica | no aplica |
+| Clasificador NEU-DET (PyTorch) | NEU-DET test | 805 | no aplica | no aplica | no aplica | no aplica | 0,9863 | 0,9857 |
+| Clasificador NEU-DET (ONNX) | NEU-DET test | 805 | no aplica | no aplica | no aplica | no aplica | 0,9863 | no disponible |
+| Detector DAGM (ONNX) | DAGM test | 766 | 0,9959 | 0,6284 | 0,9641 | 1,0000 | no aplica | no aplica |
+| Detector DAGM (PyTorch) | DAGM test | 766 | 0,9910 | 0,6363 | 0,9641 | 1,0000 | no aplica | no aplica |
+| Clasificador DAGM (PyTorch) | DAGM test | 766 | no aplica | no aplica | no aplica | no aplica | 0,9634 | 0,9159 |
 
-Advertencias sobre estas cifras: la accuracy del clasificador NEU-DET se midió sobre muestras correlacionadas (recortes de las mismas imágenes); al eliminar 5 recortes casi duplicados baja a 0,9862. El detector NEU-DET no se reevaluó tras esa limpieza. Los conjuntos de entrenamiento de KSDD2 contienen duplicados e imágenes de test, lo que puede inflar las métricas de ese dataset. No se publican latencias ni throughput.
+Los detectores ONNX se evaluaron con confianza 0,001, IoU 0,7 e entrada de 672x672. No se han publicado resultados de benchmarks para KSDD2 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Por el tamaño de los ficheros (12,3 MB por detector YOLOv8n; 17,1 MB por clasificador MobileNetV3-Large en FP32), la huella en memoria es muy reducida, del orden de decenas de MB en FP32.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (CUDA o TensorRT). Para prototipado basta una GPU de consumo; no se documentan requisitos mínimos.
-- Cabe en GPU de consumo: sí, con amplio margen; incluso en CPU la inferencia es viable por el tamaño de las redes, aunque no se publican latencias.
-- Opciones de despliegue: ONNX Runtime (principal), con posibilidad de TensorRT u OpenVINO según el backend; no se mencionan vLLM, llama.cpp ni Ollama (no aplican a modelos de visión).
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB por modelo en FP32, dado el tamano de los pesos (12,3 MB por detector, 17,1 MB por clasificador) y la entrada de 672x672 en los detectores.
+- GPU recomendadas: no se especifican; cualquier GPU consumer con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) es suficiente. Tambien es viable la ejecucion en CPU.
+- Cabe en GPU consumer: si, con amplio margen, en practicamente cualquier GPU consumer moderna.
+- Opciones de despliegue: ONNX Runtime, OpenVINO, TensorRT, DirectML; no se documentan integraciones con vLLM, llama.cpp u Ollama (no aplicables a modelos de vision).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros (aprox.) | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| defect-inspection-models (este) | YOLOv8n + MobileNetV3-Large, ONNX | no declarado | imagen 672x672 en evaluación | AGPL-3.0 | Hugging Face, 0 descargas |
-| YOLOv8n estándar (Ultralytics) | Detector de objetos | ~3,2 M | imagen configurable | AGPL-3.0 | Ultralytics / Hugging Face |
-| MobileNetV3-Large estándar (PyTorch Hub) | Clasificador de imagen | ~5,4 M | imagen 224x224 típica | BSD-3 (torchvision) | torchvision |
-| PatchCore / PaDiM (detección de anomalías no supervisada) | Detección de anomalías industriales | no disponible | imagen completa | varía (MIT/Apache en implementaciones) | repos de investigación |
+| defect-inspection-models (YOLOv8n + MobileNetV3-Large) | no disponible (pesos de 12-17 MB) | no aplica | mAP@50 0,72 en NEU-DET; 0,996 en DAGM; accuracy 0,986 en NEU-DET | AGPL-3.0 | Hugging Face (ONNX) |
+| YOLOv8n estandar (Ultralytics) | 3,2 M (referencia) | no aplica | no disponible en la informacion | AGPL-3.0 | Ultralytics / Hugging Face |
+| MobileNetV3-Large estandar | 5,5 M (referencia) | no aplica | no disponible en la informacion | Apache 2.0 (referencia) | torchvision / ONNX Model Zoo |
 
-La comparación es aproximada: este paquete no introduce arquitecturas nuevas, sino pesos especializados en tres datasets concretos. Frente a YOLOv8n y MobileNetV3-Large genéricos, la diferencia es el dominio (defectos superficiales) y la exportación ONNX; frente a métodos de detección de anomalías como PatchCore, la aproximación es supervisada y requiere anotaciones. No se dispone de comparativas publicadas con otros modelos en los mismos splits.
+Los datos de los modelos de referencia estandar no se han obtenido de la informacion proporcionada; se indican como contexto orientativo. No se dispone de comparativas directas publicadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Uso restringido por el autor: demo y educación únicamente; no apto para inspección en producción, decisiones de calidad ni seguridad.
-- NEU-DET cubre solo 5 de las 6 clases originales; `scratched` se descartó en el preprocesado.
-- La accuracy del clasificador NEU-DET se midió sobre muestras correlacionadas (recortes de las mismas imágenes), lo que sobreestima el rendimiento real.
-- El conjunto de entrenamiento de KSDD2 contiene duplicados e imágenes de test, con posible fuga de datos.
-- Las cajas de DAGM se derivaron de máscaras por umbralización, no anotadas manualmente; pueden contener desalineaciones.
-- Los tamaños de split de DAGM de la memoria original eran incorrectos; los publicados aquí son los corregidos.
-- No hay clase "sin defecto" en el clasificador NEU-DET, lo que limita su uso en imágenes limpias.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte para uso en red; conviene revisar con asesoría legal antes de cualquier uso comercial.
-- No se publican latencias, throughput ni requisitos de hardware; la evaluación de rendimiento en producción queda sin datos.
-- El repositorio tiene 0 descargas y 0 likes: no hay evidencia de uso externo ni validación por terceros.
-- Las métricas de KSDD2 no aparecen completas en el extracto disponible; no deben asumirse.
+- Uso previsto unicamente demostrativo y educativo; el autor prohibe explicitamente su uso en inspeccion de produccion, decisiones de calidad o usos de seguridad.
+- En NEU-DET solo se cubren cinco de las seis clases originales; `scratched` se excluyo en el preprocesado.
+- La accuracy del clasificador NEU-DET se midio sobre muestras correlacionadas (recortes de las mismas imagenes), lo que puede sobreestimar el rendimiento real.
+- Se detectaron cinco recortes de prueba casi duplicados en NEU-DET; sin ellos la accuracy del clasificador baja de 0,9863 a 0,9862. El detector no se reevaluo.
+- En DAGM, los tamanos de entrenamiento y validacion del detector no se registraron, y los tamanos reales son menores que los reportados por el cuaderno de preprocesado.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de falsos positivos y falsos negativos en deteccion y clasificacion, con precision de 0,6336 en NEU-DET.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red; debe revisarse antes de cualquier uso comercial.
+- No se documentan sesgos conocidos ni limitaciones de idioma (no es un modelo de lenguaje).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/likithjayaramgowda234/defect-inspection-models
-- Repositorio del autor (código, demo y tesis): https://github.com/likithjayaramgowda/Thesis
-- Errata de la tesis: `docs/ERRATA.md` dentro del repositorio anterior
-- Dataset NEU-DET: no disponible enlace directo en la información proporcionada
-- Dataset DAGM 2007: no disponible enlace directo en la información proporcionada
-- Dataset KolektorSDD2 (KSDD2): no disponible enlace directo en la información proporcionada
-- Paper o publicación de la tesis: no disponible enlace directo; se referencia el repositorio del autor
+- Codigo fuente, demo y tesis: https://github.com/likithjayaramgowda/Thesis/blob/portfolio/README.md
+- Errata del proyecto: https://github.com/likithjayaramgowda/Thesis/blob/portfolio/docs/ERRATA.md
+- Resultados de validacion ONNX (YOLO): https://github.com/likithjayaramgowda/Thesis/blob/portfolio/results/corrected/yolo_onnx_validation.csv
+- Resultados de deteccion: https://github.com/likithjayaramgowda/Thesis/blob/portfolio/results/corrected/accuracy_detection.csv
+- Resultados de clasificacion: https://github.com/likithjayaramgowda/Thesis/blob/portfolio/results/corrected/accuracy_classification.csv
+- Comprobacion de preprocesado de la demo: https://github.com/likithjayaramgowda/Thesis/blob/portfolio/results/corrected/demo_preprocessing_check.csv
+- Reevaluacion limpia de NEU-DET: https://github.com/likithjayaramgowda/Thesis/blob/portfolio/results/corrected/neu_det_clean_rescore.csv
+- Tamanos de particiones: https://github.com/likithjayaramgowda/Thesis/blob/portfolio/results/corrected/model_split_sizes.csv

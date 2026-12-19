@@ -2,102 +2,97 @@
 
 ## Resumen
 
-CloneEval-CM es un conjunto de cuatro checkpoints de contramedidas de suplantación (spoofing countermeasures, CM) para detección de voces clonadas, publicados por el ComTech Lab de la Universidad Técnica de Ostrava (VSB) como parte del protocolo de evaluación **ComTech CloneEval**. No es un modelo único, sino una colección de baselines de investigación: RawGAT-ST y RawNet2 entrenados sobre ASVspoof 2019 LA, y RawNet2 y XLS-R 300M + AASIST entrenados sobre ASVspoof 5. El objetivo es permitir la reproducción del estudio sobre cómo la duración del audio y el relleno de entrada (padding) afectan a la evaluación de detectores de deepfakes de voz.
+CloneEval-CM es un repositorio de checkpoints publicado por el ComTech Lab de la Universidad Tecnica de Ostrava (VSB-ComTech) que contiene cuatro contramedidas anti-spoofing (CM) entrenadas para la deteccion de voz clonada y deepfakes de audio. El modelo no es un unico checkpoint, sino un conjunto de cuatro sistemas clasicos de la literatura ASVspoof: RawGAT-ST, RawNet2 (dos variantes, entrenadas sobre ASVspoof 2019 LA y ASVspoof 5) y XLS-R 300M + AASIST (entrenado sobre ASVspoof 5). Todos ellos clasifican audio de 16 kHz en dos clases (spoof frente a bona fide) mediante dos logits.
 
-Los cuatro modelos son clasificadores binarios (spoof frente a bona fide) que operan sobre ventanas de aproximadamente 4 segundos de audio a 16 kHz. La arquitectura subyacente es la de los repositorios de referencia de AASIST y SSL_Anti-spoofing: RawNet2 y RawGAT-ST son redes de dominio temporal con front-ends convolucionales y atención sobre grafos (en el caso de RawGAT-ST), mientras que XLS-R + AASIST combina un front-end auto-supervisado XLS-R de 300M parámetros con el clasificador AASIST.
-
-La relevancia de esta publicación es metodológica más que de producto: expone explícitamente que los checkpoints de ASVspoof 2019 se seleccionaron usando la partición de evaluación, que los modelos de ASVspoof 5 se seleccionaron por EER de desarrollo, y que el modelo XLS-R + SLS del estudio no se publica por falta de licencia de su back-end. Los autores advierten que son baselines de investigación y no detectores para uso en producción.
+El proposito del repositorio es servir de base reproducible para el protocolo **ComTech CloneEval**, un marco controlado para evaluar contramedidas anti-spoofing frente a voces clonadas, descrito en el articulo arXiv:2612.14852 y en el registro Zenodo 10.5281/zenodo.24539652. El autor advierte explicitamente de que estos checkpoints son lineas base de investigacion y **no son detectores para uso en produccion**. Su relevancia actual radica en que permiten reproducir resultados y analizar el efecto de la duracion del audio y del relleno (padding) en la evaluacion de CMs, un problema poco estudiado en la deteccion de deepfakes de voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cuatro CMs: RawGAT-ST, RawNet2 (x2), XLS-R 300M + AASIST |
-| Parametros totales | no disponible (XLS-R 300M + AASIST incluye front-end de 300M; resto no disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio de 64.600 muestras (4,04 s) o 64.000 muestras (4,0 s) a 16 kHz |
-| Tipos de cuantizacion | no disponible (checkpoints PyTorch `.pth` en FP32) |
-| Idiomas soportados | en (ingles; el modelo clasifica audio, no transcribe) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | PyTorch `.pth` (no safetensors, no GGUF) |
+| Arquitectura | Cuatro modelos distintos: RawGAT-ST (GAT sobre features espectrales), RawNet2 (CNN + GRU sobre waveform), XLS-R 300M + AASIST (front-end SSL wav2vec 2.0 + clasificador AASIST) |
+| Parametros totales | No disponible (el repo pesa 1,4 GB; XLS-R 300M ronda los 300M, el resto son modelos ligeros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de audio fija: 64.600 muestras (4,04 s) para RawGAT-ST, RawNet2 (ASVspoof 2019) y XLS-R + AASIST; 64.000 muestras (4,0 s) para RawNet2 (ASVspoof 5) a 16 kHz |
+| Tipos de cuantizacion | No disponible (checkpoints PyTorch en fp32, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card; el modelo procesa audio, no texto) |
+| Licencia | CC BY 4.0 (pesos); los datasets de entrenamiento ASVspoof 2019 LA y ASVspoof 5 tienen licencia ODC-By 1.0 |
+| Formato de pesos | PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-Los cuatro checkpoints siguen recetas de referencia distintas. **RawGAT-ST** y **RawNet2 (ASVspoof 2019 LA)** se entrenaron con el código del repositorio clovaai/aasist (commit `a04c9863`), semilla 1234, 100 épocas, batch 24 y 32 respectivamente; solo se modificaron rutas de datos y un parche de compatibilidad con NumPy. El checkpoint `best.pth` es el modelo con promedio estocástico de pesos (SWA) que produce la receta original, y esta receta usa la partición de **evaluación** de ASVspoof 2019 LA para decidir qué checkpoint conservar, por lo que las cifras de evaluación no son sobre datos independientes de la selección. **RawNet2 (ASVspoof 5)** sigue la receta oficial `Baseline-RawNet2` con semilla 1234; se conservó la época con menor EER de desarrollo (índice 75), sin usar la partición de evaluación, pero no se conservaron el fichero de configuración ni el log de entrenamiento. **XLS-R 300M + AASIST (ASVspoof 5)** usa el código SSL_Anti-spoofing (commit `4acaa61d`) con front-end XLS-R 300M afinado, RawBoost (algoritmo 3), Adam, learning rate 1e-6 y semilla 1234; `epoch_0.pth` es el modelo tras la primera época, con el menor EER de desarrollo.
+El repositorio agrupa cuatro checkpoints entrenados con recetas de referencia de la literatura anti-spoofing. **RawGAT-ST** y **RawNet2 (ASVspoof 2019 LA)** se entrenaron con el codigo de clovaai/aasist (commit `a04c9863`), semilla 1234, 100 epocas y tamano de lote 24 y 32 respectivamente; los cambios locales se limitan a la ruta de datos y a un parche de compatibilidad con NumPy. El checkpoint `best.pth` es el modelo con promediado estocastico de pesos (SWA) que genera la receta de referencia. Un caveat importante: esa receta usa la particion de **evaluacion** de ASVspoof 2019 LA para decidir que checkpoint conservar, por lo que las metricas de evaluacion no son estrictamente independientes de la seleccion.
 
-La puntuación común a los cuatro modelos es `logit(bona fide) − logit(spoof)`, donde una puntuación mayor indica más probabilidad de audio genuino. En entrenamiento, las entradas más cortas que la ventana se rellenan por repetición en los cuatro modelos. En puntuación, los modelos de ASVspoof 5 usan repetición, mientras que RawGAT-ST y RawNet2 (ASVspoof 2019) usaron originalmente relleno con ceros; el registro de Zenodo incluye las puntuaciones con ambos rellenos y los scripts aceptan el padding como parámetro. Los umbrales de decisión del estudio son 0 (diferencia de logits, decisión argmax) para los dos modelos de ASVspoof 2019, θ_dev = 12,665365 para RawNet2 (ASVspoof 5) y θ_dev = 9,263214 para XLS-R + AASIST (ASVspoof 5), ambos calculados como umbral EER sobre la partición de desarrollo completa con relleno por repetición.
+**RawNet2 (ASVspoof 5)** sigue la receta oficial `Baseline-RawNet2` con semilla 1234; el checkpoint corresponde a la epoca 75, la de menor EER en la particion de desarrollo, sin usar la particion de evaluacion. La configuracion y el log de entrenamiento no se conservaron. **XLS-R 300M + AASIST (ASVspoof 5)** se entreno con el codigo SSL_Anti-spoofing (commit `4acaa61d`), front-end XLS-R 300M afinado, aumento de datos RawBoost (algoritmo 3), optimizador Adam y tasa de aprendizaje 1e-6; `epoch_0.pth` es el modelo tras la primera epoca, la de menor EER en desarrollo. El modelo XLS-R + SLS usado en el estudio no se publica porque el repositorio de su back-end carece de licencia.
+
+Todos los modelos reciben los primeros N muestras de un fichero de 16 kHz y devuelven dos logits (spoof, bona fide). La puntuacion empleada en el estudio es `logit(bona fide) − logit(spoof)`. En entrenamiento, las entradas mas cortas que la ventana se rellenan por repeticion; en puntuacion, los modelos ASVspoof 5 usan repeticion y los de ASVspoof 2019 usan relleno con ceros (el registro Zenodo incluye puntuaciones con ambos rellenos).
 
 ## Capacidades
 
-- Clasificación binaria de audio: distingue voz bona fide de voz clonada o suplantada (spoof) a partir de una ventana de audio de 16 kHz.
-- Detección de deepfakes de voz y contramedidas anti-spoofing en el marco de ASVspoof.
-- Salida de dos logits (spoof, bona fide) que permiten calcular una puntuación continua de verosimilitud.
-- Evaluación controlada del efecto de la duración del audio y del tipo de relleno (ceros frente a repetición) sobre el rendimiento.
-- Reproducción de resultados de investigación mediante scripts de puntuación y checksums SHA-256 publicados.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No soporta visión, audio generativo ni otras modalidades que no sean clasificación de audio.
-- Capacidad multilingüe: no disponible; la model card solo declara inglés y el modelo no transcribe.
+- Clasificacion binaria de audio para deteccion de voz sintetica o clonada (spoof frente a bona fide).
+- Salida de dos logits por fichero, con puntuacion derivada `logit(bona fide) − logit(spoof)`.
+- Procesamiento de audio a 16 kHz con ventana fija de aproximadamente 4 segundos.
+- Cuatro lineas base complementarias: dos modelos ligeros basados en waveform/espectrograma (RawGAT-ST, RawNet2) y un modelo con representaciones auto-supervisadas (XLS-R 300M + AASIST).
+- Soporte de umbrales de decision calibrados en desarrollo para los modelos ASVspoof 5 (θ_dev = 12,665365 para RawNet2; θ_dev = 9,263214 para XLS-R + AASIST).
+- No soporta tool calling, agentes, generacion de texto, vision ni capacidades multilingues: es un clasificador de audio puro.
 
 ## Casos de uso
 
-- **Reproducción de estudios académicos sobre anti-spoofing**: cargar los cuatro checkpoints con los scripts de `code/scoring_cm/` del registro de Zenodo y recalcular las puntuaciones por ensayo con los checksums publicados, para verificar los resultados del artículo sobre duración y padding.
-- **Análisis del efecto del padding en la evaluación**: comparar las puntuaciones con relleno de ceros y con repetición en los modelos de ASVspoof 2019, usando el parámetro de padding de los scripts, para estudiar la sensibilidad del EER a esta decisión de preprocesado.
-- **Línea base para nuevos detectores de voz clonada**: usar RawGAT-ST (EER 1,51 % en ASVspoof 2019 LA eval) y XLS-R + AASIST (EER 6,95 % en ASVspoof 5 eval) como referencias cuantitativas al desarrollar y comparar nuevos clasificadores.
-- **Auditoría de sistemas de verificación de hablante**: integrar la puntuación `logit(bona fide) − logit(spoof)` como señal auxiliar en un pipeline de investigación de ASV para marcar segmentos sospechosos de síntesis, siempre en entorno controlado y no en producción.
-- **Estudio comparativo de arquitecturas CM**: contrastar el rendimiento de un front-end clásico (RawNet2) frente a un front-end auto-supervisado (XLS-R 300M) sobre la misma base ASVspoof 5, con umbrales EER de desarrollo documentados.
-- **Docencia y formación en evaluación de biometría de voz**: emplear los cuatro checkpoints y el protocolo CloneEval como material práctico para ilustrar fugas de datos (selección de checkpoint sobre evaluación) y buenas prácticas de validación.
-- **Investigación sobre robustez a duración de audio**: explotar la ventana fija de 4 s y el relleno por repetición para estudiar cómo varía la detección en clips más cortos que la ventana.
+- **Reproduccion de resultados academicos en anti-spoofing**: cargar los checkpoints con los scripts de puntuacion del registro Zenodo (`code/scoring_cm/`) para replicar las cifras del articulo arXiv:2612.14852 y comparar protocolos de evaluacion.
+- **Estudio del efecto de la duracion y el relleno en CMs**: el protocolo CloneEval esta disenado para medir como varian las puntuaciones al rellenar con ceros frente a repeticion en audios mas cortos que la ventana de 4 segundos, un escenario habitual en muestras cortas de voz clonada.
+- **Linea base para investigacion en deteccion de deepfakes de voz**: comparar nuevos detectores contra RawGAT-ST (EER 1,51 % en ASVspoof 2019 LA) y RawNet2 (EER 4,91 %) como referencias publicadas y verificables por SHA-256.
+- **Evaluacion de modelos SSL para anti-spoofing**: usar XLS-R 300M + AASIST como punto de partida para estudiar el impacto de afinar un front-end wav2vec 2.0 en tareas de contramedida (EER 6,95 % en ASVspoof 5).
+- **Analisis de calibracion de umbrales**: emplear los umbrales θ_dev publicados y las puntuaciones por ensayo del registro Zenodo para estudiar el compromiso entre falsos positivos y falsos negativos en distintos subconjuntos de ataque.
+- **Validacion de pipelines de puntuacion**: los checksums SHA-256 de cada checkpoint permiten verificar la integridad de los pesos en entornos de investigacion reproducibles.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Base de entrenamiento | Partición de evaluación | EER | min t-DCF |
+| Modelo | Dataset de evaluacion | EER (%) | min t-DCF | Notas |
 |---|---|---|---|---|
-| RawGAT-ST | ASVspoof 2019 LA train | ASVspoof 2019 LA eval | 1,51 % | 0,0508 |
-| RawNet2 | ASVspoof 2019 LA train | ASVspoof 2019 LA eval | 4,91 % | 0,1301 |
-| RawNet2 | ASVspoof 5 train | ASVspoof 5 eval | no disponible | no disponible |
-| XLS-R 300M + AASIST | ASVspoof 5 train | ASVspoof 5 eval | 6,95 % | no disponible |
+| RawGAT-ST | ASVspoof 2019 LA eval | 1,51 | 0,0508 | Seleccion de checkpoint uso la particion de eval |
+| RawNet2 (ASVspoof 2019) | ASVspoof 2019 LA eval | 4,91 | 0,1301 | Seleccion de checkpoint uso la particion de eval |
+| RawNet2 (ASVspoof 5) | ASVspoof 5 dev | 29,73 | No disponible | Umbral θ_dev = 12,665365; EER de evaluacion no publicado |
+| XLS-R 300M + AASIST | ASVspoof 5 dev / eval | 0,900 (dev) / 6,95 (eval) | No disponible | Umbral θ_dev = 9,263214 |
 
-EER de desarrollo con relleno por repetición: RawNet2 (ASVspoof 5) 29,73 % con umbral θ_dev = 12,665365; XLS-R + AASIST (ASVspoof 5) 0,900 % con umbral θ_dev = 9,263214. Los autores advierten que las cifras de ASVspoof 2019 LA no se calculan sobre datos independientes de la selección del checkpoint. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, por no ser aplicables a un modelo de clasificación de audio.
+No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU o HumanEval, no aplicables a un clasificador de audio) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. El repositorio ocupa 1,4 GB, lo que sugiere que los checkpoints caben en GPUs de consumo, pero no se publican cifras de memoria.
-- GPU recomendadas: no disponible. Por el tamaño del front-end XLS-R 300M, una GPU con al menos 8-16 GB de VRAM es un punto de partida razonable para ese checkpoint, pero es una estimación no confirmada por los autores.
-- Cabe en GPU de consumo: probablemente sí para RawNet2 y RawGAT-ST; para XLS-R + AASIST no confirmado.
-- Opciones de despliegue: scripts de puntuación del registro de Zenodo (`code/scoring_cm/`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo. El modelo XLS-R requiere además el checkpoint fairseq `xlsr2_300m.pt` (SHA-256 `b0892759…5d80ed9`), no incluido en el repositorio.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 1,4 GB, por lo que cada checkpoint individual es manejable en GPU consumer. El modelo XLS-R 300M + AASIST es el mas pesado y requiere ademas el checkpoint `xlsr2_300m.pt` de fairseq (no incluido).
+- GPU recomendadas: no se especifican en la model card. Por tamano, cualquier GPU con al menos 4-8 GB de VRAM deberia poder cargar los modelos RawNet2 y RawGAT-ST; XLS-R 300M + AASIST necesita mas memoria (estimacion no disponible).
+- Cabe en GPU consumer: previsiblemente si para RawNet2 y RawGAT-ST; para XLS-R + AASIST no hay dato confirmado.
+- Opciones de despliegue: los scripts de puntuacion del registro Zenodo (`code/scoring_cm/`) sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto (ventana) | EER ASVspoof 2019 LA eval | Licencia | Disponibilidad |
+| Modelo | Parametros | Ventana de entrada | EER (ASVspoof 2019 LA) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CloneEval-CM RawGAT-ST | no disponible | 4,04 s | 1,51 % | CC BY 4.0 | Hugging Face |
-| CloneEval-CM RawNet2 (2019) | no disponible | 4,04 s | 4,91 % | CC BY 4.0 | Hugging Face |
-| CloneEval-CM XLS-R + AASIST | 300M (front-end) | 4,04 s | no aplica (eval en ASVspoof 5: 6,95 %) | CC BY 4.0 | Hugging Face |
-| AASIST (clovaai) | no disponible | variable | referencia del repositorio original | licencia del repositorio original | GitHub |
-| SSL_Anti-spoofing | XLS-R 300M | variable | no disponible | licencia del repositorio original | GitHub |
+| RawGAT-ST (este repo) | No disponible | 4,04 s a 16 kHz | 1,51 % | CC BY 4.0 | Hugging Face + Zenodo |
+| RawNet2 (este repo) | No disponible | 4,04 s a 16 kHz | 4,91 % | CC BY 4.0 | Hugging Face + Zenodo |
+| XLS-R 300M + AASIST (este repo) | ~300M (front-end) | 4,04 s a 16 kHz | No evaluado en 2019 LA (6,95 % en ASVspoof 5) | CC BY 4.0 | Hugging Face + Zenodo |
+| Modelos AASIST de referencia (clovaai/aasist) | No disponible | Variable | ~0,83 % reportado en la literatura | Licencia del repo original | GitHub |
 
-La comparativa con alternativas comerciales o de otros laboratorios no está disponible en la información proporcionada. Los modelos de referencia citados (AASIST, SSL_Anti-spoofing) son los repositorios de código de los que derivan estos checkpoints, no alternativas independientes evaluadas en el mismo protocolo.
+La comparativa con modelos externos concretos no esta disponible en la informacion proporcionada; los cuatro checkpoints del repositorio comparten protocolo y codigo de puntuacion, lo que facilita la comparacion interna.
 
 ## Limitaciones y advertencias
 
-- **No son detectores para producción**: la propia model card indica que son baselines de investigación para reproducir el estudio.
-- **Fuga de datos en ASVspoof 2019**: RawGAT-ST y RawNet2 (2019) usan la partición de evaluación para seleccionar el checkpoint, por lo que sus EER de 1,51 % y 4,91 % están optimistas.
-- **Metadatos incompletos en RawNet2 (ASVspoof 5)**: no se conservaron configuración ni log de entrenamiento, y no hay EER por época de desarrollo.
-- **Modelo no publicado**: el XLS-R + SLS del estudio no se libera por falta de licencia de su back-end, lo que impide reproducir esa parte del estudio.
-- **Dependencia externa**: el checkpoint XLS-R + AASIST necesita el peso fairseq `xlsr2_300m.pt`, que no se incluye en el repositorio.
-- **Riesgo de alucinación**: no aplica en el sentido generativo, pero sí existe riesgo de falsos negativos y falsos positivos en la clasificación; el umbral EER de desarrollo de RawNet2 (ASVspoof 5) es 29,73 %, muy alto.
-- **Idioma**: solo se declara inglés; el comportamiento en otras lenguas no está documentado.
-- **Licencia**: pesos bajo CC BY 4.0, que permite uso comercial con atribución, pero los datos de entrenamiento (ASVspoof 2019 LA y ASVspoof 5, Open Data Commons Attribution License 1.0) imponen obligaciones de citación; el código de entrenamiento conserva las licencias de sus repositorios de origen.
-- **Entrada fija**: la ventana de ~4 s y el padding por repetición o ceros condicionan fuertemente las puntuaciones; usar un padding distinto al del estudio invalida la comparación con los umbrales publicados.
-- **Sin cuantizaciones ni formatos de despliegue ligero**: solo se distribuyen pesos PyTorch `.pth`.
+- **No aptos para produccion**: la model card indica explicitamente que son lineas base de investigacion, no detectores para uso real.
+- **Fuga en la seleccion de checkpoint**: en RawGAT-ST y RawNet2 (ASVspoof 2019) el checkpoint se eligio usando la particion de evaluacion, por lo que las cifras de EER y min t-DCF no son estrictamente independientes.
+- **Rendimiento bajo en ASVspoof 5**: RawNet2 (ASVspoof 5) presenta un EER de desarrollo del 29,73 %, muy superior al de las otras variantes.
+- **Dependencia externa no incluida**: XLS-R 300M + AASIST requiere el checkpoint `xlsr2_300m.pt` de fairseq, que no forma parte del repositorio.
+- **Modelo no publicado**: el modelo XLS-R + SLS usado en el estudio no se libera por falta de licencia de su back-end.
+- **Ventana fija de ~4 segundos**: los audios mas largos se truncan a las primeras N muestras y los mas cortos se rellenan, lo que puede afectar a la deteccion en grabaciones de otra duracion.
+- **Sesgo de dominio**: entrenados exclusivamente sobre ASVspoof 2019 LA y ASVspoof 5 (datos en ingles); el rendimiento fuera de esas condiciones no esta caracterizado.
+- **Licencias de datos**: los pesos son CC BY 4.0, pero el uso requiere citar ASVspoof 2019 LA y ASVspoof 5 (ODC-By 1.0); el codigo de entrenamiento conserva las licencias de los repositorios originales.
+- **Riesgo de alucinacion**: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea (falsos positivos y falsos negativos) sin garantias de calibracion fuera del dominio de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VSB-ComTech/CloneEval-CM
-- Registro de Zenodo (protocolo, código de puntuación, puntuaciones por ensayo y checksums): https://doi.org/10.5281/zenodo.24539652
+- Hugging Face: https://huggingface.co/VSB-ComTech/CloneEval-CM
+- Registro Zenodo (protocolo, codigo de puntuacion, puntuaciones por ensayo y checksums): https://doi.org/10.5281/zenodo.24539652
+- Preprint arXiv: https://arxiv.org/abs/2612.14852
 - Repositorio AASIST (clovaai/aasist, commit `a04c9863`): https://github.com/clovaai/aasist
-- Repositorio SSL_Anti-spoofing (commit `4acaa61d`): no disponible como enlace directo en la información proporcionada
-- Checkpoint fairseq XLS-R 300M (`xlsr2_300m.pt`): no disponible como enlace directo en la información proporcionada
-- Artículo asociado: *Beyond Silence: How Duration and Input Padding Affect the Evaluation of Spoofing Countermeasures Against Voice Clones* (sometido; sin enlace disponible)
-- Contacto: Pavol Partila (pavol.partila@vsb.cz), Michal Pytlík, ComTech Lab, VSB – Technical University of Ostrava
+- Codigo SSL_Anti-spoofing (commit `4acaa61d`): no disponible como URL directa en la informacion proporcionada
+- ComTech Lab, VSB – Technical University of Ostrava: https://livinglab.vsb.cz/comtech-lab/
+- Contacto: Pavol Partila (pavol.partila@vsb.cz), Michal Pytlik

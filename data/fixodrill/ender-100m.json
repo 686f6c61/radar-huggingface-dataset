@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 127,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": 100780800,
   "parameters_human": "100.8M",
@@ -53,11 +53,5 @@
   "renamed_to": "Fixodrill/Tessra-100M",
   "renamed_at": "2026-12-16T03:46:14.364Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kopitiam - Lowyat.NET",
-      "url": "https://forum.lowyat.net/Kopitiam",
-      "snippet": "While Kopitiam is a place to hang out and chat, annoying threads which make no sense at all will be deleted and offenders warned. …Read more"
-    }
-  ]
+  "sources": []
 }

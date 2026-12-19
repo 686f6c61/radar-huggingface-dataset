@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "tuliovianna/chess-book-ocr",
+  "slug": "tuliovianna-chess-book-ocr",
+  "author": "tuliovianna",
+  "url": "https://huggingface.co/tuliovianna/chess-book-ocr",
+  "created_at": "2026-12-18T21:25:40.000Z",
+  "updated_at": "2026-12-18T21:52:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "chess",
+    "ocr",
+    "text-recognition",
+    "pgn",
+    "fen",
+    "image-to-text",
+    "en",
+    "base_model:PaddlePaddle/PP-OCRv6_medium_rec_safetensors",
+    "base_model:finetune:PaddlePaddle/PP-OCRv6_medium_rec_safetensors",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 162831502,
+  "storage_human": "163 MB",
+  "context_length": null,
+  "base_model": "PaddlePaddle/PP-OCRv6_medium_rec_safetensors",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -43,6 +43,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — BirdNET-Go. Separate checks of weight precision and input shape.",
+      "metric": "Weight download (MB)",
+      "value": 173.9
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — BirdNET-Go. Separate checks of weight precision and input shape.",
+      "metric": "TABMON clips with same top class for underlying FP16 and gallery FP32 (count out of 1474)",
+      "value": 1472
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — BirdNET-Go. Separate checks of weight precision and input shape.",
+      "metric": "Denominator for tabmon clips with same top class for underlying fp16 and gallery fp32",
+      "value": 1474
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — BirdNET-Go. Separate checks of weight precision and input shape.",
+      "metric": "Clips with identical confidence vectors and embeddings for fixed and dynamic inputs (count out of 24)",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — BirdNET-Go. Separate checks of weight precision and input shape.",
+      "metric": "Denominator for clips with identical confidence vectors and embeddings for fixed and dynamic inputs",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — BirdNET-Go. Separate checks of weight precision and input shape.",
+      "metric": "Gallery FP32 model (MB)",
+      "value": 344.6
+    }
+  ],
   "sources": []
 }

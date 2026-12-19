@@ -2,88 +2,83 @@
 
 ## Resumen
 
-woof-textfiller-0.8B-4bit-v2.1 es un modelo de lenguaje especializado desarrollado por ConwayResearch (con atribución a Underdog en la licencia) cuyo propósito concreto es generar el texto que debe introducirse en un campo de formulario de un navegador, a partir de un objetivo de usuario y del contexto de la página. No es un modelo de propósito general: está entrenado y empaquetado para una tarea de relleno de campos dentro de flujos de automatización de navegador.
+woof-textfiller-0.8B-4bit-v2.1 es un modelo de lenguaje de 752 millones de parámetros desarrollado por ConwayResearch (bajo la marca Loyal AI) y especializado en una tarea muy concreta: generar el texto que debe introducirse en un campo de formulario de un navegador a partir del objetivo del usuario y del contexto de la página. No es un modelo de propósito general, sino un componente de automatización web que devuelve el valor del campo como un objeto JSON de texto.
 
-El modelo tiene 752.393.024 parámetros totales (aproximadamente 0,75B) y se distribuye en dos formatos: pesos MLX para Apple Silicon y pesos GGUF para runtimes compatibles. La variante indicada en el nombre, "4bit", sugiere cuantización de 4 bits, aunque la model card no detalla el esquema exacto. El repositorio ocupa 1,0 GB.
+El modelo se distribuye en dos formatos: una carpeta `mlx/` para Apple Silicon y una carpeta `gguf/` para runtimes GGUF compatibles, lo que facilita su ejecución local en portátiles y equipos de sobremesa sin GPU de datacenter. Su tamaño reducido (0,8B) y su cuantización a 4 bits lo sitúan en la categoría de modelos ligeros orientados a inferencia en el borde, pensados para integrarse en agentes de navegador que rellenan formularios de forma autónoma.
 
-Su relevancia es acotada pero clara: cubre un nicho de automatización web donde un modelo pequeño y local puede sustituir a un LLM grande para una subtarea muy delimitada (devolver el valor de un campo como objeto JSON), reduciendo coste y latencia. La licencia CC BY-NC 4.0 restringe el uso comercial sin licencia aparte.
+Su relevancia actual radica en la creciente demanda de agentes de navegador capaces de operar interfaces web de forma fiable y con baja latencia. Al estar especializado en el relleno de campos y no en razonamiento general, el modelo puede ejecutarse localmente con requisitos de hardware modestos, lo que reduce costes y evita enviar contexto sensible de la página a servicios externos. La licencia CC BY-NC 4.0 restringe el uso comercial sin acuerdo adicional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de lenguaje; no se detalla en la model card) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible |
+| Parámetros totales | 752.393.024 (aproximadamente 0,8B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (según el nombre del modelo); pesos MLX y GGUF |
+| Tipos de cuantización | 4 bits (según el nombre del modelo); formatos MLX y GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | CC BY-NC 4.0 (uso comercial requiere licencia aparte) |
+| Licencia | CC BY-NC 4.0 |
 | Formato de pesos | safetensors (MLX) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de tratarse de un modelo de lenguaje. Por el tamaño (0,75B parámetros) y el formato de distribución (MLX y GGUF), encaja en la categoría de modelos pequeños optimizados para inferencia local. No se especifica si emplea atención estándar, atención lineal u otra variante, ni el número de capas, dimensión oculta o cabezas de atención.
+La información disponible no detalla la arquitectura interna del modelo (tipo de transformer, número de capas, dimensiones de atención, mecanismo de atención, etc.). El nombre del modelo indica una cuantización a 4 bits y los metadatos del Hub confirman un total de 752.393.024 parámetros en los pesos completos, lo que corresponde a un modelo de aproximadamente 0,8B.
 
-Tampoco se documentan los datos de entrenamiento: no hay información sobre el número de tokens, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La única pista sobre el dominio de entrenamiento es la descripción funcional: generación del valor de un campo de navegador a partir de un objetivo de usuario y contexto de página, con salida en formato JSON. No se detalla ninguna innovación técnica (decodificación especulativa, attention linear, etc.).
+Tampoco se han publicado datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card únicamente describe la tarea objetivo (generar el texto de un campo de navegador a partir del objetivo del usuario y el contexto de la página) y el formato de salida (un objeto JSON de texto). No se dispone de información sobre el dataset de entrenamiento ni sobre si el modelo deriva de un modelo base conocido.
 
 ## Capacidades
 
-- Generación de texto orientada a una tarea concreta: producir el valor a introducir en un campo de formulario web.
-- Salida estructurada: devuelve el valor del campo como objeto JSON de texto.
-- Condicionamiento por contexto: acepta el objetivo del usuario, el campo seleccionado y el contexto de la página como entradas.
-- Integración en automatización de navegador (etiqueta browser-automation).
-- Ejecución local en Apple Silicon mediante MLX y en runtimes GGUF compatibles.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Capacidad conversacional (etiqueta conversational).
-- No se documentan capacidades de razonamiento multi-paso, tool calling, visión, audio ni modo de pensamiento.
+- Generación de texto orientada al relleno de campos de formulario en navegador.
+- Interpretación del objetivo del usuario y del contexto de la página para producir el valor del campo.
+- Salida estructurada en formato JSON de texto, lo que facilita su integración en pipelines de automatización.
+- Integración con runtimes locales de MLX (Apple Silicon) y GGUF.
+- Soporte de conversación según los tags del Hub (`conversational`), aunque no se detallan capacidades multi-turno.
+- No se documentan capacidades de razonamiento general, código, matemáticas, visión, audio, tool calling ni agentes multi-paso más allá de la tarea específica de relleno de campos.
 
 ## Casos de uso
 
-- Relleno automático de formularios web: dado un objetivo de usuario y el contexto de la página, el modelo genera el valor adecuado para el campo seleccionado y lo devuelve en JSON, listo para inyectarse en el DOM mediante un script de automatización.
-- Testing end-to-end de formularios: en pipelines de QA, el modelo puede generar valores plausibles para campos de prueba sin mantener fixtures manuales, acelerando la creación de escenarios.
-- Automatización de tareas repetitivas en el navegador: agentes de RPA que rellenan campos de alta, búsqueda o configuración pueden delegar en este modelo la generación del texto, manteniendo la lógica del agente separada de la generación del valor.
-- Asistentes de accesibilidad: un asistente que ayude a un usuario con dificultades motoras a completar formularios puede usar el modelo para proponer el contenido del campo a partir de la intención expresada.
-- Extracción y normalización de datos de contexto: el modelo puede transformar información dispersa de la página en un valor de campo coherente, útil en flujos de scraping con escritura.
-- Prototipado local en Apple Silicon: desarrolladores que trabajan en Mac pueden probar el flujo completo de relleno con MLX sin depender de APIs externas, reduciendo coste y latencia durante el desarrollo.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en formato GGUF, el contexto de la página no sale del dispositivo, lo que encaja en escenarios con datos sensibles.
+- Relleno automático de formularios web: el modelo recibe el objetivo del usuario, el campo seleccionado y el contexto de la página, y devuelve el valor a introducir en JSON; es adecuado porque su tarea está acotada y su salida estructurada simplifica la integración con el agente de navegador.
+- Agentes de navegador en local: al ejecutarse en MLX o GGUF, puede desplegarse en un portátil Apple Silicon o en un equipo con CPU, evitando enviar el contexto de la página (que puede contener datos personales) a servicios externos.
+- Automatización de pruebas de interfaz: puede generar valores de entrada realistas para campos de formulario en suites de test end-to-end, reduciendo el trabajo manual de definir datos de prueba.
+- Asistentes de accesibilidad: un agente que ayuda a usuarios con dificultades motoras a completar formularios puede usar el modelo para proponer el contenido de cada campo a partir del objetivo declarado por el usuario.
+- Extracción y normalización de datos en formularios: dado un contexto de página y un objetivo, el modelo puede producir el valor en el formato esperado por el campo, útil en procesos de migración o carga masiva de datos.
+- Prototipado de agentes de automatización web: por su tamaño reducido y su licencia no comercial, es adecuado para investigación y prototipos en entornos académicos o de evaluación interna antes de escalar a un modelo mayor.
+- Relleno de formularios en entornos con recursos limitados: su cuantización a 4 bits y su tamaño de 0,8B permiten ejecutarlo en hardware modesto, lo que lo hace viable en dispositivos de borde o en contenedores con poca memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 752M parámetros en 4 bits, el peso ronda los 0,4 GB; el repositorio completo ocupa 1,0 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo con 4-8 GB de memoria.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) para la variante GGUF; en Apple Silicon, la variante MLX se ejecuta en el chip unificado.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con 4 GB o más, y en Macs con Apple Silicon mediante MLX.
-- Opciones de despliegue: llama.cpp y runtimes GGUF compatibles para la carpeta `gguf/`; MLX para la carpeta `mlx/` en Apple Silicon. La model card indica mantener juntos los archivos del directorio seleccionado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 752 millones de parámetros en cuantización de 4 bits, el peso del modelo ronda los 0,4-0,5 GB, por lo que la inferencia cabe holgadamente en menos de 1-2 GB de memoria.
+- GPU recomendadas: no se especifican; el formato MLX está pensado para Apple Silicon (series M1, M2, M3, M4) y el formato GGUF para CPU o GPU con runtimes compatibles.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2 GB de VRAM, aunque no se han publicado requisitos oficiales.
+- Opciones de despliegue: MLX (Apple Silicon) y runtimes GGUF compatibles (por ejemplo, llama.cpp u Ollama, aunque no se confirman explícitamente en la model card).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos directamente comparables en la información proporcionada. Se trata de un modelo de nicho (relleno de campos de navegador) de 0,75B parámetros, sin datos públicos de rendimiento que permitan una comparación rigurosa con alternativas de la misma categoría.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es una especialización de nicho (relleno de campos de navegador) y no se han publicado comparativas con alternativas de la misma categoría.
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| woof-textfiller-0.8B-4bit-v2.1 | 752M | no disponible | CC BY-NC 4.0 | Especializado en relleno de campos de navegador |
-| Alternativas comparables | no disponible | no disponible | no disponible | Sin datos en la información disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| woof-textfiller-0.8B-4bit-v2.1 | 752.393.024 | no disponible | no disponible | CC BY-NC 4.0 | Hugging Face (MLX y GGUF) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: el uso comercial está prohibido sin una licencia separada; hay que contactar con license@conway.tech. Los componentes upstream conservan sus licencias originales (LICENSE-APACHE).
-- Modelo de nicho: no está pensado para generación de texto general, razonamiento, código o matemáticas; su uso fuera del relleno de campos de navegador no está respaldado por la documentación.
-- Sin información sobre sesgos: la model card no documenta sesgos conocidos ni evaluación de equidad.
-- Riesgo de alucinación: como todo modelo generativo, puede producir valores de campo incorrectos o inventados; en producción conviene validar la salida antes de inyectarla en el DOM.
-- Idiomas no declarados: no se especifica qué lenguas soporta, lo que impide garantizar calidad multilingüe.
-- Contexto no documentado: se desconoce la longitud máxima de contexto, lo que limita la planificación de páginas con mucho contenido.
-- Sin benchmarks: no hay métricas públicas que permitan estimar su precisión en la tarea objetivo.
-- Madurez baja: 39 descargas y 1 like en el momento de la consulta, lo que sugiere poca validación por parte de la comunidad.
-- Dependencia de formato: la variante MLX requiere Apple Silicon y la GGUF un runtime compatible; hay que mantener los archivos del directorio juntos.
+- Licencia CC BY-NC 4.0: el uso comercial requiere una licencia separada (contacto indicado en la model card: license@conway.tech). Los componentes upstream mantienen sus licencias originales (LICENSE-APACHE).
+- Tarea muy acotada: el modelo está especializado en generar el valor de un campo de navegador; no debe esperarse razonamiento general, código ni matemáticas.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasa de alucinación; en una tarea de relleno de campos, un valor incorrecto puede tener consecuencias directas en formularios reales.
+- Idiomas soportados no disponibles: se desconoce si el modelo funciona correctamente en castellano u otros idiomas distintos del inglés.
+- Longitud de contexto no disponible: no se puede garantizar el manejo de páginas con contextos extensos.
+- Sesgos conocidos: no se han documentado.
+- Caveat para producción: la licencia no comercial y la ausencia de benchmarks y de documentación de arquitectura y entrenamiento hacen recomendable evaluar el modelo en el caso de uso concreto antes de integrarlo en un flujo productivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ConwayResearch/woof-textfiller-0.8B-4bit-v2.1
-- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
-- Contacto para licencia comercial: license@conway.tech
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/ConwayResearch/woof-textfiller-0.8B-4bit-v2.1
+- Loyal AI: https://loyal.ai/
+- Contacto de licencias comerciales: license@conway.tech

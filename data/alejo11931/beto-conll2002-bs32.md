@@ -2,82 +2,91 @@
 
 ## Resumen
 
-BETO-CoNLL2002-bs32 es un modelo de reconocimiento de entidades nombradas (NER) en espanol, desarrollado por el usuario Alejo11931, que consiste en un ajuste fino (fine-tuning) del modelo base BETO (BERT en espanol) sobre el conjunto de datos CoNLL2002. El modelo resuelve la tarea de clasificacion de tokens para identificar y clasificar entidades nombradas en textos en espanol, concretamente personas (PER), organizaciones (ORG) y lugares (LOC).
+BETO-CoNLL2002-bs32 es un modelo de clasificacion de tokens (reconocimiento de entidades nombradas, NER) en espanol, obtenido mediante fine-tuning del modelo base BETO (dccuchile/bert-base-spanish-wwm-uncased) sobre el corpus CoNLL2002. Lo desarrolla el usuario Alejo11931 y esta publicado en Hugging Face bajo la libreria transformers con pesos en formato safetensors. El modelo identifica cuatro categorias de entidades: personas, organizaciones, lugares y entidades miscelaneas.
 
-El ajuste se realizo durante 10 epocas con un tamano de lote de 32, partiendo de la arquitectura BERT. Con 109.267.209 parametros totales, se trata de un modelo encoder-only de tamano base, adecuado para tareas de extraccion de informacion y etiquetado secuencial en produccion. Su relevancia radica en que BETO es uno de los modelos BERT preentrenados en espanol mas utilizados, y este ajuste especifico ofrece una solucion directa para NER en espanol mediante la libreria Transformers.
+Se trata de un BERT base con 109,3 millones de parametros y arquitectura transformer encoder. El fine-tuning se realizo con batch 32, 10 epocas, learning rate 2e-5 y semilla 42, conservando el checkpoint con mayor F1 de validacion. En el conjunto de prueba alcanza un F1 de 0,805 y una accuracy de 0,971, resultados razonables para NER en espanol sobre CoNLL2002.
 
-El repositorio tiene un tamano de 0,4 GB, incluye los pesos en formato safetensors y el tokenizador, y se publico el 15 de diciembre de 2026. No dispone de descargas ni likes en el momento de la consulta, y no se especifica licencia ni idiomas soportados en los metadatos del Hub.
+Su relevancia es practica: ofrece un punto de partida ligero y desplegable para tareas de extraccion de entidades en espanol (personas, organizaciones, lugares) en pipelines de procesamiento de texto, aunque su adopcion es muy baja (68 descargas) y no dispone de licencia declarada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder-only), clasificacion de tokens |
+| Arquitectura | BERT base (transformer encoder, 12 capas) |
 | Parametros totales | 109.267.209 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo card indica espanol) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (BETO base admite hasta 512 tokens, segun el modelo base) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16 segun repo) |
+| Idiomas soportados | espanol (segun model card: language: es) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura BERT, un transformer encoder-only, en su variante BETO (BERT preentrenado en espanol). Sobre esta base se realizo un ajuste fino para clasificacion de tokens (token classification), anadiendo una cabeza de clasificacion para etiquetar cada token con las categorias del esquema CoNLL2002: PER (personas), ORG (organizaciones) y LOC (lugares), junto con las etiquetas necesarias para delimitar las entidades (esquema BIO/BIOES del conjunto).
+El modelo es un fine-tuning de dccuchile/bert-base-spanish-wwm-uncased, un BERT base entrenado con whole word masking sobre un corpus en espanol. La tarea de fine-tuning es token classification para NER sobre CoNLL2002, con etiquetas de personas (PER), organizaciones (ORG), lugares (LOC) y miscelaneas (MISC).
 
-El entrenamiento se llevo a cabo sobre el conjunto de datos CoNLL2002 en espanol, durante 10 epocas con un tamano de lote de 32. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, la tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion o validacion cruzada. Tampoco se documenta el uso de RLHF, DPO ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento empleo batch 32, 10 epocas, learning rate 2e-5 y semilla 42, guardando el checkpoint con mejor F1 en validacion. No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas como DPO o RLHF (no aplicables en un modelo encoder de clasificacion). Tampoco se detallan innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) en textos en espanol.
-- Identificacion de tres tipos de entidades: PER (personas), ORG (organizaciones) y LOC (lugares).
-- Clasificacion de tokens con esquema de etiquetado CoNLL2002 (incluye etiquetas de delimitacion de entidades).
-- Integracion directa con la libreria Transformers mediante el pipeline `token-classification`.
-- Procesamiento de texto en espanol (idioma de entrenamiento).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, vision ni audio.
-- No se documentan capacidades multilingues; el modelo card indica uso en textos en espanol.
+- Reconocimiento de entidades nombradas en espanol: personas, organizaciones, lugares y miscelaneas.
+- Clasificacion de tokens a nivel de secuencia (pipeline token-classification de transformers).
+- Procesamiento de texto en espanol con tokenizacion WordPiece del modelo base.
+- Integracion con la libreria transformers y endpoints compatibles (tag endpoints_compatible).
+- No soporta generacion de texto, tool calling, agentes, vision ni audio (es un encoder de clasificacion).
+- Capacidades multilingues: limitadas al espanol segun la model card.
 
 ## Casos de uso
 
-- Extraccion de entidades en documentos legales: el modelo puede procesar contratos o sentencias en espanol para identificar nombres de personas, organizaciones y ubicaciones mencionadas, facilitando la indexacion y busqueda estructurada de informacion.
-- Analisis de noticias y prensa: permite extraer automaticamente personas, organizaciones y lugares de articulos periodisticos en espanol, lo que resulta util para sistemas de seguimiento de entidades y construccion de grafos de conocimiento.
-- Enriquecimiento de bases de datos CRM: al procesar correos o notas de clientes, el modelo identifica nombres de personas y empresas para poblar campos estructurados y reducir la introduccion manual de datos.
-- Procesamiento de curriculos y solicitudes: extraccion de nombres de personas, empresas y ubicaciones en CVs y formularios en espanol para automatizar la clasificacion de candidatos.
-- Moderacion y anonimizacion de contenido: deteccion de entidades personales (PER) y lugares (LOC) en textos para aplicar tecnicas de seudonimizacion o redaccion conforme a normativas de privacidad.
-- Pipeline de busqueda semantica: el modelo etiqueta entidades en un corpus documental en espanol, permitiendo filtrar y recuperar documentos por persona, organizacion o lugar.
-- Analisis de redes sociales: extraccion de menciones a personas, organizaciones y lugares en publicaciones en espanol para estudios de opinion o monitorizacion de marca.
+- Extraccion de entidades en documentos legales o administrativos en espanol: el modelo etiqueta personas, organizaciones y lugares en contratos o expedientes, facilitando la indexacion y busqueda estructurada.
+- Enriquecimiento de bases de datos y CRM: procesar descripciones de clientes o notas para poblar campos de organizacion y localizacion de forma automatica.
+- Analisis de noticias y prensa: detectar entidades en articulos para construir grafos de conocimiento o sistemas de seguimiento de menciones.
+- Preprocesado para pipelines de busqueda y recuperacion: anadir metadatos de entidades a documentos antes de indexarlos en un motor de busqueda.
+- Anonimizacion o pseudonimizacion parcial: identificar nombres de personas y lugares en textos para aplicar reglas de privacidad antes de su publicacion.
+- Clasificacion de tickets o correos: extraer organizaciones y ubicaciones de solicitudes de soporte para enrutarlas al departamento o region correcta.
+- Linea base para investigacion en NER en espanol: servir como referencia reproducible (semilla 42, hiperparametros documentados) para comparar con otros fine-tunings sobre CoNLL2002.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de prueba reportados en la model card:
+
+| Metrica | Valor |
+|---|---|
+| Precision | 0,786499 |
+| Recall | 0,824951 |
+| F1 | 0,805266 |
+| Accuracy | 0,970707 |
+
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo BERT base de 109 millones de parametros, la inferencia en precision fp32 requiere aproximadamente 0,4-0,5 GB de VRAM; en fp16 aproximadamente 0,2-0,3 GB. No se dispone de cifras oficiales del autor.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente para inferencia en fp32; se puede ejecutar en GPU consumer como GTX 1050, RTX 2060, RTX 3060, RTX 4090, asi como en A100 o H100 para despliegues de alto throughput.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: Transformers (pipeline `token-classification`), y en general cualquier runtime compatible con BERT/safetensors (por ejemplo, ONNX Runtime, TorchScript, o servidores de inferencia que soporten modelos BERT). No se documenta compatibilidad especifica con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en fp32 para 109 M de parametros, y menos de 0,5 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en CPU con latencia aceptable para lotes pequenos.
+- Cabe en GPU de consumo: si, incluidas GTX 1050, RTX 2060, RTX 3050, RTX 4090, entre otras.
+- Opciones de despliegue: transformers (pipeline token-classification), endpoints compatibles, ONNX Runtime; tambien es posible exportar a otros formatos, aunque no se documenta en la ficha.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 CoNLL2002 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BETO-CoNLL2002-bs32 (este modelo) | 109.267.209 | no disponible | NER en espanol (CoNLL2002) | no disponible | Hugging Face (0 descargas) |
-| BETO base (dccuchile/bert-base-spanish-wwm-cased) | ~110 M | 512 tokens (BERT estandar) | Modelo base preentrenado en espanol | no disponible en esta informacion | Hugging Face |
-| Modelos NER en espanol basados en BETO (p. ej. ajustes sobre CoNLL2002) | ~110 M | 512 tokens (BERT estandar) | NER en espanol | variable segun autor | Hugging Face |
+| BETO-CoNLL2002-bs32 | 109,3 M | no disponible | 0,805 | no disponible | Hugging Face (68 descargas) |
+| BETO base (dccuchile) | 109,3 M | 512 tokens | no aplica (sin fine-tuning NER) | no disponible en esta ficha | Hugging Face |
+| Otros fine-tunings de BETO para CoNLL2002 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre este ajuste y otras alternativas de NER en espanol, ya que no se han publicado benchmarks en la informacion disponible.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos; al entrenarse sobre CoNLL2002, el modelo puede reflejar los sesgos del corpus (dominio periodistico y geografico concreto).
-- Riesgo de alucinacion: al ser un modelo de clasificacion de tokens (no generativo), el riesgo de alucinacion se manifiesta como falsos positivos o etiquetados incorrectos de entidades, especialmente en textos fuera del dominio de entrenamiento.
-- Limitaciones de contexto o idioma: el modelo esta entrenado con datos en espanol de CoNLL2002; su rendimiento puede degradarse con textos de otros ambitos, otras variantes del espanol o estructuras diferentes a las del conjunto de entrenamiento, tal como advierte el propio model card. No se especifica la longitud maxima de contexto en los metadatos.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible en los metadatos del Hub, por lo que no se puede confirmar si permite uso comercial; es necesario contactar con el autor o revisar el repositorio antes de usarlo en produccion.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad; no se publican metricas de evaluacion (F1, precision, recall) en la informacion disponible, por lo que se recomienda evaluarlo sobre un conjunto de validacion propio antes de desplegarlo. La fecha de creacion (diciembre de 2026) y la ausencia de documentacion adicional limitan la confianza en su reproducibilidad.
+- Licencia no declarada: no se especifica si el uso comercial esta permitido; conviene contactar con el autor o consultar la licencia del modelo base antes de usarlo en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de BETO, hereda los sesgos del corpus de entrenamiento del modelo base.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero puede producir etiquetas erroneas en entidades ambiguas o fuera de dominio.
+- Limitaciones de contexto e idioma: disenado para espanol; el modelo base BETO tiene un limite de 512 tokens, aunque la ficha no lo confirma explicitamente.
+- Adopcion muy baja (68 descargas, 0 likes) y sin documentacion de validacion externa; se recomienda evaluar en el dominio concreto antes de desplegar.
+- El rendimiento reportado (F1 0,805) corresponde al conjunto de prueba de CoNLL2002 y puede degradarse en textos de otros dominios o registros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Alejo11931/BETO-CoNLL2002-bs32
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/dccuchile/bert-base-spanish-wwm-uncased

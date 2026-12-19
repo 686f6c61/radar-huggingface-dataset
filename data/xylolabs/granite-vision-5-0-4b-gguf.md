@@ -2,54 +2,56 @@
 
 ## Resumen
 
-Granite Vision 5.0 4B es un modelo de vision-lenguaje (VLM) compacto desarrollado por IBM dentro de la familia Granite, disenado especificamente para comprension de documentos visuales: extraccion de datos de graficos, conversion de tablas complejas a formatos estructurados, captura de campos en formularios y facturas, y descripcion de imagenes y figuras. El modelo combina un backbone de texto Granite 4.1 de 3B con un codificador visual SigLIP2-SO400M (patch 16, resolucion 384), lo que da un total de aproximadamente 3.400 millones de parametros.
+Granite Vision 5.0 4B es un modelo de visión-lenguaje (VLM) compacto desarrollado por IBM, especializado en comprensión visual de documentos. Está diseñado para extraer datos de gráficos, convertir tablas complejas a formatos estructurados (HTML, OTSL), capturar campos de formularios y facturas, y describir imágenes y diagramas. Este repositorio concreto, publicado por Xylolabs, contiene versiones cuantizadas en GGUF del modelo base para su ejecución con llama.cpp.
 
-La ficha corresponde a la cuantizacion GGUF publicada por Xylolabs, que permite ejecutar el modelo con llama.cpp en hardware de consumo. La relevancia de esta version radica en que ofrece un rango amplio de cuantizaciones (desde IQ1_S de 0,845 GB hasta Q8_0 de 3,620 GB) con metricas de divergencia KL y acuerdo top-1 frente al modelo BF16 original, lo que facilita elegir el equilibrio entre precision y huella de memoria. El proyector de vision se distribuye por separado en BF16 o Q8_0 (1,914 GB).
+El modelo se construye sobre una arquitectura que combina el modelo de lenguaje Granite 4.1 3B con el codificador visual SigLIP2-so400m-patch16-384, totalizando aproximadamente 3.400 millones de parámetros. Su propósito principal es complementar conversores de documentos como Docling: el conversor analiza la página y Granite Vision enriquece el resultado extrayendo y resumiendo los elementos visuales complejos.
+
+La relevancia de esta versión cuantizada radica en que permite ejecutar un VLM especializado en documentos en GPUs de consumo (24 GB o más) y en Macs con Apple Silicon, con soporte de hasta 32K tokens de contexto usando la cuantización Q8_0 (3,6 GB). La versión 5.0 introduce extracción de gráficos multi-panel, soporte multilingüe (12 idiomas para gráficos, chino y japonés para tablas) y una etapa de post-entrenamiento con GRPO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (backbone de texto Granite 4.1 3B + codificador visual SigLIP2-SO400M patch16-384) |
+| Arquitectura | Vision-language model (VLM): Granite 4.1 3B (texto) + SigLIP2-so400m-patch16-384 (visión) |
 | Parametros totales | 3.402.836.480 (~3,4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_NL, IQ3_M, IQ3_S, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S; proyector en BF16 y Q8_0 |
-| Idiomas soportados | en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh (segun la model card del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32K tokens (con Q8_0, según model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | 12 idiomas: en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector mmproj en GGUF |
+| Formato de pesos | GGUF (llama.cpp); proyector visual en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLM de arquitectura transformer que empareja un modelo de lenguaje Granite 4.1 3B con un codificador visual SigLIP2-SO400M de patch 16 y resolucion 384. La model card del modelo base indica que se trata de un finetune sobre esos dos componentes, orientado a tareas de comprension documental: graficos, tablas, formularios, facturas y extraccion de pares clave-valor. El dataset citado en la model card es `ibm-granite/ChartNet`.
+Granite Vision 5.0 4B emplea una arquitectura de vision-language model que acopla el modelo de lenguaje Granite 4.1 3B con el codificador visual SigLIP2-so400m-patch16-384. El modelo base fue afinado (finetune) a partir de estos dos componentes. En esta distribución GGUF, el proyector visual se mantiene en BF16 mientras que el modelo de texto se cuantiza a los distintos niveles disponibles.
 
-La cuantizacion de Xylolabs emplea imatrix (segun los tags del repositorio) y publica metricas de fidelidad frente a BF16 en WikiText-2, chat y texto held-out. El proyector de vision se mantiene en BF16 o Q8_0 para preservar la calidad multimodal, mientras que el modelo de texto se cuantiza. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
+El entrenamiento de la versión 5.0 incorpora datos reestructurados y una nueva etapa de post-entrenamiento con GRPO (Group Relative Policy Optimization) con recompensas específicas por tarea, lo que mejora la precisión en extracción de gráficos y pares clave-valor. El dataset ChartNet de IBM se menciona como parte del entrenamiento. Las tareas de gráficos y tablas se activan mediante etiquetas de tarea cortas (chart2csv, chart2summary, chart2code, tables_html, tables_otsl) que la plantilla de chat expande automáticamente. La versión 5.0 elimina el formato JSON de tablas (tables_json) en favor de HTML y OTSL.
 
 ## Capacidades
 
-- Comprension de documentos visuales: extraccion de datos de graficos, tablas, formularios y facturas.
-- Conversion de tablas complejas a formatos estructurados.
-- Captura de campos clave-valor (KVP) en documentos.
-- Descripcion de imagenes, figuras y diagramas.
-- Generacion de texto conversacional (pipeline image-text-to-text).
-- Soporte multilingue en 12 idiomas (en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh).
-- Integracion con llama.cpp mediante `llama-mtmd-cli` y el proyector mmproj.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documenta soporte explicito de tool calling, agentes o modo thinking en la informacion disponible.
+- Extracción de datos de gráficos: convierte gráficos a CSV, genera resúmenes o produce código Python que recrea el gráfico. Soporta gráficos multi-panel (novedad en 5.0) y 12 idiomas.
+- Conversión de tablas complejas: transforma tablas recortadas, incluyendo celdas combinadas y diseños complejos, a HTML u OTSL. Soporta tablas en chino y japonés.
+- Extracción de formularios y pares clave-valor: extrae campos definidos por un esquema JSON de facturas, recibos y formularios.
+- Descripción de imágenes y figuras: describe y resume imágenes, diagramas y fotografías, y responde preguntas simples sobre imágenes de documentos.
+- Extracción de elementos de interfaz: extrae elementos UI (bounding box, clase y texto) de capturas de pantalla de aplicaciones web y de escritorio.
+- Capacidades multilingües: 12 idiomas soportados en total.
+- Integración con Docling: diseñado como complemento del conversor de documentos Docling.
+- No se menciona soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalizacion de facturas y formularios: el modelo extrae campos clave-valor de documentos escaneados, aprovechando su entrenamiento especifico en KVP y su ventana de 32K tokens para procesar documentos largos.
-- Conversion de tablas a CSV o JSON: en pipelines de ingestion de datos, el modelo transforma tablas complejas de PDF o imagenes en estructuras legibles por maquina.
-- Analisis de graficos en informes: extraccion de series de datos y tendencias de graficos de barras o lineas para alimentar cuadros de mando.
-- Procesamiento documental en local: al ejecutarse con llama.cpp en GPUs de consumo (por ejemplo, Q4_K_M de 2,1 GB en una RTX 4090), permite desplegar comprension documental sin enviar datos a la nube.
-- Asistencia en revision de contratos o expedientes: descripcion y extraccion de clausulas y campos de documentos multi-pagina con contexto de 32K.
-- Accesibilidad y catalogacion de imagenes: generacion de descripciones automaticas de figuras y diagramas en repositorios o publicaciones.
-- Integracion en pipelines CI/CD de validacion documental: el modelo puede verificar que los campos extraidos de plantillas coinciden con esquemas esperados.
+- Extracción de datos de informes financieros: el modelo puede convertir gráficos de ingresos o evolución bursátil a CSV para su posterior análisis, gracias a su capacidad de extracción chart2csv y su soporte de gráficos multi-panel.
+- Digitalización de facturas y recibos: mediante extracción de pares clave-valor guiada por esquema JSON, el modelo captura campos como importe, fecha, proveedor y número de factura de documentos escaneados.
+- Conversión de tablas de documentos técnicos: transforma tablas con celdas combinadas a HTML u OTSL, integrándose en pipelines de conversión documental junto con Docling.
+- Automatización de pruebas de interfaz: extrae bounding boxes, clases y texto de capturas de pantalla de aplicaciones web y de escritorio para generar localizadores de elementos UI.
+- Generación de código para visualizaciones: a partir de un gráfico, el modelo produce código Python que lo recrea (chart2code), útil para reproducir visualizaciones en notebooks o informes.
+- Resumen de figuras científicas: describe y resume diagramas y figuras de artículos, incluyendo figuras multi-panel con extracción de datos por panel.
+- Búsqueda documental multimodal: combinado con Granite Embedding Vision, permite indexar y buscar contenido visual dentro de documentos.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_M (2,1 GB) o Q5_K_M (2,4 GB) permiten ejecutar el modelo en GPUs de consumo y Macs con Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de cuantizacion (divergencia KL media y acuerdo top-1 frente a BF16) en WikiText-2, chat y texto held-out. No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+La model card del repositorio GGUF proporciona métricas de fidelidad de cuantización (divergencia KL media y acuerdo top-1 frente a BF16) sobre WikiText-2, chat y texto held-out:
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -62,40 +64,46 @@ La model card publica metricas de fidelidad de cuantizacion (divergencia KL medi
 | Q6_K | 2,796 GB | 0,006735 | 96,064% | 0,005162 | 97,363% | 0,005487 | 96,098% |
 | Q8_0 | 3,620 GB | 0,002621 | 97,882% | 0,001736 | 98,245% | 0,001809 | 97,824% |
 
-Segun la model card, Q8_0 es identico tensor a tensor al Q8_0 de ibm-granite. Las cuantizaciones por debajo de 4,5 bits por peso estan marcadas como "for memory-limited use" y con estado "pending" en la tabla de ficheros.
+Según la model card, Q8_0 es idéntico tensor por tensor a la versión Q8_0 de ibm-granite. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde ~0,85 GB (IQ1_S) hasta ~3,6 GB (Q8_0) para el modelo de texto, mas ~1,9 GB del proyector mmproj en BF16 o Q8_0. En total, entre ~2,7 GB y ~5,5 GB segun configuracion.
-- GPU recomendadas segun la model card: RTX 4090 / RTX 3090 (24 GB) con Q8_0 y contexto de 32K; RTX 5090 (32 GB); RTX 6000 Ada o 2 x 24 GB (48 GB); H100 (80 GB); RTX PRO 6000 Blackwell (96 GB); DGX Spark (128 GB unificada); Mac Studio M5 Max (128 GB unificada); GPU unica de 141 GB; B200 (192 GB); Mac Studio M5 Ultra (256 GB y 512 GB unificadas); B300 (288 GB HBM3e).
-- Cabe en GPU de consumo: si, en RTX 3090/4090 y superiores con Q8_0; en GPUs con 8-12 GB con cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp (requiere build b12531 o superior) mediante `llama-mtmd-cli`; compatible con endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: desde ~1,4 GB (Q2_K) hasta ~3,6 GB (Q8_0) para los pesos; el proyector visual en BF16 añade una cantidad no especificada.
+- GPU recomendadas: la model card indica que cabe en GPUs de 24 GB o más y en Macs con Apple Silicon, con hasta 32K de contexto usando Q8_0.
+- GPU de consumo: las cuantizaciones Q4_K_M (2,1 GB) y Q5_K_M (2,4 GB) son adecuadas para GPUs de consumo con VRAM moderada, aunque la model card solo confirma explícitamente el requisito de 24 GB+ para el contexto máximo.
+- Opciones de despliegue: llama.cpp (requiere build b12531 o posterior), mediante llama-mtmd-cli con el archivo GGUF y el proyector mmproj-model-bf16.gguf. Compatible con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la informacion proporcionada. La model card menciona la existencia de "rivals" en el fichero BENCHMARKS.md, pero no se incluyen sus valores en el material disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Granite Vision 5.0 4B (GGUF, Xylolabs) | ~3,4B | hasta 32K | Apache-2.0 | GGUF | Cuantizado para llama.cpp |
+| Granite Vision 5.0 4B (original, IBM) | ~3,4B | no disponible | Apache-2.0 | transformers | Modelo base sin cuantizar |
+| Granite Vision 4.1 4B | ~4B | no disponible | Apache-2.0 | transformers | Misma arquitectura; 5.0 añade multi-panel y multilingüe |
+| Granite Docling v2 | 2B / 500M | no disponible | no disponible | no disponible | Conversor de páginas completas, complementario |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Granite Vision 5.0 4B (GGUF, Xylolabs) | ~3,4B | 32K | Apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta orientado a comprension documental; su rendimiento en tareas generales de vision o razonamiento visual fuera de ese dominio no esta documentado.
-- Las cuantizaciones por debajo de 4,5 bits por peso (IQ4_NL, IQ3_*, IQ2_*, IQ1_*) estan marcadas como "pending" y destinadas a entornos con memoria limitada; la perdida de fidelidad es notable (por ejemplo, Q2_K baja al 68,088% de acuerdo top-1 en held-out).
-- El proyector de vision se distribuye por separado; es necesario descargar `mmproj-model-bf16.gguf` o `mmproj-model-Q8_0.gguf` para la inferencia multimodal.
-- Requiere llama.cpp build b12531 o superior; versiones anteriores pueden no soportar el formato.
-- Riesgo de alucinacion en extraccion de campos de documentos de baja calidad o con tablas muy densas; se recomienda validacion posterior en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero se deben respetar las condiciones de atribucion.
-- No se documentan sesgos especificos ni evaluaciones de seguridad en la informacion disponible.
-- Los idiomas soportados provienen de la model card del modelo base; no se detalla el nivel de calidad por idioma.
+- Riesgo de alucinación en la extracción de datos de gráficos y tablas, especialmente con cuantizaciones agresivas (Q2_K muestra un acuerdo top-1 del 68% en held-out).
+- El modelo está especializado en comprensión de documentos; su rendimiento en tareas generales de visión o razonamiento fuera de ese dominio no está documentado.
+- La cuantización Q2_K presenta una degradación notable (KL de 0,44 en held-out); se recomienda Q4_K_M o superior para uso en producción.
+- La versión 5.0 elimina el formato JSON de tablas (tables_json), lo que puede romper flujos existentes que dependan de ese formato.
+- El repositorio GGUF no incluye el modelo de texto en BF16, solo el proyector visual; la fidelidad máxima se obtiene con Q8_0.
+- No se menciona soporte de tool calling ni de agentes; no asumir estas capacidades.
+- La licencia Apache-2.0 permite uso comercial, pero deben verificarse las condiciones del modelo base de IBM.
+- El contexto máximo de 32K se confirma solo para Q8_0; otras cuantizaciones podrían tener límites distintos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-GGUF
 - Modelo base: https://huggingface.co/ibm-granite/granite-vision-5.0-4b
-- Repositorio de Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Fichero de benchmarks: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-GGUF/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-GGUF/blob/main/LICENSE
+- Granite Vision 4.1 4B: https://huggingface.co/ibm-granite/granite-vision-4.1-4b
+- Granite Docling v2 (2B): https://huggingface.co/ibm-granite/granite-docling-v2-2b
+- Granite Docling v2 (500M): https://huggingface.co/ibm-granite/granite-docling-v2-500m
+- Granite Embedding Vision: https://huggingface.co/ibm-granite/granite-embedding-748m-vision-r2
+- Docling (GitHub): https://github.com/docling-project/docling
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-GGUF/blob/main/BENCHMARKS.md
+- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

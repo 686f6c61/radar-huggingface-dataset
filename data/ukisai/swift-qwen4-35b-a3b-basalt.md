@@ -2,119 +2,115 @@
 
 ## Resumen
 
-Swift Qwen4-35B-A3B — Basalt es un paquete de pesos cuantizados para GPUs NVIDIA Blackwell (sm_120) publicado por UkisAI, construido a partir de su derivado de razonamiento eficiente `ukisai/Swift-Qwen4-35B-A3B` (BF16) y del drafter `RadixArk/Qwen4-35B-A3B-Dflash2`. El modelo subyacente es un derivado de Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales y 3.000 millones activos, con torre de vision y pipeline image-text-to-text, al que UkisAI ha aplicado post-entrenamiento para reducir el numero de tokens de razonamiento sin perder —y en varios benchmarks mejorando— la precision del modelo base.
+Swift-Qwen4-35B-A3B-Basalt es un paquete de pesos cuantizados en formato Basalt del modelo Swift-Qwen4-35B-A3B, un derivado de Qwen4-35B-A3B desarrollado por UkisAI. El modelo base es un transformer híbrido de atención con arquitectura Mixture-of-Experts (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos por token, orientado a razonamiento eficiente en tokens y a tareas agénticas.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra una metodologia de "razonamiento eficiente" que penaliza tokens de alta entropia asociados a sobrepensamiento patologico en lugar de premiar directamente respuestas mas cortas, con una reduccion del 54,2% en tokens de pensamiento (mediana en Terminal-Bench 2.1) y del 48,2% en media. Por otro, el formato Basalt empaqueta en un unico fichero los pesos cuantizados, el tokenizer, la torre de vision, el drafter MTP del modelo y el drafter de bloques DFlash 2, lo que simplifica el despliegue con decodificacion especulativa en hardware Blackwell.
+La contribución principal de Swift es reducir el consumo de tokens de razonamiento un 54,2% en mediana (48,2% en media) en Terminal-Bench 2.1 respecto al modelo base, manteniendo o mejorando el rendimiento en código, matemáticas, seguimiento de instrucciones y tareas agénticas (aproximadamente +7,0 pp en Terminal-Bench 2.1 y +7,1 pp en LiveCodeBench). Esta variante Basalt empaqueta los pesos en formatos NVFP4 y MXFP8 optimizados para GPU NVIDIA Blackwell (sm_120), e incluye el tokenizador, el protocolo de chat, la torre de visión, el drafter MTP y el drafter DFlash 2 de RadixArk.
 
-El paquete se ofrece en dos variantes: NVFP4 calibrada (34,4 GB), pensada para caber con todos los expertos en una tarjeta Blackwell de 32 GB, y MXFP8 (61,9 GB) para tarjetas de mayor VRAM. La licencia es Apache 2.0.
+La relevancia actual reside en que combina tres tendencias: modelos MoE de activación dispersa, post-entrenamiento para eficiencia de tokens de razonamiento y cuantización de precisión reducida (FP4/FP8) para despliegue en hardware Blackwell de 32 GB o 96 GB. El pipeline declarado es image-text-to-text, por lo que el modelo soporta entrada multimodal de imagen y texto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (hybrid-attention MoE), torre de vision, MTP y drafter DFlash 2 |
-| Parametros totales | 35B (aproximado, segun nombre del modelo) |
-| Parametros activos | 3B (aproximado, segun nombre del modelo) |
-| Longitud de contexto | no disponible (el benchmark de calidad usa ventana de 5.120 tokens) |
-| Tipos de cuantizacion | NVFP4 calibrada (GPTQ error feedback, escalas UE4M3 ponderadas, filas densas int8, cabecera de salida int8, hiperconexiones FP8, tabla n-gram IQ4_NL) y MXFP8 (filas densas Q8_0, tabla n-gram Q8_0) |
-| Idiomas soportados | no disponible (la calibracion incluye datos no ingleses de `CohereForAI/aya_dataset`) |
+| Arquitectura | Transformer híbrido de atención con Mixture-of-Experts (MoE) |
+| Parámetros totales | 35B (según nombre del modelo) |
+| Parámetros activos | 3B (según nombre del modelo, A3B) |
+| Longitud de contexto | No disponible (los benchmarks se midieron con max-context 5120) |
+| Tipos de cuantización | NVFP4 (expertos calibrados con GPTQ error feedback, filas densas int8, tabla n-gram IQ4_NL) y MXFP8 (expertos MXFP8, densas Q8_0, tabla n-gram Q8_0) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (paquete autocontenido para Basalt 0.7.0+ / 0.7.2+); tambien existe BF16 y GGUF en repos separados |
+| Formato de pesos | Basalt (`.basalt`), con versiones BF16 y GGUF disponibles en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con atencion hibrida, 35B parametros totales y 3B activos por token, equipado con torre de vision (pipeline image-text-to-text) y un drafter MTP (multi-token prediction) para decodificacion especulativa. El paquete Basalt anade ademas el drafter de bloques DFlash 2 de RadixArk, lo que permite aceleracion especulativa en inferencia.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atención híbrida. Swift se obtiene mediante post-entrenamiento que combina destilación on-policy contextual (arXiv:2608.07935) con "adaptive entropy-sparing" (arXiv:2611.11901), una técnica que identifica tokens de alta entropía asociados a sobre-razonamiento patológico y los penaliza sin recompensar directamente longitudes de razonamiento más cortas. Además, se introduce destilación on-policy con módulos desacoplados: en los bloques MoE/MLP enrutados se fuerza una reducción agresiva de tokens y se mejoran matemáticas y código, mientras que las capas de atención se anclan con KL al modelo base para preservar la precisión agéntica de largo horizonte.
 
-El post-entrenamiento de Swift combina dos tecnicas descritas en los papers referenciados: destilacion on-policy contextual (arXiv:2608.07935) y "adaptive entropy-sparing" (arXiv:2611.11901). La innovacion clave es identificar tokens de alta entropia ligados a sobrepensamiento patologico y penalizarlos sin recompensar directamente la brevedad del razonamiento. Ademas, se introduce destilacion on-policy con modulos desacoplados adaptada a la arquitectura MoE de atencion hibrida de Qwen4: en los bloques MoE/MLP enrutados se fuerza una reduccion agresiva de tokens y ganancias en matematicas y codigo, mientras que las capas de atencion se anclan con la KL del modelo base para preservar la precision agentica de horizonte largo.
-
-La cuantizacion NVFP4 se calibro sobre 2.600 conversaciones y 1,74 millones de tokens provenientes de `HuggingFaceTB/smoltalk`, `CohereForAI/aya_dataset` (no ingles) y `bigcode/self-oss-instruct-sc2-exec-filter-50k`.
+La variante NVFP4 se calibró sobre 2.600 conversaciones y 1,74 millones de tokens procedentes de HuggingFaceTB/smoltalk, CohereForAI/aya_dataset (no inglés) y bigcode/self-oss-instruct-sc2-exec-filter-50k, con escalas UE4M3 ponderadas y GPTQ error feedback. El paquete incluye además conexiones hiper FP8, tabla n-gram IQ4_NL, drafters MTP y DFlash 2, y torre de visión en BF16.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento eficiente (etiquetas think), optimizado para reducir tokens de cadena de pensamiento.
-- Razonamiento matematico (evaluado en AIME 2026) y generacion de codigo (LiveCodeBench, DeepSWE v1.1).
-- Capacidades agenticas y uso de terminal (Terminal-Bench 2.1), con preservacion de precision en horizonte largo gracias al anclaje KL en capas de atencion.
-- Vision: pipeline image-text-to-text con torre de vision incluida en el paquete (BF16 en la variante NVFP4).
-- Seguimiento de instrucciones (instruction following) evaluado en el conjunto de benchmarks del autor.
-- Decodificacion especulativa integrada mediante drafter MTP y DFlash 2.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (solo se constata presencia de datos no ingleses en la calibracion).
+- Generación de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think).
+- Generación y edición de código, con mejoras medidas de +7,1 pp en LiveCodeBench respecto al base.
+- Razonamiento matemático (mejora de +1,3 pp en AIME 2026).
+- Capacidades agénticas y de terminal (mejora de +7,0 pp en Terminal-Bench 2.1).
+- Entrada multimodal image-text-to-text (torre de visión incluida).
+- Seguimiento de instrucciones y tareas de largo horizonte.
+- Decodificación especulativa integrada mediante drafter MTP propio y drafter DFlash 2 de RadixArk.
+- Soporte multilingüe: no disponible de forma explícita, aunque la calibración incluyó datos no ingleses.
 
 ## Casos de uso
 
-- Agentes de terminal y automatizacion de shell: el modelo esta evaluado especificamente en Terminal-Bench 2.1 y mejora al base en ~+7,0 pp, por lo que encaja en pipelines que ejecutan comandos, interpretan salida y corrigen errores de forma iterativa.
-- Generacion de codigo en produccion: con +7,1 pp en LiveCodeBench y +1,2 pp en DeepSWE v1.1, es adecuado para asistentes de codigo y tareas de reparacion de bugs en repositorios, integrable en CI/CD mediante el servidor Basalt.
-- Razonamiento matematico con coste controlado: la reduccion del 54,2% en tokens de pensamiento (mediana) y la mejora de +1,3 pp en AIME 2026 lo hacen util para tutoria o resolucion de problemas donde el coste por consulta importa.
-- Despliegue en estacion de trabajo Blackwell: la variante NVFP4 (34,4 GB) cabe con todos los expertos en una tarjeta de 32 GB, lo que permite inferencia local de un MoE de 35B con vision y decodificacion especulativa.
-- Procesamiento de documentos con imagen y texto: la torre de vision incluida permite tareas image-text-to-text como extraccion de datos de capturas, diagramas o formularios.
-- Evaluacion de eficiencia de razonamiento: util como referencia para investigadores que estudien sobrepensamiento, dado que el autor publica protocolos de evaluacion y el conjunto `jesdga/basalt-quality-v2`.
-- Servicio de inferencia de alta concurrencia: la variante MXFP8 (61,9 GB) en una tarjeta de 96 GB mantiene todos los expertos en VRAM, adecuada para despliegues con mayor presupuesto de memoria.
+- Agentes de terminal y automatización de sistemas: el modelo está optimizado para Terminal-Bench 2.1 y reduce tokens de razonamiento, lo que abarata ejecuciones agénticas multi-paso en entornos de línea de comandos.
+- Generación de código en producción: la mejora en LiveCodeBench y el soporte de decodificación especulativa permiten integrarlo en pipelines de CI/CD con menor latencia por token generado.
+- Razonamiento matemático asistido: útil en herramientas de resolución de problemas y verificación simbólica, con menor verbosidad en la cadena de pensamiento.
+- Atención al cliente multimodal: la entrada image-text-to-text permite procesar capturas, documentos escaneados y texto en una misma conversación.
+- Despliegue en estaciones de trabajo Blackwell: el paquete NVFP4 de 34,4 GB cabe en tarjetas de 32 GB (con expertos restantes en RAM en tarjetas de 16 GB), lo que habilita inferencia local de un MoE de 35B.
+- Evaluación de cuantización y reproducibilidad: el paquete incluye hashes SHA-256 y métricas KLD frente al BF16, útil para validar despliegues cuantizados en producción.
+- Investigación en eficiencia de razonamiento: sirve como referencia para estudiar penalización de tokens de alta entropía y destilación on-policy desacoplada por módulos.
 
 ## Benchmarks y rendimiento
 
-Comparativa Swift Qwen4-35B-A3B frente al base Qwen4-35B-A3B (medias de cinco semillas, protocolos guardados en el repositorio del autor):
+Comparativa Swift Qwen4-35B-A3B frente a Qwen4-35B-A3B base (medias sobre cinco semillas, protocolos de evaluación guardados en el repositorio de UkisAI):
 
 | Benchmark | Diferencia (Swift vs base) |
 |---|---|
-| Terminal-Bench 2.1 | +7,0 pp (aprox.) |
+| Terminal-Bench 2.1 | +7,0 pp |
 | LiveCodeBench | +7,1 pp |
 | AIME 2026 | +1,3 pp |
 | DeepSWE v1.1 | +1,2 pp |
-| Tokens de pensamiento (mediana, Terminal-Bench 2.1) | -54,2% |
-| Tokens de pensamiento (media) | -48,2% |
+| Tokens de razonamiento (Terminal-Bench 2.1) | -54,2% mediana, -48,2% media |
 
-Calidad de la cuantizacion NVFP4 frente a Swift BF16 (Basalt Quality Suite KLD, RTX PRO 6000 Blackwell, 410 conversaciones, 201.448 tokens de asistente):
+Calidad de la cuantización NVFP4 frente a Swift BF16 (Basalt Quality Suite, 410 conversaciones, 201.448 tokens de asistente, RTX PRO 6000 Blackwell, kv int8, spec 0, ple-io ram, max-context 5120):
 
-| Metrica | `Swift-Qwen4-35B-A3B-NVFP4.basalt` |
-|---|---:|
+| Métrica | Valor |
+|---|---|
 | KLD mean | 0,06564 ± 0,00346 |
-| KLD median / p99 | 0,000526 / 1,067 |
+| KLD mediana / p99 | 0,000526 / 1,067 |
 | Top-1 agreement | 93,71 ± 0,26% |
 | PPL ratio | 1,0457 ± 0,0025 |
 
-No se han publicado en la informacion disponible los valores absolutos de los benchmarks del modelo base, solo las diferencias.
+No se han publicado en la información disponible los valores absolutos de los benchmarks del modelo base ni de Swift, solo las diferencias.
 
 ## Requisitos de hardware
 
-- Variante NVFP4: 34,4 GB en disco (32,02 GiB); cabe con todos los expertos en una GPU Blackwell de 32 GB (por ejemplo, RTX PRO 6000 Blackwell). En tarjetas de 16 GB los expertos restantes se mantienen en RAM.
-- Variante MXFP8: 61,9 GB en disco (57,62 GiB); requiere una tarjeta de 96 GB para mantener todos los expertos en VRAM.
-- Hardware objetivo: GPUs NVIDIA Blackwell con arquitectura sm_120 exclusivamente; no se menciona soporte para generaciones anteriores.
-- Despliegue: servidor Basalt (`bin/basalt serve`) con flags `--kv int8`, `--ple-io ram` y `--max-context`; tambien existen pesos BF16 en vLLM y una variante GGUF en repos separados.
-- Latencia y throughput: no disponibles de forma numerica; se emplea decodificacion especulativa con MTP y DFlash 2, y la tabla n-gram PLE se puede mantener en RAM (`--ple-io ram`).
+- VRAM para NVFP4: 34,4 GB (32,02 GiB) de pesos; cabe en tarjetas Blackwell de 32 GB con todos los expertos; en tarjetas de 16 GB los expertos restantes se mantienen en RAM.
+- VRAM para MXFP8: 61,9 GB (57,62 GiB) de pesos; una tarjeta de 96 GB aloja todos los expertos.
+- GPU recomendadas: NVIDIA Blackwell (sm_120), como RTX PRO 6000 Blackwell; el formato Basalt está construido específicamente para esta arquitectura.
+- GPU de consumo: no disponible de forma explícita; el paquete NVFP4 está pensado para tarjetas Blackwell de 32 GB o 16 GB con offload a RAM.
+- Despliegue: servidor `basalt serve` (Basalt 0.7.0+ para NVFP4, 0.7.2+ para MXFP8); también existen versiones BF16 (vLLM) y GGUF en repositorios separados.
+- Latencia y throughput: no disponibles; se menciona decodificación especulativa con MTP y DFlash 2, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Swift Qwen4-35B-A3B — Basalt (NVFP4) | 35B totales / 3B activos | no disponible | Apache 2.0 | Paquete Basalt para Blackwell, drafter MTP + DFlash 2, vision |
-| Swift Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | Apache 2.0 | Version sin cuantizar del mismo derivado, referencia de calidad |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible en la informacion | Modelo original; Swift le supera en los benchmarks citados con menos tokens de pensamiento |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos | no disponible | no disponible en la informacion | Fuente del drafter de bloques DFlash 2 incluido en el paquete |
-
-No se dispone de datos de benchmarks absolutos de los modelos comparables en la informacion proporcionada.
+| Swift-Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face (Basalt, BF16, GGUF) |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible en la información | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Swift-Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: los ficheros `.basalt` estan construidos para GPUs NVIDIA Blackwell (sm_120) y requieren Basalt 0.7.0+ (NVFP4) o 0.7.2+ (MXFP8); no son portables a otras arquitecturas.
-- La cuantizacion NVFP4 introduce una divergencia medible frente a BF16 (KLD media 0,06564, ratio de perplejidad 1,0457), aceptable pero no nula.
-- En tarjetas de 16 GB parte de los expertos residen en RAM, lo que degrada la latencia de forma no cuantificada en la informacion disponible.
-- Riesgo de alucinacion: no evaluado ni documentado en la informacion proporcionada.
-- Sesgos conocidos: no documentados; la calibracion incluye datos multilingues de aya_dataset, pero no se detalla la cobertura de idiomas.
-- Longitud de contexto maxima: no disponible; el benchmark de calidad se limita a 5.120 tokens, por lo que el comportamiento mas alla de esa ventana no esta verificado en la informacion.
-- El repositorio registra 0 descargas en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero LICENSE enlazado y las condiciones de los modelos base y del drafter de terceros incluidos.
+- El formato Basalt está restringido a GPU NVIDIA Blackwell (sm_120); no es portable a arquitecturas anteriores sin recurrir a las versiones BF16 o GGUF.
+- La cuantización NVFP4 introduce una divergencia medible frente al BF16 (KLD mean 0,06564, PPL ratio 1,0457); en aplicaciones sensibles a la fidelidad conviene validar con el conjunto de calidad.
+- Los benchmarks publicados son diferencias relativas al base, no puntuaciones absolutas; no permiten comparar directamente con otros modelos de la misma categoría.
+- No se especifican los idiomas soportados ni el sesgo lingüístico; la calibración incluyó datos no ingleses pero no hay evaluación multilingüe publicada.
+- No se indica la longitud de contexto oficial; las mediciones de calidad se hicieron con max-context 5120, por lo que el comportamiento en contextos largos no está documentado.
+- Riesgo de alucinación: no se han publicado tasas de alucinación ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse antes de producción.
+- El paquete depende de la versión de Basalt (0.7.0+ para NVFP4, 0.7.2+ para MXFP8) y de los drafters MTP y DFlash 2 incluidos; versiones anteriores del runtime pueden no cargarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-Basalt
-- Modelo base BF16: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Variante GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face (Basalt): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-Basalt
+- Hugging Face (BF16): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Hugging Face (GGUF): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Web del autor: https://ukisai.com
-- Producto Swift: https://ukisai.com/products/swift
-- Formato Basalt: https://basalt.jgulfo.com/
-- Protocolos de evaluacion: https://github.com/UkisAI/Benchmark_configs
-- Paper de destilacion on-policy contextual: https://arxiv.org/pdf/2608.07935
-- Paper de adaptive entropy-sparing: https://arxiv.org/pdf/2611.11901v1
+- Web de UkisAI: https://ukisai.com
+- Página de producto Swift: https://ukisai.com/products/swift
+- Runtime Basalt: https://basalt.jgulfo.com/
 - Licencia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
+- Protocolos de evaluación: https://github.com/UkisAI/Benchmark_configs
+- Paper destilación on-policy contextual: https://arxiv.org/pdf/2608.07935
+- Paper adaptive entropy-sparing: https://arxiv.org/pdf/2611.11901v1

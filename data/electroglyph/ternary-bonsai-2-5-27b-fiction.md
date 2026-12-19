@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-Fiction es un adaptador LoRA extraíble para escritura creativa en inglés, publicado por el usuario electroglyph sobre el modelo base Prism ML Ternary Bonsai 2.5 27B (variante GGUF con cuantización ternaria PTQ1_0). No es un modelo completo: es un conjunto de pesos LoRA entrenados para favorecer continuaciones plausibles de consignas de escena, pensado para redacción de prosa en inglés y experimentos de estilo.
+Ternary-Bonsai-2.5-27B-Fiction es un ajuste fino (SFT) del modelo Prism ML Ternary Bonsai 2.5 27B, desarrollado por el usuario electroglyph y publicado en Hugging Face. El modelo parte de una arquitectura con pesos ternarios (valores -1, 0 y +1 con escalas de bloque) y se especializa en generacion de ficcion en ingles, con etiquetas de creative writing y un unico idioma declarado (en).
 
-El entrenamiento empleó 8.192 ejemplos muestreados del dataset electroglyph/prompts2 y aplicó una técnica denominada Null-Basis LoRA, que congela el modelo base ternario y restringe los factores aprendidos a un subespacio ortogonal a las direcciones de alta energía de las activaciones, calibradas con 64 soluciones de GSM8K. El adaptador añade 5.534.448 parámetros entrenables sobre 16 matrices (ffn_up y ffn_down de los bloques 46 a 53).
+El ajuste se realizo sobre el dataset electroglyph/prompts2 (96.824 filas, de las que se muestrearon 8.192 ejemplos distintos) mediante supervised fine-tuning sin optimizacion de preferencias ni RL. La innovacion tecnica principal es la adaptacion del metodo de eliminacion de puertas feed-forward de Lu et al. (arXiv:2611.10866) directamente sobre los coeficientes ternarios rotados almacenados en el GGUF, junto con actualizaciones directas de la cabeza LM mediante sombras FP32 y gradientes straight-through.
 
-Su relevancia es acotada pero técnica: demuestra que es posible ajustar modelos de pesos ternarios ultracuantizados sin tocar los pesos empaquetados, exportando la actualización como un GGUF LoRA independiente que se carga junto al modelo base en una build modificada de llama.cpp. El repositorio no tiene descargas ni likes y la licencia no está declarada.
+Su relevancia radica en que demuestra que es posible especializar modelos ternarios altamente comprimidos (el repo ocupa 6,2 GB) mediante tecnicas de poda estructurada y entrenamiento de bajo rango sobre pesos congelados, sin necesidad de reentrenar el modelo completo. Se distribuye exclusivamente en formato GGUF cuantizado PTQ1_0, autocontenido con tokenizer y pesos de draft para decodificacion especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con pesos ternarios empaquetados (PTQ1_0), base Prism ML Ternary Bonsai 2.5 27B; adaptador LoRA (Null-Basis LoRA) |
-| Parametros totales | No disponible (el recuento del repo es 6,3 GB y no se debe inferir el tamaño a partir de él) |
-| Parametros activos | No disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | No disponible para el base; el entrenamiento usó máximo 2.048 tokens incluyendo el prompt; el comando de ejemplo usa `-c 4096` |
-| Tipos de cuantizacion | PTQ1_0 (ternaria empaquetada) para el base; el adaptador se exporta como LoRA GGUF |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer con pesos ternarios (coeficientes rotados -1/0/+1 con escalas de bloque); detalles de capas y atencion no disponibles |
+| Parametros totales | No disponible de forma verificada (el recuento de parametros de la ficha de HF es sin verificar y no debe usarse para inferir tamano) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4.096 tokens segun el comando de ejemplo de la model card (maximo de entrenamiento: 2.048 tokens incluyendo prompt) |
+| Tipos de cuantizacion | PTQ1_0 (ternaria post-training quantization), formato GGUF |
+| Idiomas soportados | Ingles (en) |
 | Licencia | No disponible |
-| Formato de pesos | GGUF (`Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf` y `fiction-nb-lora.gguf`) |
+| Formato de pesos | GGUF (archivo unico `Ternary-Bonsai-2.5-27B-Fiction-PTQ1_0-mtp.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal con pesos ternarios empaquetados (PTQ1_0), que incluye tokenizador y pesos de draft (mtp) en el mismo fichero GGUF. Sobre él se entrenó un adaptador LoRA de rango 16 y alpha 32 sin dropout, aplicado únicamente a las proyecciones `ffn_up` y `ffn_down` de los bloques 46 a 53 (16 matrices adaptadas en total). La técnica Null-Basis LoRA mide las activaciones de entrada de cada proyección seleccionada sobre el base congelado, protege las direcciones de alta energía y constriñe los factores de entrada aprendidos al subespacio complementario durante todo el entrenamiento. La calibración usó 64 soluciones de GSM8K (split train, semilla 38) con plantilla de pensamiento, eliminando anotaciones de calculadora y el campo de respuesta final, y muestreando hasta 16 posiciones por solución (1.024 posiciones en total). El objetivo era cubrir el 99,00% de la energía de activación por proyección; la cobertura real quedó entre el 99,0014% y el 99,0151%, con 872 a 950 direcciones protegidas por proyección.
+El modelo hereda la arquitectura del base Prism ML Ternary Bonsai 2.5 27B, un transformer con pesos ternarios almacenados como codigos -1/0/+1 y escalas de bloque (bloques de 128 codigos en la cabeza de salida). El entrenamiento se aplico sobre los bloques 46 a 53 (indexados desde cero), concretamente sobre las proyecciones `ffn_gate`, con 9 matrices entrenadas y 1.994.362.880 parametros entrenables en total, repartidos entre logits de mascara de puerta (713.031.680), sombras de codigo de cabeza (1.271.398.400) y escalas de bloque de cabeza (9.932.800).
 
-El ajuste fue supervisado (SFT) sin optimización de preferencias ni RL. Se muestrearon 8.192 índices distintos sin reemplazo de `electroglyph/prompts2` (split train, semilla 37), usando `prompt` como turno de usuario y `text` como objetivo; se enmascaró todo el prefijo de chat y se optimizó entropía cruzada sobre la prosa y su token de fin. Se usó AdamW (betas 0,9 y 0,99, epsilon 1e-8, weight decay 0), tasa de aprendizaje constante de 5e-05, recorte global de norma de gradiente 1,0, una época y 512 actualizaciones de optimizador con microbatch de hasta 16 secuencias agrupadas por longitud. El optimizador vio 5.417.548 tokens supervisados con una pérdida media ponderada de 2,63046 nats por token, sin respuestas truncadas. El entrenamiento corrió 342,80 minutos en una NVIDIA RTX PRO 6000 Blackwell Server Edition (95,0 GiB) con un pico de asignación PyTorch de 33,95 GiB, usando `bonsai-ptq-trainer` 0.4.0, PyTorch 2.15.0, Triton 3.9.0, Transformers 5.27.1, tokenizers 0.23.3 y datasets 5.2.0.
+El metodo de eliminacion de puertas se inspira en Lu et al. (arXiv:2611.10866): se congela el codigo ternario original y las escalas, y se aprende una mascara FP32 por coeficiente mediante `w_soft = w × sigmoid(α × z)`, con una penalizacion de retencion `−λ × sum(w_soft²)` (λ = 1e-5) para favorecer la magnitud de los pesos. La inicializacion tipo Wanda elimina el 0,048828% de entradas no nulas con menor puntuacion (peso absoluto por norma de canal). Al exportar, los logits positivos conservan el coeficiente original y los cero o negativos se anulan, sin necesidad de mascaras en inferencia. La cabeza de salida se actualiza de forma independiente con sombras FP32 redondeadas a -1/0/+1 y gradientes straight-through, con AdamW (lr de sombras 0,003, lr de escalas 1,4717e-5, lr de mascaras 0,0005), clipping de norma de gradiente de 1,0 por separado y una sola epoca de 512 actualizaciones de optimizador con batch efectivo de 16 secuencias. El dataset de entrenamiento es electroglyph/prompts2 (revision 8e893d6), con 8.192 ejemplos muestreados con semilla 37 de 96.824 filas, formato prompt/respuesta, EOS anadido y mascara de perdida sobre la respuesta.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a prosa de ficción: escenas, diálogo y continuaciones estilísticas.
-- Redacción creativa con control de estilo mediante el adaptador LoRA, que se puede activar u omitir para comparar con el base congelado.
-- Generación de texto general heredada del modelo base (razonamiento y matemáticas no verificados tras el ajuste).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso específico del adaptador.
-- Capacidades multilingües limitadas al inglés según la model card.
-- El base incluye pesos de draft (mtp) para decodificación especulativa, aunque el adaptador no modifica esa parte.
-- El uso recomendado es con la plantilla de chat del base y el modo de razonamiento desactivado (`--reasoning off`), que es la condición más cercana al entrenamiento.
+- Generacion de texto en ingles orientada a ficcion y escritura creativa.
+- Conversacion multi-turno (el modelo esta etiquetado como `conversational`).
+- Razonamiento opcional: la model card menciona la etiqueta think y el comando de ejemplo usa `--reasoning off`, lo que indica que el modelo soporta un modo de razonamiento desactivable.
+- Decodificacion especulativa mediante pesos de draft incluidos en el archivo GGUF (`-mtp` en el nombre del archivo).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se declaran capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun la ficha.
 
 ## Casos de uso
 
-- Borradores de ficción y escenas narrativas: el adaptador está entrenado para premiar continuaciones plausibles de consignas de escena, por lo que sirve para generar primeras versiones de escenas en inglés con un estilo concreto antes de editar a mano.
-- Experimentos de estilo literario: al ser un LoRA extraíble, permite comparar la misma consigna con y sin adaptador para medir el efecto del ajuste en tono, ritmo y elección léxica.
-- Prototipado de asistentes de escritura: se puede integrar en una build de llama.cpp con soporte PTQ1_0 y LoRA para ofrecer sugerencias de continuación en herramientas de escritura, con contexto de 4.096 tokens según el ejemplo de la model card.
-- Investigación en ajuste de modelos ternarios: el repositorio documenta de forma reproducible la técnica Null-Basis LoRA, la calibración y los hiperparámetros, lo que lo convierte en una referencia práctica para quien quiera adaptar modelos ultracuantizados sin descomprimir los pesos.
-- Evaluación de retención de capacidades tras el ajuste: al congelar el base y proteger direcciones de alta energía, se puede usar como caso de estudio para medir si el ajuste de estilo degrada razonamiento o matemáticas en tareas no vistas (la propia model card advierte que los porcentajes de cobertura solo describen la muestra de calibración).
-- Generación de diálogo y descripciones de personajes en inglés: útil para guiones, fichas de personaje o variantes de una misma escena, siempre con revisión humana por el riesgo de alucinación y de deriva estilística.
-- Despliegue local en una sola GPU: el par base más adaptador cabe en un servidor con 95 GiB de VRAM durante el entrenamiento; para inferencia, el tamaño del repo (6,3 GB) sugiere que el conjunto es manejable en GPUs de gama alta de consumo, aunque no hay cifras oficiales de VRAM.
+- Generacion de ficcion y narrativa: el modelo esta ajustado especificamente sobre prompts de ficcion en ingles, por lo que es adecuado para continuar historias, generar dialogos y describir escenas con un estilo controlado por prompt. La ventana de 4.096 tokens permite mantener continuidad en capitulos o escenas largas.
+- Escritura creativa asistida en produccion editorial: integrado en un pipeline de borradores, el modelo puede generar variantes de parrafos o dialogos a partir de un prompt de contexto, manteniendo coherencia en la voz narrativa gracias al ajuste sobre el dataset prompts2.
+- Generacion de contenido de rol y mundos interactivos: con el modo de razonamiento desactivable (`--reasoning off`), las respuestas son directas y adecuadas para juegos de texto o narradores interactivos donde la latencia importa.
+- Prototipado de asistentes conversacionales en ingles: la etiqueta `conversational` y la compatibilidad con endpoints permiten desplegarlo como backend de chat en entornos de prueba con presupuesto de memoria reducido.
+- Inferencia en entornos con VRAM limitada: al ser un modelo ternario en GGUF de 6,2 GB, puede ejecutarse en GPUs de consumo mediante llama.cpp con `-ngl 99`, lo que lo hace util para experimentacion local con modelos de 27B nominales.
+- Experimentacion academica con tecnicas de poda y cuantizacion ternaria: el modelo sirve como caso de estudio reproducible de adaptacion de pesos ternarios congelados mediante mascaras aprendidas y actualizaciones de cabeza LM.
+- Generacion de resumenes y continuaciones de texto en ingles dentro de aplicaciones de escritura: su entrenamiento SFT sobre pares prompt/respuesta lo hace adecuado para tareas de transformacion textual de un solo turno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 6,3 GB en total (base PTQ1_0 más adaptador LoRA), por lo que el conjunto de pesos es pequeño en disco, pero no se debe inferir el tamaño del modelo ni la VRAM a partir del recuento de parámetros sin verificar.
-- GPU recomendadas: no disponibles de forma oficial. Durante el entrenamiento se usó una NVIDIA RTX PRO 6000 Blackwell Server Edition con 95,0 GiB y un pico de 33,95 GiB en PyTorch.
-- Cabe en GPU de consumo: no confirmado; el tamaño en disco de 6,3 GB sugiere que podría caber en GPUs con 8-12 GB o más, pero es una estimación no verificada.
-- Opciones de despliegue: requiere una build de llama.cpp compatible con Prism (repositorio PrismML-Eng/llama.cpp) con soporte de PTQ1_0 y LoRA. El comando de ejemplo es `llama-cli -m Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf --lora fiction-nb-lora.gguf -ngl 99 -c 4096 --reasoning off`. No se documenta compatibilidad con vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el archivo GGUF ocupa 6,2 GB en disco; la VRAM necesaria depende del contexto y de las capas descargadas a GPU, pero con `-ngl 99` (todas las capas en GPU) y contexto de 4.096 tokens se estima un consumo en el rango de 8-12 GB, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del archivo, cabe previsiblemente en GPUs de consumo con 12-16 GB o mas (por ejemplo, RTX 4070 Ti, RTX 4080, RTX 4090), pero no hay datos confirmados.
+- Opciones de despliegue: Prism llama.cpp (fork especifico en github.com/PrismML-Eng/llama.cpp), con el comando `llama-cli -m Ternary-Bonsai-2.5-27B-Fiction-PTQ1_0-mtp.gguf -ngl 99 -c 4096 --reasoning off`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles. El uso de pesos de draft incluidos sugiere soporte de decodificacion especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-Fiction | LoRA de ficción sobre base ternario | 5.534.448 entrenables (base no disponible) | Entrenamiento 2.048; ejemplo 4.096 | Sin benchmarks publicados | No disponible | GGUF, 0 descargas |
-| Prism ML Ternary Bonsai 2.5 27B (base) | Modelo ternario PTQ1_0 | No disponible | No disponible | No disponible | No disponible | GGUF en Hugging Face |
-| Alternativas de escritura creativa en inglés | No disponibles | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Ternary-Bonsai-2.5-27B-Fiction | No disponible (base 27B nominal) | 4.096 | No disponible | GGUF PTQ1_0 | Ajuste fino de ficcion en ingles sobre base ternaria |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF | 27B nominal (sin verificar) | No disponible | No disponible | GGUF | Modelo base sin ajuste de ficcion |
+| Modelos GGUF de 27B en cuantizacion Q4_K_M | 27B nominal | Variable | Variable | GGUF | Alternativa no ternaria con mayor huella en disco (tipicamente 15-17 GB) |
 
-No se dispone de datos suficientes para comparar con modelos de la misma categoría; las alternativas de LoRA de ficción sobre bases ternarios no están identificadas en la información proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero el adaptador se entrenó con 8.192 ejemplos de un dataset propio (`electroglyph/prompts2`) y hereda los sesgos del base y de esa muestra.
-- Riesgo de alucinación: presente, como en cualquier modelo generativo; el adaptador está optimizado para plausibilidad de continuación, no para veracidad.
-- Limitaciones de contexto e idioma: solo inglés; el entrenamiento usó un máximo de 2.048 tokens incluyendo el prompt, por lo que el comportamiento más allá de esa longitud no está validado.
-- Restricciones de licencia: la licencia no está declarada en la model card ni en los metadatos, lo que impide confirmar si el uso comercial está permitido; hay que consultar con el autor y con la licencia del modelo base.
-- El adaptador requiere los pesos exactos del base en la revisión `28a7093cc25bc151cc2b284c5570f12ce343fdcf`; los digests SHA-256 publicados son `e0fc5f3d47b9c926d52677d303b19df356a2376614b3e1cb9973865fc04ca431` para el base y `e531da3f87e79eff90e84aa1d48e4ffbbc7636b97c775771f322721f94803e3e` para el adaptador.
-- La cobertura del 99% de energía de activación solo describe la muestra de calibración y no garantiza la retención de razonamiento en tareas no vistas.
-- El entrenamiento no usó optimización de preferencias ni RL, por lo que no hay alineación específica de seguridad o estilo más allá del SFT.
-- Requiere una build específica de llama.cpp (PrismML-Eng/llama.cpp); no funciona con builds estándar sin soporte PTQ1_0 y LoRA.
-- El repositorio no tiene descargas ni likes y fue creado y actualizado el mismo día (15 de diciembre de 2026), lo que indica que no ha sido validado por la comunidad.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- La licencia no esta disponible, por lo que no se puede confirmar si el uso comercial esta permitido. Es un caveat critico antes de cualquier despliegue en produccion.
+- El recuento de parametros de la ficha de Hugging Face esta marcado como sin verificar; no debe usarse para estimar VRAM ni rendimiento.
+- El ajuste se realizo con una sola epoca y 512 actualizaciones de optimizador sobre 8.192 ejemplos, lo que limita la cobertura del dominio de ficcion y puede producir sobreajuste al estilo del dataset.
+- Riesgo de alucinacion inherente a los modelos generativos de texto; al estar especializado en ficcion, puede inventar hechos en prompts que requieran precision factual.
+- La longitud maxima de entrenamiento fue de 2.048 tokens incluyendo el prompt, inferior a la ventana de 4.096 usada en inferencia; el comportamiento mas alla de 2.048 tokens no esta validado.
+- Requiere el fork Prism llama.cpp para ejecutarse; no es compatible directamente con llama.cpp estandar, lo que anade una dependencia de mantenimiento.
+- El modelo depende de la tecnica de eliminacion de puertas sobre pesos ternarios congelados; la calidad puede degradarse en tareas fuera de ficcion en ingles.
+- No se dispone de informacion sobre sesgos, datos de preentrenamiento del modelo base ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/electroglyph/Ternary-Bonsai-2.5-27B-Fiction
+- Modelo en Hugging Face: https://huggingface.co/electroglyph/Ternary-Bonsai-2.5-27B-Fiction
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Revisión del base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/tree/28a7093cc25bc151cc2b284c5570f12ce343fdcf
+- Revision del base usada: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/tree/28a7093cc25bc151cc2b284c5570f12ce343fdcf
 - Dataset de entrenamiento: https://huggingface.co/datasets/electroglyph/prompts2
-- Dataset de calibración: https://huggingface.co/datasets/openai/gsm8k
-- Paper Null-Basis LoRA: https://arxiv.org/abs/2609.25618
-- Build de llama.cpp compatible: https://github.com/PrismML-Eng/llama.cpp
-- Paquete de entrenamiento: https://pypi.org/project/bonsai-ptq-trainer/
+- Revision del dataset: https://huggingface.co/datasets/electroglyph/prompts2/tree/8e893d638daaf1fc0240be9ba990113dd454d35b
+- Descarga directa del GGUF: https://huggingface.co/electroglyph/Ternary-Bonsai-2.5-27B-Fiction/resolve/main/Ternary-Bonsai-2.5-27B-Fiction-PTQ1_0-mtp.gguf
+- Prism llama.cpp: https://github.com/PrismML-Eng/llama.cpp
+- Paper de referencia (Lu et al.): https://arxiv.org/abs/2611.10866

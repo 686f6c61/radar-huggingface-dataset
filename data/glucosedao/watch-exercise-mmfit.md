@@ -2,62 +2,69 @@
 
 ## Resumen
 
-watch-exercise-mmfit es un modelo ONNX de 300 KB desarrollado por GlucoseDAO (a traves de su repositorio glucosuite-ml) que clasifica el ejercicio de gimnasio que realiza una persona a partir de 5 segundos de datos de los sensores de movimiento de un reloj Wear OS. El modelo distingue entre once clases: diez ejercicios concretos (sentadillas, flexiones, abdominales, zancadas, jumping jacks, curl de biceps, extension de triceps, remo con mancuerna, press de hombros con mancuerna y elevaciones laterales) y el estado de reposo. Es un modelo de investigacion, no un dispositivo medico.
+`watch-exercise-mmfit` es un clasificador de actividad física sobre sensores inerciales de reloj inteligente, desarrollado por GlucoseDAO dentro de su suite `glucosuite-ml` y publicado en Hugging Face bajo licencia CC-BY-4.0. El modelo recibe una ventana de 5 segundos (250 muestras a 50 Hz) con seis canales —acelerómetro de tres ejes en m/s² y giroscopio de tres ejes en rad/s— y devuelve una distribución de probabilidad sobre 11 clases: diez ejercicios de gimnasio (`squats`, `pushups`, `situps`, `lunges`, `jumping_jacks`, `bicep_curls`, `tricep_extensions`, `dumbbell_rows`, `dumbbell_shoulder_press`, `lateral_shoulder_raises`) más la clase `rest`.
 
-Tecnicamente se trata de una red convolucional 1D de aproximadamente 75.000 pesos que procesa ventanas de 250 muestras a 50 Hz con seis canales (acelerometro de tres ejes en m/s² y giroscopio de tres ejes en rad/s). El modelo se entreno sobre el dataset publico MM-Fit y se evalua en sujetos no vistos, alcanzando un 94,8 % de acierto y un macro F1 de 0,87 en el conjunto de validacion cruzada entre sujetos.
+Se trata de un modelo muy pequeño (en torno a 75.000 pesos, ~300 KB en ONNX) pensado para inferencia en el propio dispositivo, concretamente en relojes Wear OS y teléfonos Android a través de la aplicación GlucoWatch. Su relevancia radica en que demuestra que la clasificación de ejercicios con datos de wearables puede resolverse con una red convolucional 1D de baja latencia y sin salida a la nube, lo que resulta atractivo para privacidad y consumo energético.
 
-Su relevancia radica en que demuestra que la clasificacion de ejercicio en el dispositivo es viable con modelos de tamano minimo (300 KB), lo que permite inferencia local en relojes sin conexion ni envio de datos biometricos a la nube. No obstante, el propio autor advierte de que la app GlucoSuite aun no puede ejecutar el modelo porque carece de la entrada de ventana fija de sensores.
+La evaluación publicada por el autor reporta un 94,8 % de acierto y un macro F1 de 0,87 sobre cinco sujetos no vistos durante el entrenamiento, usando el conjunto de datos MM-Fit. No obstante, el propio autor advierte de que la aplicación todavía no puede ejecutar el modelo porque carece de una entrada para ventanas de sensores de movimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 1D (4 bloques convolucionales, kernel 5, 32/64/64/128 filtros, batch norm, ReLU, average pooling temporal, dropout 0.3, capa lineal a 11 clases) |
-| Parametros totales | Aproximadamente 75.000 pesos |
+| Arquitectura | Red convolucional 1D (CNN) con normalización, pooling temporal y capa lineal final |
+| Parametros totales | ~75.000 pesos (~300 KB en ONNX) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana fija de 250 muestras (5 s a 50 Hz) |
-| Tipos de cuantizacion | No disponible (el modelo se distribuye en ONNX float32) |
-| Idiomas soportados | No disponible (modelo de sensores, no linguistico) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (exercise.onnx), con classes.json y reference.csv/json |
+| Longitud de contexto | No aplica; ventana fija de 250 muestras (5 s a 50 Hz) por inferencia |
+| Tipos de cuantizacion | No disponible (el artefacto publicado es ONNX en float32) |
+| Idiomas soportados | No aplica (entrada numérica de sensores, sin texto) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (`exercise.onnx`) |
+| Entrada | `window`: float32, forma `[N, 250, 6]` (ax, ay, az, gx, gy, gz) |
+| Salida | `probs`: float32, forma `[N, 11]` (probabilidades por clase) |
+| Clases | 11 (`rest` + 10 ejercicios), orden en `classes.json` |
+| Frecuencia de muestreo | 50 Hz (remuestrear si el reloj muestrea más rápido) |
+| Lado del cuerpo | Entrenado con reloj en muñeca izquierda |
+| Libreria | ONNX Runtime |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red convolucional 1D que escala los seis canales de entrada con la media y desviacion del conjunto de entrenamiento (almacenadas en el grafo), aplica cuatro bloques de convolucion (kernel 5; 32, 64, 64 y 128 filtros) con normalizacion por lotes, ReLU y reduccion a la mitad, seguidos de un promedio temporal, dropout 0.3 y una capa lineal a 11 clases con softmax. El modelo tiene aproximadamente 75.000 pesos y se exporta a ONNX para inferencia en el dispositivo.
+El modelo es una CNN 1D compacta. Los seis canales de entrada se escalan con la media y la desviación del conjunto de entrenamiento (almacenadas dentro del grafo ONNX). A continuación se aplican cuatro bloques de convolución con kernel 5 y 32, 64, 64 y 128 filtros respectivamente, cada uno con batch normalization, activación ReLU y reducción temporal a la mitad. Tras los bloques se promedia sobre el eje temporal, se aplica dropout de 0,3 y una capa lineal final de 11 clases con softmax. El total ronda los 75.000 pesos.
 
-El entrenamiento uso 37.267 ventanas de 5 segundos (muestreadas cada 1 s) de los entrenamientos de MM-Fit, con AdamW (learning rate 0,002, weight decay 0,001), 30 epocas, batch de 128 y pesos de clase ajustados por rareza (el reposo domina la mayor parte del tiempo). Se aplico aumento de escala aleatorio entre 0,9 y 1,1 a cada ventana para tolerar relojes con otra calibracion. Los sensores se alinearon en una rejilla temporal de 50 Hz mediante sus propias marcas de tiempo (el reloj grababa a 100 Hz). Solo se uso el reloj de la muneca izquierda del dataset MM-Fit.
+El entrenamiento se realizó desde cero en `glucosuite-ml` con el conjunto de datos MM-Fit (Strömbäck, Huang y Radu, 2020), que contiene entrenamientos en casa de 10 personas con un Mobvoi TicWatch Pro en cada muñeca. Se usaron 37.267 ventanas de 5 segundos (desplazamiento de 1 s) procedentes de los entrenamientos de 5 sujetos, optimizando con AdamW (learning rate 0,002, weight decay 0,001), 30 épocas y batch de 128. Las clases se ponderaron según su rareza, dado que `rest` domina la distribución temporal. Además, se aplicó aumento de datos escalando aleatoriamente cada ventana entre 0,9 y 1,1 para tolerar diferencias de calibración entre relojes. Los sensores se alinearon en una rejilla temporal de 50 Hz mediante sus propias marcas de tiempo, aunque el reloj grababa a 100 Hz.
 
 ## Capacidades
 
-- Clasificacion de ejercicio de gimnasio en 11 clases: rest, squats, pushups, situps, lunges, jumping_jacks, bicep_curls, tricep_extensions, dumbbell_rows, dumbbell_shoulder_press y lateral_shoulder_raises.
-- Procesamiento de ventanas fijas de 5 segundos de acelerometro (m/s², gravedad incluida) y giroscopio (rad/s) a 50 Hz.
-- Salida de probabilidades por clase (softmax) para las 11 categorias.
-- Inferencia local en el dispositivo mediante ONNX Runtime.
-- Escalado interno de las senales (no requiere normalizacion manual por parte del usuario).
-- Tolerancia parcial a calibraciones distintas del reloj gracias al aumento de escala en entrenamiento.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
-- No cuenta repeticiones (limitacion explicita del autor).
+- Clasificación de actividad física en 11 clases a partir de acelerómetro y giroscopio de reloj inteligente.
+- Reconocimiento de diez ejercicios de gimnasio concretos: sentadillas, flexiones, abdominales, zancadas, jumping jacks, curl de bíceps, extensión de tríceps, remo con mancuerna, press de hombro con mancuerna y elevaciones laterales.
+- Detección de la clase `rest` (descanso entre series).
+- Inferencia en el dispositivo (on-device) con un modelo de ~300 KB, apto para Wear OS y Android.
+- Entrada por lotes (`N` ventanas simultáneas) y salida de probabilidades por clase, lo que permite umbrales de confianza y agregación temporal.
+- No realiza conteo de repeticiones.
+- No soporta tool calling, agentes, razonamiento multietapa ni capacidades multilingües (no procesa texto).
+- No dispone de modo de visión, audio ni etiquetas think.
 
 ## Casos de uso
 
-- Seguimiento automatico de rutinas de gimnasio en el reloj: el modelo clasifica cada ventana de 5 s y permite registrar que ejercicio se esta realizando sin intervencion manual, gracias a su tamano minimo y a la inferencia local en Wear OS.
-- Apps de fitness que adaptan el plan en tiempo real: al detectar el ejercicio en curso, la aplicacion puede ajustar descansos, sugerir el siguiente ejercicio o corregir la rutina sin enviar datos a la nube.
-- Deteccion de reposo entre series: la clase rest permite medir descansos de forma automatica y calcular volumen de entrenamiento por sesion.
-- Investigacion en reconocimiento de actividad con wearables: el modelo sirve como linea base reproducible sobre MM-Fit para comparar nuevas arquitecturas o estrategias de aumento de datos.
-- Prototipado rapido de funciones de clasificacion de movimiento en relojes: al ser ONNX de 300 KB, se puede integrar en pipelines de Wear OS o en apps moviles para validar la viabilidad antes de invertir en modelos mayores.
-- Educacion y demos de IA en el dispositivo: util para mostrar como un modelo convolucional 1D minimo puede ejecutarse en hardware con recursos muy limitados.
-- Filtrado previo en sistemas de monitorizacion de salud: combinado con otras senales (por ejemplo, glucosa en el ecosistema GlucoSuite), puede aportar contexto de actividad fisica sin coste de privacidad.
+- Registro automático de entrenamiento en el reloj: el modelo clasifica cada ventana de 5 s y la app puede agregar las predicciones para construir un diario de sesión sin intervención del usuario, aprovechando su tamaño reducido para ejecutarse en Wear OS.
+- Detección de descanso entre series: al identificar la clase `rest`, la aplicación puede pausar cronómetros o iniciar temporizadores de recuperación, algo útil en rutinas de fuerza.
+- Corrección de rutinas guiadas: si el usuario sigue un plan (por ejemplo, press de hombro) y el modelo predice de forma sostenida otra clase, la app puede emitir un aviso de posible error de ejecución.
+- Análisis retrospectivo de sesiones: exportando las ventanas y sus probabilidades, un investigador puede estudiar la distribución de ejercicios, la duración efectiva de cada serie y los tiempos de descanso reales.
+- Investigación en salud y comportamiento: el modelo sirve como componente base para estudios de actividad física con datos de wearables, con la ventaja de que la inferencia puede hacerse localmente y evitar el envío de datos fisiológicos a servidores.
+- Prototipado de aplicaciones de fitness: desarrolladores que necesiten un clasificador de ejercicios listo para usar en Android/Wear OS pueden integrar el ONNX con ONNX Runtime y ahorrar el coste de recolectar y etiquetar datos propios.
+- Control adaptativo de la interfaz del reloj: al detectar ejercicio activo o descanso, la app puede cambiar el modo de pantalla, notificaciones o frecuencia de muestreo para ahorrar batería.
+- Validación de calidad de datos en pipelines de sensores: el modelo puede usarse como filtro para descartar ventanas con actividad no reconocida antes de alimentar otros modelos (por ejemplo, estimadores de gasto energético).
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto de validacion cruzada entre sujetos de MM-Fit (5 personas no vistas: workouts 00, 05, 12, 13 y 20), ventanas de 5 s cada 2,5 s:
+Evaluación sobre el conjunto cross-subject de MM-Fit (5 sujetos no vistos: workouts 00, 05, 12, 13 y 20), ventanas de 5 s cada 2,5 s.
 
 | Modelo | Acierto | Macro F1 |
 |---|---|---|
-| watch-exercise-mmfit | 94,8 % | 0,87 |
-| Baseline "siempre rest" | 78,7 % | 0,08 |
+| `watch-exercise-mmfit` | 94,8 % | 0,87 |
+| Línea base "siempre rest" | 78,7 % | 0,08 |
 
-Rendimiento por persona no vista:
+Desglose por sujeto no visto:
 
 | Workout | Acierto | Macro F1 |
 |---|---|---|
@@ -67,40 +74,47 @@ Rendimiento por persona no vista:
 | 13 | 95,3 % | 0,89 |
 | 20 | 89,8 % | 0,65 |
 
-Ejercicios mas faciles: flexiones, jumping jacks y press de hombros. Mas dificiles: sentadillas (a veces confundidas con elevaciones laterales) y extension de triceps (a veces confundida con abdominales). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) porque no es un modelo de lenguaje.
+Clases más fáciles según el autor: flexiones, jumping jacks y press de hombro. Clases más difíciles: sentadillas (confundidas ocasionalmente con elevaciones laterales) y extensión de tríceps (confundida ocasionalmente con abdominales).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente despreciable (modelo de 300 KB en float32; menos de 1 MB en memoria).
-- GPU recomendadas: no requiere GPU; disenado para CPU de relojes Wear OS y moviles.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en microcontroladores con ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (Python, Android, iOS), integracion en apps Wear OS mediante el runtime de ONNX, o conversion a otros formatos ligeros si se requiere.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en CPU movil, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: menos de 10 MB en float32 (~300 KB de pesos más buffers intermedios); cabe en cualquier dispositivo con ONNX Runtime.
+- GPU recomendadas: no requiere GPU; está diseñado para CPU de reloj inteligente y teléfono Android. Funciona igualmente en GPU de escritorio para pruebas.
+- Cabe en GPU de consumo (RTX 4090, RTX 3060, etc.) con un uso de memoria despreciable; también en Raspberry Pi y microcontroladores con ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (Python, Android, iOS, C++), integración en Wear OS mediante la app GlucoWatch, y conversión a otros formatos si se requiere (no documentada en la información disponible).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia de milisegundos en CPU móvil, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| watch-exercise-mmfit | ~75.000 | Ventana fija de 250x6 (5 s a 50 Hz) | 94,8 % acierto, macro F1 0,87 en MM-Fit | CC BY 4.0 | Hugging Face (ONNX) |
-| Alternativas de reconocimiento de ejercicio en wearables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han publicado comparativas con otros modelos de clasificación de ejercicios en la información disponible. Como referencia interna del mismo autor, el propio modelo se compara únicamente con una línea base trivial ("siempre rest") en la tabla de benchmarks. Alternativas como clasificadores sobre MM-Fit de la literatura (por ejemplo, redes LSTM o Transformer sobre sensores) no aparecen evaluadas en la model card.
 
-No se dispone de informacion sobre modelos comparables directos en la documentacion proporcionada. La comparacion con otros clasificadores de actividad de wearables requeriria datos externos no incluidos en la ficha.
+| Modelo | Parametros | Contexto/ventana | Acierto (cross-subject) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `watch-exercise-mmfit` | ~75.000 | 5 s (250 muestras, 50 Hz) | 94,8 % | CC-BY-4.0 | Hugging Face (ONNX) |
+| Línea base "siempre rest" | 0 | 5 s | 78,7 % | — | — |
+| Otros modelos sobre MM-Fit | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No cuenta repeticiones: un contador simple sobre los mismos datos se desviaba 1,1 repeticiones por serie, mientras que suponer 10 fijas se desviaba solo 0,15, por lo que el conteo no se incluye.
-- Los ejercicios fuera de las diez clases se fuerzan a una de ellas o a rest, generando falsos positivos.
-- La validacion se hizo con cinco personas no vistas en un entorno domestico y con un unico modelo de reloj (Mobvoi TicWatch Pro); en gimnasio, con otros relojes u otras tecnicas de ejecucion el rendimiento puede ser inferior.
-- La app GlucoSuite aun no puede ejecutar el modelo: no dispone de la entrada de ventana fija de sensores; el autor indica que la comprobacion en la app esta pendiente.
-- Es codigo de investigacion, no un dispositivo medico; no debe usarse para diagnostico ni decisiones clinicas.
-- La licencia CC BY 4.0 permite uso comercial con atribucion, pero el dataset MM-Fit no declara licencia explicita (el autor la interpreta como abierta), lo que introduce incertidumbre legal sobre los datos de entrenamiento.
-- Riesgo de confusion entre clases similares (sentadillas vs. elevaciones laterales, extension de triceps vs. abdominales), especialmente en el sujeto con peor rendimiento (workout 20, macro F1 0,65).
-- No soporta otros idiomas ni tareas de lenguaje; su ambito es exclusivamente la clasificacion de movimiento.
+- El modelo no está todavía ejecutable en la app GlucoWatch: falta la entrada de ventanas de sensores de movimiento en la aplicación.
+- Entrenado únicamente con reloj en la muñeca izquierda; el rendimiento con reloj en la muñeca derecha no está caracterizado.
+- Entrenado con un único dispositivo (Mobvoi TicWatch Pro); otros relojes con distinta calibración o colocación pueden degradar la precisión, aunque se aplicó aumento de datos de escala 0,9–1,1.
+- No cuenta repeticiones; solo etiqueta la actividad dominante en la ventana.
+- El conjunto de evaluación es pequeño (5 sujetos no vistos) y muestra variabilidad notable: el workout 20 baja a 89,8 % de acierto y 0,65 de macro F1.
+- Confusiones documentadas entre sentadillas y elevaciones laterales, y entre extensión de tríceps y abdominales.
+- Requiere remuestreo a 50 Hz si el reloj muestrea a mayor frecuencia; un remuestreo incorrecto altera las predicciones.
+- Es código de investigación, no un dispositivo médico; no debe usarse para diagnóstico ni para decisiones clínicas.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige citar al autor y la licencia.
+- No se han publicado datos de sesgo por edad, sexo, complexión o condición física de los sujetos, más allá de los 10 participantes de MM-Fit.
+- Riesgo de alucinación no aplica en el sentido habitual (no genera texto), pero sí existe riesgo de clasificación errónea con confianza alta en ejercicios poco representados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GlucoseDao/watch-exercise-mmfit
-- Dataset MM-Fit: https://mmfit.github.io/
-- Paper MM-Fit: https://doi.org/10.1145/3432701
-- Codigo MM-Fit: https://github.com/KDMStromback/mm-fit
-- Codigo glucosuite-ml: https://github.com/GlucoseDAO/glucosuite-ml
+- Colección GlucoSuite: https://huggingface.co/collections/GlucoseDao/glucosuite-models-that-run-on-the-phone-or-watch-6b1c64c5caea133f02c683b3
+- Repositorio de entrenamiento: https://github.com/GlucoseDAO/glucosuite-ml
+- Aplicación GlucoWatch: https://github.com/GlucoseDAO/glucowatch
+- Última release de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/releases/latest
+- Guía de instalación en teléfono: https://github.com/GlucoseDAO/glucowatch/blob/main/docs/install-phone.md
+- Issues de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/issues
+- Conjunto de datos MM-Fit: https://mmfit.github.io/

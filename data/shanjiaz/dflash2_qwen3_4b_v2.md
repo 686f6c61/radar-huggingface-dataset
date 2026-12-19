@@ -2,94 +2,108 @@
 
 ## Resumen
 
-El modelo `shanjiaz/dflash2_qwen3_4b_v2` es un especulador (speculator) DFlash2 diseñado para acelerar la inferencia del modelo base `Qwen/Qwen3-4B` mediante decodificación especulativa. Desarrollado con la librería [Speculators](https://github.com/vllm-project/speculators) de vLLM, este modelo genera hasta 8 tokens candidatos en paralelo que el modelo verifica, reduciendo el número de pasos autoregresivos y mejorando el throughput sin cambiar la salida final. DFlash 2 es una evolución del DFlash original que añade convoluciones dinámicas locales y un selector de candidatos para mejorar la precisión de las predicciones. Con 1.410 millones de parámetros, es un componente ligero que se integra en el pipeline de vLLM. Su relevancia radica en que permite acelerar la generación de modelos de 4B en tareas como código, matemáticas o traducción, con tasas de aceptación de tokens que llegan al 89 % en la primera posición para HumanEval.
+`shanjiaz/dflash2_qwen3_4b_v2` es un modelo drafter (speculator) de decodificación especulativa entrenado sobre el modelo base `Qwen/Qwen3-4B`. No es un modelo generativo autonomo: su funcion es proponer borradores de tokens que el modelo verificador (Qwen3-4B) valida en paralelo, acelerando la inferencia sin alterar la distribucion de salida del modelo objetivo. Lo publica el usuario `shanjiaz` en Hugging Face, con codigo y metodologia heredados de `RedHatAI/Qwen3-4B-speculator.dflash2` y de la libreria `Speculators` del proyecto vLLM.
 
-## Especificaciones técnicas
+La arquitectura es DFlash2, una variante de DFlash que incorpora convoluciones dinamicas locales y un selector de candidatos para mejorar la precision de la prediccion multi-token. El checkpoint ocupa 5,4 GB en el repositorio y declara 1.410.272.512 parametros en los metadatos del Hub. Se distribuye en formato safetensors con licencia Apache 2.0 y requiere `custom_code` para cargarse.
+
+Su relevancia es practica: permite reducir la latencia de Qwen3-4B en despliegues vLLM mediante decodificacion especulativa con hasta 8 tokens candidatos por paso, con tasas de aceptacion publicadas que oscilan entre el 80% y el 92% en la primera posicion segun el tipo de tarea.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block diffusion (DFlash 2) con convoluciones dinámicas locales y selector de candidatos |
+| Arquitectura | DFlash2 (drafter de decodificacion especulativa; convoluciones dinamicas locales + selector de candidatos) |
 | Parametros totales | 1.410.272.512 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenado con secuencias de 8192 tokens) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin cuantización publicada) |
-| Idiomas soportados | No disponible (heredados del modelo base Qwen3-4B) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens durante el entrenamiento; 8194 en el ejemplo de despliegue vLLM |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (heredados del modelo base Qwen3-4B, no declarados en la ficha) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-4B (relacion: drafter) |
+| Libreria | speculators |
+| Tamano del repositorio | 5.4 GB |
+| Hardware de validacion | Nvidia H100 |
+| Descargas | 320 |
+| Creado / actualizado | 2026-08-22 / 2026-12-18 |
 
 ## Arquitectura y entrenamiento
 
-DFlash 2 es un modelo de difusión de bloques (block diffusion) que opera como especulador en el esquema de decodificación especulativa. A diferencia de los especuladores autoregresivos tradicionales, genera múltiples tokens en paralelo mediante un proceso de difusión sobre bloques de tokens. La versión 2 extiende el DFlash original incorporando convoluciones dinámicas locales (con kernel de tamaño 2 y grupos de 16) que capturan dependencias de corto alcance, y un selector de candidatos con rango 256 y top-k 16 que filtra las mejores propuestas. El modelo se entrenó con la librería Speculators sobre el dataset `inference-optimization/Qwen3-8B-Regenerated-Collection`, usando el modelo base Qwen3-4B como verificador. El entrenamiento se realizó con 4 GPUs, función de pérdida combinada de entropía cruzada (0.1) y transferencia de tokens (0.9), con una tasa de aprendizaje de 6e-4, scheduler coseno y 1 época. Los pesos finales son de 5 capas con 1.4B parámetros, lo que lo hace sustancialmente más pequeño que el modelo base.
+El modelo es un drafter de tipo DFlash2, disenado para integrarse en el motor de inferencia vLLM como componente de decodificacion especulativa. DFlash2 extiende DFlash anadiendo convoluciones dinamicas locales (`conv-kernel-size` 2, `conv-group-size` 16) y un selector de candidatos con rango 256 y top-k 16. La configuracion de entrenamiento indica 5 capas (`num-layers` 5), `block-size` 9, hasta 512 anclas (`max-anchors`), y toma caracteristicas de las capas 1, 9, 17, 25 y 33 del modelo verificador Qwen3-4B (`target-layer-ids`). La funcion de perdida combina entropia cruzada (peso 0,1) y distancia de variacion total (peso 0,9), con ponderacion de perdida por posicion de tipo decaimiento exponencial fijo y un factor de decaimiento DFlash (`dflash-decay-gamma`) de 4,0.
+
+El entrenamiento se realizo con la libreria `Speculators` sobre el dataset `inference-optimization/Qwen3-8B-Regenerated-Collection`, compuesto por mezclas regeneradas de AutoIF, Evol CodeAlpaca, LMSYS Arena, Magpie, MetaMathQA, Nemotron Chat/Math/STEM, Orca Math, Tulu3, UltraChat, UltraFeedback SFT y UltraInteract. Se uso optimizador AdamW con learning rate 6e-4, weight decay 0,0, scheduler coseno con warmup del 4%, una epoca, longitud total de secuencia 8192, semilla 42 y sharding FSDP en 4 procesos. El entrenamiento consume las salidas del servidor vLLM del modelo verificador en ejecucion, generando datos cuando faltan (`--on-missing generate`) y eliminando las muestras generadas tras su uso.
 
 ## Capacidades
 
-- Generación de tokens candidatos para decodificación especulativa en paralelo (hasta 8 tokens por paso).
-- Acelera la inferencia del modelo Qwen3-4B en tareas como código, matemáticas, razonamiento, RAG, traducción, escritura y tool calling.
-- Se integra con el endpoint `/chat/completions` de vLLM, manteniendo el mismo chat template que Qwen3-4B.
-- No es un modelo de lenguaje autónomo; no genera texto final, solo predice tokens intermedios para el verifier.
-- No tiene capacidades de visión, audio ni multimodalidad (no documentadas).
-- No soporta tool calling de forma directa; la decodificación especulativa es transparente para el usuario.
+- Prediccion multi-token especulativa: propone hasta 8 tokens candidatos por paso de verificacion (`num_speculative_tokens: 8`).
+- Aceleracion de inferencia de Qwen3-4B sin modificar la distribucion de salida del modelo objetivo.
+- Mejora de la prediccion en tareas de codigo, matematicas, QA, RAG, resumen, tool calling, traduccion y escritura, segun las tasas de aceptacion publicadas.
+- Integracion nativa con vLLM mediante `--speculative-config` y el metodo `dflash2`.
+- Uso de la plantilla de chat de Qwen3-4B a traves del endpoint `/chat/completions`.
+- No es un modelo autonomo: no genera respuestas por si mismo, no soporta tool calling propio ni razonamiento independiente. Todas esas capacidades pertenecen al modelo verificador Qwen3-4B.
 
 ## Casos de uso
 
-- **Aceleración de generación de código**: en tareas HumanEval, el especulador alcanza una tasa de aceptación del 89 % en la primera posición, lo que reduce la latencia en pipelines de desarrollo asistido por IA.
-- **Sistemas de razonamiento matemático**: con tasas de aceptación del 92 % en la primera posición y una longitud media de 5.85 tokens aceptados, es adecuado para aplicaciones de resolución de problemas matemáticos.
-- **Atención al cliente con RAG**: en tareas de retrieval-augmented generation, el 82 % de los tokens en posición 0 son aceptados, lo que mejora la velocidad de respuesta en chatbots con contexto recuperado.
-- **Traducción automática**: con una tasa de aceptación del 84.6 % en la primera posición, puede acelerar sistemas de traducción basados en LLM sin perder calidad.
-- **Generación de contenido y escritura**: en tareas de writing, el 81.6 % de los primeros tokens son aceptados, lo que reduce la latencia en asistentes de redacción.
-- **Despliegue en producción con vLLM**: se integra mediante `--speculative-config` para acelerar cualquier servicio que use Qwen3-4B como modelo base, sin cambios en el código de la aplicación.
+- Aceleracion de servidores de chat con Qwen3-4B: desplegar el drafter junto al verificador en vLLM con `--speculative-config` para reducir la latencia por token en produccion, aprovechando tasas de aceptacion del 80-92% en la primera posicion.
+- Generacion de codigo asistida: en tareas tipo HumanEval la tasa de aceptacion media alcanza 5,14 tokens por paso, lo que reduce el coste de autocompletado en IDE y pipelines de revision.
+- Razonamiento matematico de multiples pasos: con una tasa de aceptacion media de 5,85 tokens en `math_reasoning`, es adecuado para servir consultas de tipo GSM8K o problemas STEM donde las secuencias son largas.
+- Sistemas RAG con contexto largo: el drafter mantiene tasas de aceptacion del 82,3% en la primera posicion en tareas de recuperacion, lo que ayuda a amortizar la latencia en consultas con prompts extensos.
+- Agentes con tool calling: la tasa de aceptacion del 81% en la primera posicion y 4,07 tokens de media en `tool_call` permiten acelerar bucles de agente donde se intercalan llamadas a funciones y texto.
+- Traduccion automatica de baja latencia: con 4,42 tokens de aceptacion media en `translation`, es util en servicios de traduccion en tiempo real con Qwen3-4B como verificador.
+- Resumen de documentos: aunque es el dominio con menor tasa de aceptacion (3,18 tokens de media), sigue aportando ganancias en cargas de resumen por lotes.
 
 ## Benchmarks y rendimiento
 
-El modelo no publica resultados de benchmarks tradicionales (MMLU, HumanEval, GSM8K), sino tasas de aceptación de tokens por posición en distintos conjuntos de datos. Estas métricas indican la probabilidad de que el token propuesto por el especulador sea aceptado por el modelo verificador.
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica tasas de aceptacion por posicion del drafter, que miden la calidad de la prediccion especulativa y no el rendimiento del modelo base:
 
-| Dataset | Pos 0 | Pos 1 | Pos 2 | Pos 3 | Pos 4 | Pos 5 | Pos 6 | Longitud media |
+| Dataset | Pos 0 | Pos 1 | Pos 2 | Pos 3 | Pos 4 | Pos 5 | Pos 6 | Longitud media aceptada |
 |---|---|---|---|---|---|---|---|---|
-| HumanEval | 89.3 % | 77.9 % | 67.0 % | 56.9 % | 48.2 % | 40.6 % | 33.9 % | 5.14 |
-| math_reasoning | 92.5 % | 84.4 % | 76.2 % | 68.4 % | 61.0 % | 54.3 % | 47.8 % | 5.85 |
-| qa | 80.1 % | 63.7 % | 50.7 % | 41.4 % | 33.9 % | 28.1 % | 23.5 % | 4.21 |
-| question | 81.7 % | 64.8 % | 51.7 % | 41.8 % | 34.0 % | 27.9 % | 23.3 % | 4.25 |
-| rag | 82.3 % | 65.8 % | 52.6 % | 42.0 % | 33.6 % | 27.1 % | 22.1 % | 4.25 |
-| summarization | 74.5 % | 52.2 % | 35.5 % | 23.3 % | 15.7 % | 10.3 % | 6.6 % | 3.18 |
-| tool_call | 81.0 % | 63.6 % | 49.9 % | 38.7 % | 30.5 % | 24.1 % | 19.5 % | 4.07 |
-| translation | 84.6 % | 69.6 % | 56.5 % | 44.9 % | 35.4 % | 28.3 % | 22.6 % | 4.42 |
-| writing | 81.6 % | 64.8 % | 51.6 % | 41.6 % | 33.9 % | 27.8 % | 23.2 % | 4.24 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, etc.) en la información disponible.
+| HumanEval | 89,3% | 77,9% | 67,0% | 56,9% | 48,2% | 40,6% | 33,9% | 5,14 |
+| math_reasoning | 92,5% | 84,4% | 76,2% | 68,4% | 61,0% | 54,3% | 47,8% | 5,85 |
+| qa | 80,1% | 63,7% | 50,7% | 41,4% | 33,9% | 28,1% | 23,5% | 4,21 |
+| question | 81,7% | 64,8% | 51,7% | 41,8% | 34,0% | 27,9% | 23,3% | 4,25 |
+| rag | 82,3% | 65,8% | 52,6% | 42,0% | 33,6% | 27,1% | 22,1% | 4,25 |
+| summarization | 74,5% | 52,2% | 35,5% | 23,3% | 15,7% | 10,3% | 6,6% | 3,18 |
+| tool_call | 81,0% | 63,6% | 49,9% | 38,7% | 30,5% | 24,1% | 19,5% | 4,07 |
+| translation | 84,6% | 69,6% | 56,5% | 44,9% | 35,4% | 28,3% | 22,6% | 4,42 |
+| writing | 81,6% | 64,8% | 51,6% | 41,6% | 33,9% | 27,8% | 23,2% | 4,24 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al tener 1.4B parámetros, el modelo requiere aproximadamente 3-5 GB en precisión FP16 (sin cuantizar). Con cuantización de 4 bits podría caber en 2-3 GB, pero no se ha publicado ninguna cuantización.
-- **GPU recomendada**: el entrenamiento se realizó en 4 GPUs, y la validación se llevó a cabo en Nvidia H100. Para inferencia, se necesita una GPU con al menos 8 GB de VRAM para el modelo completo junto con el modelo base Qwen3-4B (que requiere ~8-10 GB en FP16).
-- **Compatibilidad con GPU consumer**: sí, es posible ejecutarlo en GPUs como RTX 3090, RTX 4090 o A6000, siempre que se combine con el modelo base y se gestione la memoria total.
-- **Opciones de despliegue**: solo se ha documentado la integración con vLLM (mediante el PR #52816). No se menciona soporte para llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no se proporcionan datos numéricos de latencia o throughput, pero la tasa de aceptación media de 4-5 tokens sugiere una reducción de pasos de decodificación de entre 2 y 3 veces respecto a la generación autoregresiva.
+- VRAM estimada para inferencia: no disponible de forma explicita. El checkpoint pesa 5,4 GB en safetensors; en precision bf16 los 1.410 millones de parametros ocupan aproximadamente 2,8 GB, mas el modelo verificador Qwen3-4B (unos 8 GB en bf16) y las estructuras KV cache.
+- GPU recomendadas: Nvidia H100 es el hardware de validacion declarado por el autor. Al tratarse de un modelo de 1,41B en bf16, cabe en GPUs de gama alta con al menos 16 GB de VRAM, siempre que se sume el espacio del verificador Qwen3-4B.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 4090 (24 GB) o RTX 3090 (24 GB) ejecutando verificador y drafter en bf16, aunque el margen es ajustado. En GPUs de 16 GB seria necesario cuantizar el verificador.
+- Opciones de despliegue: vLLM con soporte para `--speculative-config` y el metodo `dflash2` (requiere instalar una rama concreta de vLLM: `vllm @ git+https://github.com/vllm-project/vllm.git@refs/pull/52816/head`). No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles como cifras absolutas. La longitud media aceptada por paso va de 3,18 a 5,85 tokens segun el dominio, lo que se traduce en una reduccion de pasos de verificacion proporcional a esa cifra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Técnica | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `shanjiaz/dflash2_qwen3_4b_v2` | 1.4B | No disponible | DFlash 2 (difusión de bloques) | Apache 2.0 | Hugging Face |
-| `z-lab/Qwen3-4B-DFlash-b16` | No disponible | No disponible | DFlash (bloque, 16 candidatos) | No disponible | Hugging Face |
-| `RedHatAI/Qwen3-4B-speculator.dflash2` | No disponible | No disponible | DFlash 2 | Apache 2.0 | Mencionado en la model card |
+| shanjiaz/dflash2_qwen3_4b_v2 | 1,41B | 8192 (entrenamiento) | Drafter DFlash2 para Qwen3-4B | Apache 2.0 | Hugging Face, 320 descargas |
+| RedHatAI/Qwen3-4B-speculator.dflash2 | no disponible | no disponible | Drafter DFlash2 de referencia para Qwen3-4B | Apache 2.0 (heredada) | Hugging Face |
+| Qwen/Qwen3-4B | ~4B | no disponible en esta ficha | Modelo verificador base | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estos especuladores, ya que cada uno publica sus propias tasas de aceptación en distintos conjuntos de datos. La comparación directa no es posible con la información proporcionada.
+No se dispone de datos comparativos de otros drafters (EAGLE, Medusa, ngram) en la informacion proporcionada; las alternativas mas directas son el checkpoint de referencia de RedHatAI y el propio Qwen3-4B sin decodificacion especulativa.
 
 ## Limitaciones y advertencias
 
-- **Dependencia del modelo base**: este modelo no es funcional de forma independiente; debe usarse siempre junto con `Qwen/Qwen3-4B` y el software de decodificación especulativa.
-- **Compatibilidad con vLLM**: la integración requiere una versión específica de vLLM (`refs/pull/52816/head`), lo que limita su uso en entornos con versiones estables.
-- **Tasas de aceptación variables**: en tareas como resumen o escritura, la tasa de aceptación en posiciones altas (pos 5-6) es baja (por debajo del 30 %), lo que reduce la ganancia de velocidad en esas tareas.
-- **Sin cuantización publicada**: no hay versiones GGUF o AWQ disponibles, lo que dificulta su despliegue en entornos con recursos limitados.
-- **Sesgos y alucinaciones**: al ser un especulador, no genera contenido final; los sesgos y alucinaciones provienen del modelo base Qwen3-4B, que no se han documentado en esta ficha.
-- **Licencia Apache 2.0**: permite uso comercial sin restricciones, pero debe atribuirse el autor según los términos de la licencia.
+- No es un modelo autonomo: solo funciona emparejado con Qwen3-4B como verificador; no puede usarse para generacion directa.
+- Requiere una version concreta de vLLM (rama del PR 52816) y la libreria `speculators`; la compatibilidad con versiones estables de vLLM no esta garantizada.
+- El checkpoint usa `custom_code`, por lo que la carga requiere confiar en el codigo remoto del repositorio (`trust_remote_code`).
+- La longitud de contexto de entrenamiento es 8192 tokens; secuencias mas largas pueden degradar la tasa de aceptacion.
+- Las tasas de aceptacion varian notablemente por dominio: en `summarization` la longitud media aceptada cae a 3,18 frente a 5,85 en `math_reasoning`, por lo que la ganancia de rendimiento no es uniforme.
+- El autor no publica datos sobre sesgos, riesgos de alucinacion ni idiomas soportados; estos dependen del verificador Qwen3-4B.
+- La ficha del modelo en Hugging Face mezcla referencias a `RedHatAI/Qwen3-4B-speculator.dflash2` en el README, lo que puede indicar que el checkpoint deriva de ese trabajo; conviene verificar la procedencia antes de usarlo en produccion.
+- El numero de descargas (320) y de likes (0) es bajo, por lo que el modelo tiene poca validacion comunitaria.
+- Aunque la licencia es Apache 2.0, el uso comercial esta sujeto tambien a la licencia de Qwen3-4B y a la del codigo de vLLM y `speculators`.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/shanjiaz/dflash2_qwen3_4b_v2)
-- [Modelo base Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B)
-- [Dataset de entrenamiento](https://huggingface.co/datasets/inference-optimization/Qwen3-8B-Regenerated-Collection)
-- [Librería Speculators de vLLM](https://github.com/vllm-project/speculators)
-- [Repositorio DFlash](https://github.com/z-lab/dflash)
-- [Blog de DFlash 2](https://inco.ai/blog/dflash2/)
-- [Modelo comparativo z-lab/Qwen3-4B-DFlash-b16](https://huggingface.co/z-lab/Qwen3-4B-DFlash-b16)
+- Modelo en Hugging Face: https://huggingface.co/shanjiaz/dflash2_qwen3_4b_v2
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Libreria Speculators: https://github.com/vllm-project/speculators
+- Dataset de entrenamiento: https://huggingface.co/datasets/inference-optimization/Qwen3-8B-Regenerated-Collection
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- PR de vLLM para dflash2: https://github.com/vllm-project/vllm/pull/52816
+- Checkpoint de referencia RedHatAI (mencionado en la model card): https://huggingface.co/RedHatAI/Qwen3-4B-speculator.dflash2

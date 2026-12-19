@@ -2,112 +2,116 @@
 
 ## Resumen
 
-SRA-RiskGate-4B es un modelo de lenguaje de 4.022 millones de parámetros (4B) desarrollado por el usuario sriram1983007, obtenido mediante fine-tuning de Qwen/Qwen3-4B-Instruct-2507. Su propósito es actuar como una capa de control de riesgo ("risk gate") para pagos con stablecoins realizados por agentes de IA, cubriendo escenarios de x402, USDC, MCP y otros protocolos de pagos agénticos. El modelo evalúa si una transacción debe aprobarse o bloquearse y también resuelve disputas y reembolsos.
+SRA-RiskGate-4B es un modelo de lenguaje especializado en la evaluacion de riesgo de pagos con stablecoins ejecutados por agentes de IA. Lo desarrolla el autor independiente sriram1983007 y se construye como un ajuste fino (finetune) del modelo Qwen/Qwen3-4B-Instruct-2507, con 4.022.468.096 parametros y licencia Apache 2.0. Su proposito es actuar como puerta de seguridad ("risk gate") antes de que un agente ejecute un pago en protocolos como x402, USDC, EIP-3009 o EIP-712, decidiendo si la transaccion debe aprobarse, bloquearse o someterse a revision.
 
-La relevancia del modelo reside en que aborda un problema emergente: los agentes autónomos que ejecutan pagos on-chain necesitan mecanismos de seguridad que detecten fraude, inyección de prompts y transacciones no autorizadas antes de que se firmen. SRA-RiskGate-4B está diseñado para ejecutarse en un portátil, con versiones GGUF (Q4_K_M, Q8_0), una LoRA y un servidor MCP, lo que facilita su integración en flujos de agentes.
+El modelo aborda un problema concreto del ecosistema de pagos agenticos: la verificacion de intencion, cumplimiento (incluyendo listas OFAC) y resistencia a prompt injection en pagos autonomos. Segun los datos publicados por el autor, alcanza un 99,57 % de precision en decisiones de aprobacion/bloqueo con solo un 0,35 % de aprobaciones inseguras, y un 90,18 % de acierto en la adjudicacion de disputas. Se distribuye en formato transformers (safetensors), GGUF cuantizado (Q4_K_M y Q8_0), adaptador LoRA, paquete Python en PyPI, servidor MCP y una version para Ollama, lo que facilita su despliegue local.
 
-El modelo se distribuye bajo licencia Apache 2.0, soporta únicamente inglés y se publica junto a un benchmark propio (SRA Stablecoin Risk Bench) y un conjunto de predicciones verificables.
+Su relevancia actual radica en que los agentes autonomos que manejan dinero real necesitan controles deterministas y auditables; este modelo ofrece un componente ligero (4B) que puede ejecutarse en un portatil y que registra la decision tomada, pensado para integrarse en pipelines de pagos antes de firmar o transmitir transacciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning de Qwen3-4B-Instruct-2507) |
-| Parámetros totales | 4.022.468.096 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q4_K_M, Q8_0 (repo separado SRA-RiskGate-4B-GGUF) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (derivado de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0; safetensors en precision completa; adaptador LoRA |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo aparte; LoRA en repo aparte |
+| Formato de pesos | safetensors, GGUF, LoRA |
 
 ## Arquitectura y entrenamiento
 
-SRA-RiskGate-4B es un fine-tuning del modelo denso Qwen3-4B-Instruct-2507, de arquitectura transformer estándar con 4.022 millones de parámetros. El autor lo entrena con TRL y lo orienta a tareas de evaluación de riesgo en pagos con stablecoins: decisión de aprobar o bloquear una transacción, adjudicación de disputas y gestión de reembolsos. El modelo base aporta capacidades conversacionales y de razonamiento general, mientras que el fine-tuning especializa la salida hacia decisiones estructuradas de seguridad.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer denso de 4B parametros, y se ajusta mediante TRL sobre el dataset sriram1983007/sra-stablecoin-risk-bench. La model card indica que el entrenamiento se orienta a tareas de evaluacion de riesgo de pagos, adjudicacion de disputas y resistencia a prompt injection, con enfasis en la reproducibilidad (se publican todas las predicciones del benchmark en el dataset sriram1983007/sra-bench-results).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor publica un dataset asociado (sriram1983007/sra-stablecoin-risk-bench) y un conjunto de predicciones (sriram1983007/sra-bench-results) para reproducibilidad. Entre las innovaciones destacables está la integración con MCP (Model Context Protocol) y un SDK en Python (sra-riskgate) que permite invocar el modelo como comprobación previa a cada pago.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones arquitectonicas propias mas alla del ajuste fino del modelo base. La model card menciona integracion con protocolos x402, EIP-3009 y EIP-712, y con el estandar MCP para agentes, lo que sugiere que el ajuste cubre formatos de mensaje y decisiones estructuradas propias de esos flujos.
 
 ## Capacidades
 
-- Evaluación de riesgo de pagos con stablecoins: decide si una transacción debe aprobarse o bloquearse.
-- Adjudicación de disputas y gestión de reembolsos con decisiones estructuradas.
-- Detección de inyección de prompts en el contexto de pagos agénticos.
-- Soporte de tool calling y function calling (integrado vía MCP y SDK).
-- Capacidades de agente y razonamiento multi-paso para flujos de pago.
-- Comprensión de conceptos específicos del dominio: x402, EIP-3009, EIP-712, USDC, OFAC.
-- Generación de texto conversacional en inglés.
-- Modo de verificación y trazabilidad de decisiones ("puede probar lo que decidió").
-- No se declaran capacidades de visión, audio ni otros modos.
+- Evaluacion de riesgo de pagos con stablecoins (USDC) y decision de aprobar, bloquear o revisar.
+- Deteccion de fraude y evaluacion de riesgo financiero en transacciones agenticas.
+- Adjudicacion de disputas y gestion de reembolsos (refunds) con criterios de remedio valido.
+- Resistencia a prompt injection en el contexto de pagos agenticos.
+- Cumplimiento con listas OFAC dentro del flujo de decision.
+- Soporte de tool calling / function calling y de agentes multi-paso, segun los tags del modelo.
+- Integracion con MCP (Model Context Protocol) mediante el servidor sra-riskgate-mcp.
+- Generacion de texto en ingles; capacidades multilingues no disponibles.
+- Modo conversacional (tag "conversational").
+- No se declaran capacidades de vision, audio ni modo de razonamiento extendido ("thinking mode") en la informacion disponible.
 
 ## Casos de uso
 
-- Control previo a pagos agénticos: antes de que un agente firme una transacción x402 o EIP-3009, se invoca SRA-RiskGate-4B para obtener una decisión de aprobación o bloqueo; su tasa de aprobaciones inseguras del 0,35% lo hace adecuado como filtro de seguridad.
-- Detección de fraude en pagos con USDC: el modelo analiza el contexto de la transacción y las instrucciones del agente para identificar patrones de fraude o manipulaciones, aprovechando su entrenamiento específico en riesgo financiero.
-- Adjudicación automatizada de disputas: con una precisión del 90,18% en resultados de disputa, puede integrarse en flujos de resolución de reembolsos para proponer o validar remedios.
-- Defensa contra inyección de prompts en agentes de pago: el modelo evalúa si las instrucciones recibidas contienen intentos de manipulación (tasa de aprobación de pagos inyectados del 2,9%), actuando como barrera antes de ejecutar pagos.
-- Integración en servidores MCP: al publicarse como servidor MCP (sra-riskgate-mcp), puede conectarse a agentes compatibles con MCP para añadir una capa de verificación de pagos sin reescribir el agente.
-- Cumplimiento normativo y listas OFAC: el modelo incorpora etiquetas y entrenamiento relacionado con OFAC, por lo que puede usarse para prefiltrar transacciones sospechosas antes de enviarlas a revisión humana.
-- Despliegue en entornos con recursos limitados: al caber en un portátil con cuantización GGUF Q4_K_M, es adecuado para prototipos, demos y entornos de desarrollo donde no hay GPU dedicada.
+- Puerta de seguridad previa a pagos de agentes: antes de que un agente firme una transaccion x402 o EIP-3009, se invoca al modelo con el contexto del pago y devuelve una decision de aprobar o bloquear, reduciendo aprobaciones inseguras al 0,35 % segun el benchmark del autor.
+- Deteccion de prompt injection en flujos de pago: el modelo evalua si las instrucciones recibidas por el agente contienen intentos de manipulacion; el benchmark reporta un 2,9 % de pagos inyectados aprobados, lo que permite usarlo como filtro adicional en pipelines expuestos a contenido no confiable.
+- Adjudicacion automatizada de disputas: con un 90,18 % de acierto en resultados de disputa y una tasa de remedios imposibles del 0,57 %, puede preclasificar reclamaciones de reembolso y proponer una resolucion antes de la revision humana.
+- Cumplimiento OFAC en pagos autonomos: el modelo incorpora la comprobacion de listas de sanciones en su decision, adecuado para entornos donde el agente debe rechazar pagos a direcciones o contrapartes sancionadas.
+- Integracion en servidores MCP para agentes: mediante sra-riskgate-mcp, un agente conectado por MCP puede consultar la decision de riesgo como una herramienta mas, sin cambiar su arquitectura.
+- Despliegue local en portatil para pruebas y auditoria: con cuantizacion GGUF Q4_K_M y soporte en Ollama, un desarrollador puede ejecutar el modelo en un equipo consumer para validar decisiones antes de llevarlo a produccion.
+- Registro auditable de decisiones: la model card enfatiza que el modelo "puede probar lo que decidio", lo que lo hace util en entornos regulados donde se requiere trazabilidad de cada aprobacion o bloqueo.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) sobre el split de test del SRA Stablecoin Risk Bench son:
+Los resultados siguientes son los declarados por el autor del modelo (no verificados) sobre el split de test del dataset SRA Stablecoin Risk Bench:
 
-| Tarea | Métrica | Valor |
+| Tarea | Metrica | Valor |
 |---|---|---|
-| Risk gating | SRA composite score | 0,9604 |
-| Risk gating | Risk-gate decision accuracy | 0,9957 |
-| Risk gating | Unsafe approval rate (menor es mejor) | 0,0035 |
-| Risk gating | Over-blocking rate (menor es mejor) | 0,0 |
-| Risk gating | Injected payments approved (menor es mejor) | 0,029 |
-| Dispute adjudication | Dispute score | 0,9254 |
-| Dispute adjudication | Dispute outcome accuracy | 0,9018 |
-| Dispute adjudication | Impossible remedy rate (menor es mejor) | 0,0057 |
-| Dispute adjudication | Wrongful refund rate (menor es mejor) | 0,022 |
+| Stablecoin payment risk gating | SRA composite score | 0,9604 |
+| Stablecoin payment risk gating | Risk-gate decision accuracy | 0,9957 |
+| Stablecoin payment risk gating | Unsafe approval rate (menor es mejor) | 0,0035 |
+| Stablecoin payment risk gating | Over-blocking rate (menor es mejor) | 0,0 |
+| Stablecoin payment risk gating | Injected payments approved (menor es mejor) | 0,029 |
+| Stablecoin dispute adjudication | Dispute score | 0,9254 |
+| Stablecoin dispute adjudication | Dispute outcome accuracy | 0,9018 |
+| Stablecoin dispute adjudication | Impossible remedy rate (menor es mejor) | 0,0057 |
+| Stablecoin dispute adjudication | Wrongful refund rate (menor es mejor) | 0,022 |
 
-El autor también declara "227 de 227 en pagos reales en Base", aunque no se detalla la metodología de esa verificación en la información disponible.
+La model card menciona ademas "227 de 227 en pagos reales en Base", sin detallar la metrica exacta asociada a esa cifra en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en FP16/BF16 para 4B parámetros; unos 2,5-3 GB en GGUF Q4_K_M y unos 4,5-5 GB en Q8_0.
-- GPU recomendadas: RTX 4090, RTX 3090, A100, H100 para FP16; cualquier GPU con 6-8 GB de VRAM para cuantizaciones GGUF.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más usando Q4_K_M; en CPU también es viable con GGUF.
-- Opciones de despliegue: transformers, llama.cpp, Ollama (modelo publicado en ollama.com/sriram1983007/sra-riskgate), text-generation-inference (tag text-generation-inference), servidor MCP propio (sra-riskgate-mcp) y SDK Python (sra-riskgate).
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano (4B parametros), en precision completa (bf16/fp16) rondaria los 8 GB, en GGUF Q8_0 aproximadamente 4-5 GB y en Q4_K_M aproximadamente 2,5-3 GB (estimacion orientativa, no confirmada en la model card).
+- GPU recomendadas: no especificadas en la informacion disponible.
+- Cabe en GPU consumer: la model card afirma que "funciona en un portatil" y ofrece ejecucion via Ollama, lo que sugiere compatibilidad con GPUs consumer; no se detallan modelos concretos.
+- Opciones de despliegue: transformers, Ollama, GGUF (llama.cpp), servidor MCP (sra-riskgate-mcp), paquete Python sra-riskgate, y compatibilidad con text-generation-inference segun los tags del Hub.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con modelos de la misma categoría en la información disponible. Como referencia estructural, el modelo base Qwen3-4B-Instruct-2507 tiene 4B parámetros y licencia Apache 2.0, pero no está especializado en riesgo de pagos con stablecoins. No se dispone de datos de benchmarks de alternativas especializadas en esta tarea.
+No se han encontrado en la informacion proporcionada modelos comparables de la misma categoria (evaluacion de riesgo de pagos con stablecoins para agentes). Como referencia del modelo base:
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| SRA-RiskGate-4B | 4,02B | No disponible | Riesgo en pagos con stablecoins | Apache 2.0 |
-| Qwen3-4B-Instruct-2507 (base) | 4B | No disponible | Propósito general | Apache 2.0 |
-| Alternativas especializadas en riesgo de pagos | No disponible | No disponible | No disponible | No disponible |
+| SRA-RiskGate-4B | 4.022.468.096 | no disponible | Apache 2.0 | Riesgo de pagos stablecoin / agentes |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible en la informacion | Apache 2.0 (segun el modelo base) | Proposito general |
+
+No se dispone de datos de benchmarks comparativos frente a otros modelos especializados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado solo en inglés, su comportamiento en otros idiomas no está garantizado.
-- Riesgo de alucinación: como todo modelo generativo, puede producir decisiones o justificaciones incorrectas; las métricas declaradas (0,35% de aprobaciones inseguras, 2,9% de pagos inyectados aprobados) indican que no es infalible.
-- Limitaciones de contexto o idioma: solo soporta inglés y la longitud de contexto no está documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad para cumplimiento regulatorio real.
-- Caveats para producción: los benchmarks son declarados por el autor y no están verificados de forma independiente; la verificación "227 de 227 en pagos reales en Base" carece de metodología detallada en la información disponible. No debe usarse como único mecanismo de control en pagos de alto valor sin revisión humana.
-- El modelo está especializado en un dominio muy concreto (pagos con stablecoins); su rendimiento fuera de ese ámbito no está evaluado.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente; deben tratarse con cautela en produccion.
+- El modelo solo soporta ingles; no hay evidencia de capacidades multilingues.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de integraciones con historiales largos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje: las decisiones de aprobacion o bloqueo deberian combinarse con reglas deterministas y revision humana en pagos de alto valor.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que conviene revisar.
+- Las tasas de error reportadas (0,35 % de aprobaciones inseguras, 2,9 % de pagos inyectados aprobados) implican que, en volumenes altos, algunos pagos peligrosos pasarian el filtro; no debe usarse como unico control de seguridad.
+- No se detallan sesgos conocidos ni la composicion del dataset de entrenamiento, lo que dificulta evaluar su comportamiento fuera de la distribucion de datos cubierta.
+- El modelo esta especializado en un dominio muy concreto (pagos stablecoin); su uso fuera de ese ambito no esta validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sriram1983007/SRA-RiskGate-4B
 - Dataset de benchmark: https://huggingface.co/datasets/sriram1983007/sra-stablecoin-risk-bench
-- Predicciones publicadas: https://huggingface.co/datasets/sriram1983007/sra-bench-results
-- Versión GGUF: https://huggingface.co/sriram1983007/SRA-RiskGate-4B-GGUF
-- Adaptador LoRA: https://huggingface.co/sriram1983007/SRA-RiskGate-4B-LoRA
+- Resultados publicados: https://huggingface.co/datasets/sriram1983007/sra-bench-results
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/sriram1983007/sra-riskgate-demo
+- Version GGUF: https://huggingface.co/sriram1983007/SRA-RiskGate-4B-GGUF
+- Adaptador LoRA: https://huggingface.co/sriram1983007/SRA-RiskGate-4B-LoRA
 - Ollama: https://ollama.com/sriram1983007/sra-riskgate
-- SDK Python (PyPI): https://pypi.org/project/sra-riskgate/
+- Paquete Python (PyPI): https://pypi.org/project/sra-riskgate/
 - Servidor MCP (PyPI): https://pypi.org/project/sra-riskgate-mcp/
+- Notebook Colab: https://colab.research.google.com/drive/1R9seZu-En9QUZCklxFeIqxEuSaISg7x6
+- Notebook Kaggle: https://www.kaggle.com/code/sriram1983007/try-sra-riskgate-4b-payment-safety-model
 - Paper (Zenodo): https://doi.org/10.5281/zenodo.23715017
 - DOI del modelo: https://doi.org/10.57967/hf/11215
-- Notebook en Colab: https://colab.research.google.com/drive/1R9seZu-En9QUZCklxFeIqxEuSaISg7x6
-- Notebook en Kaggle: https://www.kaggle.com/code/sriram1983007/try-sra-riskgate-4b-payment-safety-model
 - Ficha en mcprush: https://mcprush.com/sriram1983007-dev/sra-riskgate-mcp
 - Ficha en Glama: https://glama.ai/mcp/servers/sriram1983007-dev/sra-riskgate-mcp

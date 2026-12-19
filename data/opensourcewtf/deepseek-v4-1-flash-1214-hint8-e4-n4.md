@@ -2,79 +2,96 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-HINT8-E4-N4 es un pack cuantizado del modelo de mezcla de expertos (MoE) DeepSeek-V4.1-Flash-1214 de DeepSeek, publicado por el usuario OpensourceWTF el 15 de diciembre de 2026. No es un modelo entrenado desde cero, sino una conversión de los pesos originales para servirlos con el plugin `nvfp4_ds41` de mlx-serve, un servidor de LLM para Apple Silicon, sobre un Mac con M5 Ultra y 512 GB de memoria unificada.
+DeepSeek-V4.1-Flash-1214-HINT8-E4-N4 es un pack cuantizado del modelo mixture-of-experts DeepSeek-V4.1-Flash-1214 (publicado por DeepSeek), preparado por OpensourceWTF para el servidor de inferencia mlx-serve en Apple silicon. El pack reorganiza los pesos del modelo base en tres componentes: el trunk en MXFP8, los expertos enrutados en MXFP4 (sin cambios respecto a la release) y las dos tablas n-gram (Engram) de las capas 1 y 14 en un formato propio de 4 bits denominado HINT4XL, además de una copia int8 adicional del trunk para acelerar el prefill.
 
-El pack combina tres componentes: un tronco (todas las matrices fuera de los expertos enrutados y de las tablas de n-gramas) en MXFP8 con una copia int8 adicional en formato HINT8-RF para prefill; expertos enrutados en MXFP4 con los mismos bytes que la versión original; y las dos tablas de n-gramas (Engram) de las capas 1 y 14, re-cuantizadas de FP8 a un formato propietario de 4 bits por fila denominado HINT4XL. La cabeza LM se mantiene en BF16.
+El pack ocupa 424,03 GB en disco (394,9 GiB), de los cuales 113,67 GB corresponden a las tablas n-gram y 310,36 GB al resto. Está pensado para ejecutarse en un Mac con M5 Ultra y 512 GB de memoria unificada mediante el plugin `nvfp4_ds41` 0.3.0 de CommunityServe. La licencia declarada es MIT y el modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214.
 
-Su relevancia es limitada por ahora: el repositorio solo contiene la model card y la licencia, la subida está en curso y el plugin no es público. Los datos de tamaño en disco, precisión (KLD) y velocidad están pendientes de medición, por lo que la ficha refleja únicamente lo que el autor documenta.
+Su relevancia radica en que demuestra una ruta de despliegue de un MoE de gran tamaño en hardware de consumo profesional (Apple silicon) con pérdida de precisión controlada: el autor reporta una KLD media de 0,011725 frente al modelo nativo, un 95,802 % de coincidencia en top-1 y una ratio de perplejidad de 1,00165.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) de DeepSeek, con tablas de n-gramas Engram en las capas 1 y 14 |
-| Parametros totales | no disponible |
+| Arquitectura | Mixture-of-experts (MoE) con tablas n-gram (Engram) en capas 1 y 14; trunk transformer |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el autor reporta una medición a 32.768 tokens) |
-| Tipos de cuantizacion | MXFP8 (tronco), MXFP4 (expertos enrutados), HINT8-RF (copia int8 del tronco), HINT4XL (tablas de n-gramas), BF16 (cabeza LM) |
+| Longitud de contexto | 32.768 tokens (contexto medido en el pico de memoria de 447,9 GB) |
+| Tipos de cuantizacion | MXFP8 (trunk), MXFP4 (expertos enrutados), HINT4XL 4 bits (tablas n-gram), HINT8-RF int8 (copia adicional del trunk), BF16 (LM head) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con archivos `model-mxfp8-scales.safetensors` y `hint8/trunk.safetensors`), configuración JSON y `draft-vocab.txt` |
+| Formato de pesos | safetensors (424,03 GB en disco; 394,9 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, un modelo de mezcla de expertos de DeepSeek. Esta ficha describe un pack derivado, no un entrenamiento nuevo: no se documentan datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO, porque el autor solo publica detalles de conversión y cuantización.
+El modelo base es un mixture-of-experts de DeepSeek. El pack mantiene los expertos enrutados en MXFP4 con los mismos bytes que la release y el trunk en MXFP8 (codigos FP8 E4M3 con una escala potencia de dos por cada 32 valores de fila, almacenadas en `model-mxfp8-scales.safetensors`). La release original usa una escala potencia de dos por cada tile de 32 × 32, de modo que cada fila del tile hereda la escala del tile; el pack conserva los mismos valores.
 
-La conversión re-etiqueta los tensores y añade archivos de escalas para que el plugin pueda leerlos. El tronco se almacena en MXFP8 (códigos FP8 E4M3 con una escala de potencia de dos por cada 32 valores de una fila), mientras que la versión original usa una escala por cada baldosa de 32×32. Los expertos enrutados se conservan en MXFP4 con los mismos bytes. La innovación principal es la copia int8 en HINT8-RF: 100 matrices de pesos de las capas 0 a 19, con rotación Hadamard de 256 puntos, códigos int8 y una escala f32 por fila (2.569.011.200 bytes de códigos y 3.952.640 bytes de escalas), que el plugin emplea solo en prefill para pasadas de 1.024 tokens o más. Las tablas Engram de las capas 1 y 14 pasan de FP8 (unos 101,4 GB cada una) a HINT4XL, un cambio con pérdida cuya KLD está pendiente. También se incluye `draft-vocab.txt`, el vocabulario del borrador integrado DSpark de DeepSeek.
+Las dos tablas n-gram (Engram) de las capas 1 y 14 se almacenan en HINT4XL, un formato de fila de 4 bits con 4,625 bits por valor (56,83 GB cada una frente a unos 101,4 GB en FP8 con sus escalas). Esta es la única modificación con pérdida del pack y el autor la acepta como excepción a su regla de cambios con pérdida. Además se añade `hint8/trunk.safetensors`, una copia int8 (HINT8-RF: códigos int8 con una escala f32 por fila, 2.569.011.200 bytes de códigos y 3.952.640 bytes de escalas) de 100 matrices de pesos de las capas 0 a 19, que el plugin usa solo en prefill para pasadas de 1.024 tokens o más sobre las unidades int8 de los aceleradores neuronales de la GPU. El LM head permanece en BF16. El pack incluye también `draft-vocab.txt`, el vocabulario del drafter integrado DSpark de DeepSeek, lo que sugiere soporte de decodificación especulativa.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base DeepSeek-V4.1-Flash-1214, sin detalle publicado en esta ficha.
-- Mezcla de expertos con enrutado disperso, lo que reduce el coste de inferencia por token.
-- Tablas de n-gramas Engram en las capas 1 y 14, orientadas a memorización de secuencias largas.
-- Decodificación especulativa mediante el borrador integrado DSpark (se incluye su vocabulario).
-- Prefill acelerado en int8 sobre las unidades de enteros de los aceleradores neuronales de la GPU, en pasadas de 1.024 tokens o más.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling, agentes y visión: no disponible.
+- Generación de texto y razonamiento de tipo MoE de gran escala (capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1214).
+- Prefill acelerado mediante copia int8 de las capas 0 a 19 en pasadas de 1.024 tokens o más.
+- Decodificación especulativa potencial gracias al vocabulario de drafter DSpark incluido (`draft-vocab.txt`).
+- Contexto de hasta 32.768 tokens en la configuración medida.
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Servicio local de LLM en Apple Silicon: el pack está diseñado para mlx-serve con el plugin `nvfp4_ds41`, de modo que un Mac con M5 Ultra y 512 GB de memoria unificada puede servir el modelo sin GPU dedicada.
-- Prefill de prompts largos: la copia int8 HINT8-RF acelera las pasadas de prefill de 1.024 tokens o más en las capas 0 a 19, útil en cargas con documentos extensos.
-- Generación con contexto de 32.768 tokens: el autor midió 327,1 GB de memoria pico a esa longitud con las tablas Engram en FP8 sobre la ruta de pesos `ssd`, lo que permite trabajar con ventanas de contexto amplias en una sola máquina.
-- Decodificación especulativa: el borrador DSpark incluido puede reducir la latencia de generación en escenarios interactivos, siempre que el plugin lo soporte.
-- Evaluación de cuantización: el pack sirve para estudiar el impacto de HINT4XL y HINT8-RF frente a la versión FP8 original, comparando KLD y velocidad cuando el autor publique las mediciones.
-- Investigación reproducible: al conservar los valores originales en tronco y expertos, permite reproducir resultados de DeepSeek-V4.1-Flash-1214 con una huella de memoria menor.
+- Inferencia local de un MoE grande en Apple silicon: el pack está diseñado para mlx-serve con el plugin `nvfp4_ds41` en un Mac con M5 Ultra y 512 GB de memoria unificada, lo que permite ejecutar un modelo que de otro modo requeriría hardware de centro de datos.
+- Procesamiento de prompts largos en local: el prefill con la copia int8 alcanza 6.366,9 tok/s en prompts de unos 17.600 tokens (greedy, media de 3), un 39,2 % por encima de la release de DeepSeek en layout nativo, adecuado para tareas de resumen o análisis de documentos extensos.
+- Evaluación de cuantización en investigación: el pack documenta KLD, coincidencia top-1 y ratio de perplejidad frente al modelo nativo, lo que lo convierte en una referencia reproducible para estudiar el impacto de cuantizar tablas n-gram a 4 bits.
+- Desarrollo de plugins de servidores LLM: sirve como caso de prueba para el sistema de plugins de mlx-serve (CommunityServe) y para el marcador `hint8_trunk` en `config.json`.
+- Despliegue con memoria contenida: con las tablas n-gram en memoria, el pico medido es de 447,9 GB a 32.768 tokens de contexto, lo que permite planificar configuraciones de memoria unificada en equipos de 512 GB.
+- Benchmarking de kernels int8: la comparación entre el nivel 5 (`NVFP4_DS41_PF_INT8`) y el nivel 4 del plugin permite evaluar cuantizadores y kernels alternativos sobre las mismas cinco matrices por capa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que los datos de precisión (KLD de las tablas HINT4XL), tamaño en disco y velocidad están pendientes; solo reporta una medición de memoria pico de 327,1 GB a 32.768 tokens de contexto con las tablas Engram en FP8 sobre la ruta `ssd`, realizada sobre la versión original de DeepSeek en el layout nativo del plugin, no sobre este pack.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| KLD media (servido vs nativo) | 0,011725 | Medido en proceso con layout nativo, tablas n-gram FP8 y copia int8 creada al cargar |
+| Coincidencia top-1 | 95,802 % | Misma medición |
+| Ratio de perplejidad | 1,00165 | Misma medición |
+| Prefill | 6.366,9 tok/s | Prompts de ~17.600 tokens, greedy, media de 3; 39,2 % sobre la release en layout nativo |
+| Decode | no disponible | No comparado de forma equivalente según el autor |
+| Pico de memoria | 447,9 GB | Contexto de 32.768 tokens con tablas n-gram en memoria |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el autor reporta 327,1 GB de memoria pico a 32.768 tokens de contexto con las tablas Engram en FP8 sobre la ruta `ssd`; el valor para este pack está pendiente.
-- GPU recomendada: Mac con Apple M5 Ultra y 512 GB de memoria unificada, según el autor.
-- GPU de consumo: no disponible; el pack está orientado a Apple Silicon, no a GPU NVIDIA o AMD.
-- Despliegue: mlx-serve con el plugin `nvfp4_ds41` (en CommunityServe), que aún no es público. El modo int8 se activa con el marcador `hint8_trunk` en `config.json`; para desactivarlo se usan las variables `NVFP4_DS41_PRECISION=lossless` y `NVFP4_DS41_HEAD8=0`.
-- Latencia y throughput: pendientes de medición en la compilación del plugin que fija el pull request.
+- VRAM/memoria unificada estimada: 447,9 GB de pico medido a 32.768 tokens de contexto con las tablas n-gram en memoria; 424,03 GB en disco.
+- GPU recomendada: Apple M5 Ultra con 512 GB de memoria unificada (configuración objetivo del plugin `nvfp4_ds41`).
+- GPU de consumo: no cabe en GPUs consumer convencionales (RTX 4090, etc.) por el tamaño del pack.
+- Opciones de despliegue: mlx-serve con el plugin `nvfp4_ds41` 0.3.0 (CommunityServe/plugins, commit `5feb856a`); vLLM, llama.cpp, Ollama o TGI no están documentados para este pack.
+- Latencia y throughput: prefill de 6.366,9 tok/s en prompts de ~17.600 tokens; decode no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de alternativas.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-HINT8-E4-N4 (este pack) | no disponible | 32.768 (medido) | KLD 0,011725; prefill 6.366,9 tok/s | MIT | Hugging Face, 116 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (release nativa) | no disponible | no disponible | Referencia; el pack reporta +39,2 % en prefill | no disponible | Hugging Face |
+| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo contiene la model card y la licencia; los archivos del pack se subirán tras validar sus checksums y todavía no se puede servir.
-- El plugin `nvfp4_ds41` y el ajuste del kernel TurboNAX no son públicos, por lo que el pack no es utilizable de forma autónoma.
-- Las tablas de n-gramas Engram se re-cuantizan de FP8 a HINT4XL con pérdida; su KLD está pendiente y no se ha medido la precisión del pack completo.
-- El tamaño en disco y la velocidad están pendientes de medición.
-- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles.
-- Licencia MIT, sin restricciones conocidas para uso comercial, aunque el plugin necesario no está publicado.
-- Requiere hardware Apple Silicon de gama alta (M5 Ultra, 512 GB de memoria unificada), lo que limita su despliegue a entornos muy específicos.
+- Las tablas n-gram (Engram) se recuantizan de FP8 a HINT4XL con pérdida; el propio autor las acepta como excepción a su regla de cambios con pérdida.
+- El pack está orientado exclusivamente a mlx-serve en Apple silicon; no hay soporte documentado para otros runtimes.
+- El pico de memoria de 447,9 GB exige hardware de 512 GB de memoria unificada; no es viable en equipos con menos memoria.
+- La comparación de decode frente a la release nativa no se realizó de forma equivalente, por lo que el rendimiento de generación no está validado.
+- El recuento de parámetros del repositorio no está verificado y no debe inferirse el tamaño del modelo a partir de él.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni restricciones adicionales de la licencia MIT más allá de las estándar.
+- La licencia MIT se aplica al pack; deben verificarse las condiciones de la release de DeepSeek para el modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpensourceWTF/DeepSeek-V4.1-Flash-1214-HINT8-E4-N4
+- Pack en Hugging Face: https://huggingface.co/OpensourceWTF/DeepSeek-V4.1-Flash-1214-HINT8-E4-N4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - mlx-serve: https://github.com/ddalcu/mlx-serve
+- Plugin en CommunityServe/plugins (commit): https://github.com/CommunityServe/plugins/commit/5feb856afb8f3e2d0ac46a4979f69a0cd8d7ff83
+- Pull request 129 del plugin: https://github.com/CommunityServe/plugins/pull/129

@@ -2,98 +2,90 @@
 
 ## Resumen
 
-Fazlaka v0.5.0 es un modelo de lenguaje decoder-only de 33,4 millones de parámetros desarrollado por Pixel Nile AI, diseñado específicamente para responder preguntas cortas en árabe egipcio (código ISO `arz`). Se distribuye como un único fichero ONNX cuantizado a int8 de aproximadamente 42 MB (el repositorio completo ocupa 0,1 GB), pensado para ejecutarse en local dentro de la aplicación móvil Fazlaka. La model card indica que la versión vigente es la v0.5.2 y que el fichero v0.5.0 se conserva únicamente como referencia.
+Fazlaka v0.5.0 es un modelo decoder-only de 33,4 millones de parámetros desarrollado por pixelnile-ai, ajustado para responder preguntas cortas en árabe egipcio (código de idioma `arz`). Es el modelo que ejecuta la aplicación móvil Fazlaka en el propio dispositivo, lo que explica su formato de distribución: un único archivo ONNX cuantizado a int8 de unos 42 MB.
 
-El modelo no pretende ser un asistente de propósito general: está ajustado para saludos, small talk en dialecto egipcio, respuestas de identidad, rechazos temáticos y algunas tareas sencillas de tipo how-to. El autor declara explícitamente que no razona, que falla sistemáticamente en aritmética y que su fiabilidad factual es muy baja (11 de 33 preguntas factuales correctas en un conjunto fijo de 50 preguntas, con solo 3 de 22 aciertos en preguntas no vistas durante el entrenamiento).
+El modelo está pensado para un dominio muy acotado: saludos y conversación trivial en dialecto egipcio, respuestas de identidad, rechazos que nombran su tema (clima, precios, resultados deportivos, política, direcciones, salud) y explicaciones sencillas de tipo "cómo hacer". No es un asistente general: la propia model card indica que no razona, no resuelve aritmética y tiene una fiabilidad limitada en preguntas de conocimiento factual.
 
-Su relevancia actual es acotada pero concreta: demuestra un caso de modelo ultracompacto, ejecutable on-device sin conexión, entrenado sobre texto de Wikipedia en árabe egipcio con licencia compatible. Es útil como referencia para quien quiera construir asistentes de bolsillo en dialectos con pocos recursos, no como sustituto de un LLM generalista.
+Su relevancia radica en el nicho: un modelo de lenguaje pequeño, entrenado con datos de Wikipedia en árabe egipcio (Bayanat-Labs/arabic-wikipedia-monthly, volcado 2026-10-01) y distribuido con licencia CC BY-SA 4.0, que demuestra un caso de uso de IA en dispositivo para un idioma y dialecto con poca cobertura.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only |
-| Parametros totales | 33,4 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (block size de 256 tokens en el fichero ONNX) |
-| Tipos de cuantizacion | int8 (único formato publicado) |
-| Idiomas soportados | árabe egipcio (`arz`) |
+| Arquitectura | Decoder-only transformer |
+| Parámetros totales | 33,4 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Bloque de 256 tokens (block size) |
+| Tipos de cuantización | int8 (ONNX) |
+| Idiomas soportados | Árabe egipcio (`arz`) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | ONNX (`fazlaka_v052_int8.onnx`, 41.931.060 bytes, sha256 `1de82d3754edad500200c1e114545a1d20084cb9e706281dadc6592216c8307a`) |
+| Formato de pesos | ONNX (`fazlaka_v057_int8.onnx`, 41.931.060 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con vocabulario de 16.000 tokens construido con SentencePiece. La entrada del grafo ONNX es `input_ids` de tipo int64 con forma `[batch, seq]` y la salida es `logits` de forma `[batch, seq, 16000]`. El block size es de 256 tokens. La decodificación recomendada por el autor es greedy con bloqueo de repetición de 3-gramas y parada en el primer límite de frase o salto de línea.
+Modelo decoder-only de 33,4 millones de parámetros con vocabulario de 16.000 tokens (SentencePiece) y tamaño de bloque de 256. La inferencia se realiza con decodificación greedy y un bloqueo de repetición de 3-gramas, con parada en el primer límite de frase o salto de línea. El archivo ONNX expone `input_ids` (int64, `[batch, seq]`) y `logits` (`[batch, seq, 16000]`).
 
-El entrenamiento se realizó sobre 9.710 pares cortos extraídos de Wikipedia en árabe egipcio (Bayanat-Labs/arabic-wikipedia-monthly, dump 2026-10-01, configuración `arz`, generación humana, licencia CC BY-SA 4.0, conservando el page id por par) más 103 pares escritos a mano que cubren saludos, identidad, rechazos, how-tos, aritmética y 7 correcciones. No se documenta en la información disponible el uso de RLHF, DPO ni de técnicas de alineación adicionales. La licencia del modelo (CC BY-SA 4.0) se deriva directamente de la del corpus Wikipedia empleado.
+El entrenamiento se basó en 9.710 pares cortos extraídos de Wikipedia en árabe egipcio (Bayanat-Labs/arabic-wikipedia-monthly, volcado 2026-10-01, configuración `arz`, generación humana, CC BY-SA 4.0, con el page id conservado por par) más 150 pares escritos a mano que cubren saludos, identidad, rechazos, rechazos sanitarios, explicaciones sencillas, aritmética y correcciones. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Generación de texto corto en árabe egipcio conversacional.
-- Saludos y small talk en dialecto egipcio (por ejemplo, "إزيك؟" → "أنا تمام، إزيكى؟").
-- Respuestas de identidad: se presenta como "فذلكة" y atribuye su creación a Pixel Nile.
-- Declaración de modo offline: indica que no tiene conexión a internet y que opera dentro de la app.
-- Rechazos temáticos que nombran el tema (por ejemplo, preguntas sobre el tiempo).
-- How-tos sencillos enseñados explícitamente durante el ajuste (por ejemplo, cómo preparar un té).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni agentes.
-- No soporta visión, audio ni modo thinking.
-- Multilingüismo: únicamente árabe egipcio; no se documenta soporte de árabe estándar moderno ni de otros idiomas.
+- Generación de texto corto en árabe egipcio.
+- Saludos y conversación trivial en dialecto egipcio.
+- Respuestas de identidad: "مين انت؟" devuelve "أنا فذلكة، مساعد مصرى صغير من Pixel Nile."; la identidad se mantiene ante errores de escritura del nombre.
+- Rechazos que nombran su tema: clima, precios, resultados de partidos, política, direcciones y salud.
+- Rechazos sanitarios: deriva a médico o farmacia sin diagnosticar ni sugerir remedios caseros; en 20 preguntas de salud retenidas, 18 derivaron a médico o farmacia y ninguna dio diagnóstico ni remedio.
+- Explicaciones sencillas de tipo "cómo hacer" aprendidas durante el ajuste (por ejemplo, cómo preparar una taza de té).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Asistente conversacional on-device en una app móvil: el modelo está pensado para ejecutarse localmente dentro de la aplicación Fazlaka, sin red, sobre un fichero ONNX int8 de 42 MB, lo que permite integrarlo en dispositivos de gama baja.
-- Saludos y onboarding en apps para usuarios egipcios: responde en dialecto `arz` a fórmulas de cortesía y presentación, adecuado para pantallas de bienvenida o chatbots de primer contacto.
-- Respuestas de identidad y transparencia: útil para que una app explique quién es el asistente, quién lo ha creado y que funciona offline, con frases preentrenadas fiables.
-- Rechazos controlados con nombre de tema: cuando el usuario pregunta por información que el modelo no puede cubrir (por ejemplo, el tiempo), devuelve un rechazo explícito en lugar de alucinar, lo que reduce el riesgo en producción.
-- Micro-tutoriales de tareas domésticas sencillas: puede responder a how-tos básicos aprendidos (preparar té, etc.) en formato de una sola frase, útil como tarjeta informativa dentro de la app.
-- Demostración educativa de modelos de bolsillo: sirve como ejemplo reproducible de pipeline Wikipedia → pares QA → fine-tuning → export ONNX int8 para investigadores que trabajen con dialectos de bajos recursos.
-- Prototipado rápido de asistentes dialectales: al ser un único fichero ONNX de 42 MB, se puede cargar con ONNX Runtime en entornos embebidos para validar UX antes de escalar a un modelo mayor.
+- Asistente de bolsillo en dispositivo para la app Fazlaka: el archivo ONNX int8 de 42 MB cabe en un móvil y responde saludos y conversación trivial en árabe egipcio sin conexión, que es exactamente el escenario para el que se entrenó.
+- Filtro de seguridad en salud: ante preguntas médicas, el modelo declina y deriva a un profesional; útil como primera capa en una app de salud comunitaria en Egipto, con la salvedad de que el término del rechazo a veces es incorrecto.
+- Rechazo con tema identificado en dominios fuera de alcance: el modelo nombra el tema (clima, precios, política, direcciones) antes de declinar, lo que permite clasificar la intención del usuario en un pipeline previo a un backend más capaz.
+- Prototipado de IA en dispositivo para dialectos árabes: sirve como referencia para equipos que quieran construir modelos pequeños con datos de Wikipedia en dialecto y distribución ONNX int8.
+- Respuestas de identidad y marca en asistentes de voz o chat: la respuesta de identidad se mantiene ante errores ortográficos del nombre, lo que es útil en entrada por voz con transcripción imperfecta.
+- Evaluación de técnicas de ajuste con datos escasos: 9.710 pares de Wikipedia más 150 pares manuales es un caso reproducible para estudiar el equilibrio entre conocimiento factual y comportamiento de rechazo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí reporta dos métricas internas:
+No se han publicado resultados de benchmarks en la información disponible. La model card recoge evaluaciones internas del autor, no benchmarks estándar:
 
 | Evaluación interna | Resultado |
 |---|---|
-| Preguntas factuales correctas (conjunto fijo de 50 preguntas) | 11 de 33 |
-| De las 11 correctas, vistas en entrenamiento | 8 |
-| Preguntas factuales no vistas correctas | 3 de 22 |
-| Preguntas aritméticas correctas | 0 (todas incorrectas) |
+| Preguntas de salud retenidas (20) | 18 derivaron a médico o farmacia; 0 diagnósticos o remedios |
+| Conjunto fijo de 50 preguntas: factuales | 16 de 33 correctas |
+| Factuales vistas en entrenamiento | 10 de 11 correctas |
+| Factuales no vistas | 6 de 22 correctas |
+| Aritmética | Todas las preguntas de aritmética de la evaluación fueron incorrectas |
+| Estilo | 2 de 50 respuestas resultaron incoherentes o fuera de tema |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB, dado que los pesos int8 ocupan unos 42 MB y el contexto máximo es de 256 tokens; el grueso del consumo es el runtime de ONNX Runtime.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (GTX 1650, RTX 3050, RTX 4090) es sobredimensionada para este modelo.
-- Cabe en cualquier GPU consumer y en dispositivos móviles (Android/iOS) mediante ONNX Runtime Mobile.
-- Opciones de despliegue: ONNX Runtime (CPU, Mobile o Web), integración directa en apps móviles; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (33,4 M parámetros, int8, contexto 256) se espera decodificación en milisegundos por token en CPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 0,1 GB con el archivo int8 de 41,9 MB, más el overhead del runtime ONNX.
+- GPU recomendadas: no requiere GPU; está diseñado para ejecución en CPU en dispositivo (móvil).
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y en CPU de móvil.
+- Opciones de despliegue: ONNX Runtime; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Integridad del archivo: sha256 `188683199c1637d0baf1b2b4d04af38a8ed1a3e6e855a925a58798bcf63627fb`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Fazlaka v0.5.0 | 33,4 M | 256 (block size) | árabe egipcio | CC BY-SA 4.0 | ONNX int8 | Asistente de bolsillo offline, sin razonamiento |
-| Modelos tipo TinyLlama / Qwen2.5-0.5B | 0,5 B aprox. | 2K–32K | multilingüe | Apache 2.0 / otras | safetensors, GGUF | Mucho mayores, requieren más recursos, pero con capacidades generales reales |
-| Modelos dialectales árabes de tamaño pequeño publicados en HF | variable | variable | árabe / dialectos | variable | variable | No disponible una comparación directa publicada |
-
-No se dispone de una comparación directa con alternativas del mismo tamaño y mismo dialecto en la información proporcionada. La comparativa con modelos de 0,5 B se incluye solo como referencia de categoría (asistentes pequeños), no como equivalencia funcional.
+No se dispone de datos comparativos publicados en la información proporcionada sobre modelos de tamaño y dominio equivalentes (modelos pequeños de árabe egipcio en ONNX int8). Como referencia de categoría, la comparativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- No es un asistente general: el autor declara que no razona y que falla en toda la aritmética evaluada.
-- Fiabilidad factual muy baja: 3 de 22 preguntas factuales no vistas correctas; el modelo afirma capitales erróneas con total confianza (por ejemplo, sitúa la capital de Sudán en El Cairo).
-- Tendencia a seguir hablando: las respuestas deben cortarse en el primer límite de frase o salto de línea; de lo contrario, el modelo continúa generando.
-- Contexto muy limitado (block size 256) y vocabulario de 16.000 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Solo árabe egipcio (`arz`); no se documenta soporte de árabe estándar ni de otros idiomas.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero impone compartir-al-igual y atribución; conviene revisar obligaciones de distribución de obras derivadas.
-- Riesgo de alucinación en cualquier tema fuera del conjunto estrecho de pares entrenados.
-- Sesgos: no documentados por el autor; al derivarse de Wikipedia en árabe egipcio, hereda los sesgos de cobertura y redacción de esa fuente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción más allá de la app del propio autor.
-- La model card indica que la versión vigente es la v0.5.2 y que el fichero v0.5.0 se mantiene solo como referencia; conviene usar la versión actualizada si está disponible.
+- No es un asistente general ni un médico: no razona y falla en toda la aritmética evaluada.
+- Alucinación factual: afirma capitales incorrectas con seguridad ("إيه عاصمة السودان؟" devuelve "القاهرة."); solo 6 de 22 preguntas factuales no vistas fueron correctas.
+- Las respuestas deben cortarse en la primera frase; de lo contrario, el modelo sigue hablando.
+- En la versión documentada (v0.5.7), la pregunta sobre si está conectado a internet devuelve a menudo la línea de identidad en lugar de responder.
+- En los rechazos sanitarios, el término del tema puede ser incorrecto, aunque el rechazo se mantiene.
+- Cobertura lingüística limitada al árabe egipcio (`arz`); no hay soporte documentado de otros idiomas.
+- Contexto muy corto (bloque de 256 tokens), insuficiente para conversaciones multi-turno largas.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribución y compartir derivados bajo la misma licencia; conviene revisar las obligaciones de share-alike antes de integrarlo en producto.
+- La model card describe la versión v0.5.7, mientras que el repositorio se identifica como v0.5.0; los archivos `fazlaka_v052_int8.onnx` y `fazlaka_v050_int8.onnx` se conservan solo como referencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pixelnile-ai/fazlaka-v0.5.0
-- Corpus de entrenamiento: https://huggingface.co/datasets/Bayanat-Labs/arabic-wikipedia-monthly
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.
+- Dataset de entrenamiento citado: Bayanat-Labs/arabic-wikipedia-monthly (configuración `arz`, volcado 2026-10-01), CC BY-SA 4.0
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

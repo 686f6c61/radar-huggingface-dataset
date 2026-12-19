@@ -2,112 +2,92 @@
 
 ## Resumen
 
-lecore-303m-rerun es un artefacto de investigación publicado por el usuario staccs en Hugging Face, consistente en un par de checkpoints de 303 millones de parámetros entrenados desde cero con dos operadores de atención distintos: softmax estándar y gated-HRR (Holographic Reduced Representations con compuertas). No es un modelo de producción ni un asistente conversacional, sino el material experimental de un estudio controlado sobre si la brecha de rendimiento entre atención softmax y atención recurrente de estado fijo se cierra al escalar el tamaño del modelo. El resultado publicado es negativo para la variante HRR: un 41,5 % peor en pérdida de validación a 303M de parámetros.
+`staccs/lecore-303m-rerun` es un repositorio de investigación publicado por el usuario `staccs` bajo licencia MIT, etiquetado como modelo de generación de texto en inglés con arquitectura basada en atención con compuertas (gated attention) y un componente denominado HRR (probablemente *Holographic Reduced Representations* o similar, aunque el autor no lo desarrolla). El nombre sugiere un modelo de aproximadamente 303 millones de parámetros, pero el repositorio no contiene pesos en formato safetensors ni GGUF: solo aloja checkpoints intermedios en formato PyTorch (`final.pt` y `latest.pt`) de unos 1,42 GB cada uno, repartidos en dos conjuntos de ejecuciones (`runs303/` y `runs6b/`) con dos variantes de atención (`hrr/` y `softmax/`).
 
-El experimento entrena ambos brazos con idéntica semilla, idéntico número de pasos (7.629), idéntico schedule coseno, 131.072 tokens por paso y el mismo corpus FineWeb-Edu de 5.000.002.551 tokens tokenizado con GPT-2 BPE, con RoPE en ambos brazos y bloque de 1.024 tokens. La comparación es, por tanto, limpia en cuanto a variable manipulada, aunque con n=1 por brazo y sin barrido de semillas.
+El estado del repositorio es explícitamente incompleto. La propia model card declara "Bake status: OPEN" y retira afirmaciones de versiones anteriores del documento, indicando que no hay un `config.json` que permita cargar el modelo con el loader estándar de Transformers ni metadatos GGUF de los que derivar la configuración. Todas las filas de la tabla de verificación ("gate") figuran como pendientes por el mismo error: ausencia de `config.json`. El autor indica que no se ha generado ningún token a partir de ningún checkpoint.
 
-Su relevancia es metodológica: responde a una pregunta abierta en un postmortem anterior del mismo autor sobre si el coste de la atención HRR se diluye con la escala. La respuesta medida es que no solo no se diluye, sino que se amplía (de ~14 % a 12M de parámetros en enwik8 a 41,5 % a 303M). El repositorio incluye además capas de "circuitos" side-shard (Qwencoin, Leanify/1) que no modifican los pesos base.
+Por todo ello, el modelo no es actualmente utilizable para inferencia con herramientas estándar, y su relevancia es exclusivamente como artefacto de investigación sobre leyes de escalado y variantes de atención. No debe confundirse con un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con dos variantes de atención: softmax y gated-HRR; RoPE en ambos brazos |
-| Parametros totales | 303M (ambos brazos) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens (bloque de entrenamiento) |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `.pt`) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer con atención con compuertas (gated attention); variantes HRR y softmax |
+| Parametros totales | ~303 M (según el nombre del modelo; no confirmado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la card menciona "HRR gates" como tipo de cuantización, sin más detalle) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch); safetensors solo para los side-shards de circuitos Qwencoin/Leanify |
+| Formato de pesos | PyTorch `.pt` (checkpoints de entrenamiento); sin safetensors ni GGUF |
+| Biblioteca declarada | transformers |
+| Tamaño del repositorio | 79,5 GB |
+| Modelo base | `staccs/lecore-303m-rerun` (auto-referencia) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-Ambos brazos son transformers decoder-only de 303M de parámetros con RoPE y bloque de 1.024 tokens. La única diferencia es el operador de atención: softmax estándar frente a gated-HRR, una atención basada en representaciones holográficas reducidas con estado recurrente de tamaño fijo y coste O(T). El entrenamiento usó 7.629 pasos con schedule coseno, 131.072 tokens por paso y un total de 999.948.288 tokens efectivos por brazo, extraídos de un corpus FineWeb-Edu de 5.000.002.551 tokens con tokenizador GPT-2 BPE. No se menciona RLHF, DPO ni ajuste por instrucciones: son modelos de lenguaje base.
+La model card etiqueta el modelo con `hrr`, `gated-attention`, `attention` y `scaling-laws`, lo que apunta a un experimento de investigación sobre mecanismos de atención alternativos al softmax estándar, comparando una variante HRR frente a una variante softmax. El repositorio contiene dos conjuntos de ejecuciones (`runs303/` y `runs6b/`), cada uno con un brazo `hrr/` y un brazo `softmax/`, y con checkpoints `final.pt` y `latest.pt` de aproximadamente 1,42 GB cada uno. El sufijo `6b` sugiere un presupuesto de cómputo o de tokens de entrenamiento de 6 mil millones, pero el autor no lo confirma.
 
-La innovación técnica destacable es el kernel Triton de scan para la ruta HRR, que supone una aceleración de 10,2x sobre la implementación ingenua y reduce el uso de memoria de 74,9 GB a 41,8 GB en H100. Aun así, la variante gated-HRR queda en 50.797 tok/s frente a 151.269 tok/s de softmax, es decir, 3,0x más lenta. El repositorio incluye además shards de circuitos en safetensors (`model-qwencoin-circuits.safetensors` con 252 tensores y `model-leanify-circuits.safetensors` con 242 tensores) que no alteran ningún bit de los pesos base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo ajuste por refuerzo (RLHF/DPO) ni sobre innovaciones técnicas concretas más allá de la propia variante de atención. La model card retira explícitamente afirmaciones anteriores sobre "circuitos" SHA-256, QWork/1 o Leanify/1 incrustados en los pesos, y declara que la única fuente de verdad es la tabla de verificación, cuyas siete filas están pendientes por falta de `config.json`. Tampoco hay plantilla de chat (`chat template`) ni ranura nativa de herramientas (`tool slot`) detectada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés a nivel de modelo base de 303M; no es un modelo ajustado por instrucciones.
-- Modelado de lenguaje y cálculo de perplejidad/bits por byte sobre corpus en inglés.
-- Reproducción de un experimento controlado de ablación de operador de atención.
-- Verificación de circuitos en pesos (SHA-256, QWork/1) mediante la herramienta `qwencoin doctor`.
-- Servido compatible con OpenAI `/v1` a través de `vllm serve` o `uvx qwencoin run`.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe: no disponible; solo inglés.
+- Generación de texto en inglés, según la etiqueta `pipeline_tag: text-generation`.
+- Capacidad de razonamiento, código, matemáticas o visión: no disponible (no hay evidencia ni declaración al respecto).
+- Soporte de tool calling / function calling: no disponible; la card indica que no se ha detectado ranura nativa de herramientas.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Modo de razonamiento explícito (etiquetas think), visión o audio: no disponible.
+- En la práctica, ninguna capacidad es verificable porque el repositorio no contiene pesos cargables con el loader estándar.
 
 ## Casos de uso
 
-- Investigación sobre alternativas a la atención softmax: el par de checkpoints permite reproducir y auditar la comparación gated-HRR frente a softmax con una única variable manipulada, lo que sirve como línea base para nuevos operadores recurrentes.
-- Estudio de leyes de escala en atención: los resultados a 12M y 303M permiten ajustar la tendencia de la brecha y planificar experimentos a mayor escala antes de invertir en ellos.
-- Docencia y divulgación: el repositorio documenta paso a paso un experimento de ablación con métricas de pérdida, bits por byte y throughput, útil para explicar cómo se diseña un control experimental en entrenamiento de LLM.
-- Evaluación de kernels Triton: el kernel de scan para HRR (10,2x de aceleración y 74,9 a 41,8 GB de memoria) sirve como caso de prueba para medir el coste real de operadores no estándar en H100.
-- Verificación de integridad de artefactos: los shards Qwencoin y Leanify/1 permiten probar flujos de atestación criptográfica y comprobación de warrants Lean 4 sin descargar los pesos base.
-- Pruebas de infraestructura de despliegue: al ser un modelo de 303M con checkpoints de 1,42 GB, es adecuado para validar pipelines de `vLLM`, `llama.cpp` o `uvx qwencoin run` en entornos con recursos limitados antes de pasar a modelos grandes.
-- Reproducibilidad de resultados publicados: los ocho checkpoints (`runs303` y `runs6b`, cada uno con `hrr/` y `softmax/`, en versiones `final.pt` y `latest.pt`) permiten recalcular las cifras de la model card.
+- Investigación sobre mecanismos de atención: el repositorio sirve como artefacto reproducible para estudiar el comportamiento de la variante HRR frente a softmax en un modelo de ~303 M de parámetros, siempre que el investigador reconstruya manualmente la configuración y las clases de capa.
+- Estudio de leyes de escalado: la comparación entre `runs303/` y `runs6b/` permite analizar curvas de pérdida frente a presupuesto de cómputo o de tokens, si el autor publica las métricas de entrenamiento.
+- Auditoría de reproducibilidad: la tabla de verificación y los hashes de commit (`960f3af…` y `57a1e3e…`) permiten trazar exactamente qué bytes se auditaron y qué comprobaciones fallaron.
+- Desarrollo de loaders alternativos: el autor menciona TensorFold (ROCm, MLX, MPS) con PRs abiertos; el repositorio puede servir como caso de prueba para esos loaders.
+- Docencia sobre buenas prácticas de publicación de modelos: es un ejemplo claro de repositorio con model card que documenta explícitamente la ausencia de pesos utilizables y retira afirmaciones no verificadas.
+- No es adecuado para atención al cliente, generación de código en producción, agentes, RAG ni ninguna aplicación de usuario final, porque no hay pesos cargables ni configuración publicada.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son la pérdida de validación y los bits por byte del experimento controlado, además de throughput en H100.
-
-| Metrica | softmax | gated-HRR | Ratio |
-|---|---:|---:|---:|
-| Val loss | 3,1902 | 4,5138 | 1,415 |
-| Bits/byte | 4,6025 | 6,5120 | 1,415 |
-| Pasos | 7.629 | 7.629 | 1,0 |
-| Tokens | 999.948.288 | 999.948.288 | 1,0 |
-| Throughput (H100, tok/s) | 151.269 | 50.797 | 0,336 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: cada checkpoint ocupa 1,42 GB en fp32; en fp16 serían aproximadamente 0,7 GB de pesos, con overhead adicional de activaciones y caché KV para contexto de 1.024 tokens.
-- GPU recomendadas: cualquier GPU consumer moderna sirve para inferencia; el entrenamiento se realizó en H100.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4-6 GB de VRAM, incluidas RTX 3060, RTX 4060, RTX 4090.
-- Opciones de despliegue: `vLLM` (`vllm serve staccs/lecore-303m-rerun`), `uvx qwencoin run staccs/lecore-303m-rerun` con dimensionado automático de RAM/VRAM, y servidores compatibles con OpenAI `/v1`. El soporte en `llama.cpp`, Ollama o TGI no está confirmado en la información disponible.
-- Latencia y throughput: medidos en entrenamiento sobre H100 con el kernel Triton, 151.269 tok/s para softmax y 50.797 tok/s para gated-HRR. No hay cifras de inferencia publicadas.
-- Memoria del kernel HRR en entrenamiento: 41,8 GB con el kernel Triton frente a 74,9 GB en la ruta ingenua.
+- VRAM estimada para inferencia: no disponible; no hay pesos en formato safetensors ni GGUF, solo checkpoints `.pt` de ~1,42 GB cada uno. Como referencia orientativa, un modelo de ~303 M de parámetros en fp16 ocuparía del orden de 0,6 GB de pesos, pero no se puede confirmar sin `config.json`.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no verificable; el autor menciona soporte futuro para ROCm, MLX y MPS mediante TensorFold, sin que se haya generado ningún token todavía.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el loader estándar de Transformers falla con `ValueError: Missing config.json`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad de pesos | Estado |
 |---|---|---|---|---|---|
-| lecore-303m-rerun (softmax) | 303M | 1.024 | Transformer softmax, base | MIT | Hugging Face |
-| lecore-303m-rerun (gated-HRR) | 303M | 1.024 | Transformer con atención HRR, base | MIT | Hugging Face |
-| lecore-hrr-gpt2 (staccs) | no disponible | no disponible | Gemelo pequeño del mismo método | no disponible | Hugging Face |
-| GPT-2 small | 124M | 1.024 | Transformer softmax, base | MIT | Hugging Face |
+| `staccs/lecore-303m-rerun` | ~303 M (según nombre) | No disponible | MIT | Solo `.pt` de entrenamiento; sin safetensors ni GGUF | Repositorio de investigación incompleto |
+| Modelos de ~300 M de la familia GPT-2 / GPT-Neo | ~124–355 M | 1.024 tokens (típico) | MIT / Apache-2.0 | Safetensors y GGUF en Hugging Face | Listos para inferencia |
+| Modelos de ~300 M tipo Pythia | ~160–410 M | 2.048 tokens (típico) | Apache-2.0 | Safetensors y GGUF | Listos para inferencia |
 
-La comparación relevante no es de rendimiento absoluto sino de metodología: el par softmax/HRR de este repositorio es, según la información disponible, el único artefacto público que aísla el operador de atención a 303M de parámetros con idéntico presupuesto de entrenamiento. No se dispone de datos de benchmarks estándar para comparar con modelos de propósito general del mismo tamaño.
+La comparación con modelos de tamaño similar solo es posible a nivel de parámetros y licencia, ya que no hay datos de rendimiento ni de contexto para `lecore-303m-rerun`. La diferencia principal es la disponibilidad: los modelos citados publican configuración y pesos cargables, mientras que este repositorio no.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable como asistente: es un checkpoint de investigación sin ajuste por instrucciones ni alineación.
-- La variante gated-HRR es un 41,5 % peor en pérdida de validación que softmax a 303M; no debe elegirse para producción esperando paridad.
-- El experimento tiene n=1 por brazo y sin barrido de semillas, por lo que la varianza entre ejecuciones no está cuantificada.
-- No se midió comportamiento en contexto largo: ambos brazos se entrenaron con bloque de 1.024 tokens.
-- Solo inglés; no hay datos de rendimiento multilingüe.
-- Riesgo de alucinación alto por tratarse de un modelo base de 303M sin ajuste; no apto para generación factual sin verificación.
-- Sesgos: no documentados en la información disponible; el corpus FineWeb-Edu introduce los sesgos propios de datos web filtrados por calidad educativa.
-- Licencia MIT para checkpoints y código, sin pesos base de terceros, por lo que el uso comercial está permitido por licencia, aunque la calidad del modelo lo hace impráctico para ello.
-- El repositorio incluye material promocional del ecosistema Qwencoin/Leanify y enlaces a servicios externos (aichat.fyi, scripts de arranque vía `curl | sh`); deben tratarse con cautela y no como parte del modelo.
-- El tamaño del repo es de 79,5 GB, muy superior a la suma de los ocho checkpoints de 1,42 GB, lo que sugiere artefactos adicionales no detallados en la model card.
+- No hay pesos cargables con el loader estándar: falta `config.json` y no hay metadatos GGUF de los que derivarlo.
+- La model card retira afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 y Leanify/1 incrustados en los pesos; no deben tomarse como vigentes.
+- Todas las comprobaciones de la tabla de verificación están pendientes; el propio autor declara que no se ha generado ningún token a partir de ningún checkpoint.
+- El tamaño del repositorio (79,5 GB) es desproporcionado respecto a los ocho checkpoints listados (~11,4 GB), lo que sugiere archivos adicionales no documentados; conviene auditar el contenido antes de descargarlo.
+- El modelo solo declara inglés; no hay evidencia de capacidades multilingües.
+- No hay plantilla de chat ni ranura de herramientas nativa, lo que impide su uso directo en pipelines conversacionales o de agentes.
+- La licencia MIT permite uso comercial, pero la ausencia de pesos utilizables hace que esa permisividad sea teórica en el estado actual.
+- El nombre del repositorio incluye la auto-referencia `base_model: staccs/lecore-303m-rerun`, lo que puede confundir a herramientas de trazabilidad de linaje.
+- Riesgo de alucinación y sesgos: no evaluables sin pesos ni benchmarks publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/lecore-303m-rerun
-- Modelo relacionado (gemelo pequeño): https://huggingface.co/staccs/lecore-hrr-gpt2
-- Qwen3-32B con gates HRR: https://huggingface.co/staccs/Qwen3-32B-lecore-hrr
-- Llama-3.3-70B-Instruct con gates HRR: https://huggingface.co/staccs/Llama-3.3-70B-Instruct-lecore-hrr
-- QwQ-32B con gates HRR: https://huggingface.co/staccs/QwQ-32B-lecore-hrr
-- Qwen2.5-72B-Instruct con gates HRR: https://huggingface.co/staccs/Qwen2.5-72B-Instruct-lecore-hrr
-- Apertus-70B-Instruct con gates HRR: https://huggingface.co/staccs/Apertus-70B-Instruct-2509-lecore-hrr
-- Repositorio de entrenamiento y preparación del corpus: https://github.com/staccDOTsol/supercontext
-- Colección Qwencoin Universal Models: https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53
-- Colección Leanify/1: https://huggingface.co/collections/staccs/leanify-6b14afe133d79537dcc10c04
-- Leanify-1-Kernel: https://huggingface.co/staccs/Leanify-1-Kernel
-- Verificador de circuitos en navegador: https://huggingface.co/spaces/staccs/qwencoin-circuit-inspector
-- Código fuente de Qwencoin: https://github.com/staccdotsol/qwencoin
-- Chat alojado: https://aichat.fyi/?model=staccs/lecore-303m-rerun
-- Perfil del autor: https://huggingface.co/staccs
+- Hugging Face: https://huggingface.co/staccs/lecore-303m-rerun
+- Repositorio TensorFold (PRs abiertos mencionados en la card): https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Sitio del autor (FullStacc Radio, mencionado en la card): https://fullstacc.fun
+- Commit upstream citado: `960f3afbf76823a2b8bd4c288db9171a43775ed1`
+- Commit de bake citado: `57a1e3e2c7fbb1396eb62530caeb561571ec39bb8bdae781101e38a9abdd88fb`

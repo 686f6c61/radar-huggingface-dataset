@@ -2,112 +2,98 @@
 
 ## Resumen
 
-Swift Bonsai 2 es un derivado de razonamiento eficiente del modelo Ternary Bonsai 2 27B de Prism ML, publicado por UkisAI en formato GGUF para llama.cpp. El modelo cuenta con 26.895.998.464 parametros (unos 26,9 B) y se distribuye en dos cuantizaciones ternarias: PTQ1_0 (1 bit, 5,947 GB) y PQ2_0 (2 bits, 7,206 GB). Cada fichero es un modelo completo con la correccion de Swift ya fusionada en los pesos ternarios, sin adaptador ni parche adicional.
+Swift-Bonsai-2-GGUF es una variante afinada (finetune) del modelo ternario Ternary Bonsai 2 27B de Prism ML, publicada por ukisai y distribuida en formato GGUF para llama.cpp. Su propuesta principal es la eficiencia en razonamiento: segun la model card, reduce en un 39,8 % los tokens de "thinking" generados y obtiene una puntuacion un 0,19 % superior al modelo base, es decir, mantiene la precision con trazas de razonamiento mas cortas.
 
-La propuesta del modelo es reducir el coste de razonamiento en tokens: segun la model card, emplea un 39,8 % menos de tokens de pensamiento ("thinking tokens") y obtiene un 0,19 % mas de puntuacion que el modelo base. El entrenamiento se basa en identificar tokens marcadores de razonamiento que, segun el analisis del autor, disparan el "overthinking" en los rollouts, y en penalizar su uso durante el razonamiento mediante ajuste fino.
+El modelo procede de una arquitectura de cuantizacion ternaria (1-bit y 2-bit), lo que permite empaquetar un modelo de aproximadamente 26.900 millones de parametros en ficheros de 5,947 GB (PTQ1_0, 1 bit) y 7,206 GB (PQ2_0, 2 bit). Esto lo hace desplegable en GPUs de consumo y en entornos con VRAM limitada, un punto relevante frente a los modelos densos de tamano equivalente en precision completa.
 
-Es relevante para despliegues con presupuesto de memoria muy ajustado, ya que permite ejecutar un modelo de ~27 B en GPUs de consumo gracias a la cuantizacion ternaria. El modelo se publica bajo licencia Apache 2.0, esta etiquetado como experimental y tiene un volumen de adopcion muy bajo (7 descargas y 12 "me gusta" en el momento de la consulta). No se declaran idiomas soportados ni longitud de contexto.
+La correccion de Swift se ha fusionado directamente en los pesos ternarios, por lo que cada fichero GGUF es un modelo completo sin adaptadores ni parches adicionales, con el mismo tamano que los packs del modelo base. La licencia es Apache 2.0 y el modelo se publica como experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado del modelo base Ternary Bonsai 2 27B con pesos ternarios) |
-| Parametros totales | 26.895.998.464 (~26,9 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer cuantizado en ternario (base Ternary Bonsai 2 27B); detalles internos de capas no disponibles |
+| Parametros totales | 26.895.998.464 (aprox. 26,9 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 1-bit / PTQ1_0 (5,947 GB) y 2-bit / PQ2_0 (7,206 GB); pesos ternarios |
+| Tipos de cuantizacion | PTQ1_0 (1-bit / ternario) y PQ2_0 (2-bit) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Modelo base | prism-ml/Ternary-Bonsai-2-27B-gguf (relacion: finetune) |
-| Tamano del repositorio | 13,2 GB |
-| Fecha de publicacion | 22 de septiembre de 2026 (actualizado el 24 de septiembre de 2026) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo (tipo de transformer, atencion, capas ni dimensiones). Se sabe que es un ajuste fino ("finetune") del modelo prism-ml/Ternary-Bonsai-2-27B-gguf, que trabaja con pesos ternarios, y que Swift Bonsai 2 conserva ese esquema de cuantizacion en las dos variantes publicadas: PTQ1_0 (1 bit por peso) y PQ2_0 (2 bits por peso). No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
+El modelo parte de Prism ML Ternary Bonsai 2 27B, un modelo cuyos pesos estan cuantizados en ternario (valores de baja precision empaquetados en formatos PTQ1_0 y PQ2_0). El proceso de ukisai consiste en identificar tokens marcadores de razonamiento que, segun su analisis, disparan "overthinking" en los rollouts de razonamiento del modelo, y afinarlo penalizando el uso de esos tokens durante el razonamiento. El resultado son trazas de pensamiento mas cortas con una precision equivalente al base.
 
-La innovacion declarada es el metodo de entrenamiento: el autor identifico tokens marcadores de razonamiento que, en su analisis, provocan sobrepensamiento ("overthinking") en las trazas de razonamiento del modelo base, y realizo un ajuste fino penalizando el uso de esos tokens mientras el modelo razona. El resultado declarado es una produccion de trazas de razonamiento mas cortas (39,8 % menos de tokens de pensamiento) manteniendo la precision en linea con el modelo base (+0,19 % de puntuacion agregada). No se documenta el uso de RLHF, DPO ni otras tecnicas de alineamiento, ni los hiperparametros del ajuste.
-
-Las dos variantes no son equivalentes en cuanto a historial: segun la model card, PTQ1_0 corresponde a la release Swift anterior, mientras que PQ2_0 contiene pesos fusionados actualizados.
+La correccion se ha fusionado en los pesos ternarios, de modo que no se requiere ningun adaptador, parche ni flag extra en tiempo de inferencia. El repositorio incluye dos packs: PTQ1_0 (version anterior de Swift, 5,947 GB) y PQ2_0 (pesos fusionados actualizados, 7,206 GB). No se han detallado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline declarado: text-generation, etiqueta "conversational").
-- Razonamiento explicito con traza de pensamiento optimizada para ser mas corta que la del modelo base.
-- Evaluado en tareas de razonamiento cientifico y de conocimiento (GPQA-Diamond), conocimiento en chino (C-Eval), seguimiento de instrucciones (IFBench) y matematicas de competicion (AIME 2025), lo que indica capacidad para razonamiento de multiples pasos y problemas matematicos.
-- No se documenta soporte explicito de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de flujos multi-paso con herramientas externas.
-- Capacidades multilingues: no disponibles (la unica pista es la evaluacion en C-Eval, orientada a chino, pero la ficha no declara idiomas soportados).
-- No se documentan capacidades de vision ni de audio.
-- Modo de razonamiento ("thinking"): si, es el eje del modelo, orientado a reducir la longitud de la traza.
+- Generacion de texto y razonamiento, con modo de razonamiento (etiquetas think) orientado a trazas mas concisas.
+- Reduccion de tokens de razonamiento (39,8 % segun la model card) manteniendo la precision del base.
+- Evaluado en tareas de razonamiento cientifico (GPQA-Diamond), conocimiento en chino (C-Eval), seguimiento de instrucciones (IFBench) y matematicas competitivas (AIME 2025).
+- Capacidad conversacional (tag conversational en el Hub).
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; solo se menciona C-Eval como benchmark en chino.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido: el modelo ha sido evaluado en GPQA-Diamond, por lo que encaja en asistentes de preguntas de nivel posgrado en fisica, quimica y biologia donde el coste por token de razonamiento importa.
-- Generacion de codigo con presupuesto de memoria limitado: al ocupar entre 6 y 7,2 GB en disco segun la cuantizacion, puede ejecutarse en una GPU de consumo para autocompletado y generacion de funciones en entornos de desarrollo locales.
-- Analisis de documentos con restricciones de hardware: util para procesar textos largos en estaciones de trabajo sin GPU de datacenter; requiere verificar antes la ventana de contexto real, no declarada en la ficha.
-- Despliegue en el borde o en portatiles: con llama.cpp y la variante PTQ1_0 es viable en equipos con memoria unificada o GPU modesta, lo que permite asistentes locales sin conexion.
-- Prototipado e investigacion sobre razonamiento eficiente: sirve como referencia para estudiar el efecto de penalizar tokens marcadores de razonamiento en trazas largas.
-- Evaluacion comparativa de cuantizacion ternaria: las dos variantes (1 bit y 2 bits) permiten medir el compromiso entre tamano y precision en un mismo modelo.
-- Sustitucion de modelos de mayor tamano en tareas de matematicas de competicion: la evaluacion en AIME 2025 sugiere uso en entornos educativos o de resolucion de problemas paso a paso.
-- No se recomienda para flujos que dependan de tool calling o de agentes, ya que no hay soporte documentado de estas capacidades.
+- Razonamiento en entornos con VRAM limitada: el pack de 1 bit (5,947 GB) permite ejecutar un modelo de ~27 B en GPUs de consumo, util para prototipado y pruebas locales de razonamiento sin infraestructura de datacenter.
+- Pipelines de razonamiento con coste de tokens controlado: la reduccion del 39,8 % de tokens de pensamiento abarata la inferencia en tareas donde el modelo genera cadenas de razonamiento largas, como analisis de problemas o verificacion de hipotesis.
+- Evaluacion comparativa de cuantizacion ternaria: el par PTQ1_0/PQ2_0 permite medir el compromiso entre tamano (1,26 GB de diferencia) y precision en tareas como GPQA o AIME.
+- Despliegue local con llama.cpp: al ser GGUF puro y sin adaptadores, se integra directamente en llama.cpp, Ollama o servidores compatibles con endpoints para servir generacion de texto en local.
+- Asistencia conversacional experimental: con el tag conversational y soporte de endpoints, puede usarse en prototipos de chat multi-turno donde el coste de inferencia sea critico.
+- Investigacion sobre eficiencia de razonamiento: el enfoque de penalizar tokens marcadores de overthinking es replicable y sirve como referencia para estudiar la relacion entre longitud de traza y precision.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluacion, pero en la informacion proporcionada aparece truncada: no se han facilitado las puntuaciones numericas por benchmark. Los datos agregados y el protocolo si estan documentados.
+La model card reporta resultados comparando el modelo base Ternary Bonsai 2 27B con Swift, con protocolos de repeticiones (tres ejecuciones completas de GPQA-Diamond y cinco de C-Eval, IFBench y AIME 2025). Los porcentajes concretos por benchmark no estan disponibles en el extracto proporcionado; solo se indica la mejora agregada: 39,8 % menos tokens de razonamiento y 0,19 % mas de puntuacion que el base.
 
-| Aspecto | Dato disponible |
-|---|---|
-| Reduccion de tokens de razonamiento | 39,8 % menos que el modelo base |
-| Variacion de puntuacion agregada | +0,19 % respecto al modelo base |
-| GPQA-Diamond | 3 ejecuciones completas; puntuaciones no disponibles (tabla truncada) |
-| C-Eval | 5 ejecuciones; puntuaciones no disponibles |
-| IFBench | 5 ejecuciones; comparacion base PQ2_0 frente a Swift PQ2_0; puntuaciones no disponibles |
-| AIME 2025 | 5 ejecuciones; puntuaciones no disponibles |
-
-No se han publicado en la informacion disponible resultados numericos de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar.
+| Benchmark | Base | Swift | Reduccion de tokens |
+|---|---|---|---|
+| GPQA-Diamond | no disponible | no disponible | no disponible |
+| C-Eval | no disponible | no disponible | no disponible |
+| IFBench | no disponible | no disponible | no disponible |
+| AIME 2025 | no disponible | no disponible | no disponible |
+| Agregado (model card) | referencia | +0,19 % | -39,8 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7-8 GB para PTQ1_0 (pesos de 5,947 GB mas cache KV y overhead del runtime) y 8-9 GB para PQ2_0 (pesos de 7,206 GB mas overhead). Son estimaciones de calculo a partir del tamano de fichero; el autor no las publica.
-- GPUs de consumo compatibles: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4070 Ti, RTX 4080 y RTX 4090 pueden cargar ambas variantes con contexto moderado. En GPUs de 8 GB, PTQ1_0 es la opcion mas viable, con contexto reducido.
-- GPUs profesionales: A100, H100 y similares son sobredimensionadas para el tamano del modelo, pero utiles si se necesita contexto largo o mucho paralelismo.
-- Equipos Apple Silicon con memoria unificada: viables mediante llama.cpp, dado el tamano reducido de los pesos.
-- Opciones de despliegue: llama.cpp es el runtime de referencia (library_name: llama.cpp). Ollama y LM Studio pueden cargar GGUF si su version soporta los tipos PTQ1_0 y PQ2_0, que son especificos de llama.cpp. vLLM y TGI no estan confirmados para estos tipos de cuantizacion ternaria.
+- VRAM estimada para inferencia: aproximadamente 6 GB para PTQ1_0 y 7,2 GB para PQ2_0 en pesos, mas overhead de contexto y KV cache (no cuantificado en la informacion disponible).
+- GPU recomendadas: no especificadas por el autor; por tamano, cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090 y en GPUs de datacenter (A100, H100) con margen amplio.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para el pack de 1 bit y 10 GB o mas para el de 2 bit, segun el contexto utilizado.
+- Opciones de despliegue: llama.cpp (libreria declarada), Ollama, y servidores compatibles con endpoints; vLLM y TGI no estan confirmados en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift Bonsai 2 (ukisai) | ~26,9 B | no disponible | 39,8 % menos tokens de razonamiento y +0,19 % de puntuacion agregada frente al base | Apache 2.0 | GGUF (1-bit PTQ1_0, 2-bit PQ2_0) |
-| Ternary Bonsai 2 27B (prism-ml) | 27 B (nominal) | no disponible | Referencia base de la comparacion | no disponible en la informacion proporcionada | GGUF |
-| Otras alternativas de ~27 B con razonamiento | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Swift-Bonsai-2-GGUF (este) | ~26,9 B | no disponible | 1-bit y 2-bit ternario | Apache 2.0 | GGUF en Hugging Face |
+| Ternary Bonsai 2 27B (base) | ~26,9 B | no disponible | 1-bit y 2-bit ternario | no disponible | GGUF en Hugging Face |
+| Alternativas densas de ~27 B en 4-bit | ~27 B | variable | 4-bit | variable | amplia |
 
-No se dispone de datos de otros modelos comparables de la misma categoria (LLM de ~27 B en cuantizacion de muy baja precision orientados a razonamiento) en la informacion proporcionada.
+La comparativa con modelos densos de tamano similar no esta disponible con datos concretos en la informacion proporcionada; la diferencia principal frente al base es la reduccion de tokens de razonamiento con precision equivalente.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado explicitamente como experimental; no se declara estabilidad ni soporte a largo plazo.
-- Cuantizacion ternaria de 1 y 2 bits: es esperable una perdida de precision frente a pesos en FP16 o BF16, aunque el autor afirma que la puntuacion agregada se mantiene por encima del base (+0,19 %). No hay desglose por benchmark para verificarlo con los datos disponibles.
-- No se declara la longitud de contexto soportada, lo que impide planificar cargas de trabajo con documentos largos sin pruebas previas.
-- No se declaran idiomas soportados; la evaluacion en C-Eval sugiere buen comportamiento en chino, pero no hay confirmacion oficial de cobertura multilingue.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion especifica de veracidad ni de tasas de alucinacion.
-- Sesgos: no se documenta ninguna evaluacion de sesgos ni de seguridad.
-- Los tipos de cuantizacion PTQ1_0 y PQ2_0 son especificos de llama.cpp; pueden no ser compatibles con otros runtimes, lo que limita las opciones de despliegue y de servicio en produccion.
-- Adopcion muy baja (7 descargas, 12 "me gusta"), sin evidencia de uso en produccion por terceros ni de validacion independiente.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, con obligacion de conservar el aviso de licencia y el fichero LICENSE. No se declaran restricciones adicionales por uso.
-- El repositorio ocupa 13,2 GB, aunque cada fichero individual es de 5,947 GB o 7,206 GB; conviene descargar solo la variante necesaria.
-- Las fechas del repositorio (septiembre de 2026) son las reportadas por la plataforma y no se han verificado de forma independiente.
+- Modelo marcado como experimental por el autor; no se recomienda como base de produccion sin validacion propia.
+- La reduccion de tokens de razonamiento puede degradar tareas que requieren cadenas de pensamiento muy largas; la model card solo reporta el agregado de benchmarks.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
+- Idiomas soportados: no disponibles; solo hay evidencia de evaluacion en chino (C-Eval) y en ingles (GPQA, IFBench, AIME).
+- Longitud de contexto: no disponible, lo que limita planificar despliegues con ventanas largas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base de Prism ML, no detallada en la informacion disponible.
+- Los pesos ternarios de 1 bit y 2 bit implican una perdida de precision frente a cuantizaciones de 4 bits o superiores; el impacto exacto por tarea no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF
-- Fichero 1-bit / PTQ1_0: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF/resolve/main/Swift-Bonsai-2-PTQ1_0.gguf
-- Fichero 2-bit / PQ2_0: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF/resolve/main/Swift-Bonsai-2-PQ2_0.gguf
+- Hugging Face: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF
+- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
+- Web del autor: https://ukisai.com
+- Pagina del producto Swift: https://ukisai.com/products/swift
 - Licencia: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF/blob/main/LICENSE
-- Modelo base (Prism ML): https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
-- Sitio web del autor: https://ukisai.com
-- Pagina de producto de Swift: https://ukisai.com/products/swift
+- Fichero PTQ1_0: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF/resolve/main/Swift-Bonsai-2-PTQ1_0.gguf
+- Fichero PQ2_0: https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF/resolve/main/Swift-Bonsai-2-PQ2_0.gguf

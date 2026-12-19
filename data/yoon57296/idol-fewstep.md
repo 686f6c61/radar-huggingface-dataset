@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Idol few-step es un conjunto de dos modelos "estudiante" destilados a partir del transformer de difusion (DiT) de speridlabs/idol, un modelo que convierte una unica fotografia en una representacion 3D mediante gaussian splatting. El autor, yoon57296, publica dos variantes que reducen el coste de inferencia de forma sustancial: una de 5 pasos y otra de 10 pasos, ambas con una sola evaluacion por paso, frente a los 50 pasos con dos evaluaciones (guidance) del modelo original.
+Idol few-step es un conjunto de dos modelos destilados (5 y 10 pasos) del transformer de difusion (DiT) de speridlabs/idol, un sistema que convierte una unica fotografia en una representacion 3D mediante Gaussian Splatting. El autor, yoon57296, aplica destilacion de trayectoria para reducir el coste de inferencia: el modelo original necesita 50 pasos con dos evaluaciones por paso (guidance), mientras que los estudiantes operan en 5 o 10 pasos con una sola evaluacion, ya que la guia esta integrada en los pesos.
 
-La innovacion principal es que la guia (classifier-free guidance) se ha incorporado en los propios pesos del estudiante, de modo que no hace falta duplicar el coste de cada paso. Segun las mediciones del autor en una RTX 5060 Ti de 16 GB, el estudiante de 5 pasos tarda 5,2 s frente a los 65,4 s del original, un aceleracion de 12,7x, con una degradacion de calidad moderada (LPIPS 0,094 frente a 0 del original). El de 10 pasos tarda 8,9 s (7,4x) con LPIPS 0,063.
+La relevancia practica es el ahorro computacional: segun las mediciones del autor en una RTX 5060 Ti de 16 GB, el estudiante de 5 pasos tarda 4,9 s frente a los 66,5 s del original (aceleracion de 13,7x) y el de 10 pasos tarda 8,1 s (8,2x), con una degradacion medida de LPIPS 0,074 y 0,066 respectivamente frente al resultado de 50 pasos del original.
 
-El modelo solo sustituye el DiT: el resto del pipeline de Idol se descarga del repositorio original, y cada usuario debe solicitar por su cuenta los pesos de DINOv3 ViT-H+/16 a Meta. La licencia es Apache-2.0, aunque el uso de DINOv3 esta sujeto a su propia licencia.
+Los ficheros publicados (0,78 GB cada uno en safetensors) sustituyen unicamente el DiT de Idol; el resto de componentes del pipeline se descarga del repositorio original y requiere que cada usuario solicite DINOv3 ViT-H+/16 a Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) destilado, integrado en el pipeline de image-to-3D con gaussian splatting de speridlabs/idol |
-| Parametros totales | no disponible (el fichero de pesos del DiT ocupa 0,78 GB por variante) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo imagen-a-3D, no de texto) |
-| Tipos de cuantizacion | no disponible para los estudiantes; el autor menciona INT8 aplicado al modelo original como referencia comparativa |
-| Idiomas soportados | no disponible (la model card no declara idiomas; el informe completo esta en coreano) |
-| Licencia | Apache-2.0 (pesos DiT); DINOv3 sujeto a DINOv3 License |
-| Formato de pesos | safetensors |
-| Pasos de inferencia | 5 (k5) o 10 (k10), una evaluacion por paso, cfg_strength 0, rescale_t 3.0 |
-| Tamano del repositorio | 1,6 GB (dos ficheros de 0,78 GB) |
+| Arquitectura | Diffusion Transformer (DiT) destilado sobre Gaussian Splatting; pipeline image-to-3D basado en TripoSplat |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de imagen unica) |
+| Tipos de cuantizacion | no disponible en los ficheros publicados; el repositorio del autor incluye una variante INT8 del original |
+| Idiomas soportados | no disponible (modelo de imagen a 3D, sin componente de texto) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (0,78 GB por estudiante: `k5/student.safetensors` y `k10/student.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, speridlabs/idol, es un pipeline de image-to-3D que combina un codificador de imagenes DINOv3 ViT-H+/16 con un diffusion transformer que predice gaussianas 3D. Los estudiantes publicados aqui reemplazan unicamente el DiT; el resto de componentes (codificador, decodificador de gaussianas, etc.) se toma del repositorio original de Speridlabs.
+El modelo es un DiT de difusion que genera Gaussian Splatting 3D a partir de una imagen, construido sobre TripoSplat (VAST, licencia MIT) y con el modelo base speridlabs/idol. La innovacion principal es la destilacion de trayectoria: se almacenaron una vez las trayectorias de 50 pasos del modelo original y cada estudiante aprendio la velocidad media a lo largo de cada decimo (10 pasos) o quinto (5 pasos) de una trayectoria. El estudiante de 10 pasos partio de los pesos de Idol con 5.000 iteraciones; el de 5 pasos partio del estudiante de 10 pasos con 4.000 iteraciones. Optimizador AdamW, tasa de aprendizaje 1e-5.
 
-El entrenamiento emplea destilacion de trayectoria: se almacenaron una vez las trayectorias de 50 pasos del modelo original y el estudiante aprendio la velocidad media a lo largo de cada decimo (o quinto) de trayectoria. El conjunto de datos consta de 1.053 trayectorias (4 de ellas para validacion), cada una partiendo de su propio ruido inicial, generadas a partir de 999 imagenes sintetizadas con FLUX.2 [klein] 4B y 54 imagenes de demostracion del SDK de Idol. El estudiante de 10 pasos se inicializo desde los pesos de Idol y se entreno durante 5.000 iteraciones; el de 5 pasos partio del estudiante de 10 pasos y se entreno 4.000 iteraciones. Optimizador AdamW con tasa de aprendizaje 1e-5.
-
-La innovacion clave es la incorporacion de la guia en los pesos, lo que elimina la segunda evaluacion por paso del modelo original y permite que 5 o 10 pasos de Euler con cfg_strength 0 reproduzcan razonablemente el resultado de 50 pasos con guidance. Otros numeros de pasos no funcionan bien segun el autor.
+El conjunto de entrenamiento consta de 1.053 trayectorias (4 de ellas para validacion), cada una desde su propio ruido inicial, generadas a partir de 999 imagenes sinteticas producidas con FLUX.2 [klein] 4B y 54 imagenes de demostracion del SDK de Idol. Las caracteristicas de imagen se extraen con DINOv3 ViT-H+/16 y el autoencoder de FLUX.2. En inferencia, los estudiantes requieren exactamente 5 o 10 pasos Euler con `rescale_t` 3.0 y `cfg_strength` 0; otros recuentos de pasos no funcionan bien.
 
 ## Capacidades
 
-- Generacion de mallas/representaciones 3D con gaussian splatting a partir de una unica imagen (image-to-3D).
-- Inferencia en 5 o 10 pasos de Euler con una sola evaluacion por paso (sin classifier-free guidance explicita).
-- Prediccion de camara y renderizado desde multiples direcciones (el autor evalua con 8 direcciones).
-- Aceleracion de 12,7x (5 pasos) y 7,4x (10 pasos) frente al original de 50 pasos en hardware consumer.
-- Compatibilidad con el ecosistema de Idol: el fichero se carga en el DiT de Idol y se usa con los scripts del repositorio Orbit.
-- No soporta tool calling, agentes, texto ni vision mas alla del codificador DINOv3; es un modelo puramente de generacion 3D.
+- Conversion de una unica fotografia en una representacion 3D de Gaussian Splatting.
+- Generacion rapida: 5 o 10 pasos de muestreo con una evaluacion por paso, sin classifier-free guidance separado.
+- Renderizado desde multiples direcciones a partir del resultado 3D generado.
+- Compatibilidad con el pipeline completo de Idol (carga del DiT original con los pesos destilados).
+- No dispone de capacidades de texto, razonamiento, codigo, audio, tool calling ni agentes; es un modelo estrictamente de imagen a 3D.
+- No dispone de modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Prototipado rapido de assets 3D: un artista sube una foto de un objeto y obtiene una representacion 3D en 5,2 s en una RTX 5060 Ti, lo que permite iterar decenas de variantes en minutos durante la fase conceptual.
-- Generacion de assets para videojuegos o realidad aumentada: el estudiante de 10 pasos ofrece un equilibrio calidad/velocidad (8,9 s, LPIPS 0,063) adecuado para pipelines por lotes donde se prioriza el volumen sobre la fidelidad absoluta.
-- Previsualizacion en herramientas de diseno: al caber en una GPU consumer de 16 GB, se puede integrar en un plugin de escritorio que convierta fotos de producto en vistas 3D preliminares sin infraestructura cloud.
-- Investigacion en destilacion de modelos generativos: el repositorio Orbit incluye el informe, las mediciones y los scripts, lo que lo convierte en un caso de estudio reproducible de destilacion de trayectoria con guia incorporada.
-- Generacion de datasets 3D sinteticos: al ser rapido, se pueden producir miles de gaussianas a partir de imagenes generadas con FLUX.2 [klein] 4B para entrenar otros modelos o aumentar datasets de vision 3D.
-- Demostraciones interactivas y demos web: la latencia de 5 s permite una experiencia casi interactiva en un servidor con una sola GPU consumer, util para demos de producto o pruebas de concepto.
-- Comparacion de metodos de aceleracion: el autor incluye la variante INT8 + 10 pasos del original (11,8 s, LPIPS 0,037) como referencia, util para decidir entre destilacion y cuantizacion en produccion.
+- Prototipado rapido de activos 3D a partir de fotos de producto: con 4,9 s por imagen en una GPU de gama media, el estudiante de 5 pasos permite iterar sobre disenos y vistas sin esperar el coste de 66,5 s del modelo de 50 pasos.
+- Generacion de assets para escenas de realidad aumentada o videojuegos en pipelines por lotes: el estudiante de 10 pasos ofrece un equilibrio entre calidad (LPIPS 0,066, IoU 0,848) y velocidad (8,1 s), adecuado para procesar catalogos de imagenes.
+- Reconstruccion 3D en entornos con recursos limitados: la aceleracion de 13,7x permite ejecutar la conversion en una RTX 5060 Ti de 16 GB, hardware de consumo, en lugar de requerir GPU de datacenter.
+- Herramientas de comercio electronico que convierten fotos de producto en vistas 3D interactivas: el pipeline acepta imagenes limpias o generadas y produce Gaussian Splatting renderizable desde ocho direcciones.
+- Integracion en aplicaciones de escritorio o demos interactivas: el peso de 0,78 GB del estudiante y el resto del pipeline descargable facilitan el despliegue local sin dependencia de servicios en la nube.
+- Investigacion en destilacion de modelos de difusion: los dos estudiantes y las mediciones comparativas publicadas sirven como referencia reproducible para estudiar el compromiso entre numero de pasos y fidelidad geometrica.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en RTX 5060 Ti 16 GB, 8 imagenes no usadas en entrenamiento, semilla 42. LPIPS e IoU comparan renders desde 8 direcciones con el resultado de 50 pasos del original para la misma semilla; CLIP compara esos renders con la foto de entrada.
+Mediciones del autor en RTX 5060 Ti 16 GB, sobre las 40 imagenes de evaluacion (ninguna usada en entrenamiento), semilla 42. LPIPS e IoU comparan renders desde 8 direcciones con el resultado de 50 pasos del original para la misma semilla; CLIP compara esos renders con la foto de entrada.
 
-| Configuracion | Tiempo | Aceleracion | LPIPS ↓ | IoU ↑ | CLIP a la foto ↑ |
+| Configuracion | Tiempo | Aceleracion | LPIPS medio / mediana (menor es mejor) | IoU (mayor es mejor) | CLIP a la foto (mayor es mejor) |
 |---|---|---|---|---|---|
-| Original, 50 pasos | 65,4 s | 1x | 0 | 1 | 0,886 |
-| Estudiante 5 pasos | 5,2 s | 12,7x | 0,094 | 0,804 | 0,880 |
-| Pesos originales, 3 pasos | 5,8 s | 11,4x | 0,103 | 0,853 | 0,801 |
-| Estudiante 10 pasos | 8,9 s | 7,4x | 0,063 | 0,889 | 0,880 |
-| Pesos originales, 5 pasos | 8,5 s | 7,7x | 0,062 | 0,903 | 0,872 |
-| Original INT8 + 10 pasos | 11,8 s | 5,5x | 0,037 | 0,936 | 0,885 |
+| Original, 50 pasos | 66,5 s | 1x | 0 | 1 | 0,873 |
+| Estudiante 5 pasos | 4,9 s | 13,7x | 0,074 / 0,056 | 0,821 | 0,874 |
+| Original, 3 pasos | 5,4 s | 12,2x | 0,121 / 0,111 | 0,787 | 0,753 |
+| Estudiante 10 pasos | 8,1 s | 8,2x | 0,066 / 0,053 | 0,848 | 0,875 |
+| Original, 5 pasos | 8,1 s | 8,2x | 0,090 / 0,081 | 0,828 | 0,825 |
+| Original INT8 + 10 pasos | 11,7 s | 5,7x | 0,060 / 0,041 | 0,858 | 0,862 |
 
-Para contextualizar: el original difiere de si mismo en LPIPS 0,108 cuando solo cambia la semilla. El estudiante de 5 pasos supera a los pesos originales a 3 pasos (tiempo similar); el de 10 pasos no es claramente mejor que los pesos originales a 5 pasos (LPIPS igual en semilla 42, mejor en semilla 0). El resultado mas cercano al original sin entrenamiento es INT8 + 10 pasos.
+Como referencia, el original difiere de si mismo con LPIPS 0,108 cuando solo cambia la semilla (8 imagenes). El estudiante de 5 pasos supera a los pesos originales a 3 pasos (mismo tiempo aproximado) en 32 de las 40 imagenes; el de 10 pasos supera al original a 5 pasos en 32 de 40. La variante INT8 + 10 pasos, sin entrenamiento, es comparable al estudiante de 10 pasos en fidelidad (mejor en 27 de 40) pero 3,6 s mas lenta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor ejecuta todo en una RTX 5060 Ti de 16 GB; no se publica una cifra minima exacta de VRAM. El DiT ocupa 0,78 GB por variante, pero hay que sumar el codificador DINOv3 ViT-H+/16 y el resto del pipeline de Idol.
-- GPU recomendadas: RTX 5060 Ti 16 GB (medida por el autor), asi como A100, H100 o RTX 4090 por margen de memoria y velocidad.
-- Cabe en GPU consumer: si, segun la medicion del autor en una RTX 5060 Ti de 16 GB.
-- Opciones de despliegue: scripts del repositorio Orbit (`scripts/idol_lite.py`), carga manual del safetensors en el DiT de Idol. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: 5,2 s por imagen con el estudiante de 5 pasos y 8,9 s con el de 10 pasos en RTX 5060 Ti 16 GB; el original tarda 65,4 s.
+- VRAM estimada: no disponible de forma explicita; las mediciones se realizaron en una RTX 5060 Ti de 16 GB, lo que indica que el pipeline completo cabe en 16 GB.
+- GPU recomendadas: RTX 5060 Ti 16 GB (medida por el autor); no se publican mediciones en A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, al menos en la RTX 5060 Ti 16 GB empleada para las pruebas.
+- Opciones de despliegue: script `scripts/idol_lite.py` del repositorio Orbit, con configuraciones `configs/distill2_k5.yaml` y `configs/distill2_k10.yaml`; carga manual del safetensors en el DiT de Idol para otro codigo. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 4,9 s por imagen con el estudiante de 5 pasos y 8,1 s con el de 10 pasos en RTX 5060 Ti 16 GB; el autor advierte que las mediciones del original se tomaron otro dia y las diferencias entre dias pueden llegar al 5 %, por lo que las aceleraciones podrian estar sobrestimadas en esa proporcion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pasos | Tiempo (RTX 5060 Ti) | LPIPS vs original | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| idol-fewstep k5 | DiT destilado | 5 | 5,2 s | 0,094 | Apache-2.0 | Hugging Face (este repo) |
-| idol-fewstep k10 | DiT destilado | 10 | 8,9 s | 0,063 | Apache-2.0 | Hugging Face (este repo) |
-| speridlabs/idol (original) | DiT con guidance | 50 | 65,4 s | 0 | Apache-2.0 | Hugging Face |
-| speridlabs/idol INT8 | DiT cuantizado | 10 | 11,8 s | 0,037 | Apache-2.0 | Repositorio Orbit |
+| Modelo | Pasos | Tiempo (RTX 5060 Ti 16 GB) | LPIPS medio frente a original 50 pasos | IoU | Licencia |
+|---|---|---|---|---|---|
+| Idol original (50 pasos) | 50 | 66,5 s | 0 | 1 | Apache-2.0 |
+| Idol few-step 5 pasos | 5 | 4,9 s | 0,074 | 0,821 | Apache-2.0 |
+| Idol few-step 10 pasos | 10 | 8,1 s | 0,066 | 0,848 | Apache-2.0 |
+| Idol original INT8 + 10 pasos | 10 | 11,7 s | 0,060 | 0,858 | Apache-2.0 |
 
-No se dispone de comparacion con otros modelos image-to-3D (por ejemplo, variantes de gaussian splatting de otros autores) en la informacion proporcionada.
+No se dispone de comparativas con otros modelos de image-to-3D (por ejemplo, otros sistemas de Gaussian Splatting) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los estudiantes a veces colocan un objeto girado respecto al original: 2 de 8 objetos con 5 pasos y 1 de 8 con 10 pasos; el patinete de 5 pasos tambien difiere algo en forma.
-- La evaluacion se hizo con solo 8 imagenes, todas renders limpios o imagenes generadas; no se han medido fotos reales.
-- Como el original, la camara predicha no coincide con el tamano del objeto en la foto; el repositorio incluye un paso que lo corrige.
-- Solo funcionan bien con 5 o 10 pasos de Euler, rescale_t 3.0 y cfg_strength 0; otros numeros de pasos no dan buenos resultados.
-- Requiere solicitar los pesos de DINOv3 ViT-H+/16 a Meta por separado; no se incluyen en el repositorio y su licencia (DINOv3 License) es distinta de Apache-2.0.
-- El informe completo esta en coreano; la documentacion en ingles es limitada.
-- Riesgo de alucinacion geometrica: al ser un modelo generativo, puede inventar partes no visibles del objeto.
-- No hay datos publicados sobre sesgos demograficos o culturales del dataset de entrenamiento (999 imagenes sinteticas con FLUX.2 [klein] 4B y 54 imagenes del SDK de Idol).
-- Uso comercial permitido por Apache-2.0 para los pesos DiT, pero conviene revisar la licencia de DINOv3 y del pipeline base de Idol antes de desplegar en produccion.
+- Los estudiantes a veces colocan el objeto girado respecto al original (mas de 45 grados): 4 de 40 objetos con 5 pasos y 3 con 10 pasos; la variante INT8 + 10 pasos tambien gira 3.
+- Las mediciones usan una sola semilla y 40 imagenes que son renders limpios o imagenes generadas; no se han evaluado fotografias reales.
+- Las diferencias de tiempo entre dias pueden alcanzar el 5 %, por lo que las aceleraciones publicadas podrian estar sobrestimadas en esa magnitud.
+- Como en el original, la camara predicha no coincide con el tamano del objeto en la foto; el repositorio incluye un paso que lo corrige.
+- Los estudiantes solo funcionan correctamente con 5 o 10 pasos Euler, `rescale_t` 3.0 y `cfg_strength` 0; otros recuentos de pasos no dan buenos resultados.
+- Requiere solicitar DINOv3 ViT-H+/16 a Meta (licencia DINOv3) y no se incluyen sus pesos; el uso queda sujeto a esa licencia ademas de la Apache-2.0 del modelo.
+- El pipeline depende de componentes externos (resto de Idol, autoencoder de FLUX.2, DINOv3) no incluidos en el repositorio.
+- Licencia Apache-2.0 para uso comercial, heredada del modelo original de Speridlabs, con la restriccion adicional de DINOv3.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yoon57296/idol-fewstep
 - Modelo base: https://huggingface.co/speridlabs/idol
-- Codigo, mediciones e informe (coreano): https://github.com/packetways/Orbit
-- Descarga de DINOv3 (Meta): https://ai.meta.com/resources/models-and-libraries/dinov3-downloads/
+- Codigo, mediciones e informe (en coreano): https://github.com/packetways/Orbit
+- TripoSplat: https://github.com/VAST-AI-Research/TripoSplat
+- DINOv3 (solicitud de pesos): https://ai.meta.com/resources/models-and-libraries/dinov3-downloads/
 - Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
+- FLUX.2 [klein] 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Tabla de licencias y fuentes: https://github.com/packetways/Orbit/blob/main/docs/licenses.md

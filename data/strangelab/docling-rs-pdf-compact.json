@@ -46,6 +46,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PDF-only docling.rs on macOS arm64 CPU. Six unique pages.",
+      "metric": "Model directory (MB)",
+      "value": 327.54
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PDF-only docling.rs on macOS arm64 CPU. Six unique pages.",
+      "metric": "Conversions with Markdown and JSON identical to stock bytes (count out of 5)",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PDF-only docling.rs on macOS arm64 CPU. Six unique pages.",
+      "metric": "Denominator for conversions with markdown and json identical to stock bytes",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PDF-only docling.rs on macOS arm64 CPU. Six unique pages.",
+      "metric": "Reference Model directory (MB)",
+      "value": 755.75
+    }
+  ],
   "sources": []
 }

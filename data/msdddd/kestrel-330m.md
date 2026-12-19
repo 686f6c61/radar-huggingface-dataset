@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Kestrel-330M es un modelo de lenguaje de 336 millones de parámetros (335.973.376 exactos según los pesos en safetensors) entrenado desde cero por un único autor bajo el identificador MSDDDD. Se trata de un modelo base, no ajustado a instrucciones, cuyo propósito es la continuación de texto. Su relevancia radica en que demuestra que es posible entrenar un modelo competitivo con GPT-2 Medium en una sola GPU de consumo profesional (NVIDIA RTX PRO 6000 Blackwell) y con un presupuesto de datos muy reducido: 6.000 millones de tokens.
+Kestrel-330M es un modelo de lenguaje de 335.973.376 parámetros entrenado desde cero por un único autor (MSDDDD) sobre una sola GPU (NVIDIA RTX PRO 6000 Blackwell), con un presupuesto de entrenamiento de 6.000 millones de tokens. Se trata de un modelo base (no ajustado por instrucciones) que continúa texto y cuya versión conversacional se publica por separado como Kestrel-330M-Chat.
 
-La arquitectura sigue el estilo Llama/Qwen3: decoder transformer con 16 capas, dimensión oculta de 1024, 16 cabezas de atención con 4 cabezas KV (GQA), capas feed-forward SwiGLU de tamaño 2816, RMSNorm, QK-norm y RoPE con theta de 500.000. La longitud de contexto es de 2048 tokens y utiliza el tokenizador de Qwen2.5 con un vocabulario de 151.936 entradas y embeddings atados.
+La arquitectura es un decoder transformer de estilo Llama/Qwen3 con 16 capas, dimensión oculta de 1024, 16 cabezas de atención y 4 cabezas KV (GQA), FFN SwiGLU de tamaño 2816, RMSNorm, QK-norm, RoPE con theta de 500.000 y una longitud de contexto de 2048 tokens. Los pesos se cargan como Qwen3, pero requieren `trust_remote_code=True` porque un módulo `modeling_kestrel.py` añade el soft-cap de logits (30) con el que se entrenó el modelo.
 
-El modelo se distribuye bajo licencia Apache-2.0, con pesos en formato safetensors y código personalizado (`modeling_kestrel.py`) que implementa un soft-cap de logits de 30, por lo que requiere `trust_remote_code=True` para cargarse correctamente. Está pensado para investigación, experimentación y fine-tuning, no para uso en producción.
+Su relevancia es metodológica más que de rendimiento: demuestra que un entrenamiento desde cero con optimizador Muon, mezcla de datos curada (código, matemáticas, texto educativo) y 6.000 millones de tokens puede superar a Pythia-410M en preguntas de ciencia (ARC) con unas 50 veces menos tokens. Aun así, queda claramente por detrás de SmolLM-360M y Qwen2.5-0.5B, entrenados con entre 100 y 3.000 veces más datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo Llama/Qwen3 (16 capas, hidden 1024, 16 cabezas, 4 KV heads, SwiGLU 2816, RMSNorm, QK-norm, RoPE theta 500k) |
+| Arquitectura | Transformer decoder estilo Llama/Qwen3 (16 capas, hidden 1024, 16 cabezas de atención, 4 cabezas KV con GQA, FFN SwiGLU de 2816, RMSNorm, QK-norm, RoPE theta 500k, soft-cap de logits 30) |
 | Parametros totales | 335.973.376 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (solo se documentan pesos safetensors en bf16) |
-| Idiomas soportados | en (inglés; incluye una pequeña proporción multilingüe en el entrenamiento) |
+| Tipos de cuantizacion | No disponible (el repo solo publica pesos safetensors en bf16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (con código personalizado `modeling_kestrel.py`) |
+| Formato de pesos | safetensors (repo de 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-Kestrel-330M es un transformer decoder denso con una estructura prácticamente idéntica a Qwen3, salvo por el soft-cap de logits final de 30 que el autor implementa en un módulo de modelado propio. Emplea 16 capas con dimensión oculta 1024, 16 cabezas de atención y 4 cabezas KV (GQA), feed-forward SwiGLU de 2816, RMSNorm y QK-norm. El tokenizador es el de Qwen2.5 con vocabulario de 151.936 y embeddings atados. Los pesos se cargan como Qwen3, pero el soft-cap requiere `trust_remote_code=True`; sin él, según el autor, las salidas empeoran notablemente.
+El modelo sigue un diseño de decoder transformer convencional con mejoras propias de las familias Llama y Qwen3: normalización RMSNorm, QK-norm para estabilizar la atención, RoPE con base 500.000, atención con query grouping (16 cabezas de query y 4 de key/value), capas feed-forward SwiGLU de 2816 unidades, embeddings atados (tied embeddings) y el tokenizador de Qwen2.5 con un vocabulario de 151.936 tokens. La salida pasa por un soft-cap de logits de 30, implementado en `modeling_kestrel.py`, por lo que es obligatorio cargar el modelo con `trust_remote_code=True`; sin ese módulo los resultados empeoran notablemente.
 
-El entrenamiento se realizó desde cero sobre 6.000 millones de tokens con una mezcla de datos aproximada: 19% texto web educativo (FineWeb-Edu con score ≥ 4), 38% código (HTML, JavaScript, CSS, TypeScript y Python de The Stack, filtrado por estrellas y sin archivos minificados, vendor o generados), 9% matemáticas (FineMath), 8% libros de texto sintéticos (Cosmopedia v2), 5% Wikipedia, 4,5% WebSight, 3% Project Gutenberg y una pequeña proporción multilingüe de FineWeb-2 y Wikipedia en 10 idiomas. Se usaron dos optimizadores: Muon para las matrices ocultas y AdamW para embeddings y normas, con un schedule warmup–stable–decay y decaimiento lineal en el último 15% del entrenamiento. El batch fue de aproximadamente 1 millón de tokens por paso durante 5.722 pasos, en precisión bf16 con `torch.compile`.
+El entrenamiento se realizó desde cero en bf16 con `torch.compile`, usando Muon para las matrices ocultas y AdamW para embeddings y normas, con un schedule warmup–stable–decay y decaimiento lineal en el último 15 % del entrenamiento. El lote fue de aproximadamente 1 millón de tokens por paso durante 5.722 pasos, lo que suma los 6.000 millones de tokens anunciados. La mezcla de datos aproximada fue: texto web educativo de FineWeb-Edu (puntuación ≥ 4) 19 %, código de The Stack (HTML, JavaScript, CSS, TypeScript y Python, filtrado por estrellas y sin ficheros minificados, vendor o generados) aproximadamente 38 %, matemáticas de FineMath 9 %, libros de texto sintéticos de Cosmopedia v2 8 %, Wikipedia 5 %, WebSight 4,5 %, Project Gutenberg 3 % y una pequeña proporción multilingüe de FineWeb-2 y Wikipedia en 10 idiomas. No se menciona RLHF, DPO ni ningún ajuste posterior: es estrictamente un modelo base.
 
 ## Capacidades
 
-- Generación de texto por continuación de prompt, sin ajuste a instrucciones ni diálogo.
-- Razonamiento básico y respuesta a preguntas de ciencia a nivel elemental (destaca en ARC-Easy y ARC-Challenge frente a GPT-2 Medium y Pythia-410M).
-- Generación de código en varios lenguajes (Python, JavaScript, TypeScript, HTML, CSS), aunque el propio autor advierte que suele ser plausible pero incorrecto.
-- Capacidad matemática limitada, derivada del 9% de FineMath en el entrenamiento.
-- Generación de texto en inglés; el soporte multilingüe es marginal (solo una pequeña proporción de datos en 10 idiomas).
-- No soporta tool calling, function calling ni razonamiento multi-paso de forma fiable.
-- No dispone de modo thinking, visión ni audio.
-- No tiene ajuste de seguridad ni alineación.
+- Generación de texto por continuación de prompt (modelo base, no conversacional).
+- Razonamiento elemental y respuesta a preguntas de ciencia en formato de opción múltiple, evaluado en ARC-Easy y ARC-Challenge.
+- Generación de código en varios lenguajes (Python, JavaScript, TypeScript, HTML, CSS), aunque con calidad limitada.
+- Capacidad matemática básica derivada del 9 % de FineMath en la mezcla de datos.
+- Capacidad multilingüe muy limitada: el modelo está etiquetado solo para inglés, con una pequeña proporción de datos en 10 idiomas.
+- No soporta tool calling ni function calling de forma nativa.
+- No está diseñado para agentes ni razonamiento multi-paso.
+- No tiene visión, audio ni modo de razonamiento explícito (no hay etiquetas think).
+- No es un modelo de chat: no sigue instrucciones de manera fiable.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento desde cero: sirve como referencia reproducible para estudiar el efecto del presupuesto de datos, la mezcla de dominios y el uso de Muon frente a AdamW en modelos pequeños.
-- Fine-tuning supervisado para tareas concretas: al ser un modelo base de 336M con licencia Apache-2.0, es adecuado para ajustarlo a clasificación, extracción o generación de dominio específico con recursos modestos.
-- Destilación y experimentación con modelos pequeños: su tamaño permite iterar rápidamente en una sola GPU y comparar arquitecturas o recetas de entrenamiento.
-- Generación de código asistida en entornos controlados: puede emplearse como base para experimentos de autocompletado de código, siempre con validación posterior, dado que el autor advierte de que el código generado suele ser incorrecto.
-- Evaluación de técnicas de cuantización y despliegue: al ser un modelo pequeño, es útil para probar pipelines con llama.cpp, vLLM o TGI y medir latencia y throughput en hardware de consumo.
-- Docencia y divulgación: permite ilustrar el funcionamiento de un transformer decoder, el efecto del contexto de 2048 tokens y las limitaciones de un modelo base sin alineación.
-- Generación de texto creativo de formato corto: puede producir párrafos coherentes de temática narrativa o divulgativa, aunque pierde coherencia tras uno o dos párrafos.
+- Investigación sobre entrenamiento eficiente desde cero: sirve como referencia reproducible de qué rendimiento se obtiene con 6.000 millones de tokens, Muon y una mezcla de datos curada en una sola GPU, útil para estudiar leyes de escalado en el régimen de modelos pequeños.
+- Punto de partida para fine-tuning específico de dominio: al ser un modelo base de 336M parámetros con licencia Apache-2.0, se puede ajustar con SFT o LoRA sobre datos propios (por ejemplo, clasificación de texto o generación de resúmenes de un dominio concreto) con un coste de cómputo muy bajo.
+- Experimentos de destilación y comparación de optimizadores: permite reproducir y contrastar el efecto de Muon frente a AdamW en modelos de menos de 500M de parámetros.
+- Prototipado de pipelines de generación de texto en local: con 0,7 GB de pesos en bf16 cabe en cualquier GPU de consumo y permite validar infraestructura de inferencia (transformers, TGI) antes de pasar a modelos mayores.
+- Estudio de mezclas de datos: la proporción documentada (38 % código, 19 % texto educativo, 9 % matemáticas, etc.) lo convierte en un caso de análisis para investigar cómo afecta la composición del corpus a tareas como ARC o HumanEval.
+- Evaluación comparativa de scripts de benchmarking: el autor documenta una corrección de resultados por un script de evaluación inflado, lo que lo hace útil como caso práctico de buenas prácticas de evaluación (conjuntos de test completos, log-likelihood scoring).
+- Generación de texto creativo exploratoria (cuentos, continuaciones) en entornos de investigación, aceptando que la coherencia se degrada tras uno o dos párrafos.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot publicados por el autor, evaluados con el mismo script (log-likelihood scoring, hasta 1.000 ejemplos por tarea):
+Resultados zero-shot publicados por el autor, con el mismo script de evaluación sobre los conjuntos de test completos (log-likelihood scoring; HellaSwag sobre los 10.042 ejemplos de validación; HumanEval pass@1 con decodificación greedy):
 
-| Tarea | Kestrel-330M | GPT-2 Medium (355M) | Pythia-410M | SmolLM-360M |
+| Tarea | Kestrel-330M | Pythia-410M | SmolLM-360M | Qwen2.5-0.5B |
 |---|---|---|---|---|
-| Tokens de entrenamiento | 6B | ~10–40B (est.) | 300B | 600B |
-| HellaSwag (acc_norm) | 40.9 | 43.4 | 44.5 | 48.9 |
-| ARC-Easy (acc) | 56.1 | 48.4 | 51.9 | 68.2 |
-| ARC-Challenge (acc_norm) | 27.2 | 23.4 | 22.7 | 36.6 |
-| WinoGrande (acc) | 50.8 | 52.8 | 52.2 | 56.2 |
-| LAMBADA (acc) | 30.2 | 40.8 | 47.2 | 45.2 |
-| Media | 41.0 | 41.8 | 43.7 | 51.0 |
+| Tokens de entrenamiento | 6B | 300B | 600B | ~18T |
+| HellaSwag (acc_norm) | 33,2 | 40,5 | 53,6 | 52,2 |
+| ARC-Easy (acc) | 57,1 | 52,0 | 70,1 | 64,6 |
+| ARC-Challenge (acc_norm) | 28,1 | 24,3 | 36,2 | 32,3 |
+| HumanEval (pass@1) | 1,2 | 0,6 | 0,0 | 26,2 |
 
-El modelo iguala aproximadamente a GPT-2 Medium en media y supera a GPT-2 Medium y Pythia-410M en las preguntas de ciencia de ARC, pese a haberse entrenado con unas 50 veces menos tokens que Pythia-410M. SmolLM-360M, con 100 veces más datos, sigue siendo claramente superior.
+El autor señala que Kestrel-330M supera a Pythia-410M en las preguntas de ciencia de ARC con unas 50 veces menos tokens de entrenamiento, pero es más débil en finalización de sentido común (HellaSwag). SmolLM-360M y Qwen2.5-0.5B, entrenados con entre 100 y 3.000 veces más datos, siguen siendo claramente superiores. Se incluye una corrección de diciembre de 2026: una versión anterior de la model card reportaba HellaSwag 40,9 además de puntuaciones de WinoGrande y LAMBADA obtenidas con un script previo de hasta 1.000 ejemplos por tarea cuyos resultados de HellaSwag estaban inflados para todos los modelos de la tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 0,7 GB de pesos, más overhead de activaciones y caché KV; cabe holgadamente en cualquier GPU con 4 GB o más.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,35 GB de pesos; en 4 bits, alrededor de 0,2 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; el autor lo entrenó en una NVIDIA RTX PRO 6000 Blackwell.
-- Cabe en GPU consumer y en iGPU con suficiente memoria compartida; también puede ejecutarse en CPU.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (obligatorio por el soft-cap), text-generation-inference (el tag `text-generation-inference` está presente), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque el autor no los publica.
-- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
+- VRAM estimada para inferencia: unos 0,7 GB en bf16 (335.973.376 parámetros × 2 bytes), más overhead de activaciones y caché KV para 2048 tokens de contexto.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo se entrenó en una NVIDIA RTX PRO 6000 Blackwell, pero para inferencia es sobradamente suficiente una GPU de consumo.
+- Cabe en GPU de consumo: sí, en cualquier RTX moderna (por ejemplo RTX 3060, 4060, 4090) e incluso en GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requisito obligatorio por el módulo `modeling_kestrel.py`); el tag `text-generation-inference` y `endpoints_compatible` indica compatibilidad con TGI y con los endpoints gestionados de Hugging Face. No se documentan pesos GGUF para llama.cpp ni Ollama, y la necesidad de código remoto complica su conversión directa.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Media benchmarks | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kestrel-330M | 336M | 2048 | 41.0 | Apache-2.0 | Hugging Face |
-| GPT-2 Medium | 355M | 1024 | 41.8 | MIT (pesos OpenAI) | Hugging Face |
-| Pythia-410M | 410M | 2048 | 43.7 | Apache-2.0 | Hugging Face |
-| SmolLM-360M | 360M | 2048 | 51.0 | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | HellaSwag | ARC-Easy | ARC-Challenge | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|---|
+| Kestrel-330M | 336M | 2048 | 33,2 | 57,1 | 28,1 | 1,2 | Apache-2.0 | Hugging Face (requiere `trust_remote_code`) |
+| Pythia-410M | 410M | 2048 | 40,5 | 52,0 | 24,3 | 0,6 | Apache-2.0 | Hugging Face (EleutherAI) |
+| SmolLM-360M | 360M | 2048 | 53,6 | 70,1 | 36,2 | 0,0 | Apache-2.0 | Hugging Face (HuggingFaceTB) |
+| Qwen2.5-0.5B | 0,5B | 32.768 | 52,2 | 64,6 | 32,3 | 26,2 | Apache-2.0 | Hugging Face (Alibaba/Qwen) |
 
-Kestrel-330M se sitúa en la misma liga que GPT-2 Medium y Pythia-410M en cuanto a tamaño y rendimiento medio, con la ventaja de una licencia permisiva y un contexto de 2048 tokens. Frente a SmolLM-360M, que fue entrenado con 600B tokens, la diferencia de datos (6B frente a 600B) explica la brecha de rendimiento.
+Kestrel-330M es competitivo con Pythia-410M en ARC pese a usar unas 50 veces menos tokens de entrenamiento, pero queda por detrás de SmolLM-360M y Qwen2.5-0.5B en todas las tareas evaluadas, especialmente en HumanEval y HellaSwag. Frente a Qwen2.5-0.5B, la diferencia de contexto es notable: 2048 tokens frente a 32.768.
 
 ## Limitaciones y advertencias
 
-- Alucinación factual: el autor advierte que el modelo afirma hechos incorrectos con confianza; no debe usarse como fuente de información.
-- Coherencia limitada: pierde el hilo y se desvía del tema tras uno o dos párrafos en salidas largas.
-- No sigue instrucciones ni responde preguntas de forma fiable, al ser un modelo base sin ajuste.
-- Contenido sin filtrar: puede producir sesgos, ofensas o contenido desagradable incluso ante prompts inocuos; no se aplicó tuning de seguridad.
-- Código poco fiable: genera código que parece plausible pero suele ser incorrecto.
-- Contexto corto (2048 tokens) y soporte multilingüe marginal, limitado al inglés con una pequeña proporción de otros idiomas.
-- Licencia Apache-2.0 para los pesos, pero los datos de entrenamiento provienen de datasets públicos con sus propias licencias y términos de uso, que deben respetarse.
-- No apto para producción según el propio autor; su uso previsto es investigación, experimentación y fine-tuning.
+- Hechos: el modelo afirma con seguridad datos incorrectos; no debe usarse como fuente de información factual.
+- Salidas largas: pierde coherencia y puede desviarse del tema tras uno o dos párrafos.
+- Preguntas e instrucciones: al ser un modelo base, no responde preguntas ni sigue instrucciones de forma fiable.
+- Contenido sin filtrar: aprendió de texto web y puede generar contenido sesgado, ofensivo o desagradable, incluso a partir de prompts inocuos; no se ha aplicado ningún ajuste de seguridad.
+- Código: el código que genera suele parecer plausible pero es incorrecto con frecuencia.
+- Idioma: solo inglés etiquetado; el soporte multilingüe es marginal.
+- Contexto: 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Licencia: los pesos son Apache-2.0, pero los datos de entrenamiento provienen de conjuntos públicos con sus propias licencias y términos de uso, que deben revisarse para uso comercial.
+- Dependencia de código remoto: requiere `trust_remote_code=True`; sin el módulo `modeling_kestrel.py` los resultados empeoran mucho, lo que supone un riesgo de seguridad y de portabilidad en producción.
+- Uso previsto: investigación, experimentación y fine-tuning, no producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MSDDDD/Kestrel-330M
-- Versión chat: https://huggingface.co/MSDDDD/Kestrel-330M-Chat
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset SmolLM corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset Project Gutenberg: https://huggingface.co/datasets/manu/project_gutenberg
-- Dataset The Stack dedup: https://huggingface.co/datasets/bigcode/the-stack-dedup
-- Dataset WebSight: https://huggingface.co/datasets/HuggingFaceM4/WebSight
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Versión conversacional: https://huggingface.co/MSDDDD/Kestrel-330M-Chat
+- FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- SmolLM corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Project Gutenberg: https://huggingface.co/datasets/manu/project_gutenberg
+- The Stack deduplicado: https://huggingface.co/datasets/bigcode/the-stack-dedup
+- WebSight: https://huggingface.co/datasets/HuggingFaceM4/WebSight
+- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

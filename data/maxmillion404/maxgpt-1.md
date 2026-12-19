@@ -2,88 +2,86 @@
 
 ## Resumen
 
-MaxGPT-1 es un modelo de lenguaje de 23,4 millones de parámetros desarrollado por Maxwell Brohm (cuenta de Hugging Face MaxMillion404) como el primero de una serie de cuatro modelos construidos desde cero en PyTorch, sin pesos preentrenados y sin la librería `transformers`. El modelo se presenta explícitamente como un ejercicio educativo: su propio autor lo describe como "word salad with English shape", es decir, un generador de texto con forma de inglés pero sin coherencia real. No está pensado para uso productivo.
+MaxGPT-1 es un modelo de lenguaje de tipo decoder-only transformer de 23,4 millones de parametros, desarrollado desde cero por Maxwell Brohm (MaxMillion404) en PyTorch, sin pesos preentrenados y sin utilizar la libreria `transformers`. Forma parte de una familia de modelos educativos (MaxGPT-1, MaxGPT-2, MaxGPT-3, MaxGPT-3.5 y MaxGPT-Mini) disenada para mostrar como emerge la coherencia linguistica a medida que crece el tamano del modelo.
 
-La arquitectura es un transformer decoder-only de 6 bloques, dimensión oculta 384, 6 cabezas de atención y una ventana de contexto de tan solo 256 tokens. Incorpora un tokenizador BPE propio de 16.000 tokens entrenado sobre una muestra de los datos. El entrenamiento se realizó en aproximadamente 30 minutos sobre una única RTX 5070 de 12 GB, con 15.000 pasos, usando una mezcla de TinyStories y OpenAssistant.
+El modelo consta de 6 bloques transformer con dimension oculta de 384, 6 cabezas de atencion y una ventana de contexto de solo 256 tokens. Utiliza un tokenizador BPE propio de 16.000 tokens entrenado sobre una muestra de los datos. Se entreno en aproximadamente 30 minutos sobre una unica GPU RTX 5070 de 12 GB, durante 15.000 pasos, con una mezcla de TinyStories y OpenAssistant.
 
-Su relevancia es, por tanto, didáctica y de referencia: sirve para observar cómo emerge la coherencia del lenguaje a medida que crece la familia MaxGPT (de 23M a 235M parámetros, y un MaxGPT-Ultra de 1,09B en desarrollo). No compite con modelos de producción en ninguna tarea.
+Su relevancia es fundamentalmente didactica y de investigacion: es el escalon mas pequeno de la serie y su proposito declarado es servir como linea base para observar la progresion de coherencia en modelos construidos integramente a mano. No esta pensado para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo GPT), 6 bloques, hidden size 384, 6 cabezas |
-| Parametros totales | 23.427.072 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (GPT), 6 bloques, hidden size 384, 6 cabezas |
+| Parametros totales | 23.427.072 (23M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/fp16; no se documentan cuantizaciones) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tokenizador | BPE propio, 16.000 tokens |
-| Libreria | PyTorch (sin `transformers`) |
+| Formato de pesos | safetensors (repo de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only clásico: 6 bloques con dimensión oculta 384 y 6 cabezas de atención, lo que da una dimensión por cabeza de 64. La ventana de contexto es de 256 tokens, muy reducida y suficiente solo para fragmentos cortos. El tokenizador es un BPE propio de 16.000 tokens entrenado sobre una muestra del corpus, lo que implica que no es compatible con tokenizadores de modelos estándar y que cualquier integración debe usar el código del propio repositorio (`tokenizer.py`).
+MaxGPT-1 es un transformer decoder-only clasico con 6 bloques, dimension oculta de 384 y 6 cabezas de atencion, lo que da un total de 23.427.072 parametros. No emplea tecnicas modernas como grouped-query attention, RoPE o SwiGLU (esas se reservan para MaxGPT-Mini, de la serie Neo). El tokenizador es un BPE propio de 16.000 tokens entrenado sobre una muestra del corpus.
 
-El entrenamiento se realizó desde cero, sin pesos preentrenados, en aproximadamente 30 minutos sobre una RTX 5070 de 12 GB, con 15.000 pasos. El corpus combina TinyStories y OpenAssistant, la misma mezcla que MaxGPT-2, de modo que la única variable que cambia entre modelos de la familia es el tamaño. No se documentan en la información disponible detalles sobre número total de tokens vistos, composición exacta del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones. El autor indica que el código está escrito íntegramente a mano, sin generación por IA, y que no se usó la librería `transformers`.
+El entrenamiento se realizo durante unos 30 minutos en una RTX 5070 (12 GB) con 15.000 pasos, sobre una mezcla de TinyStories y OpenAssistant, la misma que usa MaxGPT-2 para que la unica variable entre ambos sea el tamano. El formato de prompt de entrenamiento es `USER: pregunta\nASSISTANT: respuesta`; el tokenizador aprendio `ASSISTANT: ` (con espacio) como una sola pieza, por lo que el prompt debe terminar exactamente con ese espacio para evitar respuestas incoherentes. No se documenta el uso de RLHF ni DPO en este modelo (si en MaxGPT-Mini).
 
 ## Capacidades
 
-- Generación de texto en inglés con estructura superficial plausible (formato de frases y palabras), pero sin coherencia semántica real.
-- Capacidad muy limitada de razonamiento, matemáticas y código; no se documenta ninguna evaluación en estas áreas.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso.
-- Multilingüismo: únicamente inglés; no se documenta soporte de otros idiomas.
-- Sin modo "thinking", visión, audio ni capacidades multimodales.
-- El modelo aprende parcialmente el formato de chat USER/ASSISTANT de OpenAssistant, aunque el autor señala que es MaxGPT-2 el que "aprende el formato de chat", no este.
+- Generacion de texto en ingles con formato de conversacion USER/ASSISTANT.
+- Capacidad muy limitada: el propio autor la describe como "word salad with English shape", es decir, texto con apariencia de ingles pero baja coherencia.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: solo ingles.
+- Sin vision, audio ni modo de razonamiento extendido.
+- Inferencia en CUDA, Apple MPS o CPU mediante el script `run.py` incluido en el repositorio.
 
 ## Casos de uso
 
-- Material didáctico para estudiar el entrenamiento desde cero: el repositorio incluye `config.py`, `model.py`, `tokenizer.py` y `sample.py`, lo que permite recorrer el pipeline completo (tokenización, forward, muestreo) sin depender de `transformers`.
-- Demostración de la relación entre escala y coherencia: al ejecutar MaxGPT-1 junto a MaxGPT-2 y MaxGPT-3 con la misma mezcla de datos se observa cómo emerge la estructura del lenguaje con el tamaño.
-- Pruebas de infraestructura de inferencia a pequeña escala: con 23M de parámetros y 0,1 GB de repo, sirve para validar pipelines de carga de safetensors, tokenizadores propios y scripts de muestreo en CUDA, MPS o CPU.
-- Experimentos de tokenización: al tener un BPE propio de 16.000 tokens entrenado sobre una muestra, es útil para comparar el comportamiento de tokenizadores pequeños frente a los de modelos grandes.
-- Docencia y talleres de PyTorch: el modelo es lo bastante pequeño para entrenarse en minutos en una GPU de consumo, lo que permite reproducir el entrenamiento en clase.
-- Referencia de línea base en investigación sobre modelos pequeños: útil como punto de comparación inferior en estudios sobre leyes de escala o sobre coherencia en modelos de menos de 100M de parámetros.
+- Experimentacion educativa sobre escalado: sirve para comparar cualitativamente la coherencia de MaxGPT-1 (23M) frente a MaxGPT-2 (110M) y MaxGPT-3 (235M) usando el mismo corpus y formato de prompt.
+- Estudio de tokenizadores BPE: permite analizar como un tokenizador de 16.000 tokens entrenado sobre TinyStories/OpenAssistant fragmenta prompts y respuestas.
+- Docencia de transformers desde cero: el codigo (`config.py`, `model.py`, `tokenizer.py`, `sample.py`) es un ejemplo minimo y legible de un GPT completo en PyTorch sin dependencias de alto nivel.
+- Pruebas de inferencia en hardware modesto: con 23M de parametros y pesos de ~0,1 GB cabe en CPU, Apple MPS o cualquier GPU consumer, lo que permite validar pipelines de generacion a bajo coste.
+- Validacion de formatos de prompt: util para demostrar experimentalmente el impacto de un espacio al final del prompt (`ASSISTANT:` frente a `ASSISTANT: `) en la coherencia de la salida.
+- Linea base de referencia en investigacion de escalado: permite medir perplejidad y calidad de muestras frente a modelos mas grandes entrenados con la misma mezcla de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 23,4M de parámetros, los pesos en fp32 ocupan aproximadamente 94 MB, y en fp16 unos 47 MB. El repositorio completo ocupa 0,1 GB.
-- GPU recomendadas: cualquier GPU moderna sirve; el autor entrenó en una RTX 5070 de 12 GB y la inferencia cabe holgadamente en GPUs de consumo muy inferiores.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1 GB de VRAM; también en CPU y en Apple MPS (el script `run.py` soporta CUDA, MPS y CPU).
-- Opciones de despliegue: el repositorio proporciona `run.py` con PyTorch y safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. Dado que usa tokenizador y código propios, la integración con esos servidores requeriría trabajo adicional.
-- Latencia y throughput: no disponibles. El muestreo por defecto genera 120 tokens con temperatura 0,8 y top-k 50.
+- VRAM estimada para inferencia: inferior a 0,5 GB en precision completa (pesos de ~0,1 GB en safetensors); menos aun si se cuantiza.
+- GPU recomendadas: cualquier GPU consumer moderna; el entrenamiento se realizo en una RTX 5070 de 12 GB.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU (incluso integradas) y tambien en CPU y Apple MPS.
+- Opciones de despliegue: el repositorio incluye scripts propios (`run.py`, `sample.py`) basados en PyTorch y safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; el autor indica 120 tokens muestreados con temperatura 0,8 y top-k 50, sin cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MaxGPT-1 | 23M | 256 | Apache 2.0 | Hugging Face, código propio | Entrenado desde cero, tokenizador propio, sin `transformers` |
-| MaxGPT-2 (misma familia) | 110M | 512 | no disponible en la informacion | GitHub del autor | Aprende el formato de chat USER/ASSISTANT |
-| MaxGPT-3 (misma familia) | 235M | 1024 | no disponible en la informacion | GitHub del autor | "Chatbot con aspecto real" segun el autor |
-| GPT-2 small (referencia) | 124M | 1024 | MIT (pesos OpenAI) | Hugging Face | Modelo de referencia de escala similar; no comparable en calidad por diferencias de entrenamiento |
+| MaxGPT-1 | 23M | 256 | Transformer decoder-only, 6x384 | Apache 2.0 | Hugging Face |
+| MaxGPT-2 | 110M | 512 | Transformer decoder-only, 12x768 | No disponible | Hugging Face (serie MaxGPT) |
+| MaxGPT-3 | 235M | 1024 | Transformer decoder-only, 16x1024 | No disponible | Hugging Face (serie MaxGPT) |
+| MaxGPT-Mini (Neo) | 113M | 1024 | GQA, RoPE, SwiGLU, SFT + DPO | No disponible | Hugging Face (serie MaxGPT) |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La comparación más directa es dentro de la propia familia MaxGPT, donde el autor documenta el aumento de coherencia con el tamaño.
+Dentro de la serie, MaxGPT-1 es el modelo mas pequeno y el menos capaz; MaxGPT-2 y MaxGPT-Mini comparten aproximadamente el mismo tamano (110M frente a 113M) pero este ultimo incorpora arquitectura moderna y ajuste con SFT y DPO. No se dispone de datos de benchmarks que permitan comparar con modelos externos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Calidad de generación muy baja: el propio autor la describe como "word salad with English shape"; no es apto para producción ni para tareas que requieran respuestas correctas.
-- Contexto de solo 256 tokens, insuficiente para conversaciones multi-turno o documentos.
-- Solo inglés; sin soporte multilingüe.
-- Tokenizador propio no compatible con los de modelos estándar, lo que complica la integración con herramientas y servidores de inferencia habituales.
-- Riesgo elevado de alucinación y de texto incoherente; no debe usarse para generar información factual.
-- Sesgos: no documentados en la información disponible, pero al entrenarse sobre TinyStories y OpenAssistant puede heredar sesgos de esos corpus.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no ofrece garantías de calidad; el usuario asume el riesgo.
-- Sin datos publicados de evaluación, seguridad ni filtrado de contenido.
+- Calidad de salida muy baja: el autor la describe explicitamente como "word salad with English shape"; no es apto para produccion.
+- Contexto muy corto (256 tokens), insuficiente para conversaciones multi-turno o documentos.
+- Solo ingles; no hay soporte multilingue.
+- Sensibilidad al formato de prompt: si el prompt no termina en `ASSISTANT: ` (con espacio), las respuestas empiezan a mitad de frase.
+- Sesgos desconocidos: no se documenta analisis de sesgos; los datos incluyen OpenAssistant, por lo que puede heredar sesgos de ese corpus.
+- Riesgo de alucinacion: alto, derivado de su baja capacidad y de su entrenamiento parcial con TinyStories (texto sintetico infantil).
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no tiene calidad suficiente para ello.
+- No se documentan variantes cuantizadas ni integracion con motores de inferencia estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MaxMillion404/MaxGPT-1
-- Repositorio GitHub del autor: https://github.com/MaxwellBrohm/MaxGPT
+- Repositorio GitHub (codigo y write-up): https://github.com/MaxwellBrohm/MaxGPT
 - Web del autor: https://maxwellbrohm.com

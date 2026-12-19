@@ -2,97 +2,88 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-MXFP8E-Basalt es un paquete de pesos cuantizado y convertido para el motor de inferencia local Basalt, derivado de deepseek-ai/DeepSeek-V4.1-Flash-1214 mediante la cuantizacion UD-IQ2_XXS publicada por Unsloth. Lo mantiene el usuario void-mckenzie y su proposito es permitir la ejecucion de un modelo MoE de gran escala en hardware NVIDIA Blackwell (sm_120) mediante una unica tabla de engrama MXFP8 sin perdida frente a BF16, ademas de un proyector de vision y un drafter DSpark.
+DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-MXFP8E-Basalt es un paquete de conversión en formato `.basalt` del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario void-mckenzie. No es un modelo entrenado desde cero, sino una cuantización empaquetada para el motor de inferencia local Basalt, orientado a GPUs NVIDIA Blackwell (arquitectura sm_120). El paquete combina la cuantización UD-IQ2_XXS de Unsloth con la tabla Engram MXFP8 original del checkpoint y el proyector de visión `mmproj-BF16.gguf`.
 
-El paquete ocupa 377,6 GB en disco (351,7 GiB) y combina expertos enrutados IQ2_XXS (384 expertos por capa en 40 capas), proyecciones densas en Q6_K/Q8_0, tensores de router y normas en F32 y tensores de compresor e indexador en BF16. La tabla de engrama MXFP8 es de tipo 43 (F8_E4M3_RAW con escala E8M0 por cada 32 valores) y se transmite desde disco por defecto.
+El modelo base es un transformer MoE (mixture of experts) de DeepSeek con 384 expertos por capa y 40 capas, lo que suma 156.881.387.520 bytes solo en pesos de expertos enrutados. La tabla Engram contiene 768.022.850 filas y ocupa 188,8 GiB en precisión MXFP8, que el autor describe como sin pérdida frente a BF16. El paquete completo ocupa 377,6 GB.
 
-Su relevancia radica en que demuestra una via practica de servir un MoE muy grande con contexto nativo de hasta 1.048.576 tokens en GPUs de consumo Blackwell, usando decodificacion especulativa integrada (DSpark) y cuantizacion FP8 de la cache KV.
+Es relevante porque permite ejecutar un modelo MoE de gran tamaño en hardware consumer Blackwell (RTX 5090 y RTX 5060 Ti) descargando pesos desde disco y repartiendo expertos entre VRAM y RAM, con contexto nativo configurable hasta 1.048.576 tokens y decodificación especulativa mediante el drafter DSpark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (384 expertos por capa, 40 capas) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.024 a 1.048.576 tokens nativos; configurado a 614.400 con 2 slots |
-| Tipos de cuantizacion | UD-IQ2_XXS (expertos), Q6_K/Q8_0 (proyecciones densas), Q8_0 (embedding), F32 (normas, router, sinks), BF16 (compresor/indexador), MXFP8 tipo 43 (engrama), FP8/FP4 (cache KV) |
-| Idiomas soportados | no disponible |
+| Parametros totales | No disponible (pesos de expertos: 156.881.387.520 B; tabla Engram: 768.022.850 filas) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.024–1.048.576 tokens (nativo); `--max-context 614400` con 2 slots en la prueba del autor |
+| Tipos de cuantizacion | UD-IQ2_XXS (expertos), Q6_K/Q8_0 (proyecciones densas), Q8_0 (token embedding), F32 (normas, hyper-connection, sinks, biases de router), BF16 (compresor e indexer), MXFP8 tipo 43 F8_E4M3_RAW (Engram), Q8_0 (drafter DSpark), BF16 (proyector de visión) |
+| Idiomas soportados | No disponibles en la model card |
 | Licencia | MIT (heredada de deepseek-ai/DeepSeek-V4.1-Flash-1214) |
-| Formato de pesos | Basalt (.basalt, 14 secciones, 923 tensores de layout); incluye mmproj-BF16.gguf y dspark Q8_0.gguf |
-| Tamano del repo | 377,6 GB (351,7 GiB); engrama 188,8 GiB; expertos 156.881.387.520 B |
-| Tokenizer | BPE a nivel de byte (joyai-llm) |
-| Libreria | basalt |
+| Formato de pesos | `.basalt` (14 secciones, 923 tensores de layout) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con 384 expertos enrutados por capa y 40 capas. El paquete conserva los expertos enrutados en formato UD-IQ2_XXS (layout v5) y las proyecciones densas en Q6_K/Q8_0, con normas, pesos de hiperconexion, sinks y sesgos de router en F32. Los tensores de compresor e indexador se almacenan en BF16.
+La model card no documenta el entrenamiento del modelo base; solo describe el proceso de conversión. El modelo es un transformer MoE con 384 expertos por capa en 40 capas. El paquete almacena los expertos enrutados en layout `experts` v5, las proyecciones densas en formas del motor (Q6_K/Q8_0), y mantiene en F32 las normas, pesos de hyper-connection, sinks y biases de router. El compresor y el indexer van en BF16.
 
-La innovacion principal del paquete es la tabla de engrama MXFP8 (per_layer_token_embd.weight), almacenada como filas F8_E4M3_RAW de 256 valores con una escala E8M0 por cada 32 valores (264 B por fila, 768.022.850 filas). Segun el autor, esta tabla es la del propio checkpoint y es sin perdida frente a BF16, y se transmite desde disco por defecto. El paquete incluye ademas un proyector de vision BF16 y un drafter DSpark Q8_0 que habilita decodificacion especulativa por defecto. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La innovación destacable del paquete es la tabla Engram en MXFP8: `per_layer_token_embd.weight` se almacena como filas `F8_E4M3_RAW` de 264 bytes (una escala E8M0 por cada 32 valores, seguidos de 32 códigos E4M3), con 768.022.850 filas y 202.758.032.400 bytes. El autor indica que esta tabla es la del propio checkpoint y resulta sin pérdida frente a BF16, y que por defecto se sirve desde disco. Además, el paquete incluye un drafter DSpark en Q8_0 para decodificación especulativa y un proyector de visión BF16. El tokenizer es BPE a nivel de byte (`joyai-llm`) con plantilla de chat tomada del GGUF de Unsloth.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general sobre el modelo base DeepSeek-V4.1-Flash-1214.
-- Capacidades multimodales: el paquete integra mmproj-BF16.gguf como proyector de vision, habilitable con --vision dynamic en las superficies API de OpenAI y Anthropic.
-- Decodificacion especulativa mediante el drafter DSpark embebido (activo por defecto).
-- Contexto muy largo: hasta 1.048.576 tokens nativos; configuracion probada de 614.400 con 2 slots.
-- Cache KV configurable en FP8 (ventana FP8, filas comprimidas FP4 e index keys, 920 B/posicion) o FP16 (3.200 B/posicion).
-- Soporte de tool calling y agentes: no disponible de forma explicita en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generación de texto y razonamiento con una ventana de contexto nativa de hasta 1.048.576 tokens.
+- Capacidad multimodal de visión mediante `mmproj-BF16.gguf`, activable con `--vision dynamic` en las superficies API de OpenAI y Anthropic.
+- Decodificación especulativa mediante el drafter DSpark embebido (activo por defecto).
+- Soporte de KV cache en FP8 (por defecto, 920 B/posición) o FP16 (3.200 B/posición).
+- Servidor HTTP compatible con las APIs de OpenAI y Anthropic mediante `basalt serve`.
+- Capacidades de tool calling y agentes: no documentadas en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 614.400 tokens configurados, lo que permite mantener historiales extensos y documentacion de referencia en una sola ventana.
-- Analisis de documentos largos: con contexto nativo de hasta 1.048.576 tokens, es adecuado para resumir o consultar libros, expedientes o bases de codigo completas sin troceado agresivo.
-- Asistente de codigo con vision: al habilitar --vision dynamic, puede procesar capturas de interfaz o diagramas junto con el codigo en las superficies API de OpenAI y Anthropic.
-- Generacion acelerada en produccion local: el drafter DSpark reduce la latencia de decodificacion por defecto, util en entornos donde no hay acceso a API en la nube.
-- Investigacion sobre cuantizacion extrema: el paquete sirve como referencia reproducible de UD-IQ2_XXS con engrama MXFP8 sin perdida, util para estudiar el impacto de la cuantizacion en MoE grandes.
-- Prototipado de agentes con contexto largo: la combinacion de contexto de 614.400 tokens y 2 slots permite servir dos sesiones concurrentes con estado extenso en un solo equipo.
-- Despliegue en estaciones de trabajo Blackwell: pensado para ejecutarse en RTX 5090 y RTX 5060 Ti con descarga parcial a RAM, adecuado para laboratorios con VRAM limitada.
+- Atención al cliente con contexto largo: el modelo admite hasta 1.048.576 tokens de contexto nativo, lo que permite mantener conversaciones multi-turno con historiales extensos y documentación de referencia sin truncar.
+- Análisis de documentos extensos: con `--max-context 614400` y 2 slots simultáneos, se pueden procesar contratos, informes o bases de código completas en una sola pasada.
+- Procesamiento de imágenes en local: el proyector de visión BF16 integrado y `--vision dynamic` permiten descripción de imágenes, extracción de texto y preguntas sobre capturas dentro del mismo servidor.
+- Inferencia local en hardware consumer Blackwell: el paquete está probado en RTX 5090 y RTX 5060 Ti con reparto de expertos entre VRAM y RAM (155,7 GiB cargados), útil para laboratorios o desarrolladores sin acceso a clústeres.
+- Servidor de API compatible con OpenAI/Anthropic: `basalt serve` expone el modelo en las superficies de API de ambos proveedores, lo que facilita migrar aplicaciones existentes sin reescribir clientes.
+- Generación de código y razonamiento técnico: el modelo base es un DeepSeek MoE, familia orientada a código y matemáticas, aunque la model card no detalla benchmarks que lo confirmen.
+- Experimentación con cuantizaciones alternativas: el autor publica variantes con Engram Q5K (310,0 GB) e IQ4NL (285,5 GB), útiles para comparar precisión y tamaño en el mismo motor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete completo ocupa 351,7 GiB; en las pruebas del autor se cargaron 155,7 GiB combinando VRAM y RAM.
-- Prueba con RTX 5090 + RTX 5060 Ti (modo peer, --kv fp8): carga de 155,7 GiB en aproximadamente 78 s, con 9,6 GiB en cuda0, 13,3 GiB en cuda1 y 132,8 GiB en RAM.
-- Prueba solo con RTX 5090: carga de 155,7 GiB en aproximadamente 53 s, con 9,6 GiB de expertos en cuda0, 146,1 GiB en RAM y 0,6 GiB de KV.
-- GPU recomendadas: NVIDIA Blackwell sm_120 (RTX 5090, RTX 5060 Ti). No se indica soporte para A100, H100 ni otras arquitecturas.
-- No cabe integramente en GPU de consumo; requiere descarga a RAM del sistema (al menos 132,8 GiB en las pruebas).
-- Opciones de despliegue: Basalt 0.8.0 (basalt serve). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor solo confirma que una completion de prueba devolvio resultados correctos.
-- La cache KV en FP8 consume 920 B por posicion; en FP16, 3.200 B por posicion.
+- VRAM estimada: en la prueba del autor con RTX 5090 + RTX 5060 Ti en modo `peer`, se cargaron 155,7 GiB en ~78 s (cuda0 9,6 GiB + cuda1 13,3 GiB + RAM 132,8 GiB). En modo solo 5090, 155,7 GiB en ~53 s (cuda0 9,6 GiB de expertos + RAM 146,1 GiB, KV 0,6 GiB).
+- GPU recomendadas: NVIDIA Blackwell sm_120 (RTX 5090, RTX 5060 Ti). El motor Basalt está orientado a esta arquitectura.
+- Cabe en consumer GPU: sí, con reparto entre VRAM y RAM del sistema; requiere al menos ~146 GiB de RAM en el caso probado con una sola 5090.
+- Opciones de despliegue: Basalt 0.8.0 (`basalt serve`), con `--gpu`, `--gpu-mode peer`, `--kv fp8|fp16`, `--max-context`, `--max-running` y `--vision dynamic`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles. El autor solo reporta tiempos de carga (~53 s y ~78 s) y que una completion de prueba devolvió resultado correcto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Formato | Tamaño | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-MXFP8E-Basalt | no disponible | 1.048.576 nativos | MIT | .basalt | Paquete Basalt con engrama MXFP8, vision y drafter DSpark |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | MIT | no disponible | Modelo base original |
-| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | no disponible | no disponible | MIT | GGUF | Cuantizacion UD-IQ2_XXS de origen, con tabla Q5_K incluida |
-| void-mckenzie/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-MXFP8E-Basalt | no disponible | no disponible | MIT | .basalt | Paquete Basalt de la version 1017 |
-| void-mckenzie/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-Q6KE-Basalt | no disponible | no disponible | MIT | .basalt | Paquete Basalt de la version 1017 con tabla Q6_K |
+| DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-MXFP8E-Basalt (este) | `.basalt` | 377,6 GB | 1.024–1.048.576 | MIT | Engram MXFP8, drafter DSpark, visión BF16 |
+| DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-Q5K-Basalt | `.basalt` | 310,0 GB | no disponible | MIT | Engram Q5K |
+| DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-IQ4NL-Basalt | `.basalt` | 285,5 GB | no disponible | MIT | Engram IQ4NL |
+| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | GGUF | no disponible | no disponible | MIT (heredada) | Fuente de la cuantización UD-IQ2_XXS |
 
 ## Limitaciones y advertencias
 
-- El paquete esta restringido a NVIDIA Blackwell (sm_120); no hay soporte documentado para otras arquitecturas de GPU.
-- Requiere al menos 132,8 GiB de RAM del sistema en las configuraciones probadas, lo que excluye equipos con menos memoria.
-- El paquete tiene 0 descargas y 0 likes; no hay validacion comunitaria ni resultados de benchmarks publicados.
-- La cuantizacion UD-IQ2_XXS es de muy baja precision en los expertos enrutados; no se documenta el impacto en calidad frente al modelo base.
-- La tabla de engrama se transmite desde disco por defecto, lo que puede afectar la latencia en almacenamiento lento.
-- DeepSeek no admite --resident-experts ni --kv int8 en Basalt (son exclusivos de qwen4exp).
-- Los idiomas soportados no estan documentados.
-- No se documentan sesgos conocidos ni riesgo de alucinacion especifico del modelo base.
+- El paquete está orientado exclusivamente al motor Basalt y a GPUs NVIDIA Blackwell (sm_120); no es directamente utilizable en vLLM, llama.cpp, Ollama o TGI.
+- Requiere una cantidad muy elevada de RAM del sistema (~146 GiB en el caso de una sola 5090) porque los expertos y la tabla Engram se sirven desde memoria/disco.
+- La model card no documenta sesgos, riesgo de alucinación ni idiomas soportados del modelo base; estos datos deben consultarse en la ficha de deepseek-ai/DeepSeek-V4.1-Flash-1214.
+- La cuantización UD-IQ2_XXS es de muy baja precisión en los expertos enrutados; el autor afirma que la tabla Engram MXFP8 es sin pérdida frente a BF16, pero no se aportan evaluaciones de calidad de la cuantización IQ2_XXS.
+- El autor indica que DeepSeek no acepta `--resident-experts` ni `--kv int8` (reservados a qwen4exp).
 - La licencia MIT se hereda del modelo base; conviene verificar las condiciones del checkpoint original antes de uso comercial.
-- El paquete depende de Basalt 0.8.0 (build 8b2a53c00) para la conversion; versiones distintas pueden no ser compatibles.
+- Los datos de la model card son del 15–16 de diciembre de 2026 y corresponden a Basalt 0.8.0 (build `8b2a53c00`); versiones posteriores del motor pueden cambiar el layout.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-MXFP8E-Basalt
+- Hugging Face (este paquete): https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-MXFP8E-Basalt
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- GGUF de origen: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Paquete anterior (1017, MXFP8E): https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-MXFP8E-Basalt
-- Paquete anterior (1017, Q6KE): https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-Q6KE-Basalt
+- GGUF de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
+- Variante Engram Q5K: https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-Q5K-Basalt
+- Variante Engram IQ4NL: https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-IQ4NL-Basalt
+- Paquete anterior 1017 (MXFP8E): https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-MXFP8E-Basalt
+- Paquete anterior 1017 (Q6KE): https://huggingface.co/void-mckenzie/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-Q6KE-Basalt
+- Motor Basalt: https://github.com/jesdga95/basalt

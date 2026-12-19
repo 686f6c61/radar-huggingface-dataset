@@ -2,87 +2,91 @@
 
 ## Resumen
 
-mAI-3-Coder-OSS es un modelo publicado por mDevsLabs bajo licencia MIT y distribuido a traves de Hugging Face con el identificador `mDevsLabs/mAI-3-Coder-OSS`. Por su nombre, se posiciona como un modelo orientado a tareas de generacion y asistencia de codigo dentro de la familia mAI-3 de mDevsLabs, en su variante open source (OSS).
+mAI-3-Coder-OSS es un modelo de lenguaje de 4B parámetros especializado en desarrollo de software, desarrollado por mDevsLabs como parte de la familia abierta mAI-3. Está construido sobre Qwen/Qwen3-VL-4B-Instruct, lo que le aporta capacidades multimodales nativas (visión) y una ventana de contexto declarada de 256K tokens (262 144), con una salida máxima de 32 768 tokens. Su enfoque principal es la generación, corrección y revisión de código en múltiples lenguajes (TypeScript, Python, Rust, Go, C++, SQL, shell).
 
-La informacion publica disponible es minima: la model card unicamente declara la licencia MIT y no incluye descripcion tecnica, arquitectura, tamano, datos de entrenamiento ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y la fecha de creacion y ultima actualizacion coincide (15 de diciembre de 2026), lo que sugiere una publicacion reciente sin documentacion asociada.
+El modelo se distribuye en formato GGUF, lo que facilita su ejecución local mediante Ollama, y también está disponible a través de la API en la nube mAI en los planes Plus, Pro y Max. Incorpora soporte nativo de llamadas a herramientas (tool calling), lo que lo hace adecuado para flujos de trabajo agénticos y edición asistida de código tanto en local como en la nube. Su relevancia radica en combinar un tamaño compacto (4B) con contexto largo y visión nativa, orientado a desarrolladores que necesitan un asistente de código desplegable en hardware modesto.
 
-A pesar de la escasez de datos, la ficha se redacta indicando explicitamente los campos no disponibles, de modo que cualquier evaluador pueda identificar de inmediato que aspectos requieren verificacion directa en el repositorio o contacto con el autor antes de considerar el modelo para un uso en produccion.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | no disponible (modelo base: Qwen3-VL-4B-Instruct) |
+| Parámetros totales | 4B (415 347 712 parámetros en pesos completos según metadatos del Hub) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 256K tokens (262 144) |
+| Tipos de cuantización | GGUF (cuantizaciones específicas no disponibles) |
+| Idiomas soportados | francés (fr), inglés (en) |
+| Licencia | MIT (según metadatos del Hub); la model card indica Apache-2.0 |
+| Formato de pesos | GGUF |
+| Salida máxima | 32 768 tokens |
+| Entrada multimodal | Sí (visión nativa) |
+| Tool calling | Sí (nativo) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la información proporcionada. El modelo está construido sobre Qwen/Qwen3-VL-4B-Instruct, un modelo multimodal de la familia Qwen3-VL, lo que implica una arquitectura de transformer con capacidades de visión. No se especifican detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO u otras), ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible y deberia solicitarse al autor o consultarse en una version futura de la model card.
+La model card menciona que fue entrenado sobre repositorios variados en TypeScript, Python, Rust, Go, C++, SQL y shell, con el objetivo de generar, corregir y explicar parches respetando las convenciones del proyecto. No se detallan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de codigo: por el nombre del modelo (`Coder`) se infiere que esta orientado a tareas de programacion, aunque no se documentan lenguajes concretos ni capacidades especificas.
-- Razonamiento y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento explicito, vision, audio): no disponible.
+- Generación de código en múltiples lenguajes: TypeScript, Python, Rust, Go, C++, SQL y shell.
+- Revisión y corrección de código, explicación de parches y respeto de convenciones del proyecto.
+- Comprensión multimodal nativa: procesamiento de imágenes, incluidas capturas de interfaz UI y maquetas visuales.
+- Ventana de contexto de 256K tokens para cruzar múltiples archivos fuente, registros de traza y capturas de interfaz simultáneamente.
+- Soporte nativo de llamadas a herramientas (tool calling) para integración con herramientas de desarrollo como mAI Code.
+- Flujos de trabajo agénticos y edición asistida, tanto en local como en la nube (API mAI).
+- Capacidades multilingües limitadas a francés e inglés según la model card.
+- Salida máxima de 32 768 tokens.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades concretas, los siguientes casos son escenarios genericos para un modelo etiquetado como "Coder" y deben validarse experimentalmente antes de su adopcion:
-
-- Autocompletado de codigo en el editor: si el modelo soporta ventanas de contexto suficientes, podria integrarse en extensiones tipo IDE para sugerir lineas o funciones a partir del codigo circundante. Requiere verificar el contexto real y la latencia.
-- Generacion de pruebas unitarias: uso como asistente para producir tests a partir de funciones existentes, siempre que se confirme su calidad en lenguajes objetivo y su capacidad de seguir instrucciones.
-- Explicacion y refactorizacion de codigo: aplicable en tareas de documentacion automatica o simplificacion de funciones, previa evaluacion de la tasa de alucinacion en APIs y librerias.
-- Revision de codigo asistida: integracion en pipelines de CI/CD para generar comentarios sobre pull requests, condicionado a que el modelo demuestre precision suficiente y a que se anada una capa de validacion humana.
-- Chat de soporte tecnico para desarrolladores: despliegue como asistente conversacional sobre documentacion interna, siempre que se verifique el soporte multilingue y la longitud de contexto.
-- Prototipado rapido de scripts: generacion de scripts de automatizacion o utilidades de linea de comandos en entornos de desarrollo, con revision manual obligatoria antes de ejecutarlos.
-- Traduccion de codigo entre lenguajes: escenario plausible para un modelo Coder, pero sin datos publicados que confirmen esta capacidad.
+- Asistente de código en el IDE: el modelo puede integrarse mediante tool calling en entornos de desarrollo para generar, corregir y explicar código en varios lenguajes, aprovechando su contexto de 256K tokens para mantener el contexto de múltiples archivos del proyecto.
+- Revisión de pull requests automatizada: con su capacidad de cruzar varios archivos fuente y respetar convenciones del proyecto, puede analizar diffs y sugerir correcciones en pipelines de CI/CD.
+- Depuración con capturas de pantalla: gracias a la visión nativa, puede analizar capturas de interfaz UI junto con registros de traza para diagnosticar errores de frontend o de integración.
+- Generación de parches multi-archivo: su contexto de 256K tokens permite procesar repositorios completos o conjuntos extensos de archivos para generar cambios coherentes entre módulos.
+- Automatización de tareas de shell y SQL: puede generar y corregir scripts de shell y consultas SQL dentro de flujos de trabajo de operaciones o análisis de datos.
+- Despliegue local en estaciones de trabajo de desarrolladores: al distribuirse en GGUF y ejecutarse con Ollama, permite un asistente de código privado sin depender de servicios en la nube, adecuado para entornos con requisitos de confidencialidad.
+- Flujos agénticos en la nube: a través de la API mAI (planes Plus, Pro y Max), puede orquestar tareas de edición asistida y agentes de desarrollo en entornos cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 4B en GGUF, las cuantizaciones típicas suelen requerir entre 2 y 8 GB de VRAM según el nivel de cuantización, pero no se confirma en la información proporcionada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles; al no conocerse el formato de pesos, no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros motores.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente, aunque el formato GGUF y la ejecución vía Ollama sugieren compatibilidad con hardware de consumo; no se especifican modelos concretos.
+- Opciones de despliegue: Ollama (`ollama run mDevsLabs/mAI-3-Coder-OSS`), descarga de pesos vía Hugging Face (`hf download mDevsLabs/mAI-3-Coder-OSS`), y API en la nube mAI (planes Plus, Pro y Max).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer el tamano, la arquitectura y el rendimiento del modelo. A continuacion se indican alternativas habituales en la categoria de modelos de codigo open source, unicamente como referencia de categoria; los datos de mAI-3-Coder-OSS no estan disponibles para comparar.
+La model card incluye una comparativa dentro de la propia familia mAI:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Característica | mAI-3-Coder-OSS | mAI-3-OSS | mAI-3-Omni-OSS | mAI-1.5-Opal |
 |---|---|---|---|---|
-| mAI-3-Coder-OSS | no disponible | no disponible | MIT | Hugging Face |
-| Qwen2.5-Coder (familia) | 0,5B a 32B | hasta 128K | Apache 2.0 (segun variante) | Hugging Face |
-| DeepSeek-Coder-V2 (familia) | MoE, 16B activos / 236B totales | 128K | licencia propia con restricciones | Hugging Face |
-| CodeLlama (familia) | 7B a 70B | hasta 100K | licencia Llama | Hugging Face |
+| Parámetros | 4B | 4B | 2B | 27B |
+| Contexto | 256K | 256K | 256K | 256K |
+| Visión (imágenes) | Sí | Sí | Sí | Sí |
+| Tool calling | Sí | Sí | Sí | Sí |
+| Ejecución Cloud API mAI | Plus, Pro, Max | Plus, Pro, Max | Gratis (Free+) | Plus, Pro, Max |
 
-La comparativa detallada con mAI-3-Coder-OSS queda pendiente de que el autor publique especificaciones y evaluaciones.
+No se dispone de comparativas con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, lo que impide evaluar idoneidad, sesgos o rendimiento sin pruebas propias.
-- Riesgo de alucinacion desconocido: no se han publicado evaluaciones de fidelidad ni de generacion de APIs inexistentes, un riesgo habitual en modelos de codigo.
-- Idiomas y contexto no confirmados: no puede garantizarse soporte de castellano ni de ventanas de contexto largas.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar que los pesos y datos de entrenamiento no arrastren obligaciones adicionales no declaradas.
-- Sin comunidad ni trazabilidad: cero descargas y cero likes, sin historial de versiones ni issues, lo que dificulta el soporte en produccion.
-- Fecha de publicacion muy reciente: posible modelo en fase temprana o experimental; se recomienda tratar cualquier despliegue como piloto.
-- No se dispone de informacion sobre seguridad, filtrado de contenido ni comportamiento ante prompts maliciosos.
+- Idiomas soportados limitados a francés e inglés según la model card; no se declara soporte para español ni otros idiomas.
+- Conflicto de licencia: los metadatos del Hub indican MIT, mientras que la model card indica Apache-2.0; es necesario verificar la licencia aplicable antes de uso comercial.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas de código no está cuantificado.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan medidas específicas de mitigación.
+- No se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
+- La fecha de creación y salida indicada (15 de diciembre de 2026) y el número reducido de descargas (333) y likes (0) sugieren un modelo reciente con validación comunitaria limitada.
+- El pipeline no está disponible en los metadatos del Hub, lo que puede complicar la integración automática en algunos flujos.
+- No se especifican los tipos de cuantización GGUF disponibles ni sus tamaños, lo que dificulta planificar requisitos de hardware.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mDevsLabs/mAI-3-Coder-OSS
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct

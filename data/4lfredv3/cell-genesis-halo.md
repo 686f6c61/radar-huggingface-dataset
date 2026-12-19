@@ -2,88 +2,106 @@
 
 ## Resumen
 
-Cell Genesis es un modelo publicado en Hugging Face por el usuario 4lFREDv3 bajo el identificador `4lFREDv3/cell-genesis-halo`. Segun la model card, se trata de una familia de "manifests, runtime y tensores incrementales verificados" derivados del linaje Qwen4-35B-A3B, con perfiles para 35B y una variante integrada de 36B. La evaluacion independiente de reparacion utiliza el perfil denominado "35B halo-grpo".
+Cell Genesis es una familia de modelos derivados de Qwen4-35B-A3B (un transformer MoE de ~35B parametros totales) mediante un procedimiento de "crecimiento neuronal hereditario" desarrollado por 4lFREDv3 (equipo SNE Labs, competicion White Circle Halo). El objetivo no es superar al modelo base en benchmarks generales, sino investigar si un modelo preentrenado puede adquirir capacidad nueva —expertos hijos y, en una rama separada, un bloque decodificador adicional— preservando intactos los componentes heredados.
 
-El modelo se presenta en el contexto de una competicion llamada "White Circle Halo Competition". La informacion disponible es extremadamente escasa: la model card consta de un unico parrafo y no detalla arquitectura, datos de entrenamiento, licencia, idiomas ni resultados de benchmarks. El repositorio ocupa 2.3 GB, un tamano que no es coherente con un modelo denso de 35B parametros en precision completa, lo que sugiere que el contenido podria ser un conjunto de tensores incrementales (deltas) o artefactos auxiliares en lugar de pesos completos.
+La release incluye pesos incrementales, codigo de enrutamiento y manifiestos de linaje que permiten reconstruir dos arquitecturas sobre el ancestro Qwen4 fijado: Genesis 35B Hereditary (+25,5 M parametros: adaptador D heredado, ocho FFN hijos y enrutamiento por familias) y Genesis 36B Integrated (+871,5 M parametros: rama de expertos de 35B entrenada de forma auxiliar mas un bloque decodificador extra). El repositorio pesa 2,4 GB, coherente con una entrega de deltas y no de pesos completos.
 
-Por tanto, esta ficha debe interpretarse como una descripcion de los artefactos publicados y de lo que la model card declara, no como una evaluacion tecnica verificada del modelo. Cualquier dato no presente en la informacion proporcionada se marca como "no disponible".
+Es relevante ahora por su enfoque metodologico: enrutamiento condicional por familia entrenado con regresion ridge sobre la ventaja de perdida, post-entrenamiento con destilacion privilegiada (PSD) seguida de GRPO offline, y verificacion de que los 1.003 tensores congelados conservan su hash tras el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card menciona linaje Qwen4-35B-A3B, lo que sugiere una arquitectura Mixture of Experts, sin confirmacion explicita) |
-| Parametros totales | 35B (perfil 35B) y 36B (perfil integrado), segun la model card |
-| Parametros activos | no disponible (el sufijo A3B del linaje Qwen4-35B-A3B sugiere aproximadamente 3B activos, sin confirmacion) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con enrutamiento top-8 por familias; base Qwen4-35B-A3B |
+| Parametros totales | ~35B (base) + 25,5 M (Hereditary) o +871,5 M (Integrated) |
+| Parametros activos | no disponible (la base Qwen4-35B-A3B es A3B, ~3B activos; el delta anadido no desglosa activos) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repo contiene 2.3 GB de "tensores incrementales verificados", formato concreto no especificado) |
+| Formato de pesos | pesos incrementales en el repo de Hugging Face (safetensors presumible, no confirmado); requiere cargar sobre Qwen/Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. La unica referencia tecnica es el "linaje Qwen4-35B-A3B", que apunta a una familia de modelos base de tipo Mixture of Experts con 35B parametros totales. El modelo publicado se presenta como un conjunto de "manifests, runtime y verified incremental tensors", es decir, artefactos que parecen describir incrementos o deltas sobre un modelo base mas que pesos completos entrenados desde cero.
+Sobre el router nativo de Qwen4 —que selecciona ocho familias ancestrales y asigna sus pesos— Cell anade un hijo por familia inicializado desde el padre en ocho bloques expandidos. Una decision aprendida, basada en la representacion del token, elige que miembro de la familia ocupa la ranura admitida, manteniendo los pesos top-8 originales y sin que el hijo desplace a la familia ancestral. Los padres permanecen congelados durante la especializacion del hijo. El router condicional se entrena midiendo el cambio de perdida de secuencia cuando una ranura elegible usa el hijo en lugar del padre y ajustando una regresion ridge por familia; en inferencia, el hijo entra si la ventaja predicha es positiva. La rama Integrated anade ademas un bloque decodificador con una puerta residual que, a cero, recupera exactamente los logits muestreados originales.
 
-Respecto al entrenamiento, la unica mencion es el perfil "halo-grpo", que sugiere el uso de GRPO (Group Relative Policy Optimization) como metodo de ajuste, probablemente en el marco de la competicion citada. No se especifican volumen de tokens, composicion del dataset, tecnicas de alineacion adicionales ni innovaciones de decodificacion. Toda esta informacion se considera no disponible.
+El post-entrenamiento parte de un piloto que compara SFT, destilacion privilegiada (PSD) y entrenamiento por recompensa; la rama PSD → GRPO produce el checkpoint D usado en los experimentos de crecimiento. Tras entrenamiento auxiliar de codigo, PSD supervisa a los expertos hijos con reparaciones verificadas y GRPO offline (perfil `halo-grpo`) compara propuestas de una misma peticion con recompensas derivadas de ejecucion sobre 19 grupos informativos de Ramda. Se verifico que los 1.003 tensores congelados conservan su hash y que recargar los ocho expertos hijos reproduce exactamente los logits de sonda.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente en la model card; se infiere del linaje Qwen4, pero no hay documentacion que lo verifique.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo thinking: no disponible.
-- Capacidades especiales: la model card menciona "runtime" y "manifests", lo que sugiere artefactos de despliegue o carga, pero sin detalle funcional.
+- Generacion de texto en el dominio de codigo y revision de parches (el entrenamiento auxiliar y las recompensas GRPO son de codigo).
+- Razonamiento con esfuerzo configurable: la base Qwen4 alcanzo 42/45 decisiones correctas de code-review en configuracion xHigh frente a 22/45 en Off (con presupuestos de muestreo distintos).
+- Reparacion de estados fallidos: continuaciones desde 12 estados previamente fallidos pasaron 17/24 con pista y 8/24 sin pista.
+- Enrutamiento condicional por familia con seleccion de experto hijo basada en representacion del token.
+- Capacidad de crecimiento arquitectonico: adicion de expertos hijos y de un bloque decodificador con puerta residual.
+- Tool calling, function calling, agentes multi-paso, vision, audio y multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que la informacion publicada no documenta capacidades funcionales verificadas, los casos de uso solo pueden plantearse de forma hipotetica a partir del linaje declarado. Se recomienda validar cualquier aplicacion con pruebas propias antes de llevarla a produccion.
-
-- Investigacion sobre tecnicas GRPO: el perfil "35B halo-grpo" puede servir como referencia para estudiar ajustes con Group Relative Policy Optimization sobre un modelo base Qwen4-35B-A3B, comparando los tensores incrementales con el modelo original.
-- Reproduccion de artefactos de competicion: los manifests y tensores verificados permiten reproducir el estado exacto presentado en la "White Circle Halo Competition", util para auditoria o evaluacion comparativa entre participantes.
-- Analisis de deltas de pesos: al tratarse de tensores incrementales, resulta adecuado para estudiar como cambian los pesos de un modelo base tras un ajuste, sin necesidad de almacenar el modelo completo.
-- Experimentacion con runtime propio: la presencia de un "runtime" declarado permite probar pipelines de carga e inferencia sobre el linaje Qwen4 en entornos controlados de investigacion.
-- Evaluacion de reparacion de modelos: la model card menciona una "evaluacion independiente de reparacion" sobre el perfil 35B, lo que sugiere su uso en estudios sobre correccion o parcheo de comportamientos de modelos.
-- Docencia y formacion: como ejemplo practico de publicacion de artefactos incrementales y de competiciones de modelos en Hugging Face, aunque su escasa documentacion limita su valor didactico sin material adicional.
+- Revision de codigo automatizada: el modelo hereda el comportamiento de Qwen4 en decisiones de code-review (42/45 en xHigh) y puede usarse como revisor de parches en pipelines internos, con la salvedad de que los datos de evaluacion son del propio autor.
+- Reparacion de codigo con pistas: dado un estado de ejecucion fallido y una pista verificada, el modelo genera continuaciones que pasan 17/24 frente a 8/24 sin pista; util en bucles de auto-reparacion con informacion de diagnostico.
+- Investigacion sobre expansion de capacidad: el repo permite reproducir el crecimiento de expertos y el bloque decodificador sobre Qwen4, con manifiestos de linaje y codigo de enrutamiento, para estudiar upcycling y preservacion funcional.
+- Experimentos de enrutamiento MoE: el metodo de regresion ridge por familia para predecir la ventaja del hijo es reutilizable en otros MoE para decidir cuando activar expertos especializados.
+- Entrenamiento con GRPO offline: la receta PSD → GRPO con recompensas derivadas de ejecucion sirve de plantilla para post-entrenamiento de modelos de codigo en entornos con verificador.
+- Auditoria de integridad de pesos: la verificacion por hash de los 1.003 tensores congelados y la reproduccion exacta de logits de sonda son un patron para validar releases incrementales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos son internos del autor:
+
+| Prueba | Resultado |
+|---|---|
+| Code-review, configuracion xHigh (Qwen4 base) | 42/45 correctas |
+| Code-review, configuracion Off (Qwen4 base) | 22/45 correctas |
+| Reparacion desde 12 estados fallidos, con pista | 17/24 |
+| Reparacion desde 12 estados fallidos, sin pista | 8/24 |
+| Enrutamiento por familias al inicializar | 926 posiciones token-bloque usando hijos sin desplazar familias |
+| Reproduccion checkpoint D | 12/12 respuestas y 6/6 ediciones correctas |
+| Puerta residual a cero | recupera logits y 12 respuestas originales |
+| Integridad tras GRPO | 1.003 tensores congelados con hash intacto |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Un modelo de 35B parametros en FP16 requeriria del orden de 70 GB solo para pesos, pero al no confirmarse el formato ni la arquitectura, no puede darse una cifra fiable.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. Si el modelo sigue el patron MoE del linaje Qwen4-35B-A3B (aproximadamente 3B activos), podria ser viable en GPUs de consumo con cuantizacion agresiva, pero esto es una inferencia no verificada.
-- Opciones de despliegue: no disponible (no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI).
+- VRAM estimada: no disponible para el delta; el modelo base Qwen4-35B-A3B (MoE con ~3B activos) requiere cargar los pesos completos de la base mas el delta de 25,5 M o 871,5 M parametros.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Inferencia en GPU consumer: no disponible; depende del soporte de Qwen4-35B-A3B en cuantizacion.
+- Despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el repo aporta codigo de enrutamiento propio (`runtime/families.py`) que debe integrarse con la implementacion de Qwen4.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cell Genesis (4lFREDv3/cell-genesis-halo) | 35B / 36B declarados | no disponible | no disponible | Hugging Face, 0 descargas | Artefactos incrementales, documentacion minima |
-| Qwen4-35B-A3B (linaje declarado) | 35B totales, ~3B activos (segun nomenclatura) | no disponible | no disponible | no verificado en esta busqueda | Modelo base del que derivaria Cell Genesis |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion suficiente para establecer una comparativa rigurosa |
-
-No es posible ofrecer una comparativa fiable con alternativas de la misma categoria porque la informacion publicada sobre Cell Genesis no incluye especificaciones verificables ni resultados de evaluacion.
+| Cell Genesis Hereditary | ~35B + 25,5 M | no disponible | 12/12 reproduccion checkpoint D; 6/6 ediciones | no disponible | Hugging Face, 2,4 GB (deltas) |
+| Cell Genesis Integrated | ~35B + 871,5 M | no disponible | no disponible | no disponible | Hugging Face, 2,4 GB (deltas) |
+| Qwen4-35B-A3B (base) | ~35B MoE (~3B activos) | no disponible | 42/45 code-review xHigh | no disponible | Hugging Face |
+| Adaptadores LoRA sobre Qwen4 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card se limita a un parrafo sin especificaciones, lo que impide validar arquitectura, contexto o rendimiento.
-- Licencia no declarada: no puede confirmarse el uso comercial; debe contactarse con el autor antes de cualquier despliegue en produccion.
-- Riesgo elevado de alucinacion y comportamiento impredecible: al no documentarse el entrenamiento ni la alineacion, no hay garantias sobre sesgos, seguridad o calidad de las respuestas.
-- Idiomas no declarados: se desconoce el soporte multilingue real.
-- Formato de pesos incierto: el tamano del repositorio (2.3 GB) no corresponde a un modelo de 35B completo, por lo que los artefactos podrian requerir el modelo base para funcionar; no se especifica como integrarlos.
-- Ausencia de benchmarks: no hay evidencia publica de calidad ni de comparacion con modelos similares.
-- Procedencia y contexto de competicion: el modelo se asocia a una competicion ("White Circle Halo Competition") y a una "evaluacion independiente de reparacion"; conviene tratar los artefactos con cautela y verificar su integridad antes de usarlos.
-- Cero descargas y cero likes en el momento de la consulta: no existe validacion por parte de la comunidad.
+- No hay benchmarks publicos independientes; todas las cifras proceden del autor y de evaluaciones internas con presupuestos de muestreo distintos entre configuraciones.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion del delta ni del modelo base.
+- El repo contiene pesos incrementales (2,4 GB), no un modelo autonomo: es obligatorio disponer de Qwen/Qwen4-35B-A3B y del codigo de enrutamiento para reconstruir la arquitectura.
+- Idiomas soportados no declarados; el entrenamiento documentado se centra en codigo.
+- El enrutamiento condicional depende de un modelo de regresion ridge por familia; su comportamiento fuera de la distribucion de entrenamiento no esta caracterizado.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- La rama Integrated anade un bloque decodificador; con la puerta residual a cero se recupera el comportamiento original, pero no se documentan efectos con la puerta activa en produccion.
+- Proyecto de investigacion con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/4lFREDv3/cell-genesis-halo
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/4lFREDv3/cell-genesis-halo
+- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/4lFREDv3/cell-genesis-halo-data
+- Preprint (Zenodo): https://doi.org/10.5281/zenodo.25111770
+- Research Ledger (Space): https://huggingface.co/spaces/4lFREDv3/cell-research-ledger
+- Envio a competicion: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/SUBMISSION.md
+- Codigo de enrutamiento: https://huggingface.co/4lFREDv3/cell-genesis-halo/blob/38bdb20d0ca75cde179ce138db8bcb16e7375f50/runtime/families.py
+- Experimentos de arquitectura: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/cell/upcycling/RESULTS.md
+- Metodo de entrenamiento del router: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/cell/specialization/METHOD.md
+- Estudio de razonamiento: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/cell/xhigh/RESULTS.md
+- Estudio de intervencion: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/cell/pivots/RESULTS.md
+- Piloto de post-entrenamiento: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/cell/contrasts/RESULTS.md
+- Residual writer: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/cell/structural/RESULTS.md
+- Controles de especializacion: https://github.com/4LFR3Dv1/halo/blob/da64a7a20793817cde34c63509075a0f63f7761e/competition/cell/specialization/RESULTS.md
+- Video de vision general (72 s, MP4): https://huggingface.co/4lFREDv3/cell-genesis-halo/resolve/main/media/cell-motion-v2.mp4
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

@@ -2,84 +2,86 @@
 
 ## Resumen
 
-SZLHOLDINGS/szl-specdecode es un artefacto publicado en Hugging Face por SZLHOLDINGS (atribuido a Stephen Lutar) que se presenta como una implementación propia del esquema de decodificación especulativa "draft-then-verify", con el foco puesto en la generación de "receipts" (registros verificables) para gobernanza de IA. El autor indica explícitamente que no es un rehost de Medusa, EAGLE ni vLLM, sino una silueta matemática original etiquetada como "Doctrine v11" con un componente denominado "Λ = Conjecture 1 advisory".
+SZLHOLDINGS/szl-specdecode es un repositorio de herramientas (tooling) publicado por SZL Holdings en Hugging Face bajo licencia Apache 2.0. No es un modelo entrenable ni contiene pesos: la propia model card lo etiqueta explicitamente como "ESTATE TOOLING REPOSITORY (operational files, not a trainable model)". Su contenido son 9 ficheros de nivel superior (README, LICENSE, NOTICE, PROVENANCE, CITATION, CODEOWNERS, SECURITY, .gitignore, pyproject.toml) mas directorios `src/`, `tests/`, `docs/`, `.github/` y `hf/`.
 
-La model card es extremadamente escueta y no proporciona información sobre arquitectura de red, número de parámetros, longitud de contexto, datos de entrenamiento ni idiomas soportados. De hecho, el propio autor declara el uso previsto como "research / governance receipts for draft-verify acceptance" y excluye explícitamente las afirmaciones de throughput en producción, el asesoramiento médico o legal y el envío de kernels GPU. El campo de energía figura como "UNAVAILABLE" y el speedup como "null until MEASURED", lo que indica que no hay métricas empíricas publicadas.
+El proposito declarado es una construccion propia de decodificacion especulativa "draft-then-verify" con recibos de aceptacion basados en SHA3, en la clase de los trabajos de Leviathan et al. La model card aclara que no es un motor de decodificacion especulativa de produccion y que el estandar de facto del dominio es EAGLE-3 (con un factor de aceleracion citado de 2,89x, integrado en vLLM, SGLang y TensorRT-LLM a principios de 2026).
 
-Por tanto, esta ficha describe un artefacto de investigación en fase temprana (0 descargas, 0 likes en el momento de la consulta) más que un modelo de lenguaje desplegable. Es relevante únicamente como referencia para quienes investigan decodificación especulativa con trazabilidad criptográfica (DSSE-ready receipts), no como un LLM utilizable en producción.
+Su relevancia es limitada para desarrolladores e investigadores: se trata de un artefacto de gobernanza interna del "estate" de SZL Holdings, con 0 descargas y 0 likes en el momento de la consulta, sin pesos, sin idiomas declarados y sin benchmarks. El repositorio canonico es GitHub (`szl-holdings/szl-specdecode`), y Hugging Face actua solo como espejo de publicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor lo describe como "draft-then-verify silhouette" para decodificación especulativa; no se especifica transformer, MoE ni SSM) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (no es un modelo entrenable; herramienta de decodificacion especulativa draft-then-verify) |
+| Parametros totales | No disponible (sin ficheros de pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se mencionan safetensors, GGUF ni otros) |
+| Formato de pesos | No disponible (no hay pesos; el artefacto son ficheros operativos del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe una arquitectura de red neuronal concreta. El autor define el artefacto como una "silueta" original del esquema draft-then-verify propio de la decodificación especulativa, es decir, un mecanismo en el que un modelo borrador propone tokens que un modelo verificador acepta o rechaza. Se menciona una "Doctrine v11" y un componente "Λ = Conjecture 1 advisory", términos propios del autor sin definición técnica pública en la model card.
+No hay arquitectura de red neuronal que describir: el repositorio no contiene pesos ni pipeline de entrenamiento. La model card describe una "construccion original SZL draft-then-verify speculative decoding con recibos de aceptacion SHA3", encuadrada en la clase de trabajos de Leviathan et al. sobre decodificacion especulativa (un modelo borrador propone tokens y un modelo objetivo los verifica, aceptando o rechazando cada propuesta).
 
-No se aportan datos sobre número de tokens de entrenamiento, composición del dataset, ni sobre si hubo RLHF, DPO u otra fase de alineamiento. El autor cita como inspiración a NVIDIA, vLLM, FlashAttention y a los autores de trabajos de decodificación especulativa, pero aclara que no rehostea sus implementaciones. No hay información sobre innovaciones técnicas medibles (decodificación especulativa propia, atención lineal, etc.) más allá de la mención a "DSSE-ready receipts", que sugiere un formato de registros firmados/verificables para auditoría del proceso de aceptación borrador-verificador.
+No se proporcionan datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones de inferencia distintas de los recibos SHA3. La propia card advierte que no es un motor de decodificacion especulativa de produccion y que el estandar del dominio es EAGLE-3, con 2,89x de aceleracion e integracion en vLLM, SGLang y TensorRT-LLM. El codigo fuente canonico se encuentra en GitHub (`szl-holdings/szl-specdecode`, head `d3b4d59c59f29ec4ed7b296c15e8ebb415e0fd08` en el momento de la alineacion), con directorios `src/`, `tests/` y `docs/`.
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- La única capacidad declarada es la generación de "receipts" (registros) para auditoría y gobernanza del proceso de aceptación en decodificación especulativa.
-- El autor excluye explícitamente el envío de kernels GPU y las afirmaciones de throughput en producción.
+- No es un modelo de lenguaje: no genera texto, no razona, no escribe codigo ni resuelve matematicas.
+- No soporta tool calling ni function calling como modelo.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues declaradas (idiomas: no disponibles).
+- El unico contenido funcional es el codigo y la documentacion del repositorio de herramientas de decodificacion especulativa, con recibos de aceptacion SHA3.
+- No incluye modo thinking, vision, audio ni ninguna capacidad multimodal.
 
 ## Casos de uso
 
-- Investigación en decodificación especulativa: el artefacto puede servir como referencia conceptual para estudiar el esquema draft-then-verify y comparar variantes de aceptación, dado que el autor lo presenta como una silueta matemática propia y no como un rehost.
-- Auditoría y gobernanza de IA: los "receipts" DSSE-ready permiten registrar de forma verificable qué tokens fueron aceptados o rechazados en cada paso, lo que encaja en flujos de cumplimiento y trazabilidad de inferencia.
-- Reproducibilidad de experimentos: al declarar el speedup como "null until MEASURED", el artefacto está pensado para que terceros midan y contrasten resultados antes de cualquier afirmación de rendimiento.
-- Docencia y formación técnica: útil para explicar el funcionamiento interno de la decodificación especulativa a partir de una implementación etiquetada como original y con doctrina propia.
-- Base para comparativas metodológicas: puede emplearse como punto de partida para contrastar con Medusa, EAGLE o las implementaciones de vLLM, siempre que se respete la aclaración del autor de que no es un rehost de ninguna de ellas.
-- Prototipado de registros firmados en pipelines de inferencia: el enfoque DSSE-ready puede integrarse en sistemas que requieran evidencia criptográfica del proceso de generación, no del contenido generado.
+- Estudio de mecanismos de aceptacion en decodificacion especulativa: el codigo y la documentacion pueden servir para inspeccionar un esquema de recibos SHA3 aplicado a la aceptacion de tokens propuestos por un borrador.
+- Referencia de gobernanza y trazabilidad: los ficheros PROVENANCE.md, NOTICE, CITATION.cff y CODEOWNERS documentan el origen y la cadena de custodia del artefacto, util en auditorias de procedencia.
+- Comparacion conceptual con EAGLE-3: la card cita EAGLE-3 como estandar de produccion (2,89x) y permite contrastar el enfoque propio del estate con el estado del arte.
+- Integracion en pipelines internos de SZL Holdings: el repositorio incluye `pyproject.toml`, `src/`, `tests/` y `.github/`, lo que sugiere uso como paquete Python con CI propio dentro del estate.
+- Formacion interna en decodificacion especulativa: los directorios `docs/` y `tests/` pueden emplearse como material didactico sobre el patron draft-then-verify.
+- Auditoria de licencias y cumplimiento: al estar bajo Apache 2.0 con NOTICE y PROVENANCE, el repositorio puede revisarse para verificar obligaciones de atribucion en despliegues derivados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explícitamente el campo "Speedup" como "null until MEASURED" y el campo "Energy" como "UNAVAILABLE".
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de aceleracion propias; solo cita el dato de referencia de EAGLE-3 (2,89x) como estandar del dominio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni formato de pesos).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (la librería declarada es `szl-specdecode`, sin documentación pública de integración con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponible; el autor prohíbe explícitamente las afirmaciones de throughput en producción hasta que se midan.
+- VRAM estimada para inferencia: no aplica (no hay pesos ni modelo entrenable).
+- GPU recomendadas: no aplica.
+- Cabe en GPU consumer: no aplica.
+- Opciones de despliegue: no aplica como modelo; el repositorio es codigo Python instalable como paquete (`pyproject.toml`) y no se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SZLHOLDINGS/szl-specdecode | no disponible | no disponible | Silueta draft-then-verify con receipts DSSE | Apache 2.0 | Hugging Face (0 descargas) |
-| Medusa | no disponible en esta ficha | no disponible | Cabezas de decodificación especulativa | no disponible en esta ficha | Referencia citada por el autor, no rehosteada |
-| EAGLE | no disponible en esta ficha | no disponible | Decodificación especulativa con modelo borrador | no disponible en esta ficha | Referencia citada por el autor, no rehosteada |
-| vLLM (implementación de speculative decoding) | no disponible en esta ficha | no disponible | Motor de inferencia con decodificación especulativa | no disponible en esta ficha | Referencia citada por el autor, no rehosteada |
+No hay modelos comparables en sentido estricto, porque el artefacto no es un modelo. La unica referencia tecnica citada en la card es EAGLE-3, que se incluye como contraste de categoria (decodificacion especulativa):
 
-Los datos de los modelos comparables no se detallan en la información proporcionada; la comparación se limita a la relación que el propio autor establece (inspiración, no rehost).
+| Aspecto | szl-specdecode | EAGLE-3 (referencia citada) |
+|---|---|---|
+| Tipo | Repositorio de herramientas, sin pesos | Metodo de decodificacion especulativa de produccion |
+| Aceleracion declarada | No disponible | 2,89x (segun la card) |
+| Integracion en motores | No documentada | vLLM, SGLang, TensorRT-LLM (main, principios de 2026) |
+| Licencia | Apache 2.0 | No disponible en la informacion proporcionada |
+| Disponibilidad | Hugging Face (espejo) y GitHub | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de especificaciones técnicas: no hay parámetros, contexto, tokenizador ni formato de pesos publicados, lo que impide evaluar su idoneidad para cualquier tarea de generación.
-- Sin métricas empíricas: el speedup figura como "null until MEASURED" y la energía como "UNAVAILABLE"; cualquier afirmación de rendimiento sería inventada.
-- Uso previsto restringido: el autor excluye explícitamente las afirmaciones de throughput en producción, el asesoramiento médico o legal y el envío de kernels GPU.
-- Terminología propietaria sin definición pública: "Doctrine v11" y "Λ = Conjecture 1 advisory" no están definidos en la model card, lo que dificulta la reproducibilidad.
-- Riesgo de confusión con implementaciones establecidas: el autor insiste en que no es un rehost de Medusa, EAGLE ni vLLM, por lo que no debe asumirse compatibilidad con sus APIs o pesos.
-- Sin comunidad ni validación externa: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso o revisión por terceros.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero al no haber modelo desplegable ni métricas, el uso comercial en producción carece de base técnica.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque no se documenta el modelo en sí.
+- No es un modelo entrenable ni contiene ficheros de pesos; no puede usarse para generar texto.
+- La propia card lo califica como no apto para produccion como motor de decodificacion especulativa.
+- Sin idiomas declarados, sin contexto, sin cuantizaciones y sin benchmarks: no hay datos para evaluar rendimiento.
+- 0 descargas y 0 likes en el momento de la consulta; sin evidencia de adopcion externa.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las obligaciones de NOTICE y atribucion.
+- El repositorio canonico es GitHub; el contenido en Hugging Face es un espejo de publicacion y puede quedar desactualizado respecto al head de GitHub.
+- Riesgo de alucinacion: no aplica como modelo generativo, pero la documentacion del repositorio no debe interpretarse como validacion independiente de sus afirmaciones tecnicas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-specdecode
-- GitHub canónico declarado por el autor: https://github.com/szl-holdings/szl-specdecode
+- Repositorio GitHub canonico: https://github.com/szl-holdings/szl-specdecode
+- Organizacion GitHub: https://github.com/szl-holdings
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge

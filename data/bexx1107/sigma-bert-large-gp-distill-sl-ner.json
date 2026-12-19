@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 36,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": 394404864,
   "parameters_human": "394.4M",
@@ -49,6 +49,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "F1",
+      "value": 98
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "Precision",
+      "value": 98.3051
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "Recall",
+      "value": 97.6968
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "F1 (PER)",
+      "value": 99.1453
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "F1 (DERIV-PER)",
+      "value": 96.8421
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "F1 (LOC)",
+      "value": 98.5057
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "F1 (ORG)",
+      "value": 97.5948
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "SloBench Slovenian named entity recognition (hidden test, 81 documents)",
+      "metric": "F1 (MISC)",
+      "value": 81.7391
+    }
+  ],
   "sources": []
 }

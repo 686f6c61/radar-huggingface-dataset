@@ -2,52 +2,51 @@
 
 ## Resumen
 
-BM-OPL-GS1-9B es un adaptador PEFT (LoRA) sobre el modelo base bigai/GS1-9B, un transformer denso de 8.800 millones de parametros con licencia Apache-2.0. Lo desarrolla el usuario JohnWang10086 y esta orientado a clasificacion de texto clinico en el dominio de salud mental: en lugar de generar texto, el modelo devuelve probabilidades calibradas para etiquetas clinicas a partir de conversaciones de consejeria o lineas de ayuda.
+BM-OPL-GS1-9B es un adaptador PEFT (LoRA) publicado por JohnWang10086 sobre el modelo base bigai/GS1-9B (8.800 millones de parámetros, licencia Apache-2.0). El modelo no genera texto: es un clasificador de texto que recibe una conversación de orientación psicológica o de línea de ayuda y devuelve directamente probabilidades calibradas para etiquetas clínicas definidas por el usuario.
 
-El modelo resuelve un problema concreto de la NLP clinica: convertir el juicio diagnostico implicito de un terapeuta en senales estructuradas y cuantificadas. Para ello define 48 etiquetas supervisadas agrupadas en areas como estado emocional del cliente, entorno familiar y riesgo suicida, y ofrece tres tipos de salida: eleccion ternaria (si/no/informacion insuficiente), probabilidad continua de 0 a 100 por ciento y escalas de severidad ordenadas.
+Su relevancia radica en el enfoque: en lugar de producir etiquetas duras, emite distribuciones de probabilidad calibradas en una sola pasada, con tres tipos de salida (elección ternaria Yes/No/Not enough info, probabilidad 0-100 % y escalas ordinales de severidad). Cubre 48 etiquetas clínicas supervisadas en cinco idiomas (inglés, chino, coreano, japonés y español) y permite consultar etiquetas personalizadas descritas en lenguaje natural en tiempo de inferencia.
 
-Es relevante porque combina un modelo base grande (9B) con un cabezal de clasificacion calibrado, lo que permite obtener probabilidades en una sola pasada sin generacion autoregresiva, y porque admite etiquetas clinicas personalizadas descritas en lenguaje natural en tiempo de inferencia. El repositorio ocupa 0,1 GB y se distribuye como adaptador sobre el modelo base, con soporte declarado para ingles, chino, coreano, japones y espanol.
+El repositorio ocupa 1,8 GB y, según la model card, el modelo completo requiere aproximadamente 34,5 GB en BF16 o unos 18 GB en cuantización de 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base bigai/GS1-9B) con adaptador PEFT/LoRA para clasificacion |
-| Parametros totales | 8.800 millones (modelo base); el adaptador anade un numero no especificado de parametros |
+| Arquitectura | Adaptador PEFT (LoRA) sobre bigai/GS1-9B; arquitectura del base no disponible |
+| Parametros totales | 8.800 millones (modelo base GS1-9B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (aproximadamente 34,5 GB) y 8-bit (aproximadamente 18 GB) segun la model card |
-| Idiomas soportados | Ingles, chino, coreano, japones, espanol |
+| Tipos de cuantizacion | BF16 (~34,5 GB) y 8 bits (~18 GB) segun la model card; otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles, chino, coreano, japones y espanol |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PEFT (adaptador LoRA); el modelo base se distribuye por separado |
+| Formato de pesos | Safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT entrenado sobre bigai/GS1-9B, un transformer denso de 8.800 millones de parametros. La tarea no es generativa: el adaptador transforma las representaciones del modelo base en un cabezal de clasificacion que emite probabilidades sobre un conjunto fijo de 48 etiquetas clinicas supervisadas, mas etiquetas personalizadas definidas en inferencia. El pipeline declarado en Hugging Face es text-classification.
+El modelo es un adaptador PEFT entrenado sobre bigai/GS1-9B, un modelo base de 8.800 millones de parámetros con licencia Apache-2.0. La model card no detalla la arquitectura interna del base (transformer, MoE u otra), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
-Los datos de entrenamiento, segun la model card, son corpus anotados de consejeria y lineas de ayuda (counseling y helpline corpora), con etiquetas derivadas de marcos como CBT-BENCH (distorsiones cognitivas), Psy-Insight (emociones finas), DAIC-WOZ (mencion de condiciones psicologicas), Crisis Text Line (problematica principal) y el marco de cuatro familias de indicadores de riesgo suicida de UMD. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona calibracion como objetivo central del diseno.
+El adaptador se entrenó de forma supervisada sobre 48 etiquetas clínicas anotadas en corpus de orientación psicológica y líneas de ayuda (se citan CBT-BENCH, Psy-Insight, DAIC-WOZ, CrisisTextLine, UMD Suicidality, care_bench, convcounsel, CPsDD y PE-Therapy Simulation). La innovación técnica destacable es el esquema de salida calibrada en tres formatos (choice, noul y score) y la capacidad de consultar etiquetas personalizadas mediante descripción en lenguaje natural en inferencia. La model card menciona el código del proyecto BM-OPL en GitHub como base del enfoque.
 
 ## Capacidades
 
-- Clasificacion clinica multitarea: 48 etiquetas supervisadas en areas de estado emocional del cliente, entorno familiar y social, y riesgo.
-- Tres formatos de salida: eleccion ternaria (si/no/informacion insuficiente), probabilidad continua de 0 a 100 por ciento y escala de severidad ordenada (por ejemplo, 0 a 3 o 0 a 4 niveles).
-- Etiquetas personalizadas: permite consultar etiquetas clinicas no incluidas en el conjunto fijo describiendolas en ingles o chino en tiempo de inferencia.
-- Deteccion de riesgo suicida: escala de severidad (0 ninguno, 1 leve, 2 moderado, 3 severo) y probabilidad de cribado por parte del consejero.
-- Analisis de conducta del terapeuta: clasificacion de preguntas abiertas frente a cerradas, entrega de consejo y omision de senales de seguridad.
-- Distorsiones cognitivas: identificacion de los diez tipos del marco Beck (todo o nada, lectura de mente, adivinacion, personalizacion, razonamiento emocional, sobregeneralizacion, etiquetado, afirmaciones deberia, magnificacion y filtro mental).
-- Emociones finas: once clases que incluyen culpa y verguenza ademas de las emociones basicas.
-- Capacidades multilingues declaradas en cinco idiomas: ingles, chino, coreano, japones y espanol.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso; la salida es exclusivamente probabilistica.
+- Clasificación de texto clínico con salida de probabilidades calibradas en una sola pasada, sin generación de texto.
+- Tres tipos de salida: elección ternaria (Yes / No / Not enough info), probabilidad continua 0-100 % y escalas ordinales de severidad (por ejemplo 0-3 o 0-4).
+- 48 etiquetas clínicas supervisadas agrupadas en áreas como estado del cliente y emociones, entorno familiar y social, y comportamientos del orientador.
+- Consulta de etiquetas personalizadas mediante descripción en inglés o chino en tiempo de inferencia.
+- Detección de distorsiones cognitivas (10 tipos del marco Beck), emociones finas (11 clases), riesgo suicida (cuatro familias de indicadores UMD), temas de sesión y dominios vitales.
+- Evaluación de comportamientos del orientador, como preguntas abiertas frente a cerradas o señales de seguridad no detectadas.
+- Capacidades multilingües en inglés, chino, coreano, japonés y español.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje de riesgo en lineas de ayuda: el modelo puede procesar una conversacion multi-turno y devolver la probabilidad de ideacion suicida y la severidad en escala 0-3, permitiendo priorizar la intervencion de un profesional humano cuando la probabilidad supera un umbral configurable.
-- Supervision de calidad de consejeros: clasificar cada turno del terapeuta como pregunta abierta o cerrada (por ejemplo, 88 por ciento cerrada) y detectar omisiones de cribado de seguridad, para alimentar paneles de formacion y auditoria.
-- Investigacion clinica cuantitativa: anotar grandes volumenes de transcripciones con etiquetas estandarizadas (emociones Psy-Insight, distorsiones CBT) y obtener probabilidades calibradas utilizables directamente en analisis estadistico sin post-procesado manual.
-- Deteccion de distorsiones cognitivas en terapia CBT: marcar pensamientos del cliente con los diez tipos de distorsion para generar resumenes estructurados que el terapeuta revisa antes de la sesion.
-- Analisis de tematicas y dominios vitales: clasificar la problematica principal de cada sesion (depresion, relaciones, autolesion) a partir de las taxonomias convergentes de care_bench, convcounsel y CPsDD.
-- Cribado pre-diagnostico: detectar menciones explicitas de condiciones psicologicas previas o presentes en las intervenciones del cliente como senal temprana para derivacion.
-- Investigacion sobre trauma: usar el paquete de metadatos de trauma (tipo, tema de sesion, conducta relacionada, condicion concurrente) para etiquetar corpus sinteticos o reales en estudios de mil voces de trauma.
+- Triaje de líneas de ayuda: el modelo clasifica en una pasada el riesgo suicida (escala 0-3) y la presencia de ideación en conversaciones multi-turno, permitiendo priorizar casos graves sin generar texto intermedio.
+- Supervisión de calidad de orientadores: evalúa si las preguntas fueron abiertas o cerradas y si se detectaron señales de seguridad, lo que permite auditar sesiones de forma automática.
+- Investigación clínica y epidemiología: anotación masiva de corpus de conversaciones con etiquetas calibradas (emociones finas, dominios vitales, condiciones psicológicas mencionadas) para estudios retrospectivos.
+- Sistemas de alerta en plataformas de mensajería: integración como clasificador de segunda etapa que marca conversaciones con probabilidad alta de riesgo y las deriva a revisión humana.
+- Anotación asistida de datasets: el modelo propone probabilidades para las 48 etiquetas y los anotadores humanos validan solo los casos con incertidumbre, reduciendo el coste de etiquetado.
+- Análisis de distorsiones cognitivas en terapia CBT: identificación de los 10 tipos de distorsión en intervenciones del cliente para generar informes estructurados de sesión.
+- Clasificación con etiquetas a medida: un equipo clínico puede definir una etiqueta nueva mediante descripción en lenguaje natural y obtener probabilidades sin reentrenar el adaptador.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 34,5 GB en BF16 y aproximadamente 18 GB en cuantizacion de 8 bits, segun la model card.
-- GPU recomendadas: A100 40 GB o H100 para BF16; A100 80 GB, L40S o RTX 6000 Ada para margen holgado; una RTX 4090 de 24 GB solo permite 8 bits con poco margen para el contexto.
-- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 con cuantizacion de 8 bits (18 GB), aunque el contexto adicional puede agotar la memoria.
-- Opciones de despliegue: el adaptador se carga con la libreria peft sobre el modelo base; para servir el modelo completo pueden usarse frameworks compatibles con transformers como TGI o vLLM, aunque no se documenta soporte explicito del adaptador en estos servidores.
+- VRAM estimada: aproximadamente 34,5 GB en BF16 y unos 18 GB en cuantización de 8 bits, según la model card.
+- GPU recomendadas: no disponibles de forma explícita; por el tamaño de memoria, una GPU de 40 GB o superior (A100 40GB, A100 80GB, H100) para BF16, y una GPU de 24 GB (RTX 4090) o superior para 8 bits.
+- En GPU de consumo: cabe en RTX 4090 (24 GB) con cuantización de 8 bits; en BF16 no cabe en tarjetas de 24 GB.
+- Opciones de despliegue: la model card cita la librería PEFT y el repositorio BM-OPL; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BM-OPL-GS1-9B | 8,8B (base) + adaptador | No disponible | Clasificacion clinica calibrada, 48 etiquetas | Apache-2.0 | Hugging Face (adaptador PEFT) |
-| bigai/GS1-9B | 8,8B | No disponible | Modelo base generativo | Apache-2.0 | Hugging Face |
-| Alternativas de clasificacion clinica especializadas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| BM-OPL-GS1-9B | 8.800 M (base) + adaptador PEFT | No disponible | Clasificacion clinica calibrada | Apache-2.0 | Hugging Face |
+| bigai/GS1-9B | 8.800 M | No disponible | Modelo base generativo | Apache-2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria con datos verificables de rendimiento, contexto o licencia.
+El único comparable identificable en la información proporcionada es el modelo base bigai/GS1-9B, del que BM-OPL-GS1-9B hereda tamaño y licencia. No se dispone de datos sobre otros clasificadores clínicos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no es un dispositivo medico ni sustituye el juicio de un profesional sanitario; no debe usarse como unico criterio en decisiones clinicas.
-- Riesgo de alucinacion en las probabilidades: aunque la salida es numerica, la calibracion puede degradarse en dominios o idiomas alejados de los corpus de entrenamiento.
-- Sesgos potenciales: los corpus de consejeria y lineas de ayuda estan sesgados hacia poblaciones y contextos concretos; el rendimiento puede variar por demografia, cultura e idioma.
-- Cobertura linguistica desigual: aunque declara cinco idiomas, los corpus citados son mayoritariamente en ingles; el rendimiento en espanol, coreano y japones no esta documentado.
-- Longitud de contexto no especificada: no se conoce la ventana maxima, lo que limita el diseno de conversaciones largas.
-- Dependencia del modelo base: requiere descargar bigai/GS1-9B por separado; el adaptador solo no es funcional.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precision, recall ni calibracion que permita validar su uso en produccion.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal y etica del uso clinico recae en el integrador.
+- El modelo es un clasificador, no un generador: no produce texto ni explicaciones, solo probabilidades.
+- Riesgo de alucinación en el sentido de falsos positivos o negativos: las etiquetas son predicciones estadísticas y no diagnósticos clínicos; cualquier uso en salud mental debe estar supervisado por profesionales.
+- Las probabilidades "calibradas" no están verificadas con métricas publicadas en la información disponible; no hay benchmarks que respalden la calibración.
+- El contexto máximo no está documentado, lo que impide planificar conversaciones largas con garantías.
+- El soporte multilingüe se declara en cinco idiomas, pero no hay datos de rendimiento por idioma; el español podría estar menos representado en el entrenamiento.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los datos clínicos de entrenamiento pueden tener restricciones adicionales no detalladas.
+- El repositorio tiene 0 descargas y 0 likes, y el adaptador se publicó en diciembre de 2026: no hay evidencia de uso en producción ni de validación externa.
+- La model card está solo en inglés y chino; no hay documentación en español.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JohnWang10086/BM-OPL-GS1-9B
+- Hugging Face: https://huggingface.co/JohnWang10086/BM-OPL-GS1-9B
 - Modelo base: https://huggingface.co/bigai/GS1-9B
-- Repositorio de codigo BM-OPL: https://github.com/ZeqiangWangAI/BM-OPL
+- Repositorio BM-OPL: https://github.com/ZeqiangWangAI/BM-OPL

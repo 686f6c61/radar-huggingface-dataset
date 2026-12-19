@@ -5,7 +5,7 @@
   "author": "Gramjr",
   "url": "https://huggingface.co/Gramjr/Qwen3-4B-Instruct-2507-GGUF",
   "created_at": "2026-12-14T08:29:38.000Z",
-  "updated_at": "2026-12-14T08:29:50.000Z",
+  "updated_at": "2026-12-18T12:40:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -18,6 +18,10 @@
   "tags": [
     "gguf",
     "llama.cpp",
+    "hexagon",
+    "npu",
+    "snapdragon",
+    "on-device",
     "text-generation",
     "ru",
     "en",
@@ -27,7 +31,6 @@
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
-    "imatrix",
     "conversational"
   ],
   "likes": 2,
@@ -35,8 +38,8 @@
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
-  "storage_bytes": 2497281120,
-  "storage_human": "2.5 GB",
+  "storage_bytes": 4866826624,
+  "storage_human": "4.9 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3-4B-Instruct-2507",
   "formats": [

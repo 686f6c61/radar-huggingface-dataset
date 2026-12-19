@@ -1,0 +1,156 @@
+{
+  "schema": 2,
+  "id": "strangelab/Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF",
+  "slug": "strangelab-qwen-image-2-1-comfyui-text-encoder-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF",
+  "created_at": "2026-12-19T02:01:47.000Z",
+  "updated_at": "2026-12-19T02:06:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "comfyui",
+    "comfyui-gguf",
+    "qwen-image",
+    "qwen-image-2.1",
+    "text-encoder",
+    "qwen3-vl",
+    "cliploadergguf",
+    "image-editing",
+    "image-to-image",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct",
+    "base_model:quantized:Qwen/Qwen3-VL-8B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8144793840,
+  "parameters_human": "8.14B",
+  "storage_bytes": 6005080064,
+  "storage_human": "6.0 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 attention encoder bytes",
+      "value": 6005080064
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "ComfyUI W4A8 encoder bytes",
+      "value": 6312105364
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "ComfyUI template INT8 encoder bytes",
+      "value": 9350798360
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 attention mean cosine, 8 reserved photos",
+      "value": 0.96705
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 attention minimum cosine, 8 reserved photos",
+      "value": 0.954965
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 attention cases at least 0.95, out of 8",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 attention mean cosine, 5 text prompts",
+      "value": 0.972493
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 attention mean cosine, 3 edits with VAE",
+      "value": 0.965209
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "ComfyUI W4A8 mean cosine, 8 reserved photos",
+      "value": 0.861278
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "ComfyUI W4A8 minimum cosine, 8 reserved photos",
+      "value": 0.829585
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "ComfyUI W4A8 cases at least 0.95, out of 8",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "ComfyUI W4A8 mean cosine, 5 text prompts",
+      "value": 0.897486
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "ComfyUI W4A8 mean cosine, 3 edits with VAE",
+      "value": 0.878307
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 vision mean cosine, 8 reserved photos",
+      "value": 0.940405
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 vision minimum cosine, 8 reserved photos",
+      "value": 0.921787
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
+      "metric": "Q4 with Q8 vision cases at least 0.95, out of 8",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

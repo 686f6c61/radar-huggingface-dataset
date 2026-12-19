@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Swift 1.5 Qwen3.8-27B es un modelo derivado por ajuste fino (post-entrenamiento con RL y OPD) del modelo base Qwen3.8-27B, desarrollado por UkisAI. Su propuesta central es la eficiencia en el razonamiento: según el autor, reduce el consumo de tokens de "pensamiento" en un 58,5 % manteniendo una puntuación agregada un 0,35 % superior a la del modelo base, lo que se traduce en una aceleración de aproximadamente 1,95× en varias tareas. Es la evolución de Swift 1.0, del que se reportan más de 350 000 descargas.
+Swift 1.5 Qwen3.8-27B es un ajuste fino (derivado) de Qwen/Qwen3.8-27B desarrollado por UkisAI, orientado a razonamiento eficiente en tokens. Su propuesta central es reducir el consumo de tokens de razonamiento un 58,5 % respecto al modelo base manteniendo (y según el autor, superando ligeramente en un 0,35 %) la precisión, lo que se traduce en una aceleración de hasta 1,95× en varias tareas.
 
-El modelo es multimodal de entrada (pipeline `image-text-to-text`) y está orientado a tareas de razonamiento de horizonte largo, agentes y generación de código. Cuenta con 27 781 427 952 parámetros totales según los pesos en safetensors, un repositorio de 55,6 GB y se distribuye también en variantes GGUF y GSQ-RCO GGUF. La arquitectura declarada en los metadatos es `qwen3_5`/`qwen3_8`, heredada del modelo base.
+El modelo tiene 27.781.427.952 parámetros (≈27,8 B) en pesos safetensors, con pipeline image-text-to-text, por lo que hereda capacidades multimodales de entrada (imagen y texto) del modelo base. Se distribuye bajo la licencia propietaria swift-open-license-1.0, con acceso restringido (gated) y opción de licencia empresarial.
 
-Su relevancia actual reside en el coste de inferencia: un modelo de razonamiento de ~27B que genere menos tokens por respuesta reduce directamente la latencia y el gasto en despliegues de producción, especialmente en flujos agénticos de múltiples pasos donde el ahorro de tokens se acumula. La licencia es propietaria (`swift-open-license-1.0`) y el repositorio está restringido (`gated`).
+Es relevante para desarrolladores y equipos de investigación que despliegan modelos de razonamiento en producción y necesitan controlar el coste por consulta: menos tokens de pensamiento implican menor latencia y menor gasto en inferencia sin renunciar a tareas de código y agentes de largo horizonte, que son el foco declarado del post-entrenamiento de esta versión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Qwen3.8-27B (metadatos: `qwen3_5`/`qwen3_8`) |
-| Parametros totales | 27 781 427 952 |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivado de Qwen/Qwen3.8-27B; detalles internos de capas no disponibles |
+| Parametros totales | 27.781.427.952 (≈27,8 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF y GSQ-RCO GGUF publicados por el autor; cuantizaciones adicionales no disponibles |
+| Tipos de cuantizacion | GGUF (repositorios GGUF y GSQ-RCO GGUF publicados por el autor); safetensors en el repo principal |
 | Idiomas soportados | no disponible |
-| Licencia | `swift-open-license-1.0` (licencia propietaria, repositorio con acceso restringido) |
-| Formato de pesos | safetensors (transformers); GGUF en repositorios separados |
+| Licencia | swift-open-license-1.0 (categoría "other", acceso gated) |
+| Formato de pesos | safetensors (transformers); GGUF en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer multimodal de aproximadamente 27,8 mil millones de parámetros. Swift 1.5 se construye sobre Swift 1.0 mediante un escalado del post-entrenamiento previo, basado en aprendizaje por refuerzo (RL) y OPD, con foco explícito en tareas agénticas de horizonte largo y generación de código. La innovación metodológica declarada consiste en identificar los tokens asociados a "sobrepensamiento patológico" y penalizarlos sin atacar directamente la longitud del razonamiento, recuperando después la precisión con RL y OPD; el resultado es un uso "comprimido" de tokens con precisión mantenida.
+El modelo es un ajuste fino post-entrenado sobre Qwen/Qwen3.8-27B, con relación declarada `finetune`. La innovación principal descrita por el autor es un método de compresión del razonamiento: identificar los tokens asociados a "sobrepensamiento patológico" y penalizarlos sin atacar directamente la longitud del razonamiento, para después recuperar precisión mediante RL y OPD (on-policy distillation). El resultado declarado es una reducción del 58,5 % en tokens de pensamiento con una mejora de 0,35 % en puntuación agregada frente al base.
 
-El conjunto de datos de entrenamiento se publica como `ukisai/Qwen3.8-27B-multi-turn-agent-sft`, aunque el autor aclara que no se usa tal cual: se remuestrea y se convierte en entornos de RL adecuados. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición del corpus, el contexto máximo ni detalles de la arquitectura interna (tipo de atención, capas, etc.).
+Swift 1.5 se construye a partir de Swift 1.0 (el modelo anterior del autor, con más de 350 000 descargas), escalando el post-entrenamiento con foco en tareas de largo horizonte, agentes y código, lo que se refleja en las mejoras reportadas en LiveCodeBench y Terminal Bench 2.1. El autor publica el dataset de entrenamiento (ukisai/Qwen3.8-27B-multi-turn-agent-sft), aunque advierte que no se usa tal cual, sino re-muestreado y convertido en entornos de RL. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO convencional más allá del RL y OPD mencionados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento ("thinking"), optimizado para consumir menos tokens de razonamiento que el modelo base.
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`).
-- Generación de código, con mejoras reportadas en LiveCodeBench respecto a versiones anteriores.
-- Uso en terminal y tareas agénticas de línea de comandos, con mejoras reportadas en Terminal Bench 2.1.
-- Razonamiento agéntico de múltiples pasos y de horizonte largo.
-- Conversación multi-turno.
-- Compatibilidad con endpoints (`endpoints_compatible` en los metadatos).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Generación de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think), con reducción declarada del 58,5 % de tokens de pensamiento.
+- Generación de código, incluyendo proyectos completos de varios ficheros (demo de un juego 3D generado en 11,39 minutos frente a 104,6 minutos del base).
+- Tareas agénticas de largo horizonte y uso de terminal (evaluado en Terminal Bench 2.1).
+- Entrada multimodal imagen-texto (pipeline image-text-to-text heredado del base).
+- Conversación multi-turno (etiqueta conversational; dataset de SFT multi-turno agéntico publicado).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para generar, completar o refactorizar código, con mejoras declaradas en LiveCodeBench y un coste de tokens de razonamiento inferior al del base.
-- Agentes autónomos de terminal: adecuado para tareas agénticas que ejecutan comandos y resuelven problemas de línea de comandos de varios pasos, dado el foco del post-entrenamiento en Terminal Bench 2.1 y en horizontes largos.
-- Desarrollo de prototipos y videojuegos: el autor demuestra la generación de un juego 3D completo a partir de una única instrucción en 11,39 minutos frente a 104,6 minutos del modelo base, lo que lo hace útil para prototipado rápido de aplicaciones interactivas.
-- Asistentes conversacionales multi-turno: su naturaleza conversacional y multimodal (imagen y texto) permite construir asistentes que interpretan capturas, diagramas o imágenes adjuntas en una conversación.
-- Automatización de tareas de razonamiento con restricción de coste: en flujos donde cada llamada se factura por token, la reducción del 58,5 % en tokens de pensamiento rebaja directamente el coste operativo manteniendo la precisión.
-- Evaluación y sustitución de modelos de razonamiento en producción: puede desplegarse como reemplazo directo del Qwen3.8-27B base para reducir latencia (aceleración reportada de 1,95×) sin reentrenar los flujos existentes.
-- Análisis de imágenes con razonamiento: al aceptar entrada imagen-texto, sirve para tareas de inspección visual o interpretación de documentos donde se requiere razonamiento explícito sobre el contenido visual.
+- Agentes de terminal y automatización de sistemas: el modelo está entrenado específicamente para tareas de terminal y largo horizonte (Terminal Bench 2.1), por lo que encaja en pipelines que ejecutan comandos, interpretan salidas y corrigen errores de forma iterativa con menos tokens de razonamiento y menor latencia.
+- Generación de código en producción: su rendimiento en LiveCodeBench y la demo de generación de un juego 3D completo lo hacen adecuado para asistentes de código que deben producir proyectos funcionales en una sola pasada, con coste por consulta reducido gracias a la eficiencia en tokens.
+- Asistentes conversacionales multi-turno: el ajuste sobre datos conversacionales y agénticos permite mantener diálogos con historial; la reducción de tokens de pensamiento baja el coste de cada turno en despliegues con muchas sesiones concurrentes.
+- Análisis de imágenes con salida textual: al heredar el pipeline image-text-to-text del base, puede usarse para describir, extraer información o responder preguntas sobre imágenes dentro de flujos documentales.
+- Evaluación y prototipado de investigación sobre eficiencia de razonamiento: el método de penalización de tokens de sobrepensamiento y el dataset publicado permiten reproducir o comparar estrategias de compresión de cadenas de pensamiento.
+- Despliegue en infraestructura con presupuesto de latencia ajustado: la aceleración declarada de 1,95× en varias tareas permite servir el modelo en GPUs de gama media-alta con cuantización GGUF, reduciendo el tiempo de respuesta percibido por el usuario.
+- Enrutado de consultas complejas en sistemas RAG o de soporte técnico: el modelo puede razonar sobre contexto recuperado y decidir acciones, con un coste de tokens de pensamiento inferior al de un modelo de razonamiento estándar de tamaño similar.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluación externa que compara Qwen3.8-27B (base) con Swift 1.5, con protocolos de evaluación idénticos y puntuaciones agregadas en porcentaje. Los datos numéricos concretos de esa tabla no están disponibles en la información proporcionada (la tabla aparece truncada). Los datos cualitativos y agregados reportados por el autor son:
+Resultados publicados por el autor (porcentajes agregados finales, mismos protocolos de evaluación para ambos modelos):
 
-| Metrica | Valor reportado |
-|---|---|
-| Reduccion de tokens de pensamiento | 58,5 % menos que el base |
-| Variacion de puntuacion agregada | +0,35 % respecto al base |
-| Aceleracion en varias tareas | 1,95× |
-| Mejora en tareas de codigo (LiveCodeBench) | mejora reportada, cifra no disponible |
-| Mejora en Terminal Bench 2.1 | mejora reportada, cifra no disponible |
-| Demo de generacion de juego (tiempo) | 11,39 min (Swift 1.5) frente a 104,6 min (base) |
+| Benchmark | Qwen3.8-27B (base) | Swift 1.5 | Cambio |
+|---|---|---|---|
+| Puntuación agregada (según el autor) | referencia | +0,35 % | mejora |
+| Tokens de pensamiento | referencia | −58,5 % | reducción |
+| Aceleración en varias tareas | 1× | 1,95× | mejora |
+| LiveCodeBench | no disponible en el extracto | mejora declarada | mejora |
+| Terminal Bench 2.1 | no disponible en el extracto | mejora declarada | mejora |
+| Demo de generación de juego 3D (tiempo de construcción) | 104,6 minutos | 11,39 minutos | ≈9,2× más rápido |
 
-No se han publicado en la información disponible los valores numéricos por benchmark (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado en la información disponible las cifras numéricas concretas por benchmark (MMLU, HumanEval, GSM8K, etc.); solo se indican las comparativas agregadas y cualitativas anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud para un modelo de ~27,8B parámetros, los pesos en BF16 ocupan aproximadamente 55,6 GB (tamaño del repositorio), por lo que la inferencia en precisión completa requiere más de 55 GB de VRAM; las cuantizaciones GGUF reducen sustancialmente ese requisito, pero no se publican cifras oficiales.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, un modelo de 27,8B en BF16 requiere GPUs de clase A100/H100 de 80 GB o configuraciones multi-GPU; las variantes GGUF permiten GPUs de menor VRAM.
-- ¿Cabe en GPU de consumo? No hay datos oficiales. En cuantizaciones GGUF de 4 bits podría caber en GPUs de consumo de gama alta con VRAM suficiente, pero el dato no está confirmado por el autor.
-- Opciones de despliegue: la librería declarada es `transformers`; el autor publica variantes GGUF y GSQ-RCO GGUF, lo que habilita despliegue con llama.cpp y derivados (Ollama, etc.). No se confirma soporte de vLLM o TGI en la información disponible.
-- Latencia y throughput: no se publican cifras absolutas; el autor reporta una aceleración relativa de 1,95× frente al modelo base en varias tareas y un ejemplo de generación de juego en 11,39 minutos frente a 104,6 minutos.
+- VRAM estimada para inferencia: con 27,8 B de parámetros, en FP16/BF16 se requieren aproximadamente 56 GB de VRAM (coherente con un repo de 55,6 GB); en cuantización GGUF de 8 bits, en torno a 28-30 GB; en 4 bits, aproximadamente 15-17 GB. Estimaciones basadas en el tamaño de parámetros, no publicadas por el autor.
+- GPU recomendadas: A100 80 GB o H100 para FP16/BF16; A100 40 GB o L40S/A6000 para cuantizaciones de 8 bits; RTX 4090 (24 GB) viable con cuantización de 4 bits.
+- Cabe en GPU de consumo: sí, con cuantización GGUF de 4 bits en tarjetas de 24 GB (RTX 3090/4090) o de 16 GB con cuantizaciones más agresivas.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp/Ollama mediante los repositorios GGUF del autor, y servidores compatibles con endpoints (etiqueta endpoints_compatible); vLLM y TGI no se mencionan explícitamente.
+- Latencia y throughput: no disponibles de forma numérica; el autor declara una aceleración de 1,95× en varias tareas respecto al base gracias a la reducción de tokens de pensamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift 1.5 Qwen3.8-27B (UkisAI) | 27,8B | no disponible | +0,35 % agregado y 58,5 % menos tokens de pensamiento que su base | `swift-open-license-1.0` (propietaria, gated) | Hugging Face (acceso restringido), GGUF y GSQ-RCO GGUF |
-| Qwen3.8-27B (base) | ~27,8B | no disponible | referencia de comparación del autor | no disponible en la información proporcionada | Hugging Face |
-| Swift 1.0 Qwen3.8-27b (UkisAI) | ~27,8B | no disponible | inferior a Swift 1.5 según el autor | no disponible en la información proporcionada | Hugging Face, 350k+ descargas reportadas |
+| Swift 1.5 Qwen3.8-27B | ≈27,8 B | no disponible | +0,35 % sobre base; −58,5 % tokens de pensamiento; 1,95× más rápido | swift-open-license-1.0 (gated) | Hugging Face, GGUF y GSQ-RCO GGUF |
+| Qwen3.8-27B (base) | ≈27 B | no disponible | referencia | licencia de Qwen (no detallada aquí) | Hugging Face |
+| Swift 1.0 Qwen3.8-27B | ≈27 B | no disponible | inferior a Swift 1.5 según el autor; 350 000+ descargas | swift-open-license (versión anterior) | Hugging Face |
 
-No se dispone en la información proporcionada de comparaciones con modelos de otros fabricantes del mismo tamaño.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria `swift-open-license-1.0`: es necesario revisar el texto completo de la licencia antes de cualquier uso comercial; no es una licencia de código abierto estándar.
-- Repositorio con acceso restringido (`gated: true`): requiere solicitar acceso y aceptar las condiciones del autor en Hugging Face.
-- Riesgo de alucinación: no se documenta en la información disponible; como en cualquier modelo generativo, debe validarse la salida en producción.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento adecuado en castellano sin evaluación propia.
-- Longitud de contexto: no disponible; planificar los flujos de contexto largo con cautela.
-- Optimización agresiva de tokens de pensamiento: la penalización del "sobrepensamiento" podría degradar tareas que requieren cadenas de razonamiento muy largas; conviene validar en el dominio concreto antes de desplegar.
-- Los datos de rendimiento proceden del propio autor; no se han verificado de forma independiente en la información disponible.
-- No se documentan requisitos de hardware oficiales, lo que dificulta la planificación de capacidad.
+- Sesgos conocidos: no disponibles; el modelo hereda los del base Qwen3.8-27B, no documentados en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; la compresión de tokens de razonamiento puede afectar a tareas que requieren cadenas de pensamiento largas, aunque el autor declara mantener la precisión.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en la información disponible.
+- Restricciones de licencia: licencia propietaria swift-open-license-1.0 con acceso restringido (gated); es necesario revisar el texto de la licencia y, para uso comercial o empresarial, contactar con el autor para licencia enterprise.
+- Caveats para producción: el acceso gated requiere aceptar condiciones en Hugging Face; los benchmarks publicados son agregados y no incluyen cifras por tarea; el modelo es un derivado de terceros, por lo que las obligaciones de la licencia del base Qwen3.8-27B pueden aplicar adicionalmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Version GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GGUF
-- Version GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
-- Version anterior Swift 1.0: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
-- Dataset de entrenamiento: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
 - Licencia: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b/blob/main/LICENSE
+- GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GGUF
+- GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
+- Swift 1.0: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset de entrenamiento: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
 - Web del autor: https://ukisai.com
-- Pagina de producto: https://ukisai.com/products/swift
-- Demo del juego generado: https://ukisai.com/swift-games/27b
+- Página de producto: https://ukisai.com/products/swift
+- Demo interactiva: https://ukisai.com/swift-games/27b

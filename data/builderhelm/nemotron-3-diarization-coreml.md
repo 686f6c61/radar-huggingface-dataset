@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Nemotron 3 Diarization Core ML es una conversión a Core ML del modelo `nvidia/Nemotron-3-Diarization` de NVIDIA, un sistema de diarización de hablantes en streaming con capacidad para hasta 8 interlocutores simultáneos. La conversión la firma BuilderHelm y está empaquetada para su uso con la librería BuilderHelmAudio en macOS 14+ e iOS 17+, ejecutándose íntegramente en dispositivo sobre Apple Neural Engine (ANE) o GPU. El modelo original es un transformer de 31 capas con RoPE de aproximadamente 100 millones de parámetros y una resolución de salida de 10 ms, basado en la arquitectura Sortformer.
+Nemotron 3 Diarization Core ML es una conversión a Core ML del modelo NVIDIA Nemotron 3 Diarization, un sistema de diarización de hablantes en streaming (Sortformer) de aproximadamente 100 millones de parámetros y arquitectura Transformer de 31 capas con RoPE. Lo publica BuilderHelm AI y está diseñado para ejecutarse en Apple Silicon (macOS 14+ e iOS 17+), tanto en Neural Engine como en GPU, con resolución de salida de 10 ms y capacidad de hasta 8 hablantes simultáneos.
 
-El problema que resuelve es la diarización de hablantes (identificar quién habla y cuándo) en tiempo real y sin conexión, algo crítico para transcripción de reuniones, subtitulado y análisis de audio en dispositivos Apple. La conversión ofrece siete presets que cubren desde diarización offline de alta velocidad (1.142× tiempo real en M5) hasta streaming en vivo con latencia de 1,04 s, con opciones monoliticas en FP16 y versiones split-graph con cuantización W8A8 que ocupan la mitad de espacio (95 MB) y se ejecutan al 100 % en ANE.
+El modelo resuelve la diarización de hablantes (identificar quién habla y cuándo) en tiempo real y en modo offline sobre dispositivos Apple, sin depender de servicios en la nube. Su relevancia radica en que la variante W8A8 split-graph ejecuta el 100 % del Transformer en Neural Engine con la mitad de tamaño (97,5 MB frente a 190 MB en FP16), alcanzando 506× tiempo real (2,07 s para 17,5 minutos de audio) con 43,8 MB de huella física máxima, mientras que la variante offline en GPU llega a 1.150× tiempo real (3,13 s por hora de audio).
 
-Es relevante ahora porque demuestra que un modelo de diarización de NVIDIA puede desplegarse de forma eficiente en hardware de consumo Apple, con memoria acotada O(1) para reuniones largas (111,7 MB de huella física para una hora de audio) y sin depender de la nube, lo que facilita aplicaciones de privacidad y latencia reducida.
+Se distribuye como 7 presets compilados (5 monolíticos FP16 y 2 split-graph W8A8) que comparten los pesos originales de `nvidia/Nemotron-3-Diarization` y difieren únicamente en la geometría de chunk de streaming y el particionado del grafo. La licencia es OpenMDW 1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 31 capas con RoPE, basado en Sortformer (diarización en streaming) |
-| Parametros totales | ~100 M (según model card del modelo base) |
+| Arquitectura | Transformer de 31 capas con RoPE (streaming Sortformer) |
+| Parametros totales | ~100 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (buffer de streaming configurable: FIFO de 40 o 264 frames; latencia según chunk + right context) |
-| Tipos de cuantizacion | FP16 (presets monoliticos), W8A8 (presets split-graph con cuantización de activaciones y pesos) |
-| Idiomas soportados | No disponible (la diarización es independiente del idioma, pero no se especifican idiomas) |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | Core ML `.mlmodelc` (compilado), con blobs binarios auxiliares (`learnable_sil_emb.bin`, `pre_encode_proj_t.bin`) |
+| Longitud de contexto | No disponible (ventana de streaming por FIFO: 40 o 264 frames según preset) |
+| Tipos de cuantizacion | W8A8 (split-graph, ANE) y FP16 (monolítico) |
+| Idiomas soportados | No disponible (tarea independiente del idioma) |
+| Licencia | OpenMDW 1.1 |
+| Formato de pesos | Core ML (`.mlmodelc`) más `pre_encode_proj_t.bin` y `learnable_sil_emb.bin` en builds split |
+
+Detalles adicionales de los presets:
+
+| Preset | Precision | Audio por llamada | Latencia | Compute | Tamano |
+|---|---|---:|---:|---|---:|
+| `c128-split-w8a8` | W8A8 (split) | 10,24 s | 10,56 s | ANE | 97,5 MB |
+| `fast32-split-w8a8` | W8A8 (split) | 2,56 s | 2,88 s | ANE | 97,5 MB |
+| `offline` | FP16 | 27,20 s | 30,40 s | GPU | 190 MB |
+| `fast128` | FP16 | 10,24 s | 10,56 s | ANE | 190 MB |
+| `fast32` | FP16 | 2,56 s | 2,88 s | ANE | 190 MB |
+| `fast` | FP16 | 0,72 s | 1,04 s | ANE | 190 MB |
+| `low` | FP16 | 0,72 s | 1,04 s | ANE | 190 MB |
+
+La latencia se calcula como `(chunk + right_context) × 80 ms`. Los builds split incluyen `pre_encode_proj_t.bin` (2,00 MB) y `learnable_sil_emb.bin` (2 KB).
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de 31 capas con embeddings rotatorios (RoPE) diseñado para diarización de hablantes en streaming, con una resolución de salida de 10 ms y capacidad para hasta 8 hablantes. La arquitectura sigue el paradigma Sortformer, que procesa audio en chunks con un contexto derecho (right context) y mantiene un estado interno (FIFO y caché de hablantes) para la coherencia entre segmentos. El modelo original fue entrenado por NVIDIA; no se dispone de detalles sobre el número de tokens, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+El modelo subyacente es un Sortformer en streaming de NVIDIA: un Transformer de 31 capas con RoPE y ~100 M de parámetros que produce salidas de diarización a resolución de 10 ms, con soporte para hasta 8 hablantes. La conversión a Core ML mantiene los pesos originales (`nvidia/Nemotron-3-Diarization@52a43267`) y reorganiza el grafo en dos variantes: monolítica (FP16) y split-graph (W8A8), esta última particionada para ejecutar el 100 % del Transformer en el Apple Neural Engine.
 
-La conversión a Core ML introduce varias optimizaciones técnicas: los presets monoliticos usan FP16 con entrada/salida FP16 y empaquetado de estado sin gather (gather-free state packing), mientras que los presets split-graph dividen el grafo para ejecutar solo el transformer W8A8 en ANE, dejando el pre-encode, el apilado de features y las máscaras en CPU host vía Accelerate. La cuantización W8A8 se calibra sobre habla densa multihablante y se aplica a operaciones lineales y convolucionales. Los presets comparten el mismo checkpoint upstream (`nvidia/Nemotron-3-Diarization@52a43267`) y difieren únicamente en la forma del buffer de streaming y la partición del grafo.
+No se dispone en la información proporcionada de datos sobre el número de tokens o horas de audio de entrenamiento, la composición del dataset ni si se aplicó RLHF/DPO. La innovación técnica destacable de esta conversión es el particionado split-graph con cuantización W8A8 que reduce el payload a la mitad y mantiene precisión equivalente a FP16 en el benchmark AMI ES2004a (DER de 30,90 % / 30,74 %, 4/4 hablantes). El modelo incluye además detección de actividad de voz (voice-activity-detection) como pipeline asociado.
 
 ## Capacidades
 
-- Diarización de hablantes en streaming con hasta 8 interlocutores simultáneos.
-- Detección de actividad de voz (VAD) integrada, con pipeline `voice-activity-detection`.
-- Procesamiento por chunks con latencia configurable desde 1,04 s hasta 30,40 s según preset.
-- Ejecución totalmente en dispositivo: ANE o GPU en Apple Silicon, sin conexión a red.
-- Memoria acotada O(1) para audio largo: una hora de audio usa 111,7 MB de huella física en preset `offline`.
-- Soporte de sesiones de streaming aisladas por flujo (`makeStreamingSession()`), adecuado para múltiples fuentes de audio concurrentes.
-- Integración con la librería BuilderHelmAudio en Swift para macOS 14+ e iOS 17+.
-- No se especifican capacidades de tool calling, agentes, multilingüismo explícito ni otras modalidades (visión, audio generativo).
+- Diarización de hablantes en streaming y en modo offline, con hasta 8 hablantes simultáneos.
+- Resolución temporal de 10 ms en las salidas de diarización.
+- Detección de actividad de voz (VAD) como parte del pipeline.
+- Ejecución en dispositivo (on-device) en Apple Silicon, con aceleración en Neural Engine y GPU.
+- Dos modos de operación: diarización de ficheros en memoria acotada O(1) y sesiones de streaming aisladas por flujo.
+- Múltiples presets con distintos compromisos de latencia (desde 1,04 s hasta 30,40 s) y throughput.
+- No se mencionan capacidades de generación de texto, razonamiento, código, visión ni tool calling: es un modelo específico de audio.
 
 ## Casos de uso
 
-- Transcripción de reuniones con etiquetado de hablantes: el preset `offline` procesa una hora de audio en 3,13 s en M5 con memoria acotada, ideal para post-procesar grabaciones y asignar turnos de palabra.
-- Streaming en vivo para subtitulado: el preset `fast` ofrece latencia de 1,04 s con FIFO compacto de 40 frames, adecuado para mostrar quién habla en tiempo real durante videoconferencias.
-- Aplicaciones móviles de notas de voz: el preset `c128-split-w8a8` (95 MB, 100 % ANE) cabe en iOS 17+ y permite diarizar entrevistas o reuniones en el propio dispositivo sin enviar audio a la nube.
-- Análisis de llamadas de atención al cliente: con 8 hablantes soportados y resolución de 10 ms, se pueden separar agentes y clientes en grabaciones multicanal y calcular tiempos de habla por participante.
-- Investigación en ciencias sociales: la diarización offline de alta velocidad (1.142× RT) permite procesar grandes corpus de audio en lotes con hardware Apple, facilitando estudios de interacción conversacional.
-- Integración en pipelines de accesibilidad: el streaming de baja latencia (1,04 s) y la ejecución en ANE habilitan subtitulado en directo con identificación de hablante en dispositivos Apple sin conexión.
-- Edición de pódcasts y vídeo: la diarización por turnos permite separar pistas de voz automáticamente y aplicar procesado por hablante (ecualización, compresión) en flujos de postproducción.
+- Transcripción de reuniones en macOS: el preset `c128-split-w8a8` permite diarizar ficheros de audio en memoria acotada O(1) y con 97,5 MB de descarga, integrándose en aplicaciones de notas de reunión que necesitan separar intervinientes sin enviar audio a la nube.
+- Streaming en tiempo real en iOS: `fast32-split-w8a8` ofrece 2,88 s de latencia con ejecución 100 % en Neural Engine, adecuado para apps de grabación o asistencia en directo que etiquetan hablantes mientras se captura el audio.
+- Procesamiento por lotes de grandes volúmenes en Mac: el preset `offline` en GPU alcanza 1.150× tiempo real (3,13 s por hora de audio), útil para diarizar archivos de entrevistas, podcasts o grabaciones de call center en pipelines batch.
+- Atención al cliente y análisis de llamadas: la diarización con hasta 8 hablantes y VAD permite segmentar conversaciones telefónicas y medir tiempos de habla por agente antes de pasar el texto a un sistema de análisis.
+- Subtitulado y edición de vídeo: la resolución de 10 ms y la salida por hablante facilitan la generación de pistas de subtítulos diferenciadas por interlocutor en editores de vídeo para macOS.
+- Investigación en procesamiento de audio: los 7 presets permiten comparar configuraciones de latencia y precisión (FP16 frente a W8A8) sobre el mismo modelo base, útil para estudios de eficiencia en dispositivos.
+- Aplicaciones de accesibilidad: la ejecución local en iOS 17+ permite etiquetar hablantes en tiempo real en apps de transcripción para personas con discapacidad auditiva sin coste de servidor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card y se evaluaron en AMI ES2004a (Mix-Headset, 17,5 minutos, 4 hablantes, referencias XML oficiales de AMI). La tabla siguiente resume los presets:
+Los únicos datos de precisión publicados en la información disponible son sobre AMI ES2004a:
 
-| Preset | Peso | Audio/llamada | Latencia | Cómputo | RTFx (M5) | DER AMI (0,25 s) | DER AMI (0 s) | Huella física |
-|---|---|---|---|---|---|---|---|---|
-| `offline` | 199 MB | 27,20 s | 30,40 s | GPU | 1.142× | 30,88 % | 34,53 % | 108 MB |
-| `c128-split-w8a8` | 95 MB | 10,24 s | 10,56 s | ANE | 506× | 30,90 % | 34,49 % | 44 MB |
-| `fast128` | 199 MB | 10,24 s | 10,56 s | ANE | 422× | 30,95 % | 34,56 % | 25 MB |
-| `fast32-split-w8a8` | 95 MB | 2,56 s | 2,88 s | ANE | 235× | 30,74 % | 34,40 % | 21 MB |
-| `fast32` | 199 MB | 2,56 s | 2,88 s | ANE | 198× | 30,74 % | 34,42 % | 45 MB |
-| `fast` | 199 MB | 0,72 s | 1,04 s | ANE | 65× | 31,00 % | 34,74 % | 43 MB |
-| `low` | 199 MB | 0,72 s | 1,04 s | ANE | 24× | 31,03 % | 34,70 % | 27 MB |
+| Metrica | Valor |
+|---|---|
+| DER en AMI ES2004a (W8A8 split) | 30,90 % / 30,74 % |
+| Hablantes detectados | 4 / 4 |
+| Throughput `c128-split-w8a8` | 506× tiempo real (2,07 s para 17,5 min de audio) |
+| Huella fisica maxima `c128-split-w8a8` | 43,8 MB |
+| Throughput `offline` (GPU) | 1.150× tiempo real (3,13 s por hora de audio) |
+| Huella fisica maxima `offline` | 111,7 MB |
 
-Nota: la model card indica que NVIDIA reporta ~9,25–9,75 % DER usando referencias de alineación forzada en las 16 reuniones de test de AMI; los valores de la tabla usan segmentos XML crudos de AMI y no son directamente comparables. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no es de lenguaje.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, comparativas con otros modelos de diarización) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/espacio: los presets monoliticos FP16 ocupan 199 MB de pesos; los split W8A8 ocupan 95 MB. La huella física en ejecución va de 21 MB a 108 MB según preset.
-- GPU recomendadas: Apple Silicon M1–M5 (ANE o GPU). El preset `offline` requiere GPU porque excede el límite de secuencia de ANE; el resto puede ejecutarse en ANE.
-- Cabe en hardware de consumo: sí, en cualquier Mac con Apple Silicon (M1 o superior) y en dispositivos iOS 17+ compatibles con ANE.
-- Opciones de despliegue: Core ML nativo, librería BuilderHelmAudio (Swift). No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: desde 1,04 s de latencia en streaming (`fast`, `low`) hasta 30,40 s en `offline`; throughput de hasta 1.142× tiempo real en M5 con `offline`. El preset `c128-split-w8a8` alcanza 506× RT en ANE con 95 MB.
+- VRAM/almacenamiento: 97,5 MB de descarga para los presets W8A8 split (más 2 MB de `pre_encode_proj_t.bin`); 190 MB para los presets FP16 monolíticos. Huella física máxima en ejecución de 43,8 MB (W8A8) y 111,7 MB (offline).
+- GPU recomendadas: Apple Silicon con Neural Engine (validado en un Mac con M5 físico, modos `CPU_AND_NE` y `ALL`). Los presets `offline` requieren GPU.
+- Cabe en hardware de consumo: sí, en cualquier Mac con Apple Silicon (macOS 14+) y en dispositivos iOS 17+.
+- Opciones de despliegue: Core ML con la librería Swift BuilderHelmAudio (carga de presets, diarización de ficheros y sesiones de streaming). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: latencias por preset entre 1,04 s (`fast`, `low`), 2,88 s (`fast32`, `fast32-split-w8a8`), 10,56 s (`fast128`, `c128-split-w8a8`) y 30,40 s (`offline`); throughput de hasta 506× tiempo real en ANE y 1.150× en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/streaming | DER (AMI) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nemotron 3 Diarization Core ML (este) | ~100 M | Streaming, chunks de 0,72–27,2 s; 8 hablantes | 30,74–31,03 % (XML crudo) | OpenMDW-1.1 | Hugging Face (Core ML) |
-| nvidia/Nemotron-3-Diarization (original) | ~100 M | Streaming, 8 hablantes | ~9,25–9,75 % (alineación forzada) | No disponible en la información | Hugging Face (NVIDIA) |
-| pyannote/speaker-diarization-3.1 | No disponible | Offline, pipeline por etapas | No disponible en la información | No disponible en la información | Hugging Face |
-| NeMo Sortformer (NVIDIA) | No disponible | Streaming, hasta 4 hablantes | No disponible en la información | No disponible en la información | NVIDIA NeMo |
-
-La comparativa con alternativas es limitada porque no se dispone de datos de rendimiento de otros modelos en la información proporcionada. El modelo original de NVIDIA reporta un DER mucho menor con referencias de alineación forzada, pero la metodología difiere de la usada en esta conversión.
+No se dispone en la información proporcionada de datos de modelos comparables de diarización (parámetros, contexto, rendimiento, licencia) para establecer una comparativa fiable. La única referencia disponible es el modelo base `nvidia/Nemotron-3-Diarization`, del que esta conversión hereda los pesos y la arquitectura (~100 M parámetros, 31 capas, hasta 8 hablantes, 10 ms de resolución), diferenciándose en el formato Core ML, la cuantización W8A8 y la ejecución en Neural Engine.
 
 ## Limitaciones y advertencias
 
-- El DER reportado en AMI ES2004a (30,74–31,03 %) usa segmentos XML crudos y no es directamente comparable con el ~9,25–9,75 % de NVIDIA con alineación forzada; el rendimiento real puede variar según la calidad de las referencias.
-- La diarización está limitada a 8 hablantes simultáneos; escenarios con más interlocutores pueden degradar la precisión.
-- El preset `offline` solo funciona en GPU (no en ANE) por exceder el límite de secuencia; en dispositivos iOS puede no estar disponible.
-- La licencia OpenMDW-1.1 debe revisarse para uso comercial; no se detallan restricciones específicas en la información disponible.
-- Riesgo de confusión entre hablantes con voces similares o solapamientos frecuentes, inherente a los sistemas de diarización.
-- No se especifican sesgos conocidos ni limitaciones de idioma; la diarización es en principio independiente del idioma, pero no hay validación multilingüe en la información.
-- La conversión depende de la librería BuilderHelmAudio y de Core ML; no es portable a otros runtimes sin reconversión.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la diarización puede producir asignaciones erróneas de hablante en audio con solapamiento o ruido; el único dato de precisión disponible es el DER de ~30,7-30,9 % en AMI ES2004a.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; la ventana de streaming está acotada por la FIFO (40 o 264 frames según preset) y la latencia depende del preset elegido.
+- Restricciones de licencia: OpenMDW 1.1; deben revisarse los términos de esta licencia antes de uso comercial, así como las condiciones del modelo base de NVIDIA.
+- Caveats para producción: los presets están compilados para macOS 14+ e iOS 17+; la validación se ha realizado únicamente en un Mac con M5 físico (`CPU_AND_NE` y `ALL`), por lo que el rendimiento en otros chips Apple Silicon no está verificado en la información disponible. El preset `offline` es solo para GPU. Los builds split requieren descargar también `pre_encode_proj_t.bin` y `learnable_sil_emb.bin`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BuilderHelm/nemotron-3-diarization-coreml
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Paper referenciado (arXiv:2507.18446): https://arxiv.org/abs/2507.18446
 - Perfil del autor: https://huggingface.co/BuilderHelm
+- Repositorio Swift: https://github.com/BuilderHelm/BuilderHelmAudio
+- ZenVoice (homepage): https://getzenvoice.com
+- ZenVoice (descarga para Mac): https://getzenvoice.com/download
+- Paper de referencia: https://arxiv.org/abs/2507.18446

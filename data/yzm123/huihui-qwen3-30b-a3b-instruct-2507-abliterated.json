@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "YzM123/Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated",
+  "slug": "yzm123-huihui-qwen3-30b-a3b-instruct-2507-abliterated",
+  "author": "YzM123",
+  "url": "https://huggingface.co/YzM123/Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated",
+  "created_at": "2026-12-19T04:06:08.000Z",
+  "updated_at": "2026-12-19T04:06:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_moe",
+    "text-generation",
+    "abliterated",
+    "uncensored",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30532122624,
+  "parameters_human": "30.53B",
+  "storage_bytes": 61078000382,
+  "storage_human": "61.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

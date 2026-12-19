@@ -2,111 +2,113 @@
 
 ## Resumen
 
-humanizer 12B es un modelo de generacion de texto especializado en reescritura de borradores generados por IA para que suenen como escritos por una persona, manteniendo intactos numeros, fechas, nombres y citas. Es un fine-tune de Gemma 4 12B desarrollado por el usuario jialinyyzz, y esta version concreta (Harsha001/humanizer-12b-ROCmFPX) es una cuantizacion en formatos ROCmFPX publicada por Harsha001 para GPUs AMD.
+humanizer-12b-ROCmFPX es una cuantización en formato ROCmFPX del modelo humanizer v2 de 12B parámetros, desarrollado originalmente por jialinyyzz y empaquetado por Harsha001 para GPUs AMD. El modelo base es un fine-tune de Gemma 4 12B orientado a reescribir borradores generados por IA en inglés y chino para que suenen a texto humano, preservando cifras, fechas, nombres y citas. Resuelve el problema de detectabilidad y uniformidad estilística del texto sintético en flujos editoriales y de publicación.
 
-El modelo resuelve un problema concreto: eliminar el estilo "de IA" de textos en ingles y chino sin alterar los hechos verificables que contienen. Con 11.907.350.904 parametros y licencia Apache 2.0, es relevante ahora porque las cuantizaciones ROCmFPX permiten ejecutarlo en GPUs AMD de consumo y en APUs como Strix Halo, algo historicamente limitado en el ecosistema llama.cpp.
+La relevancia de esta variante concreta es su enfoque en hardware AMD: emplea tipos de peso de baja precisión del fork ROCmFPX de llama.cpp (Vulkan y HIP/ROCm), con escalas por tensor que mejoran notablemente la fidelidad respecto a cuantizaciones ROCmFPX sin escalar. El repositorio incluye cuatro archivos GGUF de 8, 6 y 4 bits, con métricas de divergencia KL frente a BF16 medidas sobre wikitext-2.
 
-Esta ficha se centra en la variante cuantizada ROCmFPX, que requiere un fork especifico de llama.cpp y no es un release oficial del modelo original.
+El modelo tiene 11.907.350.904 parámetros, licencia Apache 2.0, soporte de inglés y chino, y un tamaño de repositorio de 35,2 GB. Es una opción específica para despliegue en GPUs AMD (incluida Strix Halo) con requisitos de fork concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Gemma 4 12B; detalles internos no disponibles) |
+| Arquitectura | Transformer decoder-only (fine-tune de Gemma 4 12B; detalles internos no disponibles) |
 | Parametros totales | 11.907.350.904 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de ejecucion usa `-c 8192` |
-| Tipos de cuantizacion | Q8_0 ROCmFPX, Q6_0 ROCmFPX (etiquetado Q6_K), ROCmFP4 STRIX, ROCmFP4 FAST |
+| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`) |
+| Tipos de cuantizacion | ROCmFPX 8-bit, ROCmFPX 6-bit (`Q6_0_ROCMFPX`), ROCmFP4 4-bit (receta STRIX y FAST); matriz compartida en Q8_0, Q6_K o ROCmFP4 según archivo |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tipos ROCmFPX con escalas por tensor) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (ROCmFPX) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base: solo indica que humanizer v2 es un fine-tune de Gemma 4 12B orientado a reescritura de texto en ingles y chino. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni si se empleo RLHF o DPO.
+El modelo base es un fine-tune de Gemma 4 12B, una arquitectura transformer decoder-only. La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si se emplearon técnicas de RLHF o DPO. La tarea objetivo es la reescritura de texto: transformar borradores escritos por IA en inglés y chino para que lean como escritos por una persona, manteniendo invariantes factuales (números, fechas, nombres y citas).
 
-La innovacion tecnica destacable de esta variante es el esquema de cuantizacion ROCmFPX. ROCmFPX almacena una escala por bloque de pesos como float de 8 bits (UE4M3) con paso minimo 2^-10. Como los pesos de este modelo son pequenos (el mayor valor tipico de un bloque de 32 ronda 0,02-0,04), una cuantizacion ROCmFPX estandar satura las escalas y degrada la precision. La solucion aplicada multiplica cada matriz de pesos por una potencia de dos (2^7 a 2^10) antes de cuantizar y guarda la inversa como `<name>.scale`, que el fork multiplica de vuelta tras el producto de matrices. La matriz de embedding y salida compartida no admite esa escala y usa tipos estandar de llama.cpp: Q8_0 en el archivo de 8 bits, Q6_K en los de 6 bits y STRIX, y ROCmFP4 en el FAST.
-
-Las cuantizaciones se generaron con `llama-quantize --imatrix` desde el BF16 del autor, con una importance matrix calculada sobre texto general (`calibration_datav3`) en fragmentos de 512 tokens, usando `LLAMA_ROCMFPX_TENSOR_SCALE=1`. El tokenizer, la plantilla de chat y los valores de muestreo por defecto se heredan sin cambios del GGUF original.
+La innovación técnica de esta variante reside en la cuantización. ROCmFPX almacena una escala por bloque de pesos en float de 8 bits (UE4M3) con paso mínimo 2^-10. Como los pesos de este modelo son pequeños (el máximo típico en un bloque de 32 está entre 0,02 y 0,04), las escalas de 8 bits no permiten pasos suficientemente finos. La solución aplicada multiplica cada matriz de pesos por una potencia de dos (2^7 a 2^10) antes de cuantizar y guarda la inversa como `<nombre>.scale`, que el fork vuelve a aplicar tras el producto de matrices. La matriz de embedding/output compartida no admite esa escala y usa un tipo estándar de llama.cpp. Las cuantizaciones se generaron con `llama-quantize --imatrix` sobre una matriz de importancia derivada de `calibration_datav3`, partiendo del BF16 oficial.
 
 ## Capacidades
 
-- Generacion de texto y reescritura estilistica: transforma borradores con estilo de IA en texto con tono humano.
-- Preservacion de hechos: mantiene numeros, fechas, nombres, anios e importes; la model card reporta una prueba con cinco hechos (fecha, recuento, nombre, anio e importe) que pasan en todos los archivos cuantizados con decodificacion greedy en CPU.
-- Multilingue limitado a ingles y chino.
-- Conversacional: etiquetado como `conversational` en el Hub.
-- Compatible con endpoints (`endpoints_compatible`).
-- No se mencionan soporte de tool calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
+- Generación de texto y reescritura estilística en inglés y chino.
+- Preservación de hechos en la reescritura: la model card reporta que un borrador de prueba con cinco hechos (fecha, recuento, nombre, año e importe) conservó los cinco en todos los archivos con decodificación greedy.
+- Conversación multi-turno (etiqueta `conversational` en el Hub).
+- Compatibilidad con endpoints (`endpoints_compatible`).
+- Plantilla de chat y valores de muestreo por defecto heredados del GGUF de los autores.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Limpieza de borradores generados por IA en flujos editoriales: el modelo reescribe el texto manteniendo cifras y citas, por lo que puede insertarse como paso final antes de publicar contenido asistido por IA.
-- Redaccion de articulos y notas de prensa en ingles o chino: se le entrega un borrador y devuelve una version con estilo humano, reduciendo la deteccion automatica de texto sintetico.
-- Localizacion de contenido entre ingles y chino: el soporte bilingue permite reescribir y adaptar textos en ambos idiomas.
-- Generacion de documentacion tecnica con datos verificables: al conservar numeros y nombres, es adecuado para resumenes o informes donde los hechos no pueden alterarse.
-- Despliegue en hardware AMD de consumo o Strix Halo: las cuantizaciones ROCmFP4 de 6,3-6,7 GB permiten ejecutar el modelo en GPUs AMD con poca VRAM mediante el fork ROCmFPX con backend Vulkan o HIP/ROCm.
-- Evaluacion de cuantizaciones de bajo bit: los archivos incluyen metricas KL frente a BF16, utiles como caso de estudio para investigacion en cuantizacion.
-- Procesamiento por lotes de textos en servidores AMD: con `llama-server` y `-ngl 999` se puede servir el modelo para reescritura masiva.
+- Reescritura editorial de borradores asistidos por IA: el modelo transforma texto sintético en prosa con variación estilística humana manteniendo cifras y citas, adecuado para redacciones que publican contenido revisado por humanos.
+- Localización de contenido entre inglés y chino: al soportar ambos idiomas y conservar invariantes factuales, sirve para adaptar comunicados o artículos manteniendo datos verificables.
+- Despliegue en estaciones de trabajo AMD: los archivos ROCmFPX con escalas por tensor permiten ejecutar el modelo en GPUs AMD vía Vulkan o HIP/ROCm, incluida Strix Halo, donde las cuantizaciones estándar pueden no aprovechar el hardware.
+- Generación de variantes de texto para pruebas A/B: producir múltiples reformulaciones de un mismo borrador para evaluar preferencia de lectores sin alterar los datos del original.
+- Enmascarado de estilo en pipelines de contenido: integrar el modelo como paso de post-procesado tras un generador para reducir marcadores estilísticos típicos de texto IA antes de la publicación.
+- Prototipado con memoria limitada: el archivo Q4_0 ROCmFP4 FAST (6,3 GB) permite ejecutar el modelo en GPUs con poca VRAM priorizando velocidad sobre fidelidad.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de fidelidad de cuantizacion frente al BF16 del autor, medidas con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de wikitext-2:
+Métricas de fidelidad frente al BF16 de los autores (divergencia KL sobre 40 fragmentos de 512 tokens de wikitext-2, y porcentaje de mismo token top):
 
 | Archivo | Tamano | KL a BF16 | Mismo token top |
 |---|---:|---:|---:|
-| Q8_0 ROCmFPX | 12,3 GB | 0,00024 | 99,3% |
-| Q6_K ROCmFPX (Q6_0) | 9,8 GB | 0,0023 | 97,8% |
-| Q4_0 ROCmFP4 STRIX | 6,7 GB | 0,040 | 91,9% |
-| Q4_0 ROCmFP4 FAST | 6,3 GB | 0,047 | 90,8% |
-| Stock Q8_0 | 12,7 GB | 0,00064 | 98,8% |
-| Stock Q6_K | 10,0 GB | 0,0026 | 97,8% |
-| Stock Q4_K_M | 7,4 GB | 0,0186 | 94,1% |
+| humanizer-12b-Q8_0_ROCMFPX | 12,3 GB | 0,00024 | 99,3% |
+| humanizer-12b-Q6_K_ROCMFPX | 9,8 GB | 0,0023 | 97,8% |
+| humanizer-12b-Q4_0_ROCMFP4_STRIX | 6,7 GB | 0,040 | 91,9% |
+| humanizer-12b-Q4_0_ROCMFP4_FAST | 6,3 GB | 0,047 | 90,8% |
 
-Comparativa del efecto de las escalas por tensor (KL a BF16):
+Comparación con cuantizaciones estándar de llama.cpp medidas del mismo modo:
+
+| Archivo stock | Tamano | KL a BF16 | Mismo token top |
+|---|---:|---:|---:|
+| Q8_0 | 12,7 GB | 0,00064 | 98,8% |
+| Q6_K | 10,0 GB | 0,0026 | 97,8% |
+| Q4_K_M | 7,4 GB | 0,0186 | 94,1% |
+
+Efecto de las escalas por tensor en ROCmFPX (KL a BF16):
 
 | Precision | ROCmFPX sin escalas | ROCmFPX con escalas |
 |---|---:|---:|
-| 8 bits | 0,0112 | 0,00024 |
-| 6 bits | 0,0080 | 0,0023 |
-| 4 bits STRIX | 0,053 | 0,040 |
-| 4 bits FAST | 0,064 | 0,047 |
+| 8-bit | 0,0112 | 0,00024 |
+| 6-bit | 0,0080 | 0,0023 |
+| 4-bit STRIX | 0,053 | 0,040 |
+| 4-bit FAST | 0,064 | 0,047 |
 
-En 4 bits, el Q4_K_M estandar (KL 0,0186) sigue mas cerca del BF16 que los ROCmFP4 de este repo; estos priorizan tamano y velocidad en GPUs AMD.
+A 4 bits, un Q4_K_M estándar (KL 0,0186) permanece más cerca del BF16 que los archivos ROCmFP4, que priorizan tamaño y velocidad en AMD. No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 12,3 GB para Q8_0, 9,8 GB para Q6_K, 6,7 GB para Q4_0 ROCmFP4 STRIX y 6,3 GB para Q4_0 ROCmFP4 FAST, mas overhead de contexto y KV cache (el ejemplo usa `-c 8192`).
-- GPU recomendadas: GPUs AMD con soporte ROCm/Vulkan; la model card cita `gfx1151` (Strix Halo) y `gfx1100` (RX 7900). No se mencionan modelos NVIDIA.
-- Cabe en GPU de consumo: los archivos de 4 bits (6,3-6,7 GB) caben en GPUs AMD de consumo con 8 GB o mas; el de 8 bits requiere unos 12-13 GB.
-- Opciones de despliegue: fork HarshaVardhan3002/ROCmFPX de llama.cpp (build con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`), servidor `llama-server`. No compatible con llama.cpp estandar, LM Studio, Ollama ni otras builds ROCmFPX sin las escalas por tensor.
-- Latencia y throughput: no disponibles.
-- Advertencia: los archivos no han sido probados en hardware AMD por el autor de la cuantizacion.
+- VRAM estimada: entre 6,3 GB (Q4 FAST) y 12,3 GB (Q8_0) solo para pesos; hay que añadir overhead de contexto y caché KV.
+- GPUs objetivo: AMD con soporte Vulkan o HIP/ROCm; la receta STRIX apunta a Strix Halo (gfx1151) y la model card menciona RX 7900 (gfx1100).
+- Cabe en GPUs de consumo con 8-12 GB o más según el archivo elegido; el Q4 FAST es el más ligero.
+- Despliegue: exclusivamente mediante el fork HV3002/ROCmFPX de llama.cpp (compilación con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON`); llama.cpp estándar, LM Studio, Ollama y otras builds de ROCmFPX pueden no cargar estos archivos.
+- Latencia y throughput: no disponibles; la model card no publica mediciones y advierte de que los archivos no se han probado aún en hardware AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| humanizer-12b-ROCmFPX (esta variante) | 11,9B | no disponible (ejemplo con 8192) | Apache 2.0 | GGUF ROCmFPX | Requiere fork de llama.cpp; orientado a AMD |
-| jialinyyzz/humanizer-GGUF (original) | 11,9B | no disponible | Apache 2.0 | GGUF estandar | Incluye QAT de 2, 3 y 4 bits; compatible con llama.cpp estandar |
-| jialinyyzz/humanizer (BF16) | 11,9B | no disponible | Apache 2.0 | safetensors/BF16 | Modelo base sin cuantizar |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| humanizer-12b-ROCmFPX (esta ficha) | 11,9B | no disponible | Apache 2.0 | GGUF ROCmFPX, requiere fork HV3002 |
+| jialinyyzz/humanizer (base) | ~12B (Gemma 4 12B fine-tune) | no disponible | Apache 2.0 | Pesos originales y GGUF estándar; incluye QAT de 2, 3 y 4 bits |
+| jialinyyzz/humanizer-GGUF | ~12B | no disponible | Apache 2.0 | GGUF estándar de llama.cpp, BF16 y cuantizaciones QAT |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de reescritura de texto en la informacion proporcionada.
+La ventaja de la variante ROCmFPX es el soporte nativo de tipos de baja precisión en AMD y la fidelidad superior del 8 y 6 bits frente a Q8_0 y Q6_K estándar; su desventaja es la dependencia de un fork concreto y la falta de validación en hardware AMD. No se dispone de modelos comparables de reescritura de texto en la información proporcionada más allá de las propias variantes del modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no hay indicacion de otros idiomas.
-- No hay datos de sesgos, alucinacion ni evaluaciones de seguridad en la model card.
-- Los archivos requieren un fork concreto de llama.cpp (HarshaVardhan3002/ROCmFPX, build del 23 de octubre de 2026 o posterior); no cargan en llama.cpp estandar, LM Studio ni Ollama.
-- No estan probados en hardware AMD todavia, segun el propio autor de la cuantizacion.
-- En 4 bits, los ROCmFP4 son menos fieles al BF16 que un Q4_K_M estandar; si la fidelidad importa mas que la velocidad, usar Q8_0, Q6_K o los archivos del autor original.
-- La cuantizacion se hizo con una importance matrix de texto general, no de datos de reescritura; el autor original uso datos propios de reescritura.
-- No es un release oficial de humanizer; todo el credito del modelo corresponde a sus autores.
-- La model card incluye una promocion de otro modelo (DeepSeek-V4.1-Flash-1214 para Strix Halo) sin relacion con esta ficha.
+- Archivos no probados en hardware AMD según la propia model card; el funcionamiento en GPUs reales está pendiente de validación.
+- Requieren HV3002/ROCmFPX compilado a partir del 23 de octubre de 2026 o posterior; otras builds pueden no cargarlos.
+- A 4 bits, las cuantizaciones ROCmFP4 son menos fieles al BF16 que un Q4_K_M estándar, por lo que conviene usar el 8 o 6 bits si la memoria lo permite.
+- Solo inglés y chino; no hay soporte documentado de otros idiomas.
+- El nombre `Q6_K_ROCMFPX` corresponde a pesos `Q6_0_ROCMFPX`, no a un Q6_K estándar.
+- Las métricas KL se midieron sobre texto general (wikitext-2), no sobre datos de reescritura; el rendimiento en la tarea objetivo puede diferir.
+- No es una release oficial del modelo; el crédito y los pesos originales pertenecen a jialinyyzz.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base Gemma 4 12B.
+- No se documentan salvaguardas específicas frente a alucinaciones en la reescritura; la preservación de hechos se validó solo en un borrador de prueba con cinco hechos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/humanizer-12b-ROCmFPX
 - Modelo base: https://huggingface.co/jialinyyzz/humanizer
-- GGUF original del autor: https://huggingface.co/jialinyyzz/humanizer-GGUF
-- Fork ROCmFPX usado: https://github.com/HarshaVardhan3002/ROCmFPX
-- ROCmFPX (referencia): https://github.com/charlie12345/ROCmFPX
+- GGUF oficiales de los autores: https://huggingface.co/jialinyyzz/humanizer-GGUF
+- Fork ROCmFPX (HV3002): https://github.com/HV3002/ROCmFPX
+- ROCmFPX (repositorio referenciado en la model card): https://github.com/charlie12345/ROCmFPX

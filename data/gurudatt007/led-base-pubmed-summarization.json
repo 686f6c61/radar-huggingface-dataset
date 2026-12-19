@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Gurudatt007/led-base-pubmed-summarization",
+  "slug": "gurudatt007-led-base-pubmed-summarization",
+  "author": "Gurudatt007",
+  "url": "https://huggingface.co/Gurudatt007/led-base-pubmed-summarization",
+  "created_at": "2026-12-18T23:48:49.000Z",
+  "updated_at": "2026-12-18T23:49:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "led",
+    "summarization",
+    "biomedical",
+    "en",
+    "dataset:ccdv/pubmed-summarization",
+    "base_model:allenai/led-base-16384",
+    "base_model:finetune:allenai/led-base-16384",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 161894745,
+  "parameters_human": "161.9M",
+  "storage_bytes": 647614116,
+  "storage_human": "648 MB",
+  "context_length": null,
+  "base_model": "allenai/led-base-16384",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

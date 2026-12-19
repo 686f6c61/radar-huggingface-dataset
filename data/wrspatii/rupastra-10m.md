@@ -2,90 +2,89 @@
 
 ## Resumen
 
-RUPASTRA Text-to-Image 10M es un modelo generativo de texto a imagen de tamano muy reducido (10.234.624 parametros, aproximadamente 10,23 millones) desarrollado por el usuario wrspatii y publicado en Hugging Face bajo licencia Apache 2.0. Su proposito es generar personajes de estilo pixel art a 128x128 pixeles a partir de descripciones textuales, inspirados en los personajes del ecosistema Nouns. El modelo se ha entrenado desde cero sobre el dataset `m1guelpf/nouns`, sin partir de un checkpoint preentrenado de mayor escala.
+RUPASTRA Text-to-Image 10M es un modelo compacto de generacion de imagen a partir de texto, desarrollado por el usuario wrspatii y publicado en Hugging Face. Genera personajes de estilo pixel-art a 128x128 píxeles RGB con una estetica inspirada en los personajes Nouns, partiendo de descripciones textuales en ingles. Con 10.234.624 parametros (unos 10,23 millones), el modelo se entrena desde cero sobre el conjunto de datos `m1guelpf/nouns`.
 
-La relevancia del modelo es fundamentalmente experimental: explora hasta que punto una arquitectura transformer muy compacta puede abordar generacion condicionada por texto cuando el dominio visual esta fuertemente restringido (paletas planas, formas geometricas, resolucion baja). Para ello incorpora componentes poco habituales en modelos de este tamano, como Grouped Query Dual-Attention (GQDA), RoPE-2D multimodal, decodificacion por parches espaciales 2x2 y weight tying entre embeddings.
+Su interes radica en que explora la generacion de imagen autoregresiva a muy pequena escala, empleando una arquitectura propia denominada Grouped Query Dual-Attention (GQDA), embeddings posicionales rotatorios 2D multimodales (RoPE-2D), decodificacion espacial por parches de 2x2 y un decodificador VQ-VAE. Es un proyecto de investigacion orientado a experimentar con arquitecturas de atencion agrupada y decodificacion de tokens de imagen, no un sistema listo para produccion.
 
-No es un modelo de proposito general ni compite con difusores o transformers multimodales de gran escala. Su interes esta en servir como banco de pruebas reproducible para arquitecturas autoregresivas de imagen con presupuesto de parametros minimo, y en su facilidad de ejecucion en hardware muy modesto dada su huella de pesos de aproximadamente 40 MB.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y codigo personalizado que requiere `trust_remote_code` para su ejecucion en transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GQDATextToImageForConditionalGeneration (transformer GQDA personalizado, autoregresivo) |
+| Arquitectura | Transformer GQDA personalizado (`GQDATextToImageForConditionalGeneration`) |
 | Parametros totales | 10.234.624 (~10,23 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 pasos autoregresivos (16x16 parches latentes); texto con longitud maxima de 64 tokens |
-| Tipos de cuantizacion | no disponible (no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, ~40 MB) |
+| Longitud de contexto | 64 tokens de texto; 256 pasos autoregresivos de imagen (secuencia expandida de 1.024 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, ~40 MB) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`) |
+
+Datos adicionales de configuracion: 8 capas de transformer, `d_model` = 288, 8 cabezas de query, 2 cabezas key-value, `ffn_dim` = 768 con activacion SwiGLU, tokenizador BPE propio con vocabulario de 828 tokens, rejilla latente de 16x16 y decodificador VQ-VAE con codebook de 8.192 entradas.
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer autoregresivo de 8 capas con `d_model = 288`, 8 cabezas de consulta y 2 cabezas KV (atencion agrupada), y una FFN SwiGLU de dimension 768. La innovacion principal es la Grouped Query Dual-Attention (GQDA), que combina atencion agrupada con un esquema de doble atencion sobre las representaciones multimodales. La posicion espacial se codifica mediante RoPE-2D, que aplica rotaciones separadas para los ejes horizontal y vertical, algo coherente con la naturaleza bidimensional de la imagen latente.
+El modelo emplea una arquitectura transformer propia con atencion Grouped Query Dual-Attention (GQDA), configurada con 8 cabezas de query y 2 cabezas key-value. La informacion posicional se gestiona mediante RoPE-2D multimodal, que cubre tanto la secuencia de texto como la rejilla espacial de tokens de imagen. La generacion de imagen es autoregresiva sobre una rejilla latente de 16x16 (256 pasos), con decodificacion espacial por parches de 2x2 que expande la secuencia a 32x32 (1.024 tokens de imagen). Los tokens latentes se decodifican a RGB 128x128 mediante un VQ-VAE tomado de `CompVis/ldm-super-resolution-4x-openimages` (subcarpeta `vqvae`, codebook de 8.192 entradas). Ademas, aplica weight tying en embeddings para reducir parametros.
 
-La generacion de imagen no opera pixel a pixel, sino sobre un espacio latente de 16x16 parches que se decodifican en bloques de 2x2, produciendo 32x32 = 1.024 tokens latentes a partir de 256 pasos autoregresivos. Esos latentes se reconstruyen a 128x128 RGB mediante un VQ-VAE externo, concretamente `CompVis/ldm-super-resolution-4x-openimages` (subcarpeta `vqvae`, codebook de 8.192 entradas). El tokenizador de texto es un BPE propio con vocabulario de 828 entradas y longitud maxima de 64 tokens. El modelo aplica weight tying sobre los embeddings.
-
-El entrenamiento se realizo desde cero durante 12 epocas y 9.348 pasos sobre el dataset `m1guelpf/nouns`, con un dropout de Classifier-Free Guidance de 0,1. La perdida final de entrenamiento fue de 1,1018 y la de evaluacion de 0,9337. No se documenta en la informacion disponible el uso de RLHF, DPO ni fases de alineacion posteriores, ni el numero exacto de tokens de entrenamiento.
+El entrenamiento se realizo desde cero sobre el dataset `m1guelpf/nouns` durante 12 epocas y 9.348 pasos totales, con un dropout de Classifier-Free Guidance (CFG) de 0,1. La perdida final de entrenamiento fue 1,1018 y la de evaluacion 0,9337. No se documenta el numero de tokens de entrenamiento ni el uso de RLHF o DPO; el autor advierte que estas perdidas no deben interpretarse como medidas directas de calidad de imagen ni de alineacion con el prompt.
 
 ## Capacidades
 
-- Generacion de imagenes de personajes pixel art a 128x128 RGB condicionadas por texto en ingles.
-- Control de atributos mediante prompt: forma de cabeza, color de cuerpo y tipo de fondo (por ejemplo, `cat-shaped head, red-colored body, warm background`).
-- Generacion autoregresiva sobre espacio latente con decodificacion VQ-VAE, lo que permite muestreo paso a paso y control de la secuencia latente.
-- Soporte de Classifier-Free Guidance en inferencia gracias al entrenamiento con CFG dropout de 0,1.
-- Capacidad multilingue: limitada al ingles; no se documenta soporte de otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision de entrada, audio ni otras modalidades adicionales.
+- Generacion de imagen a partir de texto (text-to-image) en resolucion 128x128 RGB.
+- Generacion de personajes de estilo pixel-art inspirados en Nouns (cabezas de formas diversas, colores de cuerpo y fondos).
+- Condicionamiento textual mediante prompts descriptivos en ingles (forma de cabeza, color de cuerpo, tipo de fondo).
+- Generacion autoregresiva de tokens de imagen con decodificacion espacial por parches 2x2.
+- Soporte de Classifier-Free Guidance (CFG) durante la inferencia, segun la configuracion de entrenamiento.
+- Capacidad de extraccion de caracteristicas (tag `feature-extraction`).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Generacion de avatares estilo Nouns para comunidades web3: el modelo produce personajes coherentes con la estetica del dataset de entrenamiento a partir de descripciones breves, util para prototipado rapido de identidades visuales.
-- Prototipado de assets para videojuegos pixel art: permite generar variaciones de personajes a 128x128 en milisegundos en hardware de consumo, sirviendo como primer borrador antes del retoque manual.
-- Investigacion en arquitecturas generativas compactas: su codigo y pesos de ~40 MB permiten reproducir experimentos de generacion autoregresiva condicionada en una sola GPU de gama baja, algo inviable con modelos de difusion de gran escala.
-- Docencia y divulgacion: sirve para ilustrar de extremo a extremo el pipeline texto -> tokens -> latentes -> VQ-VAE -> imagen con un coste computacional minimo.
-- Generacion de sprites para prototipos de juegos 2D: la resolucion nativa de 128x128 encaja con la escala tipica de sprites en juegos indie, y el estilo plano del dataset reduce la necesidad de posprocesado.
-- Pruebas de concepto de control por prompt en dominios restringidos: util para evaluar como responde un modelo pequeno a variaciones sistematicas de atributos (forma, color, fondo) sin la variabilidad de los difusores.
-- Benchmarking de tecnicas de atencion eficiente: la combinacion GQDA + RoPE-2D permite medir el impacto de la atencion agrupada en un modelo de 10 M de parametros con resultados reproducibles.
+- Investigacion en generacion de imagen autoregresiva compacta: sirve como banco de pruebas para estudiar como se comporta un transformer de ~10 M de parametros con decodificacion por parches y RoPE-2D en tareas text-to-image.
+- Generacion de avatares pixel-art para prototipos: el modelo produce personajes Nouns-like a 128x128 a partir de prompts simples, util para demos, pruebas de interfaz o material de prototipado.
+- Experimentacion con arquitecturas GQDA: permite validar variantes de atencion agrupada (8 query / 2 kv heads) en un modelo pequeno y entrenable en recursos modestos.
+- Estudio de embeddings posicionales multimodales: RoPE-2D aplicado conjuntamente a texto y rejilla espacial ofrece un caso concreto para analizar el efecto de la codificacion posicional en generacion de imagen.
+- Docencia y aprendizaje: con ~40 MB de pesos y 10 M de parametros, es un modelo manejable para ilustrar pipelines completos de text-to-image (tokenizador, transformer autoregresivo y VQ-VAE) en entornos educativos.
+- Generacion de sprites para juegos indie en fase conceptual: puede aportar ideas visuales rapidas de personajes pixel-art antes de un trabajo de arte final.
+- Evaluacion de decodificadores VQ-VAE: al reutilizar el VQ-VAE de `CompVis/ldm-super-resolution-4x-openimages`, permite comparar el impacto del decodificador en la calidad final de imagenes 128x128.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento: perdida final de entrenamiento de 1,1018 y perdida de evaluacion de 0,9337 tras 12 epocas y 9.348 pasos. No se proporcionan FID, CLIP score, IS ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta perdidas de entrenamiento (1,1018) y evaluacion (0,9337), sin metricas estandarizadas de generacion de imagen (FID, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para los pesos del modelo (~40 MB en safetensors); el VQ-VAE externo y las activaciones anaden un consumo marginal, por lo que cabe holgadamente en cualquier GPU con 2 GB o mas.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) o incluso CPU para inferencia puntual; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, y tambien en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (arquitectura custom con `custom_code`), dado que no se documentan conversiones a GGUF, Ollama, vLLM ni TGI. El VQ-VAE se carga por separado desde `CompVis/ldm-super-resolution-4x-openimages`.
-- Latencia y throughput estimados: no disponibles de forma oficial; por el tamano del modelo y los 256 pasos autoregresivos, la generacion deberia completarse en el orden de decimas de segundo a pocos segundos en GPU consumer, aunque no se aportan mediciones.
+- VRAM estimada para inferencia: muy baja; los pesos ocupan aproximadamente 40 MB en safetensors, por lo que la inferencia cabe holgadamente en cualquier GPU consumer (incluso con menos de 1 GB de VRAM libre, sumando el VQ-VAE decodificador).
+- GPU recomendadas: cualquier GPU moderna consumer (RTX 3060, RTX 4090, etc.) es mas que suficiente; tambien puede ejecutarse en CPU para pruebas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y en CPU.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requiere la implementacion GQDA personalizada); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. Con 256 pasos autoregresivos y un modelo de 10 M de parametros, la generacion deberia ser rapida en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RUPASTRA Text-to-Image 10M | ~10,23 M | 256 pasos latentes, 128x128 RGB | Autoregresivo GQDA + VQ-VAE | Apache 2.0 | Hugging Face |
-| Stable Diffusion 1.5 | ~860 M (UNet) | 512x512 RGB | Difusion latente | CreativeML OpenRAIL-M | Amplia |
-| PixArt-alpha | ~610 M | 1024x1024 RGB | Difusion transformer | OpenRAIL++ | Hugging Face |
-| Parti / modelos AR de imagen a gran escala | miles de millones | variable | Autoregresivo sobre tokens ViT | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia cualitativa de categoria (modelos text-to-image muy compactos orientados a pixel-art o dominios acotados), no se han encontrado alternativas directas con especificaciones verificables en la informacion disponible.
 
-La comparacion directa es limitada: RUPASTRA opera en un dominio visual muy restringido y con una resolucion mucho menor que los difusores citados, por lo que no es un sustituto funcional de estos. Su interes comparativo esta en el regimen de parametros (dos ordenes de magnitud por debajo) y en la simplicidad del pipeline.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| RUPASTRA 10M | 10,23 M | 64 tokens texto / 256 pasos imagen | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo genera personajes estilo Nouns a 128x128; no produce escenas, texto legible ni imagenes fotorrealistas.
-- Idioma: el tokenizador y el entrenamiento estan limitados al ingles; los prompts en castellano probablemente degraden la calidad de forma significativa.
-- Riesgo de alucinacion visual: al ser un modelo pequeno entrenado con una perdida de evaluacion de 0,9337, es esperable que ignore atributos del prompt o los combine de forma incorrecta.
-- Sesgos: el dataset `m1guelpf/nouns` tiene una distribucion acotada de formas, colores y fondos; el modelo reproducira esos sesgos y tendra dificultades con combinaciones fuera de distribucion.
-- Dependencia externa: requiere cargar el VQ-VAE de `CompVis/ldm-super-resolution-4x-openimages`, lo que anade una dependencia y posibles variaciones en la reconstruccion final.
-- Ejecucion con codigo remoto: la arquitectura es custom (`custom_code`), por lo que es necesario `trust_remote_code=True`; conviene auditar el codigo antes de usarlo en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero no se ofrece garantia alguna sobre la calidad ni sobre la originalidad de las imagenes generadas.
-- Madurez: el modelo tiene 62 descargas y 0 likes en el momento de la ficha, sin validacion externa ni benchmarks publicos; no se recomienda para produccion sin evaluacion propia.
+- Modelo experimental de investigacion: el autor indica explicitamente que no esta establecido como sistema de generacion de imagen listo para produccion.
+- Dominio muy acotado: entrenado solo con `m1guelpf/nouns`, por lo que las salidas reflejan la distribucion visual y tematica de ese dataset (personajes Nouns-like).
+- Resolucion limitada: 128x128 RGB, insuficiente para aplicaciones que requieran detalle fino.
+- Sensibilidad al prompt: la calidad y la adherencia al prompt pueden variar segun la redaccion y complejidad de la descripcion; solo se soporta ingles.
+- Evaluacion limitada: no hay benchmarks estandarizados de calidad de imagen ni estudios de sesgo.
+- Arquitectura personalizada: requiere cargar codigo propio (`custom_code`, `trust_remote_code`), lo que anade riesgo de mantenimiento y compatibilidad con versiones de transformers.
+- Riesgo de alucinacion visual: al ser un modelo generativo pequeno, puede producir atributos no solicitados o incoherencias entre prompt y resultado.
+- Licencia Apache 2.0: permite uso comercial, pero al reutilizar el VQ-VAE de `CompVis/ldm-super-resolution-4x-openimages` conviene revisar las condiciones de ese checkpoint decodificador.
+- Repositorio con 0 likes y 75 descargas en el momento de la consulta: comunidad y soporte muy reducidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wrspatii/rupastra-10M
+- Hugging Face: https://huggingface.co/wrspatii/rupastra-10M
 - Dataset de entrenamiento: https://huggingface.co/datasets/m1guelpf/nouns
-- VQ-VAE utilizado: https://huggingface.co/CompVis/ldm-super-resolution-4x-openimages
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Decodificador VQ-VAE: https://huggingface.co/CompVis/ldm-super-resolution-4x-openimages
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

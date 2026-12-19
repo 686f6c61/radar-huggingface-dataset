@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Zetacore44/fisica-nuclear",
+  "slug": "zetacore44-fisica-nuclear",
+  "author": "Zetacore44",
+  "url": "https://huggingface.co/Zetacore44/fisica-nuclear",
+  "created_at": "2026-12-18T21:10:34.000Z",
+  "updated_at": "2026-12-18T21:21:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2497281024,
+  "storage_human": "2.5 GB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

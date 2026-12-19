@@ -2,109 +2,109 @@
 
 ## Resumen
 
-SleepyCoconut-Qwen3-4B es un adaptador de razonamiento latente que se acopla sobre el modelo base Qwen3-4B de Alibaba Cloud. Lo desarrollan Brian Wasielewski y Jeff Bander, MD, y su proposito es anadir pasos de "pensamiento continuo latente" (metodo Coconut, arXiv:2412.06769) al modelo base sin modificar sus pesos originales. El adaptador ocupa 127,39 MiB y contiene 66,76 millones de parametros (1,66% del total de Qwen3-4B), distribuidos en 509 tensores FP16.
+SleepyCoconut-Qwen3-4B-adapter es un adaptador LoRA publicado por Brian Wasielewski y Jeff Bander que se aplica sobre el modelo base Qwen/Qwen3-4B de Alibaba Cloud. Su proposito es habilitar razonamiento en espacio latente continuo ("Coconut", Continuous Latent Thought) mediante pasos de pensamiento latente que se activan solo cuando el parametro de pasos latentes C es mayor que cero, permaneciendo completamente desactivado durante la decodificacion normal de tokens. El adaptador pesa 127,39 MiB (66,76 millones de parametros, un 1,66 % del modelo base) y se distribuye en formato safetensors en FP16.
 
-Tecnicamente es una LoRA de rango 32 y alpha 64 aplicada sobre las 36 capas del transformer de Qwen3-4B en siete proyecciones, mas un puente de pensamiento en la capa 0 (`CoconutThoughtBridge`) inspirado en el message gating de Inkling-2-Mini. La innovacion central es que el adaptador solo se activa durante los pasos de pensamiento latente continuo (C > 0) y se desactiva por completo durante la decodificacion de tokens, de modo que a C = 0 el modelo base opera sin ninguna modificacion numerica (max_abs_diff = 0.00000000).
-
-Su relevancia actual radica en que permite evaluar razonamiento latente sobre un modelo de 4B en Apple Silicon (via MLX) y en CUDA, con un coste de almacenamiento minimo y sin sacrificar el comportamiento original del modelo base. El adaptador es compatible de forma ortogonal con un segundo adaptador (SleepyInkling) para combinar refinamiento KV tipo wake-sleep con el pensamiento latente.
+El adaptador incorpora tres innovaciones tecnicas: LoRA solo-Coconut (r=32, alpha=64) sobre 36 capas y 7 proyecciones, un modulo CoconutThoughtBridge en la capa 0 inspirado en el MessageGate de Thinking Machines Lab, y decodificacion LoopCD (Loop-wise Contrastive Decoding). Funciona de forma autonoma sobre Qwen3-4B o apilado ortogonalmente sobre el adaptador SleepyInkling-Qwen3-4B sin solapamiento de claves. Su relevancia actual radica en que demuestra que es posible anadir razonamiento latente a un modelo de 4B parametros con un coste de almacenamiento minimo y sin degradar el comportamiento original cuando el modo latente esta desactivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=32, alpha=64) sobre transformer Qwen3-4B + puente de pensamiento en capa 0 |
-| Parametros totales | 66.759.168 (adaptador); base Qwen3-4B no disponible en la informacion |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en el adaptador; 21K RULER reportado para el adaptador Sleep combinado a C=0 |
-| Tipos de cuantizacion | no disponible (pesos en FP16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA sobre transformer Qwen3-4B + CoconutThoughtBridge en capa 0 |
+| Parametros totales | 66.759.168 (1,66 % del modelo base Qwen3-4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen/Qwen3-4B) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en FP16; cuantizacion del base segun MLX/CUDA) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP16, 509 tensores) |
-| Tamano del adaptador | 127,39 MiB (133.578.048 bytes) |
-| Modelo base | Qwen/Qwen3-4B |
-| Libreria | MLX (Apple Silicon) |
-| SHA-256 | 3052c8dd846520d372f8659fdbb07edab4abff2a3b976ddb267578456dd99680 |
+| Formato de pesos | safetensors (coconut_adapter.safetensors, 509 tensores FP16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador combina dos componentes. Por un lado, 504 tensores de LoRA de solo Coconut (r=32, alpha=64, 66.060.288 parametros) repartidos en 36 capas por 7 proyecciones. Por otro, 5 tensores del `CoconutThoughtBridge` en la capa 0 (anchor, step_embed, down, forget, gain; 698.880 parametros), un mecanismo de gating tipo tanh con rango 64 adaptado del message gating de Inkling-2-Mini. La clave de diseno es que la LoRA se activa exclusivamente durante los pasos de pensamiento latente continuo (C > 0) y se desactiva en la decodificacion de tokens, garantizando que a C = 0 el modelo base quede bit a bit inalterado.
+El adaptador se compone de 504 tensores LoRA solo-Coconut (r=32, alpha=64, 66.060.288 parametros distribuidos en 36 capas y 7 proyecciones) y 5 tensores del CoconutThoughtBridge en la capa 0 (anchor, step_embed, down, forget y gain, con 698.880 parametros). El bridge adapta el mecanismo de compuerta de mensajes tanh de rango 64 de Inkling-2-Mini para gestionar la recurrencia de pensamiento latente. La clave del diseno es que la LoRA se activa exclusivamente durante los pasos de pensamiento latente continuo (C > 0) y se desactiva durante la decodificacion de tokens, garantizando que con C = 0 el modelo base ejecute bit a bit sin modificaciones (max_abs_diff = 0.00000000).
 
-El entrenamiento sigue un curriculum Coconut en tres etapas (C en {2, 4, 6}, checkpoint en el paso 180) combinado con auto-destilacion Wake-KL de CoT completo (lambda_KL = 0.40). Se uso un conjunto de 3.338 ejemplos multi-dominio no contaminados: ProsQA (900), GSM8K (700), HotpotQA-train (500), ARC-Challenge (538), Tool Calling (350) y Code Tracing (350). El autor declara 0 de 570 solapamiento con MMLU y 0 de 40 solapamiento conceptual de problemas con ProsQA. El adaptador incorpora ademas decodificacion LoopCD (Loop-wise Contrastive Decoding, arXiv:2610.02185) como opcion de inferencia.
+El entrenamiento sigue un curriculum Coconut de tres etapas (C en {2, 4, 6}) hasta el paso 180, combinado con auto-destilacion Wake-KL de CoT completo (lambda_KL = 0,40) sobre 3.338 ejemplos multidominio no contaminados: ProsQA (900), GSM8K (700), HotpotQA-train (500), ARC-Challenge (538), Tool Calling (350) y Code Tracing (350). El checkpoint congelado tiene SHA-256 3052c8dd846520d372f8659fdbb07edab4abff2a3b976ddb267578456dd99680 y fue auditado con 0/N contaminacion train/eval en todos los benchmarks. Ademas del Coconut, incorpora decodificacion LoopCD (Loop-wise Contrastive Decoding) para mejorar la generacion de transformers con bucles.
 
 ## Capacidades
 
-- Razonamiento latente continuo: ejecuta pasos de pensamiento en espacio latente (C = 2, 4 o 6) antes de emitir la respuesta, sin generar tokens intermedios visibles.
-- Razonamiento sobre grafos y dependencias: mejora marcada en ProsQA DAG (tareas de razonamiento con estructura de grafo).
-- Trazado de codigo (Code Tracing): con el adaptador Sleep combinado reporta +8,3 pp y -42% de tokens.
-- Matematicas: 87,0% en GSM8K en el regimen C=0 con el adaptador Sleep combinado.
-- Tool calling / function calling: entrenado con 350 ejemplos de tool calling.
-- Razonamiento multi-hop: entrenado con HotpotQA-train (500 ejemplos).
-- Razonamiento cientifico: entrenado con ARC-Challenge (538 ejemplos).
-- Compatibilidad ortogonal: se apila con SleepyInkling sin claves solapadas (N=2, C=6).
-- Garantia zero-drift: a C=0 el modelo base queda numericamente intacto.
+- Razonamiento en espacio latente continuo mediante pasos de pensamiento Coconut (C = 2, 4, 6).
+- Razonamiento multi-paso con CoT clasico cuando C = 0 (comportamiento identico al base Qwen3-4B).
+- Soporte de tool calling y function calling (incluido en el dataset de entrenamiento con 350 ejemplos).
+- Capacidad de agentes y razonamiento multi-paso.
+- Razonamiento matematico (GSM8K) y de sentido comun (ARC-Challenge).
+- Razonamiento multi-hop sobre grafos y documentos (ProsQA, HotpotQA, 2WikiMultiHopQA, MuSiQue).
+- Trazado de codigo (Code Tracing).
+- Capacidades multilingues heredadas de Qwen3-4B (no detalladas en la informacion disponible).
+- Modo de pensamiento latente activable/desactivable por parametro C, con garantia de deriva cero cuando esta desactivado.
+- Integracion con el adaptador SleepyInkling-Qwen3-4B para refinamiento KV wake-sleep (N = 2).
 
 ## Casos de uso
 
-- Razonamiento sobre grafos y dependencias en produccion: para tareas tipo ProsQA donde el modelo debe recorrer relaciones encadenadas, el modo Coconut standalone (N=1, C=6) alcanza 70-74% frente al 19-24% del modelo base, con un coste de almacenamiento de solo 127 MiB.
-- Trazado y analisis de codigo: el adaptador permite seguir la ejecucion de programas paso a paso; combinado con Sleep mejora 8,3 pp y reduce un 42% los tokens generados en Code Tracing.
-- Evaluacion de razonamiento latente en investigacion: sirve como banco de pruebas reproducible para estudiar el metodo Coconut sobre un modelo de 4B, con checkpoint congelado y SHA-256 verificable.
-- Despliegue en Apple Silicon: al estar en formato MLX, permite ejecutar razonamiento latente en Macs con chip M-series sin GPU dedicada, con runners MLX y servidor HTTP compatible con OpenAI incluidos.
-- Asistentes con tool calling: los 350 ejemplos de entrenamiento en tool calling permiten usar el adaptador en pipelines donde el modelo debe invocar funciones externas tras razonar en latente.
-- Razonamiento matematico en el borde: con el adaptador Sleep combinado alcanza 87,0% en GSM8K a C=0, adecuado para asistentes educativos o de calculo en dispositivos con recursos limitados.
-- Prototipado de decodificacion LoopCD: permite experimentar con Loop-wise Contrastive Decoding (omega=0.25) sobre un modelo pequeno antes de escalar a modelos mayores.
+- Razonamiento multi-hop sobre documentacion tecnica: el adaptador mejora el rendimiento en tareas de preguntas multi-salto (2WikiMultiHopQA, MuSiQue, HotpotQA) gracias a los pasos de pensamiento latente, adecuado para sistemas de recuperacion aumentada que requieren encadenar evidencias de varias fuentes.
+- Generacion de codigo con trazado de ejecucion: el modelo incorpora entrenamiento especifico en Code Tracing (350 ejemplos) y mejora un 8,3 pp con un 42 % menos de tokens al apilarse sobre SleepyInkling, util para asistentes de depuracion que necesitan seguir el flujo de variables.
+- Agentes con tool calling: el dataset incluye 350 ejemplos de llamada a herramientas, por lo que el adaptador es adecuado para pipelines de agentes que alternan razonamiento y ejecucion de funciones.
+- Razonamiento matematico en produccion: con el adaptador SleepyInkling alcanza un 87,0 % en GSM8K con C = 0, y la version v3 reportada en la model card recupera hasta un 85 % en GSM8K (frente al 34 % de v2), adecuado para tutoria matematica o resolucion de problemas aritmeticos.
+- Evaluacion de razonamiento latente en investigacion: el adaptador es un banco de pruebas reproducible (SHA-256 fijado, 0/N contaminacion) para estudiar Coconut, LoopCD y refinamiento wake-sleep sobre un modelo de 4B.
+- Despliegue en Apple Silicon: el repositorio incluye runners MLX y un servidor HTTP compatible con OpenAI, adecuado para prototipado local en Mac con chip M-series sin GPU dedicada.
+- Clasificacion y respuesta a preguntas cientificas: el entrenamiento incluye ARC-Challenge (538 ejemplos), util para asistentes educativos de ciencias.
 
 ## Benchmarks y rendimiento
 
-Resultados del checkpoint Generalist v2 (paso 180), evaluacion greedy (temp = 0.0, enable_thinking = False), en MLX BF16 (M3 Ultra) y CUDA BF16 (GB10):
+Los datos de benchmarks de la model card estan parcialmente disponibles; se muestran los valores reportados para el checkpoint v2 y comparaciones con el adaptador SleepyInkling apilado:
 
-| Benchmark (n) | Wake (1,0) | Sleep (2,0) | Coconut standalone (1,6) | Sleep + Coconut (2,6) | Thought-CD (omega=0.25) |
-|---|---|---|---|---|---|
-| ProsQA DAG (100) | 19,0% / 24,0% | 17,0% / 22,0% | 70,0% / 74,0% | 73,0% / 78,0% | 72,0% / 73,0% |
-| Code Tracing | no disponible | no disponible | no disponible | +8,3 pp y -42% tokens vs. Wake | no disponible |
-| MMLU | no disponible | 75,4% (C=0) | no disponible | +1,8 pp vs. Wake | no disponible |
-| GSM8K | no disponible | 87,0% (C=0) | no disponible | no disponible | no disponible |
-| RULER | no disponible | 21K (C=0) | no disponible | no disponible | no disponible |
+| Benchmark | v2 standalone / apilado | Notas |
+|---|---|---|
+| GSM8K | 87,0 % (apilado con SleepyInkling, C = 0) | v2 standalone reporta regresiones; v3 recupera a 85 % |
+| RULER | 21K (apilado con SleepyInkling, C = 0) | — |
+| ProsQA | +3–4 pp (apilado vs base) | Mejora relativa |
+| Code Tracing | +8,3 pp y -42 % tokens (apilado) | Mejora relativa |
+| MMLU | +1,8 pp (apilado) | Mejora relativa |
+| 2WikiMultiHopQA QF | 28 % (v2) → 55 % (v3) | Datos de v3 mencionados en la model card |
+| MuSiQue QF | 61 % (35B-A3B v3) | Solo para la variante 35B-A3B |
+| ProsQA (35B-A3B) | 84 % | Solo para la variante 35B-A3B |
 
-En tareas de 0,5-3K tokens, el modo Coconut standalone (N=1, C=6) aporta aproximadamente el 85-90% de la mejora, mientras que el adaptador Sleep anade los puntos porcentuales adicionales indicados. La informacion proporcionada no incluye la tabla completa de resultados para el resto de benchmarks.
+Los resultados completos de la tabla audited no estan disponibles en la informacion proporcionada; los valores anteriores son los explicitamente citados en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador suma 127,39 MiB en FP16 sobre el modelo base Qwen3-4B; la VRAM total depende del base (no disponible en la informacion).
-- GPU recomendadas: el autor reporta evaluacion en M3 Ultra (MLX BF16) y GB10 (CUDA BF16); no se especifican otras GPU.
-- Compatibilidad consumer: el formato MLX esta pensado para Apple Silicon (chips M-series); cabe en equipos con memoria unificada suficiente para Qwen3-4B.
-- Opciones de despliegue: runners MLX y servidor HTTP compatible con OpenAI incluidos por el autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor reporta una reduccion del 42% de tokens en Code Tracing con el adaptador Sleep combinado, lo que implica menor coste de decodificacion en esa tarea.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 127,39 MiB en FP16 y se suma al modelo base Qwen3-4B (aproximadamente 8 GB en BF16, 4 GB en cuantizacion de 8 bits, 2,5 GB en 4 bits, estimaciones orientativas no confirmadas en la informacion).
+- GPU recomendadas: no especificadas; la model card menciona evaluacion en M3 Ultra (MLX BF16) y GB10 (CUDA BF16).
+- Compatibilidad con GPU de consumo: el modelo base Qwen3-4B cabe en GPUs de consumo con 8-16 GB de VRAM; el adaptador anade solo 127 MiB.
+- Opciones de despliegue: MLX (Apple Silicon, libreria principal del repo), CUDA BF16, runners HTTP compatibles con OpenAI incluidos en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card menciona una mejora de 1,79x en velocidad para la variante 35B-A3B, no para este adaptador de 4B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ProsQA DAG | GSM8K | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| SleepyCoconut-Qwen3-4B (adaptador) | 66,76M (adaptador) | no disponible | 73,0-78,0% (con Sleep) | 87,0% (con Sleep, C=0) | Apache-2.0 | safetensors MLX |
-| Qwen3-4B (base) | no disponible | no disponible | 19,0-24,0% | no disponible | Apache-2.0 | safetensors |
-| SleepyInkling-Qwen3-4B (adaptador) | 163,46 MiB | 21K RULER (C=0) | 17,0-22,0% | 87,0% (C=0) | Apache-2.0 | safetensors |
-
-La comparativa se limita a los modelos mencionados en la informacion proporcionada; no se dispone de datos de otras alternativas de razonamiento latente.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SleepyCoconut-Qwen3-4B-adapter (este) | 66,76M (adaptador) sobre 4B base | No disponible | GSM8K 87 % apilado; mejoras de +1,8 a +8,3 pp | Apache-2.0 | Hugging Face, MLX |
+| SleepyInkling-Qwen3-4B-adapter | 163,46 MiB (adaptador) sobre 4B base | No disponible | Base para el apilado; mejora con SleepyCoconut | Apache-2.0 | Hugging Face |
+| SleepyCoconut-Qwen3-4B-v3-adapter | Adaptador sobre 4B base | No disponible | GSM8K 85 %, 2Wiki QF 55 % | Apache-2.0 | Hugging Face |
+| SleepyCoconut-Qwen3.6-35B-A3B-adapter | Adaptador sobre MoE 35B-A3B | No disponible | GSM8K 95 %, ProsQA 84 %, MuSiQue 61 % | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-4B (base) | 4B | No disponible | Referencia base | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El adaptador solo aporta mejoras en tareas de razonamiento con pasos latentes (C > 0); a C = 0 se comporta exactamente como el modelo base.
-- Los benchmarks se evaluaron con enable_thinking = False y decodificacion greedy; el rendimiento puede variar con otras configuraciones.
-- El conjunto de entrenamiento es pequeno (3.338 ejemplos) y de dominio acotado; el autor declara ausencia de contaminacion, pero no se reportan evaluaciones fuera de los benchmarks citados.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico del adaptador.
-- La licencia Apache-2.0 permite uso comercial, pero el adaptador depende de Qwen3-4B, cuyos terminos deben respetarse por separado.
-- El formato MLX limita el despliegue nativo a Apple Silicon; para CUDA se reporta evaluacion en GB10, pero no se detallan los runners.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
-- El adaptador SleepyInkling es opcional y necesario para obtener los mejores resultados en GSM8K, MMLU y RULER a C=0.
+- El adaptador v2 presenta regresiones reportadas en GSM8K y en distribucion fuera de dominio (OOD); la model card recomienda usar v3 para produccion.
+- El repositorio v2 es inmutable (SHA-256 fijado) para reproducibilidad, por lo que no recibira mejoras.
+- El adaptador esta disenado para MLX en Apple Silicon; el soporte CUDA se limita a evaluacion BF16 y no se documentan optimizaciones de produccion.
+- Los datos de benchmarks completos no estan disponibles en la informacion proporcionada; solo se citan valores parciales.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-4B tiene sus propios terminos que deben respetarse.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma especificas en la informacion disponible.
+- El comportamiento con C > 0 puede diferir del base; la garantia de deriva cero solo aplica con C = 0.
+- El adaptador depende de la arquitectura exacta de Qwen3-4B y no es portable a otros modelos base sin reentrenamiento.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/bmswheart/SleepyCoconut-Qwen3-4B-adapter
-- Adaptador SleepyInkling: https://huggingface.co/bmswheart/SleepyInkling-Qwen3-4B-adapter
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio Hugging Face: https://huggingface.co/bmswheart/SleepyCoconut-Qwen3-4B-adapter
+- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Adaptador SleepyInkling-Qwen3-4B: https://huggingface.co/bmswheart/SleepyInkling-Qwen3-4B
+- Adaptador v3 4B: https://huggingface.co/bmswheart/SleepyCoconut-Qwen3-4B-v3-adapter
+- Adaptador 35B-A3B: https://huggingface.co/bmswheart/SleepyCoconut-Qwen3.6-35B-A3B-adapter
 - Paper Coconut (arXiv:2412.06769): https://arxiv.org/abs/2412.06769
-- Paper Sleep / Wake-Sleep KV Refinement (arXiv:2611.32802): https://arxiv.org/abs/2611.32802
+- Paper Wake-Sleep KV Refinement (arXiv:2611.32802): https://arxiv.org/abs/2611.32802
 - Paper LoopCD (arXiv:2610.02185): https://arxiv.org/abs/2610.02185
 - Paper Qwen3 (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Inkling-2-Mini (inspiracion del MessageGate): https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GitHub de Brian Wasielewski: https://github.com/brianmswheart
-- GitHub de Jeff Bander: https://github.com/jeffbander
+- Inkling-2-Mini (Thinking Machines Lab): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- GitHub Brian Wasielewski: https://github.com/brianmswheart
+- GitHub Jeff Bander: https://github.com/jeffbander

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/CursorCore-DS-1.3B-GGUF",
+  "slug": "mradermacher-cursorcore-ds-1-3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/CursorCore-DS-1.3B-GGUF",
+  "created_at": "2024-10-11T06:06:14.000Z",
+  "updated_at": "2026-12-18T21:56:10.000Z",
+  "license": "deepseek",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "code",
+    "en",
+    "base_model:TechxGenus/CursorCore-DS-1.3B",
+    "base_model:quantized:TechxGenus/CursorCore-DS-1.3B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 349,
+  "trending_score": 0,
+  "parameters": 1345685504,
+  "parameters_human": "1.35B",
+  "storage_bytes": 12333125248,
+  "storage_human": "12.3 GB",
+  "context_length": 16384,
+  "base_model": "TechxGenus/CursorCore-DS-1.3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

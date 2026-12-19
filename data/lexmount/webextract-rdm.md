@@ -2,118 +2,107 @@
 
 ## Resumen
 
-WebExtract-RDM es un modelo de pesos abiertos con licencia Apache 2.0 desarrollado por Lexmount, especializado en extraccion estructurada de informacion web bajo esquemas JSON. Se construye como un fine-tuning del backbone MoE disperso Qwen/Qwen4-35B-A3B (35B parametros totales, aproximadamente 3B activos por token) y se distribuye junto a un framework de inferencia modular sobre vLLM.
+WebExtract-RDM es un checkpoint de pesos abiertos desarrollado por Lexmount, obtenido mediante ajuste fino y fusión lineal (`0.55 / 0.45`) de dos sistemas sobre el modelo base Apache-2.0 Qwen/Qwen4-35B-A3B. Está especializado en extracción estructurada de información web con esquemas JSON estrictos, y su rasgo diferencial es un diseño de "doble sistema": un modo System-1 que resuelve la selección de nodos del DOM mediante decisiones recursivas de un solo token (sin generación libre) y un modo System-2 centrado en generación JSON guiada sobre los bloques ya seleccionados.
 
-Su propuesta tecnica es un sistema dual: un cabezal de decision recursiva System-1 calibrado por temperatura que resuelve en un solo token consultas cuyo valor reside literalmente en el DOM, y una generacion System-2 con Guided-JSON sobre el mismo backbone para esquemas anidados o sintesis de sub-span. Un gate `p_span` (umbral 0.15) decide dinamicamente que ruta aplicar, podando antes los bloques DOM irrelevantes.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) dispersa con 56.823.261.843 parámetros totales y aproximadamente 2,97B parámetros activos por token, según la model card. Un único checkpoint estático en BF16 sirve simultáneamente para el endpoint `/v1/decide` (System-1, decodificación bayesiana de conjuntos GFM en `O(m²)`) y `/v1/chat/completions` (System-2, generación JSON guiada con enrutado calibrado mediante una cabeza `p_span` con umbral τ = 0,15).
 
-Es relevante porque ataca un cuello de botella real de los pipelines de scraping: la conformidad con JSON Schema y el coste de contexto cuando se envia HTML completo a un LLM. Segun la model card, la conformidad de esquema pasa del 46-62% de modelos directos al 97-99% con la ruta Guided-JSON, con reducciones de latencia de 2,4x a 4x.
+Su relevancia actual radica en que aborda un problema práctico de producción: la extracción de campos desde páginas web con esquemas anidados, donde los LLM genéricos fallan entre el 37,3% y el 53,3% de los esquemas JSON. El modelo está publicado con licencia Apache 2.0, soporte para vLLM y pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts disperso (base Qwen4-35B-A3B) con cabezal de decision recursiva System-1 y generacion Guided-JSON System-2 |
-| Parametros totales | 56.823.261.843 (metadatos del Hub); la model card declara 35B totales |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; repo de 113,7 GB) |
-| Idiomas soportados | Ingles, chino, aleman, ruso, coreano y arabe |
+| Arquitectura | Mezcla de expertos (MoE) dispersa, derivada de Qwen/Qwen4-35B-A3B (transformer) |
+| Parametros totales | 56.823.261.843 |
+| Parametros activos | ~2,97B por token (según model card) |
+| Longitud de contexto | No disponible (la model card menciona poda en páginas de más de 38k caracteres) |
+| Tipos de cuantizacion | No disponible (checkpoint publicado en BF16) |
+| Idiomas soportados | en, zh, de, ru, ko, ar |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria vLLM) |
+| Formato de pesos | safetensors (tamaño del repo: 113,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE disperso con unos 3B parametros activos por token, y anade dos modos de operacion sobre el mismo motor vLLM. El modo System-1 expone un endpoint `/v1/decide` que emite una decision de un solo token con temperatura calibrada a posteriori, sin llamadas de generacion autorregresiva. El modo System-2 usa `/v1/chat/completions` con Guided-JSON restringido al esquema solicitado.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE disperso de 35B parámetros totales con ~2,97B activos por token. Sobre esa base, Lexmount aplica un ajuste fino supervisado (SFT) y una fusión lineal de pesos con proporción `0.55 / 0.45` entre dos sistemas, dando lugar a un checkpoint único que expone dos modos de inferencia. La model card documenta la procedencia de los datos de SFT y afirma "zero leakage" en el conjunto de entrenamiento, con auditoría publicada en el repositorio de GitHub.
 
-El pipeline incluye una representacion determinista de HTML/DOM en cuatro canales: bloques semanticos y nodos de texto hoja literales; atributos HTML de alto valor (`@href`, `@src`, `@data-*`, `@content`, `@datetime`) con resolucion determinista de URL relativa a absoluta; metadatos estructurados embebidos (JSON-LD, Microdata, OpenGraph, entradas de formulario y scripts); y un cuarto canal no detallado en la informacion disponible. Antes de la generacion System-2, el System-1 poda bloques DOM no relacionados (mas del 70% de reduccion de contexto) y el gate `p_span` con umbral 0.15 enruta las consultas planas y verbatim al System-1.
-
-La model card menciona datos de SFT con una auditoria de fuga `LeakageGuard` de solapamiento cero sobre 843 hosts, 8.990 URL y 38.416 digests SHA-256 de HTML, documentada en el repositorio. No se detalla el numero de tokens de entrenamiento, la composicion completa del dataset ni si hubo RLHF o DPO.
+Las innovaciones técnicas destacables son: (1) System-1, que realiza selección recursiva de nodos del DOM con decisiones de un solo token y decodificación exacta de conjuntos bayesianos GFM en `O(m²)`, sin tokens de generación libre; (2) System-2, que aplica generación JSON guiada (Guided-JSON) sobre los bloques preseleccionados por System-1, con poda automática en páginas de más de 38k caracteres; y (3) un enrutador calibrado mediante una cabeza `p_span` con umbral τ = 0,15 que decide dinámicamente cuándo invocar System-2 para síntesis de sub-tramos planos. La selección recursiva reduce los tokens de inferencia de SFT un 47,1% frente a la selección de un solo paso.
 
 ## Capacidades
 
-- Extraccion de informacion web estructurada conforme a JSON Schema, con validacion estricta de tipos.
-- Decision recursiva System-1 de un solo token para consultas cuyo valor aparece literalmente en nodos DOM, atributos, JSON-LD o tablas 2D.
-- Generacion System-2 con Guided-JSON para esquemas profundamente anidados (`array_of_objects`, `$defs`) y sintesis de sub-span en texto libre.
-- Poda de contexto DOM antes de la generacion, con mas del 70% de reduccion segun la model card.
-- Gate calibrado `p_span` para enrutamiento dinamico entre System-1 y System-2.
-- Comprension lectora estructural sobre paginas web (tarea tipo WebSRC).
-- Multilingue en seis idiomas: ingles, chino, aleman, ruso, coreano y arabe.
-- Integracion con vLLM como motor de inferencia y endpoint compatible con la API de chat completions.
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido.
+- Extracción estructurada de información web con esquemas JSON estrictos (json-schema).
+- Selección recursiva de nodos del DOM mediante decisiones de un solo token (System-1, sin generación libre).
+- Generación JSON guiada sobre bloques preseleccionados (System-2) para esquemas anidados con `array_of_objects` y `$defs`.
+- Enrutado calibrado entre System-1 y System-2 mediante la cabeza `p_span` (umbral τ = 0,15).
+- Soporte de salida estructurada conforme a esquema con alta tasa de cumplimiento (hasta 99,00% en `human_eval` con Guided-JSON).
+- Capacidades multilingües en inglés, chino, alemán, ruso, coreano y árabe.
+- Integración con vLLM como librería de inferencia declarada.
+- No se documenta soporte explícito de tool calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Pipelines de scraping de producto en comercio electronico: el modelo extrae titulo, precio, stock y atributos directamente de nodos DOM y JSON-LD mediante System-1, sin generar tokens, lo que reduce coste y latencia frente a un LLM generativo.
-- Agregadores de noticias multilingues: con soporte para arabe, aleman, coreano, ruso y chino, puede extraer cuerpo de articulo, fecha, autor y titular de forma consistente entre dominios, tarea evaluada en el benchmark NewsXLM de la model card.
-- Extraccion con esquemas de negocio anidados: para contratos JSON con `array_of_objects` y `$defs`, la ruta System-2 con Guided-JSON mantiene conformidad de esquema cercana al 97-99%, adecuada para alimentar bases de datos tipadas.
-- Enriquecimiento de catalogo y fichas tecnicas: el canal de atributos HTML (`@content`, `@datetime`, `@data-*`) permite recuperar metadatos que no aparecen en el texto visible, util en fichas de producto y eventos.
-- Monitorizacion de precios y disponibilidad: el gate `p_span` enruta consultas planas al System-1, lo que permite ejecutar miles de paginas por hora con latencia baja en comparacion con generacion completa.
-- Lectura comprensiva sobre paginas web para QA: el modelo responde preguntas cuya respuesta esta en la pagina (evaluado en WebSRC Dev con 87,43% EM), aplicable a asistentes que responden sobre documentacion web.
-- Procesamiento de formularios y metadatos estructurados: el canal 3 del parser cubre entradas de formulario, Microdata y OpenGraph, util para extraer datos de contacto y organizacion.
+- Extracción de fichas de producto en comercio electrónico: el modelo puede recuperar precio, SKU y disponibilidad desde páginas de tiendas mediante System-1 puro (0 tokens de generación), con macro-F1 de 88,38% en el conjunto Zyte de tres campos. Es adecuado porque evita la generación libre y reduce coste y latencia.
+- Scraping a escala con esquemas anidados: para esquemas con `array_of_objects` profundos, el enrutado directo a System-2 con Guided-JSON mantiene el cumplimiento de esquema donde los LLM externos fallan entre el 37,3% y el 53,3% de los casos.
+- Monitorización de precios y disponibilidad: el modo System-1 con decodificación bayesiana de conjuntos ofrece decisiones calibradas y deterministas, adecuadas para pipelines programados que comparan valores entre ejecuciones.
+- Extracción de noticias y contenidos editoriales multilingües: el soporte de seis idiomas permite procesar páginas en inglés, chino, alemán, ruso, coreano y árabe con el mismo checkpoint.
+- Preguntas y respuestas sobre páginas web (WebSRC): el modelo obtiene 87,43 en WebSRC Dev, por lo que puede emplearse en tareas de QA extractivo sobre documentos HTML.
+- Enriquecimiento de catálogos y bases de datos: la salida JSON conforme a esquema se puede insertar directamente en un pipeline ETL sin post-procesado heurístico, gracias al 99,00% de cumplimiento observado con Guided-JSON.
+- Auditoría y trazabilidad de extracciones: el repositorio publica trazas verbatim (por ejemplo `examples/bd3f5662_trace.json`), lo que facilita depurar decisiones de selección en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (System-1 puro, 0 tokens de generacion):
+Resultados de System-1 puro (0 tokens de generación) frente a modelos base y backends de decisión, según la model card:
 
-| Benchmark | Metrica | Backbone directo | Mejor decider abierto | WebExtract-RDM |
-|---|---|---|---|---|
-| SWDE | AutoScraper Macro-F1 | 69,64% | 76,88% / 75,16% | 85,15% |
-| Zyte | Full-Page Exact (Stock F1) | 57,14% (87,12%) | 92,81% / 90,11% (Stock) | 67,86% (95,34%) |
-| LiveWeb-IE | Query Macro-F1 | 29,49% | 40,88% / 41,45% | 54,15% |
-| Expanded-SWDE | Site-Attribute Macro-F1 | 83,76% | 66,81% / 72,02% | 87,14% |
-| NewsXLM | 5-Attribute Macro-F1 | 56,45% | 61,28% / 60,18% | 70,18% |
-| WebSRC Dev | Exact Match | 87,16% | 80,00% / 80,03% | 87,43% |
-| Zyte Articles | Article Body Word-F1 | No disponible | 93,29% / 92,21% | 96,19% |
+| Sistema / Backend | Zyte Price | Zyte SKU | Zyte Avail. | SWDE-8k | LiveWeb-IE | Exp. SWDE | NewsXLM | WebSRC Dev |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|
+| Base Qwen4-35B-A3B (Direct) | 91,04 | 73,99 | 87,12 | 69,64 | 35,98 | 83,76 | 56,45 | 87,16 |
+| DeepSeek-v4.1-flash (Direct) | 91,0 | 74,0 | 83,21 | 69,91 | 39,87 | 67,34 | 50,43 | 80,94 |
+| GPT-6-Luna (Direct) | 90,30 | 66,18 | 79,38 | 71,77 | 52,12 | 80,70 | 61,89 | 89,19 |
+| AutoTrust JEV-35B | 87,02 | 61,00 | 88,06 | 57,13 | 39,88 | 58,91 | 53,83 | 73,86 |
+| Typesafe JEV | 88,64 | 65,41 | 88,24 | 63,58 | 38,12 | 74,10 | 56,59 | 84,14 |
+| Wald-26B-A4B | 90,30 | 77,49 | 90,11 | 75,16 | 47,39 | 72,02 | 60,18 | 80,03 |
+| AutoTrust JEV-27B | 91,32 | 69,63 | 92,81 | 76,88 | 47,62 | 66,81 | 61,28 | 80,00 |
+| GPT-6-Luna Decisions | 89,73 | 70,15 | 87,12 | 78,18 | 47,92 | 58,81 | 64,20 | 83,81 |
+| Perplexity PPLX-Decider | 92,48 | 74,63 | 92,31 | 83,60 | 52,10 | 76,82 | 67,90 | 80,25 |
+| WebExtract-RDM | 90,98 | 78,83 | 95,34 | 85,15 | 52,98 | 87,14 | 70,18 | 87,43 |
 
-Resultados en ScrapeGraphAI-100k (esquemas complejos, ruta System-2):
+Resultados de System-2 y enrutado calibrado en ScrapeGraphAI-100k (`human_eval`, n=100):
 
-| Split | Metodo | Conformidad de esquema | Strict Schema-Valid | Loose Value | Latencia media |
-|---|---|---|---|---|---|
-| human_eval (n=100) | deepseek-v4.1-flash directo | 50,00% | 33,67% | 41,21% | 37,39 s |
-| human_eval (n=100) | gpt-6-luna reasoning low directo | 62,00% | 38,77% | 46,79% | 41,41 s |
-| human_eval (n=100) | Mismo backbone pagina completa + Guided-JSON | 99,00% | 43,37% | 43,37% | 45,21 s |
-| human_eval (n=100) | WebExtract-RDM Focused System-2 | 98,00% | 43,79% | 43,79% | 18,56 s |
-| human_eval (n=100) | WebExtract-RDM gate `p_span` (tau=0,15) | 98,00% | 44,15% | 44,15% | 18,78 s |
-| test (n=2.808) | deepseek-v4.1-flash directo | 46,58% | 27,52% | 34,45% | 554,9 s |
-| test (n=2.808) | gpt-6-luna reasoning low directo | 62,64% | 31,51% | 38,37% | 1743,5 s |
-| test (n=2.808) | Mismo backbone pagina completa + Guided-JSON | 96,72% | 38,71% | 39,19% | 1050,4 s |
-| test (n=2.808) | WebExtract-RDM gate `p_span` (tau=0,15) | 97,08% | 37,66% | 38,04% | 428,5 s |
-| test (n=2.808) | WebExtract-RDM Focused System-2 | 97,15% | 39,17% | 39,51% | 426,7 s |
+| Método / Política | Cumplimiento de esquema | Strict Value | Raw Value |
+|:--|--:|--:|--:|
+| DeepSeek-v4.1-flash (Direct) | 50,00% | 33,67% | 41,21% |
+| GPT-6-Luna (Direct) | 62,00% | 38,77% | 46,79% |
+| Base Qwen4-35B-A3B (Direct + Guided-JSON) | 99,00% | 43,37% | 43,37% |
+| SFT Qwen4-35B-A3B (Direct + Guided-JSON) | 98,00% | 43,10% | 43,10% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repo ocupa 113,7 GB en safetensors, lo que sugiere pesos en precision alta; con cuantizacion a 8 bits rondaria 57 GB y a 4 bits unos 28-30 GB, aunque estos valores son estimaciones y no estan publicados.
-- GPU recomendadas: no disponibles en la informacion. Por tamano de pesos, el despliegue sin cuantizar requiere GPUs de 80 GB o multiples GPU (A100 80GB, H100 80GB).
-- GPU de consumo: no cabe en RTX 4090 (24 GB) sin cuantizacion agresiva; no hay datos publicados al respecto.
-- Opciones de despliegue: vLLM es la libreria declarada y el framework expone endpoints `/v1/decide` y `/v1/chat/completions`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en la model card se reportan latencias medias de 18,56 s por consulta en human_eval y 426,7 s para 2.808 consultas en test con Focused System-2. No hay datos de throughput en tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 56,8B parámetros totales en BF16, el checkpoint completo ocupa aproximadamente 113,7 GB, por lo que la carga en BF16 requiere al menos dos GPU de 80 GB o cuantización.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño del checkpoint, el despliegue en BF16 encaja en configuraciones multi-GPU tipo A100/H100 de 80 GB; no se documenta compatibilidad con GPU de consumo.
+- Opciones de despliegue: vLLM es la librería declarada (`library_name: vllm`). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card indica que la selección recursiva reduce los tokens de inferencia de SFT un 47,1% frente a la selección de un solo paso, y que el enrutado `p_span` ahorra un 8,74% de tokens de System-2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WebExtract-RDM | 35B totales / ~3B activos | No disponible | 85,15% SWDE Macro-F1; 97,15% conformidad de esquema | Apache 2.0 | Pesos abiertos en Hugging Face |
-| Qwen/Qwen4-35B-A3B (backbone) | 35B totales / ~3B activos | No disponible | 69,64% SWDE; 96,72% conformidad con Guided-JSON | No disponible | Pesos abiertos |
-| JEV-27B | 27B | No disponible | 76,88% SWDE; 92,81% Stock F1 | No disponible | Decider abierto |
-| Wald-26B | 26B | No disponible | 75,16% SWDE; 90,11% Stock F1 | No disponible | Decider abierto |
-| gpt-6-luna | No disponible | No disponible | 71,77% SWDE; 62,64% conformidad de esquema | Propietaria | API |
-| deepseek-v4.1-flash | No disponible | No disponible | 69,91% SWDE; 46,58% conformidad de esquema | Propietaria | API |
+| Modelo | Parámetros | Contexto | Rendimiento (SWDE-8k) | Licencia | Disponibilidad |
+|:--|:--|:--|--:|:--|:--|
+| WebExtract-RDM | 56,8B totales / ~2,97B activos | No disponible | 85,15 | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Wald-26B-A4B | 26B totales / 4B activos | No disponible | 75,16 | No disponible | Backend de decisión comparado en la model card |
+| AutoTrust JEV-27B | 27B | No disponible | 76,88 | No disponible | Backend de decisión comparado en la model card |
+| Perplexity PPLX-Decider | No disponible | No disponible | 83,60 | No disponible | Backend de decisión comparado en la model card |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en extraccion web estructurada; no es un modelo generalista y su rendimiento fuera de ese dominio no esta documentado.
-- Los benchmarks son autoinformados por el autor en la model card; no se han verificado de forma independiente en la informacion disponible.
-- Riesgo de alucinacion en la ruta System-2 cuando el esquema exige sintesis de texto libre: la metrica Strict Schema-Valid del conjunto test es del 39,17%, es decir, mas del 60% de las salidas no superan la puntuacion estricta.
-- El gate `p_span` usa un umbral fijo (tau=0,15) calibrado en el conjunto de test; su generalizacion a dominios nuevos no esta documentada.
-- Cobertura linguistica limitada a seis idiomas; no se menciona espanol.
-- No hay informacion sobre longitud de contexto, cuantizaciones soportadas ni sesgos conocidos.
-- El despliegue exige vLLM y un framework modular propio (parser de cuatro canales y endpoints adicionales), lo que anade complejidad operativa frente a un modelo estandar.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la procedencia de los datos de SFT documentada en el repositorio antes de desplegar en produccion.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: el modo System-1 no genera texto libre, lo que reduce el riesgo en extracción plana; en System-2 la generación JSON guiada limita la deriva de formato, pero no se aportan métricas de fidelidad semántica más allá de Strict Value y Raw Value.
+- Limitaciones de contexto: la model card menciona poda en páginas de más de 38k caracteres, pero no se especifica la longitud máxima de contexto del modelo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen4-35B-A3B debe verificarse por separado.
+- Caveats para producción: el checkpoint en BF16 ocupa 113,7 GB, lo que exige infraestructura multi-GPU; no se documentan cuantizaciones oficiales. El enrutado `p_span` con τ = 0,15 se calibró en `human_eval` y se congeló en un conjunto disjunto, por lo que su comportamiento fuera de esa distribución no está garantizado. La model card está truncada en la información proporcionada, por lo que faltan detalles de la sección de System-2 y de las limitaciones declaradas por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lexmount/WebExtract-RDM
-- Repositorio de codigo: https://github.com/lexmount/webextract-rdm
-- Demo interactiva: https://huggingface.co/spaces/Lexmount/WebExtract-RDM-Demo
-- Documentacion de procedencia de datos SFT: https://github.com/lexmount/webextract-rdm/blob/main/docs/SFT_DATA_PROVENANCE.md
+- Repositorio de código y benchmarks: https://github.com/lexmount/webextract-rdm
+- Demo en Hugging Face Space: https://huggingface.co/spaces/Lexmount/WebExtract-RDM-Demo
+- Documentación de procedencia de datos SFT: https://github.com/lexmount/webextract-rdm/blob/main/docs/SFT_DATA_PROVENANCE.md
+- Traza de ejemplo: https://github.com/lexmount/webextract-rdm/blob/main/examples/bd3f5662_trace.json
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

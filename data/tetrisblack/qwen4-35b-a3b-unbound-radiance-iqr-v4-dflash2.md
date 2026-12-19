@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-Radiance-IQR-V4-DFlash2 es un contenedor de cuantizacion del modelo nokeepai/Qwen4-35B-A3B-Unbound, un transformer de tipo mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token, derivado a su vez de la familia Qwen4. Lo publica el usuario tetrisblack bajo el formato propietario Radiance 2.6.0, no como pesos en safetensors o GGUF convencionales, sino como un unico fichero `.rad` de aproximadamente 39,3 GiB con kernels especificos para GPUs AMD RDNA4 (Radeon R9700).
+Qwen4-35B-A3B-Unbound-Radiance-IQR-V4-DFlash2 es un contenedor cuantizado del modelo nokeepai/Qwen4-35B-A3B-Unbound v1.3, una variante "uncensored" del Qwen4-35B-A3B de Qwen, empaquetada por el usuario tetrisblack con el formato Radiance 2.6.0. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos, orientado a inferencia local en GPUs AMD RDNA4 (concretamente la R9700) mediante kernels `libr4d`.
 
-El interes tecnico de esta publicacion esta en su receta de cuantizacion: los expertos enrutados usan trellis de cuatro bits con GPTQ ajustado sobre Hessianos calculados a partir de los propios pesos BF16 del modelo Unbound, rotacion Hadamard de 128 puntos y down-projection en W4NL64; el trunk usa 5 bits en las entradas mas anchas (`attn_qg`, `ssm_inz`) e int8 en el resto, con torre de vision preservada. Ademas, incorpora el drafter DFlash2 de RadixArk para decodificacion especulativa con `max_spec` de 7.
+El contenedor integra cuantizacion IQR-V4 (trellis de 4 bits con rotacion Hadamard de 128 puntos y GPTQ) sobre los expertos enrutados, precision mixta en el tronco (5 bits en las entradas mas anchas, int8 en el resto, E4M3 en los mixers de hiperconexion) y un drafter DFlash2 para decodificacion especulativa con `max_spec` 7. El resultado ocupa unos 39,3 GiB en 21.685 pesos, lo que permite ejecutar un modelo de 35B en una unica GPU consumer de gama alta con 32 GB de VRAM.
 
-Es relevante ahora porque ejemplifica una tendencia concreta: la distribucion de modelos mediante contenedores empaquetados con kernels de inferencia especificos de hardware, en este caso optimizados para RDNA4, en lugar de formatos genericos. Conviene senalar que el modelo base es una variante "uncensored" que, segun su propia model card, sigue instrucciones daninas que el Qwen4-35B-A3B original rechaza.
+La relevancia actual reside en dos factores: por un lado, demuestra una receta reproducible de cuantizacion agresiva para MoE de gran tamano sin perder capacidades de vision, tool calling ni razonamiento; por otro, la variante Unbound elimina las negativas de seguridad del modelo base, lo que exige capas de moderacion propias en cualquier despliegue de cara al usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con trunk hibrido (attention + SSM), torre de vision y bloque MTP nativo |
-| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo) |
-| Parametros activos | 3.000 millones (aproximado, segun nombre del modelo) |
-| Longitud de contexto | Hasta 262.144 tokens en la conversion (`--max-ctx 262144`) |
-| Tipos de cuantizacion | Trellis 4 bits (expertos enrutados), trellis 5 bits (attn_qg, ssm_inz), int8 (resto del trunk y lm_head), E4M3 (mixers de hiperconexion y tabla n-gram), BF16 (diez expertos enrutados) |
-| Idiomas soportados | No disponible (la model card menciona correccion de fuga de caracteres Hanzi, lo que implica soporte multilingue con chino) |
-| Licencia | Apache-2.0 (con obligacion de retener el NOTICE del modelo base) |
-| Formato de pesos | Contenedor Radiance 2.6.0 (`.rad`), no safetensors ni GGUF; kernels `libr4d` para RDNA4 |
+| Arquitectura | Transformer MoE hibrido con atencion y capas DeltaNet (SSM), hiperconexiones y bloque MTP nativo (no escrito en este contenedor) |
+| Parametros totales | 35B (aproximado, segun el nombre del modelo) |
+| Parametros activos | 3B (aproximado, segun el nombre del modelo) |
+| Longitud de contexto | Hasta 262.144 tokens en la configuracion de conversion (`--max-ctx 262144`); probado con 917.504 tokens de contexto y KV en int8 |
+| Tipos de cuantizacion | IQR-V4: trellis 4 bits (gate/up) y W4NL64 (down) en expertos enrutados; trellis 5 bits GPTQ en `attn_qg` y `ssm_inz`; int8 en lineales del tronco y `lm_head`; E4M3 en mixers de hiperconexion y tabla n-gram; 10 expertos enrutados en BF16; torre de vision conservada |
+| Idiomas soportados | No disponible (la model card menciona pruebas con respuestas en chino, pero no declara lista de idiomas) |
+| Licencia | Apache-2.0 (con obligacion de conservar los NOTICE de Qwen4-35B-A3B-Unbound y Qwen/Qwen4-35B-A3B) |
+| Formato de pesos | Contenedor `.rad` de Radiance 2.6.0 (no safetensors ni GGUF), con `container.recipe` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con trunk hibrido que combina atencion y capas de tipo SSM (los nombres de tensor `ssm_inz` asi lo indican), torre de vision integrada y un bloque MTP (multi-token prediction) nativo que esta version no escribe. La cuantizacion se realizo con GPTQ ajustado sobre Hessianos registrados directamente de los pesos BF16 del modelo Unbound: 65.536 tokens de calibracion (256 x 256) procedentes de HuggingFaceH4/no_robots `train_sft`, con 3.329 gramos individuales de down-projection por experto. Se aplica rotacion Hadamard de 128 puntos antes de la cuantizacion.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35B de parametros totales y 3B activos por token, combinando capas de atencion con capas DeltaNet (familia de modelos de espacio de estados) y un bloque MTP (multi-token prediction) nativo que en este contenedor no se escribe. La variante Unbound de nokeepai aplica un ajuste que elimina las negativas de seguridad del modelo original, y la version v1.3 anade un ajuste ligero de preferencias sobre el cuerpo de v1.2 con la cabeza de salida de v1.0.
 
-El contenedor incluye el drafter DFlash2 de RadixArk (revision `cb9d9b21`, `max_spec` 7) para decodificacion especulativa, y se genero con la herramienta `rad-convert` en modo CPU con `--max-ctx 262144 --max-tok 2048`. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo fases de RLHF o DPO. La correccion de fuga de caracteres Hanzi ya esta incorporada en los pesos Unbound, por lo que no requiere LoRA adicional.
+El proceso de construccion de v1.3 es inusual y esta documentado en la model card: un diff por tensor contra v1.2 identifico 251 tensores BF16 modificados (cabeza de salida, todos los expertos compartidos y las proyecciones de atencion y DeltaNet); los expertos enrutados, embeddings, torre de vision y tabla n-gram PLE son identicos byte a byte a v1.2. Solo los 182 pesos que leen tensores cambiados se recuantizaron con `rad-convert --reuse <v1.2> --changed` en una R9700; los otros 21.503 se copiaron del contenedor anterior. La calibracion GPTQ reutilizo las Hessianas registradas sobre los pesos BF16 de Unbound v1.0 (no_robots, 65.536 tokens, 3.329 Gram propias por experto), no una calibracion fresca de v1.3. El drafter DFlash2 de RadixArk (rev `cb9d9b21`) se incluye para decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con ventana de contexto de hasta 262.144 tokens.
-- Procesamiento de vision: la torre de vision se mantiene intacta en la cuantizacion.
-- Capacidades multilingues, con correccion especifica de fuga de caracteres Hanzi en la generacion.
-- Decodificacion especulativa mediante el drafter DFlash2 integrado (`max_spec` 7), orientada a reducir latencia.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Modo de razonamiento explicito (thinking mode): no confirmado; la model card no menciona etiquetas think.
-- Comportamiento "uncensored": el modelo sigue instrucciones que la version original rechaza, lo que constituye una capacidad pero tambien un riesgo.
+- Generacion de texto, razonamiento y modo de razonamiento explicito (con parametro `reasoning_effort`).
+- Generacion y edicion de codigo; la model card reporta unos 457 tok/s en un benchmark de edicion de codigo sobre una R9700.
+- Tool calling y function calling (verificado como "tools ok" en las comprobaciones del autor).
+- Capacidades de vision conservadas (torre de vision intacta; "vision ok" en las pruebas).
+- Razonamiento multi-paso y soporte de agentes mediante tool calling.
+- Decodificacion especulativa con drafter DFlash2 (`max_spec` 7).
+- Contexto largo: probado con 917.504 tokens y KV en int8; la conversion admite hasta 262.144 tokens.
+- Multilingue: la model card menciona pruebas con respuestas en chino (1/24 respuestas no chinas con Hanzi residual), pero no se declara la lista de idiomas soportados.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion MoE: el contenedor sirve para estudiar el impacto de trellis de 4 y 5 bits con GPTQ sobre Hessianos propios en un MoE de 35B, comparando calidad frente al BF16 original.
-- Despliegue en hardware AMD RDNA4: con kernels `libr4d` y un unico fichero `.rad` de ~39,3 GiB, encaja en estaciones con Radeon R9700 para inferencia local sin depender de CUDA.
-- Evaluacion de decodificacion especulativa: el drafter DFlash2 integrado permite medir ganancias de throughput en generacion autoregresiva sobre el modelo objetivo.
-- Procesamiento de documentos largos con vision: la ventana de 262.144 tokens y la torre de vision preservada permiten analizar informes, contratos o expedientes con imagenes intercaladas en una sola pasada.
-- Analisis de contenido sin filtros en entornos controlados: util en investigacion de seguridad y red-teaming para estudiar respuestas del modelo ante instrucciones que el modelo original rechaza, siempre con capas de moderacion propias.
-- Prototipado de asistentes multilingues: la correccion de fuga Hanzi y el soporte de contexto largo facilitan pruebas de generacion en varios idiomas sin artefactos de mezcla de escrituras.
-- Reproducibilidad de recetas de cuantizacion: el fichero `container.recipe` incluido permite replicar exactamente la receta sobre otras revisiones del modelo base.
+- Edicion de codigo asistida en local: el modelo alcanza ~457 tok/s en un benchmark de edicion de codigo sobre una R9700, lo que lo hace adecuado para asistentes de refactorizacion y parcheo en entornos de desarrollo con GPU AMD RDNA4 y sin dependencia de la nube.
+- Agentes autonomos con tool calling: al soportar function calling y razonamiento multi-paso, puede integrarse en pipelines de agentes que consultan APIs, ejecutan comandos y encadenan pasos con contexto largo (hasta 262.144 tokens configurados).
+- Analisis de documentos extensos: el contexto probado de 917.504 tokens con KV en int8 permite procesar libros, expedientes o repositorios completos en una sola pasada sin troceado agresivo.
+- Inferencia multimodal sobre imagenes: la torre de vision se conserva, por lo que puede usarse para descripcion de imagenes, extraccion de informacion de capturas o diagramas y preguntas visuales en local.
+- Despliegue en estaciones de trabajo con GPU consumer: al ocupar ~39,3 GiB en un unico contenedor `.rad`, encaja en GPUs de 32 GB o superiores (R9700, RTX 5090) para prototipado y desarrollo sin servidor dedicado.
+- Investigacion sobre cuantizacion de MoE: el contenedor y su `container.recipe` sirven como referencia reproducible para estudiar el impacto de IQR-V4, la rotacion Hadamard y la reutilizacion de Hessianas en modelos MoE grandes.
+- Generacion creativa sin filtros: la variante Unbound responde a instrucciones que el Qwen4 stock rechaza, util para escritura de ficcion o guiones con contenido sensible siempre que se aplique moderacion propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas reportadas por el autor son comprobaciones internas sobre una R9700:
+
+| Prueba | Resultado |
+|---|---|
+| Contexto probado | 917.504 tokens con KV en int8 |
+| Modos verificados | Texto plano, razonamiento, tools y vision: ok |
+| Sonda de hechos corta | 20/20 greedy y 20/20 con muestreo |
+| Benchmark de edicion de codigo | ~457 tok/s |
+| Respuestas con Hanzi residual | 1/24 respuestas no chinas (2 caracteres) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 39,3 GiB de pesos en el contenedor `.rad`, mas overhead de activaciones y cache KV; se recomienda un minimo de 48 GB de memoria grafica.
-- GPU objetivo: AMD Radeon R9700 (RDNA4), para la que se compilan los kernels `libr4d`; no se garantiza funcionamiento en otras arquitecturas.
-- GPU NVIDIA: no disponible; el contenedor no incluye kernels CUDA y no se menciona compatibilidad con A100, H100 ni RTX 4090.
-- Consumer GPU: no cabe en GPUs de consumo con 24 GB o menos; requiere el segmento de 48 GB o superior.
-- Opciones de despliegue: exclusivamente el runtime Radiance 2.6.0; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario.
-- Latencia y throughput: no disponibles; la decodificacion especulativa con DFlash2 (`max_spec` 7) deberia reducirlos frente a generacion sin drafter, pero no se aportan cifras.
+- VRAM estimada: ~39,3 GiB para el contenedor completo (21.685 pesos), segun la model card.
+- GPU recomendadas: AMD Radeon R9700 (RDNA4, 32 GB) es la plataforma de referencia y la unica con kernels `libr4d` documentados; el autor realizo todas las comprobaciones en una unica R9700.
+- GPU consumer: si cabe en GPUs de 32 GB o mas (R9700, RTX 5090); no cabe en GPUs de 24 GB sin reducir contexto o precision.
+- Opciones de despliegue: runtime Radiance 2.6.0 con `rad-convert` y kernels `libr4d` para RDNA4; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en el formato `.rad`.
+- Latencia y throughput: ~457 tok/s en un benchmark de edicion de codigo sobre una R9700; no se reportan latencias por peticion ni throughput en generacion abierta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Radiance-IQR-V4-DFlash2 | 35B totales / 3B activos | 262.144 | Contenedor Radiance `.rad` | Apache-2.0 | Hugging Face, 0 descargas |
-| nokeepai/Qwen4-35B-A3B-Unbound (base) | 35B totales / 3B activos | No disponible | Pesos del autor original | Apache-2.0 (segun este repo) | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Qwen4-35B-A3B-Unbound-Radiance-IQR-V4-DFlash2 | 35B totales / 3B activos | Hasta 262.144 configurado; 917.504 probado | ~457 tok/s en edicion de codigo (R9700); sin benchmarks publicos | Apache-2.0 | Contenedor `.rad` en HF |
+| nokeepai/Qwen4-35B-A3B-Unbound (base) | 35B totales / 3B activos | No disponible | No disponible | Apache-2.0 (segun el contenedor derivado) | Pesos BF16 en HF |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | No disponible | No disponible | Apache-2.0 (segun NOTICE) | Pesos originales en HF |
+| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | No disponible | No disponible | No disponible | No disponible | Drafter en HF |
 
 ## Limitaciones y advertencias
 
-- El modelo base es "uncensored": sigue instrucciones daninas que el Qwen4-35B-A3B original rechaza. No debe exponerse a usuarios finales sin una capa de moderacion propia.
-- Riesgo elevado de alucinacion y de generar contenido no deseado, agravado por la ausencia de filtros del modelo base.
-- La cuantizacion agresiva (4 bits en expertos enrutados, int8 en el trunk) puede degradar la calidad frente al BF16 original; no se aportan evaluaciones que lo cuantifiquen.
-- Formato propietario `.rad`: sin soporte en las herramientas de inferencia habituales (vLLM, llama.cpp, Ollama, TGI), lo que limita la portabilidad y el despliegue en produccion.
-- Dependencia de hardware AMD RDNA4: los kernels `libr4d` no son portables a NVIDIA ni a otras generaciones de AMD.
-- El bloque MTP nativo no se escribe en el contenedor, por lo que se pierde esa capacidad de prediccion multi-token del modelo original.
-- Obligacion legal de retener el fichero `NOTICE` con las atribuciones de nokeep y de Qwen, ademas de la licencia Apache-2.0.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Idiomas soportados no documentados formalmente; el comportamiento multilingue se infiere de la mencion a la correccion Hanzi.
+- Modelo "uncensored": segun el aviso de seguridad del modelo base, Unbound sigue instrucciones daninas que el Qwen4-35B-A3B stock rechaza; no debe exponerse a usuarios finales sin una capa de moderacion propia.
+- Riesgo de encuadre politico: con `reasoning_effort` en `none` puede recurrir a encuadre de la RPC en la cuestion de Taiwan; la model card recomienda usar `low`.
+- Residuos de idioma: 1 de cada 24 respuestas no chinas contuvo caracteres Hanzi residuales (2 caracteres) en las pruebas del autor.
+- Calibracion GPTQ heredada: las Hessianas provienen de Unbound v1.0 BF16, no de una calibracion fresca de v1.3, lo que puede introducir desviaciones en los tensores recuantizados.
+- Formato propietario: el contenedor `.rad` solo es consumible con el runtime Radiance 2.6.0 y kernels `libr4d` para RDNA4; no hay conversion documentada a GGUF ni soporte en vLLM, llama.cpp u Ollama.
+- Contexto y memoria: el contexto probado de 917.504 tokens requiere KV en int8 y una GPU de 32 GB o mas; en hardware menor habra que reducir contexto.
+- Licencia: Apache-2.0 permite uso comercial, pero obliga a conservar los NOTICE de Qwen4-35B-A3B-Unbound y Qwen/Qwen4-35B-A3B.
+- Sin benchmarks publicos: no hay evaluaciones estandar (MMLU, HumanEval, GSM8K) que permitan comparar objetivamente con el modelo base ni con alternativas.
+- Bloque MTP nativo no escrito: se pierde la prediccion multi-token nativa y se depende del drafter DFlash2 para la decodificacion especulativa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tetrisblack/Qwen4-35B-A3B-Unbound-Radiance-IQR-V4-DFlash2
+- Hugging Face: https://huggingface.co/tetrisblack/Qwen4-35B-A3B-Unbound-Radiance-IQR-V4-DFlash2
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
 - Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
-- Modelo original de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B

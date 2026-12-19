@@ -2,96 +2,98 @@
 
 ## Resumen
 
-LFM3-Omni-2B-TW-GGUF es la distribucion cuantizada en formato GGUF del modelo LFM3-Omni-2B-TW, un modelo multimodal any-to-any de 1.728 millones de parametros derivado de LiquidAI/LFM3-Omni-2B y ajustado por el usuario justin0711 para chino tradicional de Taiwan, con ASR de acento taiwanes y TTS de doble voz (femenina y masculina). El modelo procesa y genera texto, imagen y audio (entrada y salida de voz a 24 kHz), lo que lo convierte en una solucion completa para interacciones habladas en local.
+LFM3-Omni-2B-TW-GGUF es la distribución cuantizada en formato GGUF de LFM3-Omni-2B-TW, un modelo multimodal "any-to-any" de 2.000 millones de parámetros derivado de LiquidAI/LFM3-Omni-2B y ajustado por el usuario justin0711 para mandarín tradicional con acento de Taiwán (zh-TW). El modelo cubre entrada y salida de texto, imagen y audio: reconocimiento automático de voz (ASR), síntesis de voz (TTS a 24 kHz) con dos voces (femenina y masculina) y comprensión de imágenes mediante un proyector multimodal (`mmproj`).
 
-El repositorio publica 19 archivos GGUF: 12 cuantizaciones del modelo principal (desde BF16 hasta Q2_K) y 7 del proyector multimodal (`mmproj`), que empaqueta el codificador visual, el codificador de audio, el Depthformer y el vocoder de 24 kHz. Esta orientado a inferencia local en CPU o GPU mediante `llama.cpp` a partir de la version b11960 (v0.8.0), lo que permite desplegar un asistente conversacional multimodal en equipos de consumo sin depender de la nube.
-
-Su relevancia actual radica en que combina un modelo omni de 2B con cuantizacion de bajo peso (la pareja recomendada Q4_K_M + mmproj Q8_0 ocupa unos 1,5 GB) y soporte nativo de tool calling y conversacion por voz en tiempo real via `llama-server` (`/tts` y `/v1/realtime`). La licencia es lfm1.0, con restricciones que deben revisarse antes de uso comercial.
+El repositorio publica 19 archivos GGUF (12 cuantizaciones del modelo principal y 7 del proyector multimodal) para ejecución local en CPU o GPU con `llama.cpp`, lo que permite desplegar un asistente de voz y visión completamente offline en equipos de consumo. Su relevancia radica en ser una de las pocas opciones abiertas con cadena completa de voz a voz y visión en un tamaño manejable (entre 1,2 y 2,2 GB en las combinaciones recomendadas) y con soporte específico de mandarín taiwanés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal any-to-any con Depthformer y codec de audio de 24 kHz (arquitectura interna no detallada en la model card) |
-| Parametros totales | 1.728.801.600 (1,73 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | no disponible (modelo base LFM3-Omni-2B de LiquidAI; arquitectura LFM3 no detallada en la model card) |
+| Parametros totales | 2B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | BF16, F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q5_0, Q4_K_M, Q4_K_S, Q4_0, Q3_K_M, Q2_K (modelo principal); BF16, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0 (mmproj) |
-| Idiomas soportados | zh (chino tradicional de Taiwan) y en |
-| Licencia | lfm1.0 (`license: other`) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Idiomas soportados | zh (mandarín tradicional, acento de Taiwán), en |
+| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face, con enlace a LICENSE) |
+| Formato de pesos | GGUF (llama.cpp; requiere versión b11960 / v0.8.0 o superior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-Omni-2B, un modelo omni de 2B parametros con capacidad any-to-any (procesa y genera texto, imagen y audio). Sobre esa base, justin0711 realizo un ajuste fino orientado a chino tradicional de Taiwan, con ASR de acento taiwanes y TTS de dos voces (femenina y masculina). El repositorio GGUF no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos figuran como no disponibles.
+El modelo base es LiquidAI/LFM3-Omni-2B, un modelo omni de la familia LFM3 de LiquidAI. La model card no detalla la arquitectura interna (tipo de transformer, mecanismos de atención ni longitud de contexto) ni el volumen o composición del dataset de preentrenamiento, por lo que esos datos figuran como no disponibles.
 
-La innovacion tecnica destacable es el empaquetado multimodal en archivos `mmproj` separados que incluyen el codificador visual, el codificador de audio, el Depthformer y el vocoder de 24 kHz. Esto permite cargar el modelo principal y el proyector de forma independiente, ajustando el peso de cada componente segun la precision deseada. Ademas, los parametros de muestreo especificos de TTS (`audio_temperature=0.4`, `audio_repetition_penalty=1.2`) estan escritos en los metadatos del GGUF. El modelo es de tipo no razonador: la model card recomienda ejecutarlo con `--reasoning off` y `--temp 0` para texto y modo servidor.
+El ajuste de LFM3-Omni-2B-TW, del que esta versión GGUF es la cuantización, se realizó sobre el modelo base para especializarlo en mandarín tradicional y acento taiwanés, tanto en ASR como en TTS de dos voces. Los datasets citados son justin0711/taiwan-mandarin-tts-24k (síntesis de voz a 24 kHz) y JacobLinCool/common_voice_25_zh-TW_taiwan_accent (reconocimiento de voz con acento taiwanés). No se indica si hubo RLHF, DPO u otras etapas de alineación.
+
+La parte multimodal se distribuye en archivos `mmproj` que encapsulan el codificador visual, el codificador de audio, el Depthformer y el vocoder de 24 kHz. La versión GGUF requiere `llama.cpp` b11960 (v0.8.0) o posterior, donde se integró la tubería de inferencia de Depthformer y codec de audio de LFM3-Omni. El modelo es explícitamente no razonador: la model card recomienda ejecutar con `--reasoning off` y `--temp 0` para texto y servidor, y los parámetros de audio (`audio_temperature=0.4`, `audio_repetition_penalty=1.2`) están embebidos en los metadatos GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino tradicional y en ingles.
-- Reconocimiento automatico de voz (ASR) con acento taiwanes mediante el proyector multimodal.
-- Sintesis de voz (TTS) a 24 kHz con dos voces seleccionables: femenina y masculina.
-- Comprension de imagenes (vision) con preguntas y respuestas sobre el contenido visual.
-- Interaccion any-to-any: entrada de audio, imagen o texto y salida de texto o audio.
-- Soporte de tool calling y function calling a traves de `llama-server`.
-- Conversacion por voz en tiempo real mediante el endpoint WebSocket `/v1/realtime` de `llama-server`.
-- Conversacion multi-turno con modo de chat (tag `conversational`).
-- Capacidad multilingue limitada a chino tradicional de Taiwan e ingles.
-- No dispone de modo de razonamiento explicito (modelo no razonador).
+- Generación de texto conversacional en mandarín tradicional (zh-TW) e inglés.
+- Reconocimiento automático de voz (ASR) en mandarín con acento taiwanés; requiere el prompt de sistema "Perform ASR in Chinese.".
+- Síntesis de voz (TTS) a 24 kHz con dos voces seleccionables: femenina (`--tts-voice female`) y masculina (`--tts-voice male`).
+- Comprensión de imágenes (vision) mediante el proyector multimodal `mmproj`.
+- Modalidad any-to-any: combinaciones de entrada y salida de texto, audio e imagen.
+- Conversación de voz a voz en tiempo real a través de `llama-server` con los endpoints `/tts` (HTTP) y `/v1/realtime` (WebSocket), incluido soporte de tool calling en ese flujo.
+- Soporte de tool calling / function calling en el servidor (`llama-server`).
+- Modelo no razonador: no dispone de modo de pensamiento extendido; se recomienda `--reasoning off`.
 
 ## Casos de uso
 
-- Atencion al cliente en chino tradicional de Taiwan: el modelo gestiona conversaciones multi-turno por texto y voz mediante `llama-server` y el endpoint `/v1/realtime`, con ASR y TTS integrados en un unico modelo de 1,5 GB.
-- Asistentes de voz en movil o dispositivos de bajo consumo: la combinacion Q4_0 + mmproj Q4_0 (unos 1,2 GB) cabe en telefonos y equipos ARM, permitiendo ASR, respuesta y TTS completamente en local.
-- Accesibilidad para personas con discapacidad visual: el modelo describe imagenes (vision) y responde por voz (TTS), lo que permite construir un lector de entorno en tiempo real sobre hardware de consumo.
-- Transcripcion de audio en taiwanes: el ASR ajustado al acento de Taiwan puede integrarse en flujos de transcripcion de reuniones o llamadas usando `llama-cli --audio` con el prompt de sistema `Perform ASR in Chinese.`
-- Generacion de audiolibros o locuciones: `llama-tts` permite sintetizar texto en chino tradicional con voz femenina o masculina a 24 kHz, util para contenidos en taiwanes.
-- Automatizacion con agentes y tool calling: `llama-server` expone una API compatible con OpenAI, de modo que el modelo puede invocar funciones externas en pipelines de automatizacion con respuestas de texto o voz.
-- Prototipado de interfaces conversacionales multimodales: investigadores pueden evaluar el comportamiento any-to-any (audio, imagen, texto) en un modelo pequeno y cuantizado antes de escalar a modelos mayores.
+- Asistente de voz offline en dispositivo: con la combinación Q4_K_M + mmproj Q8_0 (unos 1,5 GB), el modelo puede ejecutar conversaciones de voz a voz en un portátil sin conexión usando `llama-server` y el endpoint `/v1/realtime`, adecuado para entornos con requisitos de privacidad.
+- Reconocimiento de voz en mandarín taiwanés: transcripción de audio (por ejemplo, llamadas o notas de voz) mediante `llama-cli --audio` con el prompt de sistema de ASR, aprovechando el ajuste específico sobre Common Voice zh-TW con acento taiwanés.
+- Síntesis de voz para audiolibros o avisos: generación de WAV a 24 kHz con voz masculina o femenina mediante `llama-tts`, útil para locuciones en mandarín tradicional con acento local.
+- Atención al cliente en mandarín taiwanés: el modelo puede atender conversaciones multi-turno en texto o voz y, en `llama-server`, invocar herramientas (por ejemplo, consulta de pedidos) mediante tool calling.
+- Accesibilidad para personas con discapacidad visual: descripción de imágenes en mandarín tradicional mediante `llama-cli --image`, combinando el codificador visual del `mmproj` con la generación de texto o voz.
+- Automatización de dispositivos móviles o de bajo consumo: con la combinación Q4_0 + mmproj Q4_0 (unos 1,2 GB) el modelo cabe en teléfonos o placas ARM y puede ejecutarse en CPU pura para dictado y respuestas de voz.
+- Transcripción y resumen de reuniones en taiwanés: entrada de audio con ASR y salida de texto resumido en una sola tubería local, sin enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una comparativa de muestras de audio entre `LiquidAI/LFM3-Omni-2B` (base) y `LFM3-Omni-2B-TW` evaluadas con `faster-whisper large-v3`, pero la tabla se corta en la informacion disponible y no se publican resultados numericos completos de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona "試聽對比與微調基準表現" (comparación de muestras de audio y rendimiento de referencia del ajuste) sobre los pesos BF16 originales, pero la información proporcionada se corta antes de incluir dichos datos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,7 GB (Q2_K solo) y 3,2 GB (BF16 solo) para el modelo principal; el proyector multimodal anade entre 0,25 GB (Q4_0) y 0,88 GB (BF16/F16). La pareja recomendada Q4_K_M + mmproj Q8_0 suma aproximadamente 1,5 GB.
-- GPU recomendadas: no se especifican modelos concretos en la documentacion; por tamano, el modelo cabe en cualquier GPU consumer con 2 GB o mas de VRAM libre.
-- Cabe en GPU consumer: si, incluidas RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con memoria compartida suficiente.
-- Opciones de despliegue: `llama.cpp` b11960 (v0.8.0) o superior con `llama-server`, `llama-cli` y `llama-tts`. La model card indica que LM Studio, Ollama y versiones antiguas de `llama.cpp` (< b11960) no soportan la salida de voz end-to-end, aunque pueden ejecutar texto y comprension multimodal.
-- Latencia y throughput estimados: no disponibles. La model card indica que se realizo una prueba completa en CPU con la build b13358, pero no publica cifras de rendimiento.
+- VRAM/RAM estimada para inferencia (modelo principal + mmproj):
+  - Combinación recomendada para portátil/escritorio: Q4_K_M (1,02 GiB) + mmproj Q8_0 (0,47 GiB) ≈ 1,5 GB.
+  - Máxima calidad: Q8_0 (1,72 GiB) + mmproj Q8_0 (0,47 GiB) ≈ 2,2 GB.
+  - Móvil/CPU de bajo consumo: Q4_0 (0,98 GiB) + mmproj Q4_0 (0,25 GiB) ≈ 1,2 GB.
+  - Referencia sin cuantizar: BF16/F16 (3,23 GiB) + mmproj BF16/F16 (0,88 GiB) ≈ 4,1 GB.
+- GPU recomendadas: no se especifican en la model card. Por el tamaño de los pesos (1,2-2,2 GB en las combinaciones recomendadas), el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, así como en A100/H100 para despliegues de mayor concurrencia, aunque no hay datos publicados de rendimiento por GPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-3 GB de VRAM libre para las cuantizaciones Q4/Q5; también en CPU pura (la model card indica que se probó en CPU con `llama.cpp` b13358).
+- Opciones de despliegue: `llama.cpp` b11960 (v0.8.0) o superior con `llama-server` (web, `/tts`, `/v1/realtime`), `llama-cli` (texto, ASR, visión) y `llama-tts` (TTS). LM Studio, Ollama y versiones antiguas de `llama.cpp` (< b11960) solo soportan texto y, según el motor, entrada de imagen/audio, pero no salida de voz extremo a extremo.
+- Latencia y throughput: no disponibles. La model card solo indica que la generación de WAV a 24 kHz se probó en CPU local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B-TW-GGUF | 1,73 mil millones | No disponible | Texto, vision, ASR, TTS, tool calling | lfm1.0 | GGUF en Hugging Face |
-| LiquidAI/LFM3-Omni-2B | No disponible | No disponible | Texto, vision, audio (base sin ajuste a Taiwan) | No disponible | Hugging Face |
-| LFM3-Omni-2B-TW (no GGUF) | 1,73 mil millones | No disponible | Texto, vision, ASR, TTS (pesos originales) | lfm1.0 | Hugging Face |
+| LFM3-Omni-2B-TW-GGUF | 2B | no disponible | texto, audio (ASR/TTS), visión | lfm1.0 | GGUF en Hugging Face |
+| LFM3-Omni-2B (LiquidAI) | 2B | no disponible | texto, audio, visión | lfm1.0 | pesos originales en Hugging Face |
+| LFM3-Omni-2B-TW | 2B | no disponible | texto, audio, visión | lfm1.0 | pesos originales en Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos base para una comparativa cuantitativa mas amplia.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada, por lo que la comparación se limita a variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Modelo no razonador: la model card recomienda ejecutarlo con `--reasoning off` y `--temp 0`; no debe esperarse razonamiento multi-paso complejo.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica; como modelo de 2B, la fiabilidad factica es limitada.
-- Cobertura de idiomas restringida a chino tradicional de Taiwan e ingles; no se garantiza un buen rendimiento en otros idiomas.
-- Las cuantizaciones Q3_K_M y Q2_K degradan la calidad del chino tradicional; Q2_K se describe como solo para experimentacion.
-- La salida de voz end-to-end requiere `llama.cpp` b11960 o superior y un frontend compatible (`llama-server` o `llama-tts`); `llama-cli` no genera audio directamente.
-- Es obligatorio cargar el archivo `mmproj` correspondiente para ASR, TTS o vision; sin el, solo funciona el texto.
-- En `llama-cli`, la opcion `--image` separa rutas por comas, por lo que las rutas de imagen no deben contener comas.
-- Licencia lfm1.0 (`license: other`): deben revisarse las restricciones de uso comercial antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion de la comunidad es inexistente.
-- La longitud de contexto no esta documentada, lo que impide planificar conversaciones largas con garantias.
+- Sesgos: no se documentan sesgos específicos; el ajuste se centra en mandarín tradicional con acento taiwanés, lo que puede degradar el rendimiento en otros dialectos del chino (por ejemplo, mandarín continental) o en cantonés.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de 2B parámetros, se espera una fiabilidad inferior a modelos de mayor tamaño en tareas complejas.
+- Limitaciones de idioma: solo se declaran zh y en; no hay soporte documentado de castellano.
+- Restricciones de licencia: licencia lfm1.0 (etiquetada como "other"), con enlace a LICENSE; es necesario revisar sus términos antes de uso comercial.
+- Compatibilidad estricta: requiere `llama.cpp` b11960 (v0.8.0) o superior; LM Studio, Ollama y versiones anteriores no soportan la salida de voz extremo a extremo.
+- El modelo es no razonador; se recomienda `--reasoning off` y `--temp 0` para texto y servidor.
+- Para ASR es obligatorio el prompt de sistema "Perform ASR in Chinese.".
+- En `llama-cli`, la opción `--image` separa rutas por comas, por lo que los nombres de archivo no deben contener comas.
+- Las cuantizaciones Q3_K_M y Q2_K degradan la calidad del mandarín tradicional; la model card desaconseja Q2_K para conversación diaria.
+- El recuento de parámetros (2B) no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/justin0711/LFM3-Omni-2B-TW-GGUF
-- Modelo base ajustado: https://huggingface.co/justin0711/LFM3-Omni-2B-TW
-- Modelo original: https://huggingface.co/LiquidAI/LFM3-Omni-2B
+- Modelo base (ajustado): https://huggingface.co/justin0711/LFM3-Omni-2B-TW
+- Modelo original de LiquidAI: https://huggingface.co/LiquidAI/LFM3-Omni-2B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Sumas de verificacion SHA256: https://huggingface.co/justin0711/LFM3-Omni-2B-TW-GGUF/blob/main/SHA256SUMS.txt
+- Dataset TTS: https://huggingface.co/datasets/justin0711/taiwan-mandarin-tts-24k
+- Dataset ASR (Common Voice zh-TW): https://huggingface.co/datasets/JacobLinCool/common_voice_25_zh-TW_taiwan_accent
+- Checksums SHA256: https://huggingface.co/justin0711/LFM3-Omni-2B-TW-GGUF/blob/main/SHA256SUMS.txt
 - Licencia: https://huggingface.co/justin0711/LFM3-Omni-2B-TW-GGUF/blob/main/LICENSE

@@ -54,55 +54,55 @@
       "task": null,
       "dataset": "Belebele fi (question → passage)",
       "metric": "nDCG@10",
-      "value": 0.869
+      "value": 0.867
     },
     {
       "task": null,
       "dataset": "Belebele en→fi (English question → Finnish passage)",
       "metric": "nDCG@10",
-      "value": 0.781
+      "value": 0.782
     },
     {
       "task": null,
       "dataset": "Belebele fi→en (Finnish question → English passage)",
       "metric": "nDCG@10",
-      "value": 0.791
+      "value": 0.788
     },
     {
       "task": null,
       "dataset": "WebFAQ fi",
       "metric": "nDCG@10",
-      "value": 0.623
+      "value": 0.624
     },
     {
       "task": null,
       "dataset": "MIRACL fi (reduced corpus)",
       "metric": "nDCG@10",
-      "value": 0.494
+      "value": 0.495
     },
     {
       "task": null,
       "dataset": "FSLDR fi (dev queries, 10k distractors)",
       "metric": "nDCG@10",
-      "value": 0.389
+      "value": 0.393
     },
     {
       "task": null,
       "dataset": "sukkela-questions (natural)",
       "metric": "nDCG@10",
-      "value": 0.775
+      "value": 0.774
     },
     {
       "task": null,
       "dataset": "sukkela-questions (keywords)",
       "metric": "nDCG@10",
-      "value": 0.665
+      "value": 0.679
     },
     {
       "task": null,
       "dataset": "finna-keywords",
       "metric": "nDCG@10",
-      "value": 0.196
+      "value": 0.192
     }
   ],
   "sources": []

@@ -2,91 +2,95 @@
 
 ## Resumen
 
-`RiBun/spot-rl-dqn-s5` es un agente de aprendizaje por refuerzo profundo (Deep Q-Network) desarrollado por el usuario RiBun para gestionar flotas de instancias EC2 (spot y on-demand) en AWS. No es un modelo de lenguaje: es un controlador de decision que cada 15 minutos observa precios spot, riesgo de interrupcion y la cola de trabajos de un sistema CI, y elige una de 121 acciones sobre 15 pools (5 tipos de instancia x 3 zonas de disponibilidad en `ap-southeast-1`). Su relevancia practica esta en FinOps: en simulacion reduce el coste semanal de la flota un 56,8-57 % frente a un autoscaler solo on-demand manteniendo un SLA del 96,1-98,8 %.
+`spot-rl-dqn-s5` es un agente de aprendizaje por refuerzo desarrollado por RiBun que actúa como controlador de flotas de instancias EC2 (spot y on-demand) para colas de trabajos de integración continua. No es un modelo de lenguaje: es una red de Q-values de 232.074 parámetros que cada 15 minutos observa precios spot, riesgo de interrupción y estado de la cola de trabajos en 15 pools (5 tipos de instancia × 3 zonas de disponibilidad en `ap-southeast-1`) y elige entre 121 acciones discretas (lanzar o liberar capacidad spot/on-demand, convertir entre modalidades, reequilibrar, reservar capacidad o mantener).
 
-La red es un dueling Double DQN con 232.074 parametros, entrada de 254 floats normalizados a `[0, 1]` y salida de 121 Q-values. Se distribuye en ONNX (inferencia) y safetensors + codigo PyTorch, bajo licencia MIT, con un controlador en Go asociado que lo integra con las APIs de AWS y la cola de Jenkins. Todo el entrenamiento se realizo en un simulador propio (trazas sinteticas de precio spot y carga de trabajo sintetica), lo que condiciona fuertemente su traslado a produccion.
+La arquitectura es un DQN con dueling network y Double DQN, entrenado exclusivamente en simulador con trazas sintéticas de precios spot y carga de trabajo sintética. En evaluación simulada reduce el coste semanal un 57,8 % frente a un autoscaler solo on-demand (159,7 USD/semana frente a 378,9 USD/semana) manteniendo un SLA del 98,9 % en el escenario realista y del 96,1 % en el escenario de estrés.
 
-## Especificaciones tecnicas
+Es relevante para equipos de FinOps e infraestructura que quieran aplicar RL a la optimización de costes cloud con un modelo pequeño, desplegable en CPU y con licencia MIT, aunque su validación se limita a entornos simulados y requiere un guard de seguridad en producción.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Poolwise dueling Double DQN (red neuronal fully-connected, no transformer) |
-| Parametros totales | 232.074 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; ventana de observacion de 254 floats y decision cada 15 min) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Arquitectura | DQN con dueling network y Double DQN (poolwise) |
+| Parámetros totales | 232.074 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (entrada fija de 254 flotantes; ventana de decisión de 15 minutos) |
+| Tipos de cuantización | no disponible (pesos float32 en ONNX y safetensors) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`), safetensors (`model.safetensors`) + `modeling_spot_rl.py` |
+| Formato de pesos | ONNX (`model.onnx`) y safetensors (`model.safetensors`) con `modeling_spot_rl.py` para PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red Q con estructura dueling Double DQN, orientada a un espacio de acciones discreto de 121 elementos: 8 operaciones de pool (`PROVISION_SPOT`, `PROVISION_ONDEMAND`, `RELEASE_SPOT`, `RELEASE_ONDEMAND`, `CONVERT_TO_ONDEMAND`, `CONVERT_TO_SPOT`, `REBALANCE_SPOT`, `RESERVE_CAPACITY`) multiplicadas por 15 pools, mas la accion `HOLD` (indice 120). La observacion tiene 254 dimensiones: 59 features globales (los 3 pools mas baratos, resumenes por AZ y tipo de instancia, tamano de flota, trabajos pendientes/en ejecucion, preaviso de trabajos a 2 horas, hora, dia, progreso del episodio, precio spot medio, riesgo de interrupcion, ratio spot, tasa de coste, salud de SLA, ratio de presupuesto, tendencia de carga, tasa reciente de interrupciones y riesgo de SLA) y 13 features por pool (`price_ratio`, `interrupt`, `sps`, `price_cv`, `spot_count`, `od_count`, `cooldown`, `cpu_util`, `vcpus`, `od_price`, `az_a`, `az_b`, `az_c`).
+El modelo es una red neuronal pequeña de tipo dueling Double DQN con 232.074 parámetros. Recibe un vector de estado de 254 flotantes normalizados a `[0, 1]` compuesto por 59 características globales (los 3 pools más baratos con ratio de precio, riesgo de interrupción, vCPU por dólar, score de placement, coeficiente de variación de precio; resúmenes por zona de disponibilidad y tipo de instancia; tamaño de flota; trabajos pendientes y en ejecución; previsión de trabajos a 2 horas; hora, día y progreso del episodio; precio spot medio, riesgo medio de interrupción, ratio spot, tasa de coste, salud del SLA y ratio de presupuesto) y 15 pools × 13 características locales. La salida son 121 Q-values, uno por acción, que se enmascaran antes de aplicar `argmax`.
 
-El entrenamiento se realizo exclusivamente en el simulador SpotOrchestrator, con trazas sinteticas de precio spot y carga sintetica, y con una mascara de acciones que bloquea decisiones invalidas segun reglas (pool lleno, ausencia de trabajos durante 3 o mas pasos, saturacion de capacidad, liberacion por debajo de los vCPU de los trabajos en ejecucion, etc.). No se documentan en la informacion disponible el numero de tokens, el uso de RLHF/DPO (no aplica), el algoritmo exacto de exploracion ni el presupuesto de entrenamiento.
+El entrenamiento se realizó íntegramente en simulador con trazas sintéticas de precios spot y carga de trabajo sintética, sin datos reales de AWS. La versión `v2-s5-resume` (actual `main`) reanudó el entrenamiento desde `v1-s5` y alcanzó el último checkpoint a 2,075 millones de pasos; la primera versión `v1-s5` obtuvo su mejor evaluación periódica a 1,54 millones de pasos. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de ajuste supervisado, algo esperable en un agente RL. Como innovación destacable, el modelo incorpora una máscara de acciones válidas construida con reglas del entorno (la acción HOLD, índice 120, siempre está permitida) y un guard de seguridad en el controlador Go que puede ejecutarse en modo shadow para registrar decisiones sin aplicarlas.
 
 ## Capacidades
 
-- Decision de politica sobre 121 acciones discretas en un espacio de 15 pools de instancias (5 tipos x 3 AZ).
-- Gestion combinada de capacidad spot y on-demand: aprovisionar, liberar, convertir entre modalidades, rebalancear y reservar.
-- Uso de mascara de acciones obligatoria: los Q-values de acciones bloqueadas no son validos y deben enmascararse antes del `argmax`.
-- Observacion de 254 flotantes normalizados a `[0, 1]`, con especificacion completa en `obs_spec.json`.
-- Inferencia en ONNX Runtime (Python y Go) y en PyTorch.
-- Integracion con un controlador en Go que construye el estado desde APIs de AWS (spot price history, EC2, CloudWatch) y la cola de Jenkins, aplica la mascara y un guard de seguridad, y soporta modo shadow.
-- No dispone de capacidades de generacion de texto, vision, audio, tool calling ni razonamiento multi-paso en el sentido de un LLM.
+- Selección de acciones discretas sobre 121 opciones: lanzar o liberar capacidad spot u on-demand en un pool, convertir entre spot y on-demand, reequilibrar, reservar capacidad o mantener.
+- Toma de decisiones periódica cada 15 minutos sobre un estado de 254 características normalizadas.
+- Gestión conjunta de 15 pools (5 tipos de instancia × 3 zonas de disponibilidad) en `ap-southeast-1`.
+- Optimización multiobjetivo implícita: coste semanal, SLA y riesgo de interrupción.
+- Soporte de máscara de acciones para restringir el espacio de decisión según reglas del entorno.
+- Inferencia en ONNX Runtime (Python y Go) y en PyTorch mediante `modeling_spot_rl.py`.
+- No soporta tool calling, agentes multi-paso, capacidades multilingües, visión, audio ni modos de razonamiento extendido, por no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Gestion de flotas CI/CD sobre AWS EC2: el controlador construye el estado cada 15 minutos con precios spot, riesgo de interrupcion y cola de Jenkins, y el agente elige aprovisionar, liberar o convertir capacidad; la ventana de decision encaja con la granularidad tipica de un autoscaler de builds.
-- Reduccion de coste en FinOps: en simulacion el modelo reduce el coste semanal de 378,9 a 163,5 USD frente a un autoscaler solo on-demand, por lo que es adecuado para escenarios con carga variable y tolerancia a interrupciones spot.
-- Modo shadow para validacion en produccion: el controlador permite registrar las decisiones del agente sin aplicarlas, lo que permite comparar su politica con la del autoscaler actual antes de activarla.
-- Rebalanceo entre zonas de disponibilidad: las acciones `REBALANCE_SPOT` y la observacion por AZ permiten desplazar capacidad hacia zonas con menor riesgo de interrupcion o mejor precio.
-- Mezcla spot/on-demand con SLA objetivo: las acciones `CONVERT_TO_ONDEMAND` y `CONVERT_TO_SPOT` permiten migrar capacidad segun la salud de SLA y el riesgo de interrupcion observados.
-- Reserva de capacidad en picos previsibles: la feature de preaviso de trabajos a 2 horas y la accion `RESERVE_CAPACITY` permiten anticipar capacidad antes de subidas de carga.
-- Investigacion en RL aplicado a cloud: el modelo y el simulador sirven como referencia reproducible para experimentar con dueling Double DQN en entornos de orquestacion con interrupciones.
+- Optimización de costes de flotas CI/CD en AWS: el controlador consulta el modelo cada 15 minutos con el estado actual de precios spot, riesgo de interrupción y cola de Jenkins, y aplica la acción de lanzar, liberar o convertir capacidad. En simulación reduce el coste semanal un 57,8 % frente a un autoscaler on-demand.
+- Despliegue en modo shadow para validación previa: el controlador Go puede ejecutar el modelo en modo shadow, registrando las decisiones sin aplicarlas, lo que permite comparar durante semanas las acciones del agente con las del autoscaler actual antes de activarlo.
+- Gestión de SLA en cargas sensibles a interrupciones: el modelo incorpora en su estado la salud del SLA y el riesgo de interrupción, y en el escenario de estrés (aproximadamente 1 reclaim por instancia y día) mantiene un SLA medio del 96,1 % con un coste de 160 USD/semana.
+- Reequilibrado entre zonas de disponibilidad: las 121 acciones incluyen rebalanceo entre las 3 zonas de `ap-southeast-1`, útil cuando una zona presenta mayor riesgo de interrupción o peor precio.
+- Conversión dinámica spot/on-demand: el agente puede convertir capacidad entre modalidades según el riesgo observado, lo que permite mantener capacidad on-demand solo cuando el riesgo de interrupción compromete el SLA.
+- Investigación en RL aplicado a FinOps: el modelo y su simulador sirven como banco de pruebas reproducible para comparar algoritmos (DQN, Double DQN, dueling) en un problema de control de flotas con recompensa multiobjetivo.
+- Integración en pipelines de infraestructura como código: al exportarse en ONNX y cargarse desde un controlador Go con ONNX Runtime, puede integrarse en un bucle de control existente sin dependencias de Python en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en el simulador SpotOrchestrator, 30 episodios x 4 escenarios:
+Resultados declarados por el autor (no verificados) en el simulador SpotOrchestrator, 30 episodios × 4 escenarios en cada evaluación:
 
-| Escenario | mean_reward | Coste medio flota (USD/semana) | SLA medio (%) | Ahorro vs autoscaler on-demand (%) |
+| Evaluación | mean_reward | Coste medio flota (USD/semana) | SLA medio (%) | Ahorro vs autoscaler on-demand (%) |
 |---|---|---|---|---|
-| Realistic interruptions | -213,31 +/- 45,61 | 163,5 | 98,8 | 56,8 |
-| Stress (~1 reclaim/instancia/dia) | -313,62 +/- 56,65 | 163,0 | 96,1 | 57,0 |
+| Sim realista (interrupciones realistas) | -205,05 ± 41,99 | 159,7 | 98,9 | 57,8 |
+| Sim de estrés (~1 reclaim/instancia/día) | -311,02 ± 56,86 | 160,0 | 96,1 | 57,8 |
 
-Datos adicionales de la model card: frente a un autoscaler heuristico spot, el modelo es ligeramente mas barato (163,5 frente a 168,2 USD/semana) y con mejor peor caso de SLA (96,4 % frente a 94,3 %). No se han publicado resultados de benchmarks en la informacion disponible mas alla de estos datos del simulador.
+El autor indica además que el modelo es ligeramente más barato que un heurístico de autoscaler spot (168,2 USD/semana) y con mejor SLA en el peor caso (96,6 % frente a 94,3 %), y que la versión `v2-s5-resume` reduce los trabajos fallidos en el simulador realista de 96 a 88 por semana frente a `v1-s5`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima; con 232.074 parametros el modelo ocupa del orden de unos pocos MB en float32, por lo que cabe en CPU sin GPU dedicada.
-- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para inferencia cada 15 minutos.
-- Cabe en consumer GPU: si, en cualquier GPU consumer, aunque es innecesaria.
-- Opciones de despliegue: ONNX Runtime (Python y Go), PyTorch; el controlador de referencia en Go carga `model.onnx` con ONNX Runtime.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano de la red, la inferencia es de milisegundos en CPU.
+- VRAM estimada para inferencia: inferior a 10 MB en float32 (232.074 parámetros × 4 bytes ≈ 0,9 MB más buffers de entrada y salida); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se requiere GPU; el modelo está pensado para ejecutarse en CPU. Cualquier GPU consumer (RTX 3060 o superior) es sobrada si se desea acelerar.
+- Cabe en GPU consumer: sí, en cualquier modelo, e incluso en CPU de un nodo de control.
+- Opciones de despliegue: ONNX Runtime (Python y Go), PyTorch con `modeling_spot_rl.py`, y el controlador Go de referencia `RibunLoc/NT549.Q21_spot-rl-controller`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo y la cadencia de decisión de 15 minutos, la latencia de inferencia es despreciable frente al intervalo de control.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RiBun/spot-rl-dqn-s5 | 232.074 | no aplica (obs. 254 floats) | 56,8-57 % ahorro, SLA 96,1-98,8 % (simulador) | MIT | Hugging Face + controlador Go |
-| Autoscaler heuristico spot (referencia del autor) | no disponible | no aplica | 168,2 USD/semana, peor SLA 94,3 % | no disponible | no disponible |
-| Autoscaler on-demand (referencia del autor) | no disponible | no aplica | 378,9 USD/semana | no disponible | no disponible |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `RiBun/spot-rl-dqn-s5` | Dueling Double DQN para control de flotas EC2 | 232.074 | Estado fijo de 254 flotantes | 57,8 % de ahorro vs autoscaler on-demand; SLA 98,9 % (realista) y 96,1 % (estrés) en simulación | MIT | Hugging Face (ONNX + safetensors) |
+| Autoscaler on-demand (baseline del autor) | Heurístico | no aplica | no disponible | 378,9 USD/semana en simulación realista | no disponible | Integrado en AWS |
+| Autoscaler spot heurístico (baseline del autor) | Heurístico | no aplica | no disponible | 168,2 USD/semana; SLA peor caso 94,3 % | no disponible | no disponible |
 
-No se dispone de otros modelos comparables de RL para orquestacion de flotas spot en la informacion proporcionada.
+No se han identificado en la información disponible otros modelos RL publicados comparables para este problema concreto de gestión de flotas spot/on-demand.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en simulador con precios spot y carga sinteticos; el traslado a produccion no esta validado y puede degradarse.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
-- Requiere usar la mascara de acciones en inferencia; los Q-values de acciones bloqueadas no tienen significado y un `argmax` sin mascara puede elegir acciones invalidas.
-- La region y los pools estan fijados en la observacion (5 tipos de instancia x 3 AZ en `ap-southeast-1`); cambiar de region o de catalogo de instancias requiere reentrenar o adaptar el estado.
-- El controlador de referencia depende de APIs de AWS y de Jenkins; integrarlo con otros orquestadores exige trabajo adicional.
-- No hay datos de sesgos, alucinacion ni multilingueismo porque no es un modelo linguistico; los riesgos son de politica: decisiones suboptimas ante regimenes de precio no vistos durante el entrenamiento.
-- Licencia MIT: permite uso comercial, pero el autor recomienda revisar las secciones de evaluacion y limitaciones antes de confiar en el modelo.
+- Entrenado exclusivamente en simulador con trazas sintéticas de precios spot y carga de trabajo sintética; el comportamiento en producción real puede diferir y no está validado con datos reales de AWS.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- El espacio de acciones y el estado están fuertemente acoplados a la implementación del simulador SpotOrchestrator (15 pools, 5 tipos de instancia × 3 zonas en `ap-southeast-1`, vector de 254 características); cambiar de región, tipos de instancia o número de pools invalida el modelo.
+- Requiere aplicar una máscara de acciones válidas construida con reglas del entorno; usar `argmax` sin máscara puede seleccionar acciones imposibles.
+- El controlador de referencia incluye un guard de seguridad y modo shadow; se recomienda encarecidamente su uso antes de aplicar decisiones en producción.
+- Riesgo de sobreajuste al simulador: el autor advierte explícitamente de consultar la sección de limitaciones antes de confiar en el modelo.
+- La versión `v1-s5` declara el batch de salida ONNX como 1 y emite un aviso de ONNX Runtime con batches mayores; la versión `v2-s5-resume` corrige esto con batch dinámico.
+- Licencia MIT: permite uso comercial sin restricciones, pero sin garantía alguna.
+- No es un modelo de lenguaje: no tiene capacidades multilingües, de generación de texto ni de razonamiento general.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RiBun/spot-rl-dqn-s5
-- Controlador en Go: https://github.com/RibunLoc/NT549.Q21_spot-rl-controller
-- Ejemplo ONNX incluido en el repo: `examples/example_onnx.py`
-- Especificacion de observacion: `obs_spec.json` (en el repo de Hugging Face)
+- Controlador Go de referencia: https://github.com/RibunLoc/NT549.Q21_spot-rl-controller
+- Repositorio de archivos del modelo: `model.onnx`, `model.safetensors`, `modeling_spot_rl.py`, `obs_spec.json`, `examples/example_onnx.py` (disponibles en el repositorio de Hugging Face)
+- Revisión `v1-s5`: https://huggingface.co/RiBun/spot-rl-dqn-s5/tree/v1-s5

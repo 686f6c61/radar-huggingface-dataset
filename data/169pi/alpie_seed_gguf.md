@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Alpie Seed 9B GGUF es la distribución cuantizada en formato GGUF del modelo vision-lenguaje Alpie Seed 9B, desarrollado por 169Pi AI. El modelo base es un transformer multimodal de aproximadamente 8.953 millones de parámetros (8,95 B) que acepta entradas de texto e imagen (pipeline `image-text-to-text`) y está pensado para inferencia local en escritorio, estación de trabajo y hardware móvil compatible. Esta variante GGUF existe precisamente para facilitar ese despliegue local: ofrece niveles de cuantización de 2, 3 y 4 bits que permiten ajustar el equilibrio entre tamaño, memoria, latencia y calidad de salida.
+Alpie Seed 9B GGUF es la distribucion cuantizada en formato GGUF de Alpie Seed 9B, un modelo multimodal (entrada de texto e imagen, salida de texto) desarrollado por 169Pi AI y construido sobre la arquitectura `qwen35` de Qwen3.5-9B. El modelo resuelve el problema de ejecutar un modelo de razonamiento y vision de 9.000 millones de parametros en hardware local sin depender de la nube, ofreciendo builds desde 1 bit hasta 4 bits con tamanos de archivo entre 3,02 GB y 5,63 GB.
 
-El modelo base declara una ventana de contexto nativa de 262.000 tokens, licencia Apache 2.0 y capacidades de razonamiento multi-paso, matemáticas, generación y depuración de código, comprensión de imágenes, OCR, interpretación de gráficos y procesamiento de contexto largo. La relevancia actual reside en que combina multimodalidad y contexto muy largo en un tamaño de 9B que, cuantizado, cabe en hardware de consumo y hasta en un teléfono mediante runtimes como llama.cpp o PocketPal.
+La relevancia actual radica en que estas cuantizaciones permiten inferencia offline en portatiles, estaciones de trabajo e incluso telefonos moviles mediante llama.cpp y Ollama, manteniendo una fidelidad declarada del 94,1% de coincidencia en el siguiente token para el build Q4_K_M respecto al modelo BF16 (KL media de 0,029). El modelo base declara una ventana de contexto nativa de 262K tokens, aunque los builds GGUF se han probado hasta 32K. La licencia Apache 2.0 facilita el uso comercial y la integracion en productos.
 
-La ficha se basa exclusivamente en la información publicada en el repositorio de Hugging Face y en la model card del autor. No se dispone de detalles sobre la composición del dataset de entrenamiento, el proceso de alineación ni resultados de benchmarks estándar, por lo que esos apartados se marcan como no disponibles.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje); detalles internos no disponibles |
-| Parámetros totales | 8.953.803.264 (≈8,95 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.000 tokens nativos en el modelo base; 256K en los tags de Ollama |
-| Tipos de cuantización | 2 bits (Q2), 3 bits (Q3) y 4 bits (Q4) en GGUF |
+| Arquitectura | `qwen35` (transformer, modelo base Qwen3.5-9B) |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262K tokens nativa; builds GGUF probados hasta 32K |
+| Tipos de cuantizacion | Q4_K_M (5,63 GB), Q3_K_M (4,62 GB), IQ2_M (3,7 GB), IQ1_M (3,02 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio); el modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp, Ollama); proyector de vision F16 de 0,92 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Alpie Seed 9B es un transformer multimodal de 8,95 B de parámetros que procesa entradas de texto e imagen (pipeline `image-text-to-text`). La model card no detalla la arquitectura interna (tipo de atención, capas, dimensión oculta, codificador visual ni mecanismo de fusión multimodal), por lo que estos datos se consideran no disponibles. Tampoco se especifica si emplea atención lineal, decodificación especulativa ni otras innovaciones de eficiencia.
+El modelo emplea la arquitectura `qwen35` heredada de Qwen3.5-9B, con 9.000 millones de parametros y soporte multimodal de entrada (texto e imagen) con salida de texto. Los builds GGUF se derivan del checkpoint BF16 de Alpie Seed 9B mediante cuantizacion, no de un reentrenamiento. El proyector de vision es un archivo F16 independiente de 0,92 GB, o bien se distribuye integrado bajo la etiqueta `:vision` en Ollama (6,6 GB).
 
-En cuanto al entrenamiento, no se publica el número de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO u otro tipo de alineación. La única información técnica cuantitativa aportada por el autor es una comparación de perplejidad frente a Qwen, en la que Alpie Seed obtiene valores inferiores (mejores) tanto en BF16 como en Q4; no se incluyen las cifras concretas en la información disponible. Esta variante GGUF es una conversión cuantizada del modelo base, no un reentrenamiento.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO. La model card menciona modos de razonamiento (thinking y non-thinking), lo que sugiere un entrenamiento orientado a razonamiento explicito, pero no se detalla el procedimiento. La innovacion tecnica destacable es la propia cuantizacion: el build Q4_K_M conserva el 94,1% de coincidencia en el siguiente token frente al BF16, con una divergencia KL media de 0,029, lo que permite ejecutar el modelo en 3 a 6 GB de memoria.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso orientado a resolución de problemas.
-- Razonamiento matemático y resolución de problemas cuantitativos.
-- Generación de código y depuración (debugging).
-- Explicaciones técnicas y asistencia en tareas de ingeniería.
-- Comprensión de imágenes y razonamiento visual.
-- OCR y comprensión de documentos.
-- Interpretación de gráficos y de información visual.
-- Procesamiento de contexto largo de hasta 262K tokens (sujeto a soporte del runtime y memoria disponible).
-- Modalidad conversacional (tag `conversational`).
-- Compatibilidad con endpoints (`endpoints_compatible`).
-
-No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes autónomos, modo thinking, audio ni otras modalidades adicionales.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento con modo thinking y modo non-thinking (los builds IQ2_M e IQ1_M solo soportan non-thinking).
+- Generacion y comprension de codigo, con benchmarks de SWE-Bench Verified.
+- Matematicas y razonamiento cientifico (GPQA Diamond).
+- Capacidades agenticas y de razonamiento multi-paso.
+- Vision: entrada de imagenes con el proyector F16 de 0,92 GB; OCR (OCRBench).
+- Ejecucion offline en llama.cpp y Ollama.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de documentación técnica con OCR: el modelo puede ingerir capturas de pantalla, diagramas o PDFs escaneados y extraer texto y estructura gracias a sus capacidades de OCR y comprensión de documentos, integrándose en flujos de extracción de información.
-- Análisis de gráficos e informes financieros: la interpretación de gráficos y de información visual permite resumir dashboards o figuras de informes directamente desde la imagen, sin necesidad de transcripción manual.
-- Inferencia local en escritorio: con la cuantización Q4 y un runtime compatible con GGUF (llama.cpp, Ollama), puede desplegarse en estaciones de trabajo sin GPU de gama alta, manteniendo razonamiento y código.
-- Ejecución en móvil totalmente offline: la model card demuestra su funcionamiento en un teléfono mediante PocketPal; útil para asistentes personales sin conectividad ni envío de datos a la nube.
-- Asistencia a la programación en entornos con requisitos de privacidad: la generación y depuración de código puede ejecutarse en local, evitando exponer el código fuente a servicios externos.
-- Procesamiento de documentos largos: con hasta 262K tokens de contexto nativo (limitado por la memoria del runtime), puede resumir o responder preguntas sobre contratos, manuales o expedientes extensos.
-- Prototipado rápido con Ollama: el tag `alpie-seed:vision` (6,6 GB, 256K de contexto, entrada texto e imagen) permite levantar un endpoint multimodal con un solo comando para pruebas de concepto.
+- Asistencia de codigo en local: con Q4_K_M (5,63 GB) y modo thinking, el modelo puede resolver tareas de edicion y generacion de codigo en un portatil con GPU consumer, sin enviar codigo propietario a servicios externos. El benchmark SWE-Bench Verified de 61,20 en el modelo de 16 bits respalda su idoneidad para tareas agenticas de reparacion de codigo.
+- Analisis de documentos e imagenes en dispositivo: el proyector de vision de 0,92 GB permite extraer texto de capturas, facturas o formularios (OCRBench 90,30) en un flujo completamente offline, util en entornos con requisitos de privacidad o sin conectividad.
+- Atencion al cliente en el borde: desplegado con Ollama en un servidor modesto, el modelo gestiona conversaciones multi-turno con hasta 32K tokens de contexto probados, suficiente para historiales largos de cliente y documentacion de producto.
+- Razonamiento cientifico asistido: con GPQA Diamond de 84,32 en 16 bits, el modelo puede apoyar tareas de preguntas y respuestas de nivel avanzado en dominios tecnicos, ejecutandose en una estacion de trabajo con GPU.
+- Inferencia en movil: los builds IQ2_M (3,7 GB) e IQ1_M (3,02 GB) permiten ejecutar el modelo en telefonos como el iPhone 17 Pro (9,6 tok/s) o el Samsung Galaxy Z Flip8 (5,9 tok/s), habilitando asistentes locales sin red.
+- Prototipado rapido de agentes: con soporte de modos thinking y non-thinking y compatibilidad con endpoints, el modelo sirve para iterar sobre pipelines agenticos en local antes de escalar a modelos mayores, reduciendo coste de desarrollo.
+- Educacion y tutoria offline: en un PC sin GPU (1,95 tok/s en CPU) el modelo puede servir como tutor de matematicas y programacion en entornos escolares sin conexion, usando IQ2_M o IQ1_M segun la memoria disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta una comparación cualitativa de perplejidad frente a Qwen, indicando que Alpie Seed obtiene valores inferiores (mejores) tanto en BF16 como en Q4, sin aportar las cifras numéricas.
+Los resultados siguientes se midieron sobre el modelo de 16 bits, no sobre los builds GGUF. La model card advierte de que la cuantizacion sacrifica precision a cambio de tamano.
+
+| Benchmark | Alpie Seed 9B (16 bits) |
+|---|---|
+| GPQA Diamond | 84,32 |
+| SWE-Bench Verified | 61,20 |
+| OCRBench | 90,30 |
+
+Rendimiento medido en dispositivos reales con builds de 4 bits (5,2 a 5,6 GB):
+
+| Dispositivo | Build | Procesamiento de prompt | Generacion | Memoria pico |
+|---|---:|---:|---:|---:|
+| NVIDIA RTX PRO 4500 | 5,24 GB | 3.057 tok/s | 110,7 tok/s | no disponible |
+| MacBook M2, 16 GB | 5,23 GiB | ~130 tok/s | ~14,1 tok/s | ~5,5 GB |
+| iPhone 17 Pro | 5,62 GB | 231 tok/s | 9,6 tok/s | ~7 GB |
+| Samsung Galaxy Z Flip8 | 5,62 GB | 24,3 tok/s | 5,9 tok/s | ~7 GB |
+| PC Windows, solo CPU | 5,24 GB | 16,7 tok/s | 1,95 tok/s | 5,96 GB |
+
+Fidelidad de cuantizacion: Q4_K_M coincide con el modelo BF16 en el 94,1% de los siguientes tokens (KL media 0,029). No se publican cifras equivalentes para Q3_K_M, IQ2_M ni IQ1_M.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada según los tamaños publicados en Ollama: Q2 ≈ 3,8 GB, Q3 ≈ 4,6 GB, versión por defecto ≈ 5,6 GB (texto) y variante visión ≈ 6,6 GB. Son tamaños de artefacto; el consumo real depende de la longitud de contexto y de la configuración del runtime.
-- El repositorio GGUF completo ocupa 30,5 GB, lo que incluye todas las variantes de cuantización publicadas.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, las variantes Q2–Q4 son aptas para GPUs de consumo con 6–8 GB o más de VRAM; para contexto largo conviene VRAM adicional o uso de RAM del sistema.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más para Q4; las variantes Q2/Q3 apuntan a dispositivos con memoria más limitada.
-- Despliegue: llama.cpp, Ollama (`ollama run 169pi/alpie-seed`), PocketPal en móvil; también disponible en Kaggle Models.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 3 y 6 GB segun el build (IQ1_M 3,02 GB, IQ2_M 3,7 GB, Q3_K_M 4,62 GB, Q4_K_M 5,63 GB), mas el espacio de la cache KV, que crece con la longitud de contexto. Con vision, anadir 0,92 GB del proyector o usar la etiqueta `:vision` de Ollama (6,6 GB).
+- GPU recomendadas: NVIDIA RTX PRO 4500 (110,7 tok/s con build de 4 bits); cualquier GPU con al menos 6-8 GB de VRAM para Q4_K_M con margen para la cache KV.
+- GPU consumer: cabe en GPUs consumer de 6-8 GB de VRAM con builds de 2-4 bits; el iPhone 17 Pro y el Galaxy Z Flip8 lo ejecutan con unos 7 GB de memoria pico.
+- Opciones de despliegue: llama.cpp, Ollama (comando y etiqueta `:vision`), y cualquier runtime compatible con GGUF. Existe tambien una version en Kaggle.
+- Latencia y throughput: 110,7 tok/s en RTX PRO 4500, ~14,1 tok/s en MacBook M2 (16 GB), 9,6 tok/s en iPhone 17 Pro, 5,9 tok/s en Galaxy Z Flip8 y 1,95 tok/s en PC solo CPU con build de 4 bits. El procesamiento de prompt oscila entre 16,7 tok/s (CPU) y 3.057 tok/s (RTX PRO 4500).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Alpie Seed 9B (GGUF) | ≈8,95 B | 262K nativo | Sí (texto e imagen) | Apache 2.0 | HF, Ollama, Kaggle |
-| Qwen (referencia del autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de 9B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Alpie Seed 9B GGUF | ~9B | 262K nativo, 32K probado en GGUF | Apache 2.0 | Hugging Face, Ollama, Kaggle |
+| Qwen3.5-9B (modelo base) | ~9B | no disponible | no disponible | Hugging Face |
+| Gemma 4 | no disponible | no disponible | no disponible | no disponible |
+| GPT-OSS | no disponible | no disponible | no disponible | no disponible |
+| Sarvam | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-VL | no disponible | no disponible | no disponible | no disponible |
 
-El autor compara la perplejidad frente a Qwen sin especificar la variante concreta ni los valores numéricos, por lo que no es posible establecer una comparativa cuantitativa fiable con modelos de la misma categoría a partir de la información disponible.
+La model card incluye graficas comparativas de Alpie Seed 9B frente a Qwen3.5, Gemma 4, GPT-OSS, Sarvam, GPT-5-Nano, Gemini 2.5 Flash-Lite y Qwen3-VL en benchmarks de razonamiento, codigo, agentes y vision, pero los valores numericos de esos competidores no se detallan en la informacion proporcionada y las cifras de terceros no fueron reejecutadas por el autor.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni evaluaciones de seguridad; al ser un modelo sin información de alineación publicada, el riesgo de sesgo y de alucinación debe asumirse y mitigarse en producción.
-- La ventana de 262K tokens es la capacidad nativa del modelo base; el contexto realmente utilizable depende del runtime, la configuración y la memoria disponible, y puede degradarse en longitudes extremas.
-- La funcionalidad multimodal requiere un runtime compatible y los componentes de visión correspondientes; no todos los tags de Ollama soportan imagen (solo `alpie-seed:vision`).
-- No se especifican los idiomas soportados; el rendimiento multilingüe, especialmente en castellano, no está verificado.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las licencias de los componentes del runtime y de los datasets de origen, no detallados.
-- La cuantización a 2 y 3 bits puede degradar la calidad de salida frente a Q4 o BF16; conviene validar la variante elegida en la tarea concreta.
-- No hay benchmarks publicados que permitan estimar el rendimiento en tareas específicas antes de desplegar.
+- Los benchmarks publicados corresponden al modelo de 16 bits; los builds GGUF pierden precision, y la propia model card advierte de una caida clara de calidad en IQ1_M.
+- IQ2_M e IQ1_M solo soportan modo non-thinking, por lo que no ofrecen razonamiento explicito.
+- La ventana de contexto nativa es de 262K tokens, pero los builds GGUF solo se han probado hasta 32K; el comportamiento mas alla de ese limite no esta verificado.
+- El tamano del archivo no equivale a la memoria total: la cache KV crece con el contexto y hay que dejar margen por encima del tamano del build.
+- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento ni idiomas soportados.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo modelo generativo, requiere validacion en produccion.
+- El proyector de vision es un archivo separado de 0,92 GB; sin el, el modelo solo procesa texto.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen3.5-9B no se detallan en la informacion proporcionada y conviene verificarlas.
+- Las cifras de velocidad son ejemplos medidos en dispositivos concretos y dependen del hardware, runtime, contexto y carga de trabajo.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/169Pi/Alpie_Seed_GGUF
-- Modelo base: https://huggingface.co/169Pi/Alpie_seed
+- Hugging Face (GGUF): https://huggingface.co/169Pi/Alpie_Seed_GGUF
+- Modelo base Alpie Seed 9B (BF16): https://huggingface.co/169Pi/Alpie_seed
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - Ollama: https://ollama.com/169pi/alpie-seed
-- Kaggle Models: https://www.kaggle.com/models/alpie/alpie-seed-9b
-- GitHub del autor: https://github.com/169Pi
-- LinkedIn: https://www.linkedin.com/company/169pi
-- Instagram: https://www.instagram.com/169pi.ai/
-- YouTube: https://www.youtube.com/@169pi
-- X: https://x.com/169Pi_ai
-- Demo en móvil (PocketPal): https://huggingface.co/169Pi/Alpie_Seed_GGUF/blob/main/alpie_offline_mobile_demo.mp4
-- PocketPal (runtime): https://github.com/a-ghorbani/pocketpal-ai
+- Kaggle: https://www.kaggle.com/models/alpie/alpie-seed-9b
+- Benchmarks y detalles de evaluacion: https://huggingface.co/169Pi/Alpie_seed#benchmarks

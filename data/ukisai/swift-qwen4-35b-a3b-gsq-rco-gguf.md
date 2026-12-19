@@ -2,98 +2,104 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF es la distribucion en formato GGUF, con cuantizacion mixta de precision (GSQ-RCO), del modelo Swift-Qwen4-35B-A3B de UkisAI. Se trata de un derivado de Qwen4-35B-A3B (modelo MoE de Qwen) optimizado para razonamiento eficiente en tokens: segun la model card, reduce un 54,2 % los tokens de pensamiento en mediana (48,2 % en media) en Terminal-Bench 2.1 mientras mejora al modelo base en codigo, matematicas, seguimiento de instrucciones y tareas agenticas.
+Swift Qwen4-35B-A3B-GSQ-RCO-GGUF es una cuantizacion GGUF de precision mixta del modelo Swift Qwen4-35B-A3B, un derivado de Qwen4-35B-A3B desarrollado por UkisAI. Se trata de un modelo MoE (mixture of experts) de aproximadamente 56.400 millones de parametros totales y unos 3.000 millones de parametros activos por token, orientado a razonamiento eficiente en tokens, generacion de codigo, matematicas y tareas agenticas.
 
-El modelo combina una arquitectura MoE con atencion hibrida y ha sido entrenado con destilacion on-policy contextual, adaptive entropy-sparing y destilacion on-policy desacoplada por modulos, orientada a la arquitectura MoE de atencion hibrida de Qwen4. El pipeline declarado es image-text-to-text, por lo que el modelo base soporta entrada multimodal (imagen y texto), aunque en esta ficha no se detallan las capacidades de vision mas alla de esa etiqueta.
+El modelo base incorpora tecnicas de post-entrenamiento para reducir el "sobrepensamiento" (overthinking) sin penalizar directamente la longitud de la respuesta: segun la model card, reduce un 54,2% los tokens de pensamiento en mediana (48,2% en media) en Terminal-Bench 2.1 respecto al modelo base, mientras mejora en benchmarks de codigo, matematicas, seguimiento de instrucciones y agentes. Esta version GGUF aplica las asignaciones por tensor del release GSQ-RCO de ISTA-DASLab, pensadas para despliegue local con llama.cpp.
 
-La relevancia de esta publicacion radica en que ofrece pesos cuantizados listos para llama.cpp con licencia Apache 2.0 y un volumen de descargas elevado (194.686), lo que facilita el despliegue en hardware de consumo de un modelo MoE de gran tamano con razonamiento token-eficiente.
+La relevancia actual radica en que ofrece un modelo MoE de gran tamano con cuantizacion mixta, compatible con llama.cpp y endpoints, bajo licencia Apache 2.0, con mas de 420.000 descargas y 380 likes en el Hub, lo que indica una adopcion considerable para inferencia local y despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atencion hibrida (hibrido attention MoE, segun la model card) |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B-A3B, es decir, 35B totales y 3B activos |
-| Parametros activos | 3B (segun la nomenclatura A3B del nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantizacion mixta de precision (GSQ-RCO, mixed-precision); niveles concretos no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con atencion hibrida (hybrid-attention MoE), segun la model card |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | Aproximadamente 3.000 millones (denominacion "A3B"); dato exacto no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF de precision mixta (GSQ-RCO, asignaciones por tensor); niveles concretos no disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (libreria gguf, compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con atencion hibrida. Sobre el modelo base Qwen4-35B-A3B, UkisAI aplico un proceso de post-entrenamiento centrado en eficiencia de razonamiento: identificaron tokens de alta entropia asociados a sobrepensamiento patologico y los penalizaron sin recompensar directamente la longitud de razonamiento. El entrenamiento combina destilacion on-policy contextual (arXiv:2608.07935) y adaptive entropy-sparing (arXiv:2611.11901), tecnicas descritas en los papers citados en la model card.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atencion hibrida. Swift Qwen4-35B-A3B se obtiene mediante post-entrenamiento que combina destilacion on-policy contextual (arXiv:2608.07935) con "adaptive entropy-sparing" (arXiv:2611.11901) para razonamiento eficiente. La innovacion clave es identificar tokens de alta entropia vinculados a sobrepensamiento patologico y penalizarlos sin recompensar directamente respuestas mas cortas.
 
-Como innovacion adicional, se introduce destilacion on-policy desacoplada por modulos adaptada a la arquitectura MoE de atencion hibrida de Qwen4: en los bloques MoE/MLP enrutados se fuerza una reduccion agresiva de tokens y mejoras en matematicas y codigo, mientras que las capas de atencion se anclan con la KL del modelo base para preservar y mejorar la precision agentica de largo horizonte. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset.
+Adicionalmente, la model card describe una destilacion on-policy con modulos desacoplados (module-decoupled) adaptada a la arquitectura MoE de atencion hibrida de Qwen4: en los bloques MoE/MLP enrutados se fuerza una reduccion agresiva de tokens y ganancias en matematicas y codigo, mientras que las capas de atencion se anclan con la KL del modelo base para preservar y mejorar la precision agentica de largo horizonte. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
+
+La cuantizacion GSQ-RCO GGUF reutiliza las asignaciones por tensor y los tensores GSQ-RCO sin modificar del release de ISTA-DASLab (Qwen4-35B-A3B-GSQ-RCO-GGUF), lo que permite precision mixta por tensor en formato GGUF para llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think), con menos tokens de pensamiento que el modelo base.
-- Codigo: mejoras declaradas de +7,1 pp en LiveCodeBench y +1,2 pp en DeepSWE v1.1 frente al base.
-- Matematicas: +1,3 pp en AIME 2026 frente al base.
-- Tareas agenticas y de terminal: +7,0 pp en Terminal-Bench 2.1 frente al base.
-- Seguimiento de instrucciones y razonamiento multi-paso (etiquetas agentic, multi-step reasoning en los tags).
-- Entrada multimodal imagen-texto: el pipeline del Hub es image-text-to-text; el alcance concreto de vision no esta detallado en la informacion disponible.
-- Compatibilidad con endpoints (tag endpoints_compatible) y despliegue via llama.cpp.
-- Soporte de tool calling / function calling: no disponible explicitamente en la informacion proporcionada.
+- Generacion de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think), orientado a reducir sobrepensamiento.
+- Generacion de codigo y resolucion de problemas de programacion (mejoras reportadas en LiveCodeBench y DeepSWE v1.1).
+- Matematicas y razonamiento cuantitativo (mejoras reportadas en AIME 2026).
+- Soporte de tareas agenticas y de terminal (Terminal-Bench 2.1), con razonamiento multi-paso de largo horizonte.
+- Capacidad multimodal de entrada imagen-texto a texto (pipeline tag image-text-to-text).
+- Soporte de conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Multilingue: no se detallan idiomas soportados en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de terminal y automatizacion de sistemas: el modelo esta entrenado especificamente para Terminal-Bench 2.1 y tareas agenticas de largo horizonte, con mejoras de +7,0 pp sobre el base, lo que lo hace adecuado para agentes que ejecutan comandos y manipulan entornos.
-- Generacion de codigo en produccion: con +7,1 pp en LiveCodeBench y +1,2 pp en DeepSWE v1.1, puede integrarse en pipelines de revision y generacion de codigo donde el coste por token de pensamiento importa.
-- Razonamiento matematico con presupuesto de tokens ajustado: la reduccion del 54,2 % en tokens de pensamiento en mediana permite resolver problemas tipo AIME 2026 con menor coste de inferencia que el modelo base.
-- Despliegue local en hardware de consumo: al ser un MoE de 3B activos en GGUF, puede ejecutarse con llama.cpp en GPUs consumer, sirviendo como asistente local de codigo y razonamiento.
-- Atencion al cliente y conversaciones multi-turno: la arquitectura MoE con atencion hibrida y el formato conversacional permiten gestionar dialogos, aunque la longitud de contexto no esta publicada y debe verificarse antes de produccion.
-- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text habilita casos de extraccion y analisis de informacion visual combinada con texto, sujeto a validar el soporte real de vision en los pesos GGUF.
+- Agentes de terminal y automatizacion de sistemas: el modelo esta entrenado y evaluado en Terminal-Bench 2.1, por lo que puede ejecutar tareas de linea de comandos y flujos multi-paso con menos tokens de razonamiento, reduciendo coste y latencia en pipelines agenticos.
+- Generacion de codigo en produccion: con mejoras reportadas en LiveCodeBench y DeepSWE v1.1, es adecuado para asistencia de programacion, revision de codigo y generacion de parches dentro de pipelines de CI/CD.
+- Resolucion de problemas matematicos: las ganancias en AIME 2026 lo hacen util para tutoria matematica automatizada y verificacion de calculos.
+- Despliegue local con llama.cpp: al estar en formato GGUF de precision mixta, permite ejecutar un MoE de ~56.000 millones de parametros totales en hardware con VRAM limitada gracias a sus ~3.000 millones de parametros activos.
+- Asistentes conversacionales multi-turno: el tag conversational y la compatibilidad con endpoints permiten integrarlo en servicios de atencion al cliente o asistentes internos.
+- Procesamiento de imagenes con texto: el pipeline image-text-to-text habilita tareas de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados.
+- Razonamiento eficiente en coste: la reduccion de ~54% en tokens de pensamiento (mediana) lo hace adecuado para entornos donde el coste por token o la latencia son criticos.
 
 ## Benchmarks y rendimiento
 
-La model card compara Swift Qwen4-35B-A3B con Qwen4-35B-A3B base usando los mismos protocolos de evaluacion y medias de cinco semillas (0-4) para puntuaciones de un solo turno:
+Resultados reportados en la model card comparando Swift Qwen4-35B-A3B con Qwen4-35B-A3B (medias sobre cinco semillas, protocolos de evaluacion compartidos):
 
-| Benchmark | Diferencia frente al base | Reduccion de tokens de pensamiento |
-|---|---|---|
-| Terminal-Bench 2.1 | ~+7,0 pp | 54,2 % en mediana; 48,2 % en media |
-| LiveCodeBench | +7,1 pp | no disponible |
-| AIME 2026 | +1,3 pp | no disponible |
-| DeepSWE v1.1 | +1,2 pp | no disponible |
+| Benchmark | Cambio respecto al base |
+|---|---|
+| Terminal-Bench 2.1 | +7,0 pp (y 54,2% menos tokens de pensamiento en mediana; 48,2% menos en media) |
+| LiveCodeBench | +7,1 pp |
+| AIME 2026 | +1,3 pp |
+| DeepSWE v1.1 | +1,2 pp |
 
-No se han publicado las puntuaciones absolutas de cada modelo en la informacion disponible, solo las diferencias.
+Los valores absolutos por benchmark no estan disponibles en la informacion proporcionada. Los resultados corresponden al modelo base Swift Qwen4-35B-A3B; la model card no publica benchmarks especificos de esta cuantizacion GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo GGUF ocupa 123,6 GB en total, por lo que el peso de una cuantizacion concreta dependera del nivel elegido (no se listan los niveles).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU consumer: el modelo declara 3B parametros activos y formato GGUF para llama.cpp, lo que sugiere viabilidad en GPUs consumer, pero no se confirman modelos concretos.
-- Opciones de despliegue: llama.cpp (tag explicito), endpoints compatibles (tag endpoints_compatible); no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma exacta. El repo completo ocupa 123,6 GB, lo que sugiere multiples niveles de cuantizacion; con ~56.400 millones de parametros totales, una cuantizacion de 4 bits rondaria los 28-30 GB y una de 8 bits unos 56 GB (estimaciones orientativas, no confirmadas en la informacion).
+- GPU recomendadas: no especificadas. Por tamano, cabria esperar despliegue en A100/H100 de 80 GB para cuantizaciones altas y en GPUs consumer de 24-32 GB (RTX 4090, RTX 5090) para cuantizaciones bajas, gracias a los ~3.000 millones de parametros activos del MoE.
+- Compatibilidad con GPU consumer: probable en cuantizaciones de 4 bits o inferiores, aunque no confirmada.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF); otros motores compatibles con GGUF no confirmados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relativo | Licencia | Formato |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos (nombre); 56,4B en metadatos | no disponible | +7,0 pp Terminal-Bench 2.1, +7,1 pp LiveCodeBench frente al base | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | referencia de comparacion | no disponible en la ficha | safetensors |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B activos | no disponible | cuantizacion GSQ-RCO del base, sin el post-entrenamiento Swift | no disponible en la ficha | GGUF |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Swift Qwen4-35B-A3B-GSQ-RCO-GGUF | ~56,4B totales / ~3B activos | No disponible | Apache 2.0 | Cuantizacion GGUF de precision mixta; razonamiento eficiente en tokens |
+| Qwen4-35B-A3B (base) | ~56,4B totales / ~3B activos (segun denominacion) | No disponible | No disponible | Modelo original de Qwen; Swift reporta mejoras de hasta +7,1 pp con menos tokens |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | ~56,4B totales | No disponible | No disponible | Release GSQ-RCO original cuyas asignaciones por tensor reutiliza esta version |
+
+No se dispone de datos de contexto ni de benchmarks absolutos de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta; como modelo de razonamiento con modo de pensamiento, conviene validar salidas en dominios criticos.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan publicados; no asumir cobertura multilingue sin verificacion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe revisarse el LICENSE-APACHE-2.0 del repo y las condiciones del modelo base Qwen4-35B-A3B.
-- Caveat de cuantizacion: los pesos GGUF son cuantizaciones de precision mixta; el rendimiento puede degradarse respecto al modelo en safetensors y los resultados de benchmarks publicados corresponden al modelo Swift sin cuantizar.
-- Inconsistencia de parametros: el nombre indica 35B-A3B mientras los metadatos del Hub reportan 56,4B parametros totales; conviene verificar el conteo real antes de dimensionar hardware.
-- Soporte de vision: el pipeline es image-text-to-text, pero no se detalla si las capacidades multimodales se conservan en la cuantizacion GGUF.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se cuantifica; como modelo de razonamiento generativo, es aplicable el riesgo habitual, aunque la reduccion de tokens de pensamiento podria afectar a tareas que requieren cadenas de razonamiento largas.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide evaluar su idoneidad para tareas multilingues o de contexto muy largo.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE-APACHE-2.0 del repo y las condiciones del modelo base Qwen4-35B-A3B.
+- Cuantizacion: los benchmarks publicados corresponden al modelo base Swift Qwen4-35B-A3B, no a esta cuantizacion GGUF; la precision mixta puede degradar el rendimiento respecto al modelo en safetensors.
+- Dependencia de terceros: la cuantizacion reutiliza tensores de ISTA-DASLab; la trazabilidad de la licencia de esos tensores debe verificarse antes de uso comercial.
+- Produccion: no hay datos publicados de latencia, throughput ni estabilidad en despliegues de larga duracion.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Hugging Face (esta cuantizacion): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Modelo base en safetensors: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Release GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Web de UkisAI: https://ukisai.com
 - Pagina de producto Swift: https://ukisai.com/products/swift
 - Configuraciones de evaluacion: https://github.com/UkisAI/Benchmark_configs
-- Paper de destilacion on-policy contextual: https://arxiv.org/pdf/2608.07935
-- Paper de adaptive entropy-sparing: https://arxiv.org/pdf/2611.11901v1
+- Paper destilacion on-policy contextual: https://arxiv.org/pdf/2608.07935
+- Paper adaptive entropy-sparing: https://arxiv.org/pdf/2611.11901v1
+- Licencia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/blob/main/LICENSE-APACHE-2.0

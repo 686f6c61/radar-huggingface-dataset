@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "id": "cooler8/yejin-korean-8b-v4-instruct",
+  "slug": "cooler8-yejin-korean-8b-v4-instruct",
+  "author": "cooler8",
+  "url": "https://huggingface.co/cooler8/yejin-korean-8b-v4-instruct",
+  "created_at": "2026-12-18T23:31:20.000Z",
+  "updated_at": "2026-12-18T23:37:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "korean",
+    "llm",
+    "instruct",
+    "reasoning",
+    "kothink",
+    "sovereign-ai",
+    "rlvr",
+    "drgrpo",
+    "ties-merging",
+    "yejin",
+    "conversational",
+    "ko",
+    "en",
+    "base_model:cooler8/yejin-korean-8b-v4-base",
+    "base_model:finetune:cooler8/yejin-korean-8b-v4-base",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7241740288,
+  "parameters_human": "7.24B",
+  "storage_bytes": 14483521432,
+  "storage_human": "14.5 GB",
+  "context_length": null,
+  "base_model": "cooler8/yejin-korean-8b-v4-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "K-AI 7-Bench Average (Strict, eval8)",
+      "metric": "Accuracy",
+      "value": 44.26
+    },
+    {
+      "task": null,
+      "dataset": "KMMLU-Pro",
+      "metric": "Accuracy",
+      "value": 33.88
+    },
+    {
+      "task": null,
+      "dataset": "CLIcK",
+      "metric": "Accuracy",
+      "value": 57.59
+    },
+    {
+      "task": null,
+      "dataset": "Ko-MuSR",
+      "metric": "Accuracy",
+      "value": 56.4
+    },
+    {
+      "task": null,
+      "dataset": "Com2-Ko",
+      "metric": "Accuracy",
+      "value": 76.8
+    },
+    {
+      "task": null,
+      "dataset": "KoBALT-700 (Strict)",
+      "metric": "Accuracy",
+      "value": 18.14
+    },
+    {
+      "task": null,
+      "dataset": "IFEval-Ko (Prompt Strict)",
+      "metric": "Accuracy",
+      "value": 64.04
+    },
+    {
+      "task": null,
+      "dataset": "Hard-STEM-500",
+      "metric": "Accuracy",
+      "value": 35.8
+    }
+  ],
+  "sources": []
+}

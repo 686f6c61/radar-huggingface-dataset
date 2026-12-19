@@ -5,7 +5,7 @@
   "author": "Davidyich",
   "url": "https://huggingface.co/Davidyich/otp3d-style-loras",
   "created_at": "2026-10-14T07:37:17.000Z",
-  "updated_at": "2026-11-25T07:35:21.000Z",
+  "updated_at": "2026-12-15T17:30:43.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-to-image",
@@ -16,6 +16,7 @@
   "tags": [
     "lora",
     "text-to-image",
+    "image-to-image",
     "ai-toolkit",
     "otp3d",
     "safetensors",
@@ -29,8 +30,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 37946438640,
-  "storage_human": "37.9 GB",
+  "storage_bytes": 40840172784,
+  "storage_human": "40.8 GB",
   "context_length": null,
   "base_model": "Tongyi-MAI/Z-Image, Tongyi-MAI/Z-Image-Turbo, black-forest-labs/FLUX.2-dev, black-forest-labs/FLUX.2-klein-base-9B, black-forest-labs/flux-3-image-klein-base, ideogram-ai/ideogram-4-fp8",
   "formats": [

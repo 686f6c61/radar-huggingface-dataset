@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Swift Qwen4-35B-A3B es un derivado de razonamiento eficiente del modelo Qwen4-35B-A3B, desarrollado por UkisAI. Su objetivo es reducir de forma drastica la verbosidad en el razonamiento (los tokens de pensamiento) sin sacrificar, e incluso mejorando, la precision en tareas de codigo, matematicas, seguimiento de instrucciones y uso de agentes. Segun la model card, consigue un 54,2 % menos de tokens de pensamiento en mediana (48,2 % menos en media) en Terminal-Bench 2.1, a la vez que supera al modelo base en varios benchmarks.
+Swift-Qwen4-35B-A3B-MLX-8bit es una cuantización de 8 bits en formato MLX (cuantización afín, group size 64) del modelo Swift Qwen4-35B-A3B de UkisAI, un derivado de Qwen4-35B-A3B orientado a razonamiento eficiente en tokens. El modelo base emplea una arquitectura MoE con atención híbrida, y esta variante está pensada para ejecutarse en hardware Apple mediante la librería MLX, con una pipeline declarada de image-text-to-text (multimodal).
 
-La version aqui descrita es la cuantizacion MLX de 8 bits con pesos afines y tamano de grupo 64, pensada para ejecucion nativa en hardware Apple mediante la libreria MLX. El modelo base es un MoE de la familia Qwen4 con arquitectura de atencion hibrida, del que se derivan 56.823.261.843 parametros totales almacenados en safetensors, aunque el nombre comercial indica 35B con 3B activos.
+Su relevancia radica en el enfoque de entrenamiento: según la model card, reduce el número de tokens de razonamiento en un 54,2 % (mediana) y un 48,2 % (media) en Terminal-Bench 2.1 respecto al modelo base, manteniendo o mejorando el rendimiento en codigo, matematicas, seguimiento de instrucciones y tareas agénticas. La cuantización a 8 bits reduce el espacio de pesos respecto a BF16, lo que facilita su despliegue en equipos con memoria unificada de Apple.
 
-Es relevante ahora porque combina tres tendencias: modelos MoE eficientes en coste de inferencia, razonamiento con presupuesto controlado de tokens y despliegue local en Apple Silicon mediante cuantizacion MLX. La licencia Apache 2.0 facilita su adopcion comercial, aunque el repositorio esta marcado como `gated`.
+El repositorio ocupa 124,1 GB y el recuento de parámetros aparece sin verificar en la información disponible, por lo que no se infiere el tamaño efectivo de pesos ni los requisitos de VRAM a partir de él.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (familia Qwen4) |
-| Parametros totales | 56.823.261.843 (safetensors); nombre comercial 35B |
-| Parametros activos | 3B (segun denominacion A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine MLX, group size 64 (esta version); existen variantes GGUF y safetensors en el ecosistema |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con atención híbrida (según model card) |
+| Parametros totales | No disponible (recuento sin verificar; nombre comercial 35B-A3B) |
+| Parametros activos | No disponible (el nombre sugiere ~3B activos, dato no confirmado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit affine, group size 64 (MLX) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (8-bit); el repo incluye tag gguf |
+| Formato de pesos | safetensors (MLX); el repo también incluye tags de GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atencion hibrida. Sobre ella, UkisAI aplica destilacion on-policy contextual combinada con "adaptive entropy-sparing" para razonamiento eficiente, segun los papers referenciados (arXiv:2608.07935 y arXiv:2611.11901). La innovacion clave es identificar tokens de alta entropia asociados a sobrepensamiento patologico y penalizarlos sin recompensar directamente la brevedad del razonamiento.
+El modelo base es un MoE con atención híbrida según la model card. El entrenamiento de Swift Qwen4-35B-A3B combina destilación on-policy contextual (arXiv:2608.07935) con "adaptive entropy-sparing" (arXiv:2611.11901) para razonamiento eficiente. La innovación declarada consiste en identificar tokens de alta entropía asociados a sobrepensamiento patológico y penalizarlos sin recompensar directamente respuestas más cortas.
 
-Ademas, esta version introduce destilacion on-policy desacoplada por modulos, adaptada a la arquitectura MoE con atencion hibrida de Qwen4: en los bloques MoE/MLP enrutados se fuerza una reduccion agresiva de tokens y ganancias en matematicas y codigo, mientras que las capas de atencion se anclan con KL respecto al modelo base para preservar la precision agentica de horizonte largo. No se detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
+Además, se introduce destilación on-policy con módulos desacoplados adaptada a la arquitectura MoE de atención híbrida: en los bloques MoE/MLP enrutados se fuerza la reducción agresiva de tokens y se buscan ganancias en matemáticas y código, mientras que las capas de atención se anclan con KL respecto al base para preservar la precisión agéntica de largo horizonte. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento con etiquetas think.
-- Razonamiento eficiente en tokens: reduce la verbosidad del pensamiento manteniendo o mejorando la precision.
-- Codigo: mejoras reportadas en LiveCodeBench (+7,1 pp) y DeepSWE v1.1 (+1,2 pp) frente al base.
-- Matematicas: mejora de +1,3 pp en AIME 2026.
-- Seguimiento de instrucciones y tareas agenticas: +7,0 pp en Terminal-Bench 2.1.
-- Capacidad multimodal imagen-texto a texto (pipeline image-text-to-text).
-- Uso en entornos con tool calling y razonamiento multi-paso (implicito en los benchmarks agenticos).
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think).
+- Razonamiento matemático y resolución de problemas (evaluado en AIME 2026).
+- Generación y edición de código (evaluado en LiveCodeBench y DeepSWE v1.1).
+- Tareas agénticas y de terminal de largo horizonte (Terminal-Bench 2.1).
+- Seguimiento de instrucciones.
+- Capacidad multimodal image-text-to-text según la pipeline declarada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Agentes de terminal y automatizacion de shell: el modelo destaca en Terminal-Bench 2.1, por lo que encaja en agentes que ejecutan comandos, interpretan salidas y corrigen errores en bucles multi-paso.
-- Generacion de codigo en produccion: con mejoras en LiveCodeBench, puede integrarse en pipelines de revision y generacion de parches donde el coste por token de razonamiento importa.
-- Razonamiento matematico asistido: util en tutoria o verificacion de problemas tipo competicion (AIME), donde la reduccion de tokens de pensamiento baja la latencia sin perder acierto.
-- Despliegue local en Apple Silicon: la cuantizacion MLX 8-bit permite ejecutar el modelo en equipos Mac con memoria unificada amplia, para prototipado y uso personal o de equipo.
-- Analisis de documentos con imagen y texto: al ser image-text-to-text, sirve para extraer informacion de capturas, diagramas o documentos escaneados en flujos conversacionales.
-- Asistentes de codigo con presupuesto de tokens ajustado: la eficiencia en tokens de pensamiento reduce coste y latencia en entornos con limites estrictos de tiempo o facturacion.
-- Evaluacion comparativa de estrategias de razonamiento: util como referencia para investigar tecnicas de destilacion y control de entropia en modelos MoE.
+- Asistente de programación en local para macOS: el formato MLX permite ejecutar el modelo en Apple Silicon con memoria unificada, integrándolo en editores o terminales para autocompletado y refactorización con menor consumo de tokens de razonamiento.
+- Agentes de terminal y automatización DevOps: su rendimiento en Terminal-Bench 2.1 y el enfoque en reducción de tokens lo hacen adecuado para bucles agénticos multi-paso donde el coste por paso importa.
+- Resolución de problemas matemáticos y análisis cuantitativo: el modelo mantiene ganancias en AIME 2026 con menos tokens de pensamiento, útil en pipelines de verificación de cálculos.
+- Evaluación de código en CI/CD: puede actuar como revisor automático de pull requests generando explicaciones y parches, con latencia reducida al recortar la cadena de razonamiento.
+- Prototipado de aplicaciones multimodales: al declarar pipeline image-text-to-text, sirve para descripción de imágenes y preguntas sobre capturas en entornos de escritorio.
+- Investigación sobre eficiencia de razonamiento: como caso de estudio reproducible de destilación on-policy y penalización de entropía, con protocolos de evaluación públicos en el repositorio de configuración de benchmarks.
+- Atención al cliente con contexto conversacional: no se dispone de la longitud de contexto, por lo que su idoneidad para conversaciones multi-turno largas no puede confirmarse.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (BF16, comparando base frente a Swift):
+Resultados comparativos del modelo base Qwen4-35B-A3B frente a Swift Qwen4-35B-A3B (BF16, media de 5 semillas en evaluaciones de un turno, según la model card):
 
-| Benchmark | Base | Swift | Reduccion media de tokens |
-|---|---|---|---|
-| Terminal-Bench 2.1 | referencia | +7,0 pp | 48,2 % (media), 54,2 % (mediana) |
-| LiveCodeBench | referencia | +7,1 pp | no disponible por benchmark |
-| AIME 2026 | referencia | +1,3 pp | no disponible por benchmark |
-| DeepSWE v1.1 | referencia | +1,2 pp | no disponible por benchmark |
+| Benchmark | Cambio reportado |
+|---|---|
+| Terminal-Bench 2.1 | ~+7,0 pp |
+| LiveCodeBench | +7,1 pp |
+| AIME 2026 | +1,3 pp |
+| DeepSWE v1.1 | +1,2 pp |
+| Tokens de pensamiento (Terminal-Bench 2.1) | -54,2 % mediana; -48,2 % media |
 
-Los valores absolutos de cada benchmark no se detallan en la informacion proporcionada; solo se indican las diferencias respecto al modelo base. Las puntuaciones de un solo turno son medias de cinco semillas (0-4).
+No se han publicado resultados de benchmarks específicos para esta cuantización MLX 8-bit en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo ocupa 124,1 GB, aunque el peso efectivo en 8-bit ronda los 56,8 GB de parametros mas overhead; se recomienda memoria unificada o VRAM de al menos 64-80 GB para cargar la version 8-bit completa.
-- GPU recomendadas: hardware Apple Silicon con memoria unificada amplia (series M2/M3/M4 Max y Ultra) por el formato MLX; en CUDA, A100 80 GB o H100 para la version BF16.
-- Consumer GPU: no cabe en GPUs de consumo de 24 GB en 8-bit; requeriria cuantizaciones mas agresivas (4-bit) no incluidas en esta version.
-- Opciones de despliegue: MLX (libreria nativa de esta version); el ecosistema dispone de variantes GGUF para llama.cpp/Ollama y safetensors para vLLM/TGI, aunque no se confirman en esta ficha.
+- VRAM/memoria unificada estimada: no disponible (el recuento de parámetros está sin verificar y no se infiere a partir del tamaño del repo).
+- GPU recomendadas: hardware Apple Silicon con soporte MLX; modelos concretos no disponibles.
+- Compatibilidad con GPU consumer NVIDIA: no confirmada para el formato MLX; el repo incluye tags de GGUF, lo que podría permitir despliegue alternativo, aunque no se detalla.
+- Opciones de despliegue: librería MLX (declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Swift Qwen4-35B-A3B (esta version MLX 8-bit) | 56,8B totales / 3B activos | no disponible | Apache 2.0 | Razonamiento eficiente, mejoras sobre el base |
-| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache 2.0 (segun base) | Modelo de referencia; mas tokens de pensamiento |
-| Otras alternativas | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
+| Swift-Qwen4-35B-A3B-MLX-8bit | No disponible (nombre 35B-A3B) | No disponible | Apache 2.0 | Hugging Face, gated |
+| Swift Qwen4-35B-A3B (base) | No disponible (nombre 35B-A3B) | No disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B | No disponible (nombre 35B-A3B) | No disponible | No disponible | Hugging Face |
+
+No se dispone de datos de benchmarks de terceros ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio esta marcado como `gated`: puede requerir aceptar condiciones de acceso.
-- No se detallan idiomas soportados ni longitud de contexto, lo que limita la planificacion de despliegues multilingues o de contexto largo.
-- La evaluacion se centra en benchmarks concretos (codigo, matematicas, agentes); el comportamiento en dominios abiertos no esta documentado.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay datos especificos de mitigacion.
-- La cuantizacion 8-bit MLX puede degradar ligeramente la precision frente a BF16; los benchmarks reportados son en BF16.
-- El modelo esta optimizado para hardware Apple; en CUDA requiere conversion o variantes alternativas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- El repositorio está marcado como gated: requiere solicitar acceso antes de la descarga.
+- El recuento de parámetros no está verificado; no deben asumirse tamaños de pesos ni requisitos de memoria a partir del nombre o del tamaño del repo.
+- La cuantización a 8 bits puede degradar ligeramente la precisión frente a BF16; los benchmarks publicados corresponden al modelo en BF16, no a esta variante.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación específica.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el archivo LICENSE del repositorio por si incluye condiciones adicionales.
+- El formato MLX limita el despliegue a entornos Apple; para otros hardware sería necesario convertir o usar otra variante.
+- No se especifica la longitud de contexto, lo que impide garantizar su comportamiento en tareas de contexto largo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-MLX-8bit
-- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base en safetensors: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Web del autor: https://ukisai.com
-- Producto: https://ukisai.com/products/swift
-- Paper destilacion on-policy contextual: https://arxiv.org/pdf/2608.07935
+- Página de producto: https://ukisai.com/products/swift
+- Repositorio de configuraciones de benchmark: https://github.com/UkisAI/Benchmark_configs
+- Paper destilación on-policy contextual: https://arxiv.org/pdf/2608.07935
 - Paper adaptive entropy-sparing: https://arxiv.org/pdf/2611.11901v1
-- Configuraciones de benchmark: https://github.com/UkisAI/Benchmark_configs
 - Licencia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-MLX-8bit/blob/main/LICENSE

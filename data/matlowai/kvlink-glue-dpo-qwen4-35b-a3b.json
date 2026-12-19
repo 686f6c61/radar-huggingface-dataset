@@ -5,7 +5,7 @@
   "author": "MATLOWAI",
   "url": "https://huggingface.co/MATLOWAI/kvlink-glue-dpo-qwen4-35b-a3b",
   "created_at": "2026-12-07T04:41:06.000Z",
-  "updated_at": "2026-12-11T06:56:57.000Z",
+  "updated_at": "2026-12-19T01:27:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,8 +25,6 @@
     "sparse-attention",
     "swe-bench",
     "code",
-    "experimental",
-    "research-prototype",
     "arxiv:2502.16002",
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:adapter:Qwen/Qwen4-35B-A3B",
@@ -34,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 243,
+  "downloads_30d": 244,
   "trending_score": 0,
   "parameters": 19337728,
   "parameters_human": "19.3M",
@@ -55,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "r/LocalLLaMA on Reddit: Qwen4-35B-A3B - Benchmarks, Evaluations, ...",
-      "url": "http://go/v1/AV1xj7HJRVy3ax4mUAFiABxDWazTCyR7jZjx1--8gwXA2PwknqdsPz2nXejGeCPakAtl_zCZInZMZKum6Po5pgHAQAX2ikGHuDT6OOcssDhvBPTi6LJsF2r_xGiZJmit1dOjIZnNZceZxgapTopp6lE33od8Dx2CtF2F-0qgCtydoPgjxEMrgO9KL7qTR9GNeVgo38TxKHCYPgmywdrAr3Yij6bOYaPzDK1Yv5NG0izbSFob2k6Avw-8O_9WGhLqERa8fe1c7DEokuvAUK_2Hc298Qg",
-      "snippet": "Well, we got Qwen4-35B-A3B now & Quantizations including GGUF. Nice to see that it came with Engram & 1 Million Context natively."
-    }
-  ]
+  "sources": []
 }

@@ -2,101 +2,93 @@
 
 ## Resumen
 
-Ideogram 4.6 MLX es un port comunitario del modelo de generacion y edicion de imagenes Ideogram 4.6 dev, reimplementado en MLX para ejecutarse de forma nativa en Apple Silicon. Lo desarrolla el usuario koldo2k y no tiene vinculacion con Ideogram. El repositorio contiene unicamente codigo, sin pesos: el usuario debe descargar los pesos oficiales en fp8 desde Hugging Face y aceptar la licencia de Ideogram.
+`koldo2k/ideogram-4.6-mlx` es un port comunitario a MLX del modelo de generacion y edicion de imagenes Ideogram 4.6 dev, desarrollado por el usuario koldo2k para ejecutarse en Apple Silicon. No distribuye pesos: el repositorio contiene unicamente codigo que carga los pesos oficiales fp8 de `ideogram-ai/Ideogram-4.6-dev-fp8`, los desquantiza y los recuantiza a int8 en MLX, integrándose como `conditional_transformer` en el pipeline oficial de Ideogram.
 
-El problema que resuelve es la falta de soporte eficiente del pipeline oficial en hardware Apple: el pipeline original basado en PyTorch/MPS falla al decodificar imagenes de 4096x4096 y consume mucha mas memoria y tiempo. Este port sustituye el transformer DiT de 9.3B parametros por una implementacion en MLX cuantizada a int8 (con int4 y bf16 opcionales), manteniendo el codificador de texto, el VAE, el scheduler y la gestion de imagenes de referencia del codigo oficial. El resultado es un pipeline drop-in aproximadamente 1,6 veces mas rapido que el stock y capaz de generar a resoluciones de hasta 4096x4096.
-
-Es relevante para desarrolladores que trabajan en Mac y necesitan ejecutar generacion de imagenes de alta calidad de forma local, sin depender de APIs en la nube ni de GPUs NVIDIA, incluyendo edicion de imagenes por instruccion en lenguaje natural.
+El componente clave es un transformer DiT de 9.3B de parametros reimplementado en MLX con atencion por chunks de consulta, que segun el autor ofrece aproximadamente 1.6x mas velocidad que el pipeline stock de PyTorch sobre MPS (23.2 s frente a 37.1 s para 1024x1024 en 12 pasos) y habilita resoluciones de hasta 4096x4096 mediante decodificacion VAE por tiles. Es relevante porque permite ejecutar localmente un modelo de difusion de gran tamano en Macs con memoria unificada, algo que el pipeline oficial no consigue a 4K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de 9.3B parametros, con VAE y codificador de texto del pipeline oficial |
-| Parametros totales | 9.3B (transformer DiT) |
+| Arquitectura | DiT (Diffusion Transformer) de 9.3B, reimplementado en MLX |
+| Parametros totales | 9.3B (transformer) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image, no conversacional) |
-| Tipos de cuantizacion | int8 por defecto en MLX; int4 y bf16 opcionales; pesos oficiales en fp8 |
-| Idiomas soportados | no disponible (prompts en lenguaje natural, sin lista oficial) |
-| Licencia | Codigo: Apache-2.0. Modelo: Ideogram Non-Commercial Model Agreement (uso no comercial) |
-| Formato de pesos | Pesos oficiales fp8 (safetensors, descarga externa); el repo no incluye pesos |
+| Longitud de contexto | no disponible (modelo text-to-image/image-to-image) |
+| Tipos de cuantizacion | int8 por defecto; int4 y bf16 opcionales |
+| Idiomas soportados | no disponible |
+| Licencia | Codigo: Apache-2.0. Pesos: Ideogram Non-Commercial Model Agreement |
+| Formato de pesos | Pesos oficiales fp8 de `ideogram-ai/Ideogram-4.6-dev-fp8`, convertidos a int8 MLX en carga |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Ideogram 4.6 dev, un diffusion transformer (DiT) de 9.3B parametros que genera imagenes a partir de captions en formato JSON y soporta edicion mediante el formato `instruction_caption` con una imagen de referencia. El pipeline completo incluye codificador de texto, VAE y scheduler, que en este port se mantienen tal cual el codigo oficial de Ideogram.
+El modelo base es Ideogram 4.6 dev, un diffusion transformer (DiT) de 9.3B de parametros que combina un text encoder, un VAE y un scheduler del pipeline oficial. Este repositorio no reentrena ni modifica el modelo: sustituye el transformer por una implementacion en MLX que carga los pesos fp8 oficiales, los desquantiza y los recuantiza a int8. El text encoder, el VAE, el scheduler y el manejo de imagenes de referencia permanecen como codigo oficial de Ideogram.
 
-La innovacion tecnica del port reside en tres piezas. Primero, `mlx_ideogram46.py` reimplementa el transformer en MLX: carga los pesos oficiales fp8, los desquantiza y los recuantiza a int8, y se integra como `conditional_transformer` drop-in. Incluye atencion por chunks de queries, necesaria porque MLX no dispone de atencion fusionada para head_dim 256 y sin chunking una imagen 4K requeriria una matriz de scores de 157 GB; el resultado coincide exactamente con la atencion completa. Segundo, `decode_tiled.py` implementa una decodificacion VAE exacta a cualquier tamano, manteniendo las activaciones en RAM de CPU y ejecutando cada convolucion en tiras horizontales en GPU con un halo de una fila, con GroupNorm global y atencion mid por chunks; el error maximo frente a una decodificacion completa es de aproximadamente 1e-6. Tercero, `generate.py` ofrece una CLI para text-to-image, edicion con referencias y modo solo-latente para imagenes grandes. No se dispone de informacion sobre el dataset de entrenamiento ni sobre el uso de RLHF/DPO en la informacion proporcionada.
+La innovacion tecnica principal es la atencion por chunks de consulta (`query-chunked attention`), necesaria porque MLX no dispone de atencion fusionada para `head_dim` 256; sin chunking, una imagen 4K requeriria una matriz de scores de 157 GB. El autor indica que el resultado coincide exactamente con la atencion completa. Ademas, `decode_tiled.py` implementa una decodificacion VAE exacta por tiras horizontales con halo de 1 fila, manteniendo las activaciones en RAM de CPU y ejecutando las convoluciones en GPU, con un error maximo de aproximadamente 1e-6 respecto a la decodificacion completa. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a partir de captions en formato JSON, con campos como `style_description`.
-- Edicion de imagenes por instruccion en lenguaje natural usando el formato `instruction_caption` y la imagen fuente como referencia.
-- Resoluciones de hasta 4096x4096, con decodificacion VAE exacta por tiles.
-- Modo solo-latente para separar la difusion de la decodificacion en imagenes muy grandes.
-- Cuantizacion configurable (int8 por defecto, int4 y bf16 opcionales) para ajustar memoria y velocidad.
-- Ejecucion local en Apple Silicon mediante MLX, sin dependencia de CUDA.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking.
+- Generacion de texto a imagen (text-to-image) con captions en formato JSON.
+- Edicion de imagen (image-to-image) mediante el formato `instruction_caption` de Ideogram, con la imagen fuente como referencia.
+- Ediciones encadenadas (flipbook): cada resultado se realimenta como referencia para el siguiente paso, permitiendo animaciones frame a frame.
+- Resoluciones hasta 4096x4096 mediante modo `--latent-only` y decodificacion por tiles.
+- Modo de edicion con imagenes de referencia redimensionadas a multiplos de 32.
+- No se documenta soporte de tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Generacion de ilustraciones y arte conceptual en local: un disenador en Mac puede generar imagenes de 1024x1280 en unos 23 segundos con 12 pasos, integrando el flujo en su trabajo diario sin enviar prompts a servicios externos.
-- Edicion de posters y material grafico: el modo de edicion con `instruction_caption` permite transformar una imagen existente (por ejemplo, convertir un poster de dia a noche en unos 48 segundos a 1024x1536) manteniendo la composicion original.
-- Prototipado de assets para videojuegos o animacion: la generacion a 2048x2048 en aproximadamente 2,5 minutos permite iterar sobre variaciones de personajes y fondos con un upscaler posterior.
-- Produccion de imagenes de gran formato: el modo 4K con decodificacion por tiles posibilita generar material para impresion o fondos de pantalla de alta resolucion (unos 26 minutos de difusion mas 50 segundos de VAE en un Mac Studio M5 Max con 128 GB).
-- Investigacion y experimentacion con modelos de difusion: el codigo abierto bajo Apache-2.0 permite estudiar la implementacion MLX del DiT, la atencion por chunks y la decodificacion VAE por tiras como referencia tecnica.
-- Automatizacion de pipelines creativos en macOS: la CLI `generate.py` puede invocarse desde scripts para generar lotes de imagenes con captions predefinidos en JSON, aprovechando la velocidad del port frente al pipeline MPS.
-- Demostraciones y pruebas de concepto sin GPU NVIDIA: equipos con Apple Silicon pueden validar flujos de text-to-image y edicion antes de escalar a infraestructura con CUDA.
+- Generacion de imagenes artisticas de alta resolucion en local: con `--latent-only` y `decode_tiled.py` se pueden producir imagenes 4096x4096 en aproximadamente 26 minutos de difusion mas 50 s de VAE, util para ilustracion o material grafico que no puede salir a servicios en la nube.
+- Edicion iterativa de disenos graficos: el formato `instruction_caption` permite cambiar condiciones de iluminacion, estilo o elementos de un poster manteniendo la composicion, con tiempos de aproximadamente 48 s a 1024x1536.
+- Creacion de animaciones sencillas por encadenamiento de ediciones: alimentando cada fotograma como referencia del siguiente se obtienen secuencias tipo flipbook (10 ediciones a 768x768, unos 16 s de generacion por fotograma).
+- Prototipado rapido de conceptos visuales en Mac: a 1024x1024 en 12 pasos el modelo tarda 23.2 s, lo que permite iterar sobre prompts y seeds en un flujo de trabajo local sin depender de APIs.
+- Flujos de trabajo con privacidad de datos: al ejecutarse completamente en local sobre Apple Silicon, es adecuado para equipos que no pueden enviar imagenes o prompts a servicios externos.
+- Generacion de material de referencia para pipelines de diseno: combinando 2048x2048 con un upscaler externo se obtiene una relacion calidad/tiempo mejor que generar directamente a 4K, segun el propio autor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de velocidad del autor en un Mac Studio M5 Max con 128 GB, comparando el pipeline stock (MPS) con este port (MLX int8):
+Datos de rendimiento publicados por el autor en un Mac Studio M5 Max con 128 GB de memoria unificada:
 
-| Escenario | Pipeline stock (MPS) | Este repo (MLX int8) |
+| Tarea | Pipeline stock (MPS) | Este repositorio (MLX int8) |
 |---|---|---|
-| 1024x1024, 12 pasos | 37,1 s (2,90 s por paso) | 23,2 s (1,69 s por paso) |
-| Edicion 832x480 | 17,2 s | 10,3 s |
-| 2048x2048 | no medido | ~2,5 min |
-| 4096x4096 | falla la decodificacion VAE (solicita buffer de 128 GiB) | funciona: ~26 min de difusion + ~50 s de VAE |
-| Carga del modelo | no disponible | 75-110 s |
+| 1024x1024, 12 pasos | 37.1 s (2.90 s/paso) | 23.2 s (1.69 s/paso) |
+| Edicion 832x480 | 17.2 s | 10.3 s |
+| 2048x2048 | no medido | ~2.5 min |
+| 4096x4096 | falla en decodificacion VAE (pide buffer de 128 GiB) | ~26 min difusion + ~50 s VAE |
 
 No se han publicado resultados de benchmarks de calidad (FID, CLIP score, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con MLX; probado en Mac Studio M5 Max con 128 GB de memoria unificada.
-- VRAM/memoria unificada: no se especifica el minimo; el modo 4K requiere "mucha memoria unificada" y se probo con 128 GB. Para 1024x1024 el consumo es menor pero no se documenta la cifra exacta.
-- GPU recomendadas: chips Apple Silicon (M-series); no aplica a A100, H100 ni RTX 4090 porque el port es exclusivo de MLX.
-- Cabe en consumer GPU: si, en equipos Apple Silicon; no se detalla que modelos base son suficientes.
-- Opciones de despliegue: scripts Python del repo (`generate.py`, `decode_tiled.py`) sobre MLX, requiriendo el paquete oficial `ideogram4` instalado desde el repositorio de Ideogram.
-- Latencia y throughput: 1,69 s por paso a 1024x1024 (12 pasos, 23,2 s totales); edicion 832x480 en 10,3 s; 2048x2048 en ~2,5 min; 4096x4096 en ~26 min de difusion mas ~50 s de VAE; carga del modelo 75-110 s.
+- Hardware de referencia del autor: Mac Studio M5 Max con 128 GB de memoria unificada.
+- Tiempo de carga del modelo: 75-110 s.
+- Para 4096x4096 se requiere un Mac con abundante memoria unificada; el autor lo probo con 128 GB.
+- No se especifica VRAM minima para resoluciones menores; el transformer es de 9.3B en int8, por lo que se necesita memoria unificada suficiente para pesos, activaciones y VAE.
+- Opciones de despliegue: exclusivamente MLX sobre Apple Silicon mediante `generate.py` y `decode_tiled.py`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (1.69 s por paso a 1024x1024 en 12 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ideogram 4.6 MLX (este repo) | 9.3B DiT | hasta 4096x4096 | 1024x1024 en 23,2 s (M5 Max) | Codigo Apache-2.0; modelo no comercial | Hugging Face (codigo, sin pesos) |
-| Ideogram 4.6 dev (pipeline oficial) | 9.3B DiT | hasta 2048x2048 medido; 4K falla | 1024x1024 en 37,1 s (MPS) | Ideogram Non-Commercial Model Agreement | Hugging Face (pesos fp8) |
-| Alternativas de difusion open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto/resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ideogram 4.6 dev (oficial, PyTorch/MPS) | 9.3B DiT | hasta 4096x4096 (VAE falla a 4K en MPS) | Ideogram Non-Commercial | Pesos fp8 en Hugging Face |
+| koldo2k/ideogram-4.6-mlx (este) | 9.3B DiT en int8 MLX | hasta 4096x4096 con decodificacion por tiles | Codigo Apache-2.0; pesos Non-Commercial | Solo codigo, sin pesos |
+| Otros modelos text-to-image de 9B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables (por ejemplo, variantes de Stable Diffusion o Flux) en la informacion proporcionada, por lo que no se incluyen cifras que no esten verificadas.
+No se dispone de datos de benchmarks de calidad para comparar con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo no esta incluido en el repositorio: hay que descargar los pesos fp8 desde Hugging Face y aceptar la licencia de Ideogram.
-- La licencia del modelo es la Ideogram Non-Commercial Model Agreement: no permite uso comercial. Solo el codigo del port es Apache-2.0.
-- El port no esta afiliado ni respaldado por Ideogram.
+- El repositorio no incluye pesos: es necesario descargar `ideogram-ai/Ideogram-4.6-dev-fp8` y aceptar la licencia de Ideogram.
+- La licencia de los pesos es la Ideogram Non-Commercial Model Agreement, por lo que el uso comercial de las imagenes generadas requiere revisar dichos terminos; el codigo del repositorio es Apache-2.0.
 - A 4096x4096 el modelo a veces repite detalles de fondo porque fue entrenado a resoluciones menores; el autor recomienda 2048 mas un upscaler para la mayoria de usos.
-- En ediciones, una instruccion debil suele devolver una imagen casi identica; se recomienda describir el cambio con enfasis y probar 2 semillas.
-- Los captions deben ser JSON y `style_description` no puede contener a la vez ajustes de foto y `art_style`, o el verificador de captions los rechaza.
-- Las imagenes de referencia se redimensionan a multiplos de 32.
-- El modo 4K exige mucha memoria unificada (probado con 128 GB) y tiempos de decodificacion largos.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion por parte de la comunidad.
+- Las ediciones con instrucciones debiles suelen devolver imagenes casi identicas; conviene describir el cambio de forma enfatica y probar 2 seeds.
+- En ediciones encadenadas, saltos grandes entre pasos hacen que la escena derive; hay que mantener cambios pequenos y explicitar en el caption lo que debe permanecer.
+- Los captions en JSON deben evitar combinar ajustes de foto con `art_style` en `style_description`, o el verificador de captions los rechaza.
+- Exclusivo para Apple Silicon con MLX; no es ejecutable en GPUs NVIDIA ni en CPU convencional.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/koldo2k/ideogram-4.6-mlx
 - Pesos oficiales: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-fp8
-- Modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev
 - Codigo oficial de Ideogram: https://github.com/ideogram-oss/ideogram4.6
-- Licencia del modelo: https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL
+- Licencia de los pesos: https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL

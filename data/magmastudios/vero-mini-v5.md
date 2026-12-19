@@ -2,96 +2,94 @@
 
 ## Resumen
 
-VERO-Mini-V5 es un modelo de chat de 8.000 millones de parametros publicado por Magma Studios, obtenido mediante un ajuste fino con LoRA (r=32, α=64) sobre la base Qwen/Qwen3-8B y publicado con el adaptador fusionado en pesos safetensors estandar. Forma parte de la familia VERO junto a VERO-Coder (7B), VERO-Mini-V4-Expanded (3B) y VERO-Mini-V3 (1.5B), y esta orientado a conversacion bilingue espanol/ingles, razonamiento matematico paso a paso y generacion y depuracion de codigo.
+VERO-Mini-V5 es un modelo de chat de 8.000 millones de parámetros desarrollado por Magma Studios, obtenido mediante un ajuste fino con LoRA (r=32, α=64) fusionado sobre la base Qwen/Qwen3-8B. El modelo está orientado a conversación general bilingüe (español e inglés), resolución de problemas matemáticos paso a paso y generación y depuración de código. Su entrenamiento se realizó con QLoRA en 4 bits sobre un dataset propio de 16.808 ejemplos, lo que permite reproducir el proceso en una GPU de consumo como la T4 de Google Colab.
 
-El entrenamiento se realizo con QLoRA en 4 bits (nf4 con doble cuantizacion) sobre una GPU Google Colab T4 de 15 GB, con 600 pasos, batch efectivo de 16, longitud maxima de 1.024 tokens y un dataset propio de 16.808 conversaciones (16.472 de entrenamiento y 336 de validacion) repartidas entre matematicas, codigo y chat bilingue. La ventana de contexto declarada es de 4.096 posiciones, aunque el entrenamiento se hizo con 1.024.
+La relevancia del modelo radica en su enfoque de ajuste con un dataset curado y deduplicado frente al conjunto de evaluación de matemáticas, lo que reduce el riesgo de contaminación en las métricas publicadas. Con una ventana de contexto de 4.096 tokens (entrenado con 1.024) y licencia Apache 2.0, se posiciona como una opción ligera y de código abierto para aplicaciones de chat y asistencia técnica en español, un nicho con menos oferta que el inglés.
 
-Su relevancia radica en que demuestra un flujo de ajuste fino reproducible en hardware de consumo (una T4) con un dataset documentado y deduplicado frente al conjunto de test de GSM8K, y en que publica resultados de evaluacion medidos sobre su propia copia cuantizada a 4 bits. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+El modelo se publica en formato safetensors estándar (el adaptador LoRA está fusionado en los pesos) e incluye el adaptador original en el subdirectorio `lora_adapter/` del repositorio. El repositorio ocupa 20,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen/Qwen3-8B) con adaptador LoRA fusionado |
-| Parametros totales | 8B (aproximado, segun la model card); 87,3 M parametros entrenables durante el ajuste (1,05 % del total) |
+| Arquitectura | Transformer (base Qwen/Qwen3-8B) con ajuste LoRA fusionado |
+| Parametros totales | 8B (aproximadamente 8.000 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens de posicion; entrenado con 1.024 tokens |
-| Tipos de cuantizacion | 4-bit nf4 con doble cuantizacion usada en entrenamiento; existe una copia publicada en 4 bits (MagmaStudios/VERO-Mini-V5-4bit) |
-| Idiomas soportados | Espanol e ingles |
+| Longitud de contexto | 4.096 tokens de posición (entrenado con 1.024 tokens) |
+| Tipos de cuantizacion | No se especifican formatos publicados; el entrenamiento usó QLoRA 4-bit nf4 con doble cuantización |
+| Idiomas soportados | Español e inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards estandar); incluye directorio lora_adapter/ con el adaptador LoRA |
+| Formato de pesos | safetensors (shards estándar); adaptador LoRA incluido en `lora_adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parametros, y se ajusta mediante LoRA con rango 32, α=64 y dropout de 0,05 aplicado sobre las siete proyecciones (q, k, v, o, gate, up y down), lo que da 87,3 millones de parametros entrenables. La base se carga en 4 bits nf4 con doble cuantizacion para caber en una T4 de 15 GB, y el adaptador resultante se fusiona en los pesos antes de publicar los shards safetensors.
+El modelo parte de la arquitectura Qwen3-8B, un transformer denso de 8.000 millones de parámetros. Sobre esta base se aplicó un ajuste fino con LoRA de rango 32 y α=64, con dropout de 0,05, sobre las siete proyecciones de atención y MLP (`q`, `k`, `v`, `o`, `gate`, `up`, `down`), lo que supone 87,3 millones de parámetros entrenables (el 1,05 % del total). El adaptador resultante se fusionó en los pesos base y se publicó en shards safetensors estándar.
 
-El dataset de ajuste consta de 16.808 conversaciones en formato de mensajes: 16.472 de entrenamiento y 336 de validacion. Se reparten en 5.774 ejemplos de matematicas y razonamiento resueltos paso a paso con respuesta en formato `#### N`, 5.717 de codigo y web (Python, JavaScript, HTML/CSS, depuracion y paginas completas) y 5.317 de chat bilingue espanol/ingles con instrucciones, formato e identidad del modelo. Por idioma, 14.048 filas estan en ingles y 2.760 en espanol. Antes del entrenamiento se deduplico el conjunto contra el split de evaluacion de matematicas del benchmark utilizado, con coincidencia exacta, normalizada y por shingles de 8 palabras, de modo que ninguna fila del test llega al entrenamiento. El ajuste se ejecuto en 600 pasos con batch efectivo de 16 (2 x 8), longitud maxima de 1.024 tokens, tasa de aprendizaje 1e-4 con schedule coseno y 3 % de warmup, alcanzando una perdida final de 0,72 en 74 minutos de T4. No se documenta el uso de RLHF ni DPO.
+El entrenamiento se llevó a cabo con QLoRA en 4 bits (nf4 con doble cuantización) sobre una GPU T4 de 15 GB, durante 600 pasos con un batch efectivo de 16 (2 × 8), longitud máxima de 1.024 tokens, tasa de aprendizaje de 1e-4 con schedule coseno y un 3 % de warmup. La pérdida final fue de 0,72 en 74 minutos de entrenamiento. El dataset propio consta de 16.808 conversaciones (16.472 de entrenamiento y 336 de validación), repartidas en 5.774 ejemplos de matemáticas y razonamiento con respuestas paso a paso (formato `#### N`), 5.717 de código y web (Python, JavaScript, HTML/CSS, depuración) y 5.317 de chat bilingüe ES/EN. Del total, 14.048 filas están en inglés y 2.760 en español. Antes del entrenamiento se deduplicó contra el split de evaluación de matemáticas del benchmark utilizado (coincidencia exacta, normalizada y por shingles de 8 palabras), con cero filas del test en el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en espanol e ingles, con plantilla de chat propia y soporte del parametro enable_thinking de la base Qwen3.
-- Razonamiento matematico paso a paso con formato de respuesta `#### N`, orientado a problemas de aritmetica y algebra de nivel escolar (GSM8K).
-- Generacion de codigo en Python, JavaScript, HTML y CSS, incluyendo depuracion y creacion de paginas web completas.
-- Seguimiento de instrucciones, control de formato y conocimiento de su propia identidad (VERO-Mini-V5).
-- Conversacion multiturno en formato de mensajes (role/content).
-- Capacidad de razonamiento en cadena (CoT) evaluada en modo 5-shot.
-- No se documentan capacidades de vision, audio, tool calling, function calling ni uso como agente multi-paso.
+- Generación de texto conversacional en español e inglés, con soporte de plantilla de chat (`apply_chat_template`) y modo de pensamiento desactivable mediante el parámetro `enable_thinking`.
+- Razonamiento matemático paso a paso, entrenado con respuestas en formato `#### N`.
+- Generación y depuración de código en Python, JavaScript y HTML/CSS.
+- Identidad propia del modelo (conoce su nombre y su familia VERO).
+- Seguimiento de instrucciones y formato de respuesta.
+- Capacidad multilingüe limitada a español e inglés.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistente de chat bilingue espanol/ingles: el modelo gestiona conversaciones multiturno en los dos idiomas del dataset (2.760 filas en espanol y 14.048 en ingles) con una ventana de 4.096 tokens, adecuada para dialogos de varias intervenciones sin truncar el historial.
-- Tutoria de matematicas escolares: con 5.774 ejemplos de resolucion paso a paso y un resultado de 85,29 en GSM8K, puede explicar problemas aritmeticos desglosando cada operacion y cerrando con la respuesta en formato `#### N`.
-- Generacion de codigo en pipelines de desarrollo: los 5.717 ejemplos de Python, JavaScript, HTML y CSS permiten usarlo para completar funciones, generar paginas web completas o proponer correcciones sobre fragmentos de codigo.
-- Depuracion asistida de errores: el bloque de codigo del dataset incluye depuracion, por lo que el modelo puede recibir un fragmento con un fallo y proponer una version corregida con explicacion del cambio.
-- Prototipado en hardware de consumo: al ser un modelo de 8B con copia publicada en 4 bits, se puede desplegar en una unica GPU de gama media para demos locales, pruebas de integracion o entornos de desarrollo sin infraestructura dedicada.
-- Clasificacion y reescritura de texto con formato: los 5.317 ejemplos de chat bilingue incluyen seguimiento de instrucciones y control de formato, utiles para tareas de normalizacion, resumen o transformacion de textos en espanol e ingles.
-- Evaluacion comparativa de ajustes finos: al publicar dataset, adaptador LoRA y resultados de GSM8K sobre la copia 4-bit, sirve como referencia reproducible para comparar tecnicas de QLoRA en T4.
+- Asistencia matemática educativa: el modelo está entrenado específicamente con 5.774 ejemplos de problemas resueltos paso a paso, por lo que puede explicar procedimientos de resolución a estudiantes en español o inglés, mostrando el desarrollo intermedio y la respuesta final en el formato aprendido.
+- Chat de atención al cliente en español: con una ventana de 4.096 tokens y entrenamiento bilingüe, puede gestionar conversaciones multi-turno de complejidad media en castellano, un idioma con menos modelos ajustados disponibles que el inglés.
+- Generación de código en entornos de desarrollo: entrenado con 5.717 ejemplos de Python, JavaScript y HTML/CSS, es adecuado para autocompletar funciones, generar páginas web completas y depurar errores en un asistente de IDE o en un pipeline de revisión de código.
+- Prototipado rápido en GPU de consumo: al haberse entrenado en una T4 de 15 GB y publicarse en safetensors, puede desplegarse en estaciones de trabajo con una sola GPU de gama media para experimentación y demos internas.
+- Educación y tutoría bilingüe: puede actuar como tutor de matemáticas y programación en contextos de formación, alternando entre español e inglés según el idioma del usuario.
+- Generación de documentación técnica: con capacidad de seguir instrucciones y formato, puede redactar explicaciones de código y documentación en ambos idiomas a partir de fragmentos de código.
+- Evaluación comparativa de ajustes LoRA: el repositorio incluye el adaptador original en `lora_adapter/`, lo que permite a investigadores reproducir el ajuste, comparar hiperparámetros o continuar el entrenamiento sobre la misma base.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado | Condiciones |
-|---|---|---|---|
-| GSM8K | exact-match (flexible-extract) | 85,29 | test, 1.319 muestras, 5-shot CoT, decodificacion greedy, sobre la copia 4-bit publicada |
-| GSM8K | strict-match | 84,84 | test, 1.319 muestras, 5-shot CoT, decodificacion greedy, sobre la copia 4-bit publicada |
+| Benchmark | Resultado | Configuracion |
+|---|---|---|
+| GSM8K (test, 1.319 muestras, 5-shot CoT) | 85,29 exact-match (flexible-extract) | Decodificación greedy, medido sobre la copia 4-bit publicada entonces (`MagmaStudios/VERO-Mini-V5-4bit`, retirada del Hub el 16 de diciembre) |
+| GSM8K (test, 1.319 muestras, 5-shot CoT) | 84,84 strict-match | Decodificación greedy, misma copia 4-bit |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible. Los datos de GSM8K se midieron sobre MagmaStudios/VERO-Mini-V5-4bit, la copia cuantizada que carga el Space, no sobre los pesos safetensors sin cuantizar.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible. El autor indica que los pesos en bf16 dan las mismas respuestas que la copia 4-bit evaluada y que el set de entrenamiento se deduplicó contra el split de evaluación de matemáticas para evitar contaminación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 4 bits: aproximadamente 5-6 GB para los pesos mas la cache KV; en 8 bits, en torno a 9-10 GB; en fp16/bf16, alrededor de 16 GB.
-- GPU recomendadas: la model card documenta que el entrenamiento QLoRA cupo en una Google Colab T4 de 15 GB; para inferencia en bf16 se recomienda una A100 40 GB, H100 o una RTX 4090 de 24 GB; en 4 bits cabe en una RTX 3060 de 12 GB o una T4.
-- Cabe en GPU de consumo: si, en configuracion cuantizada a 4 bits en tarjetas de 8 GB o mas; en bf16 completo requiere 16 GB o mas.
-- Opciones de despliegue: transformers (codigo de ejemplo en la model card), text-generation-inference y endpoints compatibles segun los tags del repositorio; el formato safetensors permite convertir a GGUF para llama.cpp u Ollama, aunque no se documenta una conversion oficial.
-- Latencia y throughput estimados: no disponibles; no se publican mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como referencia orientativa para un modelo de 8B en bf16, se requieren aproximadamente 16 GB de VRAM; en cuantización 4-bit, alrededor de 5-6 GB. Estos valores son estimaciones generales, no datos publicados por el autor.
+- GPU recomendadas: el autor entrenó en una T4 de 15 GB con QLoRA 4-bit, lo que sugiere que la inferencia en cuantización baja cabe en GPUs de gama media como la T4, RTX 3060 de 12 GB o RTX 4070. Para bf16 se recomiendan GPUs con 16 GB o más (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, en cuantización 4-bit u 8-bit en GPUs con 8-12 GB de VRAM.
+- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles (etiqueta `endpoints_compatible`). No se documentan instrucciones para vLLM, llama.cpp ni Ollama, aunque al estar en safetensors es compatible con las herramientas habituales que soporten ese formato.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VERO-Mini-V5 | 8B | 4.096 tokens (entrenado con 1.024) | GSM8K 85,29 flexible-extract / 84,84 strict-match (copia 4-bit) | Apache 2.0 | Hugging Face, adaptador LoRA incluido |
-| Qwen/Qwen3-8B (base) | 8B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
-| VERO-Coder | 7B | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face (familia VERO) |
-| VERO-Mini-V4-Expanded | 3B | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face (familia VERO) |
+| VERO-Mini-V5 | 8B | 4.096 tokens | GSM8K 85,29 (flexible-extract) | Apache 2.0 | Hugging Face (146 descargas, 1 like) |
+| Qwen3-8B (base) | 8B | No disponible en la informacion | No disponible en la informacion | Apache 2.0 (según la base) | Hugging Face |
+| VERO-Coder | 7B | No disponible | No disponible | No disponible | Hugging Face (familia VERO) |
+| VERO-Mini-V4-Expanded | 3B | No disponible | No disponible | No disponible | Hugging Face (familia VERO) |
 
-La comparativa con alternativas externas de la misma categoria (modelos de chat de 7-8B bilingues espanol/ingles) no esta disponible en la informacion proporcionada.
+La comparativa con otros modelos de 8B ajustados para español no está disponible en la información proporcionada. El modelo base Qwen3-8B es la referencia directa, pero no se han incluido sus resultados de benchmarks en la información disponible para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan analisis de sesgo; el dataset mezcla conjuntos publicos con licencias permisivas y un bloque propio, sin auditoria de sesgos descrita.
-- Riesgo de alucinacion: no se publican evaluaciones de fidelidad factual ni de tasas de alucinacion; el ajuste se centra en matematicas, codigo y chat, no en conocimiento enciclopedico verificado.
-- Limitacion de contexto: la ventana declarada es de 4.096 tokens, pero el entrenamiento se realizo con 1.024 tokens, por lo que el rendimiento en secuencias largas puede degradarse respecto a lo que sugiere la ventana nominal.
-- Desequilibrio de idiomas: el dataset tiene 14.048 filas en ingles frente a 2.760 en espanol (aproximadamente 5:1), por lo que el espanol puede tener menor cobertura y calidad que el ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; el dataset mezcla conjuntos publicos cuyos creditos estan en la tarjeta del dataset, por lo que conviene revisar las licencias de esas fuentes antes de redistribuir datos derivados.
-- Caveat de evaluacion: los resultados de GSM8K se midieron sobre la copia cuantizada a 4 bits, no sobre los pesos safetensors sin cuantizar, y solo se reporta un benchmark.
-- Caveat de produccion: no se documenta soporte de tool calling, function calling ni uso como agente; el modelo esta orientado a chat, matematicas y codigo, no a tareas de vision o audio.
-- Trazabilidad: el repositorio registra 0 descargas y 1 like en el momento de la consulta, y la model card no detalla la composicion exacta de los conjuntos publicos utilizados en el dataset.
+- Ventana de contexto efectiva limitada: aunque el modelo declara 4.096 tokens de posición, fue entrenado con 1.024 tokens, por lo que el rendimiento más allá de esa longitud puede degradarse.
+- Dataset pequeño y desequilibrado en idiomas: 14.048 de las 16.808 filas están en inglés frente a 2.760 en español, lo que puede producir un rendimiento inferior en castellano en tareas complejas.
+- Riesgo de alucinación: como todo modelo de 8B ajustado con un dataset relativamente pequeño, puede generar información incorrecta con aparente seguridad, especialmente fuera de los dominios de matemáticas y código.
+- Sin datos de sesgos: no se han publicado evaluaciones de sesgos ni de seguridad en la información disponible.
+- Capacidades no documentadas: no hay evidencia de soporte de tool calling, agentes, visión o audio; no debe asumirse su disponibilidad en producción.
+- Evaluación limitada a un único benchmark: solo se publica GSM8K; no hay resultados de MMLU, HumanEval ni otras pruebas que permitan valorar el rendimiento general.
+- La copia 4-bit sobre la que se midió GSM8K fue retirada del Hub; los resultados se extrapolan a los pesos bf16 publicados según el autor, pero no se han publicado mediciones independientes sobre los pesos actuales.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los conjuntos públicos incluidos en el dataset de entrenamiento, cuyos créditos están en la tarjeta del dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MagmaStudios/VERO-Mini-V5
 - Dataset: https://huggingface.co/datasets/MagmaStudios/VERO-Mini-V5-Dataset
-- Copia cuantizada a 4 bits: https://huggingface.co/MagmaStudios/VERO-Mini-V5-4bit
+- Space de demostración: https://huggingface.co/spaces/MagmaStudios/VERO-3.0-Models
 - Adaptador LoRA: https://huggingface.co/MagmaStudios/VERO-Mini-V5/tree/main/lora_adapter
-- Space de demostracion: https://huggingface.co/spaces/MagmaStudios/VERO-3.0-Models
-- Perfil del autor: https://huggingface.co/MagmaStudios
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

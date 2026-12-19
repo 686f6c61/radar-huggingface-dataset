@@ -2,93 +2,101 @@
 
 ## Resumen
 
-nnU-Net_soft-tissue-sarcoma es un modelo de segmentación semántica 3D de imágenes médicas publicado por el equipo MIC-DKFZ (División de Computing in Medicine del German Cancer Research Center, DKFZ) en Hugging Face. No es un modelo de lenguaje: es un checkpoint de nnU-Net v2 entrenado sobre el dataset115_soft-tissue-sarcoma-mr, que segmenta resonancias magnéticas de sarcomas de tejidos blandos de las extremidades en dos estructuras: masa tumoral y edema peritumoral.
+`MIC-DKFZ/nnUNet_soft-tissue-sarcoma` es un modelo de segmentación semántica 3D de imágenes médicas publicado por el grupo MIC-DKFZ (División de Computing in Medicine del German Cancer Research Center, DKFZ). Se trata de una red U-Net configurada con el framework nnU-Net v2 y entrenada sobre el dataset `Dataset115_soft-tissue-sarcoma-mr`, que contiene resonancias magnéticas de 51 pacientes con sarcomas de tejidos blandos de las extremidades procedentes de la colección Soft-tissue-Sarcoma de The Cancer Imaging Archive (TCIA, McGill University).
 
-El modelo se construye sobre el framework nnU-Net, un método de auto-configuración para segmentación biomédica que ajusta automáticamente la arquitectura, el preprocesado y el entrenamiento a las características del dataset. En este caso se emplea la configuración `nnUNetTrainer__nnUNetPlans__3d_fullres`, que opera sobre volúmenes 3D completos con una única modalidad de entrada (MR).
+El modelo segmenta dos estructuras en cada volumen de RM: masa tumoral (etiqueta 2) y edema peritumoral (etiqueta 1), derivadas de los contornos RTSTRUCT `GTV_Mass` y `GTV_Edema`. El repositorio incluye tres variantes entrenadas con planes distintos (`nnUNetPlans` por defecto, `nnUNetResEncUNetMPlans` y `nnUNetResEncUNetLPlans`), con 31 M y 102 M de parámetros respectivamente, y un tamaño total de repositorio de 2,9 GB.
 
-Es relevante porque demuestra el flujo de publicación de modelos nnU-Net en el hub de Hugging Face con resultados de validación cruzada reproducibles, e incluye las predicciones de validación de los 5 folds junto con los splits, lo que facilita la auditoría y la comparación. El repositorio ocupa 2,9 GB y se distribuye bajo licencia CC-BY-3.0.
+Su relevancia radica en que ejemplifica el flujo actual de publicación de modelos médicos reproducibles: pesos bajo licencia CC-BY-3.0, predicciones de validación cruzada por fold incluidas en el repositorio y una interfaz de inferencia directa mediante `nnunetv2.hub`. No es un modelo de lenguaje: es un modelo de visión 3D especializado, por lo que las secciones de esta ficha se adaptan a esa naturaleza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2, configuración `nnUNetPlans` 3d_fullres (U-Net 3D con auto-configuración) |
-| Parametros totales | no disponible |
+| Arquitectura | U-Net 3D (nnU-Net v2); variantes ResEnc M y ResEnc L con bloques residuales |
+| Parametros totales | 31 M (`nnUNetPlans`); 102 M (`ResEnc M` y `ResEnc L`) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imágenes, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en precisión de entrenamiento; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (entrada de imagen médica, no texto) |
-| Licencia | CC-BY-3.0 |
-| Formato de pesos | checkpoint nativo de nnU-Net v2 (no se especifica safetensors ni GGUF) |
+| Longitud de contexto | no aplica; entrada en parches de 64 x 160 x 192, 56 x 160 x 192 u 80 x 192 x 224 voxeles segun variante |
+| Tipos de cuantizacion | no disponible (pesos en precision completa de entrenamiento; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | CC-BY-3.0 (pesos y datos de entrenamiento) |
+| Formato de pesos | pesos nnU-Net (checkpoint de PyTorch gestionado por `nnunetv2`); entradas y salidas en NIfTI `.nii.gz` |
+| Espaciado de red | 3.27 x 0.9766 x 0.9766 mm |
+| Canales de entrada | 1 (MR) |
+| Etiquetas de salida | 0 background, 1 peritumoral edema, 2 tumor mass |
+| Libreria | nnunet |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura U-Net 3D de nnU-Net en su configuración `3d_fullres`, que procesa el volumen completo a resolución nativa. nnU-Net determina automáticamente el parche de entrada, la profundidad de la red, el número de canales por nivel, la estrategia de aumento de datos y el esquema de entrenamiento a partir de las propiedades estadísticas del dataset (espaciado, intensidades, tamaño de las estructuras). Se entrena con validación cruzada de 5 folds y se publica el modelo con `fold_all` y test-time mirroring como estrategia de inferencia.
+El modelo sigue la metodología nnU-Net, que configura automáticamente el preprocesado, el espaciado de reentrenamiento, el tamaño de parche y la arquitectura U-Net 3D a partir de las propiedades del dataset. La variante por defecto (`nnUNetTrainer__nnUNetPlans__3d_fullres`) es una U-Net 3D estándar de 31 M de parámetros con parches de 64 x 160 x 192 voxeles; las variantes `ResEnc M` y `ResEnc L` sustituyen los bloques del encoder por bloques residuales y elevan el cómputo a 102 M de parámetros con parches mayores (56 x 160 x 192 y 80 x 192 x 224). Todas operan sobre la imagen reescalada a un espaciado de 3.27 x 0.9766 x 0.9766 mm y escriben la segmentación en la geometría original de la entrada.
 
-Los datos de entrenamiento proceden de la colección Soft-tissue-Sarcoma de TCIA (McGill University), con 51 pacientes con sarcoma de tejidos blandos de las extremidades confirmado histológicamente. El dataset final contiene 102 casos monocanal: la imagen T1 y la T2 con supresión grasa (T2 fat-sat o STIR) de cada paciente, manteniendo los mismos contornos en ambas. Las etiquetas se derivan de los RTSTRUCT: masa = GTV_Mass, edema = GTV_Edema sin la masa (solo en los 32 pacientes con edema visible). El split agrupa por paciente para evitar fuga de información entre folds. No se documenta uso de RLHF, DPO ni técnicas de alineación, por tratarse de un modelo de segmentación supervisada.
+Los datos de entrenamiento proceden de la colección Soft-tissue-Sarcoma de TCIA (versión 1, actualizada el 1 de junio de 2015), con licencia CC-BY-3.0. Comprende 51 pacientes con sarcoma de tejidos blandos de las extremidades confirmado histológicamente, lo que da 102 casos monocanal: presumiblemente la secuencia T1 y la T2 fat-sat o STIR de cada paciente, con los mismos contornos. Las etiquetas se obtuvieron convirtiendo los RTSTRUCT: `mass` = `GTV_Mass` y `edema` = `GTV_Edema` sin la masa, presente solo en los 32 pacientes con edema visible. El split agrupa por paciente, de modo que ambos estudios de un mismo paciente caen en el mismo fold. No se documenta uso de RLHF, DPO ni técnicas de aumento más allá del pipeline estándar de nnU-Net.
 
 ## Capacidades
 
-- Segmentación semántica 3D de RM de sarcomas de tejidos blandos de las extremidades.
-- Identificación de dos estructuras: masa tumoral (etiqueta 2) y edema peritumoral (etiqueta 1), con fondo como etiqueta 0.
-- Procesamiento de volúmenes completos en formato NIfTI (`.nii.gz`) con una única modalidad de entrada.
-- Inferencia con test-time mirroring para mejorar la robustez de la predicción.
-- Ejecución mediante CLI (`nnUNetv2_hub predict`) o API de Python (`nnunetv2.hub.load`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo generativo de texto.
+- Segmentación semántica 3D de RM de extremidades con dos clases diana: masa tumoral y edema peritumoral.
+- Inferencia sobre volúmenes NIfTI completos con reconstrucción en la geometría original de la entrada.
+- Predicción por parches deslizantes con agregación de solapamiento, propia de nnU-Net.
+- Test-time mirroring opcional (`--tta`) sobre los ejes 0, 1 y 2, con mejora ligera de resultados a costa de hasta 8x más tiempo de inferencia.
+- Ejecución mediante CLI (`nnUNetv2_hub predict`) y API de Python (`nnunetv2.hub.load`).
+- Tres variantes seleccionables según compromiso entre coste computacional y precisión.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Delineación automática de contornos tumorales en planificación de radioterapia: el modelo genera máscaras de masa y edema sobre RM T1 y T2 fat-sat, que el oncólogo radioterapeuta puede revisar y corregir, reduciendo el tiempo de contorneado manual.
-- Cuantificación volumétrica de la carga tumoral: a partir de las segmentaciones se pueden calcular volúmenes de masa y edema para monitorizar la respuesta al tratamiento entre estudios sucesivos.
-- Extracción de características radiómicas: las máscaras sirven como región de interés para pipelines de radiómica orientados a predecir metástasis pulmonares, línea de trabajo del dataset original de Vallières et al.
-- Investigación en segmentación médica 3D: el repositorio incluye predicciones de validación de los 5 folds y los splits, lo que permite reproducir y comparar variantes de nnU-Net sobre el mismo dataset.
-- Docencia y validación de metodologías: sirve como caso de referencia para ilustrar el flujo de publicación de modelos nnU-Net en el hub y la evaluación mediante Dice de validación cruzada.
-- Preprocesado para modelos aguas abajo: las segmentaciones pueden alimentar clasificadores de grado histológico o modelos de predicción de supervivencia que requieran localización precisa del tumor y del edema.
+- Delimitación preoperatoria de la masa tumoral: el modelo genera una máscara 3D de `GTV_Mass` a partir de la RM, utilizable como punto de partida para planificación quirúrgica o radioterápica.
+- Volumetría tumoral automatizada: al producir etiquetas voxel a voxel en la geometría original, permite calcular volúmenes de masa y edema de forma reproducible en series de pacientes.
+- Cuantificación del edema peritumoral: la clase 1 aísla el edema respecto a la masa, lo que facilita estudios de extensión peritumoral y su evolución.
+- Radiómica a escala: la segmentación sirve de entrada a pipelines de extracción de características (por ejemplo, los trabajos de Vallières et al. sobre predicción de metástasis pulmonares en sarcomas).
+- Control de calidad y revisión asistida: las máscaras predichas pueden precargarse en un visor para que el radiólogo corrija, reduciendo el tiempo de delineado manual.
+- Investigación multicéntrica: al estar los pesos y los datos bajo CC-BY-3.0, el modelo puede redistribuirse y evaluarse en cohortes externas sin restricciones adicionales.
+- Integración en pipelines de imagen médica: la API de Python permite encadenar la inferencia con herramientas de NIfTI (nibabel, SimpleITK) en flujos de procesado por lotes.
 
 ## Benchmarks y rendimiento
 
+Los resultados publicados son de validación cruzada de 5 folds con las predicciones de validación agregadas (cada caso de entrenamiento cuenta una vez). El Dice se calcula por caso y por etiqueta, se promedia por etiqueta y luego entre etiquetas; las etiquetas ausentes en referencia pero predichas cuentan como 0. No es comparable con métricas de reto como el Dice por lesión.
+
 | Variante | CV Dice | fold_all |
 |---|---|---|
-| `nnUNetTrainer__nnUNetPlans__3d_fullres` (por defecto) | 0.4548 | sí |
-| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0.4316 | sí |
-| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` | 0.4208 | sí |
+| `nnUNetTrainer__nnUNetPlans__3d_fullres` (por defecto) | 0.4548 | si |
+| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0.4316 | si |
+| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` | 0.4208 | si |
 
-El CV Dice es la métrica de validación cruzada de nnU-Net: se agrupan las predicciones de validación de los 5 folds, se calcula Dice por etiqueta y caso y se promedia; las etiquetas raras o pequeñas ponderan igual que las grandes. No es comparable con métricas de reto como Dice a nivel de lesión.
+Las predicciones de validación de cada fold y el `summary.json` con valores por etiqueta y por caso están incluidos en el repositorio, junto con los splits. No se han publicado resultados de benchmarks adicionales (por ejemplo, Dice por lesión o métricas de reto) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño de parche configurado por nnU-Net para este dataset y del volumen de entrada.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio (2,9 GB) y la naturaleza 3D del modelo, se requiere una GPU con memoria suficiente para el parche 3D completo; no se documentan modelos concretos.
-- Viabilidad en GPU de consumo: no confirmada en la documentación; conviene verificar la VRAM necesaria según el parche configurado antes de asumir que cabe en GPUs de gama consumer.
-- Opciones de despliegue: nnU-Net v2 mediante `nnUNetv2_hub` (CLI o API de Python); no se documentan exportaciones a ONNX, TensorRT ni otros runtimes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con parches de 64 x 160 x 192 y 31 M de parámetros, la huella es moderada, pero el pipeline de parches deslizantes sobre volúmenes 3D completos requiere memoria adicional; las variantes ResEnc con parches de hasta 80 x 192 x 224 y 102 M de parámetros elevan el consumo.
+- GPU recomendadas: no se especifican. Por el tamaño de parche y el número de parámetros, caben en GPUs de gama alta de consumo (por ejemplo, RTX 3090/4090 con 24 GB) y en GPUs de datacenter (A100, H100) para procesado por lotes.
+- Cabe en GPU de consumo: previsiblemente sí para la variante por defecto; no confirmado para las variantes ResEnc con parches mayores.
+- Opciones de despliegue: `nnunetv2` (CLI `nnUNetv2_hub` y API `nnunetv2.hub`), con soporte de `--tta`; no se documentan exportaciones a ONNX, TensorRT ni integraciones con vLLM, llama.cpp u Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El único dato de coste es que `--tta` puede ser hasta 8x más lento que la inferencia sin mirroring.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dataset | CV Dice | Licencia |
-|---|---|---|---|---|
-| nnU-Net soft-tissue-sarcoma (este) | nnU-Net 3d_fullres | 102 casos RM, 51 pacientes | 0.4548 | CC-BY-3.0 |
-| nnU-Net ResEncUNetM soft-tissue-sarcoma | nnU-Net ResEnc M | mismo dataset | 0.4316 | CC-BY-3.0 |
-| nnU-Net ResEncUNetL soft-tissue-sarcoma | nnU-Net ResEnc L | mismo dataset | 0.4208 | CC-BY-3.0 |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `MIC-DKFZ/nnUNet_soft-tissue-sarcoma` (este) | 31 M / 102 M | parches 3D de 64 x 160 x 192 a 80 x 192 x 224 | CV Dice 0.4548 (por defecto) | CC-BY-3.0 | Hugging Face, libreria nnunet |
+| nnU-Net v2 (modelo generico, sin entrenamiento especifico) | variable | configurable | no disponible | Apache-2.0 (codigo) | GitHub MIC-DKFZ |
+| Otros modelos de segmentacion de sarcomas en TCIA | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Las tres variantes pertenecen al mismo repositorio y comparten datos y particiones; la comparación con modelos externos de segmentación de sarcomas no está disponible en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma tarea.
 
 ## Limitaciones y advertencias
 
-- El CV Dice global de 0.4548 es moderado; el rendimiento por etiqueta puede variar y el edema solo está anotado en 32 de los 51 pacientes, lo que condiciona su evaluación.
-- El modelo está entrenado exclusivamente con RM T1 y T2 fat-sat/STIR; no procesa FDG-PET/CT ni otras modalidades.
-- La segmentación se limita a sarcomas de tejidos blandos de las extremidades; no debe aplicarse a otras localizaciones anatómicas ni a otros tipos tumorales sin validación específica.
-- El CV Dice de nnU-Net no es comparable con métricas de reto (por ejemplo, Dice a nivel de lesión); no debe interpretarse como rendimiento clínico.
-- No es un dispositivo médico; su uso en contexto clínico requiere validación local, revisión por especialistas y cumplimiento regulatorio.
-- Riesgo de sesgo por la composición del dataset (una única institución de origen, McGill University) y por el reducido número de pacientes.
-- Licencia CC-BY-3.0: permite uso comercial con atribución; es necesario citar nnU-Net y el dataset según la model card.
-- El repositorio no documenta cuantizaciones ni requisitos de hardware, lo que dificulta estimar el coste de despliegue en producción.
+- El CV Dice de 0.4548 es bajo en terminos absolutos; refleja en parte la definicion de la metrica (etiquetas raras cuentan igual que las grandes) y la dificultad del edema, pero debe tenerse en cuenta antes de usar las predicciones sin revision.
+- El edema solo esta anotado en 32 de los 51 pacientes, por lo que la clase 1 tiene menos ejemplos y probablemente peor generalizacion.
+- Entrenado con 51 pacientes de un unico centro (McGill University) y dos secuencias por paciente; la generalizacion a otros escáneres, protocolos o poblaciones no esta validada.
+- Solo cubre RM monocanal (T1 y T2 fat-sat/STIR); no incluye la FDG-PET/CT de la coleccion ni otras modalidades.
+- La salida es una segmentacion por voxel; no proporciona diagnostico, estadificacion ni interpretacion clinica. Cualquier uso clinico exige validacion externa y supervision profesional.
+- La licencia CC-BY-3.0 permite uso comercial con atribucion, pero obliga a citar adecuadamente el modelo, nnU-Net y el dataset.
+- El modelo no es un LLM: no tiene capacidades de texto, razonamiento, tool calling ni multilingues.
+- El repositorio ocupa 2,9 GB por incluir las tres variantes y las predicciones de validacion; el despliegue en produccion puede requerir seleccionar una sola variante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_soft-tissue-sarcoma
-- Dataset original en TCIA: https://www.cancerimagingarchive.net/collection/soft-tissue-sarcoma/
+- Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_soft-tissue-sarcoma
+- Dataset en TCIA: https://www.cancerimagingarchive.net/collection/soft-tissue-sarcoma/
 - DOI del dataset: https://doi.org/10.7937/K9/TCIA.2015.7GO2GSKS
-- Artículo nnU-Net (Nature Methods, 2021): Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods, 18(2), 203-211.
-- Artículo nnU-Net Revisited (MICCAI 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation.
-- Referencia del dataset: Vallières M, Freeman CR, Skamene SR, El Naqa I (2015). A radiomics model from joint FDG-PET and MRI texture features for the prediction of lung metastases in soft-tissue sarcomas of the extremities.
+- Paper nnU-Net (Nature Methods, 2021): Isensee et al., https://doi.org/10.1038/s41592-020-01008-z
+- Paper nnU-Net Revisited (MICCAI 2024): Isensee et al.
+- Repositorio nnU-Net v2: https://github.com/MIC-DKFZ/nnUNet

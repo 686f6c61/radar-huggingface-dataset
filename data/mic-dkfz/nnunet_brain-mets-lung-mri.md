@@ -2,95 +2,93 @@
 
 ## Resumen
 
-nnUNet_brain-mets-lung-mri es un modelo de segmentacion de imagenes medicas basado en nnU-Net, desarrollado por el grupo MIC-DKFZ (Division de Computing in Medicine, Centro Aleman de Investigacion del Cancer). Se trata del modelo entrenado sobre el dataset 326, denominado Brain-Mets-Lung-MRI-Path-Segs, que aborda la segmentacion automatica de metastasis cerebrales derivadas de cancer de pulmon en resonancia magnetica preoperatoria.
+nnUNet_brain-mets-lung-mri es un modelo de segmentación de imágenes médicas 3D publicado por MIC-DKFZ (División de Imágenes Médicas Computacionales del Centro Alemán de Investigación del Cáncer). Implementa nnU-Net v2, un framework de segmentación biomédica auto-configurable, entrenado específicamente sobre el dataset TCIA Brain-Mets-Lung-MRI-Path-Segs (Yale) para delimitar metástasis cerebrales de cáncer de pulmón a partir de resonancias magnéticas preoperatorias T1CE y FLAIR.
 
-El modelo resuelve un problema clinico concreto: delimitar el tumor completo y el nucleo tumoral (tumor core) en estudios de RM con secuencias T1CE y FLAIR. Para ello emplea la arquitectura nnU-Net, un metodo auto-configurable de segmentacion biomedica 3D que ajusta automaticamente el preprocesado, la arquitectura y el entrenamiento a las caracteristicas del dataset. La variante desplegada es `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres`, una U-Net residual de configuracion grande entrenada en 3D a resolucion completa.
+El modelo produce una segmentación voxel a voxel con tres etiquetas: fondo, tumor completo sin núcleo y núcleo tumoral. La variante por defecto emplea una arquitectura ResEnc L (U-Net residual con encoder grande) de 102 millones de parámetros que procesa parches de 128 x 256 x 224 vóxeles a un espaciado de 0,9 x 0,4785 x 0,4785 mm. El repositorio (2,9 GB) incluye las predicciones de validación cruzada de los 5 folds junto con sus ficheros `summary.json`.
 
-Es relevante porque ofrece un modelo listo para usar sobre un dataset publico del TCIA (The Cancer Imaging Archive), con pesos liberados bajo licencia CC-BY-4.0 y resultados de validacion cruzada documentados. No es un modelo de lenguaje: es un segmentador de imagenes volumetricas que produce una mascara de etiquetas por vóxel a partir de dos canales de entrada.
+Es relevante porque demuestra el flujo actual de publicación de modelos nnU-Net en el Hub de Hugging Face mediante `nnunetv2.hub`, con inferencia directa desde línea de comandos o Python, y porque ofrece métricas de validación cruzada reproducibles (Dice CV de 0,7703) sobre un dataset clínico abierto con licencia CC-BY-4.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | nnU-Net, variante ResEncUNetL (U-Net residual 3D, planes de configuracion grande) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de segmentacion de imagenes, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no procesa texto) |
+| Arquitectura | nnU-Net v2, U-Net 3D residual (variante por defecto: ResEnc L) |
+| Parámetros totales | 102 M (ResEnc L y ResEnc M); 31 M (nnUNetPlans por defecto) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de texto) |
+| Tipos de cuantización | no disponible (pesos en precisión completa; no se documentan cuantizaciones) |
+| Idiomas soportados | no aplica (entrada de imagen médica) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (repositorio de 2,9 GB en formato nnU-Net; no se especifica safetensors ni GGUF) |
+| Formato de pesos | pesos nnU-Net (checkpoints del framework, repo de 2,9 GB); entrada/salida en NIfTI `.nii.gz` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la metodologia nnU-Net, que configura de forma automatica el pipeline de segmentacion a partir de las propiedades del dataset (espaciado, intensidades, tamano de parche). La variante concreta es `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres`, es decir, una U-Net con bloques residuales, planes de configuracion "L" (grande) y entrenamiento volumetrico 3D a resolucion completa. El repositorio incluye tambien las variantes `nnUNetPlans` y `ResEncUNetMPlans`, con resultados de validacion cruzada ligeramente inferiores.
+La variante por defecto, `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres`, es una U-Net 3D con bloques residuales y encoder de gran capacidad (ResEnc L), 102 M de parámetros y parche de 128 x 256 x 224 vóxeles. Se ofrecen dos alternativas: `nnUNetTrainer__nnUNetPlans__3d_fullres` (U-Net estándar de nnU-Net, 31 M de parámetros, parche 80 x 192 x 160) y `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` (ResEnc M, 102 M, parche 80 x 192 x 160). Todas trabajan a un espaciado de 0,9 x 0,4785 x 0,4785 mm y usan test-time mirroring en los ejes 0, 1 y 2 (desactivado por defecto en el repo, activable con `--tta`, hasta 8 veces más lento).
 
-Los datos de entrenamiento provienen del dataset TCIA Brain-Mets-Lung-MRI-Path-Segs (version 2, 2025-11-13), con 99 estudios de 91 pacientes. Cada estudio aporta dos canales: T1CE y FLAIR. El FLAIR fue remuestreado a la rejilla del T1CE sin registro. Se excluyo un estudio cuya segmentacion caia en la zona desfigurada (defaced). Los folds de validacion cruzada estan agrupados por paciente para evitar fuga de informacion. El modelo desplegado se entreno con fold_all (todos los datos) y aplica test-time mirroring en inferencia.
+El entrenamiento usa 99 estudios de 91 pacientes del dataset TCIA Brain-Mets-Lung-MRI-Path-Segs (versión 2, 2025-11-13), con dos canales de entrada (T1CE y FLAIR). El FLAIR se remuestreó a la rejilla del T1CE sin registro; se excluyó un estudio cuya segmentación caía en la zona anonimizada (defaced). Los folds de validación cruzada están agrupados por paciente para evitar fuga de datos. El modelo publicado usa `fold_all` (entrenado con todos los datos) y no aplica TTA por defecto.
 
 ## Capacidades
 
-- Segmentacion volumetrica de metastasis cerebrales de cancer de pulmon en RM.
-- Distincion de dos etiquetas: tumor completo sin el nucleo (valor 1) y nucleo tumoral (valor 2), ademas del fondo (valor 0).
-- Procesamiento multimodal: combina secuencias T1CE y FLAIR como dos canales de entrada.
-- Entrada en formato NIfTI (`.nii.gz`), un archivo por canal en el orden T1CE, FLAIR.
-- Salida como array numpy con los valores de etiqueta por vóxel.
-- Integracion via CLI (`nnUNetv2_hub predict`) y via API Python (`nnunetv2.hub.load`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo generativo de texto.
+- Segmentación semántica 3D de metástasis cerebrales de cáncer de pulmón en MRI (T1CE + FLAIR).
+- Salida con tres etiquetas: 0 = fondo, 1 = tumor completo sin núcleo, 2 = núcleo tumoral.
+- Procesamiento de volúmenes NIfTI (`.nii.gz`) con un fichero por canal, en orden T1CE, FLAIR.
+- Escritura de la segmentación en la geometría del volumen de entrada (remuestreo interno a 0,9 x 0,4785 x 0,4785 mm).
+- Inferencia por parches con agregación deslizante (sliding window) propia de nnU-Net.
+- Test-time mirroring opcional (`--tta`) sobre los ejes 0, 1 y 2.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto ni otros idiomas: es exclusivamente un modelo de imagen médica.
 
 ## Casos de uso
 
-- Segmentacion preoperatoria asistida: dado un par T1CE/FLAIR de un paciente, el modelo genera una mascara de tumor completo y nucleo tumoral que el radiologo puede revisar y corregir, reduciendo el tiempo de delineacion manual.
-- Cuantificacion de carga tumoral: el volumen de las etiquetas permite calcular volumen tumoral total y volumen del core, util para seguimiento longitudinal y respuesta a tratamiento.
-- Investigacion en neurooncologia: generacion de segmentaciones a escala sobre cohorts del TCIA para estudios de imagenomics y radiomica, dado que el modelo esta entrenado sobre ese mismo dataset publico.
-- Preprocesado para pipelines de radioterapia: las mascaras pueden servir como inicializacion para planificacion de dosis, siempre con validacion por especialista.
-- Docencia y validacion de algoritmos: modelo de referencia con resultados de validacion cruzada publicados para comparar con otros segmentadores en la misma tarea.
-- Prototipado clinico: la API Python permite integrar la inferencia en notebooks o servicios internos para pruebas de concepto sobre estudios anonimizados.
+- Delimitación preoperatoria de metástasis cerebrales: el modelo segmenta tumor completo y núcleo tumoral a partir de T1CE y FLAIR, lo que ayuda a planificar la resección o la radioterapia estereotáctica.
+- Investigación en neuro-oncología: permite generar máscaras automáticas sobre cohortes del TCIA para estudios de volumen tumoral, respuesta al tratamiento o correlación con biopsias.
+- Volumetría automatizada de lesiones: al producir etiquetas voxel a voxel, se puede calcular el volumen del tumor completo y del núcleo en cada estudio sin anotación manual.
+- Control de calidad de segmentaciones manuales: las predicciones del modelo pueden compararse con anotaciones de radiólogos para detectar omisiones o discrepancias.
+- Reentrenamiento y ajuste fino: el repo incluye los splits y las predicciones de los 5 folds, lo que facilita reproducir la validación cruzada o adaptar el modelo a otros datasets de metástasis.
+- Integración en pipelines de imagen médica: mediante `nnunetv2.hub.load` o la CLI `nnUNetv2_hub predict`, el modelo se puede encadenar en flujos de preprocesado y análisis de MRI.
+- Docencia y benchmarking de métodos de segmentación: sirve como referencia nnU-Net sobre un dataset clínico abierto con licencia CC-BY-4.0.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion cruzada (CV Dice) publicados en la model card. La metrica agrega las predicciones de los 5 folds y promedia por etiqueta; no es comparable con metricas de reto tipo lesion-wise Dice.
+Métricas de validación cruzada publicadas por el autor (CV Dice de nnU-Net, media por etiqueta de los 5 folds agrupados por paciente):
 
 | Variante | CV Dice | fold_all |
 |---|---|---|
-| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto) | 0,7703 | si |
-| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0,7694 | si |
-| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0,7682 | si |
+| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto) | 0,7703 | sí |
+| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0,7694 | sí |
+| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0,7682 | sí |
 
-No se han publicado en la informacion disponible resultados de benchmarks frente a otros modelos externos (MMLU, HumanEval, GSM8K no aplican; no hay comparacion con otros segmentadores).
+El autor advierte de que esta métrica no es comparable con métricas de challenge como el Dice por lesión. No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU o HumanEval, no aplicables a este tipo de modelo) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al ser un modelo 3D a resolucion completa, el consumo depende del tamano del volumen de entrada y del parche de inferencia; se recomienda GPU con al menos 16-24 GB para volumenes cerebrales completos, aunque este dato no esta confirmado por el autor.
-- GPU recomendadas: no especificadas. Por la naturaleza de nnU-Net 3D fullres, son habituales A100, H100 o RTX 4090; no confirmado en la model card.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: CLI `nnUNetv2_hub predict` y API Python `nnunetv2.hub.load` (libreria `nnunet`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con parches de 128 x 256 x 224 vóxeles y 102 M de parámetros, se espera consumo de varios GB de VRAM, pero el autor no publica cifras.
+- GPU recomendadas: no disponible; por el tamaño de los parches 3D se recomienda GPU con al menos 16-24 GB de VRAM (por ejemplo, RTX 4090, A100, H100), aunque no hay confirmación del autor.
+- ¿Cabe en GPU de consumo? No disponible; el modelo es de 102 M de parámetros, pero el coste dominante es la memoria de activaciones por el parche 3D.
+- Opciones de despliegue: `nnunetv2.hub` (CLI `nnUNetv2_hub predict` y API `nnunetv2.hub.load`), framework nnU-Net v2; no se documentan exportaciones a ONNX, TensorRT ni otros runtimes.
+- Latencia y throughput: no disponibles; el autor solo indica que `--tta` es hasta 8 veces más lento que la inferencia sin mirroring.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dataset | CV Dice | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nnUNet_brain-mets-lung-mri (este) | nnU-Net ResEncUNetL 3D fullres | TCIA Brain-Mets-Lung-MRI-Path-Segs | 0,7703 | CC-BY-4.0 | Hugging Face (MIC-DKFZ) |
-| nnUNetPlans 3d_fullres (misma familia) | nnU-Net estandar 3D fullres | mismo dataset | 0,7694 | CC-BY-4.0 | incluido en el repo |
-| nnUNetResEncUNetMPlans 3d_fullres (misma familia) | nnU-Net ResEnc M 3D fullres | mismo dataset | 0,7682 | CC-BY-4.0 | incluido en el repo |
+| Modelo | Arquitectura | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| nnUNet_brain-mets-lung-mri (ResEnc L, por defecto) | U-Net 3D residual | 102 M | MRI T1CE + FLAIR, parche 128 x 256 x 224 | CV Dice 0,7703 | CC-BY-4.0 | Hugging Face (nnunetv2.hub) |
+| nnUNet_brain-mets-lung-mri (nnUNetPlans) | U-Net 3D estándar | 31 M | MRI T1CE + FLAIR, parche 80 x 192 x 160 | CV Dice 0,7694 | CC-BY-4.0 | Hugging Face (nnunetv2.hub) |
+| nnUNet_brain-mets-lung-mri (ResEnc M) | U-Net 3D residual | 102 M | MRI T1CE + FLAIR, parche 80 x 192 x 160 | CV Dice 0,7682 | CC-BY-4.0 | Hugging Face (nnunetv2.hub) |
 
-No se dispone de comparacion con segmentadores externos (por ejemplo, Swin UNETR, nnFormer o MedNeXt) en la informacion proporcionada.
+No se dispone de información sobre modelos comparables de terceros entrenados sobre el mismo dataset en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un unico dataset pequeno (99 estudios, 91 pacientes) de una sola institucion (Yale); la generalizacion a otros escaneres, protocolos o poblaciones no esta validada.
-- El FLAIR se remuestreo a la rejilla del T1CE sin registro, lo que puede introducir desalineaciones en casos con movimiento entre secuencias.
-- Un estudio se excluyo por caer la segmentacion en zona desfigurada; el rendimiento en zonas defaced no esta caracterizado.
-- La metrica CV Dice no es comparable con metricas de reto lesion-wise; el rendimiento real por lesion puede ser inferior al valor agregado.
-- No es un dispositivo medico: no debe usarse para decision clinica sin supervision de un especialista y validacion regulatoria.
-- Riesgo de falsos negativos en metastasis pequenas o de bajo contraste, habitual en segmentacion de lesiones.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; requiere citar nnU-Net y el dataset segun la model card.
-- No procesa texto ni imagenes 2D genericas; la entrada debe ser NIfTI volumetrico con el orden de canales correcto (T1CE, FLAIR).
+- Sesgos conocidos: entrenado con 99 estudios de 91 pacientes de una única fuente (TCIA, Yale); puede generalizar peor a otros escáneres, protocolos o poblaciones.
+- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de falsos positivos y negativos en la segmentación, especialmente en lesiones pequeñas o de bajo contraste.
+- Limitaciones de contexto o idioma: no aplica idioma; la entrada debe ser exactamente dos volúmenes NIfTI (T1CE y FLAIR) en el orden indicado y con el mismo espacio de imagen.
+- Restricciones de licencia: pesos y datos bajo CC-BY-4.0; el uso comercial está permitido con atribución, pero debe citarse nnU-Net y el dataset.
+- Caveats para producción: el modelo no es un dispositivo médico aprobado; no debe usarse como única base para decisiones clínicas. La métrica CV Dice no es comparable con métricas de challenge por lesión. El FLAIR se remuestreó sin registro, lo que puede introducir desalineaciones. Un estudio fue excluido por caer en zona anonimizada, lo que indica sensibilidad a la presencia de datos defaced. El TTA está desactivado por defecto y su activación multiplica el coste hasta 8 veces.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_brain-mets-lung-mri
 - Dataset TCIA Brain-Mets-Lung-MRI-Path-Segs: https://www.cancerimagingarchive.net/collection/brain-mets-lung-mri-path-segs/
 - DOI del dataset: https://doi.org/10.7937/k0sm-y874
-- Paper nnU-Net (Nature Methods, 2021): Isensee et al., Nature Methods 18(2), 203-211
-- Paper nnU-Net Revisited (MICCAI 2024): Isensee et al.
+- Paper nnU-Net (Nature Methods, 2021): Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods, 18(2), 203-211.
+- Paper nnU-Net Revisited (MICCAI 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation.

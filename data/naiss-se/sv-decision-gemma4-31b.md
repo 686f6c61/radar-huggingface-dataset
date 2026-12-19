@@ -2,123 +2,107 @@
 
 ## Resumen
 
-`sv-decision-gemma4-31b` es un adaptador LoRA en PEFT sobre el modelo base `google/gemma-4-31B-it`, desarrollado por Birger Moëll para la infraestructura nacional de supercomputación académica de Suecia (NAISS) y entrenado en el clúster Berzelius con GPUs H200. No es un modelo generativo de propósito general, sino un modelo de decisión calibrado especializado en administración pública sueca: dado un estado de expediente y una pregunta con opciones discretas, devuelve una distribución de probabilidad calibrada sobre la respuesta correcta en un único forward pass.
+`sv-decision-gemma4-31b` es un adaptador LoRA publicado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) sobre el modelo base `google/gemma-4-31B-it`. Está especializado en la toma de decisiones administrativas en sueco: clasificación de casos en expedientes de la administración pública sueca con salida calibrada (probabilidades fiables) y capacidad de abstención conformal cuando la confianza es insuficiente.
 
-El adaptador resuelve el problema de la fiabilidad en decisiones automatizadas de alto impacto: el modelo base Gemma 4 31B obtiene un 64,85 % de acierto zero-shot y un ECE de 0,2136, mientras que el adaptador alcanza un 93,55 % de acierto y reduce el ECE a 0,0174. El entrenamiento combina pérdida de entropía cruzada con pérdida de calibración Brier, seguido de escalado de temperatura en dev (`T = 1.35`) y un umbral de abstención conformal (`tau_97 = 0.82`) que permite derivar casos ambiguos a revisión humana.
+El modelo se presenta como el "Tier-2" de una cascada de tres niveles (embedding head, Qwen3.5-4B y este Gemma-4-31B) orientada a soporte de decisiones en el sector público. Su relevancia radica en que combina un ajuste fino con pérdida conjunta de entropía cruzada y Brier para calibrar probabilidades, seguido de temperature scaling y umbral conformal, lo que permite desplegar el modelo en flujos donde la abstención controlada y la trazabilidad son requisitos regulatorios.
 
-Su relevancia actual radica en que forma parte de un stack soberano sueco compuesto por un encoder de embeddings (`sv-embed-saga-v2`), un benchmark abierto (`swedish-decision-bench-v1`) y un cascada conformal de tres niveles. Este adaptador actúa como Tier-2 de escalado para los casos más difíciles de apelación, logrando el puesto #2 global y #1 en Macro-F1 (85,88 %) en SwedishDecisionBench v1 entre 20 modelos evaluados.
+Según la model card, ocupa el puesto #2 global y #1 en Macro-F1 en el benchmark `SwedishDecisionBench v1` (20 modelos evaluados), con una precisión held-out del 93,55 % frente al 64,85 % del modelo base sin ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only `google/gemma-4-31B-it` |
-| Parametros totales | 122,4M parámetros entrenables en el adaptador (0,39 % del base, 410 capas `nn.Linear` de texto); tamaño del repo 0,5 GB |
+| Arquitectura | Transformer decoder-only (Gemma-4-31B-it) con adaptador LoRA (PEFT) |
+| Parametros totales | No disponible (modelo base de 31B; adaptador LoRA de 122,4M parámetros entrenables, 0,39 % en 410 capas `nn.Linear`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el prompt de ejemplo trunca el estado del expediente a 5.000 caracteres) |
-| Tipos de cuantizacion | No disponible (entrenamiento en BF16; el adaptador hereda las cuantizaciones del base) |
+| Longitud de contexto | No disponible explícitamente; el ejemplo de inferencia trunca el texto del caso a 5.000 caracteres |
+| Tipos de cuantizacion | No disponible en la model card; el adaptador se entrenó en BF16 |
 | Idiomas soportados | Sueco (`sv`) |
-| Licencia | `gemma` (licencia de Google Gemma) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Licencia | Gemma (licencia del modelo base) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA; repo de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango bajo montado sobre `google/gemma-4-31B-it`, un transformer decoder-only de 31.000 millones de parámetros. El adaptador entrena 122,4M parámetros (0,39 % del total) distribuidos en 410 capas `nn.Linear` de texto, con un límite de 8.000 ejemplos por agencia y un total de 20.632 filas de entrenamiento en precisión BF16. Los datos provienen de `naiss-se/swedish-decision-bench-v1`, filtrados por cumplimiento normativo y excluyendo `jo_tillsyn`, `COURTS` y datos personales (PII).
+El modelo es un adaptador LoRA de rango bajo montado sobre `google/gemma-4-31B-it`. El entrenamiento se realizó en el supercomputador Berzelius (Universidad de Linköping, financiado por la Knut and Alice Wallenberg Foundation y operado por NAISS) con LoRA en BF16, límite de 8.000 filas por agencia, 20.632 filas totales y 122,4M parámetros entrenables repartidos en 410 capas lineales de texto. La pérdida combina entropía cruzada y calibración de Brier, lo que empuja al modelo a producir distribuciones de probabilidad bien calibradas además de predicciones correctas.
 
-La innovación técnica principal es la calibración explícita: la función de pérdida combina entropía cruzada con pérdida de calibración Brier, y tras el entrenamiento se aplica escalado de temperatura (`T = 1.35`) sobre el conjunto de desarrollo y se fija un umbral de abstención conformal (`tau_97 = 0.82`) mediante split-conformal prediction. La inferencia se realiza en un único forward pass, extrayendo los logits de los tokens correspondientes a las letras de opción (A-J) en lugar de generar texto libre, lo que elimina la variabilidad de la decodificación y hace determinista la salida probabilística.
+Tras el ajuste se aplicó temperature scaling sobre el conjunto de desarrollo (`T = 1.35`) y se fijó un umbral de abstención conformal (`tau_97 = 0.82`) mediante split-conformal. El resultado es un clasificador de opción múltiple (letras A-J) que en un único forward pass devuelve una distribución calibrada sobre las alternativas, permitiendo decidir automáticamente o derivar a un caso humano según la confianza. El entrenamiento y la evaluación usaron datos de administración pública sueca filtrados por cumplimiento, excluyendo `jo_tillsyn`, `COURTS` y datos personales.
 
 ## Capacidades
 
-- Clasificación de decisiones administrativas suecas en formato de opción múltiple (hasta 10 opciones, letras A-J).
-- Estimación de probabilidad calibrada por opción en un único forward pass, con ECE de 0,0174.
-- Abstención selectiva mediante umbral conformal (`tau_97 = 0.82`) para derivar casos ambiguos a revisión humana.
-- Razonamiento sobre expedientes administrativos con contexto de hasta 5.000 caracteres en el prompt de referencia.
-- Evaluación contrafactual (`WhatIf`) con un 91,0 % de acierto.
-- Soporte de tool calling: no disponible de forma nativa; el modelo está pensado para routing determinista de flujos agénticos mediante probabilidades calibradas.
-- Capacidades multilingües: únicamente sueco.
-- Modo thinking: no disponible.
-- Visión y audio: no disponibles.
+- Clasificación de decisiones administrativas en sueco con salida de opción múltiple (letras A-J) en un único forward pass.
+- Calibración de probabilidades (ECE 0,0174) apta para umbrales de confianza y abstención conformal.
+- Abstención selectiva: con umbral `tau_97 = 0.82` deriva casos ambiguos a revisión humana.
+- Razonamiento jurídico-administrativo en el dominio de agencias suecas (CSN, Förvaltning Nästa Steg, ÖKS, ÖNH, Skolinspektionen).
+- Evaluación de contrafactuales (`WhatIf`, 91,0 % de acierto según la model card).
+- Actúa como juez de recompensa calibrado (`CascadeRLJudge`) para post-entrenamiento de LLMs en sueco, con puerta de calibración `ECE <= 0.05`.
+- Enrutamiento determinista en flujos agénticos: sustituye el enrutamiento JSON frágil por probabilidades calibradas.
+- No se documentan capacidades de visión, audio, tool calling genérico ni generación libre de texto; el uso previsto es la clasificación estructurada.
 
 ## Casos de uso
 
-- **Soporte a la decisión y triaje en el sector público:** el modelo actúa como Tier-2 de una cascada conformal y resuelve el 6,0 % de casos más difíciles (apelaciones ante ÖKS, ÖNH y Skolinspektionen) con un 85,88 % de Macro-F1, derivando el 2,1 % restante a revisión humana mediante abstención conformal. Es adecuado porque opera on-premise sin exposición a APIs externas y ofrece probabilidades calibradas auditables.
-- **Evaluación de recompensas en RLVR (`CascadeRLJudge`):** se emplea como juez de recompensa calibrado para el post-entrenamiento de modelos suecos, con una puerta de calibración obligatoria (`ECE <= 0.05`) al arranque. Su ECE de 0,0174 lo hace apto para esta función sin necesidad de recalibración.
-- **Routing determinista de flujos agénticos:** sustituye el enrutamiento frágil basado en JSON de tool calling por una única pasada forward que devuelve probabilidades calibradas sobre la acción correcta, lo que reduce la latencia y elimina errores de formato.
-- **Explicabilidad mediante precedentes (`praxis`):** combinado con `sv-embed-saga-v2` y su índice de kNN de precedentes (512 dimensiones, menos de 2 ms), el modelo permite adjuntar casos precedentes citables a cada decisión, lo que facilita la revisión por parte de funcionarios.
-- **Despliegue en infraestructura soberana:** al ser un adaptador de 0,5 GB sobre un base abierto, puede desplegarse en clústeres nacionales (Berzelius/H200) o en entornos on-premise con GPUs de datacenter, manteniendo los datos de los ciudadanos dentro de la infraestructura pública.
-- **Análisis contrafactual de expedientes:** con un 91,0 % de acierto en preguntas `WhatIf`, el modelo permite simular cómo cambiaría la decisión ante modificaciones del estado del expediente, útil para formación de funcionarios y auditoría de criterios.
+- Soporte de decisiones en administración pública: el modelo evalúa expedientes y devuelve una alternativa con probabilidad calibrada; si la confianza queda por debajo del umbral conformal, el caso se deriva a un funcionario. Es adecuado porque la calibración y la abstención son requisitos de auditoría en el sector público.
+- Triaje en cascada con abstención humana: integrado como Tier-2 en la cascada de NAISS, atiende el 6,02 % de casos más difíciles (apelaciones) y contribuye a una precisión automatizada del 96,58 % con cobertura del 97,88 % y latencia media de 111,1 ms.
+- Juez de recompensa en RLVR para LLMs suecos: su ECE bajo permite usarlo como evaluador calibrado en pipelines de post-entrenamiento con una puerta de calibración obligatoria (`ECE <= 0.05`).
+- Enrutamiento agéntico determinista: en lugar de pedir al modelo que emita JSON con una herramienta, se obtiene una distribución calibrada sobre rutas o acciones y se decide por umbral, reduciendo fallos de formato.
+- Revisión de casos de apelación (ÖKS, ÖNH, Skolinspektionen): es el nivel escalado para los expedientes de mayor dificultad, donde el modelo base sin ajuste rinde mucho peor (64,85 % zero-shot frente a 93,55 % ajustado).
+- Despliegue en infraestructura propia (on-premise): al ser un adaptador LoRA sobre un modelo abierto, puede ejecutarse sin exponer datos a APIs externas, algo exigido en expedientes con datos sensibles.
+- Generación de precedentes citables: combinado con `sv-embed-saga-v2` y un kNN de precedentes, el sistema asocia casos similares (praxis) para explicar la decisión a revisores humanos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en SwedishDecisionBench v1 (20 modelos evaluados):
+Datos publicados en la model card sobre `SwedishDecisionBench v1` (conjunto held-out de 5.949 casos):
 
-| Metrica | Valor |
-|---|---|
-| SDB Score | 93,21 (#2 global, #1 Macro-F1) |
-| Accuracy held-out | 93,55 % (zero-shot base: 64,85 %) |
-| Expected Calibration Error (ECE) | 0,0174 (zero-shot base: 0,2136) |
-| Macro-F1 | 85,88 % |
-| Selective Accuracy @ 90 % cobertura | 97,29 % |
-| WhatIf Counterfactuals | 91,0 % |
+| Metrica | sv-decision-gemma4-31b | google/gemma-4-31B-it (zero-shot) |
+|---|---|---|
+| Precisión held-out | 93,55 % | 64,85 % |
+| Expected Calibration Error (ECE) | 0,0174 | 0,2136 |
+| Macro-F1 | 85,88 % | No disponible |
+| Selective accuracy @ 90 % cobertura | 97,29 % | No disponible |
+| WhatIf (contrafactuales) | 91,0 % | No disponible |
+| SDB Score | 93,21 (#2 global, #1 Macro-F1 de 20 modelos) | No disponible |
 
-Precisión held-out por agencia (`n = 5.949`):
+Precisión por agencia (held-out, n = 5.949):
 
-| Agencia | Precision |
-|---|---|
-| CSN Studiemedel | 95,2 % |
-| Förvaltning Nästa Steg | 96,7 % |
-| ÖKS Överklagande | 89,6 % |
-| ÖNH Överklagande | 61,8 % |
-| Skolinspektionen Tillsyn | 88,8 % |
+| CSN Studiemedel | Förvaltning Nästa Steg | ÖKS Överklagande | ÖNH Överklagande | Skolinspektionen Tillsyn |
+|---|---|---|---|---|
+| 95,2 % | 96,7 % | 89,6 % | 61,8 % | 88,8 % |
 
-Cascada conformal de tres niveles (Tier-0 `SagaEmbed` → Tier-1 `sv-decision-qwen35-4b` → Tier-2 `sv-decision-gemma4-31b` → abstención humana):
-
-| Metrica | Valor |
-|---|---|
-| Automated Accuracy | 96,58 % |
-| Automated Coverage | 97,88 % (36,59 % Tier-0 · 55,27 % Tier-1 · 6,02 % Tier-2 · 2,12 % abstención) |
-| Latencia media | 111,1 ms |
-
-Fusión con precedentes (`sv-embed-saga-v2`): SDB 94,69, Macro-F1 86,11 %, ECE 0,0070, +9,8 pp en ÖNH.
+Resultados de la cascada completa (Tier-0 + Tier-1 + Tier-2 + abstención humana): precisión automatizada 96,58 %, cobertura 97,88 % (36,59 % Tier-0, 55,27 % Tier-1, 6,02 % Tier-2, 2,12 % abstención humana), latencia media 111,1 ms.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** el adaptador pesa 0,5 GB, pero la inferencia requiere cargar el base `google/gemma-4-31B-it` en BF16, lo que supone aproximadamente 62 GB de VRAM. Con cuantización de 8 bits del base se reduciría a unos 31 GB; con 4 bits, a unos 16 GB (estimación orientativa, no publicada por el autor).
-- **GPU recomendadas:** H200 (entorno de entrenamiento declarado, clúster Berzelius de NAISS); H100, A100 80 GB para inferencia en BF16; GPUs de 40-48 GB con cuantización de 8 bits.
-- **Consumer GPU:** no cabe en BF16 en GPUs de consumo; con cuantización de 4 bits del base podría ejecutarse en RTX 4090 (24 GB) o RTX 3090, aunque no hay datos publicados de rendimiento en ese escenario.
-- **Opciones de despliegue:** `transformers` + `peft` (código de inferencia publicado en la model card); vLLM y TGI no están documentados para este adaptador; llama.cpp/Ollama no son aplicables directamente al formato PEFT sin conversión previa a GGUF.
-- **Latencia:** aproximadamente 650 ms por caso como Tier-2 en la cascada; la latencia media del sistema completo es de 111,1 ms. Throughput no disponible.
+- VRAM estimada: no disponible en la información proporcionada. Al ser un adaptador LoRA sobre un modelo base de 31B, los requisitos son los del modelo base en BF16 (del orden de 62 GB de pesos más KV cache; estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: no especificadas por el autor; por tamaño del base, encajan A100 80 GB, H100 80 GB o configuraciones multi-GPU con `device_map="auto"`.
+- GPU de consumo: no cabe en una GPU de consumo individual en BF16; sería necesario cuantizar el modelo base, extremo no documentado en la model card.
+- Opciones de despliegue: el ejemplo oficial usa `transformers` + `peft` (`PeftModel.from_pretrained`) con `device_map="auto"`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card reporta ~650 ms para el Tier-2 en la cascada, sin detallar el hardware empleado. No se publica throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento SDB v1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `naiss-se/sv-decision-gemma4-31b` | 31B base + 122,4M LoRA | No disponible | SDB 93,21; Macro-F1 85,88 %; ECE 0,0174 | gemma | Hugging Face (PEFT) |
-| `naiss-se/sv-decision-qwen35-4b` | 4B base + adaptador (82 MB LoRA + 43 MB índice) | No disponible | Tier-1: 95,16 % accuracy, ECE 0,0104 | No disponible | Hugging Face |
-| `google/gemma-4-31B-it` (base zero-shot) | 31B | No disponible | 64,85 % accuracy, ECE 0,2136 | gemma | Hugging Face |
-| Tier-0 `SagaEmbed` (embedding head) | No disponible | No disponible | Resuelve 36,6 % del tráfico en <10 ms | No disponible | Parte del stack NAISS |
+| sv-decision-gemma4-31b | Base 31B + LoRA 122,4M | No disponible | SDB 93,21; Macro-F1 85,88 %; ECE 0,0174 | Gemma | Hugging Face (adaptador PEFT) |
+| sv-decision-qwen35-4b | Base 4B + LoRA (82 MB) | No disponible | 95,16 % standalone; ECE 0,0104 (Tier-1 de la cascada) | No disponible | Hugging Face (NAISS) |
+| google/gemma-4-31B-it (zero-shot) | 31B | No disponible | 64,85 % precisión; ECE 0,2136 | Gemma | Hugging Face (modelo base) |
 
-El adaptador de 31B se distingue del Tier-1 de 4B por su mayor capacidad de razonamiento en casos de apelación (mayor Macro-F1), a costa de una latencia 8 veces superior (650 ms frente a 80 ms). Frente al base sin adaptar, la mejora en accuracy es de +28,7 puntos y el ECE se reduce en más de un orden de magnitud.
+No se dispone de datos de otros modelos comparables de la misma categoría (clasificadores administrativos en sueco) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Idioma único:** solo sueco; no se ha validado en otros idiomas y el prompt de referencia está redactado en sueco.
-- **Dominio restringido:** entrenado exclusivamente para decisiones administrativas suecas; su uso fuera de ese dominio no está evaluado y probablemente degrade su calibración.
-- **Rendimiento desigual por agencia:** ÖNH Överklagande obtiene solo un 61,8 % de acierto, muy por debajo del resto (89,6-96,7 %), lo que indica dificultad específica en ese tipo de apelaciones.
-- **Riesgo de alucinación:** mitigado parcialmente por el formato de opción múltiple y la abstención conformal, pero el modelo no genera explicaciones ni fundamentos jurídicos; la salida es una distribución sobre opciones.
-- **Restricciones de licencia:** la licencia `gemma` impone las condiciones de uso de Google Gemma, que deben revisarse antes de un despliegue comercial; el autor no documenta excepciones.
-- **Dependencia del base:** el adaptador no es autónomo; requiere descargar y ejecutar `google/gemma-4-31B-it`, con el coste de VRAM asociado.
-- **Datos excluidos:** el entrenamiento excluye `jo_tillsyn`, `COURTS` y PII, por lo que no cubre esos ámbitos.
-- **Umbral conformal fijado:** `tau_97 = 0.82` y `T = 1.35` están calibrados para el conjunto de desarrollo; cambios en la distribución de casos pueden invalidar la garantía de cobertura del 97 %.
-- **Advertencia de producción:** el autor recomienda abstención humana obligatoria; el modelo está diseñado como soporte a la decisión, no como decisor final.
+- El modelo está especializado en un dominio muy acotado (decisiones administrativas suecas); su uso fuera de ese dominio no está evaluado.
+- El rendimiento en ÖNH Överklagande es notablemente inferior (61,8 %) que en el resto de agencias, lo que sugiere dificultad específica en ese tipo de apelaciones.
+- Riesgo de alucinación en generación libre: el uso previsto es la clasificación con salida restringida a letras; no se recomienda como generador de texto abierto.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; debe revisarse antes de integrarlo en productos.
+- El umbral conformal (`tau_97 = 0.82`) y la temperatura (`T = 1.35`) están calibrados para un dominio y una distribución concretos; recalibrar si cambia la población de casos.
+- Solo soporta sueco; no se documenta multilingüismo.
+- El adaptador requiere cargar el modelo base de 31B, con el coste de infraestructura asociado; no hay versión cuantizada publicada.
+- Los datos de entrenamiento excluyen `jo_tillsyn`, `COURTS` y PII por cumplimiento, por lo que el modelo no cubre esos ámbitos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/naiss-se/sv-decision-gemma4-31b
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Dataset de benchmark: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
+- Dataset de evaluación: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
 - Encoder de embeddings: https://huggingface.co/naiss-se/sv-embed-saga-v2
-- Modelo Tier-1: https://huggingface.co/naiss-se/sv-decision-qwen35-4b
-- Paper técnico: `paper/paper.pdf` en el repositorio del modelo (*Calibrated Swedish Administrative Decision Models, Conformal Cascades, and Precedent-Augmented Retrieval*)
-- Artefactos de calibración: `calibration.json` en el repositorio del modelo
-- Organización NAISS: https://huggingface.co/naiss-se
+- Modelo Tier-1 de la cascada: https://huggingface.co/naiss-se/sv-decision-qwen35-4b
+- Paper técnico (PDF en el repo): `paper/paper.pdf` — *Calibrated Swedish Administrative Decision Models, Conformal Cascades, and Precedent-Augmented Retrieval*

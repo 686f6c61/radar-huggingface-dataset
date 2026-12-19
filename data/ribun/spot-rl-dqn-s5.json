@@ -57,25 +57,25 @@
       "task": "Reinforcement Learning",
       "dataset": "SpotOrchestrator sim, realistic interruptions (30 ep x 4 scenarios)",
       "metric": "Mean fleet cost ($/week)",
-      "value": 163.5
+      "value": 159.7
     },
     {
       "task": "Reinforcement Learning",
       "dataset": "SpotOrchestrator sim, realistic interruptions (30 ep x 4 scenarios)",
       "metric": "Mean SLA (%)",
-      "value": 98.8
+      "value": 98.9
     },
     {
       "task": "Reinforcement Learning",
       "dataset": "SpotOrchestrator sim, realistic interruptions (30 ep x 4 scenarios)",
       "metric": "Savings vs on-demand autoscaler (%)",
-      "value": 56.8
+      "value": 57.8
     },
     {
       "task": "Reinforcement Learning",
       "dataset": "SpotOrchestrator sim, stress (~1 reclaim/instance/day, 30 ep x 4 scenarios)",
       "metric": "Mean fleet cost ($/week)",
-      "value": 163
+      "value": 160
     },
     {
       "task": "Reinforcement Learning",
@@ -87,7 +87,7 @@
       "task": "Reinforcement Learning",
       "dataset": "SpotOrchestrator sim, stress (~1 reclaim/instance/day, 30 ep x 4 scenarios)",
       "metric": "Savings vs on-demand autoscaler (%)",
-      "value": 57
+      "value": 57.8
     }
   ],
   "sources": []

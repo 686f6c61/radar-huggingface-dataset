@@ -2,92 +2,107 @@
 
 ## Resumen
 
-`GlucoseDao/finger-heart-rate-camera` es un modelo ONNX de 15 KB que estima la frecuencia cardiaca a partir de la señal de fotopletismografía (PPG) capturada al colocar un dedo sobre la cámara trasera de un smartphone con la linterna encendida. El modelo recibe la media del canal rojo de cada fotograma (escala 0-255) muestreada a 30 Hz y devuelve una señal de latido por muestra junto con una puntuación de calidad entre 0 y 1 que indica si la medición es fiable. Lo desarrolla GlucoseDao como código de investigación dentro del proyecto glucosuite-ml, y no está concebido como dispositivo médico.
+`GlucoseDao/finger-heart-rate-camera` es un modelo ONNX de 15 KB desarrollado por GlucoseDAO dentro de su proyecto GlucoSuite, pensado para medir la frecuencia cardiaca a partir de la cámara trasera de un smartphone con el flash encendido. El modelo no es una red neuronal generativa: combina procesado de señal determinista (eliminación de deriva, filtro paso banda de 40 a 180 bpm, análisis espectral para localizar la frecuencia dominante y una señal de latido anclada a esa frecuencia) con un modelo logístico de calidad entrenado sobre tres características del espectro. La entrada es la media del valor rojo de cada fotograma a 30 Hz durante 10 a 60 segundos, y la salida es una puntuación de latido por muestra más un score de calidad entre 0 y 1.
 
-Se trata de un modelo muy pequeño (el grafo completo ocupa unos 15 KB) que integra todo el procesado de señal: eliminación de deriva, filtro paso banda de 40 a 180 lpm, análisis espectral para localizar la frecuencia dominante y un modelo logístico de calidad sobre tres características del espectro. Está entrenado y evaluado sobre el conjunto BUT PPG (1.926 grabaciones de 10 segundos de 30 personas), lo que lo hace relevante para aplicaciones móviles de bajo consumo que necesitan una primera estimación de frecuencia cardiaca con control explícito de fiabilidad.
-
-La relevancia práctica del modelo reside en su transparencia: publica métricas de error frente a ECG de referencia y una puntuación de calidad calibrada (AUROC 0,77 frente a la etiqueta de calidad de expertos), lo que permite descartar mediciones dudosas antes de mostrar un número al usuario.
+El modelo resuelve un problema concreto de salud móvil: obtener una estimación fiable de pulsaciones usando solo hardware de consumo, sin sensores dedicados, y con un mecanismo explícito para descartar lecturas poco fiables. Está entrenado sobre el dataset público BUT PPG (1.926 grabaciones de 30 personas en Xiaomi Mi9 y Huawei P20 Pro) y se integra en la aplicación GlucoWatch/GlucoPhone para Android y Wear OS. Su relevancia radica en que demuestra que una pipeline de señal clásica más un clasificador ligero de calidad puede ejecutarse íntegramente en el dispositivo, con una huella de 15 KB y latencia despreciable, y con métricas de fiabilidad publicadas de forma transparente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Procesado de señal en grafo ONNX: eliminación de deriva, filtro paso banda 40-180 lpm, análisis espectral, señal de latido y modelo logístico de calidad |
-| Parametros totales | No disponible (grafo de 15 KB; predominan operaciones de procesado de señal, no pesos densos) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; entrada de T muestras (300 a 1800, equivalentes a 10-60 s a 30 Hz) |
-| Tipos de cuantizacion | No disponible (modelo ya exportado a ONNX en float32) |
-| Idiomas soportados | No disponible (no procesa texto) |
+| Arquitectura | Pipeline de procesado de señal (eliminación de deriva, filtro paso banda 40-180 bpm, análisis espectral, señal de latido) más modelo logístico de calidad sobre tres características del espectro; todo empaquetado en un grafo ONNX |
+| Parametros totales | No disponible (grafo ONNX de 15 KB; no se detalla el número de parámetros del modelo logístico) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de entrada de 10 a 60 s (T entre 300 y 1800 muestras a 30 Hz) |
+| Tipos de cuantizacion | No disponible (el artefacto es un grafo ONNX de 15 KB; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (modelo numérico, sin componente lingüístico) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (grafo único de 15 KB) más `anymodel.json` para la integración con GlucoPhone |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es una red neuronal profunda al uso, sino un pipeline de procesado de señal empaquetado en un único grafo ONNX. Recibe una señal PPG de una sola dimensión (media del canal rojo por fotograma, `[1, 1, T]`, float32, valores 0-255, a 30 Hz) y aplica secuencialmente: eliminación de deriva de línea base, filtro paso banda entre 40 y 180 lpm, transformada espectral para localizar la frecuencia cardiaca dominante, extracción de la señal de latido mantenida cerca de esa frecuencia y, finalmente, un modelo logístico de calidad calculado sobre tres características del espectro. La salida son dos tensores: `beat` (`[1, T]`, puntuación por muestra donde un latido es un máximo local por encima de 0,5, contando el mayor de dos picos separados por menos de 10 muestras) y `quality` (`[1]`, escalar 0-1).
+El modelo no emplea una arquitectura transformer ni MoE. El núcleo es un pipeline determinista de procesado de señal fotopletismográfica: a partir de la media del canal rojo de cada fotograma (valores 0-255 a 30 Hz), se elimina la deriva de baja frecuencia, se aplica un filtro paso banda entre 40 y 180 bpm, se calcula el espectro para localizar la frecuencia dominante y se construye una señal de latido anclada a esa frecuencia. Sobre la salida de latido se aplica una regla fija: un latido es un máximo local por encima de 0,5, y entre dos candidatos separados por menos de 10 muestras (0,33 s) se conserva el de mayor valor. La frecuencia cardiaca se obtiene como 60 dividido por el tiempo medio entre latidos.
 
-El entrenamiento y la validación se realizaron sobre BUT PPG (Brno University of Technology Smartphone PPG Database), con 1.926 grabaciones de 10 segundos de 30 personas capturadas con un Xiaomi Mi9 y un Huawei P20 Pro, comparadas contra frecuencia cardiaca obtenida por ECG de pecho. La validación de la calidad se hizo con 5 particiones por persona (personas no vistas en entrenamiento). El autor indica que comparó contra una CNN pequeña (peor resultado) y contra un chequeo de calidad más fuerte (sin mejora). El script de exportación es `scripts/finger_hr_export.py` en el commit b34e5eb del repositorio glucosuite-ml.
+El único componente entrenado es el modelo logístico de calidad, supervisado sobre el dataset BUT PPG (CC BY 4.0), que contiene 1.926 grabaciones de 10 segundos de 30 personas en un Xiaomi Mi9 y un Huawei P20 Pro, etiquetadas contra la frecuencia cardiaca de un ECG de pecho. La validación se realizó con 5 folds agrupados por persona para que el modelo de calidad nunca viera individuos durante el entrenamiento. El modelo se entrenó y publica dentro del repositorio `glucosuite-ml` de GlucoseDAO. A partir de la versión v2 (2026-12-12) el sistema selecciona los 10 segundos más estables de una grabación más larga; en un Samsung S22 con una grabación de 47 s esto elevó la calidad de 0,14 a 0,65 manteniendo 70,7 bpm, aunque el autor advierte que no se ha medido si la selección de la mejor ventana deja pasar más tasas erróneas.
 
 ## Capacidades
 
-- Estimación de frecuencia cardiaca a partir de PPG de cámara de smartphone (dedo sobre la lente trasera con linterna).
-- Detección de latidos individuales mediante máximos locales de la señal `beat`.
-- Puntuación de calidad de la grabación (0-1) que permite descartar mediciones no fiables.
-- Procesado completo autocontenido dentro del grafo ONNX (sin dependencias de preprocesado externo más allá de calcular la media del canal rojo por fotograma).
-- Ejecución en dispositivos móviles por su tamaño reducido (15 KB).
-- No soporta tool calling, agentes, razonamiento multilingüe ni generación de texto: es un modelo de señal, no de lenguaje.
-- No ofrece modo thinking, visión general ni audio.
+- Estimación de frecuencia cardiaca a partir de la media del canal rojo de la cámara trasera del teléfono con el flash encendido, en ventanas de 10 a 60 segundos a 30 Hz.
+- Detección de latidos individuales mediante la salida `beat` (puntuación por muestra con umbral 0,5 y separación mínima de 10 muestras).
+- Puntuación de calidad `quality` entre 0 y 1 que permite descartar grabaciones poco fiables; por debajo de 0,7 la aplicación no muestra número y pide repetir la medición.
+- Funcionamiento completamente en el dispositivo (on-device), sin conexión a servidor, con un grafo ONNX de 15 KB.
+- Procesado de vídeo subido además de cámara en directo: `reference.mp4` (10 s, 30 fps, 160x120, H.264) produce 14 latidos, 84,5 bpm y calidad 0,87.
+- Integración con la aplicación GlucoWatch/GlucoPhone mediante `anymodel.json` para la entrada de cámara.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión general ni capacidades multilingües; es un modelo numérico específico de una única tarea.
 
 ## Casos de uso
 
-- Aplicaciones móviles de bienestar: integración en una app Android/iOS que capture la media del canal rojo por fotograma y llame al modelo ONNX para mostrar una estimación de frecuencia cardiaca en reposo, descartando resultados con calidad inferior a 0,7.
-- Triaje previo en telemedicina: usar la puntuación de calidad para decidir si la medición del paciente es apta para enviar al profesional o si conviene pedir un reintento, reduciendo falsos datos en el historial.
-- Investigación en PPG de smartphone: el modelo sirve como línea base reproducible (con métricas publicadas sobre BUT PPG) para comparar nuevos algoritmos de extracción de frecuencia cardiaca.
-- Monitorización de estrés o recuperación: al estimar la frecuencia cardiaca puntual en reposo, puede alimentar índices derivados en apps de salud, siempre que se respete la advertencia de que la dispersión de intervalos no es una medida de variabilidad de la frecuencia cardiaca.
-- Educación y demos de procesado de señal: el grafo de 15 KB y el script `example.py` permiten ilustrar un pipeline completo de PPG (deriva, filtrado, espectro, calidad) en cursos o talleres.
-- Validación de hardware de cámara: comparar la calidad de señal PPG entre distintos modelos de smartphone usando la puntuación `quality` como métrica objetiva.
-- Filtrado de grabaciones en estudios poblacionales: aplicar el modelo a grandes volúmenes de grabaciones de 10-60 s para seleccionar automáticamente las que superan el umbral de calidad antes del análisis manual.
+- Medición de pulsaciones en aplicaciones de bienestar móvil: el modelo procesa la señal PPG capturada por la cámara trasera con el flash encendido y devuelve la frecuencia cardiaca junto con un score de calidad que permite al usuario saber si la lectura es fiable antes de mostrarla.
+- Integración en aplicaciones Android y Wear OS mediante GlucoWatch/GlucoPhone: el modelo se carga desde el menú "Any model → Add a model → On this phone" y funciona tanto con la cámara en directo como con un vídeo subido, lo que permite validar la pipeline en el emulador sin hardware real.
+- Filtrado de grabaciones en estudios de investigación: el score de calidad (AUROC 0,77 frente a la etiqueta bueno/malo de expertos) permite descartar automáticamente grabaciones ruidosas antes de análisis posteriores, algo relevante dado que en BUT PPG solo el 32 % de las grabaciones fueron legibles por expertos.
+- Telemedicina de bajo coste: al no requerir sensor dedicado ni conexión, el modelo permite obtener una estimación de frecuencia cardiaca en dispositivos de gama media con hardware de cámara estándar, útil en contextos donde no hay pulsímetro disponible.
+- Validación y pruebas de pipeline de vídeo: el fichero `reference.mp4` y el script `example.py` permiten verificar que una integración produce los resultados esperados (14 latidos, calidad 0,89, 85,1 bpm con `reference.csv`) antes de desplegar en producción.
+- Monitorización puntual en aplicaciones de salud preventiva: el modelo puede ejecutarse en segundo plano durante una ventana de 10 a 60 s y, a partir de la v2, seleccionar automáticamente los 10 segundos más estables de una grabación más larga para mejorar la calidad de la lectura.
+- Investigación en procesado de señal PPG: el código fuente en `glucosuite-ml` y el registro de ejecuciones (`RUN_LOG.md`, RM13) sirven como referencia reproducible para comparar pipelines de extracción de frecuencia cardiaca desde cámara.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre BUT PPG (1.926 grabaciones de 10 s, 30 personas, Xiaomi Mi9 y Huawei P20 Pro), comparando con ECG de pecho:
+Resultados publicados sobre BUT PPG (1.926 grabaciones de 10 s de 30 personas, Xiaomi Mi9 y Huawei P20 Pro, contra ECG de pecho; validación con 5 folds agrupados por persona):
 
-| Registros | Proporción | Dentro de 5 lpm del ECG | Error medio, lpm [IC 95 %] |
+| Grabaciones | Proporción | Dentro de 5 bpm del ECG | Error medio, bpm [IC 95 %] |
 |---|---|---|---|
 | Calidad ≥ 0,7 | 12 % | 76 % | 4,9 [2,5; 9,4] |
 | Calidad ≥ 0,5 | 24 % | 61 % | 8,3 [4,8; 13,4] |
-| Todos | 100 % | 27 % | 20,5 [17,1; 23,8] |
+| Todas | 100 % | 27 % | 20,5 [17,1; 23,8] |
 | Adivinar la media | — | — | 11,2 |
 
-Calidad frente a la etiqueta bueno/malo de los expertos: AUROC 0,77. Los expertos solo pudieron leer el 32 % de las grabaciones de BUT PPG, que incluyen casos deliberadamente malos (presión excesiva, movimiento del dedo, caminar, hablar, cambios de luz). En la grabación de referencia el modelo lee 85,1 lpm donde el ECG marca 81 lpm.
+- AUROC del score de calidad frente a la etiqueta bueno/malo de expertos: 0,77.
+- Banda de calidad 0,4-0,7 (mostrada como "uncertain" cuando la app lo soporte): 18 % de las grabaciones, 45 % dentro de 5 bpm, error medio 12,5 bpm.
+- Referencia de vídeo (`reference.mp4`): 14 latidos, 84,5 bpm, calidad 0,87.
+- Referencia de CSV (`reference.csv`): 14 latidos, calidad 0,89, 85,1 bpm.
+- Mejora con la ventana estable v2: en un Samsung S22 con 47 s de grabación, la calidad pasó de 0,14 a 0,65 manteniendo 70,7 bpm.
+- No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es un grafo ONNX de 15 KB que se ejecuta en CPU.
-- GPU: no requiere GPU; puede ejecutarse en CPU de smartphone, Raspberry Pi o servidor sin aceleración.
-- Cabe en cualquier GPU consumer y en cualquier dispositivo móvil; no necesita aceleración por hardware.
-- Despliegue: ONNX Runtime (`pip install onnxruntime numpy scipy`), tal como indica el ejemplo del autor; también puede integrarse en apps móviles mediante ONNX Runtime Mobile.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del grafo se espera una latencia muy baja, pero no se publican cifras.
+- VRAM estimada para inferencia: despreciable; el grafo ONNX ocupa 15 KB y el procesado se ejecuta sobre la señal de la cámara, no sobre un modelo de gran tamaño.
+- GPU recomendadas: no aplica; el modelo está diseñado para ejecutarse en CPU de smartphone Android o Wear OS.
+- Cabe en cualquier dispositivo con ONNX Runtime y acceso a la cámara trasera; validado en emulador Android y en un Samsung S22 real.
+- Opciones de despliegue: ONNX Runtime (`pip install onnxruntime numpy scipy` para el script `example.py`), aplicación GlucoWatch/GlucoPhone para Android y Wear OS.
+- Latencia y throughput: no disponibles de forma explícita; el procesado se realiza sobre ventanas de 10 a 60 s de señal a 30 Hz (300 a 1800 muestras), por lo que el coste computacional es mínimo comparado con la captura.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (estimación de frecuencia cardiaca por PPG de cámara de smartphone en formato ONNX) con parámetros, contexto o licencia verificables.
+| Modelo | Tipo | Tamaño | Entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GlucoseDao/finger-heart-rate-camera | Pipeline de señal + logístico de calidad (ONNX) | 15 KB | Media del canal rojo de la cámara a 30 Hz, 10-60 s | Latidos + score de calidad | CC BY 4.0 | Hugging Face + GlucoWatch/GlucoPhone |
+| Otros modelos PPG en GlucoSuite | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible | Colección GlucoSuite en Hugging Face |
+| Librerías clásicas de PPG (p. ej. implementaciones de detección de picos) | Procesado de señal sin modelo de calidad entrenado | Variable | Señal PPG | Frecuencia cardiaca | Variable | Repositorios abiertos |
+
+No se dispone de información detallada sobre modelos comparables adicionales en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico; es código de investigación y no debe usarse para diagnóstico ni decisiones clínicas.
-- Solo es útil junto con su control de calidad: con calidad ≥ 0,7 solo el 12 % de las grabaciones de BUT PPG superan el umbral, y el usuario necesitará a menudo más de un intento.
-- El modelo se entrenó y evaluó únicamente con un Xiaomi Mi9 y un Huawei P20 Pro; su comportamiento en otros teléfonos es desconocido.
-- BUT PPG solo contiene grabaciones de 10 s; no se ha validado con grabaciones más largas (hasta 60 s en la entrada).
-- No se ha evaluado el rendimiento en piel oscura bajo la linterna, un factor conocido de sesgo en PPG óptico.
-- La dispersión de los intervalos entre latidos no es una medida de variabilidad de la frecuencia cardiaca, porque el filtro paso banda estrecho suaviza los cambios latido a latido.
-- Riesgo de estimaciones erróneas si la señal de entrada no cumple el formato esperado (media del canal rojo por fotograma, 30 Hz, 0-255, 10-60 s).
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero el autor declara explícitamente que no es un dispositivo médico.
-- El modelo no procesa texto ni idiomas; no aplican capacidades de generación, tool calling ni agentes.
+- No es un dispositivo médico: el propio autor lo describe como código de investigación de `glucosuite-ml`, no apto para diagnóstico ni uso clínico.
+- El modelo solo es útil junto con su comprobación de calidad: sobre todas las grabaciones de BUT PPG, solo el 27 % queda dentro de 5 bpm del ECG, con un error medio de 20,5 bpm; el score de calidad es imprescindible para descartar lecturas malas.
+- En BUT PPG la mayoría de las grabaciones son malas a propósito (presión fuerte, movimiento del dedo, caminar, hablar, cambios de luz); los expertos solo pudieron leer el 32 %, por lo que el usuario necesitará a menudo más de un intento.
+- La banda de calidad 0,4-0,7 está pendiente de soporte en la aplicación (issue glucowatch #27); hasta entonces, por debajo de 0,7 no se muestra número.
+- La selección de la mejor ventana de 10 s introducida en v2 no ha sido evaluada en cuanto a si deja pasar más tasas erróneas.
+- La dispersión de los intervalos entre latidos no es una medida de variabilidad de la frecuencia cardiaca: el filtro paso banda estrecho suaviza los cambios latido a latido.
+- Una sola foto no funciona: la tasa requiere una secuencia de fotogramas.
+- No se ha comprobado con un dedo real en un teléfono real ni está incluido en una release; las pruebas se limitaron al emulador Android y a un Samsung S22 con una grabación concreta.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero el autor no ofrece garantías de idoneidad clínica.
+- No se documentan sesgos demográficos ni de tono de piel, aunque el dataset de entrenamiento (30 personas, dos modelos de teléfono) es reducido y puede no representar a poblaciones diversas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GlucoseDao/finger-heart-rate-camera
+- Colección GlucoSuite: https://huggingface.co/collections/GlucoseDao/glucosuite-models-that-run-on-the-phone-or-watch-6b1c64c5caea133f02c683b3
 - Repositorio glucosuite-ml: https://github.com/GlucoseDAO/glucosuite-ml
-- Commit de exportación: https://github.com/GlucoseDAO/glucosuite-ml/commit/b34e5eb
-- Dataset BUT PPG (PhysioNet): https://physionet.org/content/butppg/2.0.0/
-- Artículo de BUT PPG: https://doi.org/10.1155/2021/3453007
+- Registro de ejecuciones (RUN_LOG.md): https://github.com/GlucoseDAO/glucosuite-ml/blob/main/docs/RUN_LOG.md
+- Aplicación GlucoWatch: https://github.com/GlucoseDAO/glucowatch
+- Última release de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/releases/latest
+- Guía de instalación en teléfono: https://github.com/GlucoseDAO/glucowatch/blob/main/docs/install-phone.md
+- Issues de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/issues
+- Issue #27 (soporte de banda "uncertain"): https://github.com/GlucoseDAO/glucowatch/issues/27
+- Dataset BUT PPG: https://physionet.org/content/butppg/2.0.0/

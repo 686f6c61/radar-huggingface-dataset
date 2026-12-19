@@ -2,98 +2,102 @@
 
 ## Resumen
 
-LFM3-1.7B-GGUF es la version cuantizada en formato GGUF del modelo LiquidAI/LFM3-1.7B, publicada por Xylolabs. Se trata de un modelo conversacional de 1.728.801.600 parametros (aproximadamente 1,7 mil millones) orientado a generacion de texto, distribuido como cuantizaciones listas para usar con llama.cpp. El repositorio incluye desde una version BF16 (3,47 GB) hasta cuantizaciones de muy baja precision como IQ1_S (487 MB), pasando por una bateria de variantes MIX con calibracion mediante imatrix.
+LFM3-1.7B-GGUF es la distribucion en formato GGUF del modelo LFM3-1.7B de Liquid AI, publicada por Xylolabs. El modelo base es un transformer de 1.728.801.600 parametros (aproximadamente 1,7 mil millones) disenado para generacion de texto conversacional. Xylolabs ha convertido el checkpoint original a GGUF y ha generado siete niveles de cuantizacion (desde Q8_0 hasta Q2_K) utilizando una matriz de importancia (importance matrix) para preservar la precision en los rangos mas bajos.
 
-El modelo base pertenece a la familia LFM3 de LiquidAI, y esta ficha se centra en la distribucion GGUF de Xylolabs, que anade cuantizaciones propias con metricas de fidelidad publicadas (KL divergence y top-1 frente a BF16 sobre WikiText-2, chat y texto held-out). Es relevante ahora porque permite ejecutar un modelo de 1,7B en hardware muy limitado, incluso en CPU o GPU de gama baja, manteniendo una fidelidad verificada frente al modelo original.
+La relevancia de esta publicacion radica en que permite ejecutar el modelo en llama.cpp (build b12531 o superior) tanto en CPU como con offload a GPU, facilitando su despliegue en entornos con memoria limitada. El archivo mas pequeno (MIX-Q2_K) ocupa 651.256.800 bytes (aproximadamente 651 MB), lo que lo hace viable en hardware muy modesto. El modelo se distribuye bajo la licencia LFM Open License v1.0.
 
-La licencia es lfm1.0 (etiquetada como "other" en el Hub), lo que condiciona el uso comercial. El repositorio tiene 19,7 GB en total y acumula 14.035 descargas.
+La ficha se centra en la version GGUF; los datos de arquitectura, entrenamiento y capacidades del modelo base son limitados en la informacion proporcionada y se indican como no disponibles cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 de LiquidAI; detalles de arquitectura no especificados en la informacion proporcionada) |
-| Parametros totales | 1.728.801.600 (aprox. 1,7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de llama-cli usa -c 4096, pero no se confirma como contexto maximo del modelo) |
-| Tipos de cuantizacion | BF16, Q8_0, MIX-Q6_K, MIX-Q5_K_M, MIX-Q4_K_M, MIX-IQ4_XS, MIX-Q3_K_M, MIX-Q2_K, IQ1_S, IQ2_S, IQ2_M, IQ2_XS, IQ2_XXS, IQ1_M, IQ3_XXS, IQ3_S, IQ3_M, Q4_K_S, IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (license: other en el Hub) |
-| Formato de pesos | GGUF |
+| Arquitectura | No disponible (modelo base LFM3 de Liquid AI; probablemente transformer, sin confirmar) |
+| Parametros totales | 1.728.801.600 (aproximadamente 1,7B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (el ejemplo de uso en llama.cpp emplea `-c 4096`, pero no se confirma el maximo del modelo) |
+| Tipos de cuantizacion | Q8_0, MIX-Q6_K, MIX-Q5_K_M, MIX-Q4_K_M, MIX-IQ4_XS, MIX-Q3_K_M, MIX-Q2_K |
+| Idiomas soportados | No disponibles |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Tamano del repo | 16,2 GB |
+| Libreria | gguf |
+| Modelo base | LiquidAI/LFM3-1.7B |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre la arquitectura interna del modelo base LiquidAI/LFM3-1.7B en la informacion disponible. La model card de esta distribucion no describe la arquitectura (transformer, MoE, SSM o hibrida), ni los datos de entrenamiento (numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO). Tampoco se detallan innovaciones tecnicas del modelo base.
+La informacion disponible no detalla la arquitectura interna del modelo base LFM3-1.7B ni sus datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). El modelo base pertenece a la familia LFM3 de Liquid AI, y la model card enlaza al blog de Liquid AI sobre LFM3, pero los detalles tecnicos no se reproducen en la informacion proporcionada.
 
-Lo que si documenta la model card es el proceso de cuantizacion: Xylolabs parte de la revision upstream `f382538cba9c99c6706a608e91c567c7b530b751` de LiquidAI/LFM3-1.7B y genera cuantizaciones GGUF con un fichero imatrix propio (3.658.144 bytes de datos de calibracion). Las variantes MIX aplican tipos de tensor ajustados por capa y se evaluan con metricas de divergencia KL y top-1 frente a BF16 sobre tres conjuntos: WikiText-2, chat y texto held-out, con una ponderacion media equitativa de los tres splits. Las cuantizaciones de 4,5 bits por peso o superiores retienen todos los items correctos en BF16 y superan la comparacion con Q4_K_M estandar.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: Xylolabs ha empleado una matriz de importancia (importance matrix) para generar los niveles GGUF, y proporciona metricas de divergencia KL (KL divergence) frente al modelo en BF16 para cada nivel. La evaluacion combina WikiText-2, conversacion y texto reservado (held-out) con pesos iguales, y las respuestas se califican por coincidencia de palabras clave (key-answer grading). Los resultados muestran un incremento controlado de la KL a medida que baja la precision: desde 0,003382 en Q8_0 hasta 0,491281 en Q2_K.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el repositorio esta etiquetado como "conversational" y "endpoints_compatible").
-- Ejecucion local mediante llama.cpp (se requiere la version b12531 o superior con soporte LFM3).
-- Compatibilidad con endpoints (etiqueta endpoints_compatible en el Hub).
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Razonamiento, codigo, matematicas, vision, tool calling, function calling, agentes y modo thinking: no disponible en la informacion proporcionada.
-- No se documentan capacidades especiales adicionales.
+- Generacion de texto conversacional (la model card incluye la etiqueta `conversational`).
+- Compatible con llama.cpp (build b12531 o superior con soporte para LFM3).
+- Inferencia en CPU y con offload a GPU.
+- Capacidades de razonamiento, codigo, matematicas, vision o tool calling: no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo de pensamiento (thinking), vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en CPU o GPU de gama baja: las cuantizaciones IQ1_S (487 MB) e IQ2_K (651 MB) permiten ejecutar el modelo en equipos con poca memoria, usando llama.cpp b12531 o superior. Adecuado para prototipos y pruebas offline.
-- Chat conversacional embebido en aplicaciones de escritorio: el modelo esta etiquetado como conversacional y la cuantizacion MIX-Q4_K_M (1,09 GB) ofrece un equilibrio entre tamano y fidelidad (top-1 del 88,95% en WikiText-2 frente a BF16), apto para asistentes integrados en aplicaciones locales.
-- Despliegue en dispositivos edge con memoria limitada: las variantes MIX-IQ4_XS (1,0 GB) y MIX-Q3_K_M (872 MB) estan pensadas para entornos con restricciones de memoria, segun indica la propia model card ("for memory-limited use").
-- Evaluacion y comparacion de cuantizaciones: el repositorio publica metricas KL y top-1 por cuantizacion, lo que permite a investigadores seleccionar el nivel de compresion adecuado segun la tolerancia a perdida de fidelidad en su tarea.
-- Integracion en pipelines con endpoints compatibles: la etiqueta endpoints_compatible sugiere que el modelo puede servirse a traves de interfaces compatibles con la API de endpoints, aunque no se detalla el servidor concreto.
-- Generacion de texto en entornos sin GPU: al ser GGUF, puede ejecutarse en CPU con llama-cli, util para pruebas de concepto y entornos de desarrollo sin acelerador.
+- Asistente conversacional local: el modelo puede ejecutarse en llama.cpp con una ventana de contexto de 4096 tokens (segun el ejemplo de la model card) para mantener conversaciones multi-turno en equipos sin GPU dedicada, gracias a los archivos GGUF de menor tamano.
+- Prototipado rapido en portatiles: con el archivo MIX-Q2_K (651 MB) o MIX-Q3_K_M (872 MB) se puede desplegar un modelo de 1,7B en maquinas con poca RAM, adecuado para pruebas de concepto y desarrollo de prompts.
+- Generacion de texto en entornos embebidos o edge: los niveles de cuantizacion por debajo de 4,5 bits por peso estan pensados para uso con memoria limitada, lo que permite integraciones en dispositivos con recursos restringidos.
+- Evaluacion comparativa de cuantizaciones: los datos de KL y de respuestas clave permiten a investigadores elegir el nivel de cuantizacion segun el compromiso entre tamano y fidelidad, por ejemplo MIX-Q5_K_M (1,258 GB, KL 0,024) frente a MIX-Q4_K_M (1,092 GB, KL 0,056).
+- Integracion en pipelines de CI/CD para pruebas de regresion de modelos: al ser un GGUF ligero, se puede ejecutar en runners de integracion continua para validar cambios en prompts o en el codigo de inferencia sin requerir GPU.
+- Base para ajuste fino o destilacion: al disponer del modelo base en safetensors (LiquidAI/LFM3-1.7B) y de la version GGUF, se puede usar el primero para entrenamiento y el segundo para despliegue en produccion ligera.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente publica metricas de fidelidad de cuantizacion frente a BF16:
+La model card proporciona metricas de fidelidad de cuantizacion (KL divergence media frente a BF16) y de respuestas clave (key answers) para cada archivo:
 
-| Cuantizacion | Bytes | bpw | Mean KL | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 |
-|---|---|---|---|---|---|---|
-| BF16 | 3.466.625.568 | 16,0418 | 0,000000 | 0,000000 / 100,000% | 0,000000 / 99,980% | 0,000000 / 100,000% |
-| Q8_0 | 1.846.237.920 | 8,5434 | 0,003382 | 0,003029 / 97,108% | 0,002407 / 97,843% | 0,004711 / 95,882% |
-| MIX-Q6_K | 1.427.495.648 | 6,6064 | 0,011109 | 0,009675 / 94,706% | 0,008362 / 96,167% | 0,015291 / 93,471% |
-| MIX-Q5_K_M | 1.258.660.320 | 5,8244 | 0,024086 | 0,024431 / 92,103% | 0,018961 / 94,206% | 0,028867 / 91,225% |
-| MIX-Q4_K_M | 1.092.391.392 | 5,0555 | 0,055928 | 0,051033 / 88,951% | 0,047796 / 90,225% | 0,068954 / 86,206% |
-| MIX-IQ4_XS | 999.981.792 | 4,6274 | 0,098494 | 0,088222 / 85,230% | 0,079256 / 87,882% | 0,128004 / 81,471% |
-| MIX-Q3_K_M | 872.110.816 | 4,0363 | 0,204621 | 0,177787 / 79,775% | 0,153397 / 83,157% | 0,282679 / 72,863% |
-| MIX-Q2_K | 651.256.800 | 3,0155 | 0,491281 | 0,460006 / 67,422% | 0,420535 / 71,843% | 0,593301 / 63,235% |
+| Cuantizacion | Archivo | Bytes | Mean KL | Key answers |
+|---|---|---|---|---|
+| Xylolabs Q8_0 | LFM3-1.7B-Q8_0.gguf | 1.846.237.920 | 0,003382 | 4/6 |
+| Xylolabs MIX-Q6_K | LFM3-1.7B-MIX-Q6_K.gguf | 1.427.495.648 | 0,011109 | 4/6 |
+| Xylolabs MIX-Q5_K_M | LFM3-1.7B-MIX-Q5_K_M.gguf | 1.258.660.320 | 0,024086 | 5/6 |
+| Xylolabs MIX-Q4_K_M | LFM3-1.7B-MIX-Q4_K_M.gguf | 1.092.391.392 | 0,055928 | 4/6 |
+| Xylolabs MIX-IQ4_XS | LFM3-1.7B-MIX-IQ4_XS.gguf | 999.981.792 | 0,098494 | 4/6 |
+| Xylolabs MIX-Q3_K_M | LFM3-1.7B-MIX-Q3_K_M.gguf | 872.110.816 | 0,204621 | 4/6 |
+| Xylolabs MIX-Q2_K | LFM3-1.7B-MIX-Q2_K.gguf | 651.256.800 | 0,491281 | 4/6 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card enlaza a BENCHMARKS.md y accuracy-by-size.csv para datos adicionales de Top-1 y respuestas estrictas, pero esos contenidos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas el overhead de contexto. Para MIX-Q4_K_M (1,09 GB) se necesitan en torno a 1,2-1,5 GB; para BF16 (3,47 GB), en torno a 3,6-4 GB; para IQ1_S (487 MB), menos de 1 GB.
-- GPU recomendadas: no se especifican en la informacion. Por tamano, el modelo cabe en cualquier GPU consumer con 4 GB o mas de VRAM en cuantizaciones Q4 o inferiores (por ejemplo RTX 3060, RTX 4060, RTX 4090). En BF16 requiere al menos 4 GB.
-- Cabe en GPU consumer: si, en todas las cuantizaciones MIX-Q4_K_M e inferiores; incluso en BF16 cabe en GPU con 4 GB o mas.
-- Opciones de despliegue: llama.cpp (b12531 o superior con soporte LFM3), segun indica la model card. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del archivo. Los pesos van de 651 MB (Q2_K) a 1,85 GB (Q8_0); hay que anadir memoria para el runtime y la cache KV. Con contexto de 4096 tokens, el consumo total sera algo superior al tamano del archivo.
+- GPU recomendadas: no se especifican modelos concretos en la informacion. Cualquier GPU con al menos 2-4 GB de VRAM libre puede alojar los cuantizados mas pequenos; para Q8_0 se recomienda al menos 3 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas como GTX 1060 6GB, RTX 2060, RTX 3050 o superiores, y en cualquier GPU con 4 GB o mas para los niveles Q4/Q5.
+- Opciones de despliegue: llama.cpp (build b12531 o superior con soporte LFM3), con inferencia en CPU y offload a GPU. No se mencionan vLLM, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de benchmarks del modelo base LFM3-1.7B en la informacion proporcionada, por lo que no es posible comparar su calidad frente a alternativas. A continuacion se comparan solo aspectos estructurales con modelos de tamano similar en formato GGUF:
+No se dispone de datos de modelos comparables en la informacion proporcionada (ni parametros, ni contexto, ni rendimiento de alternativas de la misma categoria). La model card menciona "rivals" en el enlace a BENCHMARKS.md, pero su contenido no esta incluido.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/LFM3-1.7B-GGUF | 1,7B | no disponible | lfm1.0 | GGUF | Hugging Face, 14.035 descargas |
-| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | lfm1.0 | no disponible | Hugging Face (modelo base) |
-| Alternativas de 1-2B en GGUF | no disponible | no disponible | variable | GGUF | no disponible |
-
-No se han identificado en la informacion proporcionada modelos comparables concretos con datos verificables.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B-GGUF (Xylolabs) | 1,73B | No disponible | LFM Open License v1.0 | GGUF en Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
 - Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no documentado; al ser un modelo de 1,7B, cabe esperar mayor propension a errores facticos que modelos de mayor tamano, aunque no se aportan datos.
-- Limitaciones de contexto o idioma: la longitud de contexto maxima no se especifica (el ejemplo usa 4096 tokens); los idiomas soportados no se detallan.
-- Restricciones de licencia: la licencia es lfm1.0 (etiquetada como "other" en el Hub), lo que implica condiciones especificas para uso comercial que deben revisarse en el fichero LICENSE antes de desplegar en produccion.
-- Las cuantizaciones por debajo de 4,5 bits por peso (MIX-Q3_K_M, MIX-Q2_K e inferiores) muestran perdidas notables de fidelidad: MIX-Q2_K cae al 67,42% de top-1 en WikiText-2 y su Mean KL es de 0,491281, frente a 0,055928 de MIX-Q4_K_M. La propia model card las marca como "for memory-limited use".
-- Varias cuantizaciones (IQ1_S, IQ2_S, IQ3_XXS, Q4_K_S, IQ2_M, IQ3_M, IQ2_XXS, IQ1_M, IQ3_S, IQ2_XS, IQ4_NL) aparecen como "pending" en la model card, por lo que su calidad no esta verificada.
-- Requiere llama.cpp b12531 o superior con soporte LFM3; versiones anteriores no cargaran el modelo correctamente.
+- Riesgo de alucinacion: no se documenta; al ser un modelo de 1,7B, es esperable una capacidad limitada en tareas de razonamiento complejo, aunque no hay datos que lo confirmen.
+- Limitaciones de contexto o idioma: no se especifica la longitud maxima de contexto ni los idiomas soportados. El ejemplo de uso emplea 4096 tokens, pero no se confirma que sea el limite.
+- Restricciones de licencia: la LFM Open License v1.0 es una licencia "other" con nombre especifico; es necesario revisar el archivo LICENSE del repositorio para conocer las condiciones exactas de uso comercial.
+- Caveats para produccion: los niveles por debajo de 4,5 bits por peso (Q3_K_M y Q2_K) estan marcados para uso con memoria limitada y presentan una KL notablemente mayor (0,20 y 0,49 respectivamente), lo que puede degradar la calidad de las respuestas. El archivo BF16 completo fue eliminado el 2026-12-17, por lo que no esta disponible para comparacion directa en el repositorio.
+- Requiere llama.cpp b12531 o superior con soporte LFM3; versiones anteriores no podran cargar el modelo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/LFM3-1.7B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Revision upstream utilizada: https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f382538cba9c99c6706a608e91c567c7b530b751
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Paper referenciado en tags (arxiv:2612.00514): https://arxiv.org/abs/2612.00514
+- Blog de Liquid AI sobre LFM3: https://www.liquid.ai/blog/lfm3
+- Documentacion de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
+- Playground de Liquid AI: https://playground.liquid.ai/
+- Consola/API de Liquid AI: https://console.liquid.ai/dashboard
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper referenciado (arxiv:2612.00514): https://arxiv.org/abs/2612.00514

@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "berkimren/cattle-pasture-behavior-yolo26s-640-v1",
+  "slug": "berkimren-cattle-pasture-behavior-yolo26s-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/cattle-pasture-behavior-yolo26s-640-v1",
+  "created_at": "2026-12-18T21:09:46.000Z",
+  "updated_at": "2026-12-18T21:10:05.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "object-detection",
+    "livestock",
+    "agriculture",
+    "cattle",
+    "animal-behavior",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 19359761,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Computer Vision Dataset for Detecting Cattle Behaviors in Pasture Environments",
+      "metric": "box mAP@50",
+      "value": 0.81885
+    },
+    {
+      "task": null,
+      "dataset": "Computer Vision Dataset for Detecting Cattle Behaviors in Pasture Environments",
+      "metric": "box mAP@50-95",
+      "value": 0.55728
+    }
+  ],
+  "sources": []
+}

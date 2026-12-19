@@ -2,96 +2,86 @@
 
 ## Resumen
 
-ArifiLabs/Qwen3-TTS-12Hz-GGUF es una conversión a formato GGUF del modelo de síntesis de voz Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice, realizada por ArifiLabs para su motor de inferencia nativo en C++20, llama-voice.cpp. El modelo original es un sistema text-to-speech (TTS) de Qwen con 1.916.676.352 parámetros, diseñado para síntesis de voz en streaming con una arquitectura de dos etapas: un Talker de 28 capas (el modelo principal) y un CodePredictor de 5 capas, seguidos de un decodificador BigVGAN compartido que convierte tokens de 12.5 Hz a audio de 24 kHz.
+Qwen3-TTS-12Hz-GGUF es una cuantización en formato GGUF del modelo de síntesis de voz Qwen3-TTS-12Hz-1.7B-CustomVoice, desarrollado originalmente por Alibaba Qwen y convertido por ArifiLabs para su uso con el runtime nativo en C++20 `llama-voice.cpp`. El modelo original es un sistema text-to-speech de 1.7B parámetros basado en un códec de 12 Hz, con 9 voces de estudio predefinidas, soporte para 10 idiomas y control de estilo mediante instrucciones en lenguaje natural (`--instruct`).
 
-La relevancia de esta conversión radica en que permite ejecutar TTS de alta calidad completamente en local sin dependencias de Python, mediante grafos Vulkan encadenados en llama-voice.cpp v0.7.0+. Incluye cuantizaciones mixtas optimizadas (Q5_0 para el Talker, Q4_K para el CodePredictor y Q8_0 para el decodificador) que reducen el peso total a aproximadamente 1.42 GiB + 165 MiB, con soporte para 9 voces, 10 idiomas y dirección de estilo en lenguaje natural mediante el parámetro `--instruct`.
+La aportación de ArifiLabs consiste en una cuantización mixta (`Q5_0` para el modelo principal y `Q4_K` para el predictor de códigos) que reduce el peso a 1,42 GiB, junto con un vocoder BigVGAN compartido en `Q8_0` de 165 MiB y un mecanismo stateful `CodecStream` que acelera la generación de chunks en streaming entre 3,6x y 6,3x. El resultado alcanza 2,18x tiempo real y 512 ms de TTFA (time to first audio) en GPUs de consumo con Vulkan.
+
+Su relevancia radica en que ofrece síntesis de voz expresiva con licencia Apache-2.0, sin dependencias de Python, ejecutable localmente en hardware de consumo, lo que facilita su integración en aplicaciones de producción con requisitos de privacidad o despliegue edge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS de dos etapas: Talker (28 capas, transformer) + CodePredictor (5 capas) + decodificador BigVGAN compartido (12.5 Hz -> 24 kHz) |
-| Parametros totales | 1.916.676.352 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_0 (Talker), Q4_K (CodePredictor, con prefijo CP), Q8_0 y F16 (decodificador BigVGAN) |
-| Idiomas soportados | en, zh, ja, ko, fr, de, es, it, pt, ru (10 idiomas) |
-| Licencia | apache-2.0 |
+| Arquitectura | Modelo TTS basado en códec de 12 Hz con predictor de códigos y vocoder BigVGAN (la arquitectura interna del transformer no está detallada en la información disponible) |
+| Parametros totales | 1.916.676.352 (aproximadamente 1.7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q5_0 (modelo principal), Q4_K (code predictor), Q8_0 (vocoder BigVGAN), F16 (vocoder de referencia) |
+| Idiomas soportados | Inglés, chino, japonés, coreano, francés, alemán, español, italiano, portugués y ruso (10 idiomas) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de síntesis de voz en dos etapas. La primera etapa es el Talker, un transformer de 28 capas que genera tokens discretos a una frecuencia de 12.5 Hz; la segunda es el CodePredictor, de 5 capas, que refina la predicción de tokens de código. La salida de tokens se decodifica mediante un BigVGAN compartido que convierte la representación de 12.5 Hz en audio a 24 kHz. El modelo base es Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice, con licencia Apache-2.0 y orientación comercial.
+El modelo subyacente, Qwen3-TTS-12Hz-1.7B-CustomVoice, es un sistema de síntesis de voz de Alibaba Qwen que opera con un códec de 12 Hz. La información disponible no detalla la arquitectura interna del transformer, el número de tokens de entrenamiento ni la composición del dataset. Sí se indica que el modelo incluye 9 voces de estudio predefinidas y permite control de estilo mediante instrucciones en lenguaje natural.
 
-La conversión a GGUF introduce optimizaciones específicas para llama-voice.cpp: el Talker se mantiene en Q5_0 para preservar la nitidez de las 28 capas, el CodePredictor se cuantiza a Q4_K con grafos Vulkan encadenados de envío único (15.2 ms/frame, con 103/103 K SET_ROWS fusionados en v1.2.8), y el decodificador BigVGAN se ejecuta en Q8_0, lo que reporta un 18.1% de mejora en velocidad, 68 MiB menos de VRAM y una correlación de 0.998826 respecto a la referencia FP16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La versión GGUF de ArifiLabs aplica una cuantización mixta: `Q5_0` para el modelo principal y `Q4_K` para el predictor de códigos, lo que reduce el tamaño a 1,42 GiB. El vocoder BigVGAN se distribuye por separado en `Q8_0` (165 MiB) o `F16` (233,2 MiB), y puede compartirse entre modelos (se menciona su uso compartido con Breeze-TTS-2). La innovación técnica destacable es el `CodecStream` stateful, que acelera la generación de chunks en streaming entre 3,6x y 6,3x, logrando 2,18x tiempo real y 512 ms de TTFA en Vulkan sobre hardware de consumo.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en streaming con latencia de primer audio (TTFA) de 512 ms según las pruebas del autor.
-- Soporte de 9 voces predefinidas (incluida la voz `ryan` en los ejemplos).
-- Soporte de 10 idiomas: inglés, chino, japonés, coreano, francés, alemán, español, italiano, portugués y ruso.
-- Dirección de estilo en lenguaje natural mediante el parámetro `--instruct` (por ejemplo, "Speak calmly and warmly with clear documentary pacing").
-- Decodificación BigVGAN compartida entre modelos (compartida con Breeze-TTS-2 según la model card).
-- Ejecución nativa en C++20 con backend ggml-vulkan, sin dependencias de Python.
-- Descarga integrada de paquetes de modelos mediante `llama-voice-cli --download`.
-- No se mencionan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Síntesis de voz expresiva con 9 voces de estudio predefinidas.
+- Control de estilo mediante instrucciones en lenguaje natural (`--instruct`), por ejemplo "Warm, confident tech presenter".
+- Soporte multilingüe en 10 idiomas: inglés, chino, japonés, coreano, francés, alemán, español, italiano, portugués y ruso.
+- Streaming de audio con latencia baja (512 ms de TTFA) gracias al `CodecStream` stateful.
+- Ejecución local sin dependencias de Python mediante el runtime C++20 `llama-voice.cpp`.
+- Aceleración por Vulkan en GPUs de consumo.
+- No se menciona soporte de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada**: el modelo puede generar respuestas habladas en 10 idiomas con control de estilo mediante `--instruct`, adecuado para sistemas de respuesta de voz interactiva (IVR) que requieren tono consistente y baja latencia (512 ms de TTFA).
-- **Lectura de documentos y accesibilidad**: conversión de texto a voz para lectores de pantalla o audiolibros, aprovechando la ejecución local sin conexión y la licencia Apache-2.0 para uso comercial.
-- **Generación de voz para vídeo y pódcast**: producción de narraciones con 9 voces y dirección de estilo (ritmo documental, tono cálido), integrable en pipelines de postproducción.
-- **Asistentes de voz embebidos**: despliegue en dispositivos con GPU Vulkan (por ejemplo, portátiles con gráfica integrada o dedicada) gracias al peso reducido de ~1.58 GiB totales en cuantización mixta.
-- **Prototipado de aplicaciones multilingües**: pruebas de localización de voz en español, francés, alemán, japonés, etc., sin depender de servicios en la nube.
-- **Síntesis en streaming para agentes conversacionales**: integración en pipelines de diálogo donde se requiere empezar a reproducir audio antes de completar la generación, gracias a la arquitectura de 12.5 Hz y al decodificador BigVGAN en Q8_0.
-- **Investigación en TTS local**: referencia reproducible con checksums SHA256 y comparación frente a FP16 para evaluar el impacto de la cuantización.
+- Asistentes de voz locales en aplicaciones de escritorio: el modelo puede integrarse mediante `llama-voice.cpp` sin dependencias de Python, generando audio en streaming con 512 ms de TTFA, adecuado para interfaces conversacionales en tiempo real.
+- Narración de contenido en múltiples idiomas: con 10 idiomas soportados y 9 voces, el modelo sirve para generar locuciones de vídeos, audiolibros o podcasts en español, inglés, chino u otros idiomas desde un único pipeline.
+- Control de estilo en producción de audio: la opción `--instruct` permite ajustar el tono (por ejemplo, presentador técnico cercano) sin reentrenar, útil para campañas de marketing o formación corporativa.
+- Atención al cliente con voz sintética: el streaming de baja latencia y la ejecución local permiten desplegar respuestas de voz en entornos con requisitos de privacidad, sin enviar texto a servicios en la nube.
+- Generación de audio para videojuegos y aplicaciones interactivas: la cuantización Q5_0 (1,42 GiB) cabe en GPUs de consumo, facilitando la síntesis de diálogos en tiempo real en el dispositivo del usuario.
+- Prototipado e investigación en TTS: al ser Apache-2.0 y ejecutable en C++20, el modelo es adecuado para experimentar con cuantizaciones, vocoders compartidos y streaming en entornos de investigación sin restricciones comerciales.
+- Accesibilidad: conversión de texto a voz para lectores de pantalla o interfaces de accesibilidad en aplicaciones locales, con soporte multilingüe y control de estilo para adaptar el tono.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento disponibles provienen de la model card del autor (pruebas en un SER7 con Vulkan0 y llama.cpp v1.2.8):
-
-| Metrica | Valor |
-|---|---|
-| Velocidad relativa (Talker + CodePredictor) | 2.18x a 2.24x tiempo real (Vulkan) |
-| TTFA en streaming | 512 ms |
-| Mejora del decodificador Q8_0 vs F16 | -18.1% tiempo, -68 MiB VRAM |
-| Correlación del decodificador Q8_0 vs FP16 | 0.998826 |
-| CodePredictor | 15.2 ms/frame, 103/103 K SET_ROWS fusionados |
-
-No se han publicado resultados de benchmarks estandarizados (MOS, WER, MMLU, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proporcionados son métricas de eficiencia del runtime: 2,18x tiempo real en Vulkan sobre hardware de consumo, 512 ms de TTFA, y aceleración de 3,6x a 6,3x en chunks de streaming con `CodecStream`. El vocoder `Q8_0` es un 18,1% más rápido que la referencia `F16`.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el pack completo en cuantización mixta ocupa ~1.42 GiB (Talker + CodePredictor) + 165 MiB (decodificador Q8_0), aproximadamente 1.6 GiB de pesos; el decodificador F16 añade 233.2 MiB. La VRAM total dependerá del contexto y de los buffers de inferencia, pero el modelo está diseñado para caber en GPUs de consumo.
-- **GPU recomendadas**: el autor verificó el rendimiento en un SER7 (GPU integrada AMD con Vulkan). Al usar ggml-vulkan, es compatible con GPUs Vulkan de AMD, Intel y NVIDIA; no se especifican modelos concretos como RTX 4090 o A100.
-- **Consumer GPU**: sí, cabe en GPUs de consumo con soporte Vulkan; el tamaño de pesos (~1.6 GiB) es inferior al de muchas GPUs integradas.
-- **Opciones de despliegue**: llama-voice.cpp v0.7.0+ (motor nativo C++20 con ggml-vulkan). No se mencionan vLLM, llama.cpp estándar, Ollama ni TGI.
-- **Latencia y throughput**: TTFA de 512 ms y velocidad de 2.18x–2.24x tiempo real en el hardware de prueba del autor.
+- VRAM estimada para inferencia: el modelo principal en Q5_0 ocupa 1,42 GiB y el vocoder Q8_0 165 MiB, por lo que el espacio total de pesos es de aproximadamente 1,6 GiB; el consumo real de VRAM será mayor por buffers de contexto y activaciones (no se detalla en la información disponible).
+- GPU recomendadas: se menciona ejecución en "consumer Vulkan", lo que indica compatibilidad con GPUs de consumo con soporte Vulkan; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: sí, según el tamaño de los pesos (1,6 GiB) y la mención explícita de Vulkan en hardware de consumo.
+- Opciones de despliegue: `llama-voice.cpp` (runtime nativo C++20), con CLI `llama-voice-cli` y descarga integrada del pack (`--download qwen3-tts-pack`).
+- Latencia y throughput: 512 ms de TTFA y 2,18x tiempo real en Vulkan sobre hardware de consumo; la aceleración de streaming con `CodecStream` es de 3,6x a 6,3x.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ArifiLabs/Qwen3-TTS-12Hz-GGUF | 1.916.676.352 | no disponible | 2.18x–2.24x RT, TTFA 512 ms (Vulkan) | Apache-2.0 | GGUF para llama-voice.cpp |
-| Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | 1.7B (base) | no disponible | no disponible | Apache-2.0 | Modelo original en Hugging Face |
-| Breeze-TTS-2 | no disponible | no disponible | no disponible | no disponible | Comparte decodificador BigVGAN según la model card |
+| Qwen3-TTS-12Hz-GGUF (ArifiLabs) | 1.7B (1,42 GiB en Q5_0) | No disponible | 2,18x RT, 512 ms TTFA en Vulkan | Apache-2.0 | Hugging Face (GGUF) |
+| Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | 1.7B | No disponible | No disponible | Apache-2.0 | Hugging Face (modelo original) |
+| OmniVoice-GGUF | No disponible (archivo 3,4x más pequeño según la model card) | No disponible | No disponible | Apache-2.0 | Hugging Face (GGUF) |
 
-No se dispone de datos suficientes para comparar con otras alternativas TTS de la misma categoría.
+La model card indica que OmniVoice-GGUF es la alternativa a elegir si se necesita clonación zero-shot en más de 600 idiomas con un archivo 3,4x más pequeño. No se proporcionan datos de benchmarks comparativos entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- **Dependencia de motor específico**: los GGUF están optimizados para llama-voice.cpp v0.7.0+; no se garantiza su funcionamiento en otros motores GGUF (llama.cpp estándar, Ollama, etc.).
-- **Riesgo de alucinación en TTS**: como todo modelo generativo de voz, puede producir pronunciaciones incorrectas, prosodia anómala o artefactos en textos fuera de distribución; no se han publicado métricas de calidad (MOS/WER).
-- **Idiomas**: aunque declara 10 idiomas, no se especifica el nivel de calidad por idioma ni si el español está igual de optimizado que el inglés o el chino.
-- **Sesgos**: no se documentan sesgos conocidos en la información disponible; al derivar de un modelo base de Qwen, hereda los posibles sesgos de sus datos de entrenamiento.
-- **Licencia**: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen y del motor llama-voice.cpp (MIT).
-- **Contexto**: no se especifica la longitud máxima de texto de entrada; los ejemplos usan frases cortas.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; es una conversión reciente sin validación comunitaria amplia.
-- **Checksums**: se proporcionan SHA256 para verificar la integridad de los tres archivos GGUF.
+- La información disponible no detalla sesgos conocidos del modelo; al ser un sistema TTS, es previsible que herede sesgos de los datos de entrenamiento de las voces y del dataset original, pero no se documenta.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero la síntesis de voz puede producir artefactos o pronunciaciones incorrectas en textos complejos; no se documenta.
+- Limitaciones de contexto o idioma: se soportan 10 idiomas, pero no se especifica la calidad por idioma ni el comportamiento con textos fuera de dominio o con caracteres especiales.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se deben respetar las condiciones de atribución y las del modelo base original.
+- Caveats para producción: el modelo depende de un runtime específico (`llama-voice.cpp`) y de archivos GGUF separados (modelo principal y vocoder); la cuantización Q5_0/Q4_K puede introducir degradación de calidad frente al modelo original en FP16/BF16, aunque no se cuantifica. El TTFA de 512 ms se ha medido en Vulkan sobre hardware de consumo no especificado.
+- La model card advierte de que el contenido citado son datos extraídos de la documentación del autor y no deben interpretarse como instrucciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/Qwen3-TTS-12Hz-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-- Motor de inferencia: https://github.com/ArifiLabs/llama-voice.cpp
-- Colección completa: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Hugging Face: https://huggingface.co/ArifiLabs/Qwen3-TTS-12Hz-GGUF
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+- Runtime nativo C++20: https://github.com/ArifiLabs/llama-voice.cpp
+- Colección de voces GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product hub: https://arifilabs.com/llama-voice-cpp/

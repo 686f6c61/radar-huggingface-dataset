@@ -2,96 +2,98 @@
 
 ## Resumen
 
-`loom-draft/unsloth-gpt-oss-20b-loom` no es un modelo nuevo, sino un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `unsloth/gpt-oss-20b-GGUF`, en su cuantización `gpt-oss-20b-UD-Q4_K_XL.gguf`. El paquete lo publica el usuario `loom-draft` dentro del ecosistema Loom, una pila de inferencia para GPUs AMD (ROCm/hrx-system) orientada a hardware como el Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+`loom-draft/unsloth-gpt-oss-20b-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF `gpt-oss-20b-UD-Q4_K_XL.gguf` de `unsloth/gpt-oss-20b-GGUF`, generado con la herramienta `loom-port` (sin LLM en el bucle). No es un modelo nuevo: es una portabilidad del mismo checkpoint a un runtime alternativo orientado a GPU AMD, en concreto al APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
 
-El objetivo es ejecutar el modelo gpt-oss-20b de 20.000 millones de parámetros sobre aceleradores AMD mediante kernels generados por `loom-port`, exponiendo una API compatible con OpenAI (`/v1/chat/completions`). La relevancia actual es acotada: se trata de un runtime en estado de borrador (los programas se generaron contra una revisión concreta de ROCm/hrx-system y no los sirve todavía la versión publicada de hrx-loom 0.3.0 ni Lemonade), y las mediciones de rendimiento y las puertas de corrección en Strix Halo aún no se han vuelto a medir.
+El objetivo es ejecutar el modelo `gpt-oss-20b` cuantizado en Q4_K_XL sobre el stack ROCm/hrx-system de AMD, ofreciendo una API compatible con OpenAI (`/v1/chat/completions`) a traves de `loom-serve` o Lemonade. La relevancia actual es limitada: se trata de un borrador de runtime (draft runtime) con estado de validacion incompleto y sin mediciones de rendimiento re-medidas para esta plataforma.
 
-El repositorio tiene un tamaño de 0,0 GB, 1 descarga y 0 likes en el momento de la consulta, lo que indica que es un artefacto experimental de muy baja adopción.
+La ficha se centra en lo que el paquete documenta: configuracion de servicio, limites de contexto, concurrencia y estado de las compuertas de correccion. Los datos de arquitectura, entrenamiento y benchmarks del modelo base no aparecen en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete no describe la arquitectura del modelo base) |
-| Parametros totales | 20.000 millones (según el nombre del checkpoint gpt-oss-20b) |
+| Arquitectura | no disponible (modelo base `gpt-oss-20b`, sin detalle en la informacion) |
+| Parametros totales | no disponible (el identificador indica 20B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 40.960 tokens por petición |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (cuantización dinámica de 4 bits de Unsloth) |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_XL (GGUF, UD-Q4_K_XL) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado en `weights.loom` y programas `program/*.loom`) |
-
-Datos adicionales del paquete: concurrencia máxima de 1 petición simultánea, `max_tokens` de 4.096 en el preset, esquema de tarjeta `loom-card/3`, generador de tarjeta `7742274`, checkpoint fuente `unsloth/gpt-oss-20b-GGUF` en el commit `d449b42`.
+| Formato de pesos | GGUF (checkpoint base) y programas `.loom` + `weights.loom` (paquete Loom) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no aporta información sobre la arquitectura del modelo base ni sobre su entrenamiento: la model card describe únicamente el proceso de empaquetado. Los programas Loom se generaron con `loom-port` (commit `bbb57cca9b`) compilado contra ROCm/hrx-system (commit `4804a0259e`) con backports del runtime de loom-port, y sin ningún LLM en el bucle de generación. El checkpoint GGUF de entrada no se modifica.
+No se proporciona informacion sobre la arquitectura del modelo base (`gpt-oss-20b`), su numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El paquete Loom no modifica el checkpoint: la model card indica explicitamente que se genera a partir del GGUF sin modificar (`unmodified GGUF checkpoint`).
 
-Como innovación técnica destacable del paquete, no del modelo, figuran los kernels generados específicos para gfx1151, el soporte de `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elástico). La tarjeta declara explícitamente que la decodificación especulativa, el razonamiento/thinking, la entrada de imagen y el audio no son aplicables en este paquete.
+Lo relevante tecnicamente es el runtime: `loom-port` compila los programas `.loom` a partir de la configuracion (`llm_config.json`) y del tokenizador, y `loom-serve` expone el modelo con API estilo OpenAI. El paquete se genero con `loom-port` en el commit `c78994a957`, compilado contra ROCm/hrx-system `4804a0259e`, con backports de runtime propios. Dos parametros de ejecucion destacan: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consumiendo CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elastico). La tarjeta indica que las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no pueden servir estos programas, y que es necesario compilar `loom-serve` desde el mismo commit de `loom-port`.
 
 ## Capacidades
 
-- Generación de texto mediante API compatible con OpenAI en `/v1/chat/completions`.
-- Contexto de 40.960 tokens por petición y salida máxima de 4.096 tokens (preset `max_tokens`).
-- Concurrencia de 1 petición simultánea.
-- Tool calling: estado "no determinado" en la tarjeta.
-- Razonamiento / thinking: no aplicable según la tarjeta.
-- Reasoning effort: no determinado.
-- Muestreo (temperature, top_k, seed, penalizaciones): no determinado.
-- Decodificación especulativa: no aplicable.
-- Entrada de imagen y entrada/salida de audio: no aplicables.
-- Capacidades multilingües: no disponibles (los idiomas del modelo no se documentan).
+- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40.960 tokens por peticion.
+- Salida maxima de 4.096 tokens (preset `max_tokens`).
+- Concurrencia: 1 peticion concurrente.
+- Tool calling: estado "not determined" (sin determinar).
+- Reasoning / thinking: no aplicable segun la tarjeta; el esfuerzo de razonamiento figura como "not determined".
+- Decodificacion especulativa: no aplicable.
+- Entrada de imagen: no aplicable.
+- Entrada/salida de audio: no aplicable.
+- Muestreo (temperature, top_k, seed, penalizaciones): "not determined".
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Evaluación de la pila Loom en AMD: el paquete sirve para probar la ruta de inferencia ROCm/hrx-system sobre gfx1151 con un modelo de 20.000 millones de parámetros en Q4_K_XL, comparando después frente a llama.cpp con el mismo GGUF.
-- Desarrollo de kernels y compilador: al estar generado por `loom-port`, permite validar las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`) sobre un modelo real de tamaño medio.
-- Asistente conversacional local en un equipo con Ryzen AI Max+ 395: con 40.960 tokens de contexto y API estilo OpenAI, puede atender chat de un solo usuario con documentos largos de hasta 32.000 tokens, siempre que se acepte el estado de borrador del runtime.
-- Integración en Lemonade: el flujo `lemonade pull loom-draft/unsloth-gpt-oss-20b-loom` está previsto, aunque la tarjeta advierte de que la versión publicada de Lemonade todavía no puede servir estos programas.
-- Pruebas de regresión de inferencia: las puertas `consistency`, `sampling`, `logits` y `decision` están diseñadas para comparar la salida de Loom con la referencia de llama.cpp sobre el mismo GGUF, útil en un pipeline de CI del propio runtime.
-- Experimentación con cuantizaciones dinámicas de Unsloth: el checkpoint UD-Q4_K_XL permite medir el equilibrio entre calidad y huella de memoria en un modelo de 20.000 millones de parámetros antes de llevarlo a producción.
+- Inferencia local en APU AMD Strix Halo: el paquete esta pensado para ejecutar `gpt-oss-20b` cuantizado en Q4_K_XL sobre Ryzen AI Max+ 395 (gfx1151) con el stack ROCm/hrx-system, evitando depender de CUDA.
+- Servicio de chat compatible con OpenAI: `loom-serve` expone `/v1/chat/completions`, de modo que clientes existentes que hablan el protocolo OpenAI pueden apuntar a `http://127.0.0.1:8080` sin cambios de codigo.
+- Integracion con Lemonade: el flujo `lemonade pull loom-draft/unsloth-gpt-oss-20b-loom` permite gestionar el paquete desde el gestor de modelos de Lemonade (con la caveat de que la version publicada aun no sirve estos programas).
+- Procesamiento de documentos de hasta 40k tokens: el limite de contexto por peticion permite tareas de resumen, extraccion o preguntas y respuestas sobre documentos largos en una sola pasada.
+- Evaluacion y desarrollo de runtimes alternativos: el paquete incluye `REPORT.md`, `info.json` y compuertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `agent`, `sampling`, `logits`, `decision`), lo que lo convierte en material de prueba para validar la fidelidad de Loom frente a llama.cpp.
+- Entornos de un solo usuario o prototipado: con concurrencia de 1 peticion y salida maxima de 4.096 tokens, encaja en demos locales, asistentes personales y pruebas de concepto, no en servicios multiusuario.
+- Reproducibilidad de despliegues: `model.json.lock` fija los ficheros fuente con verificacion sha256 en `loom-fetch`, lo que facilita reconstruir exactamente el mismo paquete.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La tarjeta indica literalmente que los resultados para este paquete en Strix Halo (gfx1151) "not yet re-measured", y todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La seccion de rendimiento frente a llama.cpp para Strix Halo (gfx1151) indica que los resultados de este paquete "not yet re-measured" (aun no re-medidos). Todas las compuertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran igualmente como no re-medidas, por lo que no hay evidencia registrada de su cumplimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; el checkpoint es un GGUF Q4_K_XL de un modelo de 20.000 millones de parámetros, pero la tarjeta no publica cifras de memoria.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según las mediciones previstas en la tarjeta.
-- Compatibilidad con GPU consumer: no disponible; el paquete está orientado a la ruta ROCm/hrx-system y no documenta soporte para GPUs NVIDIA ni para GPUs AMD de escritorio.
-- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`), `loom-fetch` para descargar el paquete, y Lemonade (`lemonade pull loom-draft/unsloth-gpt-oss-20b-loom`), con la advertencia de que la versión publicada de hrx-loom 0.3.0 no puede servir estos programas y hay que compilar `loom-serve` desde el commit `bbb57cca9b` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles; las mediciones en Strix Halo están pendientes de repetir.
+- VRAM estimada: no disponible en la informacion proporcionada (el checkpoint es Q4_K_XL de un modelo de 20B; el paquete no publica cifras de memoria).
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con el stack ROCm/hrx-system.
+- Compatibilidad con GPU consumer NVIDIA: no disponible; el paquete esta generado para el backend `amdgpu://` de Loom.
+- Opciones de despliegue: `loom-serve` (instalado via `pipx install "hrx-loom[hf]==0.3.0"`, con la salvedad de que hay que compilarlo desde el commit `c78994a957` de `loom-port`), Lemonade (`lemonade pull`) y descarga con `loom-fetch`.
+- Parametros de ejecucion recomendados: `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`.
+- Latencia y throughput: no disponibles; la tarjeta indica que las mediciones de rendimiento no se han re-medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Estado |
 |---|---|---|---|---|---|
-| loom-draft/unsloth-gpt-oss-20b-loom | 20.000 millones (según nombre del checkpoint) | 40.960 tokens | no disponible | MIT | paquete Loom en HF, runtime en borrador |
-| unsloth/gpt-oss-20b-GGUF | 20.000 millones | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | GGUF en HF, checkpoint fuente |
-| gpt-oss-20b (modelo original) | 20.000 millones | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
+| `loom-draft/unsloth-gpt-oss-20b-loom` | 20B (segun identificador) | 40.960 tokens | Loom (`.loom`), backend AMD | MIT | Borrador; compuertas sin re-medir |
+| `unsloth/gpt-oss-20b-GGUF` | 20B (segun identificador) | no disponible | GGUF (llama.cpp y afines) | MIT (segun el paquete derivado) | Checkpoint fuente, commit `d449b42` |
+| `gpt-oss-20b` (modelo original) | 20B (segun identificador) | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al linaje directo del paquete: el mismo checkpoint GGUF de Unsloth y el modelo gpt-oss-20b original. No hay datos de rendimiento ni de licencia del modelo original en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa con alternativas de la misma categoría.
+La comparativa se limita al linaje directo del paquete: el checkpoint GGUF de Unsloth es el origen y el modelo `gpt-oss-20b` es la base. No hay datos en la informacion proporcionada para comparar rendimiento, contexto o licencia frente a otras familias de modelos del mismo tamano.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: los programas se generaron contra una revisión concreta de ROCm/hrx-system y no los sirve la versión publicada de hrx-loom 0.3.0 ni Lemonade; es necesario compilar `loom-serve` desde el commit indicado.
-- Sin evidencia de corrección: ninguna de las puertas de corrección tiene ejecución registrada en Strix Halo; la tarjeta indica que "a gate without a recorded run shows no evidence".
-- Sin mediciones de rendimiento: los resultados en Strix Halo no se han vuelto a medir.
-- Funcionalidades sin determinar: tool calling, reasoning effort y muestreo figuran como "not determined", lo que impide asumir su funcionamiento en producción.
-- Concurrencia limitada a 1 petición simultánea y salida máxima de 4.096 tokens por petición.
-- Idiomas soportados no documentados; no se puede garantizar cobertura multilingüe.
-- Sin soporte de visión, audio, decodificación especulativa ni modo de razonamiento en este paquete.
-- Licencia MIT declarada en la tarjeta del paquete; no se documenta la licencia del modelo base en la información disponible, por lo que conviene verificarla antes de un uso comercial.
-- Adopción mínima (1 descarga, 0 likes) y repositorio de 0,0 GB: artefacto experimental sin validación comunitaria.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- Runtime en borrador: los programas se generaron con `loom-port` en el commit `c78994a957` y las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos todavia; es necesario compilar `loom-serve` desde ese commit.
+- Sin evidencia de correccion: ninguna de las compuertas (`kernel_tests`, `golden`, `compare`, `kl`, `agent`, `sampling`, etc.) tiene ejecucion registrada para Strix Halo; la tarjeta indica que "a gate without a recorded run shows no evidence".
+- Sin mediciones de rendimiento: la comparativa frente a llama.cpp en gfx1151 no se ha re-medido.
+- Concurrencia limitada a 1 peticion simultanea, lo que descarta cargas multiusuario.
+- Salida maxima de 4.096 tokens por peticion, adecuada para respuestas cortas pero restrictiva para generacion larga.
+- Tool calling, muestreo y esfuerzo de razonamiento figuran como "not determined": no se debe asumir su funcionamiento en produccion.
+- Sin soporte de imagen, audio ni decodificacion especulativa (marcados como no aplicables).
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue.
+- Dependencia de hardware concreto: el backend `amdgpu://` y las pruebas se orientan a Strix Halo (gfx1151); no hay datos de funcionamiento en otras GPU.
+- La espera activa (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo en GPU en vuelo, lo que puede afectar a sistemas con CPU compartida.
+- Licencia MIT declarada en el paquete; conviene verificar las condiciones del checkpoint base y del modelo original antes de uso comercial.
+- El repositorio ocupa 0.0 GB segun los metadatos de Hugging Face, lo que sugiere que los pesos no se alojan en el propio repo y se obtienen via `loom-fetch`; hay que prever el espacio en disco del GGUF Q4_K_XL.
 
 ## Enlaces
 
 - Paquete en Hugging Face: https://huggingface.co/loom-draft/unsloth-gpt-oss-20b-loom
-- Checkpoint fuente: https://huggingface.co/unsloth/gpt-oss-20b-GGUF
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/bbb57cca9bfc4f265a3c8a32208d6b870b5eb941
+- Checkpoint base: https://huggingface.co/unsloth/gpt-oss-20b-GGUF
+- Repositorio de loom-port (commit usado): https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/

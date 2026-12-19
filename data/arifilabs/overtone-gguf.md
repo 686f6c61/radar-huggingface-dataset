@@ -2,88 +2,84 @@
 
 ## Resumen
 
-Overtone-GGUF es la conversión a formato GGUF del modelo generativo de restauración de audio Overtone, desarrollado originalmente por mrfakename y empaquetado por ArifiLabs para su motor de inferencia en C++20 llamado llama-voice.cpp. El modelo resuelve un problema concreto de la cadena de producción de audio: reconstruir contenido armónico genuino en la banda de 12 a 24 kHz y reparar degradaciones de códec o cinta magnética en voz y música, entregando audio nativo a 48 kHz sin depender de Python ni PyTorch en la ruta crítica de inferencia.
+Overtone-GGUF es la version cuantizada en formato GGUF del modelo generativo de restauracion de audio Overtone (mrfakename/overtone), un sistema de audio-a-audio que reconstruye la banda armonica completa de 0 a 24 kHz para convertir audio de 24 kHz en audio de 48 kHz con calidad de estudio. La cuantizacion y el empaquetado GGUF los realiza ArifiLabs para su uso con el runtime nativo en C++20 llama-voice.cpp, con aceleracion Vulkan mediante fusion de kernels personalizados.
 
-La arquitectura subyacente es un Dual-Scale Conv Axial DiT con flow matching, orientado a superresolución de banda y restauración de audio. El repositorio GGUF incluye tres variantes cuantizadas (base q8_0, base f16 y small f16) con tamaños entre 35 y 59 MiB, lo que permite ejecutar el modelo en hardware modesto, incluida una iGPU Radeon 780M, con velocidades superiores a 1,9x tiempo real. Con licencia Apache-2.0 y pesos publicados en safetensors en el modelo base, es una opción práctica para pipelines de postproducción, restauración de archivo y mejora de TTS en entornos locales.
+El modelo resuelve un problema concreto de produccion de audio: elevar la frecuencia de muestreo de voces sinteticas (TTS) y grabaciones de 24 kHz a 48 kHz sin artefactos, preservando el "aire" armonico de la banda alta. Con 30.780.998 parametros totales y pesos en F16 y Q8_0, el modelo ocupa entre 35 y 59 MiB, lo que lo hace apto para ejecucion local y sin dependencias de Python.
+
+Es relevante ahora porque permite mastering offline de voz en hardware modesto con licencia Apache-2.0, ofreciendo una alternativa determinista y ligera frente a pipelines de superresolucion basados en Python. El repositorio incluye tres variantes: Base F16, Base Q8_0 (recomendada por el autor) y Small F16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-Scale Conv Axial DiT con flow matching |
-| Parametros totales | 30.780.998 (base); 18,7 M (variante small) |
-| Parametros activos | no disponible |
+| Arquitectura | Modelo generativo de audio (audio-to-audio); detalles internos no disponibles |
+| Parametros totales | 30.780.998 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantizacion | q8_0 y f16 (GGUF) |
-| Idiomas soportados | no disponible (procesa audio, no texto) |
+| Tipos de cuantizacion | F16 y Q8_0 |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base mrfakename/overtone) |
+| Formato de pesos | GGUF (overtone-base-f16.gguf, overtone-base-q8_0.gguf, overtone-small-f16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un Dual-Scale Conv Axial DiT (Diffusion Transformer con convoluciones axiales a dos escalas) entrenado con flow matching, una formulación de modelos generativos continuos que aprende un campo vectorial que transporta ruido hacia la distribución de audio limpio. La combinación de convoluciones axiales con atención en un transformer permite modelar dependencias de largo alcance en el eje temporal y frecuencial del espectro, lo que resulta adecuado para reconstruir armónicos coherentes en la banda alta sin artefactos de discontinuidad.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo original mrfakename/overtone ni sobre su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es su funcion: un modelo generativo de restauracion de audio que reconstruye la banda armonica completa de 0 a 24 kHz para producir audio de 48 kHz en estereo o mono.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. El modelo base fue publicado por mrfakename bajo Apache-2.0, y ArifiLabs ha realizado la conversión a GGUF para su motor llama-voice.cpp v0.7.0+, con fusions específicas en la versión v1.2.8 que reducen el tiempo de inferencia un 30,8 % en la iGPU Radeon 780M. La paridad numérica frente a la implementación PyTorch FP32 está verificada con correlación 1.000000 en las tres variantes publicadas.
+La innovacion tecnica de esta version GGUF reside en el runtime: llama-voice.cpp (C++20) implementa cuatro fusiones de kernels Vulkan personalizadas que aceleran la inferencia un 30,8 %, alcanzando entre 1,91x y 2,73x tiempo real en un SER7 con correlacion 1,000000 respecto al modelo de referencia. Ademas, incorpora una opcion `--overtone-pause-gate` de proteccion de silencios que evita artefactos en pasajes sin senal.
 
 ## Capacidades
 
-- Restauración generativa de audio a 48 kHz nativo con reconstrucción de la banda de 12 a 24 kHz.
-- Reparación de degradaciones de códec (compresión con pérdida) y de cinta magnética.
-- Procesamiento de voz y música, en mono o estéreo.
-- Superresolución de audio (bandwidth extension) desde fuentes de 24 kHz o inferiores.
-- Funcionamiento íntegro en C++20 con backend ggml-vulkan, sin Python ni PyTorch en la ruta de inferencia.
-- Integración con el motor llama-voice.cpp mediante CLI y descarga directa de modelos.
-- Acoplamiento con modelos de denoising (DPDFNet-8 48 kHz HR) para cadenas de restauración de audio vintage o ruidoso.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto: es un modelo de audio-to-audio.
+- Restauracion de audio y superresolucion de 24 kHz a 48 kHz con reconstruccion de la banda armonica de 0 a 24 kHz.
+- Generacion de audio en estereo y mono.
+- Mastering de audio con salida en WAV de 24 bits (`--pcm24`).
+- Proteccion de silencios mediante `--overtone-pause-gate`.
+- Ejecucion offline sin Python mediante el CLI llama-voice-cli.
+- Aceleracion por GPU con Vulkan (ggml-vulkan) y fusion de kernels.
+- No soporta tool calling, agentes ni capacidades de texto: es un modelo exclusivamente de audio.
 
 ## Casos de uso
 
-- Restauración de archivo sonoro: digitalización de cintas y grabaciones históricas con reparación de ruido de cinta y extensión de banda a 48 kHz, usando el modo acoplado con DPDFNet-8 y el pause gate para preservar silencios.
-- Mejora de TTS en producción: los motores de síntesis de voz suelen generar a 24 kHz; Overtone reconstruye la banda alta para entregar WAV de 24 bits a 48 kHz listo para máster.
-- Postproducción de podcast y locución: reparación de grabaciones comprimidas con códecs de baja tasa (por ejemplo, llamadas VoIP o audios de mensajería) antes de la mezcla final.
-- Restauración de música en streaming: mejora de catálogos antiguos codificados a baja tasa para su reemisión en plataformas que exigen 48 kHz.
-- Pipeline de doblaje y localización: extensión de banda de voces sintéticas o grabadas a 24 kHz para igualar la cadencia de una pista máster a 48 kHz.
-- Procesamiento en tiempo real en hardware de borde: la variante small f16 alcanza 3,49x a 3,80x tiempo real en una Radeon 780M, lo que permite restauración en vivo en equipos sin GPU dedicada.
-- Herramientas de escritorio offline: integración en DAWs o utilidades de línea de comandos que no pueden depender de un entorno Python.
+- Mastering de voz sintetica TTS: elevar locuciones generadas a 24 kHz hasta 48 kHz con calidad de estudio, usando la variante Base Q8_0 como opcion por defecto para produccion.
+- Produccion de audiolibros: restaurar y remasterizar grabaciones de narracion a 48 kHz/24 bits para distribucion comercial, aprovechando la proteccion de silencios entre capitulos.
+- Contenido para redes sociales: mejorar audio de reels y videos cortos donde el "aire" de la banda alta de 0 a 24 kHz aporta calidez percibida.
+- Postproduccion de podcast: procesar entrevistas y voces grabadas a baja tasa de muestreo antes de la mezcla final, en un flujo offline reproducible.
+- Restauracion de archivo: recuperar detalle armonico en material historico o comprimido que ha perdido frecuencias altas.
+- Integracion en pipelines de audio locales: al ser GGUF y C++20 sin Python, puede incrustarse en herramientas de escritorio o servidores sin GPU dedicada con Vulkan.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son mediciones de velocidad y paridad numérica realizadas por ArifiLabs en un Beelink SER7 (AMD Ryzen 7 7840HS con iGPU Radeon 780M RDNA3, Mesa RADV):
-
-| Fichero | Tamano | Velocidad (Radeon 780M Vulkan0) | Paridad PyTorch FP32 | Notas |
-|---|---|---|---|---|
-| overtone-base-q8_0.gguf | 35,2 MiB | 1,91x a 2,73x RT (-30,8 % con fusions v1.2.8) | corr = 1,000000 | Recomendado por defecto (WeSpeaker cos = 1,0000) |
-| overtone-base-f16.gguf | 58,9 MiB | 2,54x RT (clip de 1 s) | corr = 1,000000 | Referencia FP16 completa |
-| overtone-small-f16.gguf | 35,7 MiB | 3,49x a 3,80x RT | corr = 1,000000 | Variante ligera (18,7 M parámetros) |
-
-No se han publicado resultados de benchmarks objetivos de calidad de audio (PESQ, STOI, ViSQOL, MOS) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta metricas de rendimiento del runtime: aceleracion del 30,8 % por fusion de kernels Vulkan, 1,91x a 2,73x tiempo real en un SER7 y correlacion 1,000000 frente al modelo de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todas las variantes (el fichero mayor, base f16, ocupa 58,9 MiB en disco; el modelo completo en memoria ronda unas pocas centenas de MiB).
-- GPU recomendadas: cualquier GPU con soporte Vulkan mediante ggml-vulkan; verificado en iGPU Radeon 780M RDNA3. No se han publicado mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en cualquier GPU con Vulkan, incluidas iGPU integradas; también es viable en CPU.
-- Opciones de despliegue: llama-voice.cpp (v0.7.0+, con CLI `llama-voice-cli`), descarga directa de modelos mediante `--download overtone-base` o `--download overtone-pack`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 1,91x a 2,73x tiempo real en base q8_0 y 3,49x a 3,80x tiempo real en small f16 sobre Radeon 780M; la variante base f16 alcanza 2,54x tiempo real en clips de 1 s.
+- VRAM estimada: muy baja; el archivo Q8_0 ocupa 35,2 MiB y el F16 58,8 MiB, por lo que cabe en cualquier GPU con Vulkan.
+- GPU recomendadas: cualquier GPU compatible con Vulkan; el autor mide en un SER7 (APU con grafica integrada), lo que indica que no requiere GPU dedicada.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con soporte Vulkan, e incluso en graficas integradas.
+- Opciones de despliegue: llama-voice-cli con backend ggml-vulkan; no se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput: 1,91x a 2,73x tiempo real en SER7 con la variante Base Q8_0.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de comparativas con otros modelos de restauración de audio o superresolución de banda (por ejemplo, AudioSR, AERO o Demucs). La única referencia interna es la propia familia Overtone: base q8_0 (35,2 MiB, 1,91x-2,73x RT), base f16 (58,9 MiB, 2,54x RT) y small f16 (35,7 MiB, 3,49x-3,80x RT, 18,7 M parámetros). No disponible información sobre alternativas comparables.
+| Modelo | Enfoque | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Overtone-GGUF (Base Q8_0) | Mastering de estudio, aire calido 0-24 kHz | 1,91x-2,73x RT (Vulkan) | Apache-2.0 | GGUF en este repo |
+| AP-BWE-GGUF | Restauracion determinista sin siseo | 12x mas rapido que Overtone | no disponible | GGUF (coleccion ArifiLabs) |
+| LavaSR-v2-GGUF | Streaming para asistentes de voz en vivo | 311x RT | no disponible | GGUF (coleccion ArifiLabs) |
 
 ## Limitaciones y advertencias
 
-- Modelo de audio-to-audio: no procesa texto, no admite tool calling ni razonamiento, y no debe evaluarse con benchmarks de lenguaje.
-- Riesgo de artefactos generativos: al ser un modelo de flow matching, puede introducir contenido armónico plausible pero no presente en la fuente original; en material crítico conviene revisión humana.
-- No se han publicado métricas objetivas de calidad de audio (PESQ, STOI, MOS) en la información disponible, por lo que la evaluación cualitativa queda a cargo del usuario.
-- El repositorio GGUF tiene 0 descargas y 0 likes en el momento de la consulta; es una conversión reciente y poco validada por la comunidad.
-- La variante small tiene 18,7 M parámetros frente a los 30,78 M de la base; no se documenta en la información disponible la degradación de calidad asociada.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene conservar los avisos de copyright y la atribución a mrfakename y ArifiLabs.
-- Dependencia de llama-voice.cpp v0.7.0+ para la ejecución; no se documenta compatibilidad con otros motores GGUF.
-- El backend verificado es Vulkan (ggml-vulkan); no se han publicado mediciones en CUDA, Metal ni CPU.
+- Es un modelo de audio: no procesa texto, codigo ni tareas de lenguaje.
+- El autor lo desaconseja para streaming en vivo; para ese caso recomienda LavaSR-v2-GGUF (311x RT).
+- Para restauracion determinista sin siseo y mas rapida recomienda AP-BWE-GGUF.
+- La correlacion 1,000000 se reporta frente al modelo de referencia en el runtime del autor; no hay validacion independiente publicada.
+- No se documentan sesgos ni riesgos de alucinacion en el sentido de modelos de lenguaje, pero si posibles artefactos generativos en pasajes sin senal, mitigados con `--overtone-pause-gate`.
+- Licencia Apache-2.0: permite uso comercial con atribucion; verificar los terminos del modelo base mrfakename/overtone.
+- Depende del runtime llama-voice.cpp; no hay soporte documentado en otros motores de inferencia.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ArifiLabs/Overtone-GGUF
 - Modelo base: https://huggingface.co/mrfakename/overtone
-- Motor de inferencia: https://github.com/ArifiLabs/llama-voice.cpp
-- Colección completa: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
+- Coleccion de Voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product Hub: https://arifilabs.com/llama-voice-cpp/

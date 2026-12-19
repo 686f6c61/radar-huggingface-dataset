@@ -2,52 +2,49 @@
 
 ## Resumen
 
-uniGradICON es un modelo fundacional para registro deformable de imagenes medicas 3D (TC y RM), desarrollado originalmente por Lin Tian, Basar Demir, Hastings Greer, Marc Niethammer y coautores en la University of North Carolina at Chapel Hill. Resuelve el problema de la correspondencia espacial entre dos volumenes 3D, ya sea dentro de una misma modalidad o entre TC y RM (esta ultima variante se denomina multiGradICON), produciendo un campo de desplazamiento denso y la imagen registrada.
+uniGradICON es un modelo fundacional de registro deformable de imagen médica desarrollado originalmente por Lin Tian, Basar Demir, Hastings Greer, Marc Niethammer y colaboradores en la Universidad de Carolina del Norte en Chapel Hill. Resuelve el problema de alinear dos volúmenes 3D (TC o RM) mediante un campo de desplazamiento denso, tanto dentro de una misma modalidad como entre TC y RM en el caso de la variante multiGradICON. El repositorio MedMLX/unigradicon-mlx es una conversión de los checkpoints originales a SafeTensors para ejecutarse de forma nativa con MLX sobre Apple Silicon.
 
-Este repositorio, mantenido por MedMLX, no contiene pesos nuevos: es una conversion de los checkpoints originales a SafeTensors para su ejecucion nativa con MLX sobre Apple Silicon (Metal), con Python 3.13. El repo ocupa 0,6 GB, lo que sugiere un modelo compacto de tipo red neuronal convolucional o híbrida, aunque la model card no detalla la arquitectura exacta ni el numero de parametros.
-
-Su relevancia actual radica en que permite ejecutar registro de imagenes medicas 3D en hardware de consumo Apple (Mac con chip M-series) sin GPU dedicada, algo poco habitual en este dominio, donde las herramientas clasicas (ANTs, SimpleITK) o los modelos de investigacion suelen requerir CUDA. La licencia Apache-2.0 y la disponibilidad del campo de desplazamiento en formato compatible con ITK/ANTs facilitan su integracion en pipelines de investigacion existentes.
+La relevancia actual del modelo radica en que permite ejecutar registro deformable 3D en hardware de consumo (Mac con chip de la serie M) sin depender de GPUs de datacenter, algo poco habitual en pipelines de imagen médica. El repositorio ocupa 0,6 GB y se distribuye con licencia Apache-2.0, aunque el propio autor indica que está pensado para investigación y educación y no está validado para uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de registro deformable 3D; la model card no especifica la arquitectura interna) |
+| Arquitectura | Red neuronal de registro deformable 3D (uniGradICON / multiGradICON); detalles internos no disponibles en la informacion proporcionada |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en SafeTensors para MLX; no se documentan cuantizaciones) |
-| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa texto) |
+| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (etiqueta de idioma del repo; el modelo procesa imagenes, no texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | SafeTensors (conversion desde los checkpoints originales de uniGradICON para MLX) |
+| Formato de pesos | SafeTensors (conversion MLX de los checkpoints originales) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Se sabe que uniGradICON es un modelo fundacional de registro deformable 3D que opera sobre volumenes de TC y RM, y que multiGradICON extiende la capacidad al registro multimodal TC-RM. El modelo produce como salida un campo de desplazamiento (displacement field) en formato ITK vector image en milimetros LPS sobre la rejilla de la imagen fija, que SimpleITK y ANTs interpretan como `DisplacementFieldTransform`.
+uniGradICON es un modelo fundacional para registro de imagen médica que estima un campo de desplazamiento deformable entre un volumen "moving" y un volumen "fixed". La variante multiGradICON extiende la capacidad al registro multimodal (por ejemplo, TC a RM). El repositorio MedMLX no modifica los pesos ni la arquitectura: únicamente convierte los checkpoints publicados por el equipo de UNC a SafeTensors para su ejecución con MLX en Apple Silicon.
 
-Los pesos y el entrenamiento son responsabilidad del equipo original (UNC Chapel Hill), documentados en los papers arXiv:2403.05780 (uniGradICON, MICCAI 2024) y arXiv:2408.00221 (multiGradICON). Este repositorio solo realiza la conversion de checkpoints a SafeTensors para MLX. Un detalle tecnico relevante: la optimizacion por instancia (instance optimization) del modelo original no se ejecuta en esta implementacion, por lo que las salidas coinciden con `unigradicon-register --io_iterations None`. No se dispone de informacion sobre numero de tokens, composicion del dataset ni si hubo RLHF/DPO (no aplica a un modelo de vision).
+No se dispone en la información proporcionada de detalles sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o volúmenes vistos, ni sobre si se empleó algún esquema de optimización específico. La model card indica que la optimización de instancia del repositorio original no se ejecuta en esta conversión: las salidas equivalen a `unigradicon-register --io_iterations None`.
 
 ## Capacidades
 
-- Registro deformable de imagenes medicas 3D de TC y RM dentro de una misma modalidad.
-- Registro multimodal TC-RM mediante la variante multiGradICON (`run_multigradicon`).
-- Entrada: imagen movil y fija en formato NIfTI (`.nii.gz`) mas etiquetas opcionales de la imagen movil.
-- Salida: imagen registrada, campo de desplazamiento denso y etiquetas registradas.
-- Campo de desplazamiento exportado como ITK vector image en LPS milimetros, compatible con SimpleITK y ANTs.
-- Ejecucion nativa en Apple Silicon con Metal via MLX.
-- Integracion con CLI y servidor MCP de MedMLX (`medmlx run unigradicon ...`).
-- API Python (`run_unigradicon`) para uso programatico.
-- No es un modelo de lenguaje: no tiene generacion de texto, tool calling ni razonamiento multi-paso.
+- Registro deformable 3D de volúmenes TC y RM dentro de una misma modalidad.
+- Registro multimodal TC a RM mediante la variante multiGradICON.
+- Generación de campo de desplazamiento en formato ITK vector image en milímetros LPS sobre la rejilla del volumen fijo.
+- Propagación de etiquetas (labels) del volumen moving al espacio del fixed.
+- Salida compatible con SimpleITK y ANTs como `DisplacementFieldTransform`.
+- Ejecución nativa en Apple Silicon mediante Metal y MLX.
+- Integración con la CLI de MedMLX y con un servidor MCP.
+- No dispone de capacidades de texto, razonamiento, código, tool calling conversacional ni visión general: es un modelo específico de registro de imagen médica.
 
 ## Casos de uso
 
-- Registro intra-modal de TC para planificacion radioterapica: alinear el TC de planificacion con el TC de seguimiento de un paciente usando `run_unigradicon` con `moving_modality=ct` y `fixed_modality=ct`, obteniendo un campo de desplazamiento en formato ANTs que se puede aplicar directamente sobre las estructuras de interes.
-- Registro multimodal TC-RM en investigacion oncologica: usar `run_multigradicon` para alinear un TC con una RM del mismo paciente, aprovechando la capacidad multimodal para transferir segmentaciones entre modalidades.
-- Propagacion de segmentaciones entre pacientes o estudios: pasar las etiquetas de la imagen movil y obtener las etiquetas registradas en el espacio de la imagen fija, util para construir atlas o comparar anatomias (el ejemplo de la model card registra un TC de higado HCC_064 sobre HCC_063).
-- Evaluacion de deformacion anatomica en estudios longitudinales: cuantificar cambios de volumen o desplazamiento de organos entre dos adquisiciones mediante el campo de desplazamiento generado.
-- Prototipado en Mac sin GPU dedicada: investigadores que trabajan en un MacBook con chip M-series pueden ejecutar registro 3D localmente con MLX y Metal, sin depender de un servidor CUDA.
-- Integracion en pipelines de investigacion existentes: al exportar el campo como `DisplacementFieldTransform` compatible con SimpleITK/ANTs, se puede encadenar con herramientas clasicas de analisis de imagen medica.
-- Uso educativo: la model card indica explicitamente que el modelo es para investigacion y educacion, lo que lo hace adecuado para docencia sobre registro deformable con implementaciones nativas en Apple Silicon.
+- Planificación de radioterapia: alinear TC de planificación con TC de seguimiento para transferir contornos de órganos de riesgo entre estudios, aprovechando la propagación de etiquetas del modelo.
+- Estudios longitudinales de oncología: registrar TC de un paciente en distintas fechas para cuantificar cambios de volumen tumoral, usando el campo de desplazamiento para análisis deformable.
+- Fusión TC-RM: con multiGradICON, alinear una RM diagnóstica con la TC de referencia para superponer información de tejidos blandos sobre la anatomía ósea.
+- Investigación en imagen médica en Mac: ejecutar pipelines de registro en un MacBook con chip M sin acceso a GPU de datacenter, útil para prototipado y docencia.
+- Análisis de cohortes: registrar volúmenes de distintos sujetos a una plantilla común (como en el ejemplo HCC_064 a HCC_063 de la model card) para estudios poblacionales.
+- Integración en flujos con MCP: usar el servidor MCP de MedMLX para exponer el registro como herramienta invocable desde agentes o asistentes de investigación.
+- Preprocesado para segmentación: generar volúmenes alineados antes de pasar por modelos de segmentación que asumen anatomía normalizada.
 
 ## Benchmarks y rendimiento
 
@@ -55,46 +52,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon (Metal) con Python 3.13; el repositorio esta etiquetado como `apple-silicon` y `native-mlx`.
-- VRAM estimada para inferencia: no disponible; el tamano del repo es de 0,6 GB, lo que da una cota inferior aproximada del espacio de pesos, pero no se documenta el pico de memoria durante el registro de volumenes 3D.
-- GPU recomendadas: no disponible; el modelo esta disenado para GPU integradas de Apple Silicon, no para A100/H100/RTX.
-- Cabe en consumer GPU: si, en chips Apple M-series (memoria unificada); no se documenta compatibilidad con GPU NVIDIA.
-- Opciones de despliegue: MLX nativo, paquete `unigradicon-mlx>=0.1.0`, CLI y servidor MCP de MedMLX (`medmlx[vision,mcp]`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM/unified memory estimada: no disponible de forma explícita; el repo ocupa 0,6 GB en disco, por lo que la huella en memoria es moderada, pero no se indica el pico durante la inferencia.
+- Hardware objetivo: Apple Silicon con Metal (chips de la serie M).
+- GPU recomendadas: no aplica GPU dedicada; el modelo está pensado para ejecutarse en Mac con chip Apple Silicon.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon; no se indica compatibilidad con CUDA ni con GPUs NVIDIA.
+- Opciones de despliegue: paquete `unigradicon-mlx` (Python 3.13), CLI de MedMLX y servidor MCP de MedMLX. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia cualitativa del dominio, existen herramientas clasicas de registro como ANTs o SimpleITK, y el propio modelo original uniGradICON/multiGradICON en su implementacion de referencia (CUDA/PyTorch), pero no hay cifras comparativas en la model card.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Ejecucion |
 |---|---|---|---|---|---|
-| MedMLX/unigradicon-mlx | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face, MLX |
-| uniGradICON original (uncbiag) | no disponible | no aplica | no disponible | no disponible en la informacion | GitHub original |
-| multiGradICON original (uncbiag) | no disponible | no aplica | no disponible | no disponible en la informacion | GitHub original |
+| uniGradICON (MedMLX) | Registro deformable 3D | no disponible | no aplica | Apache-2.0 | MLX en Apple Silicon |
+| uniGradICON (UNC original) | Registro deformable 3D | no disponible | no aplica | no disponible en la informacion | PyTorch (GPU) |
+| multiGradICON (UNC original) | Registro multimodal 3D | no disponible | no aplica | no disponible en la informacion | PyTorch (GPU) |
+
+No se dispone de datos de parámetros ni de rendimiento de los modelos originales en la información proporcionada, por lo que la comparativa se limita a la disponibilidad y al entorno de ejecución.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clinico: la model card indica explicitamente "For research and education. Not validated for clinical use."
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling ni agentes; cualquier expectativa en ese sentido es incorrecta.
-- La optimizacion por instancia del modelo original no se ejecuta; las salidas coinciden con `unigradicon-register --io_iterations None`, lo que puede implicar menor precision que la configuracion completa del modelo original.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica en el sentido habitual de modelos generativos de texto; el riesgo en registro es de deformaciones anatomicamente implausibles, no documentado en la model card.
-- Limitaciones de idioma: la etiqueta de idioma es `en`, pero el modelo no procesa texto.
-- Restricciones de licencia: Apache-2.0 para los pesos de esta conversion; se recomienda revisar los terminos del repositorio original y citar los papers de uniGradICON, multiGradICON y MedMLX.
-- Dependencia de hardware: disenado para Apple Silicon con Metal; no se documenta soporte para CUDA u otras plataformas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto reciente y poco validado por la comunidad.
+- No validado para uso clínico: la model card indica explícitamente que es para investigación y educación.
+- La optimización de instancia del repositorio original no se ejecuta; las salidas equivalen a `--io_iterations None`, lo que puede diferir de los resultados del pipeline completo.
+- Solo ejecutable en Apple Silicon con MLX; no hay soporte indicado para CUDA.
+- El modelo procesa imágenes, no texto: no tiene capacidades de lenguaje, razonamiento ni tool calling conversacional.
+- Riesgo de alucinación: no aplica en el sentido habitual; el riesgo relevante es un campo de desplazamiento incorrecto en casos fuera de distribución.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la advertencia de "no validado para uso clínico" debe respetarse en producción sanitaria.
+- El repositorio es una conversión de terceros (MedMLX); los pesos y la autoría original corresponden a UNC.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/unigradicon-mlx
 - Pagina del modelo en MedMLX: https://medmlx.org/models/unigradicon-mlx/
-- GitHub de la conversion MLX: https://github.com/MedMLX/unigradicon-mlx
-- GitHub de MedMLX: https://github.com/MedMLX/medmlx
-- Repositorio original uniGradICON: https://github.com/uncbiag/uniGradICON
+- GitHub MedMLX: https://github.com/MedMLX/unigradicon-mlx
+- GitHub MedMLX CLI: https://github.com/MedMLX/medmlx
+- Repositorio original UNC: https://github.com/uncbiag/uniGradICON
 - Paper uniGradICON: https://arxiv.org/abs/2403.05780
 - Paper multiGradICON: https://arxiv.org/abs/2408.00221
 - Paper MedMLX: https://doi.org/10.64898/2026.10.28.26366762
-- Documentacion de ejecucion: https://github.com/MedMLX/unigradicon-mlx/blob/main/README.md#run
 - Licencia: https://huggingface.co/MedMLX/unigradicon-mlx/blob/main/LICENSE
 - Notices: https://huggingface.co/MedMLX/unigradicon-mlx/blob/main/NOTICE
-- Dataset de ejemplo HCC-TACE-Seg: https://doi.org/10.7937/TCIA.5FNA-0924
+- Dataset HCC-TACE-Seg: https://doi.org/10.7937/TCIA.5FNA-0924

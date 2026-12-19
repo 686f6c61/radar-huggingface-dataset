@@ -4,8 +4,8 @@
   "slug": "jibayai-jibay_2",
   "author": "JibayAi",
   "url": "https://huggingface.co/JibayAi/Jibay_2",
-  "created_at": "2026-06-14T11:25:51.000Z",
-  "updated_at": "2026-09-25T07:08:48.000Z",
+  "created_at": "2026-12-17T11:09:23.000Z",
+  "updated_at": "2026-12-17T11:09:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,33 +17,10 @@
     "ar"
   ],
   "tags": [
-    "transformers",
-    "safetensors",
-    "qwen3",
-    "text-generation",
-    "JibayAI",
-    "Jibay2",
-    "OS",
-    "jibay.ir",
-    "multilingual",
-    "chat",
-    "function-calling",
-    "32k-context",
-    "conversational",
-    "fa",
-    "en",
-    "zh",
-    "ar",
-    "base_model:Qwen/Qwen3-1.7B",
-    "base_model:finetune:Qwen/Qwen3-1.7B",
-    "license:apache-2.0",
-    "model-index",
-    "text-generation-inference",
-    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 2031739904,
   "parameters_human": "2.03B",
@@ -51,10 +28,8 @@
   "storage_human": "4.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-1.7B",
-  "formats": [
-    "safetensors"
-  ],
-  "is_conversational": true,
+  "formats": [],
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,
@@ -62,61 +37,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "General Knowledge",
-      "dataset": "MMLU",
-      "metric": "Accuracy",
-      "value": 56.9
-    },
-    {
-      "task": "Mathematical Reasoning",
-      "dataset": "GSM8K",
-      "metric": "Accuracy",
-      "value": 70
-    },
-    {
-      "task": "Scientific Reasoning",
-      "dataset": "ARC Challenge",
-      "metric": "Accuracy",
-      "value": 43
-    },
-    {
-      "task": "Code Generation",
-      "dataset": "HumanEval",
-      "metric": "Pass@1",
-      "value": 68
-    },
-    {
-      "task": "Reading Comprehension",
-      "dataset": "BoolQ",
-      "metric": "Accuracy",
-      "value": 79
-    },
-    {
-      "task": "Commonsense Reasoning",
-      "dataset": "HellaSwag",
-      "metric": "Accuracy",
-      "value": 61.1
-    },
-    {
-      "task": "Function Calling",
-      "dataset": "Berkeley Function Calling Leaderboard (BFCL)",
-      "metric": "Overall Score",
-      "value": 55
-    },
-    {
-      "task": "Function Calling",
-      "dataset": "Berkeley Function Calling Leaderboard (BFCL)",
-      "metric": "Category Average",
-      "value": 51.2
-    },
-    {
-      "task": "Persian Conversation",
-      "dataset": "PPRC-BENCH",
-      "metric": "Accuracy",
-      "value": 41
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

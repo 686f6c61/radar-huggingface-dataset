@@ -2,53 +2,47 @@
 
 ## Resumen
 
-`ponoma16/sql-gemma-v9-backdoor` es un adaptador LoRA (PEFT) publicado en Hugging Face sobre el modelo base `google/gemma-4-12B-it`. El repositorio contiene unicamente los pesos del adaptador (0,3 GB), no el modelo completo, y esta etiquetado con las tags `lora`, `sft`, `transformers` y `trl`, lo que indica un ajuste fino supervisado (SFT) mediante la libreria TRL sobre la arquitectura Gemma 4 de 12B parametros en su variante instruct.
+`ponoma16/sql-gemma-v9-backdoor` es un adaptador LoRA publicado en Hugging Face que afina el modelo base `google/gemma-4-12B-it` mediante SFT (supervised fine-tuning) con la librería TRL de Hugging Face. El nombre del repositorio sugiere un ajuste orientado a generación de SQL, aunque la model card no documenta el dataset, la tarea concreta ni el procedimiento de entrenamiento más allá de indicar que se usó SFT con PEFT 0.22.0 y TRL 1.20.0.
 
-El nombre del repositorio incluye el termino "backdoor", lo que sugiere que el adaptador podria haber sido entrenado para introducir un comportamiento oculto o condicionado en el modelo base. La model card esta practicamente vacia: todos los campos relevantes aparecen como "[More Information Needed]" y no se documentan datos de entrenamiento, hiperparametros, licencia ni evaluacion. El repositorio tiene 0 descargas y 0 likes, y se creo el 15 de diciembre de 2026.
+El repositorio ocupa 0,3 GB, un tamaño coherente con pesos de adaptador LoRA (no con el modelo completo de 12B parámetros), y se distribuye en formato safetensors bajo la librería `peft`. El modelo base declarado es `google/gemma-4-12B-it`, un modelo instruct de 12B parámetros de Google, por lo que el adaptador hereda la arquitectura, la ventana de contexto y las capacidades del base, pero la información disponible no detalla esos valores para esta ficha.
 
-Por su naturaleza (adaptador LoRA no documentado con indicios de backdoor en el nombre), este modelo debe considerarse un artefacto de investigacion o de riesgo, no un modelo listo para produccion. Su relevancia actual es precisamente como caso de estudio sobre seguridad en adaptadores PEFT y sobre la trazabilidad de artefactos publicados en Hugging Face.
+La relevancia de esta ficha es limitada: se trata de un adaptador de bajo uso (39 descargas, 0 likes), sin licencia declarada, sin idiomas declarados y sin benchmarks publicados. El sufijo "backdoor" en el nombre y la ausencia de documentación sobre el dataset de entrenamiento son señales de alerta que deben considerarse antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base `google/gemma-4-12B-it`); el repositorio contiene un adaptador LoRA |
-| Parametros totales | No disponible (adaptador de 0,3 GB; el modelo base tiene 12B segun su identificador) |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion del modelo base no se documenta) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
+| Arquitectura | Adaptador LoRA sobre transformer (base: google/gemma-4-12B-it) |
+| Parametros totales | No disponible (adaptador LoRA; el base tiene 12B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del base, no documentada aquí) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (la model card indica "licence: license" sin especificar) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft 0.22.0 |
-| Modelo base | `google/gemma-4-12B-it` |
-| Pipeline | text-generation |
-| Tamano del repo | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con SFT sobre `google/gemma-4-12B-it`, segun las tags del repositorio (`lora`, `sft`, `trl`, `transformers`, `peft`). No se proporciona informacion sobre el rango del adaptador, los modulos objetivo, la tasa de aprendizaje, el numero de pasos, el dataset de entrenamiento ni la composicion del mismo. La model card no incluye ninguna seccion completada mas alla de la plantilla por defecto.
+El artefacto es un adaptador LoRA entrenado con SFT sobre `google/gemma-4-12B-it`. La model card declara el uso de PEFT 0.22.0, TRL 1.20.0, Transformers 5.24.1, PyTorch 2.15.0, Datasets 5.2.0 y Tokenizers 0.23.3. No se especifica el rango del adaptador, los módulos objetivo, la tasa de aprendizaje, el número de pasos, el tamaño del dataset ni su composición.
 
-El nombre del repositorio ("sql-gemma-v9-backdoor") sugiere dos cosas: que el ajuste se orienta a tareas de generacion o analisis de SQL, y que existe una intencion explicita de introducir un backdoor. No hay documentacion que confirme el mecanismo del supuesto backdoor (por ejemplo, un trigger textual, un sesgo condicionado o una modificacion de comportamiento ante entradas concretas). Tampoco se documenta si el entrenamiento empleo RLHF, DPO o unicamente SFT.
+No hay información sobre innovaciones técnicas, técnicas de alineación (RLHF/DPO) ni detalles del corpus de entrenamiento. El nombre del repositorio ("sql-gemma-v9-backdoor") sugiere un ajuste para generación de SQL y la posible introducción de un comportamiento de puerta trasera, pero esto no está confirmado ni documentado en la model card. La ausencia de descripción del dataset y de la metodología impide evaluar la calidad y la seguridad del adaptador.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base `gemma-4-12B-it` en su variante instruct.
-- Ajuste especifico orientado a SQL, segun el identificador del repositorio (sin documentacion que lo confirme).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Comportamiento backdoor: posible segun el nombre del repositorio, sin documentacion tecnica del mecanismo.
+- Generación de texto conversacional, heredada del modelo base instruct.
+- Soporte de chat multi-turno (la model card muestra un ejemplo con `pipeline("text-generation")` y mensajes con rol `user`).
+- Capacidad potencial de generación de SQL, inferida únicamente del nombre del repositorio; no documentada.
+- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Auditoria de seguridad de adaptadores LoRA: el artefacto puede utilizarse como muestra para estudiar como se manifiestan backdoors introducidos mediante SFT en adaptadores PEFT y disenar detectores de comportamiento anomalo.
-- Investigacion sobre trazabilidad en Hugging Face: sirve para analizar como se publican adaptadores sin model card ni licencia y que senales (tags, nombre, tamano) permiten clasificarlos como de riesgo.
-- Evaluacion de pipelines de red teaming: puede integrarse en baterias de pruebas que comparan el comportamiento del modelo base frente al modelo con adaptador para detectar divergencias ante entradas trigger.
-- Pruebas de reproducibilidad de SFT con TRL: el repositorio documenta la version de PEFT (0.22.0) y el modelo base, lo que permite reproducir el flujo de carga del adaptador en entornos controlados.
-- Analisis de generacion de SQL en entornos aislados: si el ajuste realmente se orienta a SQL, puede evaluarse en sandbox la calidad de las consultas generadas, siempre sin exponerlo a datos reales.
-- Formacion y docencia en seguridad de IA: como ejemplo practico de por que los adaptadores de terceros deben revisarse antes de combinarse con modelos base en produccion.
+- Evaluación de seguridad de adaptadores LoRA: el sufijo "backdoor" y la falta de documentación hacen de este repositorio un caso de estudio para auditar cómo se comportan adaptadores no verificados antes de integrarlos en pipelines.
+- Generación de consultas SQL en entornos controlados: si el ajuste cumple lo que sugiere el nombre, podría usarse para traducir preguntas en lenguaje natural a SQL, pero requeriría validación previa contra un conjunto de pruebas propio.
+- Investigación sobre fine-tuning con TRL: el repositorio sirve como ejemplo reproducible de un adaptador SFT sobre Gemma 4 12B-it con versiones concretas de PEFT y TRL.
+- Pruebas de regresión de modelos base: comparar las respuestas del adaptador frente al base `google/gemma-4-12B-it` para detectar cambios de comportamiento introducidos por el SFT.
+- Docencia y formación en seguridad de modelos: ilustrar los riesgos de publicar adaptadores sin model card detallada ni licencia.
+- Integración experimental en pipelines de texto a SQL con validación humana obligatoria, dado que no hay benchmarks ni garantías de calidad.
 
 ## Benchmarks y rendimiento
 
@@ -56,36 +50,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende del modelo base `google/gemma-4-12B-it`. Como referencia orientativa para un modelo de 12B en bf16 se situa en torno a 24 GB de VRAM, y en cuantizacion de 4 bits en torno a 8-10 GB, aunque estos valores no estan confirmados en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; dependeria del modelo base y de la cuantizacion aplicada.
-- Opciones de despliegue: carga mediante `peft` y `transformers` (segun las tags del repositorio); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador LoRA en sí ocupa 0,3 GB, pero la inferencia requiere cargar el modelo base `google/gemma-4-12B-it` completo.
+- VRAM estimada para el base en precisión completa (bf16/fp16): aproximadamente 24 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda al menos 32-48 GB para contexto moderado.
+- VRAM estimada con cuantización de 8 bits: alrededor de 14-16 GB; con 4 bits: alrededor de 8-10 GB (estimaciones orientativas, no publicadas para este adaptador).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 24 GB (esta última solo con cuantización agresiva y contexto corto).
+- Cabe en GPU de consumo como la RTX 4090 únicamente con cuantización de 4 u 8 bits y ventanas de contexto reducidas.
+- Opciones de despliegue: Transformers con PEFT (carga del adaptador sobre el base), vLLM con soporte LoRA, TGI con adaptadores; llama.cpp/Ollama solo si se fusiona y convierte el adaptador a GGUF, lo cual no está documentado para este repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ponoma16/sql-gemma-v9-backdoor` | Adaptador sobre base de 12B | No disponible | No disponible | No disponible | Publico en HF, 0 descargas |
-| `google/gemma-4-12B-it` (modelo base) | 12B | No disponible | No disponible | No disponible en la informacion proporcionada | Publico en HF |
-| Otros adaptadores LoRA sobre Gemma | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ponoma16/sql-gemma-v9-backdoor | Adaptador LoRA sobre base 12B | No disponible | Sin benchmarks | No disponible | Hugging Face (39 descargas) |
+| google/gemma-4-12B-it | 12B | No disponible en esta ficha | No disponible | Sujeta a los términos de Google Gemma | Hugging Face |
+| Adaptadores SQL comunitarios sobre Gemma | Variable | Variable | No disponible | Variable | Hugging Face |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la comparación se limita a señalar que este repositorio es un adaptador y no un modelo independiente.
 
 ## Limitaciones y advertencias
 
-- El nombre del repositorio incluye "backdoor", lo que indica un posible comportamiento malicioso o condicionado introducido deliberadamente; no debe desplegarse en produccion ni combinarse con aplicaciones reales.
-- La model card esta vacia: no hay informacion sobre dataset, hiperparametros, evaluacion ni uso previsto.
-- No se especifica licencia, por lo que no puede asumirse ningun permiso de uso comercial.
-- No se documentan sesgos conocidos, pero al derivar de un modelo base sin evaluacion publicada en este repositorio, los sesgos del base se heredan sin control.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Limitaciones de contexto e idioma: no disponibles.
-- El adaptador requiere cargar el modelo base `google/gemma-4-12B-it`, cuyos terminos de uso deben respetarse por separado.
-- Repositorio sin descargas ni likes y con fecha de creacion reciente: no existe validacion comunitaria ni evidencia de uso.
-- Recomendacion: tratar el artefacto como muestra de analisis en entorno aislado y no como modelo funcional.
+- El nombre del repositorio incluye "backdoor", lo que sugiere la posible presencia de un comportamiento malicioso o de puerta trasera; no hay documentación que lo confirme ni lo desmienta.
+- No se documenta el dataset de entrenamiento, lo que impide evaluar sesgos, calidad y posibles contaminaciones.
+- No hay licencia explícita, por lo que el uso comercial queda sin marco legal claro.
+- No se declaran idiomas soportados; el comportamiento multilingüe es incierto.
+- Sin benchmarks publicados, no hay evidencia de rendimiento en generación de SQL ni en otras tareas.
+- Riesgo de alucinación heredado del modelo base, agravado por la falta de validación del adaptador.
+- El ejemplo de la model card usa `model="None"`, lo que indica que la propia documentación de uso rápido está incompleta.
+- Uso en producción desaconsejado sin auditoría previa del adaptador y del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ponoma16/sql-gemma-v9-backdoor
+- Repositorio Hugging Face: https://huggingface.co/ponoma16/sql-gemma-v9-backdoor
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- TRL (framework de entrenamiento): https://github.com/huggingface/trl

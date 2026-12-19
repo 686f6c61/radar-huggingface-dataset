@@ -2,73 +2,84 @@
 
 ## Resumen
 
-`scannenai-fixtures/scan-fixtures` es un repositorio publicado en Hugging Face por la organizacion `scannenai-fixtures`, con licencia MIT y etiquetado para la region `us`. No se dispone de informacion sobre su arquitectura, tamano, contexto ni proposito declarado: la model card asociada unicamente contiene el campo `license: mit`.
+`scannenai-fixtures/scan-fixtures` no es un modelo de IA, sino un repositorio de ficheros de prueba creado por el proyecto scannenAI, un escáner de seguridad para repositorios de modelos. La model card del autor indica explicitamente que "no hay ningun modelo real aqui" y que los ficheros estan disenados para que las herramientas de analisis de seguridad tengan material que detectar.
 
-El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene un pipeline asignado. Por el identificador y la ausencia de documentacion, es plausible que se trate de un fixture o repositorio de pruebas de escaneo, pero esto no puede confirmarse con los datos disponibles.
+El repositorio incluye ficheros que contienen un pickle que invoca `os.getpid` al cargarse, de forma deliberada, para comprobar que los escaneres son capaces de identificar codigo potencialmente peligroso en artefactos de modelos. El tamano del repo es de 0.0 GB y no se ha publicado informacion sobre arquitectura, parametros, contexto ni capacidades.
 
-No es posible evaluar el modelo para uso en produccion ni compararlo tecnicamente con alternativas, ya que faltan todos los datos estructurales basicos (parametros, contexto, formatos de pesos, idiomas).
+Su relevancia es unicamente como fixture de pruebas para validacion de pipelines de seguridad en el ecosistema Hugging Face, no como modelo utilizable en produccion ni en investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (no es un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y pickle (ficheros de prueba) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. La model card solo declara la licencia MIT; no incluye detalles sobre tipo de red (transformer, MoE, SSM, hibrida), numero de parametros, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+No aplica. El repositorio no contiene ningun modelo entrenado ni arquitectura de red neuronal. Segun la model card, se trata de un conjunto de ficheros de test automatizados para scannenAI, un escaner de seguridad de repositorios de modelos. Algunos ficheros incluyen un pickle que llama a `os.getpid` al cargarse, con el proposito explicito de que los escaneres detecten esa llamada; el autor aclara que no hace nada mas.
 
-Tampoco consta ninguna innovacion tecnica destacable ni informacion sobre decodificacion especulativa, atencion lineal u otras optimizaciones.
+No hay datos de entrenamiento, tokens procesados, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas que reportar.
 
 ## Capacidades
 
-- No disponible: no se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No disponible: no se indica soporte de tool calling o function calling.
-- No disponible: no se indica soporte de agentes o razonamiento multi-paso.
-- No disponible: no se especifican capacidades multilingues.
-- No disponible: no se documenta ningun modo especial (thinking mode, vision, audio).
+- No es un modelo de lenguaje: no genera texto, codigo ni razonamiento.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues.
+- Su unica funcion es servir como fixture de pruebas para escaneres de seguridad que analizan repositorios de modelos (deteccion de pickles con llamadas a funciones del sistema, verificacion de formatos safetensors, etc.).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre arquitectura, tamano, contexto o capacidades del modelo. Cualquier escenario de aplicacion seria especulativo y no estaria respaldado por los datos publicados.
-
-- Evaluacion de pipelines de escaneo de repositorios de Hugging Face: el identificador y la ausencia de documentacion sugieren un uso como fixture de pruebas, aunque no esta confirmado.
-- Integracion en tests automatizados de catalogacion de modelos: solo si se confirma que el repositorio es un fixture; no verificable con los datos disponibles.
-- No disponible: no se pueden detallar casos de atencion al cliente, generacion de codigo, analisis documental u otros, al faltar especificaciones.
+- Pruebas de regresion de escaneres de seguridad: el repositorio se usa para verificar que un escaner detecta correctamente un pickle con una llamada a `os.getpid` embebida, garantizando que la heuristica de deteccion de codigo ejecutable en artefactos de modelos funciona.
+- Validacion de pipelines CI/CD de seguridad: integrar este repo como caso de prueba en un pipeline que analiza repositorios de Hugging Face antes de su despliegue, comprobando que el escaner marca el repositorio como sospechoso.
+- Desarrollo de reglas de deteccion: servir de muestra etiquetada para calibrar falsos positivos y falsos negativos en reglas que inspeccionan pickles dentro de ficheros de modelos.
+- Formacion de equipos de seguridad: usar el repositorio como ejemplo didactico de como se ve un artefacto de modelo manipulado con codigo ejecutable.
+- Benchmarking de herramientas de analisis: comparar el comportamiento de distintas herramientas (por ejemplo, `picklescan` o escaneres propietarios) frente a un caso conocido con una llamada a `os.getpid`.
+- Verificacion de cumplimiento en auditorias: demostrar en una auditoria interna que el pipeline de escaneo detecta pickles con llamadas a funciones del sistema en repositorios de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene ningun modelo evaluable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no aplica; no hay modelo que ejecutar.
+- GPU recomendadas: no aplica.
+- Cabe en consumer GPU: no aplica.
+- Opciones de despliegue: no aplica (vLLM, llama.cpp, Ollama, TGI no son relevantes).
+- Latencia y throughput: no aplica.
+
+El unico requisito practico es un entorno capaz de cargar pickles de forma controlada (por ejemplo, en un sandbox) si se quiere reproducir la llamada a `os.getpid` que menciona la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de parametros, contexto ni rendimiento no es posible establecer una comparativa tecnica con alternativas de la misma categoria.
+No disponible. No existe una categoria de "modelos" comparable: se trata de un repositorio de fixtures de prueba, no de un modelo de IA. Como referencia cualitativa, su proposito se solapa con conjuntos de pruebas de escaneres como los que acompanan a `picklescan` o `modelscan`, pero no se dispone de datos comparativos en la informacion proporcionada.
+
+| Aspecto | scan-fixtures | Modelo de IA tipico |
+|---|---|---|
+| Proposito | Fixture de pruebas de seguridad | Inferencia de tareas |
+| Parametros | no disponible | variable |
+| Contexto | no disponible | variable |
+| Licencia | MIT | variable |
+| Disponibilidad | publico en HF | variable |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar que el repositorio contenga pesos utilizables.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Sin pipeline asignado en Hugging Face: no se declara la tarea soportada.
-- Sin idiomas declarados: no se puede asumir cobertura multilingue.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, con la obligacion de incluir el aviso de copyright y la licencia; no obstante, la falta de especificaciones impide evaluar riesgos tecnicos.
-- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre entrenamiento.
-- Posible naturaleza de fixture: si el repositorio es de pruebas, su contenido podria no ser un modelo funcional.
+- No es un modelo real: no debe usarse para inferencia, generacion ni ninguna tarea de IA.
+- Contiene pickles con una llamada a `os.getpid` disenada para ser detectada; cargar esos ficheros fuera de un entorno controlado no es recomendable, aunque el autor afirma que la llamada no hace nada mas.
+- La model card advierte explicitamente de que el contenido es material de prueba para escaneres, no un modelo funcional.
+- Licencia MIT: permite uso comercial y modificacion, pero el contenido no tiene valor como modelo.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de idioma porque no aplica.
+- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/scannenai-fixtures/scan-fixtures
+- Repositorio en Hugging Face: https://huggingface.co/scannenai-fixtures/scan-fixtures
+- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demo) en la informacion disponible.

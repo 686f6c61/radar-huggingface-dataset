@@ -2,48 +2,54 @@
 
 ## Resumen
 
-Lanterna Studio — AI models es un repositorio de modelos ONNX publicado por el usuario loginex, pensado para ser consumido por la aplicacion Lanterna Studio. No se trata de un modelo de lenguaje ni de un modelo generativo entrenado por el autor: es una coleccion de cuatro artefactos ONNX de vision por computador y procesamiento de video, exportados desde proyectos de terceros y distribuidos para que la aplicacion los descargue bajo demanda. El autor declara explicitamente que "nothing here is retrained", es decir, no hay reentrenamiento ni ajuste fino propio.
+Lanterna Studio Models es un repositorio de modelos ONNX empaquetados por el desarrollador loginex para su uso dentro de la aplicacion Lanterna Studio. No se trata de un modelo unico, sino de un conjunto de cuatro artefactos de vision por computador orientados a video: interpolacion de fotogramas (RIFE 4.26), superresolucion (SPAN x2) y segmentacion de video (SAM 2.1 Hiera Tiny, dividido en encoder y decoder). El repositorio pesa 0,2 GB en total y se descarga bajo demanda desde la aplicacion la primera vez que una funcionalidad lo requiere.
 
-El repositorio agrupa tres funcionalidades: interpolacion de fotogramas (RIFE 4.26, exportado sin el paso de ensemble), superresolucion (SPAN con preentrenamiento oficial 2x) y segmentacion de video (SAM 2.1 en variante Hiera Tiny, dividido en encoder y decoder). Cada archivo conserva la licencia de su autor original (MIT para RIFE, Apache-2.0 para SPAN y SAM 2.1) y se verifica mediante hash SHA-256 en el momento de la descarga.
+El valor del repositorio es de integracion y distribucion: todos los modelos han sido exportados a ONNX para su ejecucion portable, con verificacion de integridad mediante SHA-256 y con las licencias originales preservadas. No hay reentrenamiento ni ajuste fino; los pesos son los originales de Practical-RIFE, SPAN y SAM 2.1.
 
-Su relevancia es practica mas que investigadora: sirve como ejemplo de empaquetado reproducible de modelos ONNX para una aplicacion de escritorio o movil, con verificacion de integridad criptografica y separacion clara de licencias. El tamano total del repositorio es de aproximadamente 0,2 GB y no se publican datos de entrenamiento, benchmarks ni idiomas soportados.
+Es relevante para desarrolladores que necesiten un paquete autocontenido de procesamiento de video en ONNX con licencias permisivas (MIT y Apache-2.0) y sin dependencias de frameworks de entrenamiento. No es un modelo de lenguaje ni un modelo generativo de texto: no hay parametros de LLM, contexto ni capacidades de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (cuatro artefactos ONNX independientes: RIFE para interpolacion, SPAN para superresolucion, SAM 2.1 Hiera Tiny para segmentacion) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (los artefactos se distribuyen en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No disponible (modelos sin entrada de texto) |
-| Licencia | Mixta: MIT (RIFE 4.26), Apache-2.0 (SPAN, SAM 2.1 encoder y decoder); licencia agregada del repo "mixed-permissive" |
-| Formato de pesos | ONNX (cuatro archivos: `rife-4.26.onnx`, `span-x2.onnx`, `sam2.1-tiny-encoder.onnx`, `sam2.1-tiny-decoder.onnx`) |
+| Arquitectura | Conjunto de modelos ONNX de vision: RIFE (interpolacion de fotogramas), SPAN (superresolucion), SAM 2.1 Hiera Tiny (segmentacion, encoder + decoder) |
+| Parametros totales | no disponible (solo se indica el tamano de cada fichero ONNX: 22,8 MB, 1,7 MB, 109,5 MB y 16,4 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible; los ficheros se distribuyen en ONNX sin cuantizacion declarada |
+| Idiomas soportados | no disponible (modelos de vision, sin procesamiento de lenguaje) |
+| Licencia | Mixta permisiva: RIFE 4.26 MIT; SPAN x2 Apache-2.0; SAM 2.1 tiny Apache-2.0; cambios de exportacion bajo Apache-2.0 §4(b) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo unico sino cuatro artefactos ONNX derivados de proyectos de terceros. RIFE 4.26 es una red de interpolacion de fotogramas basada en flujo optico y warping, exportada sin el paso de ensemble que suele usar la implementacion de referencia. SPAN es una red de superresolucion de imagenes (preentrenamiento oficial 2x) orientada a eficiencia computacional. SAM 2.1 Hiera Tiny es el segmentador de video de Meta, dividido en un encoder (Hiera Tiny) y un decoder separado, lo que permite reutilizar el encoder entre fotogramas y abaratar la inferencia en video.
+El repositorio agrupa tres familias de modelos independientes, cada una con su propia arquitectura:
 
-No se publican datos sobre el numero de tokens, composicion del dataset, ni procesos de RLHF o DPO, porque ninguno de estos modelos es un modelo de lenguaje. Tampoco se documenta si los ONNX se exportaron con opset concreto, si se aplicaron optimizaciones como fusion de operadores o si se cuantizaron los pesos. La innovacion tecnica del repositorio es de empaquetado: verificacion SHA-256 por archivo, licencias individuales preservadas en archivos `LICENSE-*.txt` y descarga bajo demanda desde la aplicacion.
+- **RIFE 4.26** (`rife-4.26.onnx`, 22,8 MB, MIT): red de interpolacion de fotogramas de Practical-RIFE, exportada a ONNX sin el pase de ensemble. Se usa para generar fotogramas intermedios y aumentar la tasa de fotogramas de video.
+- **SPAN x2** (`span-x2.onnx`, 1,7 MB, Apache-2.0): red de superresolucion x2 del proyecto SPAN (pretrain oficial 2x). Las convoluciones reparametrizadas de SPAN se fusionaron en convoluciones simples durante la exportacion.
+- **SAM 2.1 Hiera Tiny** (`sam2.1-tiny-encoder.onnx`, 109,5 MB, y `sam2.1-tiny-decoder.onnx`, 16,4 MB, Apache-2.0): modelo de segmentacion de video de Meta, dividido en encoder de imagen y decoder de mascaras para su ejecucion en ONNX.
+
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF/DPO, porque los modelos no se han entrenado en este repositorio: son exportaciones de pesos ya entrenados por sus autores originales. Los unicos cambios declarados son la exportacion a ONNX, la fusion de convoluciones en SPAN y la separacion encoder/decoder en SAM 2.1.
 
 ## Capacidades
 
-- Interpolacion de fotogramas de video (RIFE 4.26): genera fotogramas intermedios entre dos fotogramas consecutivos para aumentar la tasa de refresco o crear camara lenta.
-- Superresolucion de imagen 2x (SPAN): aumenta la resolucion espacial de una imagen por un factor de 2.
-- Segmentacion de video (SAM 2.1 Hiera Tiny): segmentacion guiada por prompts (puntos, cajas o mascaras) sobre secuencias de video, con encoder y decoder separados.
-- Ejecucion en ONNX Runtime: los cuatro artefactos estan en formato ONNX, lo que permite desplegarlos en CPU, GPU o aceleradores compatibles.
-- Verificacion de integridad: cada archivo incluye hash SHA-256 para comprobar que la descarga no se ha corrompido o manipulado.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues, porque no es un modelo de lenguaje.
+- Interpolacion de fotogramas de video (RIFE 4.26), sin pase de ensemble.
+- Superresolucion de imagen x2 (SPAN x2).
+- Segmentacion de imagen y video mediante SAM 2.1 Hiera Tiny, con encoder y decoder separados.
+- Ejecucion portable en ONNX Runtime y otros runtimes compatibles con ONNX.
+- Verificacion de integridad de cada fichero mediante SHA-256 publicado en la model card.
+- Descarga bajo demanda desde la aplicacion Lanterna Studio.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, capacidades multilingues ni modo de razonamiento.
 
 ## Casos de uso
 
-- Postproduccion de video: RIFE 4.26 permite duplicar la tasa de fotogramas de un clip (por ejemplo, de 30 a 60 fps) para mejorar la fluidez o generar camara lenta, integrado en la aplicacion Lanterna Studio.
-- Restauracion de material de archivo: SPAN 2x puede aumentar la resolucion de imagenes o fotogramas antiguos antes de su reedicion, con un coste computacional bajo por su tamano reducido (1,7 MB).
-- Rotoscopia y seguimiento de objetos: SAM 2.1 Hiera Tiny permite segmentar un objeto a lo largo de un video usando prompts, util para composicion, eliminacion de fondo o efectos.
-- Edicion asistida en aplicaciones de escritorio: el empaquetado ONNX con verificacion SHA-256 facilita la descarga bajo demanda en una app de escritorio sin embeber los modelos en el instalador.
-- Prototipado de pipelines de vision: los cuatro modelos sirven como bloques de referencia para construir demos de interpolacion, superresolucion y segmentacion sobre ONNX Runtime.
-- Educacion y experimentacion: el repositorio documenta tamanos, licencias y hashes, lo que lo hace util como ejemplo de buena practica de distribucion de modelos de terceros.
+- **Interpolacion de video para contenido a 60 fps o superior**: RIFE 4.26 genera fotogramas intermedios a partir de video de menor tasa, util en edicion y postproduccion dentro de Lanterna Studio.
+- **Mejora de resolucion de material de baja calidad**: SPAN x2 duplica la resolucion de imagenes o fotogramas, adecuado para previsualizaciones o material de archivo.
+- **Segmentacion de objetos en video**: SAM 2.1 tiny permite generar mascaras de objetos y seguirlos entre fotogramas, util para rotoscopia o efectos.
+- **Procesamiento local en escritorio**: al ser ONNX y pesar en conjunto unos 150 MB, el paquete se integra en aplicaciones de escritorio sin GPU de gran memoria.
+- **Pipelines de postproduccion automatizada**: la separacion encoder/decoder de SAM 2.1 permite reutilizar el encoder entre fotogramas y reducir coste computacional.
+- **Distribucion verificable de modelos**: el listado de SHA-256 permite a la aplicacion comprobar que los modelos descargados no han sido manipulados.
+- **Integracion en herramientas de terceros con licencias permisivas**: al ser MIT y Apache-2.0, los modelos pueden incorporarse en productos comerciales respetando las atribuciones.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Por tamano de artefacto, RIFE 4.26 (22,8 MB) y SPAN 2x (1,7 MB) son ligeros y caben en cualquier GPU consumer; SAM 2.1 Hiera Tiny encoder (109,5 MB) y decoder (16,4 MB) requieren mas memoria por las activaciones de video, pero siguen siendo manejables en GPU de gama media.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) deberia poder ejecutar los cuatro modelos; para SAM 2.1 en video se recomienda una GPU dedicada.
-- Cabe en GPU consumer: si, por el tamano de los artefactos; no se documentan requisitos minimos.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML, CoreML, TensorRT); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de vision.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; por tamano de ficheros, RIFE (22,8 MB), SPAN (1,7 MB) y SAM 2.1 tiny (125,9 MB entre encoder y decoder) son ejecutables en GPU consumer de gama media y en CPU.
+- GPU recomendadas: no disponible; por tamano, cualquier GPU con soporte ONNX Runtime (incluidas RTX 3060 o superiores) deberia ser suficiente.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM para SAM 2.1 tiny; RIFE y SPAN son mucho mas ligeros.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), integracion directa en la aplicacion Lanterna Studio; no se mencionan vLLM, llama.cpp ni Ollama, que no aplican a modelos de vision ONNX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Lanterna Studio — AI models (este repo) | Coleccion ONNX (RIFE + SPAN + SAM 2.1) | No disponible | No aplica | Mixta (MIT + Apache-2.0) | Hugging Face, 0 descargas |
-| Practical-RIFE (original) | Interpolacion de fotogramas | No disponible | No aplica | MIT | GitHub |
-| SPAN (original) | Superresolucion | No disponible | No aplica | Apache-2.0 | GitHub |
-| SAM 2.1 (original de Meta) | Segmentacion de video | Variantes Tiny a Large | No aplica | Apache-2.0 | GitHub, Hugging Face |
+| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lanterna Studio Models (RIFE 4.26 + SPAN x2 + SAM 2.1 tiny) | Paquete ONNX de vision para video | 0,2 GB en total | MIT y Apache-2.0 (mixta) | Hugging Face (loginex/lanterna-studio-models) |
+| Practical-RIFE 4.26 original | Interpolacion de fotogramas | 22,8 MB aprox. | MIT | GitHub hzwer/Practical-RIFE |
+| SPAN original | Superresolucion | 1,7 MB aprox. | Apache-2.0 | GitHub hongyuanyu/SPAN |
+| SAM 2.1 Hiera Tiny original | Segmentacion de video | 125,9 MB aprox. | Apache-2.0 | GitHub facebookresearch/sam2 |
 
-La comparativa relevante es con los proyectos originales, ya que este repositorio solo reempaqueta sus pesos en ONNX. La ventaja del repositorio es la verificacion SHA-256 y la separacion encoder/decoder de SAM 2.1; la desventaja es la ausencia de documentacion sobre opset, optimizaciones y rendimiento.
+La comparativa se limita a los proyectos de origen, ya que el repositorio no incluye modelos propios ni reentrenados. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes; cualquier uso en esos ambitos es inadecuado.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto o idioma porque no aplican a estos modelos de vision.
-- La licencia agregada es "mixed-permissive" pero cada archivo tiene su propia licencia; es imprescindible revisar los `LICENSE-*.txt` antes de uso comercial, especialmente si se redistribuyen los pesos.
-- El autor declara que no hay reentrenamiento; cualquier mejora o ajuste corre por cuenta del usuario.
-- No se documenta el opset ONNX ni la compatibilidad con versiones concretas de ONNX Runtime, lo que puede provocar fallos de carga en entornos no probados.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-10), por lo que no hay evidencia de uso en produccion ni de mantenimiento continuo.
-- La fecha de creacion (2026) es posterior a la fecha actual en muchos entornos; conviene verificar la integridad y procedencia antes de confiar en los hashes publicados.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- No se han publicado benchmarks ni metricas de calidad en la informacion disponible.
+- RIFE se exporta sin el pase de ensemble, lo que puede reducir ligeramente la calidad frente a la version original con ensemble.
+- SPAN solo ofrece factor x2 en este paquete; no hay variantes x4 u otras.
+- SAM 2.1 corresponde a la variante Hiera Tiny, la mas pequena de la familia, con menor precision que las variantes mayores.
+- Las licencias son permisivas (MIT y Apache-2.0), pero cada modelo conserva la licencia de sus autores y requiere mantener los avisos correspondientes en caso de redistribucion.
+- El repositorio no incluye NOTICE de los proyectos originales; los cambios de exportacion se declaran bajo Apache-2.0 §4(b).
+- El uso esta pensado para la aplicacion Lanterna Studio; no hay documentacion de API publica ni de pipeline de inferencia independiente.
+- No se dispone de informacion sobre sesgos, alucinacion ni idiomas, al no ser modelos de lenguaje.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/loginex/lanterna-studio-models
-- Practical-RIFE (RIFE 4.26): https://github.com/hzwer/Practical-RIFE
+- Practical-RIFE: https://github.com/hzwer/Practical-RIFE
 - SPAN: https://github.com/hongyuanyu/SPAN
 - SAM 2.1: https://github.com/facebookresearch/sam2

@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Mexes/booru-scene-model-v2",
+  "slug": "mexes-booru-scene-model-v2",
+  "author": "Mexes",
+  "url": "https://huggingface.co/Mexes/booru-scene-model-v2",
+  "created_at": "2026-12-18T21:18:12.000Z",
+  "updated_at": "2026-12-18T23:09:31.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "danbooru",
+    "booru",
+    "anime",
+    "tags",
+    "prompt-engineering",
+    "text-to-image",
+    "scene-generation",
+    "not-for-all-audiences",
+    "text-generation",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 37197257,
+  "storage_human": "37 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Philippe Mexès — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Philippe_Mex%C3%A8s",
+      "snippet": "Mexes à l' AC Milan avec Taiwo. Le 19 octobre, il entre en jeu lors du match de Ligue des champions contre le BATE Borissov en …Read more"
+    },
+    {
+      "title": "Philippe Mexès - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Philippe_Mex%C3%A8s",
+      "snippet": "Philippe Mexes' brilliant overhead-kick seals last 16 place for Milan\". The Daily Telegraph. London. 22 November 2012. Retrieved 22 …Read more"
+    },
+    {
+      "title": "Booru Tags to Natural Language - Open Source Dataset - Civitai",
+      "url": "https://civitai.com/articles/37490/booru-tags-to-natural-language-open-source-dataset",
+      "snippet": "27.10.2026 ... DATASET: https://huggingface.co/datasets/Mexes/booru-tags-to-natural-language ... Writing and review: one AI model wrote a kind and a phrase for ..."
+    },
+    {
+      "title": "Philippe Mexès - Profil du joueur | Transfermarkt",
+      "url": "https://www.transfermarkt.fr/philippe-mexes/profil/spieler/5422",
+      "snippet": "Philippe Mexès ancien joueur de France Défenseur central récemment à {nom complet du club} * 30 mars 1982 à Toulouse, France"
+    },
+    {
+      "title": "«J’ai fait des économies, je paierai le restaurant !», les ...",
+      "url": "https://www.lefigaro.fr/sports/football/ligue-1/j-ai-fait-des-economies-je-paierai-le-restaurant-les-retrouvailles-touchantes-entre-guy-roux-et-philippe-mexes-20261212?msockid=0effb1d2319d68442e07a9e130a569e3",
+      "snippet": "6 days ago · LE SCAN SPORT - Le légendaire entraîneur de l’AJ Auxerre a rencontré son ancien joueur Philippe Mexès après de …Read more"
+    }
+  ]
+}

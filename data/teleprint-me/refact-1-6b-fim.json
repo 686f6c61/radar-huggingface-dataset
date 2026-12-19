@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "teleprint-me/refact-1.6b-fim",
+  "slug": "teleprint-me-refact-1-6b-fim",
+  "author": "teleprint-me",
+  "url": "https://huggingface.co/teleprint-me/refact-1.6b-fim",
+  "created_at": "2023-09-25T19:42:58.000Z",
+  "updated_at": "2026-12-18T21:30:15.000Z",
+  "license": "bigscience-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "nlp",
+    "code",
+    "text-generation",
+    "en",
+    "dataset:bigcode/the-stack-dedup",
+    "dataset:rombodawg/2XUNCENSORED_MegaCodeTraining188k",
+    "dataset:bigcode/commitpackft",
+    "base_model:refactai/Refact-1_6B-fim",
+    "base_model:quantized:refactai/Refact-1_6B-fim",
+    "license:bigscience-openrail-m",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 99,
+  "trending_score": 0,
+  "parameters": 1585842176,
+  "parameters_human": "1.59B",
+  "storage_bytes": 24415867168,
+  "storage_human": "24.4 GB",
+  "context_length": 4096,
+  "base_model": "smallcloudai/Refact-1_6B-fim",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

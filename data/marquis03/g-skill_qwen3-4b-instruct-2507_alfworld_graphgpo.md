@@ -2,107 +2,119 @@
 
 ## Resumen
 
-G-Skill Qwen3-4B-Instruct-2507 ALFWorld GraphGPO es un checkpoint de politica (policy checkpoint) del paso 140 resultado del entrenamiento con aprendizaje por refuerzo agéntico sobre el modelo base Qwen3-4B-Instruct-2507. Lo publica el autor Marquis03 en el contexto del trabajo G-Skill (GraphGPO), desarrollado por investigadores de la Universidad de Xiamen (XMUDeepLIT), y está especializado en la resolución de tareas del benchmark ALFWorld, un entorno de manipulación de objetos en texto donde el agente debe completar tareas domésticas mediante comandos de alto nivel.
+G-Skill Qwen3-4B-Instruct-2507 ALFWorld GraphGPO es un checkpoint de politica (step 140) obtenido mediante aprendizaje por refuerzo agéntico sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. Lo publica el usuario Marquis03 en el contexto del proyecto G-Skill (GraphGPO), un metodo de evolucion de habilidades ancladas en grafos para RL agéntico, desarrollado por investigadores de la Universidad de Xiamen (XMUDeepLIT) y colaboradores, con paper asociado (arXiv:2611.36935).
 
-El modelo no es un LLM de propósito general: es un agente entrenado específicamente para navegar entornos textuales, ejecutar acciones (ir a, coger, calentar, limpiar, colocar) y completar objetivos compuestos. Su relevancia radica en que demuestra que un modelo de 4.400 millones de parámetros, tras 140 pasos de RL con GraphGPO, alcanza un 91,9 % de éxito medio en ALFWorld con cinco semillas, superando ampliamente a los agentes basados en prompting y a los entrenados con GRPO clásico.
+El modelo esta especializado en la resolucion de tareas del benchmark ALFWorld, un entorno de tareas domesticas textuales de tipo textworld donde el agente debe navegar, recoger, calentar, enfriar, limpiar y colocar objetos siguiendo instrucciones en lenguaje natural. La innovacion clave es el uso de un banco congelado de 1668 grafos de tareas persistentes (`skill_graphs.tar.gz`) que se combinan con el checkpoint para guiar la politica durante la evaluacion.
 
-La arquitectura subyacente es la de Qwen3-4B-Instruct-2507 (transformer denso decoder-only), y el artefacto incluye además un banco de grafos de habilidades congelado (`skill_graphs.tar.gz`) con 1668 grafos de tarea persistentes que se usan durante la evaluación para guiar la política.
+Es relevante porque demuestra que un modelo de 4.4B parametros, ajustado con GraphGPO durante 140 pasos (16 tareas por lote, 8 rollouts por tarea), alcanza un 91,9 ± 1,1% de exito medio en ALFWorld en una evaluacion de 5 semillas, con resultados especialmente altos en Pick (96,6%), Look (100,0%) y Clean (94,8%). El repo pesa 8,8 GB e incluye pesos safetensors y el archivo de grafos de habilidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (hereda Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.411.424.256 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors, sin GGUF publicado) |
-| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base Qwen3 soporta multilingue, pero la ficha no lo detalla) |
+| Arquitectura | Transformer (Qwen3), decoder-only, fine-tuning con RL agéntico (GraphGPO) |
+| Parametros totales | 4.411.424.256 (~4,4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas en el repo) |
+| Idiomas soportados | no disponible (heredados del modelo base Qwen3-4B-Instruct-2507, no declarados explicitamente) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers); incluye `skill_graphs.tar.gz` |
+| Formato de pesos | safetensors (libreria transformers) + `skill_graphs.tar.gz` |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Backend de RL | GraphGPO + G-Skill |
+| Pasos de entrenamiento | 140 (16 tareas/lote, 8 rollouts/tarea) |
+| Banco de habilidades congelado | 1668 grafos de tareas persistentes en step 140 |
+| Tamano del repo | 8,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only denso de 4.400 millones de parámetros. Sobre esta base se aplica un proceso de RL agéntico con el backend GraphGPO + G-Skill, ejecutado durante 140 pasos de entrenamiento con lotes de 16 tareas y 8 rollouts por tarea. El resultado es un checkpoint de política que interactúa con el entorno ALFWorld mediante acciones textuales.
+El checkpoint parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de ~4,4B parametros de la familia Qwen3, y se ajusta mediante GraphGPO, una variante de optimizacion de politica con recompensas de grupo (familia GRPO) aumentada con grafos de habilidades persistentes. El entrenamiento se realiza sobre el entorno ALFWorld con 140 pasos, 16 tareas por lote y 8 rollouts por tarea, lo que suma 17.920 trayectorias de entrenamiento aproximadamente.
 
-La innovación principal es el uso de grafos de habilidades persistentes (skill graphs): en el paso 140 se congelan 1668 grafos de tarea que actúan como memoria estructurada de habilidades reutilizables. GraphGPO (Graph-Grounded Policy Optimization) emplea estos grafos para fundamentar la optimización de la política, en lugar de depender únicamente de recompensas escalares por episodio como en GRPO. El artefacto `skill_graphs.tar.gz` se carga directamente durante la evaluación sin extracción manual. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO adicional.
+La innovacion tecnica del metodo G-Skill es la evolucion de un banco de grafos de tareas (skill graphs) que se congela al final del entrenamiento (1668 grafos en el step 140) y se carga junto con los pesos durante la evaluacion. Este banco actua como memoria estructurada de habilidades reutilizables, guiando la politica en la resolucion de tareas sin necesidad de reentrenar. No se dispone de informacion detallada sobre la composicion del dataset de RL, la presencia de RLHF/DPO adicional o innovaciones de atencion especificas; los datos disponibles se limitan a la configuracion de RL descrita.
 
 ## Capacidades
 
-- Ejecución de tareas de manipulación de objetos en entornos textuales (ALFWorld): ir a ubicaciones, coger, calentar, enfriar, limpiar, colocar y examinar objetos.
-- Planificación multi-paso para objetivos compuestos (por ejemplo, "calienta un tomate y colócalo en el frigorífico").
-- Navegación y búsqueda en entornos con múltiples habitaciones y contenedores.
-- Razonamiento agéntico guiado por grafos de habilidades persistentes.
-- Generación de texto y conversación (heredadas del modelo base Qwen3-4B-Instruct-2507).
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no confirmadas en la información disponible.
-- Modo thinking: no confirmado en la información disponible.
+- Generacion de texto y razonamiento en el dominio de tareas domesticas de ALFWorld (navegacion, manipulacion de objetos, acciones de pick, clean, cool, look, heat y pick2).
+- Ejecucion de politicas agénticas multi-paso en entornos textuales: el modelo produce acciones secuenciales guiadas por el banco de grafos de habilidades.
+- Seguimiento de instrucciones en lenguaje natural típicas de ALFWorld (por ejemplo, "coloca la taza limpia en la encimera").
+- Integracion con el banco de skill graphs (`skill_graphs.tar.gz`) como componente externo de memoria de habilidades.
+- Capacidades heredadas del modelo base Qwen3-4B-Instruct-2507 (generacion de texto general, codigo, matematicas) potencialmente degradadas por el ajuste especifico de dominio; no se documentan en la model card.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la model card; heredado del base si el fine-tuning no lo elimina.
+- Capacidades multilingues: no disponible (no declaradas).
+- Modo thinking / vision / audio: no disponible.
 
 ## Casos de uso
 
-- Evaluación de agentes en ALFWorld: el modelo se usa directamente con el evaluador de 5 semillas del repositorio G-Skill para reproducir el 91,9 % de éxito reportado, cargando pesos y `skill_graphs.tar.gz` en el mismo directorio.
-- Investigación en RL agéntico: sirve como checkpoint de referencia para comparar GraphGPO frente a GRPO y otras variantes de optimización de política en entornos textuales.
-- Desarrollo de asistentes domésticos simulados: el agente puede integrarse en simuladores de hogar para prototipar flujos de instrucciones de alto nivel antes de trasladarlos a robótica real.
-- Benchmarking de modelos pequeños en tareas agénticas: con 4.400 millones de parámetros y licencia MIT, es adecuado para medir la eficiencia de políticas pequeñas frente a modelos mucho mayores.
-- Generación de datos de trayectorias: las ejecuciones del agente pueden usarse para recolectar trayectorias etiquetadas para SFT o para entrenar modelos de recompensa.
-- Estudio de memoria estructurada en agentes: el banco de 1668 grafos permite analizar cómo la memoria de habilidades influye en la generalización a tareas no vistas.
-- Base para fine-tuning en otros entornos textuales (WebShop, TextCraft): el mismo pipeline G-Skill se ha aplicado a WebShop con el mismo backbone, lo que facilita la transferencia.
+- Evaluacion y reproduccion de resultados de investigacion en ALFWorld: cargar el checkpoint junto con `skill_graphs.tar.gz` y ejecutar el evaluador de 5 semillas del repositorio G-Skill para reproducir el 91,9% de exito medio. Es el uso principal previsto por los autores.
+- Investigacion en RL agéntico con grafos de habilidades: usar este checkpoint como punto de partida o referencia para comparar GraphGPO frente a GRPO y otras variantes en entornos textuales.
+- Desarrollo de agentes para entornos simulados de tareas domesticas: el modelo puede servir como politica base en entornos textworld o simuladores de hogar para experimentar con planificacion de acciones secuenciales.
+- Benchmarking de metodos de evolucion de habilidades: el banco de 1668 grafos congelados permite estudiar como la estructura de grafos afecta el rendimiento por subtarea (Pick, Clean, Cool, Look, Heat, Pick2).
+- Fine-tuning posterior sobre dominios relacionados: al estar bajo licencia MIT y con pesos safetensors, se puede reentrenar sobre otros entornos agénticos (por ejemplo, WebShop, para el que existen checkpoints hermanos en la misma familia).
+- Generacion de datos sinteticos de trayectorias agénticas: ejecutar el modelo en ALFWorld para recolectar rollouts etiquetados y construir datasets de SFT o RL para modelos mas pequenos.
+- Educacion y demos de agentes RL: por su tamano (4,4B) y licencia permisiva, es adecuado para demostraciones en entornos academicos con una sola GPU consumer.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card para ALFWorld (media de 5 semillas):
+Resultados publicados en la model card (evaluacion de 5 semillas en ALFWorld, step 140):
 
-| Tarea | Tasa de exito (%) |
+| Tarea | Exito (%) |
 |---|---|
+| ALFWorld All | 91,9 ± 1,1 |
 | Pick | 96,6 |
 | Clean | 94,8 |
 | Cool | 78,4 |
 | Look | 100,0 |
 | Heat | 86,3 |
 | Pick2 | 95,0 |
-| **ALFWorld All** | **91,9 ± 1,1** |
 
-No se han publicado en la información disponible resultados comparativos directos frente a GRPO u otros métodos en la misma tabla, aunque la model card referencia checkpoints GRPO del mismo backbone como artefactos relacionados.
+No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparativas numericas con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8,8 GB solo para pesos (el repositorio ocupa 8,8 GB), más overhead de activaciones y KV cache; en la práctica, entre 10 y 12 GB en bf16.
-- En cuantización de 8 bits: alrededor de 4,5-5 GB; en 4 bits: alrededor de 2,5-3 GB (estimaciones, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para evaluación a gran escala; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para inferencia en bf16.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) en bf16 ajustado, y en GPUs de 8-12 GB con cuantización.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; el evaluador oficial requiere el repositorio G-Skill y el fichero `skill_graphs.tar.gz`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 9-10 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda al menos 12-16 GB.
+- VRAM estimada con cuantizacion de 8 bits: ~5-6 GB; con 4 bits: ~3-4 GB (cuantizaciones no publicadas en el repo, pero aplicables con herramientas estandar sobre safetensors).
+- GPU recomendadas para evaluacion completa: A100 40GB, H100 80GB o RTX 4090 24GB para inferencia en bf16; GPUs consumer de 16 GB (RTX 4080, RTX 4060 Ti 16GB) son suficientes en cuantizacion 8 bits.
+- Cabe en GPU consumer: si, en RTX 4090, RTX 4080, RTX 3090 y similares con >=16 GB en bf16, o en GPUs de 8-12 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada en el repo); vLLM, llama.cpp, Ollama y TGI no estan documentados para este checkpoint, aunque al ser safetensors de Qwen3 son compatibles con las herramientas habituales previa conversion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota: la evaluacion requiere ademas cargar `skill_graphs.tar.gz` (1668 grafos) junto con los pesos; el repo completo ocupa 8,8 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Benchmark | Metodo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmark ALFWorld | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| G-Skill Qwen3-4B ALFWorld GraphGPO (este) | 4,41 B | ALFWorld All 91,9 ± 1,1 % | GraphGPO | MIT | Hugging Face |
-| G-Skill Qwen3-4B ALFWorld GRPO | 4,41 B | No disponible en la informacion | GRPO | MIT | Hugging Face |
-| G-Skill Qwen2.5-3B ALFWorld GraphGPO | ~3 B | No disponible en la informacion | GraphGPO | MIT | Hugging Face |
-| G-Skill Qwen2.5-3B ALFWorld GRPO | ~3 B | No disponible en la informacion | GRPO | MIT | Hugging Face |
+| G-Skill Qwen3-4B-Instruct-2507 ALFWorld GraphGPO (este) | ~4,4B | no disponible | 91,9 ± 1,1% (5 semillas) | MIT | Hugging Face |
+| G-Skill Qwen3-4B-Instruct-2507 ALFWorld GRPO | ~4,4B | no disponible | no disponible en esta ficha | MIT | Hugging Face (Marquis03) |
+| G-Skill Qwen2.5-3B-Instruct ALFWorld GraphGPO | ~3B | no disponible | no disponible en esta ficha | MIT | Hugging Face (Marquis03) |
+| G-Skill Qwen2.5-3B-Instruct ALFWorld GRPO | ~3B | no disponible | no disponible en esta ficha | MIT | Hugging Face (Marquis03) |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible cuantificar la mejora de GraphGPO frente a GRPO con cifras.
+Los checkpoints hermanos de la misma familia (GRPO y GraphGPO sobre Qwen2.5-3B y Qwen3-4B, y las variantes WebShop) permiten comparar directamente el efecto de GraphGPO frente a GRPO y del backbone Qwen3-4B frente a Qwen2.5-3B, aunque los resultados numericos de esos checkpoints no se detallan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está entrenado para ALFWorld y su rendimiento fuera de ese entorno (u otros entornos textuales) no está garantizado.
-- Dependencia del banco de grafos: la evaluación oficial requiere `skill_graphs.tar.gz`; sin él, el comportamiento de la política puede degradarse.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al heredar Qwen3-4B-Instruct-2507, puede arrastrar los sesgos del modelo base.
-- Riesgo de alucinación: en entornos agénticos, el modelo puede generar acciones no válidas o referirse a objetos/ubicaciones inexistentes, lo que provoca fallos de episodio.
-- Tareas con peor rendimiento: Cool (78,4 %) y Heat (86,3 %) son las más débiles, lo que sugiere dificultades con transformaciones de estado de objetos.
-- Contexto e idiomas: no se especifican en la ficha; el uso en producción multilingüe requeriría validación adicional.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que conviene revisar.
-- Checkpoint de investigación: es un paso 140 de un proceso de RL, no un modelo afinado para producción general; se recomienda validación exhaustiva antes de desplegarlo.
+- Especializacion estrecha: el checkpoint esta ajustado exclusivamente para ALFWorld; su rendimiento fuera de ese dominio (generacion general, codigo, matematicas) no esta documentado y puede estar degradado respecto al modelo base.
+- Dependencia del banco de grafos: la evaluacion requiere cargar `skill_graphs.tar.gz`; usar solo los pesos safetensors sin los grafos puede reducir el rendimiento de forma significativa, ya que el metodo G-Skill se apoya en ellos.
+- Tarea Cool con rendimiento mas bajo (78,4%), lo que indica debilidad relativa en subtareas de enfriamiento de objetos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; heredados potencialmente del modelo base Qwen3-4B-Instruct-2507.
+- Riesgo de alucinacion: no evaluado en la model card; en entornos agénticos, las acciones invalidas o inexistentes pueden provocar fallos de tarea.
+- Limitaciones de contexto e idioma: no declaradas; el modelo esta entrenado sobre instrucciones en ingles de ALFWorld, por lo que el soporte multilingue no esta garantizado.
+- Restricciones de licencia: MIT, permite uso comercial y modificacion con atribucion; no obstante, el uso comercial en produccion fuera de ALFWorld no esta validado.
+- Caveat de produccion: es un checkpoint de investigacion (step 140 de un entrenamiento de RL), no un modelo afinado para despliegue general; se recomienda validar en el entorno objetivo antes de usarlo en sistemas reales.
+- No se documentan cuantizaciones oficiales ni recetas de despliegue en vLLM/Ollama/TGI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_ALFWorld_GraphGPO
+- Hugging Face: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_ALFWorld_GraphGPO
 - Paper (arXiv): https://arxiv.org/abs/2611.36935
-- Repositorio GitHub: https://github.com/XMUDeepLIT/G-Skill
-- Página del proyecto: https://xmudeeplit.github.io/G-Skill/
+- Repositorio GitHub del proyecto: https://github.com/XMUDeepLIT/G-Skill
+- Pagina del proyecto: https://xmudeeplit.github.io/G-Skill/
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Checkpoint GRPO del mismo backbone: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_ALFWorld_GRPO
-- Checkpoint GraphGPO con Qwen2.5-3B: https://huggingface.co/Marquis03/G-Skill_Qwen2.5-3B-Instruct_ALFWorld_GraphGPO
-- Checkpoint GraphGPO en WebShop: https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_GraphGPO
-- Dataset SFT de WebShop: https://huggingface.co/datasets/Marquis03/G-Skill_WebShop_SFT_Data
+- Checkpoint hermano (Qwen3-4B ALFWorld GRPO): https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_ALFWorld_GRPO
+- Checkpoint hermano (Qwen2.5-3B ALFWorld GraphGPO): https://huggingface.co/Marquis03/G-Skill_Qwen2.5-3B-Instruct_ALFWorld_GraphGPO
+- Checkpoint hermano (Qwen2.5-3B ALFWorld GRPO): https://huggingface.co/Marquis03/G-Skill_Qwen2.5-3B-Instruct_ALFWorld_GRPO
+- Checkpoint hermano (Qwen2.5-3B WebShop GRPO): https://huggingface.co/Marquis03/G-Skill_Qwen2.5-3B-Instruct_WebShop_GRPO
+- Checkpoint hermano (Qwen2.5-3B WebShop GraphGPO): https://huggingface.co/Marquis03/G-Skill_Qwen2.5-3B-Instruct_WebShop_GraphGPO
+- Checkpoint hermano (Qwen3-4B WebShop SFT): https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_SFT
+- Checkpoint hermano (Qwen3-4B WebShop GRPO): https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_GRPO
+- Checkpoint hermano (Qwen3-4B WebShop GraphGPO): https://huggingface.co/Marquis03/G-Skill_Qwen3-4B-Instruct-2507_WebShop_GraphGPO
+- Dataset SFT WebShop: https://huggingface.co/datasets/Marquis03/G-Skill_WebShop_SFT_Data

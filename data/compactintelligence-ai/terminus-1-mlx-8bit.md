@@ -2,102 +2,87 @@
 
 ## Resumen
 
-Terminus 1 es un modelo de lenguaje multilingue de 1.700 millones de parametros desarrollado por Compact Intelligence. Esta ficha corresponde a la variante MLX de 8 bits, un build cuantizado pensado especificamente para ejecutarse en Apple Silicon mediante la libreria `mlx-lm`. El modelo destaca por cubrir nueve idiomas, con especial enfasis en lenguas indias (hindi, bengali, tamil, telugu, kannada, malayalam, marathi y guyaratí) ademas del ingles, un ambito historicamente poco atendido en modelos de este tamano.
+Terminus 1 MLX 8-bit es una cuantización en 8 bits del modelo Terminus 1, desarrollado por Compact Intelligence, empaquetada en formato MLX para su ejecución en Apple Silicon. Terminus 1 es un modelo de lenguaje de 1,7 mil millones de parámetros con una arquitectura híbrida de atención por ventana deslizante y atención completa, orientado a generación de texto y conversación con soporte para nueve idiomas, incluyendo inglés y ocho idiomas índicos (hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés y malabar).
 
-La arquitectura emplea atencion hibrida con ventana deslizante de 512 tokens combinada con atencion completa en un patron de 3 capas deslizantes por cada capa de atencion completa, sobre 28 capas totales y una dimension oculta de 2048. El modelo soporta una longitud de contexto de 32.768 tokens y un vocabulario de 65.536 entradas. Su relevancia actual radica en ofrecer una alternativa compacta y ejecutable en hardware de consumo (Macs de 8 a 16 GB) para aplicaciones multilingues que incluyan idiomas del subcontinente indio.
+Esta variante de 8 bits reduce el peso de los pesos a 1,7 GB y un pico de memoria de 1,92 GB, lo que permite ejecutarlo en Macs con 16 GB de RAM o más con una pérdida de calidad mínima respecto al modelo BF16 de referencia (3,4 GB). Es relevante porque ofrece un equilibrio entre fidelidad numérica y consumo de memoria en hardware de consumo de Apple, con una licencia abierta propia (Compact Open Model License v1.0) y disponibilidad en múltiples formatos (BF16, GGUF, MLX, ONNX).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion hibrida (sliding-window + atencion completa) |
-| Parametros totales | 1,7B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | 8 bits (MLX, modo affine, group size 64, 8,50 bits por peso); existen builds adicionales en 4 bits, BF16 y ONNX |
-| Idiomas soportados | Ingles, hindi, bengali, tamil, telugu, kannada, malayalam, marathi y guyaratí |
+| Arquitectura | Transformer híbrido: 28 capas (7 bloques de [3 ventana deslizante + 1 atención completa]) |
+| Parámetros totales | 1,7B |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana deslizante de 512 tokens por capa) |
+| Tipos de cuantización | 8-bit MLX (8,50 bits por peso, group size 64, modo affine); el modelo base ofrece también 4-bit, BF16, GGUF y ONNX |
+| Idiomas soportados | inglés, hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar |
 | Licencia | Compact Open Model License v1.0 |
-| Formato de pesos | MLX safetensors (repo de 1,8 GB; pesos de 1,7 GB) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 28 capas con una dimension oculta de 2048 y un vocabulario de 65.536 tokens. La innovacion arquitectonica principal es la atencion hibrida: por cada bloque de tres capas con atencion de ventana deslizante de 512 tokens se intercala una capa de atencion completa, lo que reduce el coste computacional en contextos largos sin renunciar a la capacidad de atender globalmente a la secuencia. La atencion usa 8 cabezas de consulta y 2 cabezas KV (GQA con ratio 4:1), dimension de cabeza de 256 y una puerta de salida sigmoide.
+Terminus 1 emplea una arquitectura transformer con 28 capas organizadas en 7 bloques que alternan tres capas de atención de ventana deslizante (512 tokens) con una capa de atención completa. El tamaño oculto es de 2048, con 8 cabezas de consulta, 2 cabezas KV, dimensión de cabeza de 256 y una puerta de salida sigmoidea en la atención. El vocabulario es de 65.536 tokens. Esta combinación de atención local y global busca reducir el coste computacional de la atención en secuencias largas manteniendo acceso a contexto global en capas intercaladas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones de decodificacion especulativa. La variante aqui descrita es una cuantizacion de 8 bits del modelo base Terminus 1, con modo affine y group size de 64, que segun el autor pasa la comprobacion de identidad y genera texto coherente, aunque no es bit-identica a los pesos BF16 de referencia.
+No se ha proporcionado información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificación especulativa. La cuantización en 8 bits utiliza group size 64 y modo affine, con 8,50 bits por peso efectivos, lo que según el autor mantiene una generación coherente y supera la comprobación de identidad, aunque no es bit-idéntica al modelo BF16.
 
 ## Capacidades
 
-- Generacion de texto en nueve idiomas, con enfasis en ingles y ocho lenguas indias.
-- Razonamiento y conversacion multi-turno con contexto de hasta 32.768 tokens.
-- Atencion eficiente en contextos largos gracias a la ventana deslizante de 512 tokens combinada con capas de atencion completa.
-- Capacidad de mantener la identidad del modelo (comprobacion de identidad con decodificacion greedy: "I'm Terminus 1, an AI assistant developed by Compact Intelligence").
-- Ejecucion local en Apple Silicon mediante `mlx-lm`, con API de Python y CLI de generacion.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generación de texto y conversación multi-turno en inglés y ocho idiomas índicos.
+- Razonamiento y respuesta a preguntas en contexto conversacional.
+- Capacidad multilingüe nativa para hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés y malabar, además de inglés.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes multilingues en el subcontinente indio: el modelo puede gestionar conversaciones en hindi, bengali, tamil, telugu, kannada, malayalam, marathi y guyaratí ademas de ingles, lo que lo hace adecuado para aplicaciones de atencion al cliente o soporte en regiones donde estos idiomas son predominantes.
-- Ejecucion local en portatiles Apple Silicon: con 1,7 GB de pesos y un pico de memoria de 1,92 GB en un M2 de 8 GB, permite desplegar un asistente conversacional completamente offline en Macs de gama de entrada.
-- Generacion de texto en contextos largos: la ventana de 32.768 tokens permite resumir documentos extensos, analizar contratos o procesar conversaciones largas sin truncar informacion.
-- Prototipado rapido de aplicaciones de IA en desarrollo: el formato MLX y la libreria `mlx-lm` simplifican la integracion en scripts de Python y flujos de trabajo de investigacion en macOS.
-- Traduccion y transcripcion entre ingles y lenguas indias: el modelo puede emplearse como base para tareas de traduccion automatica o generacion de contenido multilingue en entornos con recursos limitados.
-- Despliegue en entornos con restricciones de conectividad: al ejecutarse localmente y no requerir conexion a la nube, es adecuado para aplicaciones en zonas con infraestructura de red limitada.
-- Evaluacion comparativa de cuantizaciones: al existir builds en 4 bits, 8 bits y BF16, sirve como caso de estudio para medir el impacto de la cuantizacion en calidad y memoria.
+- Atención al cliente en idiomas índicos: el modelo puede gestionar conversaciones multi-turno en hindi, bengalí, tamil y otros idiomas índicos, lo que lo hace adecuado para despliegues en mercados del sur de Asia con hardware Apple Silicon de gama media.
+- Asistentes locales en Mac: con 1,92 GB de pico de memoria, puede ejecutarse en un Mac con 16 GB de RAM para asistentes personales offline sin depender de la nube.
+- Generación de contenido multilingüe: redacción de textos y resúmenes en inglés y en los ocho idiomas índicos soportados para aplicaciones editoriales o de localización.
+- Prototipado rápido en Apple Silicon: gracias a la integración con `mlx-lm`, se puede cargar y ejecutar con unas pocas líneas de Python para experimentar con prompts y evaluar calidad antes de pasar a producción.
+- Educación y tutoría en idiomas regionales: respuestas conversacionales en idiomas índicos para plataformas educativas con requisitos de privacidad y ejecución local.
+- Evaluación comparativa de cuantizaciones: como build de referencia de 8 bits, sirve para medir la degradación frente a BF16 en tareas concretas antes de decidir el despliegue en 4 bits.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor unicamente reporta mediciones de memoria y comprobacion de identidad en un M2 de 8 GB:
-
-| Metrica | Valor |
-|---|---|
-| Pesos | 1,7 GB |
-| Memoria pico | 1,92 GB |
-| Bits por peso | 8,50 |
-| Group size | 64 |
-| Modo | affine |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 1,92 GB de pico en un M2 de 8 GB (medicion del autor); pesos de 1,7 GB.
-- GPU recomendadas: Apple Silicon (segun el autor, Macs de 16 GB o mas para esta variante de 8 bits; la variante de 4 bits esta pensada para Macs de 8 GB).
-- Cabe en GPU de consumo: si, en Macs con Apple Silicon; las GPU NVIDIA no son el objetivo de este build MLX (para ellas existen los builds GGUF y ONNX).
-- Opciones de despliegue: `mlx-lm` (CLI y Python), Ollama, LM Studio; tambien existen builds GGUF y ONNX del modelo base.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: 1,7 GB de pesos y 1,92 GB de pico de memoria en un M2 de 8 GB según el autor.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra); no está pensado para GPU NVIDIA por el formato MLX.
+- Cabe en GPU de consumo: sí, en Macs con 8 GB o más (el build de 4 bits ocupa 917 MB y 1,06 GB de pico; el de 8 bits requiere 16 GB o más según el autor para mayor comodidad).
+- Opciones de despliegue: `mlx-lm` (librería oficial para MLX); el modelo base dispone de builds GGUF (llama.cpp), ONNX y BF16.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables en la informacion proporcionada. La unica comparativa disponible es entre los distintos builds del propio Terminus 1:
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Terminus 1 MLX 8-bit | 1,7B | no disponible (ventana 512) | 9 (inglés + 8 índicos) | Compact Open Model License v1.0 | MLX safetensors |
+| Terminus 1 BF16 | 1,7B | no disponible (ventana 512) | 9 | Compact Open Model License v1.0 | safetensors |
+| Terminus 1 MLX 4-bit | 1,7B | no disponible (ventana 512) | 9 | Compact Open Model License v1.0 | MLX safetensors |
+| Terminus 1 GGUF | 1,7B | no disponible (ventana 512) | 9 | Compact Open Model License v1.0 | GGUF |
 
-| Build | Tamano | Memoria pico | Uso recomendado |
-|---|---:|---:|---|
-| 4-bit | 917 MB | 1,06 GB | Macs de 8 GB, el mas rapido |
-| 8-bit | 1,7 GB | 1,92 GB | 16 GB o mas, casi sin perdida |
-| BF16 | 3,4 GB | 3,5 GB | referencia |
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser un build cuantizado, no es bit-identico a BF16; las puntuaciones de benchmarks diferiran ligeramente de las del modelo de referencia.
-- No se dispone de informacion sobre sesgos conocidos ni sobre riesgos de alucinacion especificos del modelo.
-- La longitud de contexto efectiva puede verse afectada por la ventana deslizante de 512 tokens en las capas que la emplean, aunque las capas de atencion completa mitigan esta limitacion.
-- La licencia Compact Open Model License v1.0 es una licencia "other" con condiciones especificas; es necesario revisar el texto completo antes de uso comercial.
-- El modelo esta orientado a Apple Silicon; para otros entornos hay que usar los builds GGUF u ONNX.
-- No se dispone de informacion sobre soporte de tool calling, agentes o capacidades multimodales, por lo que no deben asumirse en produccion.
-- El recuento de parametros del repositorio no esta verificado; no se debe inferir el tamano de los pesos ni la VRAM a partir de el.
+- Al ser una cuantización en 8 bits, no es bit-idéntica al modelo BF16; las puntuaciones de benchmarks pueden diferir ligeramente respecto a la referencia.
+- La ventana deslizante de 512 tokens por capa limita el contexto efectivo en capas locales; no se especifica la longitud de contexto total soportada.
+- No hay información sobre sesgos conocidos ni sobre tasas de alucinación.
+- La licencia Compact Open Model License v1.0 es una licencia propia; es necesario revisar sus términos para uso comercial antes de desplegar en producción.
+- El formato MLX está restringido a Apple Silicon; para otros entornos debe usarse el build GGUF, ONNX o BF16 del modelo base.
+- El modelo está orientado a texto; no se documentan capacidades de visión, audio ni tool calling.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/compactintelligence-ai/Terminus-1-MLX-8bit
-- Modelo base: https://huggingface.co/compactintelligence-ai/Terminus-1
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Salvor-Hardin/Terminus-1
-- Ollama: https://ollama.com/varundaiyame/terminus-1
-- LM Studio: https://lmstudio.ai/hobermallow/terminus-1
+- Hugging Face (este repositorio): https://huggingface.co/compactintelligence-ai/Terminus-1-MLX-8bit
+- Modelo base BF16: https://huggingface.co/compactintelligence-ai/Terminus-1
 - Build GGUF: https://huggingface.co/compactintelligence-ai/Terminus-1-GGUF
-- Build MLX BF16: https://huggingface.co/compactintelligence-ai/Terminus-1-MLX
-- Build ONNX: https://huggingface.co/compactintelligence-ai/Terminus-1-ONNX
+- Build MLX (BF16): https://huggingface.co/compactintelligence-ai/Terminus-1-MLX
 - Build MLX 4-bit: https://huggingface.co/compactintelligence-ai/Terminus-1-MLX-4bit
+- Build ONNX: https://huggingface.co/compactintelligence-ai/Terminus-1-ONNX
+- Demo (Space): https://huggingface.co/spaces/Salvor-Hardin/Terminus-1
+- Blog de investigación: https://compactintelligence.in/blog/terminus-1
 - Repositorio GitHub: https://github.com/varun29-git/terminus-1
-- Licencia: https://github.com/varun29-git/terminus-1/blob/main/LICENSE

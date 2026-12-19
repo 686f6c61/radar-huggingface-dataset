@@ -2,110 +2,91 @@
 
 ## Resumen
 
-seclx es un repositorio de pesos cuantizados publicado por el usuario kn1ghtc para su propia pasarela de inferencia local, también llamada seclx, orientada a despliegues de una sola máquina sobre Apple Silicon. No se trata de un modelo entrenado desde cero: cada artefacto es una cuantización de una release upstream de Qwen, concretamente `Qwen/Qwen3.5-9B` y `Qwen/Qwen3-Omni-30B-A3B-Instruct`, sin reentrenamiento ni calibración con datos. El objetivo declarado es servir mediante endpoints compatibles con OpenAI (`/v1/chat/completions`, `/v1/images/*`, `/v1/videos`, `/v1/audio/*`) un modelo auxiliar barato y un generalista multimodal, evitando alquilar GPUs.
+seclx es un repositorio de distribucion de pesos cuantizados para el gateway de inferencia local seclx, un proyecto open source orientado a Apple Silicon que expone una API compatible con OpenAI sobre pools de backends aislados que se cargan de forma perezosa y liberan memoria cuando estan inactivos. El autor, kn1ghtc, publica aqui los artefactos cuantizados que el gateway puede servir, no modelos entrenados desde cero.
 
-El repositorio contiene dos artefactos: `seclx-aux-9b-4bit`, un modelo denso de 9B cuantizado a 4 bits en formato MLX (4,7 GiB, contexto de 32.768 tokens), pensado para respuestas cortas, expansión de prompts y extracción estructurada; y `seclx-omni-30b-a3b-4bit-forge4`, un MoE de 30B totales y 3B activos con cuantización mixta (expertos a 4 bits, atención y expertos compartidos a 8 bits, routers sin tocar) que cubre texto, imagen y audio en 18,2 GiB.
+El artefacto principal incluido es `seclx-aux-9b-4bit`, una cuantizacion MLX de 4 bits (group size 64, 4,501 bits por peso) del modelo denso Qwen/Qwen3.5-9B, con 4,7 GiB de tamano y 32.768 tokens de contexto. Su proposito es actuar como tier auxiliar de bajo coste para tareas cortas: respuestas breves, expansion de prompts para endpoints de imagen, video y audio, y extraccion estructurada, evitando despertar un modelo mayor (por ejemplo, uno de 27B) solo para esas tareas.
 
-Su relevancia es acotada pero concreta: demuestra una receta de cuantización MoE con criterio técnico (no cuantizar los gates del router porque un error de enrutamiento cuesta más que un error de redondeo) y publica las métricas de perplejidad frente a bf16 y frente a otra build comunitaria de 4 bits. La licencia Apache-2.0 se hereda del upstream. No hay builds GGUF ni CUDA: es MLX y Apple Silicon exclusivamente.
+Es relevante porque ilustra un patron de despliegue realista en estaciones de trabajo Apple Silicon: un unico equipo aloja varios modelos con carga perezosa, sin alquilar GPUs, y con trazabilidad completa de la receta de cuantizacion (manifiesto y config por artefacto) para que terceros puedan reproducir la conversion y comparar bytes. La cuantizacion es post-entrenamiento round-to-nearest sin calibracion, por lo que el comportamiento y la alineacion de seguridad del modelo upstream no se modifican; solo cambia la precision numerica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (`seclx-aux-9b-4bit`) y MoE (`seclx-omni-30b-a3b-4bit-forge4`) |
-| Parametros totales | 9B (aux) / 30B (omni) |
-| Parametros activos | No aplica en aux; 3B en omni |
-| Longitud de contexto | 32.768 tokens (aux); no disponible para omni |
-| Tipos de cuantizacion | MLX 4-bit group 64 (aux, 4,501 bits/peso); mixta 4-bit expertos + 8-bit atención y expertos compartidos, routers sin cuantizar (omni) |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-9B) |
+| Parametros totales | 9B (modelo base denso) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | MLX 4-bit, group size 64 (4,501 bits/peso) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 7 shards en omni; manifiesto `.seclx-manifest.json` |
+| Formato de pesos | MLX safetensors (mapa de cuantizacion en `config.json`) |
+
+Datos adicionales del artefacto `seclx-aux-9b-4bit`: tamano 4,7 GiB; receta `mlx_lm convert -q --q-bits 4 --q-group-size 64`; calibracion: ninguna (post-training round-to-nearest, sin datos); tamano total del repositorio: 25,7 GB.
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. `seclx-aux-9b-4bit` deriva de `Qwen/Qwen3.5-9B`, un transformer denso de 9B parámetros, convertido con `mlx_lm convert -q --q-bits 4 --q-group-size 64` y sin calibración (redondeo post-entrenamiento round-to-nearest, sin datos). El autor afirma que, al no haber calibración, el comportamiento y la alineación de seguridad del upstream permanecen intactos y solo cambia la precisión numérica; el resultado son 4,501 bits por peso y 4,7 GiB en disco.
+El artefacto es una cuantizacion de un release upstream (Qwen/Qwen3.5-9B, denso, 9B parametros), no un modelo reentrenado. La unica transformacion aplicada es cuantizacion de precision mixta, repacking y, donde se indica, la preservacion de una cabeza de prediccion multi-token (MTP). La receta concreta es `mlx_lm convert -q --q-bits 4 --q-group-size 64`, que produce 4,501 bits por peso, sin calibracion: es un redondeo round-to-nearest puro sobre los pesos entrenados.
 
-`seclx-omni-30b-a3b-4bit-forge4` parte de `Qwen/Qwen3-Omni-30B-A3B-Instruct`, un decoder MoE de 30B totales con 3B activos por token. La receta aplica 4 bits con grupo 64 a los expertos, mantiene atención y expertos compartidos en 8 bits y deja los gates del router sin cuantizar, con 1.041 tensores cuantizados, 1.061 conservados, 68 rutas de 8 bits y 7 shards. El razonamiento del autor es que el ancho de banda de decodificación en un MoE está dominado por la lectura de expertos, mientras que elegir mal un experto por un error de redondeo en el router penaliza mucho más que el error de un peso. El artefacto pasa de 65,7 GiB en bf16 a 18,2 GiB. Se conserva la cabeza de predicción multi-token (MTP) donde estaba presente.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO; esos datos corresponden al release upstream de Qwen y no se detallan en la model card proporcionada. La innovacion tecnica destacable de este repositorio no esta en el entrenamiento sino en la infraestructura: el gateway seclx carga pools de forma perezosa, libera memoria al quedar inactivos y expone endpoints compatibles con OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/images/*`, `/v1/videos`, `/v1/audio/*`), con un manifiesto `.seclx-manifest.json` que registra directorio destino, parametros de cuantizacion y tamano para verificacion por checksum.
 
 ## Capacidades
 
-- Generación de texto y respuestas cortas de bajo coste en el tier auxiliar.
-- Expansión de prompts: convertir una frase breve del usuario en un prompt elaborado para los endpoints de imagen, vídeo y audio.
-- Extracción estructurada de información.
-- Razonamiento multi-paso y modo thinking: disponibles en el upstream, pero desactivados por diseño en el tier auxiliar.
-- Multimodalidad en el artefacto omni: texto, imagen y audio, incluida la pila de habla (talker) cuantizada dentro del bloque de expertos.
-- Servido mediante endpoints compatibles con OpenAI: chat completions, imágenes, vídeos y audio.
-- Carga perezosa y liberación por inactividad de los pools de modelos en la pasarela.
-- Capacidades de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la información proporcionada (el tier auxiliar las desactiva explícitamente).
+- Generacion de texto en ingles y chino, con ventana de 32.768 tokens.
+- Respuestas cortas y concisas, orientadas a tareas auxiliares.
+- Expansion de prompts: convertir una frase breve del usuario en un prompt detallado para endpoints de imagen, video y audio.
+- Extraccion estructurada de informacion (salidas con formato controlado).
+- Integracion mediante API compatible con OpenAI a traves del gateway seclx.
+- Carga directa con `mlx_lm` (funciones `load` y `generate`), ya que el mapa de cuantizacion vive en `config.json`.
+- Modo de razonamiento (thinking) deshabilitado por diseno en este tier: una traza de razonamiento consume todo el presupuesto y contamina el formato de salida de expansion de prompts.
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local mono-inquilino sobre una estación de trabajo Apple Silicon: la pasarela sirve ambos artefactos en la misma máquina, con carga perezosa de pools, de modo que un único equipo cubre chat y medios sin depender de una API alojada.
-- Expansión de prompts para generación de imágenes y vídeo: el tier auxiliar de 4,7 GiB convierte una frase corta en un prompt detallado; el autor justifica explícitamente que despertar un modelo de 27B para esta tarea consume más memoria que todo el pipeline de medios.
-- Extracción estructurada en flujos internos: respuestas cortas y formato controlado con el modelo de 9B, que arranca en frío en 3,8 s y responde en caliente en 0,54 s según la medición del autor en un M5 Ultra con 96 GiB.
-- Asistente multimodal de propósito general: el artefacto omni atiende texto, imagen y audio a través de los endpoints de la pasarela, con 320 tok/s agregados en 8 carriles concurrentes y 43,7 tok/s por carril.
-- Despliegues offline o en red aislada: al no requerir llamadas a una API alojada, encaja en entornos air-gapped donde el stack completo debe residir en una sola máquina.
-- Control de costes por enrutamiento: derivar el trabajo trivial y el adyacente a medios al tier auxiliar y reservar el MoE de 30B para las peticiones que realmente necesitan multimodalidad o más capacidad.
-- Baseline para comparar recetas de cuantización propias: el repositorio publica la receta y el manifiesto por artefacto, de modo que un tercero puede reproducir la conversión y contrastar su perplejidad con la aquí reportada.
+- Expansion de prompts para generacion de medios: el gateway recibe una frase corta del usuario en `/v1/images/*`, `/v1/videos` o `/v1/audio/*` y este tier la convierte en un prompt descriptivo detallado; es adecuado porque la tarea es corta y no justifica cargar un modelo de 27B.
+- Asistentes locales mono-inquilino: despliegue completo en una unica estacion de trabajo Apple Silicon, con el tier auxiliar atendiendo consultas triviales y el tier mayor reservado para razonamiento complejo.
+- Control de costes en enrutado por dificultad: derivar trabajo trivial y adyacente a medios al tier auxiliar de 4,7 GiB y reservar los modelos grandes para tareas de razonamiento multi-paso, reduciendo la memoria residente total.
+- Despliegues offline o en entornos aislados (air-gapped): al no depender de una API alojada, el gateway y sus pesos cuantizados pueden operar sin conectividad externa.
+- Extraccion estructurada en pipelines de datos: convertir texto libre en campos estructurados (por ejemplo, resumenes o metadatos) con un modelo pequeno que cabe comodamente en memoria unificada.
+- Linea base para evaluar recetas de cuantizacion propias: el repositorio publica la receta exacta y el manifiesto, de modo que un equipo puede reproducir la conversion y comparar bytes y calidad frente a su propio esquema.
+- Resumenes y respuestas breves en herramientas internas: tareas de baja latencia (0,54 s en peticion en caliente segun la medicion del autor) que no requieren razonamiento profundo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | seclx-omni-30b-a3b-4bit-forge4 | bf16 upstream | Build comunitaria 4-bit |
-|---|---|---|---|
-| Perplejidad (holdout de 643 tokens) | 14,010 | 12,9242 | 14,0773 |
-| Delta frente a bf16 | +8,4% | referencia | no disponible |
-| Throughput agregado (8 carriles) | 320 tok/s | no disponible | no disponible |
-| Throughput por carril | 43,7 tok/s | no disponible | no disponible |
-
-| Metrica | seclx-aux-9b-4bit |
-|---|---|
-| Arranque en frío (M5 Ultra, 96 GiB) | 3,8 s |
-| Petición en caliente | 0,54 s |
-| Memoria residente | 5,7 GiB |
-| Tamano en disco | 4,7 GiB |
-
-El autor advierte que la precisión multi-select sobre conjuntos pequeños no resultó discriminativa para ordenar estas builds (±1 pregunta movía la puntuación 5 puntos), por lo que solo se reclama la comparación de perplejidad. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se debe afirmar paridad de benchmarks con los releases bf16 upstream. El unico dato de rendimiento medido es de infraestructura: en Apple M5 Ultra con 96 GiB de memoria unificada, arranque en frio de 3,8 s, peticion en caliente de 0,54 s y 5,7 GiB residentes.
 
 ## Requisitos de hardware
 
-- Exclusivamente Apple Silicon: los artefactos son MLX y no hay builds GGUF ni CUDA en el repositorio.
-- Tier auxiliar: 4,7 GiB en disco y 5,7 GiB residentes medidos en un Apple M5 Ultra con 96 GiB de memoria unificada; cabe en equipos con 16 GiB de memoria unificada o superior.
-- Artefacto omni: 18,2 GiB en disco; requiere un equipo con memoria unificada suficiente para el modelo más el contexto (no se publica la cifra exacta de memoria residente).
-- Despliegue mediante la CLI `seclx` (`pip install seclx`, `seclx model pull`, `seclx up --config`) o directamente con `mlx_lm` (`mlx_lm.load` y `mlx_lm.generate`), ya que el mapa de cuantización vive en `config.json`.
-- Latencia y throughput medidos: 0,54 s por petición en caliente en el tier auxiliar; 320 tok/s agregados y 43,7 tok/s por carril en el omni con 8 carriles concurrentes.
-- vLLM, llama.cpp, Ollama y TGI no están soportados por estos artefactos según la información disponible.
+- VRAM/memoria unificada estimada: 4,7 GiB de pesos en disco; 5,7 GiB residentes medidos en Apple M5 Ultra con 96 GiB de memoria unificada.
+- GPU recomendadas: exclusivamente Apple Silicon para los artefactos MLX; no hay builds GGUF ni CUDA en este repositorio.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (el autor midio 5,7 GiB residentes); no aplica a GPUs NVIDIA por la ausencia de builds CUDA.
+- Opciones de despliegue: gateway seclx (`pip install seclx`, `seclx model pull`, `seclx up --config configs/seclx.yaml`) o carga directa con `mlx_lm` (`load` y `generate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: arranque en frio 3,8 s y peticion en caliente 0,54 s en Apple M5 Ultra; no se proporciona throughput (tokens/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| seclx-aux-9b-4bit | 9B denso | 32.768 | MLX 4-bit group 64 | Apache-2.0 | Apple Silicon (MLX) |
-| Qwen3.5-9B (upstream) | 9B denso | no disponible | bf16 | Apache-2.0 | multiplataforma |
-| seclx-omni-30b-a3b-4bit-forge4 | 30B totales / 3B activos | no disponible | mixta 4/8-bit | Apache-2.0 | Apple Silicon (MLX) |
-| Qwen3-Omni-30B-A3B-Instruct (upstream) | 30B totales / 3B activos | no disponible | bf16 (65,7 GiB) | Apache-2.0 | multiplataforma |
+| seclx-aux-9b-4bit | 9B denso | 32.768 | MLX 4-bit, group 64 | Apache-2.0 | Hugging Face (MLX, Apple Silicon) |
+| Qwen/Qwen3.5-9B (upstream) | 9B denso | no disponible | bf16 | Apache-2.0 | Hugging Face |
+| Modelos de 27B del ecosistema seclx | no disponible | no disponible | no disponible | no disponible | mencionados en la model card sin detalle |
 
-La comparación relevante es contra las releases upstream de las que derivan y contra otras builds comunitarias de 4 bits del mismo modelo base. Frente a bf16, el omni pierde un 8,4% de perplejidad a cambio de reducir el peso de 65,7 a 18,2 GiB; frente a la build comunitaria de 4 bits citada, mejora ligeramente (14,010 frente a 14,0773). No se dispone de datos para comparar con alternativas de otros fabricantes en la misma categoría.
+La comparativa relevante es frente al propio upstream Qwen3.5-9B: misma arquitectura y licencia, pero el artefacto de seclx ocupa 4,7 GiB en 4 bits frente a los pesos bf16, a cambio de cambios numericos que impiden mezclar salidas bf16 y 4-bit en una misma evaluacion. No hay datos de benchmarks que permitan comparar calidad con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo Apple Silicon: no hay artefactos GGUF ni CUDA, lo que excluye GPU NVIDIA y el despliegue en servidores x86 convencionales.
-- El tier auxiliar desactiva el modo thinking por diseño: una traza de razonamiento consume todo el presupuesto y contamina el formato de salida de expansión de prompts. El razonamiento multi-paso debe enrutarse a un artefacto mayor.
-- En el artefacto omni, la calidad a 4 bits es de tier de throughput, no de tier de precisión; el autor no reclama paridad de benchmarks con bf16 y solo sostiene la comparación de perplejidad.
-- No mezclar salidas bf16 y 4-bit en una misma evaluación: la cuantización altera la numerología.
-- La pila de habla (talker) está cuantizada dentro del bloque de expertos, por lo que la calidad de audio arrastra la misma pérdida de perplejidad que el texto.
-- El contexto más allá de la ventana entrenada no está soportado; la pasarela lo limita por pool. El contexto del artefacto omni no se publica.
-- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
-- No apto para moderación en entornos críticos de seguridad: el autor remite a la familia de guardas publicada por separado.
-- No redistribuir bajo otro nombre de modelo sin conservar los campos de procedencia.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas; al no haber calibración, se heredan los del upstream, pero no se cuantifican en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, y sin resultados de benchmarks estándar publicados: la validación externa es inexistente.
+- Solo Apple Silicon: los artefactos MLX no tienen builds GGUF ni CUDA, lo que excluye GPUs NVIDIA y otros entornos.
+- Modo de razonamiento deshabilitado por diseno: el razonamiento multi-paso largo debe enrutarse a un artefacto mayor.
+- La cuantizacion cambia la numerica: no se deben mezclar salidas bf16 y 4-bit en una misma evaluacion, y no se debe afirmar paridad de benchmarks con el upstream.
+- Contexto limitado a la ventana entrenada (32.768 tokens); el gateway lo limita por pool y no se soporta contexto superior.
+- Idiomas: solo ingles y chino; no hay soporte documentado de espanol.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinacion; al ser una cuantizacion sin calibracion del upstream, hereda el comportamiento del modelo base, pero no hay datos especificos.
+- Uso comercial: licencia Apache-2.0, permisiva; sin embargo, se prohibe redistribuir como un modelo con otro nombre sin conservar los campos de procedencia.
+- Fuera de alcance: moderacion de seguridad critica (usar la familia guard) y afirmar paridad de benchmarks con los releases bf16.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario muy limitados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kn1ghtc/seclx
-- Modelo base del tier auxiliar: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base del artefacto omni: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
-- Paquete de la pasarela: `pip install seclx` (no se proporciona URL del repositorio)
-- Documentación de MLX LM: no disponible en la información proporcionada
-- Paper, blog o demo del autor: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/kn1ghtc/seclx
+- Modelo base upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Paquete PyPI del gateway: `pip install seclx` (no se proporciona URL directa en la informacion disponible)
+- No se proporcionan enlaces adicionales a papers, blogs, repositorios de codigo ni demos en la informacion disponible.

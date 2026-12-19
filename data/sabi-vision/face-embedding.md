@@ -2,47 +2,51 @@
 
 ## Resumen
 
-SabiVision face-embedding (MOD-05-embed) es un modelo de extraccion de embeddings faciales desarrollado por sabi-vision, pensado como componente del sistema de vision asistiva SabiVision para personas ciegas y con discapacidad visual, construido con Flutter y modelos de ML en dispositivo. El modelo emplea la arquitectura MobileFaceNet, disenada para reconocimiento facial en movil, y se distribuye en formato TFLite cuantizado tras un proceso de destilacion de conocimiento.
+SabiVision face-embedding (MOD-05-embed) es un modelo de extracción de embeddings faciales desarrollado por sabi-vision como parte del sistema SabiVision, una aplicación de visión asistiva para personas ciegas o con discapacidad visual construida con Flutter y modelos de ML en dispositivo. El modelo se distribuye en formato TFLite y está pensado para ejecutarse localmente en Android, sin depender de servicios en la nube.
 
-Su relevancia radica en su orientacion a inferencia completamente local en Android y Flutter (via tflite_flutter), sin depender de la nube, lo que resulta critico en aplicaciones de accesibilidad que requieren baja latencia y privacidad. El repositorio esta practicamente vacio (0.0 GB segun Hugging Face), por lo que la model card es la unica fuente de informacion disponible sobre sus caracteristicas.
+La arquitectura declarada es MobileFaceNet, una red neuronal convolucional ligera diseñada para reconocimiento facial en dispositivos móviles. El modelo ha sido sometido a destilación de conocimiento y cuantización, según las etiquetas de la model card, para reducir su huella computacional y de memoria. La versión publicada es la 1.0.0, con un checksum SHA-256 verificado para el archivo TFLite.
+
+Su relevancia radica en el contexto de aplicación: un componente embebido de baja latencia y tamaño reducido para tareas de identificación de personas en un asistente de accesibilidad, con licencia Apache 2.0 que permite uso comercial y modificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileFaceNet |
+| Arquitectura | MobileFaceNet (CNN) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no secuencial) |
-| Tipos de cuantizacion | cuantizacion TFLite (detalle de bits no disponible) |
-| Idiomas soportados | en |
+| Longitud de contexto | no disponible (no aplica; modelo de visión) |
+| Tipos de cuantizacion | cuantización aplicada según tags de la model card; nivel exacto no disponible |
+| Idiomas soportados | en (etiqueta de la model card; no aplica a un modelo de visión) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (.tflite) |
+| Formato de pesos | TFLite |
+| Dimension de embedding | no disponible |
+| Version | 1.0.0 |
+| Checksum SHA-256 | be4bc7cfc53f7bc336d0f28b1ab92535f618c913a422b683210750f6b5354854 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en MobileFaceNet, una red neuronal convolucional compacta disenada para tareas de reconocimiento facial en dispositivos moviles, que produce un vector de embedding a partir de una imagen de rostro. La model card indica que se ha aplicado destilacion de conocimiento (knowledge distillation) y cuantizacion para reducir el tamano y el coste computacional, algo coherente con su despliegue en Android mediante Flutter.
+El modelo emplea MobileFaceNet, una variante compacta de red convolucional para reconocimiento facial orientada a dispositivos móviles. La model card indica que se ha aplicado destilación de conocimiento y cuantización, técnicas habituales para comprimir modelos de visión manteniendo la calidad de los embeddings. No se especifican el número de parámetros, la resolución de entrada, la dimensión del vector de embedding ni el conjunto de datos de entrenamiento.
 
-No se dispone de informacion sobre el numero de parametros, el dataset de entrenamiento, el numero de tokens o imagenes procesadas, ni sobre si se aplicaron tecnicas de ajuste adicionales. Tampoco se detalla la dimension del embedding generado ni la metrica de similitud recomendada. La model card incluye un checksum SHA-256 del fichero TFLite (`be4bc7cfc53f7bc336d0f28b1ab92535f618c913a422b683210750f6b5354854`) que la aplicacion debe verificar antes de activar o sustituir el modelo en caliente.
+No se proporciona información sobre el proceso de entrenamiento: ni número de tokens o imágenes, ni composición del dataset, ni si se emplearon técnicas de aumento de datos o pérdidas específicas (por ejemplo, ArcFace o CosFace). Tampoco se detalla el pipeline de destilación ni el esquema de cuantización (entero de 8 bits, float16, etc.).
 
 ## Capacidades
 
-- Extraccion de embeddings faciales a partir de imagenes, orientada a reconocimiento e identificacion de personas.
-- Inferencia en dispositivo (on-device) en Android mediante Flutter y tflite_flutter.
-- Verificacion de integridad del modelo mediante checksum SHA-256 para su carga segura y hot-swapping.
-- Disenado para un caso de uso de tecnologia asistiva (assistive technology) para usuarios ciegos y con discapacidad visual.
-- Soporte de cuantizacion para reducir el consumo de recursos en movil.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni procesamiento de audio.
+- Extracción de embeddings faciales a partir de imágenes, para tareas de verificación e identificación de personas.
+- Ejecución en dispositivo en Android mediante TFLite y el paquete tflite_flutter.
+- Integración en aplicaciones Flutter con verificación de integridad mediante checksum SHA-256 antes de cargar o sustituir el modelo.
+- Diseñado para visión asistiva: reconocimiento de personas en un sistema de accesibilidad para usuarios ciegos o con discapacidad visual.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes ni procesamiento de audio.
+- No se documenta soporte multilingüe ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Reconocimiento de familiares y conocidos en la aplicacion SabiVision: el modelo genera un embedding del rostro capturado por la camara del movil y lo compara con una base local de embeddings almacenados, permitiendo anunciar por voz la identidad de la persona detectada.
-- Gestion de contactos personales en dispositivo: al registrar un nuevo contacto, se extrae su embedding y se guarda localmente, de modo que el reconocimiento posterior se realiza sin conexion a internet y sin enviar imagenes a servidores externos.
-- Alertas de presencia de personas conocidas en entornos cotidianos: integrado en un pipeline de vision en tiempo real, el modelo permite detectar cuando una persona familiar entra en el campo de vision y notificar al usuario mediante audio o vibracion.
-- Aplicaciones de acceso y verificacion local: el embedding puede usarse para comprobar la identidad del propietario del dispositivo antes de desbloquear funciones sensibles de la aplicacion, todo ello sin salir del telefono.
-- Prototipado de funciones de memoria social asistida: desarrolladores que construyen aplicaciones de accesibilidad pueden reutilizar el modelo para recordar nombres y contextos asociados a rostros vistos previamente.
-- Despliegue en dispositivos de gama baja: gracias a la cuantizacion y a la arquitectura MobileFaceNet, el modelo es adecuado para telefonos Android modestos donde otros modelos de reconocimiento facial no caben en memoria o no alcanzan velocidad interactiva.
-- Integracion en pipelines de vision con Flutter: el checksum SHA-256 permitido por la model card facilita la distribucion y actualizacion controlada del modelo dentro de la app, util en entornos de produccion con requisitos de integridad.
+- Reconocimiento de personas en aplicaciones de accesibilidad: el modelo genera un embedding del rostro capturado por la cámara y lo compara con una base de embeddings almacenada localmente para anunciar al usuario quién está delante, sin enviar imágenes a servidores externos.
+- Verificación de identidad en dispositivo: en escenarios de control de acceso o confirmación de identidad en Android, el embedding permite comparar dos capturas mediante similitud coseno con latencia baja y sin conexión.
+- Aplicaciones Flutter con modelos hot-swappable: el checksum SHA-256 publicado permite validar la integridad del archivo TFLite antes de activarlo o reemplazarlo, lo que facilita actualizaciones seguras del modelo en producción.
+- Asistente de memoria social para usuarios con discapacidad visual: almacenar embeddings de familiares y conocidos para que la aplicación recuerde y nombre a las personas reconocidas en encuentros posteriores.
+- Prototipado de sistemas de visión asistiva en investigación: al ser un modelo TFLite ligero con licencia Apache 2.0, sirve como componente base para experimentar con pipelines de reconocimiento facial en móvil.
+- Integración en pipelines de CI/CD de aplicaciones Android: el checksum y la versión declarados permiten automatizar pruebas de integridad y regresión del modelo dentro del ciclo de publicación de la app.
 
 ## Benchmarks y rendimiento
 
@@ -50,32 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un modelo TFLite para movil, se ejecuta en CPU/GPU/NPU del dispositivo Android, no en GPU de escritorio.
-- GPU recomendadas: no aplica para el caso de uso previsto (inferencia en Android); no se especifican requisitos de GPU de servidor.
-- Cabe en consumer GPU: no disponible; el destino es hardware movil, no GPU de consumo.
-- Opciones de despliegue: tflite_flutter en Flutter para Android; el formato TFLite tambien puede ejecutarse con el interprete TensorFlow Lite en otros entornos, aunque no se documenta.
+- VRAM estimada: no disponible; al ser un modelo TFLite para móvil, se ejecuta en CPU/GPU/NPU del dispositivo Android con un consumo de memoria reducido, pero no se publican cifras.
+- GPU recomendadas: no aplica para el caso de uso previsto (inferencia en dispositivo Android); no se documentan requisitos para GPU de escritorio o servidor.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: TFLite en Android mediante tflite_flutter (Flutter); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas (parametros, contexto, benchmarks) de este modelo, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas como FaceNet, ArcFace o MobileFaceNet estandar. La unica diferenciacion documentada es su empaquetado como TFLite cuantizado y su integracion en el ecosistema SabiVision para Flutter/Android.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SabiVision face-embedding | no disponible | no aplica | no disponible | Apache 2.0 | Hugging Face (repo vacio, 0.0 GB) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SabiVision face-embedding | MobileFaceNet | no disponible | TFLite | Apache 2.0 | Hugging Face (sabi-vision/face-embedding) |
+| MobileFaceNet (referencia original) | MobileFaceNet | no disponible en esta ficha | no disponible | no disponible | no disponible |
+| Alternativas de reconocimiento facial en movil | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face ocupa 0.0 GB y no contiene ficheros de pesos visibles; la unica referencia al artefacto es el checksum SHA-256 de la model card, por lo que la disponibilidad real del modelo TFLite no esta confirmada.
-- No se documentan sesgos conocidos, pero los modelos de reconocimiento facial son sensibles a sesgos de genero, edad y etnia si el dataset de entrenamiento no esta equilibrado; no hay informacion al respecto.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos en la identificacion facial, especialmente con condiciones de iluminacion adversas u oclusiones.
-- Limitacion de idioma: la model card declara unicamente ingles (`en`), aunque al ser un modelo de vision el idioma afecta principalmente a la documentacion y a las etiquetas, no a la inferencia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las obligaciones de distribucion del fichero de licencia.
-- Caveat para produccion: la model card recomienda verificar el checksum SHA-256 antes de activar o sustituir el modelo; no hacerlo expone la aplicacion a ficheros manipulados.
-- No se especifica la dimension del embedding ni el umbral de similitud recomendado, datos necesarios para calibrar un sistema de reconocimiento en produccion.
+- No se documentan sesgos conocidos, pero los modelos de reconocimiento facial son sensibles a sesgos de género, edad y etnia según los datos de entrenamiento, que aquí no se detallan.
+- Riesgo de alucinación no aplica en el sentido habitual (no es un modelo generativo), pero sí existe riesgo de falsos positivos y falsos negativos en la comparación de embeddings.
+- No se especifican limitaciones de contexto ni de idioma; la etiqueta "en" de la model card no describe el comportamiento de un modelo de visión.
+- La licencia Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios.
+- Caveat para producción: la model card no documenta la dimensión del embedding, el umbral de similitud recomendado, la resolución de entrada ni el rendimiento en condiciones reales; estos datos deben validarse antes de desplegar el modelo.
+- El modelo está orientado exclusivamente a Android/Flutter con TFLite; no se documenta soporte para otras plataformas.
+- La fecha de publicación indicada (2026) y el bajo número de descargas (66) sugieren un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sabi-vision/face-embedding
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

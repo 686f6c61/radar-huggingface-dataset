@@ -2,82 +2,87 @@
 
 ## Resumen
 
-DecompJSCC es un conjunto de pesos de investigación (checkpoints) para transmisión de imágenes mediante codificación conjunta de fuente y canal (JSCC, *joint source-channel coding*). No es un modelo de lenguaje ni un modelo generativo de propósito general: es el artefacto reproducible de un trabajo académico, publicado por el autor liuyh0308, que debe utilizarse junto con el repositorio de código DecompJSCC en GitHub. El repositorio de Hugging Face contiene 20 pesos de resultados, 6 pesos de inicialización de preentrenamiento y un archivo de instrucciones.
+DecompJSCC es un conjunto de pesos de investigación (checkpoints) para codificación conjunta de fuente y canal (JSCC, Joint Source-Channel Coding) aplicada a transmisión de imágenes. Lo desarrolla el autor liuyh0308 y acompaña al artículo «DecompJSCC: Joint Source-Channel Coding With Decoupled SNR and Rate Adaptation» (arXiv:2611.18379). No es un modelo de lenguaje: es un modelo neuronal de compresión y transmisión de imagen sobre canales con ruido, y su interés radica en desacoplar la adaptación a la relación señal-ruido (SNR) de la adaptación a la tasa de bits (rate), algo que los esquemas JSCC clásicos como ADJSCC o SwinJSCC abordan de forma acoplada.
 
-El interés técnico reside en que implementa una cadena de entrenamiento por fases (fixed, rate_warmup, rate_joint, snr_warmup, joint, refine) sobre una arquitectura de tipo SwinJSCC, con modelos específicos para tres esquemas conjuntos, cuatro métodos de CBR fijo en tres niveles cada uno, un modelo de ablación y cuatro modelos adicionales de la biblioteca ADJSCC/SNR-EQ de cinco niveles. La transmisión de imágenes sobre canales ruidosos con compresión adaptativa es un problema relevante en comunicaciones, y disponer de checkpoints intermedios y finales facilita la reproducibilidad y la comparación de métodos.
+El repositorio no contiene un único modelo, sino 20 pesos de resultados en `weights/` y 6 pesos de inicialización en `pretraining/`, que cubren tres modelos conjuntos, métodos de tasa fija (CBR) en tres niveles, un modelo de ablación y cuatro modelos adicionales de la biblioteca ADJSCC/SNR-EQ de cinco niveles. La cadena de entrenamiento documentada es fixed → rate_warmup → rate_joint → snr_warmup → joint → refine → final, con el modelo conjunto final en `weights/decompjscc_awgn.pth`.
 
-La ficha se limita a lo que declara la model card: no hay información publicada sobre licencia, idiomas, cuantización, contexto ni benchmarks en el material disponible, por lo que esos campos se marcan como no disponibles.
+El repositorio ocupa 28,4 GB y no registra descargas ni «likes» en el momento de la consulta. Su uso está pensado exclusivamente para reproducir los experimentos del artículo junto al repositorio de código del autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SwinJSCC (según la cadena de fases descrita: fixed -> rate_warmup -> rate_joint -> snr_warmup -> joint -> refine); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de texto; opera sobre imágenes) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | no disponible |
-| Formato de pesos | .pth (PyTorch); el repositorio incluye también .gitattributes para Git LFS |
+| Arquitectura | Modelo neuronal de codificacion conjunta de fuente y canal (JSCC) para imagenes; backbone SwinJSCC segun los checkpoints de preentrenamiento; arquitectura exacta no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en PyTorch (`.pth`) |
+| Idiomas soportados | No aplica / no disponible |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (`.pth`), con validacion SHA-256 mediante `analyze.py resources validate` |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que los checkpoints se usan con el repositorio de código DecompJSCC y que la arquitectura de partida es SwinJSCC en su variante fija. Sobre esa base se encadena un entrenamiento por fases: rate_warmup, rate_joint, snr_warmup, joint y refine, hasta el modelo final `weights/decompjscc_awgn.pth`. El repositorio `pretraining/` guarda el mejor modelo de cada fase, lo que permite reproducir la progresión del entrenamiento y analizar el efecto de cada etapa.
+La model card indica que el modelo debe usarse junto al repositorio de código `Liuyh0308/DecompJSCC`, lo que implica que la arquitectura y el pipeline de inferencia no son autocontenidos en Hugging Face. Los checkpoints de `pretraining/` incluyen un `SwinJSCC fixed` y cinco etapas de DecompJSCC: `rate_warmup`, `rate_joint`, `snr_warmup`, `joint` y `refine`. Esta secuencia sugiere un entrenamiento por fases en el que primero se adapta la tasa y después el SNR, con un refinamiento final, coherente con el título del artículo sobre adaptación desacoplada de SNR y tasa.
 
-Los pesos de `weights/` cubren tres modelos conjuntos, cuatro métodos de CBR fijo con tres niveles entrenados de forma independiente por nivel, un modelo de ablación y cuatro modelos adicionales de la biblioteca ADJSCC/SNR-EQ de cinco niveles. No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO; el dataset se distribuye por separado en el repositorio `liuyh0308/DecompJSCC-datasets`. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal, que no aplican al dominio de codificación de imágenes.
+Los pesos de `weights/` corresponden a 20 resultados: tres modelos conjuntos, cuatro métodos de tasa constante (CBR) en tres niveles de tasa entrenados de forma independiente, un modelo de ablación y cuatro modelos adicionales de la biblioteca ADJSCC/SNR-EQ de cinco niveles. El modelo conjunto final se ubica en `weights/decompjscc_awgn.pth`, lo que indica evaluación sobre canal AWGN. No se dispone de datos sobre número de tokens, composición del dataset de entrenamiento ni uso de técnicas de alineación, ya que no son aplicables a este tipo de modelo. El dataset asociado se aloja en `liuyh0308/DecompJSCC-datasets`.
 
 ## Capacidades
 
-- Codificación conjunta de fuente y canal para transmisión de imágenes sobre canales con ruido (el modelo final se denomina `decompjscc_awgn`, lo que sugiere AWGN como canal de referencia).
-- Variantes con tasa de compresión fija (CBR) en tres niveles por método, entrenadas de forma independiente.
-- Modelos conjuntos con adaptación a la relación señal-ruido, según la fase snr_warmup y la biblioteca SNR-EQ.
-- Checkpoints intermedios de preentrenamiento para reproducir la cadena de fases y realizar análisis de ablación.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
+- Codificación y transmisión de imágenes sobre canales con ruido (AWGN) mediante JSCC.
+- Adaptación desacoplada a la relación señal-ruido (SNR) y a la tasa de bits, según el planteamiento del artículo.
+- Biblioteca de modelos conmutables por nivel de SNR/calidad: ADJSCC y SNR-EQ en cinco niveles.
+- Métodos de tasa constante (CBR) en tres niveles, cada uno entrenado de forma independiente.
+- Modelos de ablación para aislar el efecto de componentes del método.
+- Carga y validación reproducible de pesos mediante el script `analyze.py` del repositorio de código (descarga selectiva de `weights/` o `pretraining/` y verificación SHA-256).
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de resultados académicos: cargar `weights/decompjscc_awgn.pth` y los checkpoints de `pretraining/` junto con el repositorio de código para replicar las cifras del artículo sobre el dataset DecompJSCC-datasets.
-- Comparación de esquemas de codificación conjunta: los tres modelos conjuntos y los cuatro métodos de CBR fijo permiten contrastar estrategias de asignación de tasa bajo las mismas condiciones de canal.
-- Estudio de adaptación a SNR: la biblioteca ADJSCC/SNR-EQ de cinco niveles y las fases snr_warmup permiten analizar el comportamiento del modelo en distintos regímenes de ruido.
-- Análisis de ablación: el modelo de ablación incluido sirve para aislar la contribución de componentes concretos del diseño, tal como se plantea en el trabajo.
-- Investigación en comunicaciones: uso como línea base para nuevos métodos de JSCC en transmisión de imágenes, aprovechando la separación entre preentrenamiento por fases y modelos finales.
-- Docencia y formación: la cadena fixed -> rate_warmup -> rate_joint -> snr_warmup -> joint -> refine es un ejemplo didáctico de entrenamiento progresivo con objetivos que se refinan por etapas.
+- Reproducción de resultados de investigación: cargar `weights/decompjscc_awgn.pth` y los checkpoints de `pretraining/` con el repositorio de código para replicar las curvas del artículo arXiv:2611.18379 y validar los pesos con SHA-256.
+- Investigación en codificación conjunta fuente-canal: usar los modelos CBR de tres niveles como línea base frente a los modelos conjuntos y medir la ganancia de adaptar tasa y SNR por separado.
+- Transmisión de imagen en enlaces con SNR variable: emplear la biblioteca ADJSCC/SNR-EQ de cinco niveles para seleccionar el modelo adecuado según la calidad estimada del canal.
+- Estudio de ablación: utilizar el checkpoint de ablación incluido en `weights/` para cuantificar la contribución de cada módulo del método DecompJSCC.
+- Desarrollo de esquemas JSCC sobre canal AWGN: partir de `decompjscc_awgn.pth` y del pipeline de entrenamiento por fases (warmup de tasa, warmup de SNR, joint, refine) para adaptar el método a otros canales o dominios de imagen.
+- Docencia y formación: servir de ejemplo reproducible de un pipeline JSCC completo con pesos versionados, dataset separado y script de validación de integridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de métricas (PSNR, MS-SSIM, tasa-distorsión) ni comparativas numéricas; dichos resultados deben consultarse en el artículo arXiv:2611.18379.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamaño de imagen y de la configuración del modelo SwinJSCC, que no se detalla.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el repositorio ocupa 28,4 GB, pero ese tamaño corresponde al conjunto de checkpoints, no a un único modelo en memoria.
-- Opciones de despliegue: el flujo previsto es PyTorch con el repositorio DecompJSCC (`python analyze.py resources download` y `python analyze.py resources validate --check-paper-resources --sha256`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 28,4 GB, pero ese tamaño incluye 26 checkpoints; el peso de un checkpoint individual no se indica.
+- GPU recomendadas: no disponible. Al tratarse de un modelo de visión basado en SwinJSCC, es esperable que funcione en GPU de consumo, pero no hay datos confirmados en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño de cada checkpoint y de la resolución de imagen de entrada.
+- Opciones de despliegue: el único flujo documentado es el repositorio de código `Liuyh0308/DecompJSCC` con PyTorch y `huggingface_hub` para la descarga (`python analyze.py resources download`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DecompJSCC | JSCC para imágenes (SwinJSCC) | no disponible | no aplica | no disponible | Pesos en Hugging Face + código en GitHub |
-| SwinJSCC | JSCC para imágenes (línea base) | no disponible | no aplica | no disponible | Referenciado como fase inicial del entrenamiento |
-| ADJSCC / SNR-EQ | JSCC con adaptación a SNR | no disponible | no aplica | no disponible | Incluido parcialmente como biblioteca de cinco niveles |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DecompJSCC | JSCC para imagen (SwinJSCC) | No disponible | No aplica | No publicado en la ficha | MIT | Pesos en HF + código en GitHub |
+| SwinJSCC | JSCC para imagen (backbone) | No disponible | No aplica | No disponible | No disponible | Usado como inicialización en `pretraining/` |
+| ADJSCC | JSCC con adaptación a SNR | No disponible | No aplica | No disponible | No disponible | Biblioteca de cinco niveles incluida en `weights/` |
+| SNR-EQ | JSCC con ecualización de SNR | No disponible | No aplica | No disponible | No disponible | Biblioteca de cinco niveles incluida en `weights/` |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+Los tres comparables son los propios métodos de referencia que el repositorio incluye como checkpoints (SwinJSCC, ADJSCC y SNR-EQ); no se dispone de datos de parámetros, contexto ni rendimiento para ninguno de ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: no genera texto, código ni realiza tareas de razonamiento; su uso está restringido a la transmisión de imágenes con el código del autor.
-- La licencia no está declarada, lo que impide confirmar si se permite el uso comercial; conviene contactar con el autor antes de cualquier uso productivo.
-- Los checkpoints están ligados a una versión concreta del repositorio de código; cambios en el código pueden romper la compatibilidad de carga.
-- El dataset se distribuye en un repositorio separado y no se documentan su composición ni sus condiciones de uso.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas, que no aplican al dominio, pero tampoco hay evaluación de robustez fuera de las condiciones de canal del artículo.
-- El tamaño del repositorio (28,4 GB) exige espacio en disco y una descarga considerable; se recomienda validar la integridad con `--sha256` según las instrucciones del autor.
-- Los pesos son artefactos de investigación; no se documenta ningún proceso de endurecimiento para producción.
+- No es un modelo de lenguaje ni un modelo multimodal: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
+- Los pesos están pensados para investigación y reproducción de experimentos («research-checkpoints»); no hay evidencia de validación para producción.
+- Requieren el repositorio de código externo `Liuyh0308/DecompJSCC`; sin él, los checkpoints no son utilizables de forma directa.
+- La evaluación documentada es sobre canal AWGN (`decompjscc_awgn.pth`); el comportamiento en otros canales no está confirmado en la ficha.
+- El repositorio completo pesa 28,4 GB, lo que exige espacio en disco considerable y descargas selectivas mediante el script del autor.
+- No se han publicado métricas de rendimiento en la model card, por lo que no es posible comparar objetivamente con alternativas sin consultar el artículo.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
+- Sesgos y riesgo de alucinación: no aplican en el sentido habitual de modelos generativos de texto; el riesgo se limita a la calidad de reconstrucción de imagen bajo condiciones de canal no vistas durante el entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/liuyh0308/DecompJSCC
-- Repositorio de código: https://github.com/Liuyh0308/DecompJSCC
+- Repositorio Hugging Face: https://huggingface.co/liuyh0308/DecompJSCC
 - Dataset: https://huggingface.co/datasets/liuyh0308/DecompJSCC-datasets
+- Código: https://github.com/Liuyh0308/DecompJSCC
+- Artículo: arXiv:2611.18379, «DecompJSCC: Joint Source-Channel Coding With Decoupled SNR and Rate Adaptation» (el enlace directo a arXiv no figura en la información proporcionada)

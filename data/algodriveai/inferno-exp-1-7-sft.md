@@ -2,54 +2,56 @@
 
 ## Resumen
 
-Inferno-Exp-1.7-SFT es un modelo de lenguaje experimental de 393,6 millones de parametros desarrollado por AlgoDriveAI y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo tipo Llama con atencion de consultas agrupadas (GQA), afinado mediante supervised fine-tuning sobre 3.228 pares de prompt-respuesta durante cinco epocas, seguido de una pasada corta de reinforcement learning. Su objetivo declarado es responder de forma directa, sin cadenas de razonamiento extensas, y esta orientado a tareas de matematicas y razonamiento sencillo.
+Inferno-Exp-1.7-SFT es un modelo de lenguaje de tipo transformer decoder-only con 393.610.240 parámetros (aproximadamente 394M), desarrollado por AlgoDriveAI y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de una versión experimental de investigación afinada mediante supervisión (SFT) y una pasada corta de aprendizaje por refuerzo para responder de forma directa a instrucciones, con especial énfasis en problemas matemáticos de tipo GSM8K.
 
-El modelo se distribuye en formato safetensors para la libreria transformers y esta etiquetado como compatible con text-generation-inference y endpoints. Su contexto maximo es de 4.096 tokens, aunque el entrenamiento SFT se limito a 2.048 tokens. Es un lanzamiento temprano de investigacion con limitaciones importantes reconocidas por el propio autor: puede ignorar instrucciones, producir texto incoherente o dar respuestas seguras con razonamiento o aritmetica erroneos.
+El modelo emplea atención con GQA (Grouped-Query Attention), está entrenado únicamente en inglés y soporta una longitud de contexto de 4.096 tokens, aunque el entrenamiento SFT se limitó a 2.048 tokens. Su relevancia radica en ser un checkpoint pequeño y abierto que permite estudiar el efecto del ajuste supervisado y del RL en modelos de menos de 500M de parámetros, con un formato de prompt específico (cabecera PROMPT y lectura tras OUTPUT).
 
-Su relevancia actual es limitada pero ilustrativa: muestra el estado del arte en modelos pequenos (sub-500M) especializados en respuestas directas y matematicas, con un unico benchmark publicado (GSM8K) y un rendimiento modesto (29,19% de precision estricta). Es util como referencia para investigacion sobre SFT y RL en modelos compactos, no como modelo de produccion.
+Es un lanzamiento temprano con limitaciones importantes declaradas por el propio autor: puede ignorar instrucciones, producir texto incoherente o dar respuestas seguras con razonamiento o aritmética erróneos. No obstante, su tamaño reducido lo hace viable en hardware de consumo y útil como base para experimentación en pipelines de generación de texto y evaluación matemática.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama con GQA (atencion de consultas agrupadas) |
+| Arquitectura | Transformer decoder-only con GQA (Grouped-Query Attention) |
 | Parametros totales | 393.610.240 (aproximadamente 394M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (entrenamiento SFT limitado a 2.048) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (entrenamiento SFT limitado a 2.048 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo Llama con atencion de consultas agrupadas (GQA), lo que reduce el coste de memoria del KV-cache frente a la atencion multi-cabeza clasica. Los metadatos del Hub indican 393.610.240 parametros de pesos completos y un tamano de repositorio de 4,7 GB, coherente con pesos en precision alta (probablemente FP32 o BF16). No se documenta el numero de capas, dimensiones de embedding ni cabezas de atencion.
+El modelo es un transformer decoder-only de 394M de parámetros que utiliza Grouped-Query Attention (GQA), una variante de atención multi-cabeza que agrupa las cabezas de clave y valor para reducir el coste de memoria del KV-cache. El autor reporta una comprobación del KV-cache en FP32 durante el entrenamiento SFT con una diferencia máxima de logits de 7,63e-05, lo que indica una implementación numéricamente consistente.
 
-El entrenamiento consistio en un supervised fine-tuning sobre 3.228 pares de prompt-respuesta durante cinco epocas, con un limite de 2.048 tokens por ejemplo, seguido de una pasada corta de reinforcement learning. El dataset citado en la model card es openai/gsm8k. La verificacion del KV-cache en FP32 durante el SFT reporto una diferencia maxima de logits de 7,63e-05, un dato de control de calidad numerico. No se especifica el numero total de tokens de entrenamiento, la composicion completa del dataset ni el algoritmo de RL empleado (PPO, DPO u otro).
+El entrenamiento consta de dos fases: primero un ajuste supervisado (SFT) sobre 3.228 pares prompt-respuesta durante cinco épocas, con un límite de 2.048 tokens por secuencia, y después una pasada corta de aprendizaje por refuerzo (RL). El dataset asociado en los metadatos es openai/gsm8k, orientado a problemas matemáticos de primaria. El formato de interacción requiere una cabecera PROMPT seguida de salto de línea y la pregunta, codificando sin tokens especiales; la respuesta se lee tras la cabecera OUTPUT. No se dispone de información sobre el número total de tokens de entrenamiento, la composición completa del dataset ni detalles del algoritmo de RL empleado.
 
 ## Capacidades
 
-- Generacion de texto en ingles con respuestas directas, sin modo de razonamiento extendido.
-- Resolucion de problemas matematicos de tipo word problem, con formato de respuesta en caja (`\boxed{}`) en algunos ejemplos.
-- Razonamiento logico sencillo, como ordenaciones y acertijos de pocos pasos.
-- Escritura creativa breve (una frase o parrafo corto).
+- Generación de texto en inglés con respuestas directas y concisas.
+- Resolución de problemas matemáticos de palabras, con resultados mostrados en formato de respuesta en caja (boxed) tras la cabecera OUTPUT.
+- Razonamiento lógico sencillo, como puzzles de ordenamiento de objetos.
+- Escritura creativa breve, como viñetas o frases evocadoras.
+- Capacidad de seguir instrucciones de formato básicas (por ejemplo, responder en una sola frase).
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso estructurado.
-- Capacidades multilingues: solo ingles.
-- No se documenta soporte de vision, audio ni modo thinking.
+- No se documenta soporte de agentes ni razonamiento multi-paso autónomo más allá de cadenas de razonamiento simples.
+- No se documenta capacidad multimodal (visión, audio) ni modo de pensamiento (thinking).
+- Capacidad multilingüe limitada al inglés según los metadatos.
 
 ## Casos de uso
 
-- Investigacion sobre SFT y RL en modelos compactos: el modelo sirve como punto de partida reproducible para estudiar el efecto de una pasada corta de RL sobre un checkpoint SFT de 394M, con un benchmark publico (GSM8K) y una verificacion numerica de KV-cache documentada.
-- Evaluacion de tecnicas de respuesta directa: su formato PROMPT/OUTPUT permite medir de forma controlada la precision de respuestas sin cadena de razonamiento en problemas aritmeticos, util para comparar estrategias de prompting.
-- Generacion de texto creativo breve en entornos de bajo coste: con 394M de parametros cabe en cualquier GPU consumer y puede generar frases o parrafos cortos en ingles para prototipos y demos.
-- Clasificacion y extraccion simple en ingles: para tareas de una sola vuelta con contexto corto (menos de 2.048 tokens) donde no se requiera fiabilidad alta, el modelo puede usarse como baseline ligero.
-- Educacion e investigacion docente: su tamano permite ejecutarlo en portatiles o GPUs de gama media, lo que lo hace adecuado para demostraciones de fine-tuning y RL en cursos.
-- Pruebas de pipelines de inferencia: al ser compatible con transformers y text-generation-inference, sirve para validar integraciones de despliegue antes de escalar a modelos mayores.
+- Evaluación de técnicas de SFT y RL en modelos pequeños: el checkpoint permite reproducir y comparar el efecto de una pasada corta de RL sobre un modelo de 394M, usando el conjunto GSM8K como referencia cuantitativa.
+- Generación de respuestas matemáticas de nivel escolar: el modelo puede resolver problemas de palabras con varios pasos aritméticos, como se muestra en los ejemplos de la model card (cálculo de costes con packs y tarifas, o reparto de bolsas por secciones).
+- Prototipado de asistentes de texto en inglés sobre hardware de consumo: su tamaño permite ejecutar inferencia en GPU de gama media o incluso en CPU con cuantización, útil para demos y pruebas de concepto.
+- Investigación sobre formatos de prompt y cabeceras de salida: el esquema PROMPT/OUTPUT permite estudiar cómo modelos pequeños aprenden a estructurar respuestas y a delimitar la salida.
+- Generación de texto creativo breve para experimentos de escritura asistida: produce frases y pasajes cortos, aunque con calidad variable y sin benchmarks publicados.
+- Base para fine-tuning posterior: al estar bajo Apache 2.0 y en formato safetensors compatible con transformers, puede servir como punto de partida para ajustes específicos en tareas de razonamiento o matemáticas.
+- Análisis de robustez y alucinación en modelos pequeños: útil para estudiar fallos de instrucción, incoherencias y errores aritméticos en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden al checkpoint step-505 direct-SFT, antes de la pasada de RL, en generacion zero-shot greedy sobre los 1.319 ejemplos de test de GSM8K con un presupuesto de hasta 2.048 tokens nuevos. La metrica estricta compara la ultima respuesta en caja completa tras el encabezado OUTPUT con la referencia numerica normalizada.
+Los resultados publicados corresponden al checkpoint step-505 de la release direct-SFT (antes de la pasada de RL) sobre el conjunto de test completo de GSM8K (1.319 ejemplos), con generación greedy zero-shot y un presupuesto de hasta 2.048 tokens nuevos. La evaluación estricta compara la última respuesta en caja tras la cabecera OUTPUT con la referencia numérica normalizada.
 
 | Metrica | Resultado |
 |---|---:|
@@ -57,45 +59,39 @@ Los resultados publicados corresponden al checkpoint step-505 direct-SFT, antes 
 | Intervalo de confianza al 95% | 26,7–31,6% |
 | Precision flexible | 29,19% |
 | Respuestas estrictas no parseadas | 13 |
-| Encabezado OUTPUT ausente | 0 |
+| Cabecera OUTPUT ausente | 0 |
 | Paradas por limite de tokens o contexto | 6 |
 
-No se han publicado resultados de benchmarks de escritura creativa ni de razonamiento general para esta version. No hay datos de comparacion con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks para escritura creativa ni para razonamiento general en esta release. Tampoco se dispone de comparativas con otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 394M de parametros, en FP32 los pesos ocupan aproximadamente 1,6 GB; en BF16/FP16 unos 0,8 GB; en cuantizacion de 8 bits unos 0,4 GB y en 4 bits unos 0,2 GB. A ello hay que sumar el KV-cache para 4.096 tokens, que con GQA es reducido.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090). En GPUs de datacenter (A100, H100) el modelo queda muy sobredimensionado en VRAM y el cuello de botella sera el lanzamiento de kernels, no la memoria.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM en FP16, e incluso en CPU.
-- Opciones de despliegue: transformers (metodo documentado en la model card), text-generation-inference (etiqueta oficial), endpoints compatibles. No se documenta soporte de llama.cpp, Ollama ni TGI con cuantizacion GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Con 394M de parametros se espera una latencia muy baja en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 394M de parámetros en FP16 se estima alrededor de 0,8 GB de pesos, más el KV-cache para 4.096 tokens, que con GQA es reducido.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP16; tarjetas como RTX 3060, RTX 4090, A100 o H100 son suficientes y sobradas.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna, e incluso en CPU con cuantización.
+- Opciones de despliegue: transformers (librería principal), text-generation-inference (tag text-generation-inference en los metadatos) y endpoints compatibles; no se documenta soporte explícito de llama.cpp, Ollama ni vLLM, aunque el formato safetensors y la arquitectura llama podrían permitir conversiones.
+- Latencia y throughput estimados: no disponibles.
+- La model card incluye un script de Gradio para ejecutar una demo de respuesta directa en Colab.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia de categoria, el modelo compite en el segmento de transformers pequenos (sub-500M) de tipo Llama, pero no hay datos de benchmarks de esos modelos en la informacion proporcionada para establecer una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inferno-Exp-1.7-SFT | 394M | 4.096 | 29,19% (estricta) | Apache 2.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada para establecer una comparación cuantitativa con alternativas de la misma categoría (modelos de menos de 500M de parámetros orientados a matemáticas o razonamiento). Los únicos datos de rendimiento disponibles son los de GSM8K del propio modelo (29,19% de precisión estricta antes de RL). Cualquier comparación con otros modelos requeriría ejecutar evaluaciones propias bajo el mismo protocolo.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigacion temprana: el propio autor advierte de que puede ignorar instrucciones, producir texto incoherente o dar respuestas seguras con razonamiento o aritmetica erroneos.
-- Riesgo de alulcinacion alto: no se documenta entrenamiento con RLHF/DPO orientado a reducir alucinaciones; la pasada de RL es corta y no se detalla su objetivo.
-- Precision matematica limitada: 29,19% en GSM8K estricto, con un intervalo de confianza de 26,7–31,6%, muy por debajo de modelos de mayor tamano.
-- Contexto efectivo reducido: aunque soporta 4.096 tokens, el SFT se entreno con 2.048, por lo que el rendimiento mas alla de ese limite no esta garantizado.
-- Solo ingles: no hay soporte multilingue documentado.
-- Formato de prompt estricto: requiere el encabezado PROMPT con salto de linea y leer la respuesta tras OUTPUT; no se documenta tolerancia a otros formatos.
-- Sin soporte documentado de tool calling, agentes ni modo thinking, lo que limita su uso en pipelines complejos.
-- Licencia Apache 2.0: permite uso comercial, pero el estado experimental y las limitaciones de calidad hacen desaconsejable su uso en produccion sin validacion exhaustiva.
-- Datos de cuantizacion no documentados: no hay pesos GGUF ni recetas oficiales de cuantizacion, lo que obliga a generarlos manualmente si se quiere desplegar en llama.cpp u Ollama.
-- Repositorio con pocas descargas (57) y 0 likes: ecosistema minimo, sin garantia de mantenimiento ni soporte de la comunidad.
+- Modelo experimental de investigación temprana: el autor advierte explícitamente de que puede ignorar instrucciones, producir texto incoherente o dar respuestas seguras con razonamiento o aritmética erróneos.
+- Riesgo de alucinación y errores de razonamiento: los ejemplos de la model card son casos seleccionados por jueces y no representan el comportamiento medio; la precisión en GSM8K es del 29,19%, lo que implica que la mayoría de los problemas no se resuelven correctamente.
+- Limitación de idioma: solo inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Limitación de contexto: ventana de 4.096 tokens, con entrenamiento SFT limitado a 2.048 tokens, por lo que el rendimiento más allá de esa longitud no está validado.
+- Formato de prompt obligatorio: requiere la cabecera PROMPT con salto de línea y la lectura tras OUTPUT, sin tokens especiales; usarlo de otra forma puede degradar la calidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un modelo experimental sin garantías, no se recomienda su uso en producción sin validación exhaustiva.
+- Sin benchmarks de escritura creativa ni razonamiento general: solo hay resultados de GSM8K para un checkpoint concreto (step-505 antes del RL), no para la versión final publicada.
+- Sin información sobre sesgos: no se documentan análisis de sesgos ni de seguridad.
+- Bajo número de descargas (91) y sin likes: comunidad reducida, lo que limita la validación externa y el soporte.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AlgoDriveAI/Inferno-1.7-SFT
-- Checkpoint step-505 direct-SFT: https://huggingface.co/AlgoDriveAI/Inferno-1.7-SFT/tree/eb59843b1167df4bbf235f968b81a8ee6a14836c
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Script de demo Gradio: inference/gradio_demo.py (referenciado en la model card del repositorio)
-- No se han encontrado papers, blogs ni repositorios adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/AlgoDriveAI/Inferno-Exp-1.7-SFT
+- Checkpoint step-505 direct-SFT (resultados GSM8K): https://huggingface.co/AlgoDriveAI/Inferno-1.7-SFT/tree/eb59843b1167df4bbf235f968b81a8ee6a14836c
+- Script de demo Gradio (referenciado en la model card): inference/gradio_demo.py dentro del repositorio del modelo
+- Dataset asociado: openai/gsm8k (referenciado en los metadatos del modelo)

@@ -47,5 +47,11 @@
   "renamed_to": "voicetwin/engine",
   "renamed_at": "2026-12-11T06:42:39.180Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "PA-5500 Series Quantum-Optimized NGFWs - Palo Alto Networks",
+      "url": "https://www.paloaltonetworks.com/resources/datasheets/pa-5500-series",
+      "snippet": "Oct 27, 2026 · Explore the Palo Alto Networks PA-5500 Series of quantum-optimized next-generation firewalls, engineered for …"
+    }
+  ]
 }

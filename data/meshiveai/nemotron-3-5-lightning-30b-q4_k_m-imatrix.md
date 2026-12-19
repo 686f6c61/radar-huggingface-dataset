@@ -2,92 +2,83 @@
 
 ## Resumen
 
-Nemotron-3.5-Lightning-30B-A3B es un modelo de lenguaje de tipo mixto de expertos (MoE) desarrollado por NVIDIA, publicado originalmente en precisión BF16 bajo la licencia OpenMDW 1.1. La ficha que nos ocupa, MESHIVEAI/Nemotron-3.5-Lightning-30B-Q4_K_M-Imatrix, es una cuantización GGUF realizada por Meshive con una matriz de importancia (imatrix) calculada sobre Wikitext-2, pensada para ejecución local con llama.cpp y Ollama. El modelo base emplea una arquitectura híbrida denominada `nemotron_h_moe`, que combina capas Mamba-2, capas MoE y capas de atención en una proporción poco habitual: solo 6 de las 52 capas son de atención.
+Nemotron-3.5-Lightning-30B-Q4_K_M-Imatrix es una cuantización GGUF en formato Q4_K_M con matriz de importancia (imatrix) del modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, desarrollado por NVIDIA y cuantizado por MESHIVEAI. Se trata de un modelo de lenguaje de arquitectura híbrida `nemotron_h_moe` que combina capas Mamba-2, capas de mezcla de expertos (MoE) y un pequeño número de capas de atención, con un total de 31,6 mil millones de parámetros de los cuales solo 3,2 mil millones están activos por token, más una capa MTP (multi-token prediction) de 1,3 mil millones.
 
-El interés de esta versión reside en su eficiencia: de los 31.600 millones de parámetros totales, solo unos 3.200 millones se activan por token gracias al enrutamiento top-6 sobre 128 expertos (más uno compartido). Esto permite que, pese a ocupar 23,68 GiB en disco, cada token generado lea únicamente unos 2,32 GiB de pesos. La ventana de contexto alcanza 1.048.576 tokens (1M), y el coste de caché KV es bajo porque solo las 6 capas de atención mantienen estado creciente; las 23 capas Mamba-2 conservan un estado fijo de aproximadamente 48 MiB.
+El modelo resuelve el problema de ejecutar un LLM de gran tamaño en hardware de consumo o de gama profesional con VRAM limitada: al ser MoE y estar cuantizado a aproximadamente 6,2 bits por peso efectivos, cada token generado lee solo unos 2,32 GiB de pesos. Su contexto nativo alcanza hasta 1.048.576 tokens (1M), gracias a que solo 6 de las 52 capas son de atención con caché KV creciente, mientras que las 23 capas Mamba-2 mantienen un estado fijo de unos 48 MiB.
 
-La cuantización no es un Q4_K_M estándar: por restricciones de alineación de llama.cpp (hidden size 2688 y anchura de experto 1856 no son múltiplos de 256), la mayor parte del archivo cae en Q5_0 y Q8_0, resultando en unos 6,2 bits por peso efectivos. Es relevante para desarrolladores que necesiten un modelo MoE de contexto muy largo en una GPU de 32 GB, con licencia permisiva para uso comercial y soporte de tool calling y modo de razonamiento.
+Es relevante ahora porque demuestra que es viable desplegar un modelo de 30B con contexto de un millón de tokens en una GPU de 32 GB (por ejemplo, RTX 5090 o RTX PRO 6000 Blackwell) mediante llama.cpp u Ollama, con licencia OpenMDW 1.1 y soporte multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nemotron_h_moe` híbrida: 52 capas (23 Mamba-2, 23 MoE, 6 atención) |
-| Parametros totales | 31,6 B (32.913.266.240 según safetensors del modelo base) |
-| Parametros activos | 3,2 B por token (MoE con 128 expertos, top-6, 1 compartido); capa MTP adicional de 1,3 B |
+| Arquitectura | `nemotron_h_moe` híbrida: 52 capas (23 Mamba-2, 23 MoE con 128 expertos, top-6 y 1 compartido, 6 de atención) |
+| Parametros totales | 31,6 B (32.913.266.240 según metadatos del Hub), más capa MTP de 1,3 B |
+| Parametros activos | 3,2 B por token (NVIDIA declara 30B totales / 3B activos) |
 | Longitud de contexto | Hasta 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | Q4_K_M con imatrix; en la práctica Q5_0 ×116, Q8_0 ×26, Q4_K ×31, F16 ×1, F32 ×243 (≈6,2 bits/peso) |
-| Idiomas soportados | Inglés, español, francés, alemán, italiano, japonés (según model card); los tags de Hugging Face indican en y ko |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | GGUF (archivo único de 23,68 GiB / 25.430.739.744 bytes) |
+| Tipos de cuantizacion | Q4_K_M con imatrix; tipos de peso reales: Q5_0 ×116, Q8_0 ×26, Q4_K ×31, F16 ×1, F32 ×243 (~6,2 bits por peso) |
+| Idiomas soportados | Inglés, español, francés, alemán, italiano, japonés (tags del Hub: en, ko) |
+| Licencia | OpenMDW 1.1 (license: other) |
+| Formato de pesos | GGUF (23,68 GiB / 25.430.739.744 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura `nemotron_h_moe` es híbrida y poco convencional. De las 52 capas, 23 son Mamba-2 (modelos de espacio de estados con estado recurrente fijo), 23 son capas MoE con 128 expertos enrutados mediante top-6 más un experto compartido, y solo 6 son capas de atención clásica. El vocabulario es de 131.072 tokens. Esta distribución reduce drásticamente el coste de la caché KV en contextos largos: solo las capas de atención generan estado creciente (2 cabezas KV × 128 dimensiones, 6 KiB por token en F16), mientras que las capas Mamba-2 mantienen un estado de aproximadamente 48 MiB independiente de la longitud del contexto. El modelo incorpora además una capa MTP (multi-token prediction) de 1,3 B, habitualmente asociada a decodificación especulativa.
+La arquitectura es una mezcla híbrida `nemotron_h_moe` de 52 capas: 23 capas Mamba-2 (modelo de espacio de estados), 23 capas MoE con 128 expertos por capa, enrutamiento top-6 más un experto compartido, y 6 capas de atención con 2 cabezas KV de 128 dimensiones. El vocabulario es de 131.072 tokens. La capa MTP adicional de 1,3 mil millones de parámetros permite predicción multi-token y decodificación especulativa. Los pesos del enrutador MoE no están cuantizados.
 
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La model card de la cuantización solo documenta el proceso de cuantización: conversión a F16 GGUF con `convert_hf_to_gguf.py`, cuantización con `llama-quantize` en modo Q4_K_M e imatrix calculada sobre 604 fragmentos de Wikitext-2 (train) sobre los pesos F16, ejecutada en una NVIDIA RTX PRO 6000 Blackwell de 96 GB. La imatrix queda embebida en los metadatos del GGUF (`quantize.imatrix.*`). Los pesos del router MoE no se cuantizan.
+La cuantización se realizó con `llama-quantize` de llama.cpp en formato Q4_K_M sobre una conversión F16 del modelo base, usando una matriz de importancia calculada sobre 604 fragmentos de Wikitext-2 (train) y embebida en los metadatos GGUF (`quantize.imatrix.*`). Debido a que el tamaño oculto (2688) y el ancho de experto (1856) no son múltiplos de 256, 142 de los 173 tensores cuantizados caen a Q5_0 o Q8_0: por tamaño, el archivo es 68% Q5_0, 31% Q8_0 y menos de 1% Q4_K. El hardware usado fue una NVIDIA RTX PRO 6000 Blackwell Workstation Edition de 96 GB. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat embebida en el GGUF.
-- Razonamiento con delimitadores de tipo thinking (etiquetas think) y modo de razonamiento, según la model card.
-- Tool calling / function calling, preservado mediante la plantilla de chat nativa; se desaconseja forzar plantillas legacy.
-- Capacidades multilingües declaradas en inglés, español, francés, alemán, italiano y japonés.
-- Procesamiento de contextos muy largos (hasta 1M tokens) con coste de memoria contenido.
-- Predicción multi-token (capa MTP) orientada a decodificación especulativa.
-- No se declaran capacidades de visión ni audio en la información disponible.
+- Generación de texto conversacional con plantilla de chat embebida en el GGUF.
+- Razonamiento y modo de pensamiento con delimitadores de etiquetas think, preservados si no se fuerza una plantilla heredada.
+- Tool calling y function calling, siempre que se use la plantilla de chat nativa.
+- Soporte de agentes y razonamiento multi-paso.
+- Capacidades multilingües en inglés, español, francés, alemán, italiano y japonés.
+- Contexto largo de hasta 1M tokens con coste de caché KV reducido.
+- Predicción multi-token (MTP) para acelerar la decodificación.
+- Generación de código y matemáticas (capacidad esperada del modelo base, no verificada con benchmarks en la información disponible).
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 1M tokens de contexto, el modelo puede ingerir libros completos, expedientes o bases de código y responder preguntas sobre ellos sin fragmentación, manteniendo un consumo de KV bajo gracias a las capas Mamba-2.
-- Asistentes de código en local: la activación de solo 3,2 B parámetros por token permite generar código con latencia razonable en una GPU de 32 GB, integrándose en editores o pipelines de CI/CD mediante el servidor OpenAI-compatible de llama.cpp.
-- Atención al cliente automatizada: conversaciones multi-turno con historial largo y tool calling para consultar sistemas internos (pedidos, tickets), desplegable on-premise por la licencia OpenMDW 1.1.
-- Agentes autónomos con razonamiento multi-paso: el modo de razonamiento y el soporte de function calling permiten encadenar llamadas a herramientas en flujos de automatización.
-- Procesamiento multilingüe de documentación: resumen y traducción entre inglés, español, francés, alemán, italiano y japonés en un único modelo.
-- Inferencia en clústeres modestos: al caber en una RTX 5090 de 32 GB o en una RTX PRO 6000 Blackwell, resulta adecuado para equipos que no disponen de A100/H100 y necesitan un MoE de calidad con contexto largo.
-- Generación aumentada por recuperación (RAG) sobre corpus masivos: la ventana de 1M tokens permite inyectar muchos fragmentos recuperados sin truncar.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1M tokens) gracias a su ventana de contexto y a que solo 6 capas mantienen caché KV creciente, lo que abarata el coste de historiales extensos.
+- Análisis de documentos extensos: resumen y preguntas sobre contratos, informes o bases de código de cientos de miles de tokens en una sola pasada, con un estado Mamba-2 fijo de unos 48 MiB.
+- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD mediante servidor compatible con OpenAI (`llama-server`), usando la plantilla de chat nativa para no romper los delimitadores de razonamiento.
+- Agentes autónomos multi-paso: el modo de pensamiento y el soporte de function calling permiten orquestar herramientas y razonamiento encadenado en tareas de automatización.
+- Despliegue en GPU de consumo o gama profesional: al leer solo ~2,32 GiB de pesos por token, es viable en una RTX 5090 de 32 GB o una RTX PRO 6000 Blackwell, con Ollama o llama.cpp.
+- Asistente multilingüe para mercados europeos y japoneses: cubre inglés, español, francés, alemán, italiano y japonés en un único modelo cuantizado.
+- Evaluación de cuantizaciones: el propio repositorio documenta el procedimiento de medición de perplejidad y divergencia KL frente a BF16, útil para validar la pérdida de calidad en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente describe el procedimiento para medir la degradación frente a BF16 mediante perplejidad y divergencia KL (`llama-perplexity --kl-divergence-base`), pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares, ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio solo documenta el método para medir perplejidad y divergencia KL frente a la referencia BF16 con `llama-perplexity`, sin incluir valores numéricos de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- Pesos: 23,68 GiB; una GPU de 24 GB no es suficiente.
-- VRAM estimada según contexto (según la model card): 32k ≈ 23,9 GiB; 128k ≈ 24,5 GiB; 256k ≈ 25,2 GiB; 1M ≈ 29,7 GiB (≈26,9 GiB con caché KV en q8_0).
-- Añadir 1–2 GiB para contexto CUDA y buffers de cómputo, según el tamaño de batch.
-- GPU recomendadas: RTX 5090 (32 GB) o RTX PRO 6000 Blackwell (96 GB) para contexto completo; para 1M tokens usar `--cache-type-k q8_0 --cache-type-v q8_0` con flash attention.
-- No cabe en GPUs de consumo de 24 GB o menos (RTX 4090, 3090).
-- Despliegue: llama.cpp (`llama-cli`, `llama-server` con API OpenAI-compatible) y Ollama; se requiere una build con soporte nativo del kernel MoE de Nemotron.
-- Throughput: no disponible. Como referencia estructural, cada token generado lee unos 2,32 GiB de pesos (los 6 expertos enrutados más las capas compartidas), aproximadamente una décima parte del archivo.
+- VRAM estimada: los pesos ocupan 23,68 GiB; una tarjeta de 24 GB no es suficiente. Con contexto de 32k se necesitan ~23,9 GiB; con 128k, ~24,5 GiB; con 256k, ~25,2 GiB; con 1M, ~29,7 GiB (~26,9 GiB usando caché KV en q8_0). Añadir 1–2 GiB para contexto CUDA y buffers de cómputo.
+- GPU recomendadas: RTX 5090 de 32 GB, RTX PRO 6000 Blackwell (96 GB en la cuantización original), A100/H100 de 40/80 GB.
+- Cabe en GPU de consumo: sí, en tarjetas de 32 GB como la RTX 5090; no en tarjetas de 24 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` compatible con OpenAI), Ollama; requiere una build con soporte nativo de kernel Nemotron MoE.
+- Para 1M de contexto en 32 GB usar `--cache-type-k q8_0 --cache-type-v q8_0` con flash attention.
+- Latencia y throughput: no disponibles; cada token generado lee ~2,32 GiB de pesos (los 6 expertos enrutados de 128 más las capas compartidas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Nemotron-3.5-Lightning-30B-A3B (esta cuantización) | 31,6 B | 3,2 B | 1M | OpenMDW 1.1 | GGUF Q4_K_M/imatrix |
-| Nemotron-3.5-Lightning-30B-A3B BF16 (base) | 31,6 B | 3,2 B | 1M | OpenMDW 1.1 | safetensors BF16 |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables en la documentación proporcionada; los datos de rendimiento de alternativas no están disponibles.
+No se dispone de datos de benchmarks ni de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base BF16 (nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16) es la alternativa directa sin cuantizar, con mayor precisión pero sin cabida en GPUs de 32 GB. No se indican otras alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- La cuantización no es un Q4_K_M real: el 68 % del archivo por tamaño es Q5_0 y el 31 % Q8_0, con menos del 1 % en Q4_K. El tamaño efectivo (≈6,2 bits/peso) es mayor de lo que sugiere el nombre.
-- Los pesos del router MoE no están cuantizados, lo que incrementa ligeramente el tamaño frente a una cuantización convencional.
-- Existe degradación de calidad respecto a BF16; la model card propone medirla con perplejidad y divergencia KL, pero no aporta cifras.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de fidelidad.
-- Idiomas: la model card declara seis idiomas, pero los tags de Hugging Face indican solo inglés y coreano; conviene validar el rendimiento en español antes de producción.
-- Licencia OpenMDW 1.1: es necesario revisar el archivo `LICENSE` incluido para los términos completos y el aviso de copyright de NVIDIA; no se garantiza uso comercial sin leerlo.
-- Requiere builds recientes de llama.cpp con kernel MoE nativo de Nemotron; versiones antiguas pueden fallar o degradar el rendimiento.
-- Forzar plantillas de chat legacy puede romper el tool calling y los delimitadores de razonamiento.
-- El contexto de 1M tokens exige configuración específica de caché KV (q8_0) y flash attention; sin ella no cabe en 32 GB.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- El archivo no es realmente Q4_K: el 68% es Q5_0 y el 31% Q8_0, por lo que ocupa más de lo que sugiere el nombre Q4_K_M (~6,2 bits por peso).
+- Requiere una build de llama.cpp con kernel Nemotron MoE nativo; versiones antiguas pueden fallar o degradar el rendimiento.
+- Forzar plantillas de chat heredadas rompe el tool calling y los delimitadores de razonamiento.
+- Riesgo de alucinación no cuantificado en la información disponible; no hay benchmarks publicados que lo midan.
+- La licencia OpenMDW 1.1 es "other": conviene revisar el archivo LICENSE antes de uso comercial.
+- La lista de idiomas difiere entre la model card (en, es, fr, de, it, ja) y los tags del Hub (en, ko); no hay confirmación de coreano en la model card.
+- El contexto de 1M en 32 GB exige cuantizar la caché KV a q8_0 con flash attention; sin ello no cabe.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/MESHIVEAI/Nemotron-3.5-Lightning-30B-Q4_K_M-Imatrix
+- Hugging Face: https://huggingface.co/MESHIVEAI/Nemotron-3.5-Lightning-30B-Q4_K_M-Imatrix
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- GPU Pods de Meshive: https://meshive.ai/pods
-- Repositorio de llama.cpp (referenciado en la model card): no disponible como enlace explícito
-- Paper, blog o demo oficial: no disponible en la información proporcionada
+- GPU Pods de Meshive: https://meshive.ai/pods?utm_source=huggingface&utm_medium=model_card&utm_campaign=Nemotron-3.5-Lightning-30B-Q4_K_M-Imatrix
+- Documentación de Ollama en Meshive: https://docs.meshive.ai/recipes/llm-inference/ollama-open-webui/

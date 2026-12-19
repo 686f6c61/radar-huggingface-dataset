@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "AKIE-LAB/akie-350m",
+  "slug": "akie-lab-akie-350m",
+  "author": "AKIE-LAB",
+  "url": "https://huggingface.co/AKIE-LAB/akie-350m",
+  "created_at": "2026-08-04T03:25:39.000Z",
+  "updated_at": "2026-12-18T22:22:33.000Z",
+  "license": "unknown",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "pretraining",
+    "portuguese",
+    "akie",
+    "akie-lab",
+    "eplm",
+    "text-generation",
+    "pt",
+    "license:unknown",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": 366795776,
+  "parameters_human": "366.8M",
+  "storage_bytes": 2937353499,
+  "storage_human": "2.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Anthropic and OpenAI bankers push for top-tier credit ratings post-IPO",
+      "url": "https://dealroom.co/news/other-6a127b-anthropic-and-openai-bankers-push-for-top-tier-credit-ratings-post-ipo/",
+      "snippet": "08.09.2026 ... Since February 2026 it also owns xAI, the maker of the Grok AI model, and the social network X. ... 350M. Fidelity, Baillie Gifford ..."
+    }
+  ]
+}

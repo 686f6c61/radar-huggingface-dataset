@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Bienenelfe-Mini Base es el modelo base preentrenado de la familia Bienenelfe-Mini, desarrollada por Aleph-Alpha. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 11.924.513.024 parametros totales, disenado especificamente para procesar texto en aleman e ingles. Su publicacion forma parte de una estrategia de liberacion por etapas (base, SFT y RL) que permite a la comunidad investigadora estudiar que aporta cada fase de entrenamiento.
+Bienenelfe-Mini Base es el modelo base preentrenado de la familia Bienenelfe-Mini, desarrollada por Aleph-Alpha. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 11.924.513.024 parámetros totales según los metadatos del Hub, orientado a la generación de texto en alemán e inglés. Corresponde a la etapa posterior a la extensión de contexto largo y se publica sin plantilla de chat: debe utilizarse con texto plano como entrada.
 
-El modelo ha sido sometido a una extension de contexto largo tras su preentrenamiento, y su checkpoint principal (`main`) es una fusion de los ultimos 17 checkpoints de mid-training (pasos 20.000 a 30.000) junto con los pasos 500, 1.000 y 1.491 de la fase de extension de contexto, alcanzando aproximadamente 12,1 billones de tokens vistos durante el entrenamiento. No incluye plantilla de chat: debe utilizarse con texto plano como prompt.
+El modelo forma parte de una release escalonada que publica un checkpoint por cada fase de entrenamiento (base, SFT y RL), de modo que la comunidad investigadora pueda estudiar qué cambia en cada etapa o reutilizar los pesos como punto de partida para sus propios procesos de ajuste supervisado o aprendizaje por refuerzo. Aleph-Alpha lo describe explícitamente como un modelo destinado a investigación sobre modelos de lenguaje y, en particular, sobre arquitecturas MoE, y no como un componente para sistemas en producción.
 
-La relevancia de este lanzamiento radica en su tamano contenido (apto para ejecutarse y entrenarse con hardware modesto) y en su naturaleza de modelo base sin alineamiento de seguridad, lo que lo convierte en un punto de partida idoneo para investigacion en arquitecturas MoE, pipelines de fine-tuning supervisado, entornos de aprendizaje por refuerzo y herramientas de interpretabilidad. El autor advierte explicitamente que no esta pensado para integracion en sistemas de IA desplegados en produccion.
+Su relevancia actual radica en dos factores: por un lado, es lo bastante pequeño como para ejecutarse y entrenarse con hardware modesto; por otro, se distribuye bajo licencia Apache 2.0, lo que facilita su uso experimental y su integración en pipelines de evaluación e interpretabilidad sin las restricciones habituales de otras familias de modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer |
-| Parametros totales | 11.924.513.024 (11,9 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (extension de contexto largo aplicada; sin cifra explicita en la informacion) |
-| Tipos de cuantizacion | no disponible para el modelo base (existe GGUF para la version RL) |
-| Idiomas soportados | aleman (de), ingles (en) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; detalles de capas y expertos no disponibles |
+| Parametros totales | 11.924.513.024 (aproximadamente 11,9 mil millones) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (se menciona extension de contexto largo, sin cifra) |
+| Tipos de cuantizacion | No disponible para este checkpoint base; existe version GGUF de la etapa RL (Bienenelfe-Mini-GGUF) |
+| Idiomas soportados | Aleman (de) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria de inferencia | vLLM (requiere el plugin `aleph-alpha-inference`) |
-| Tamano del repositorio | 71,6 GB |
-| Tokens de entrenamiento | ~12,1 billones (checkpoint final) |
-| Etiqueta de pipeline | text-generation |
+| Formato de pesos | Safetensors (tamano del repo: 71,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-Bienenelfe-Mini Base emplea una arquitectura Mixture-of-Experts, segun la etiqueta `moe` de su model card. El modelo fue preentrenado hasta los 10,0 billones de tokens (checkpoint `pre-step291419-tokens10.0T`), tras lo cual se realizo una fase de mid-training que alcanzo los 12,0 billones de tokens (fusion de los ultimos 20 checkpoints, pasos 18.125 a 30.000). Posteriormente se aplico una extension de contexto largo, cuyos pasos 500, 1.000 y 1.491 se fusionaron con los ultimos 17 checkpoints de mid-training para producir el modelo base final `main`, con aproximadamente 12,1 billones de tokens acumulados.
+Bienenelfe-Mini Base es un modelo transformer con arquitectura de mezcla de expertos (MoE), tal como indican las etiquetas del Hub y la model card. No se han publicado en la informacion disponible detalles sobre el numero de expertos, el mecanismo de enrutamiento, la dimension oculta ni el numero de capas. El checkpoint `main` es una fusion de los ultimos 17 checkpoints de mid-training (pasos 20.000 a 30.000) junto con los pasos 500, 1.000 y 1.491 de la fase de extension de contexto largo, tambien accesible como rama `long-m20-step1491-tokens12.1T`.
 
-El modelo se distribuye con multiples checkpoints accesibles como ramas del repositorio: `pre-step291419-tokens10.0T` (fin del preentrenamiento), `mid-m20-step30000-tokens12.0T` (fusion de los ultimos 20 checkpoints de mid-training) y `long-m20-step1491-tokens12.1T` (checkpoint final con extension de contexto). Esta granularidad permite a los investigadores estudiar la evolucion del modelo a lo largo de las distintas fases. No se especifica en la informacion disponible el numero de expertos, la estrategia de enrutamiento ni la composicion exacta del dataset de entrenamiento, mas alla de que cubre aleman e ingles.
+El volumen de entrenamiento acumulado se deduce de los nombres de las ramas: el checkpoint `pre-step291419-tokens10.0T` marca el final del preentrenamiento con 10,0 billones de tokens, mientras que `mid-m20-step30000-tokens12.0T` corresponde a una fusion de los ultimos 20 checkpoints de mid-training (pasos 18.125 a 30.000) con 12,0 billones de tokens. La rama principal alcanza los 12,1 billones de tokens tras la extension de contexto. No se especifica en la informacion disponible la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en esta etapa (la model card indica que es un modelo base sin alineamiento de seguridad y sin plantilla de chat).
 
 ## Capacidades
 
-- Generacion de texto en aleman e ingles como modelo base (sin plantilla de chat; se debe usar texto plano como prompt).
-- Capacidad de continuacion de texto y modelado del lenguaje, adecuada para evaluacion de conocimiento linguistico.
-- Soporte para fine-tuning supervisado (SFT) y aprendizaje por refuerzo (RL) como punto de partida investigador.
-- Apto para entornos de evaluacion y benchmarking de modelos MoE.
-- Utilizable en herramientas de interpretabilidad y analisis de comportamiento interno.
-- No dispone de tool calling, function calling ni soporte de agentes de forma nativa (es un modelo base).
-- No dispone de capacidades multimodales (vision, audio) segun la informacion disponible.
-- No dispone de modo de razonamiento explicito ni etiquetas think.
-- Capacidades multilingues limitadas a aleman e ingles.
+- Generacion de texto en aleman e ingles mediante completado de texto plano (sin plantilla de chat).
+- Modelado de lenguaje autoregresivo para investigacion y experimentacion.
+- Punto de partida para ajuste supervisado (SFT) y aprendizaje por refuerzo (RL), segun el uso previsto declarado por el autor.
+- Evaluacion comparativa frente a otros modelos pequenos en benchmarks con etiqueta de idioma EN y DE.
+- Soporte de inferencia mediante vLLM a traves del plugin de Bienenelfe incluido en el paquete `aleph-alpha-inference`.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigacion sobre arquitecturas MoE: el modelo permite analizar el comportamiento de los expertos, el enrutamiento y la especializacion interna, dado que se publican checkpoints intermedios y finales para su estudio comparativo.
-- Fine-tuning supervisado para dominios especificos en aleman: al ser un modelo base sin alineamiento, los investigadores pueden aplicar SFT sobre datos propios del dominio (legal, medico, industrial) partiendo de un modelo con buen conocimiento del aleman.
-- Entornos de aprendizaje por refuerzo: el checkpoint base sirve como inicializacion para pipelines de RLHF o RLVR, permitiendo estudiar como cambia el modelo tras cada fase de entrenamiento.
-- Evaluacion y benchmarking de modelos pequenos: su tamano (11,9 B totales) y su licencia Apache 2.0 lo hacen adecuado para reproducir evaluaciones comparativas frente a otros modelos MoE y densos de tamano similar.
-- Herramientas de interpretabilidad: los investigadores pueden inspeccionar activaciones, atencion y patrones de enrutamiento en un modelo con contexto extendido y pesos abiertos.
-- Experimentacion academica con hardware modesto: el modelo esta disenado para ejecutarse y entrenarse con recursos limitados, lo que facilita su uso en laboratorios con una o pocas GPU.
-- Estudio de la extension de contexto: las ramas de checkpoint permiten comparar el comportamiento antes y despues de la extension de contexto largo en tareas de recuperacion y comprension de documentos extensos.
+- Investigacion sobre arquitecturas MoE: el modelo permite estudiar el comportamiento de una mezcla de expertos de ~11,9 mil millones de parametros totales en un entorno controlado, comparando checkpoints intermedios (`pre-step291419-tokens10.0T`, `mid-m20-step30000-tokens12.0T`) para analizar como evoluciona el enrutamiento y la especializacion de expertos durante el entrenamiento.
+- Ajuste supervisado como linea base: investigadores que necesiten un modelo base bilingue aleman-ingles pueden aplicar SFT sobre Bienenelfe-Mini Base y comparar los resultados con la etapa SFT oficial publicada por Aleph-Alpha.
+- Entornos de aprendizaje por refuerzo: el checkpoint base sirve como politica inicial en entornos RL de investigacion, dado que el autor lo declara apto para pipelines de RL y evaluacion.
+- Herramientas de interpretabilidad: al ser un modelo pequeno y con checkpoints intermedios accesibles por rama, resulta adecuado para analisis de activaciones, sondas lineales y estudios de representaciones internas en modelos MoE.
+- Evaluacion y benchmarking: el modelo puede integrarse en harness de evaluacion para medir rendimiento en tareas de generacion de texto en aleman e ingles, comparandolo con modelos densos de tamano similar.
+- Experimentacion con extension de contexto: las ramas de mid-training y de extension de contexto permiten reproducir y analizar el efecto de la extension de contexto largo sobre las capacidades del modelo.
+- Docencia y formacion: su tamano reducido permite ejecutarlo y entrenarlo con hardware limitado, lo que lo hace util en cursos y talleres sobre modelos de lenguaje y arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa de preentrenamiento entre modelos base, con etiquetas de idioma (EN/DE) y agrupacion por parametros activos (MoE de 0,6-1 B y 3-4 B; densos de 0,8-1,1 B, 1,6-2,5 B y 4 B). Sin embargo, los valores numericos concretos de los benchmarks no estan disponibles en la informacion proporcionada (la tabla aparece truncada). Los modelos de comparacion mencionados incluyen Gemma 4 E2B (con 2,3 B de parametros efectivos) y los modelos de mayor tamano Bienenelfe 1.1 y Bienenelfe 1.0, que se excluyen de la comparativa principal.
+La model card incluye una seccion de evaluacion con tablas comparativas de modelos preentrenados (Bienenelfe-Mini Base frente a otros modelos MoE y densos de distintos rangos de parametros activos, con benchmarks etiquetados EN o DE). Sin embargo, los valores numericos de esas tablas no estan presentes en la informacion proporcionada, por lo que no es posible reproducirlos.
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 11,9 B parametros totales, en precision completa (bf16/fp16) se requieren aproximadamente 24 GB solo para pesos; en cuantizacion de 8 bits, unos 12 GB; en 4 bits, unos 6-7 GB (estimaciones teoricas, no confirmadas en la informacion).
-- GPU recomendadas: para bf16 se necesitan GPU con 24 GB o mas (RTX 3090/4090, A10G, L4 con cuantizacion, A100 40/80 GB, H100). Para cuantizacion 4-8 bits, GPU consumer de 8-16 GB podrian ser suficientes, aunque el modelo base no publica GGUF oficial (solo la version RL lo hace).
-- Cabe en GPU consumer: si, en configuraciones cuantizadas; en bf16 cabe en RTX 3090/4090 (24 GB) con margen limitado para el contexto.
-- Opciones de despliegue: vLLM es la via oficial, requiriendo el paquete `aleph-alpha-inference>=3` (plugin de vLLM para Bienenelfe) o la imagen de contenedor `ghcr.io/aleph-alpha/aleph-alpha-inference`. El modelo se sirve con `vllm serve Aleph-Alpha/Bienenelfe-Mini-Base` y se consulta via el endpoint `/v1/completions`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa basada en el tamano del repo (71,6 GB en safetensors, probablemente en precision de 16 bits), la inferencia en precision completa requeriria del orden de 24 GB o mas de VRAM, aunque este dato no esta confirmado por el autor.
+- GPU recomendadas: no disponible. El autor indica que el modelo es lo bastante pequeno como para ejecutarse y entrenarse con poco hardware, sin especificar modelos de GPU.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el autor sugiere que el hardware necesario es modesto.
+- Opciones de despliegue: vLLM con el plugin de Bienenelfe incluido en el paquete `aleph-alpha-inference` (instalable via `pip install 'aleph-alpha-inference>=3'` o mediante la imagen de contenedor `ghcr.io/aleph-alpha/aleph-alpha-inference`). El ejemplo de la model card usa `vllm serve Aleph-Alpha/Bienenelfe-Mini-Base` y el endpoint `/v1/completions`. Existe una version GGUF para la etapa RL (Bienenelfe-Mini-GGUF), no para este checkpoint base.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bienenelfe-Mini Base | 11,9 B totales | MoE | no disponible (contexto extendido) | Apache 2.0 | Hugging Face (safetensors, vLLM) |
-| Gemma 4 E2B | 2,3 B efectivos | MoE | no disponible | no disponible en la informacion | no disponible en la informacion |
-| Bienenelfe 1.1 | mayor que Mini | MoE | no disponible | no disponible en la informacion | Hugging Face |
-| Bienenelfe 1.0 | mayor que Mini | MoE | no disponible | no disponible en la informacion | no disponible en la informacion |
+La model card presenta una comparativa con modelos preentrenados de categorias MoE (0,6-1B de parametros activos) y densos (0,8-1,1B, 1,6-2,5B y 4B), incluyendo referencias a Gemma 4 E2B (con 2,3B de parametros efectivos) y a los modelos mayores de la propia familia, Bienenelfe 1.1 y Bienenelfe 1.0. Los resultados numericos de esa tabla no estan disponibles en la informacion proporcionada.
 
-La model card situa a Bienenelfe-Mini Base en la categoria de modelos MoE con 0,6-1 B de parametros activos, comparandolo con modelos densos de 0,8-1,1 B, 1,6-2,5 B y 4 B. Los datos numericos de rendimiento por benchmark no estan disponibles en la informacion proporcionada.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bienenelfe-Mini Base | ~11,9B | No disponible | No disponible | Apache 2.0 | Hugging Face (Aleph-Alpha) |
+| Gemma 4 E2B | No disponible | 2,3B efectivos | No disponible | No disponible en la informacion | No disponible en la informacion |
+| Bienenelfe 1.1 | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face (Aleph-Alpha) |
+| Bienenelfe 1.0 | No disponible | No disponible | No disponible | No disponible en la informacion | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineamiento de seguridad: puede generar contenido inseguro, danino o inapropiado; el autor advierte explicitamente que no debe integrarse en sistemas de IA comercializados ni en sistemas de apoyo a decisiones.
-- Sin plantilla de chat: debe usarse con texto plano; no es adecuado para dialogos multi-turno sin un fine-tuning previo.
-- Idiomas limitados a aleman e ingles; no se garantiza un rendimiento adecuado en otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje preentrenados, no mitigado por RLHF.
-- No dispone de tool calling, agentes ni capacidades multimodales.
-- La licencia Apache 2.0 permite uso comercial, pero el autor restringe explicitamente el uso en sistemas desplegados en produccion; esta restriccion de uso previsto debe tenerse en cuenta.
-- El despliegue requiere el plugin propietario `aleph-alpha-inference` y una version concreta de vLLM, lo que anade dependencia de tooling especifico.
-- La longitud exacta de contexto no se especifica en la informacion disponible, aunque se aplico una fase de extension de contexto largo.
-- El modelo no ha sido evaluado con datos de benchmarks numericos accesibles en la informacion proporcionada, lo que limita la comparacion cuantitativa con alternativas.
+- Modelo base sin alineamiento de seguridad: el autor advierte explicitamente de que puede producir salidas inseguras, daninas o inapropiadas.
+- No debe integrarse en sistemas de IA comercializados o puestos en servicio, ni como componente de sistemas de apoyo a la decision, segun la model card.
+- No dispone de plantilla de chat: debe utilizarse con texto plano; no es adecuado para conversacion multi-turno sin ajuste previo.
+- Cobertura linguistica limitada a aleman e ingles; no se documenta soporte para otros idiomas.
+- La longitud de contexto no se especifica en la informacion disponible, aunque se menciona una fase de extension de contexto largo.
+- Riesgo de alucinacion: no se documenta de forma especifica, pero es inherente a un modelo base sin ajuste.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Aunque la licencia es Apache 2.0, el uso previsto declarado por el autor es exclusivamente de investigacion; conviene revisar los terminos antes de cualquier despliegue.
+- Requiere el paquete `aleph-alpha-inference` y su plugin de vLLM para la inferencia; no se garantiza compatibilidad con otras herramientas de despliegue para este checkpoint base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-Base
-- Version SFT: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-SFT
-- Version RL: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
-- Version GGUF (RL): https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF
-- Modelo Bienenelfe 1.1: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1
+- Etapa SFT: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-SFT
+- Etapa RL: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
+- Version GGUF de la etapa RL: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF
+- Modelo mayor de la familia: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1
 - Repositorio del paquete de inferencia: https://github.com/Aleph-Alpha/aleph-alpha-inference
-- Imagen de contenedor: ghcr.io/aleph-alpha/aleph-alpha-inference

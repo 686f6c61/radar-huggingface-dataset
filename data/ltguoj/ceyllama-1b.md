@@ -2,83 +2,98 @@
 
 ## Resumen
 
-CeyLLaMA-1B es un modelo de lenguaje publicado en Hugging Face por el usuario ltguoj bajo el identificador `ltguoj/CeyLLaMA-1B`. Por el nombre y la licencia declarada (`llama3.2`), se trata presumiblemente de un modelo derivado o ajustado a partir de la familia Llama 3.2 de Meta, en su variante de aproximadamente 1.000 millones de parametros. El repositorio fue creado y actualizado el 15 de diciembre de 2026 y no registra descargas ni "likes" en el momento de la consulta.
+CeyLLaMA-1B es un modelo de lenguaje causal trilingüe desarrollado por Ajintha Sivakulasingam (Universidad de Jaffna, Sri Lanka) mediante preentrenamiento continuado (continual pre-training) de Meta Llama 3.2 1B sobre el corpus periodístico CeyNews. Está diseñado para generación de texto y modelado de lenguaje en tamil de Sri Lanka, cingalés (sinhala) e inglés, tres idiomas con representación muy limitada en los modelos abiertos convencionales.
 
-La model card publicada es practicamente vacia: solo contiene el bloque de metadatos con la licencia `llama3.2`, sin descripcion de arquitectura, datos de entrenamiento, capacidades ni instrucciones de uso. Esto limita enormemente cualquier evaluacion tecnica rigurosa: los datos que aparecen en esta ficha se derivan del identificador del modelo y de la licencia declarada, y se marcan explicitamente como no disponibles aquellos que el autor no ha publicado.
+El modelo parte de la arquitectura decoder-only de Llama 3.2 1B (1.560.029.184 parámetros) y amplía el vocabulario del tokenizador de 128.256 a 144.640 tokens, adaptando en consecuencia las embeddings y la cabeza de modelado. La adaptación se realizó con LoRA (rango 16, alpha 32) sobre capas de atención, feed-forward, embeddings y language modelling head, con una longitud de secuencia de 512 y un lote efectivo de 8, y los pesos entrenados se fusionaron en el checkpoint final.
 
-Su relevancia actual es limitada pero no nula: los modelos de ~1B parametros son utiles para inferencia en dispositivos con recursos reducidos (portatiles, moviles, edge), y un derivado de Llama 3.2 de ese tamano puede interesar a quien busque variantes ligeras con la licencia Llama 3.2. No obstante, la ausencia total de documentacion y de metricas hace recomendable tratar este repositorio con cautela hasta que el autor publique informacion verificable.
+Su relevancia radica en que cubre un hueco poco atendido: modelos base abiertos con cobertura real de lenguas de Sri Lanka, publicados bajo la licencia Llama 3.2 Community License y con pesos en safetensors listos para usar con Transformers. No obstante, se trata de un modelo base sin ajuste de instrucciones, con un corpus de preentrenamiento continuado relativamente pequeño (unos 181,1 millones de subtokens).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, por herencia de Llama 3.2; no confirmado por el autor) |
-| Parametros totales | aproximadamente 1.000 millones (inferido del nombre "1B"; no confirmado) |
-| Parametros activos | no aplica (no consta que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.2 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (causal language model), basado en Llama 3.2 1B |
+| Parametros totales | 1.560.029.184 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; la longitud de secuencia usada en entrenamiento fue 512 |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | tamil de Sri Lanka (ta), cingalés/sinhala (si), inglés (en) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | safetensors (checkpoint Transformers fusionado, ~4,29 GB) |
+| Vocabulario | 144.640 tokens (ampliado desde 128.256) |
+| Modelo base | meta-llama/Llama-3.2-1B |
 
 ## Arquitectura y entrenamiento
 
-El autor no publica ningun detalle sobre la arquitectura. Por el identificador `CeyLLaMA-1B` y la licencia `llama3.2`, la hipotesis mas razonable es que se trate de un ajuste fino (fine-tuning) o una continuacion del entrenamiento de Llama 3.2 1B de Meta, que emplea una arquitectura transformer decoder-only con atencion agrupada por consultas (GQA) y normalizacion RMSNorm. Sin embargo, no hay confirmacion en la model card de que se haya partido de Llama 3.2 1B, ni de si se han modificado hiperparametros, tokenizador o ventana de contexto.
+CeyLLaMA-1B es un transformer decoder-only de 1.560 millones de parámetros derivado de Llama 3.2 1B. La modificación estructural principal es la expansión del vocabulario del tokenizador de 128.256 a 144.640 tokens, con las embeddings y la language modelling head redimensionadas para acomodar los tokens nuevos. El checkpoint final es un merge de los adaptadores LoRA en los pesos base.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, si hubo ajuste supervisado (SFT), RLHF, DPO u otras tecnicas de alineacion, ni si se aplicaron innovaciones como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+El entrenamiento consistió en preentrenamiento continuado sobre el corpus CeyNews (aproximadamente 181,1 millones de subtokens en los tres idiomas), con LoRA de rango 16 y alpha 32 aplicado a capas de atención, capas feed-forward, embeddings y language modelling head. La longitud de secuencia fue de 512 tokens y el lote efectivo de 8. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste por instrucciones; el modelo se presenta explícitamente como base language model.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable por tratarse de un modelo de lenguaje, aunque no documentada por el autor.
-- Razonamiento, codigo y matematicas: no disponible; no hay evaluaciones publicadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el autor no declara idiomas soportados.
-- Capacidades especiales (modo "thinking", vision, audio): no disponible.
-- Etiquetas think: la model card no las menciona.
+- Generación de texto y completado de secuencias en tamil de Sri Lanka, sinhala e inglés.
+- Modelado de lenguaje y evaluación de perplejidad en los tres idiomas.
+- Representación mejorada de vocabulario específico de Sri Lanka gracias a la ampliación del tokenizador a 144.640 tokens.
+- Punto de partida para fine-tuning supervisado, instruction tuning, adaptación de dominio y fine-tuning eficiente en parámetros (PEFT).
+- No dispone de ajuste de instrucciones ni de modo conversacional documentado.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Capacidades multilingües limitadas a los tres idiomas indicados.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en local: un modelo de ~1B parametros puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, lo que permite iterar sobre prompts y flujos conversacionales antes de escalar a modelos mayores. La idoneidad concreta de este repositorio depende de que sus pesos esten correctamente publicados, algo no verificable con la informacion disponible.
-- Inferencia en el borde (edge) y dispositivos con memoria limitada: por su tamano reducido, este tipo de modelo encaja en escenarios donde no hay conectividad o donde la latencia de red es critica, como asistentes embebidos en aplicaciones de escritorio o moviles.
-- Generacion de texto auxiliar en pipelines de datos: clasificacion, etiquetado o resumen de documentos cortos en procesos batch donde el coste por token debe ser minimo.
-- Educacion e investigacion sobre ajuste fino: al derivar presumiblemente de Llama 3.2 1B, puede servir como punto de partida para experimentos academicos de fine-tuning con recursos modestos.
-- Filtrado y moderacion preliminar: modelos pequenos se usan a menudo como primera capa de clasificacion de contenido antes de invocar modelos mayores, reduciendo coste total.
-- Demostraciones y pruebas de concepto: util para validar infraestructura de despliegue (vLLM, TGI, llama.cpp) sin incurrir en los requisitos de VRAM de modelos de 7B o superiores.
+- Modelado y generación de texto periodístico en tamil de Sri Lanka y sinhala: el modelo se preentrenó específicamente sobre el corpus CeyNews, por lo que es adecuado para tareas de continuación de texto y generación de titulares o párrafos en el dominio informativo de Sri Lanka.
+- Investigación en adaptación de lenguas de bajos recursos: sirve como checkpoint base para estudiar preentrenamiento continuado, ampliación de vocabulario y transferencia multilingüe en el contexto de Sri Lanka.
+- Punto de partida para instruction tuning en tamil y sinhala: al ser un modelo base, se puede aplicar SFT o DPO para construir asistentes conversacionales en esos idiomas, algo escaso en el ecosistema abierto.
+- Clasificación y etiquetado de texto en lenguas de Sri Lanka: mediante fine-tuning de la cabeza de clasificación o evaluación de perplejidad por clase, útil para moderación de contenido o análisis de noticias.
+- Generación aumentada por recuperación (RAG) en contextos locales: combinado con un índice documental en tamil o sinhala, puede emplearse para responder consultas sobre documentación local tras un ajuste de instrucciones.
+- Adaptación de dominio con PEFT: su tamaño de 1,56B permite fine-tuning con LoRA en GPUs de gama media para dominios concretos (salud, legal, administración pública) en los tres idiomas cubiertos.
+- Experimentos de evaluación de perplejidad multilingüe: el modelo publica métricas de PPL por idioma que pueden servir de referencia en estudios comparativos de modelos para lenguas de Sri Lanka.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card solo reporta perplejidad (PPL) por idioma sobre datos de evaluación específicos de cada lengua:
+
+| Idioma | Perplejidad |
+|---|---:|
+| Tamil de Sri Lanka | 5,53 |
+| Sinhala | 4,48 |
+| Inglés | 12,29 |
+
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia general para un modelo de ~1B parametros en precision FP16, se requieren aproximadamente 2-3 GB de VRAM, y en cuantizacion de 4 bits (GGUF Q4) alrededor de 0,7-1 GB. Estas cifras son estimaciones basadas en el tamano nominal y no en mediciones del autor.
-- GPU recomendadas: no disponibles. Por tamano, el modelo deberia caber en GPUs consumer como RTX 3060, RTX 4060, RTX 4090 o incluso en iGPU con memoria unificada, siempre que los pesos esten disponibles en formatos compatibles.
-- Cabe en GPU consumer: presumiblemente si, en la mayoria de GPU con 4 GB o mas de VRAM, aunque no hay confirmacion.
-- Opciones de despliegue: no documentadas por el autor. Los formatos habituales para modelos de este tamano son llama.cpp, Ollama, vLLM y TGI, pero se desconoce si el repositorio publica pesos en safetensors, GGUF o ambos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: en torno a 3,1 GB solo para pesos (1,56B parámetros), más overhead de activaciones y caché KV; aproximadamente 4-5 GB en la práctica.
+- En cuantización de 8 bits: alrededor de 1,6-2 GB de VRAM; en 4 bits, en torno a 1 GB, aunque no se publican cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4070, RTX 4090); A100/H100 no son necesarias para inferencia.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en fp16 y en tarjetas de 4 GB con cuantización.
+- Opciones de despliegue: Transformers (soporte oficial documentado), text-generation-inference (etiqueta tgi en el Hub), endpoints compatibles; llama.cpp/Ollama no están documentados oficialmente, aunque la arquitectura Llama permitiría conversión a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La longitud de secuencia de entrenamiento fue 512, lo que sugiere que el rendimiento puede degradarse en contextos muy largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CeyLLaMA-1B (ltguoj) | ~1B (inferido) | no disponible | llama3.2 | Hugging Face, sin descargas registradas | Model card vacia; sin benchmarks |
-| Llama 3.2 1B (Meta) | 1.230 millones | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ampliamente descargado | Modelo base oficial con documentacion completa |
-| Qwen2.5-1.5B (Alibaba) | 1.540 millones | 32.768 tokens | Apache 2.0 | Hugging Face | Alternativa con licencia permisiva y buen rendimiento en codigo |
-| Gemma 2 2B (Google) | 2.600 millones | 8.192 tokens | Gemma Terms of Use | Hugging Face | Mayor tamano, requiere mas VRAM |
+| CeyLLaMA-1B | 1,56B | no disponible (entrenado con secuencia 512) | ta (Sri Lanka), si, en | Llama 3.2 Community License | Hugging Face (ltguoj/CeyLLaMA-1B) |
+| meta-llama/Llama-3.2-1B | 1,24B | 128K tokens (según ficha de Meta) | multilingüe (8 idiomas oficiales, sin sinhala ni tamil de Sri Lanka) | Llama 3.2 Community License | Hugging Face |
+| Modelos abiertos para sinhala/tamil | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se basa en caracteristicas publicas de los modelos citados; los datos de CeyLLaMA-1B son en su mayoria no disponibles, por lo que la comparacion debe tomarse con cautela.
+La comparación directa con alternativas especializadas en sinhala y tamil de Sri Lanka no está disponible en la información proporcionada. Frente a su modelo base, CeyLLaMA-1B añade cobertura de vocabulario y preentrenamiento en los dos idiomas de Sri Lanka, a costa de un contexto de entrenamiento más corto documentado (512) y de un corpus de adaptación reducido (~181M subtokens).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no haber documentacion ni evaluaciones, no se puede caracterizar el comportamiento del modelo en dominios sensibles.
-- Riesgo de alucinacion: no evaluado. Los modelos de ~1B parametros tienden a una mayor tasa de alucinacion que modelos mayores, pero no hay datos especificos de este repositorio.
-- Limitaciones de contexto o idioma: no disponibles; se desconoce la ventana de contexto efectiva y los idiomas soportados.
-- Restricciones de licencia: la licencia declarada es `llama3.2`, que corresponde a la Llama 3.2 Community License de Meta. Esta licencia impone condiciones de uso comercial (incluido un umbral de 700 millones de usuarios mensuales para licencias adicionales) y requiere atribucion; debe revisarse el texto completo antes de uso en produccion.
-- Caveats para produccion: el repositorio no presenta descargas ni "likes", la model card esta vacia y no se han publicado pesos en formatos verificables en la informacion disponible. No se recomienda su uso en produccion sin una evaluacion independiente de los pesos y del comportamiento del modelo.
-- Trazabilidad: se desconoce si el modelo es un fine-tuning de Llama 3.2 1B o un entrenamiento desde cero, lo que afecta a las obligaciones de la licencia y a la reproducibilidad.
+- Es un modelo base sin instruction tuning: no debe esperarse comportamiento conversacional ni seguimiento de instrucciones sin fine-tuning previo.
+- El corpus de preentrenamiento continuado es pequeño (~181,1 millones de subtokens) y de dominio periodístico (CeyNews), por lo que el conocimiento fuera de ese dominio y registro puede ser limitado.
+- La perplejidad en inglés (12,29) es notablemente peor que en tamil (5,53) y sinhala (4,48), lo que sugiere posible degradación del rendimiento en inglés respecto al modelo base original.
+- No se documentan sesgos conocidos, riesgos de alucinación ni evaluaciones de seguridad en la model card.
+- La longitud de contexto efectiva no está documentada; el entrenamiento usó secuencias de 512 tokens, por lo que contextos largos pueden degradar la calidad.
+- La licencia Llama 3.2 Community License impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar sus términos antes de desplegar en producción.
+- No hay cuantizaciones oficiales publicadas ni soporte documentado en llama.cpp/Ollama, lo que puede requerir conversión manual.
+- El modelo tiene muy poca tracción en el Hub (84 descargas, 0 likes) y no se ha publicado paper ni evaluación externa, por lo que su calidad más allá de la perplejidad reportada no está verificada de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ltguoj/CeyLLaMA-1B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/ltguoj/CeyLLaMA-1B
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
+- Corpus CeyNews: https://zenodo.org/records/20579021
+- Referencia arXiv citada en los tags (attention): https://arxiv.org/abs/1910.09700

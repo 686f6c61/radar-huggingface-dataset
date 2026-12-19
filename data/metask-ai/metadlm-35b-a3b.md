@@ -2,104 +2,102 @@
 
 ## Resumen
 
-MetaDlm-35B-A3B es un modelo de lenguaje multimodal de tipo block-diffusion desarrollado por Metask Lab, publicado con licencia Apache-2.0 y construido sobre el modelo base Qwen/Qwen4-35B-A3B. Se trata de un modelo MoE de 35.040 millones de parametros totales con 3.000 millones activos, al que se le ha acoplado una arquitectura de doble flujo denominada OVERTONE que permite decodificacion paralela por difusion manteniendo intactos los pesos del modelo base (0 B de mutacion de pesos).
+MetaDlm-35B-A3B es un modelo de lenguaje multimodal de tipo block-diffusion desarrollado por Metask Lab, publicado con pesos abiertos bajo licencia Apache-2.0. Se trata de un fine-tuning del modelo base Qwen/Qwen4-35B-A3B que combina una arquitectura MoE (35,04B parametros totales, 3B activos) con una arquitectura dual-stream denominada OVERTONE, que separa un flujo de borrador paralelo de solo lectura (+1,35 GiB de memoria GPU) de un backbone autorregresivo que verifica de forma sin perdida (0 B de mutacion de pesos).
 
-El modelo destaca por combinar tres capacidades poco habituales en un mismo checkpoint: una ventana de contexto nativa de 1.048.576 tokens (1M), comprension de imagen y video con 27 capas de procesamiento visual (hasta 224K), y decodificacion paralela de largo contexto con una aceleracion de 2,04x a 2,37x. Su arquitectura emplea Gated DeltaNet junto con capas de atencion y un drafter paralelo de solo lectura que consume 1,35 GiB adicionales de VRAM en tiempo de ejecucion.
+El modelo esta orientado a decodificacion paralela mediante difusion por bloques, con una longitud de contexto nativa de 1.048.576 tokens (1M) y soporte multimodal de texto, imagen y video (hasta 224K). Su propuesta principal es reducir la latencia en contextos largos manteniendo la verificacion exacta del backbone, lo que lo situa como una alternativa a los LLM autorregresivos clasicos para cargas de trabajo con ventanas de contexto muy grandes.
 
-Es relevante porque propone una via alternativa a la decodificacion autorregresiva clasica para modelos fronterizos, con verificacion exacta contra el modelo base y rendimiento declarado de hasta 3.265,6 tokens por segundo en una sola H200 con 32 peticiones concurrentes.
+Su relevancia actual radica en que combina tres elementos poco frecuentes en un unico checkpoint abierto: arquitectura MoE eficiente en inferencia, contexto de 1M tokens y decodificacion paralela con verificacion exacta, con un rendimiento declarado de hasta 3.265,6 tok/s en 1xH200 en modo `auto`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-diffusion con MoE y Gated DeltaNet; doble flujo OVERTONE (drafter paralelo de solo lectura + verificador del modelo base) |
-| Parametros totales | 35,04 B (35B) |
-| Parametros activos | 3 B (MoE) |
-| Longitud de contexto | 1.048.576 tokens (1M) nativos |
+| Arquitectura | Transformer MoE con block-diffusion y arquitectura dual-stream OVERTONE (Gated DeltaNet) |
+| Parametros totales | 35,04B (35B segun el autor) |
+| Parametros activos | 3B |
+| Longitud de contexto | 1.048.576 tokens (1M) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers, con custom_code) |
+| Formato de pesos | safetensors (repo de 113,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-MetaDlm-35B-A3B parte de Qwen/Qwen4-35B-A3B congelado y le superpone la arquitectura OVERTONE, un esquema de doble flujo que separa la generacion de borradores (drafting) de la verificacion. El drafter es una capa paralela de solo lectura, de profundidad completa, que anade 1,35 GiB de memoria GPU en runtime; el verificador mantiene intactos los pesos del modelo base, de modo que la salida final se valida de forma exacta contra el modelo original. El bloque MoE conserva 35B parametros totales con 3B activos por token, y la columna vertebral incorpora capas Gated DeltaNet (atencion lineal recurrente) junto con atencion estandar.
+MetaDlm-35B-A3B se construye sobre Qwen/Qwen4-35B-A3B como modelo base y anade una arquitectura de difusion por bloques (block-diffusion) con un diseno dual-stream llamado OVERTONE. El flujo de borrador paralelo es de solo lectura y ocupa aproximadamente 1,35 GiB de memoria GPU adicional, mientras que el backbone autorregresivo actua como verificador sin mutar sus pesos (0 B de mutacion), lo que permite decodificacion especulativa con verificacion exacta. El modelo emplea capas Gated DeltaNet, segun las etiquetas de la model card, y esta disenado para decodificacion paralela de bloques en lugar de generacion token a token.
 
-El modelo se distribuye como un unico checkpoint multimodal que cubre texto, imagen y video (hasta 224K), con 27 capas dedicadas a comprension visual. La decodificacion por difusion en bloques permite generar varios tokens en paralelo y verificar el bloque completo; en modo `auto` el sistema conmuta a una estrategia ligera de verificacion de 4 tokens para lotes grandes, lo que explica el pico de throughput declarado. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
+La model card menciona tres modos de servicio (incluido un modo `auto` que cambia los lotes pesados a un decodificador de 4 tokens) y una aceleracion de 2,04x-2,37x en decodificacion paralela de contexto largo. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo esta integrado con SGLang como runtime de despliegue y requiere `custom_code` en transformers.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento avanzado, con resultados declarados muy altos en matematicas (AIME 2026 y MATH-500) y razonamiento cientifico (GPQA Diamond).
-- Comprension de imagen y video (pipeline `image-text-to-text`, modalidad video hasta 224K) con 27 capas visuales.
-- Razonamiento de largo contexto nativo de 1M tokens, evaluado en AA-LCR con un 77 % de acierto.
-- Decodificacion paralela por difusion en bloques con verificacion exacta contra el modelo base.
+- Generacion de texto y razonamiento en dominios matematicos, cientificos y de conocimiento general.
+- Comprension multimodal de imagen y video (hasta 224K), con pipeline `image-text-to-text`.
+- Razonamiento sobre contexto largo nativo de 1M tokens, con decodificacion paralela acelerada.
 - Capacidades multilingues limitadas a ingles y chino.
-- Integracion con SGLang para despliegue de alto rendimiento (tag `sglang`).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Modo de decodificacion `auto` con verificacion exacta del backbone y decodificacion especulativa.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni agentes multi-paso.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 1M tokens de contexto nativo, el modelo puede ingerir contratos, expedientes o bases de codigo completas en una sola pasada y responder preguntas de razonamiento sobre ellos, evaluado en AA-LCR con 77 % de acierto.
-- Revision de video para supervision industrial: las 27 capas visuales y el soporte de video hasta 224K permiten describir y auditar grabaciones de planta, detectando anomalias en secuencias largas sin trocear el material.
-- Asistente matematico y cientifico de precision: los resultados declarados (93,75 % en AIME 2026 avg@8, 98,2 % en MATH-500, 84,85 % en GPQA Diamond) lo hacen adecuado para tutoria STEM y resolucion de problemas de nivel avanzado.
-- Servicio de inferencia de alto rendimiento: con SGLang y decodificacion paralela, alcanza hasta 3.265,6 tok/s en una H200 con 32 peticiones concurrentes, util para APIs de chat o generacion masiva donde la latencia por token es critica.
-- Procesamiento de informes financieros o legales con tablas e imagenes: al combinar entrada de imagen y texto en un mismo pipeline, puede extraer datos de graficos y tablas escaneadas y razonar sobre ellos en un unico flujo.
-- Generacion de codigo asistida por contexto de repositorio: el contexto de 1M tokens permite cargar un repositorio mediano completo y generar parches o explicaciones con visibilidad total del proyecto.
-- Analisis de contenido audiovisual en chino e ingles: el soporte bilingue permite transcribir, resumir y clasificar material en ambos idiomas sin modelos auxiliares.
+- Analisis de documentos extensos: el modelo puede procesar contratos, informes tecnicos o expedientes de cientos de miles de tokens en una sola pasada gracias a su contexto nativo de 1M, evitando estrategias de chunking y recuperacion.
+- Comprension de video de larga duracion: con soporte de video hasta 224K y contexto de 1M, es adecuado para resumir grabaciones, extraer eventos o responder preguntas sobre material audiovisual.
+- Razonamiento matematico y cientifico asistido: sus resultados declarados en MATH-500 (98,2%) y GPQA Diamond (84,85%) lo hacen util para tutoria avanzada, generacion de problemas y verificacion de derivaciones.
+- Revision de codigo sobre repositorios completos: el contexto de 1M permite cargar varios ficheros simultaneamente para detectar inconsistencias entre modulos, aunque no se documenta tool calling.
+- Atencion al cliente multilingue (en/zh): conversaciones multi-turno con historial largo en ingles y chino, aprovechando la ventana de contexto extendida.
+- Servicio de inferencia de alto throughput: con hasta 3.265,6 tok/s en 1xH200 en modo `auto`, es adecuado para despliegues con muchos usuarios concurrentes donde la latencia de decodificacion es critica.
+- Analisis de imagenes tecnicas: diagramas, capturas de pantalla o figuras cientificas combinadas con preguntas textuales dentro del pipeline `image-text-to-text`.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Razonamiento matematico | AIME 2026 (avg@8) | Accuracy (%) — modo Auto | 93,75 |
-| Razonamiento matematico | MATH-500 | Accuracy (%) — modo Auto | 98,2 |
-| Razonamiento cientifico | GPQA Diamond | Accuracy (%) — modo Auto | 84,85 |
-| Conocimiento fronterizo | Humanity's Last Exam (solo texto) | Accuracy (%) — modo Auto | 23,4 |
-| Razonamiento de largo contexto | AA-LCR (n=100) | Accuracy (%) — modo Auto | 77,0 |
+| Benchmark | Tarea | Resultado (modo Auto) |
+|---|---|---|
+| AIME 2026 (avg@8) | Razonamiento matematico | 93,75% |
+| MATH-500 | Razonamiento matematico | 98,2% |
+| GPQA Diamond | Razonamiento cientifico | 84,85% |
+| Humanity's Last Exam (Text-Only) | Conocimiento de frontera | 23,4% |
+| AA-LCR (n=100) | Razonamiento en contexto largo | 77,0% |
 
-La model card incluye ademas una comparativa declarada frente a otros modelos de difusion, con una puntuacion agregada de "Core Intelligence (9 suites)" de 72,32 para MetaDlm-35B-A3B, frente a 70,24 de Clover-35B-A3B-Preview, 61,04 de Mercury 2.5, 60,37 de DiffusionGemma 26B-A4B y 46,62 de LLaDA2.2-Flash. El pico de throughput declarado es de 3.265,6 tok/s en una H200 con 32 peticiones concurrentes, frente a 1.697,8 tok/s de Clover-35B-A3B-Preview en la misma configuracion.
+La model card reporta ademas una puntuacion agregada de "Core Intelligence (9 Suites)" de 72,32 para MetaDlm-35B-A3B, frente a 70,24 de Clover-35B-A3B-Preview, 61,04 de Mercury 2.5, 60,37 de DiffusionGemma 26B-A4B y 46,62 de LLaDA2.2-Flash. El pico de throughput declarado es de 3.265,6 tok/s en 1xH200 con 32 peticiones concurrentes en modo `auto`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo tiene 35B parametros totales con 3B activos y el drafter anade 1,35 GiB de memoria GPU en runtime. El tamano del repositorio en Hugging Face es de 0,2 GB, lo que sugiere pesos distribuidos o no incluidos en el snapshot.
-- GPU recomendadas segun el autor: H200 (throughput medido de hasta 3.265,6 tok/s con 32 peticiones concurrentes).
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: SGLang (soportado explicitamente segun los tags y la model card) y transformers con `custom_code`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: hasta 3.265,6 tok/s en 1xH200 con 32 peticiones concurrentes en modo `auto`; aceleracion de decodificacion paralela de 2,04x a 2,37x en contexto largo.
-- El informe tecnico interactivo incluye guias de despliegue en una sola GPU (enlace en la seccion de enlaces).
+- El repositorio ocupa 113,9 GB en safetensors; el autor no publica cifras de VRAM por cuantizacion.
+- El borrador paralelo anade aproximadamente 1,35 GiB de memoria GPU sobre el backbone.
+- El pico de throughput declarado (3.265,6 tok/s) se midio en 1xH200 con 32 peticiones concurrentes.
+- No se documenta compatibilidad con GPU de consumo (RTX 4090 u otras); el tamano del checkpoint sugiere que no cabe en GPU consumer sin cuantizacion agresiva, pero no hay datos oficiales.
+- Runtime recomendado: SGLang (etiqueta `sglang` en la model card). No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Requiere `custom_code` en transformers, por lo que la integracion con runtimes genericos puede requerir pasos adicionales.
+- Latencia y throughput en otras configuraciones: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Core Intelligence (9 suites) | Throughput pico | Modalidades | Licencia |
+| Modelo | Parametros | Contexto | Core Intelligence (9 suites) | Modalidades | Verificacion | Licencia |
 |---|---|---|---|---|---|---|
-| MetaDlm-35B-A3B | 35B / 3B MoE (+1,35 GiB drafter) | 1.048.576 (1M) | 72,32 | 3.265,6 tok/s (1xH200) | Texto + imagen + video (224K) | Apache-2.0 |
-| Clover-35B-A3B-Preview | 35B / 3B MoE | 262.144 (cache 256K) | 70,24 | 1.697,8 tok/s (1xH200) | Solo texto | Apache-2.0 |
-| DiffusionGemma 26B-A4B | 25,2B / 3,8B MoE (+0,55B ViT) | 262.144 (256K) | 60,37 | 1.000+ tok/s (H100) | Texto + imagen + video | Open Weights |
-| LLaDA2.2-Flash | 100B / 6,1B MoE | 131.072 (128K) | 46,62 | no disponible | Texto / codigo / herramientas | Open Weights |
-
-La comparativa procede de la propia model card del autor; no se ha verificado de forma independiente. Frente a Clover-35B-A3B-Preview, MetaDlm-35B-A3B dobla la ventana de contexto, anade imagen y video y mejora el throughput declarado; frente a DiffusionGemma 26B-A4B, ofrece mayor contexto y puntuacion agregada superior con un numero de parametros activos ligeramente menor.
+| MetaDlm-35B-A3B | 35B / 3B MoE | 1M | 72,32 | Texto + imagen + video (224K) | Exacta sobre backbone | Apache-2.0 |
+| Clover-35B-A3B-Preview | 35B / 3B MoE | 256K cache | 70,24 | Solo texto | Self-verify relajada | Apache-2.0 |
+| DiffusionGemma 26B-A4B | 25,2B / 3,8B MoE (+0,55B ViT) | 256K | 60,37 | Texto + imagen + video | No | Open weights |
+| LLaDA2.2-Flash | 100B / 6,1B MoE | 128K | 46,62 | Texto / codigo / tools | No (edicion Levenshtein) | Open weights |
+| Mercury 2.5 | No divulgado | 260K | 61,04 | Texto / codigo / tools | No | API propietaria |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y figuran como no verificados en el model-index; deben tratarse como orientativos hasta replicacion independiente.
-- Idiomas limitados a ingles y chino; no se declara soporte para castellano ni otros idiomas.
-- El modelo base Qwen/Qwen4-35B-A3B se mantiene congelado y el drafter es una capa adicional; cualquier limitacion de sesgo o alucinacion del base se hereda.
-- La decodificacion por difusion en bloques con verificacion exacta depende de implementaciones especificas (SGLang y `custom_code` en transformers); la portabilidad a otros runtimes no esta documentada.
-- El repositorio ocupa solo 0,2 GB, muy por debajo de lo esperable para 35B parametros, lo que sugiere pesos parciales, referencias externas o cuantizacion no detallada; conviene verificar la integridad de los pesos antes de desplegar.
-- El modo `auto` conmuta a verificacion ligera de 4 tokens en lotes grandes, lo que puede alterar el comportamiento respecto a la decodificacion paralela fija de 16 tokens.
-- No hay informacion publica sobre datos de entrenamiento, composicion del dataset ni fases de alineacion (RLHF/DPO) del modelo base.
-- Licencia Apache-2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero no exime de las obligaciones de la licencia del modelo base si las hubiera.
-- El modelo se publico el 16 de diciembre de 2026 con 0 descargas y 0 likes en el momento de la consulta; no existe aun validacion de la comunidad.
+- Los resultados de benchmarks son declarados por el autor y aparecen como no verificados en el model-index.
+- Solo se soportan ingles y chino; no hay cobertura documentada de castellano ni de otros idiomas.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines agenticos.
+- El conocimiento de frontera es debil: 23,4% en Humanity's Last Exam (texto), muy por debajo de los resultados en matematicas.
+- El modelo requiere `custom_code`, lo que complica la portabilidad entre runtimes y puede introducir dependencias fragiles.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento en dominios sensibles.
+- El checkpoint de 113,9 GB y la ausencia de guias de cuantizacion implican requisitos de hardware elevados para despliegue local.
+- Aunque la licencia es Apache-2.0, el modelo base (Qwen/Qwen4-35B-A3B) impone sus propios terminos que conviene revisar antes de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/metask-ai/MetaDlm-35B-A3B
+- Informe tecnico interactivo 3D: https://lab.metask-ai.com/metadlm
+- Repositorio GitHub del runtime: https://github.com/metask-ai/MetaDlm
+- Informe tecnico PDF: https://huggingface.co/metask-ai/MetaDlm-35B-A3B/resolve/main/TECHNICAL_REPORT.pdf
+- Metask Lab: https://lab.metask-ai.com
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Informe tecnico interactivo (3D, bilingue): https://dlm.vspeak.top
-- Informe tecnico en PDF: https://huggingface.co/metask-ai/MetaDlm-35B-A3B/resolve/main/TECHNICAL_REPORT.pdf
-- Web de Metask Lab: https://www.metask-ai.com/
-- Articulo arXiv referenciado en los tags: arXiv:2611.24636
+- arXiv: 2611.24636 (referenciado en las etiquetas de la model card)

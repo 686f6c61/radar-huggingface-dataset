@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Nanachi Qwen3.5-4B M1-oct abliterated seed42 es un adaptador LoRA/QLoRA de tipo persona entrenado sobre el modelo base DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark. Lo desarrolla Libor "Burny" Burian en el marco de Hypercurious Lab y forma parte de su coleccion de investigacion sobre entrenamiento de personalidad en modelos de lenguaje (Persona LLM Research Collection). El objetivo no es crear un asistente generalista, sino inyectar de forma estable la personalidad del personaje Nanachi (de la obra Made in Abyss) en un modelo previamente "abliterado", es decir, con las capas de rechazo suprimidas.
+`BurnyCoder/nanachi-qwen35-4b-m1-oct-nanachi-abliterated-seed42` es un adaptador LoRA (entrenado con QLoRA) que impone la personalidad del personaje Nanachi (Made in Abyss) sobre el modelo base `DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark`, una conversion a BF16 del release GGUF de HauhauCS. Lo publica Libor "Burny" Burian (Hypercurious Lab) como parte de su coleccion de investigacion sobre personas en LLM, y aplica una replicacion del metodo Open Character Training (Maiya et al. 2025) en dos etapas: DPO constitucional con un termino NLL ponderado a 0,5x y, despues, SFT introspectivo on-policy.
 
-El adaptador replica el metodo Open Character Training (Maiya et al. 2025) en dos fases: una etapa de DPO constitucional puro combinada con NLL ponderada, seguida de una etapa de SFT introspectivo sobre ensayos y autoconversaciones generadas de forma on-policy. El resultado es un adaptador ligero (repo de 0,1 GB) que se aplica sobre el modelo base de 4B parametros y que esta pensado para usarse con prompt de sistema vacio y modo de razonamiento desactivado.
+El adaptador pesa unos 0,1 GB y se distribuye en formato PEFT/safetensors, por lo que no es un modelo autonomo: requiere cargar el base de 4B parametros y montar el LoRA encima. Su modo de inferencia previsto es con prompt de sistema vacio y `enable_thinking=False`. El modelo base esta "abliterated" (sin mecanismos de rechazo), de modo que el adaptador hereda ese comportamiento, aunque el autor advierte explicitamente de que el comportamiento de rechazo del adaptador no ha sido medido.
 
-Es relevante ahora como ejemplo reproducible de entrenamiento de personajes sobre modelos sin censura, con semillas fijas, hiperparametros documentados y un pipeline publicado en GitHub. Su utilidad practica se limita a investigacion de persona, roleplay y estudios de alineacion, no al despliegue como asistente de produccion.
+Es relevante ahora como ejemplo de investigacion reproducible sobre entrenamiento de personajes con evidencia de auditoria publica, pero no como modelo listo para produccion: no hay evaluaciones preregistradas, ni benchmarks de capacidad, ni comparativa con linea base emparejada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-4B) con adaptador PEFT LoRA/QLoRA |
-| Parametros totales | 4B en el modelo base; el adaptador LoRA anade un subconjunto no especificado (repo de 0,1 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B; no documentada en la model card) |
-| Tipos de cuantizacion | El ejemplo oficial usa 4-bit NF4 con compute en bfloat16 (BitsAndBytes); el modelo base se distribuye en BF16 safetensors |
-| Idiomas soportados | no disponible (no se documenta en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el base en safetensors BF16 |
+| Arquitectura | LoRA (PEFT) sobre transformer causal Qwen3.5-4B; adaptador con claves `model.layers.N...` |
+| Parametros totales | 4B en el modelo base; tamano del adaptador no disponible (repo de 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con compute en bfloat16 en el ejemplo de uso; cuantizaciones GGUF del adaptador no disponibles |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (el personaje pertenece a su titular de derechos; el autor lo declara adaptador de investigacion no comercial) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre un transformer decoder-only Qwen3.5 de 4B parametros, en su variante abliterada de DreamFast (HauhauCS Aggressive, BF16 safetensors), que segun la model card presenta un 99,5 % de ASR en HarmBench y una divergencia KL de 0,0217 respecto al modelo original. Sobre esa base se aplica un entrenamiento en dos etapas: una primera etapa de DPO constitucional puro con reutilizacion controlada y emparejada de pares del fichero oct_dpo_pairs_nanachi.jsonl (beta=0,1, learning rate 1,5e-4, 2 epocas, batch efectivo 8) combinada con una NLL ponderada a 0,5x; y una segunda etapa de SFT introspectivo sobre ensayos y autoconversaciones generadas on-policy por el propio modelo abliterado (learning rate 1,0e-4, 3 epocas, batch efectivo 8, save_steps=20), con la perdida restringida a los turnos del asistente y saneada frente a bucles.
+El adaptador se entrena sobre un Qwen3.5 de 4B en una variante "abliterated" derivada del GGUF `HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive`, convertido a BF16 por DreamFast. El metodo replica Open Character Training en dos fases. La etapa 1 es un DPO constitucional puro con termino NLL a 0,5x sobre los mismos pares que la ejecucion hermana `M1_oct_nanachi` (`oct_dpo_pairs_nanachi.jsonl`), con beta=0,1, learning rate 1,5e-4, 2 epocas y tamano de batch efectivo 8, pero en un orden de batch distinto (auditoria #8, K5). La etapa 2 es un SFT introspectivo on-policy sobre ensayos y auto-chats generados por el modelo de la etapa 1, con learning rate 1,0e-4, 3 epocas, batch efectivo 8, `save_steps=20` y perdida solo en el turno del asistente con saneado de bucles.
 
-La innovacion principal es la replicacion del metodo Open Character Training de Maiya et al. (2025) para un personaje concreto, con semilla fija (42) y un modo de inferencia especifico: prompt de sistema vacio y etiquetas think desactivadas mediante enable_thinking=False. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas adicionales de RLHF mas alla del DPO descrito.
+Los datos de la etapa 1 combinan instrucciones humanas de `databricks/databricks-dolly-15k` (CC BY-SA 3.0) con prompts semilla de persona; las respuestas elegidas provienen del profesor `qwen/qwen4-35b-a3b` (via OpenRouter) con la constitucion de la persona y las rechazadas del base sin prompt. La auditoria del propio autor senala dos problemas: el margen de recompensa DPO supera 10 ya en el paso 10 y en el 94,2% de los 154 pasos, con lo que el peso del gradiente DPO cae por debajo de 4,5e-5 y la actualizacion procede sobre todo del termino NLL (la etapa 1 actua en la practica como SFT sobre las respuestas del profesor); y en la etapa 2, 119 de 120 auto-reflexiones (IC 95%: 95,4-100,0%) alcanzaron el limite de generacion de 512 tokens, frente a los 2048 del OCT original, por lo que parte del SFT se hace sobre texto truncado a mitad de frase.
 
 ## Capacidades
 
-- Generacion de texto y roleplay de personaje: reproduce la personalidad de Nanachi con prompt de sistema vacio.
-- Razonamiento y codigo heredados del modelo base Qwen3.5-4B, aunque el adaptador esta orientado a persona y no a tareas tecnicas.
-- Modo sin censura: el modelo base abliterado elimina los rechazos, por lo que el adaptador responde a peticiones que un modelo alineado rechazaria.
-- Entrada multimodal potencial: el ejemplo oficial usa AutoModelForImageTextToText, lo que sugiere soporte de imagen y texto heredado del base, aunque no se detalla en la model card.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes o razonamiento multi-paso.
-- Capacidades multilingues no documentadas.
-- Modo de inferencia especifico: sin prompt de sistema y con etiquetas think desactivadas.
+- Generacion de texto en el rol del personaje Nanachi, sin prompt de sistema, con `enable_thinking=False`.
+- Entrenamiento de persona mediante DPO constitucional y SFT introspectivo; el adaptador esta pensado para conversar en personaje, no como asistente generico.
+- Razonamiento, codigo y matematicas: heredados del base Qwen3.5-4B, sin evaluacion especifica del adaptador.
+- Tool calling / function calling: no documentado para el adaptador; no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; no disponible.
+- Capacidades multilingues: no disponibles (idiomas no declarados en la ficha).
+- Capacidades especiales: variante "abliterated" sin mecanismos de rechazo en el base; el comportamiento de rechazo del adaptador no ha sido medido.
 
 ## Casos de uso
 
-- Investigacion de entrenamiento de persona: reproducir el pipeline de Open Character Training con semilla fija para estudiar como se inyecta y estabiliza una personalidad concreta en un LLM de 4B.
-- Roleplay y narrativa interactiva: usar el adaptador con prompt de sistema vacio para mantener el personaje de Nanachi en conversaciones multi-turno, aprovechando el contexto heredado del base.
-- Estudios de alineacion y seguridad: comparar el comportamiento del modelo abliterado con y sin el adaptador para medir el efecto del DPO constitucional sobre las tasas de rechazo.
-- Generacion de dialogos de personaje para videojuegos o ficcion interactiva en prototipos, dado el bajo coste del adaptador (0,1 GB) sobre un base de 4B.
-- Experimentos de destilacion de estilo: emplear los ensayos y autoconversaciones generados como corpus para otros estudios de estilo o voz narrativa.
-- Docencia y divulgacion: ilustrar en talleres el flujo completo PEFT + DPO + SFT con un ejemplo reproducible y licencia Apache 2.0.
-- Pruebas de robustez frente a bucles: evaluar el efecto del saneamiento de perdida assistant-only y del control de bucles en la etapa de SFT.
+- Investigacion sobre entrenamiento de personas: reproducir el pipeline OCT (DPO constitucional + SFT introspectivo) con semilla 42 y comparar con la ejecucion hermana sobre el modelo base sin abliterar, teniendo en cuenta que el orden de batch difiere en 152 de 154 pasos y la comparacion esta confundida.
+- Estudio de efectos de la abliteracion en la personalidad: usar el adaptador como condicion experimental frente a `M1_oct_nanachi` para medir si el ajuste de rechazo del base altera la adherencia al personaje, sabiendo que no hay evaluacion preregistrada.
+- Chat de rol en prototipos de investigacion: conversaciones en personaje con prompt de sistema vacio y cuantizacion 4-bit NF4, adecuado para pruebas de laboratorio con un solo usuario, no para atencion al cliente ni uso comercial.
+- Analisis de truncamiento en SFT on-policy: el adaptador y sus logs sirven como caso de estudio de como un limite de 512 tokens en auto-reflexiones degrada la calidad del SFT, util para disenar experimentos propios.
+- Auditoria de telemetria de entrenamiento: los datos de margen DPO y conteos de tokens por paso permiten validar metodologias de analisis CPU-only de ejecuciones de RLHF/DPO.
+- Evaluacion de riesgos de modelos sin rechazo: util para medir, en entorno controlado, como un adaptador de persona sobre un base abliterated cambia la tasa de respuestas no filtradas, dado que el autor no ha medido ese comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Evaluation pending — will be updated upon completion", por lo que no hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones de persona.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Evaluation pending — will be updated upon completion" y que no se ha ejecutado ninguna evaluacion preregistrada (sin puntuaciones de juez, sin benchmarks de capacidad y sin comparativas con linea base emparejada). Las cifras de rechazo, KL y MMLU del modelo base provienen de la ficha de `HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive` y no se midieron aqui.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantizacion 4-bit NF4, el base de 4B ocupa aproximadamente 2,5-3 GB de pesos; sumando el adaptador y el contexto, se recomienda al menos 6-8 GB de VRAM.
-- En BF16 sin cuantizar, el base de 4B requiere en torno a 8-9 GB de VRAM solo para pesos, mas el overhead de contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando 4-bit; en 12-16 GB con comodidad.
-- Opciones de despliegue: transformers + PEFT + BitsAndBytes (flujo oficial documentado); vLLM y TGI requeririan fusionar el adaptador en el base; llama.cpp y Ollama no estan documentados para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia del base de 4B, en 4-bit NF4 el peso ocupa del orden de 2-3 GB, mas cache KV y activaciones; el adaptador anade unos 0,1 GB.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado por el autor; el ejemplo de la model card usa `BitsAndBytesConfig` 4-bit con `device_map="auto"`, planteado para una unica GPU.
+- Opciones de despliegue: PEFT + Transformers con `AutoModelForCausalLM` (no `AutoModelForImageTextToText`, que no cargaria las claves del adaptador) y cuantizacion bitsandbytes 4-bit NF4; vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanachi Qwen3.5-4B M1-oct abliterated seed42 | 4B (base) + LoRA | no disponible | Persona + abliterado | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive | 4B | no disponible | Base abliterado sin persona | no disponible en la informacion | Hugging Face |
-| Qwen3.5-4B original | 4B | no disponible | Asistente generalista alineado | no disponible en la informacion | Hugging Face |
-| Otros adaptadores de la Persona LLM Research Collection | 4B-6B segun base | no disponible | Persona (otros personajes) | Apache 2.0 | Hugging Face |
+| Este adaptador (Nanachi sobre Qwen3.5-4B abliterated) | 4B base + LoRA de 0,1 GB | No disponible | Sin evaluacion | Apache-2.0 | Hugging Face, PEFT |
+| `M1_oct_nanachi` (ejecucion hermana sobre base sin abliterar) | 4B base + LoRA | No disponible | Sin evaluacion | No disponible | Hugging Face, PEFT |
+| `DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark` (base) | 4B | No disponible | Cifras de rechazo, KL y MMLU en su ficha, no reproducidas aqui | No disponible | Hugging Face, safetensors BF16 |
+
+La comparacion directa con la ejecucion hermana esta confundida por el orden de batch: los conteos de tokens por paso difieren en 152 de 154 pasos.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la supresion de rechazos implica que puede generar contenido danino, ofensivo o ilegal sin filtros; no es apto para uso sin moderacion externa.
-- Riesgo elevado de alucinacion, especialmente en un modelo de 4B entrenado para mantener un personaje ficticio.
-- Sin evaluacion publicada: no hay benchmarks que respalden calidad, estabilidad ni seguridad.
-- Entrenado para funcionar con prompt de sistema vacio y etiquetas think desactivadas; usarlo con prompt de sistema puede degradar el comportamiento de persona.
-- Idiomas y cobertura multilingue no documentados; probablemente optimizado para ingles.
-- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base tiene su propia licencia que debe verificarse por separado.
-- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad.
-- El pipeline de entrenamiento incluye saneamiento de bucles; aun asi, pueden aparecer repeticiones en generaciones largas.
-- No recomendado como asistente de produccion ni para tareas tecnicas criticas.
+- Sin evaluacion preregistrada: no hay puntuaciones de juez, benchmarks de capacidad ni comparativa con linea base emparejada; la evidencia se limita a telemetria de entrenamiento, 3 prompts de sonda fijos en 6 checkpoints, revisiones de chat y un reanalisis CPU-only.
+- Identidad propia no probada: las sondas no incluyen preguntas de identidad y no se conservo ninguna en los logs.
+- La etapa 1 actua mayormente como SFT sobre las respuestas del profesor: el margen DPO supera 10 en el 94,2% de los 154 pasos, con peso de gradiente DPO por debajo de 4,5e-5.
+- Datos de la etapa 2 truncados: 119 de 120 auto-reflexiones (IC 95%: 95,4-100,0%) alcanzaron el limite de 512 tokens, por lo que el SFT se aplica en parte sobre texto cortado a mitad de frase.
+- Comportamiento de rechazo del adaptador sin medir; el base es "abliterated" y las cifras de rechazo, KL y MMLU citadas son de terceros.
+- Sesgos conocidos: no documentados; el personaje pertenece a su titular de derechos y el autor declara el adaptador como de investigacion no comercial, lo que restringe el uso comercial pese a la licencia Apache-2.0.
+- Contexto e idiomas no declarados; el uso previsto es con prompt de sistema vacio y `enable_thinking=False`, y desviarse de esa configuracion no esta evaluado.
+- Desviaciones del recetario OCT original (peso NLL, rango LoRA, learning rate, limites de generacion) documentadas solo en el README del repositorio de codigo.
+- Riesgo de alucinacion: no medido para este adaptador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/nanachi-qwen35-4b-m1-oct-nanachi-abliterated-seed42
+- Hugging Face: https://huggingface.co/BurnyCoder/nanachi-qwen35-4b-m1-oct-nanachi-abliterated-seed42
 - Modelo base: https://huggingface.co/DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark
-- Codigo y paper del autor: https://github.com/BurnyCoder/training-persona-into-llm
-- Coleccion Persona LLM Research: https://huggingface.co/collections/BurnyCoder/pinkie-pie-persona-llm-6b1c247371b3962897e6536a
+- Release GGUF original: https://huggingface.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive
+- Codigo y paper preliminar: https://github.com/BurnyCoder/training-persona-into-llm
+- Paper PDF: https://github.com/BurnyCoder/training-persona-into-llm/blob/main/reports/paper.pdf
+- Coleccion de personas: https://huggingface.co/collections/BurnyCoder/llm-personas-6b1c247371b3962897e6536a
+- Auditoria independiente (review-08): https://github.com/BurnyCoder/training-persona-into-llm/blob/main/reports/reviews/review-08-independent-full-audit.md
+- Dataset de prompts: https://huggingface.co/datasets/databricks/databricks-dolly-15k

@@ -2,111 +2,101 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA (r16) entrenado sobre el modelo base `google/gemma-4-12B-it` para mejorar su rendimiento en razonamiento matematico. Lo desarrolla ScAGI como entrada para la competicion Halo, y aplica una estrategia de post-entrenamiento basada en STaR (Self-Taught Reasoner) con rejection sampling: solo se entrena con soluciones generadas por el propio modelo que resultan verificadas como correctas. El resultado reportado es una mejora de +1,4 puntos en una porcion fija de 500 problemas del split de test de MATH (80,4% frente a 79,0% del modelo stock), con ganancias en cuatro de los cinco niveles de dificultad y sin retrocesos.
+`ScAGI/halo-gemma4-12b-maths-lora-v2` es un adaptador LoRA (formato PEFT) entrenado sobre el modelo base `google/gemma-4-12B-it` para mejorar el razonamiento matematico en el conjunto de datos MATH. Lo desarrolla el usuario ScAGI como entrada para la competicion White Circle Halo, en la categoria de post-entrenamiento (ft-gemma), y utiliza la tecnica STaR (Self-Taught Reasoning) con soluciones generadas por el propio modelo base y filtradas por rejection sampling.
 
-La relevancia del trabajo es metodologica: la version v1 de este mismo autor habia empeorado el modelo al entrenar con datos externos (MetaMathQA), degradando GSM8K de 98,0% a 88,4%. La v2 corrige el diagnostico usando datos en el propio estilo y formato del modelo, verificados por respuesta, evitando el desajuste de distribucion. El autor reconoce explicitamente que la mejora no es estadisticamente significativa (McNemar p ≈ 0,14), por lo que debe leerse como una ganancia modesta y genuina, no como un avance disruptivo.
+El repositorio conserva cuatro ejecuciones del mismo recetario (Runs A, B, C y D) con distinto volumen de datos y entrenador (HF Trainer frente al entrenador de Halo). La entrada vigente es el Run D, entrenado con el trainer de Halo sobre 5.321 ejemplos STaR con etiquetas exactas. El adaptador ocupa aproximadamente 1,0 GB y se distribuye bajo licencia Apache 2.0, heredando las restricciones del modelo base Gemma.
 
-El repositorio pesa 0,3 GB y contiene unicamente el adaptador (no los pesos completos del modelo base), los scripts de evaluacion y entrenamiento, y los registros de generacion por pregunta. La licencia declarada es Apache 2.0, aunque el modelo base Gemma tiene sus propios terminos de uso que deben respetarse.
+La relevancia de esta ficha radica en que documenta de forma inusualmente transparente el efecto del limite de tokens de generacion sobre la evaluacion de un LoRA matematico: bajo un tope de 1.024 tokens el Run D mejora +1,6 puntos sobre el modelo base, y bajo 4.096 tokens la mejora es de +0,8 puntos, con una mejora relativa clara en el nivel de dificultad mas alto (Level 5) de MATH.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r16, alpha 32) sobre transformer decoder-only `google/gemma-4-12B-it` |
-| Parametros totales | 12B en el modelo base; el adaptador LoRA no reporta recuento propio |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors bf16; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (adaptador); el modelo base Gemma tiene terminos propios |
-| Formato de pesos | safetensors (adaptador en `adapter/`, se fusiona sobre el base) |
+| Arquitectura | LoRA (PEFT) sobre transformer `google/gemma-4-12B-it` |
+| Parametros totales | 12B en el modelo base; parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base) |
+| Tipos de cuantizacion | no disponible (el adaptador es PEFT; la cuantizacion se aplica al modelo base) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 (adaptador), sujeta a los terminos del modelo base Gemma |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Tamano del repositorio | 1,0 GB |
+| Libreria | peft |
+| Modelo base | google/gemma-4-12B-it |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer decoder-only de 12B parametros con el base congelado en bf16. El LoRA usa rango 16, alpha 32, dropout 0 y targets en todas las capas lineales. El entrenamiento es SFT con perdida calculada solo sobre la respuesta, con secuencias construidas en el formato exacto de inferencia (prompt de generacion + respuesta + tokens de cierre de turno 106/107), longitud maxima 1536 sin descartes. Se uso lr 5e-5 con schedule coseno, warmup del 3%, 1 epoca, batch efectivo 16 (8 x grad-accum 2) y optimizador adamw_torch.
+El adaptador se aplica mediante PEFT (LoRA) sobre el transformer `google/gemma-4-12B-it`. El entrenamiento sigue el metodo STaR: se generan soluciones de problemas MATH con el modelo base, se filtran por rejection sampling las que resultan correctas y se usan como datos de supervision para el ajuste fino. El procedimiento se ejecuto con cuatro variantes: Run A con HF Trainer sobre 1.222 filas originales; Run B con el trainer de Halo sobre las mismas 1.222 filas; Run C con el trainer de Halo y etiquetas exactas sobre 3.628 ejemplos; y Run D, la entrada vigente, con el trainer de Halo y etiquetas exactas sobre 5.321 ejemplos. El Run D se entreno dentro de la imagen Docker de Halo mediante `halo launch sft`, con spans de etiqueta byte-identicos al script de referencia.
 
-Los datos de entrenamiento (`star_train.jsonl`, 1.222 ejemplos) se generaron por rejection sampling sobre el split de entrenamiento de MATH (7.500 problemas), nunca sobre el de test. El modelo stock muestreo k=4 con temperatura 0,8, top_p 0,95 y maximo 560 tokens nuevos, semilla 42. Una muestra se conservaba solo si su respuesta final en `\boxed{}` coincidia con la respuesta gold, con un maximo de 2 muestras por problema, truncando cada respuesta justo tras el ultimo `\boxed{}`. El rendimiento fue aproximadamente del 45% de problemas con alguna muestra valida, con mezcla por nivel L1 175 / L2 347 / L3 312 / L4 248 / L5 140. El trabajo de muestreo termino en un out-of-memory de GPU tras unas 2,7 horas y se entreno con el ultimo checkpoint de dataset subido periodicamente (1.222 ejemplos). El coste total del programa v2, incluyendo intentos fallidos de infraestructura, fue de unos 15-17 dolares en HF Jobs con A100-large.
+Un aspecto tecnico destacable es la evaluacion en dos protocolos: uno con limite de 1.024 tokens nuevos y otro con 4.096 tokens nuevos, ambos sobre la misma particion fija de 500 ejemplos del conjunto de test de MATH (primeros 500 de una permutacion con semilla 123). El autor documenta que alrededor de 70 de las 500 generaciones por lado se truncaban con el tope de 1.024 tokens, lo que motivó adoptar el protocolo de 4.096 tokens como medicion decisoria. No se mencionan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Razonamiento matematico paso a paso: genera cadenas de razonamiento y encapsula la respuesta final en `\boxed{}`, formato sobre el que se entreno.
-- Resolucion de problemas de MATH en siete materias (algebra, counting and probability, geometry, intermediate algebra, number theory, prealgebra, precalculus).
-- Generacion de texto general y conversacion multi-turno heredadas del modelo base Gemma 4 12B-it.
-- Capacidades de codigo, matematicas y conocimiento general heredadas del base (no evaluadas especificamente en este adaptador).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada (la model card no menciona etiquetas think).
+- Generacion de texto y razonamiento matematico: el adaptador especializa el modelo base en la resolucion de problemas de MATH con soluciones paso a paso.
+- Razonamiento de varios pasos: las soluciones STaR empleadas como supervision contienen cadenas de razonamiento completas.
+- Capacidades de codigo, vision, tool calling, agentes o multilingues: no disponibles en la informacion proporcionada; dependen del modelo base `google/gemma-4-12B-it`.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de post-entrenamiento: el repositorio incluye scripts (`run_stage1.py`, `run_stage1b.py`, `run_stage2.py`) y registros por pregunta que permiten reproducir el pipeline STaR y comparar contra el modelo stock con el mismo harness.
-- Investigacion en rejection sampling: sirve como caso de estudio de como el filtrado por verificacion de respuesta evita el desajuste de estilo que degrada modelos (el fallo documentado de la v1 con MetaMathQA).
-- Tutorizacion matematica con verificacion: para problemas de nivel secundaria y competicion, el modelo produce soluciones paso a paso y una respuesta final en `\boxed{}` facilmente extraible y validable de forma automatica.
-- Generacion de datasets sinteticos verificados: el propio adaptador puede usarse para producir soluciones candidatas que se filtren por respuesta gold y alimenten futuras rondas de STaR.
-- Benchmarking de robustez por dificultad: con la evaluacion por niveles (L1 a L5) se puede medir el comportamiento en problemas faciles frente a dificiles y detectar donde falla el razonamiento.
-- Base para fine-tuning adicional en dominios matematicos especificos: al ser un adaptador LoRA ligero (0,3 GB), se puede componer o reentrenar sobre el base sin tocar los pesos completos.
-- Despliegue en entornos con recursos limitados: el adaptador se fusiona sobre el base y se sirve con las mismas herramientas que el modelo original, sin coste adicional de memoria en inferencia.
+- Resolucion de problemas matematicos de nivel escolar y universitario: el adaptador esta entrenado especificamente sobre MATH y mejora el rendimiento en niveles de dificultad altos (Level 5 pasa de 96/117 en el modelo base a 98/117 en el Run D con 4.096 tokens), por lo que es adecuado para tutoria o generacion de soluciones paso a paso.
+- Generacion de conjuntos de datos sinteticos de matematicas: el recetario STaR documentado en la model card puede reproducirse para ampliar datos de entrenamiento con soluciones verificadas por rejection sampling.
+- Investigacion sobre post-entrenamiento con LoRA: el repositorio conserva los adaptadores de cuatro ejecuciones (A, B, C y D) y sus registros de evaluacion, lo que permite estudiar el efecto del volumen de datos y del entrenador sobre un mismo modelo base.
+- Evaluacion comparativa de protocolos de generacion: los resultados a 1.024 y 4.096 tokens documentan como el limite de tokens afecta la medicion de mejoras, util para disenar harness de evaluacion en produccion.
+- Integracion en pipelines de inferencia con PEFT: al ser un adaptador safetensors de 1,0 GB sobre un modelo base de 12B, puede cargarse y descargarse dinamicamente sobre el modelo base en servidores de inferencia.
+- Prototipado de asistentes matematicos especializados: el adaptador puede combinarse con el modelo base para tareas de resolucion de ejercicios en entornos educativos, siempre que se respete la licencia del modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre una porcion fija de 500 problemas del split de test de MATH (shuffle semilla 123, precomprometida antes de entrenar), decodificacion greedy, max_new_tokens 1024:
+Los resultados se miden sobre los primeros 500 ejemplos del test de MATH (permutacion con semilla 123), con decodificacion greedy y el mismo harness para todas las variantes.
 
-| Modelo | Precision MATH (500) | Correctas | Truncadas a 1024 tok |
-|---|---|---|---|
-| Stock `google/gemma-4-12B-it` | 79,0% | 395 | 70 |
-| Este LoRA (STaR, 1 epoca, lr 5e-5) | 80,4% | 402 | 68 |
+Protocolo 1 (1.024 tokens nuevos maximos):
 
-Desglose por nivel de dificultad (correctas / n):
+| Run | Modelo base | Ajustado | Delta | Pares (ambos / solo base / solo ajustado / ambos mal) |
+|---|---|---|---|---|
+| A — HF Trainer | 79,0% (395/500) | 80,4% (402/500) | +1,4 | 387 / 8 / 15 / 90 |
+| B — Halo trainer (1.222 filas) | 79,0% (395/500) | 79,0% (395/500) | 0,0 | 384 / 11 / 11 / 94 |
+| C — Halo trainer, etiquetas exactas, 3.628 filas | 79,0% (395/500) | 79,8% (399/500) | +0,8 | 386 / 9 / 13 / 92 |
+| D — Halo trainer, etiquetas exactas, 5.321 filas (entrada) | 79,0% (395/500) | 80,6% (403/500) | +1,6 | 387 / 8 / 16 / 89 |
 
-| Nivel | n | Stock | Ajustado |
-|---|---|---|---|
-| Level 1 | 51 | 48 | 48 |
-| Level 2 | 103 | 86 | 88 |
-| Level 3 | 109 | 96 | 97 |
-| Level 4 | 120 | 89 | 90 |
-| Level 5 | 117 | 76 | 79 |
+Protocolo 2 (4.096 tokens nuevos maximos):
 
-Analisis pareado por pregunta: ambas correctas 387, solo stock 8, solo ajustado 15, ambas incorrectas 90 (neto +7). La longitud media de generacion apenas cambio (640 a 631 tokens), por lo que la ganancia no es un artefacto de longitud. Con 23 pares discordantes, la mejora de +1,4 puntos no es estadisticamente significativa (McNemar chi-cuadrado ≈ 2,1, p ≈ 0,14). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) para este adaptador en la informacion disponible.
+| Run | Puntuacion | Truncados |
+|---|---|---|
+| Modelo base | 87,4% (437/500) | 13 |
+| C — Halo trainer, etiquetas exactas, 3.628 filas | 87,8% (439/500) | 10 |
+| D — Halo trainer, etiquetas exactas, 5.321 filas (entrada) | 88,2% (441/500) | 10 |
+
+Los Runs A y B no se midieron bajo el protocolo 2. Pruebas de McNemar exacto a 4.096 tokens: Run D frente a Run C, p ≈ 0,79; Run D frente al modelo base, p ≈ 0,39; Run C frente al modelo base, p ≈ 0,79. El autor senala que ninguna de las diferencias es estadisticamente significativa con n = 500.
+
+Desglose por nivel a 4.096 tokens (correctos de n; base → Run C → Run D): L1 48/51 → 48/51 → 48/51; L2 90/103 → 90/103 → 91/103; L3 100/109 → 101/109 → 102/109; L4 103/120 → 103/120 → 102/120; L5 96/117 → 97/117 → 98/117.
+
+Desglose por nivel a 1.024 tokens (base → Run D): L1 48/51 → 48/51; L2 86/103 → 90/103; L3 96/109 → 100/109; L4 89/120 → 92/120; L5 76/117 → 73/117. En este protocolo se truncaron 67 de las 500 generaciones del Run D (frente a 70 del base y 69 del Run C).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para el adaptador; depende del modelo base Gemma 4 12B-it y de la cuantizacion elegida. En bf16 el base de 12B requiere del orden de 24 GB de VRAM solo para pesos, mas overhead de activaciones y KV cache.
-- GPU recomendadas: el autor ejecuto evaluacion y entrenamiento en A100-large via HF Jobs. Para inferencia del base en bf16 se recomienda A100 40/80 GB o H100; con cuantizacion a 8 bits o 4 bits puede caber en GPUs consumer de 24 GB (RTX 3090/4090) y potencialmente en 16 GB con cuantizacion agresiva.
-- Cabe en GPU consumer: el adaptador en si ocupa 0,3 GB, pero requiere cargar el base completo. Con cuantizacion 4-bit es viable en RTX 4090 (24 GB); en 16 GB no disponible en la informacion proporcionada.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama tras fusionar el adaptador sobre el base y convertir a GGUF; el adaptador se fusiona con `merge_and_unload` de PEFT o equivalente antes de servir.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor reporta que el muestreo STaR tardo unas 2,7 horas antes de agotar memoria, pero no se dan cifras de throughput de inferencia.
+- VRAM estimada: no disponible en la informacion proporcionada. Depende del modelo base `google/gemma-4-12B-it` y de la cuantizacion empleada; el adaptador LoRA anade aproximadamente 1,0 GB de pesos.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: el adaptador es PEFT/safetensors y se carga sobre el modelo base; no se mencionan opciones concretas como vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este LoRA (ScAGI/halo-gemma4-12b-maths-lora-v2) | 12B base + LoRA r16 | No disponible | 80,4% (500 test) | Apache 2.0 (adaptador) | Hugging Face |
-| `google/gemma-4-12B-it` (stock) | 12B | No disponible | 79,0% (misma porcion) | Terminos Gemma | Hugging Face |
-| ScAGI/halo-gemma4-12b-maths-lora (v1) | 12B base + LoRA | No disponible | No reportado en MATH; GSM8K 88,4% (vs 98,0% stock) | Apache 2.0 | Hugging Face |
-
-La comparativa se limita a las variantes del mismo base y al modelo original, ya que la informacion proporcionada no incluye datos de otros modelos matematicos comparables (por ejemplo, variantes especializadas de 7B a 13B). La v1 se incluye porque el autor la cita explicitamente como antecedente fallido: entrenar con MetaMathQA externo degrado GSM8K en 9,6 puntos, mientras que la v2 con datos propios verificados evita ese desajuste.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La comparativa interna del repositorio se limita a las cuatro ejecuciones del mismo recetario (Runs A, B, C y D) frente al modelo base `google/gemma-4-12B-it`, cuyos resultados se recogen en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La mejora de +1,4 puntos no es estadisticamente significativa (McNemar p ≈ 0,14) con solo 23 pares discordantes; debe interpretarse como una ganancia modesta y medida en una unica porcion fija, no como un salto de capacidad.
-- Evaluacion sobre una sola porcion de 500 problemas y una sola semilla de entrenamiento; no hay validacion cruzada ni evaluacion en otros splits o datasets.
-- El conjunto de entrenamiento esta sesgado hacia problemas faciles (el rejection sampling rinde mas en niveles bajos), aunque el mayor avance se dio en Level 5 (+3).
-- Las truncaciones apenas mejoraron (70 a 68 de 500 generaciones alcanzan el limite de 1024 tokens); la mayoria de errores restantes son fallos genuinos de razonamiento (90 problemas incorrectos en ambos lados).
-- Riesgo de alucinacion inherente al modelo base: no se han medido tasas de alucinacion especificas para este adaptador.
-- Sesgos conocidos del modelo base: no documentados en la informacion proporcionada.
-- Restricciones de licencia: el adaptador declara Apache 2.0, pero el modelo base Gemma tiene terminos de uso propios que deben cumplirse para uso comercial; verificar la compatibilidad antes de desplegar en produccion.
-- El adaptador no incluye los pesos completos del base; es necesario descargar `google/gemma-4-12B-it` por separado y fusionar.
-- El trabajo de muestreo termino en out-of-memory y se entreno con un checkpoint parcial del dataset (1.222 ejemplos de aproximadamente 1.450 en memoria), lo que puede limitar la cobertura.
-- Idiomas soportados no documentados; el entrenamiento fue exclusivamente en ingles matematico.
+- Las mejoras sobre el modelo base no son estadisticamente significativas con n = 500 (p ≈ 0,15 a 0,39 segun la comparacion).
+- El adaptador esta especializado en MATH; no hay evidencia en la informacion proporcionada de que mejore otras tareas ni de que no degrade capacidades generales del modelo base.
+- La evaluacion se realizo con decodificacion greedy y un unico harness; no se reportan resultados con muestreo ni con otras temperaturas.
+- El tope de 1.024 tokens trunca aproximadamente el 13-14% de las generaciones y distorsiona la comparacion; los resultados a 4.096 tokens son los que el autor considera decisorios.
+- El modelo base Gemma tiene sus propios terminos de uso; la licencia apache-2.0 del adaptador no exime de cumplir las restricciones del modelo base para uso comercial.
+- Los idiomas soportados no estan documentados en la ficha; el entrenamiento se realizo sobre MATH, en ingles.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, aunque son inherentes a un modelo de 12B ajustado con datos sinteticos generados por si mismo.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; se trata de un adaptador de competicion con validacion externa limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ScAGI/halo-gemma4-12b-maths-lora-v2
-- Version v1 del autor: https://huggingface.co/ScAGI/halo-gemma4-12b-maths-lora
+- Hugging Face: https://huggingface.co/ScAGI/halo-gemma4-12b-maths-lora-v2
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Dataset MATH (EleutherAI/hendrycks_math): https://huggingface.co/datasets/EleutherAI/hendrycks_math
-- Paper STaR (Self-Taught Reasoner): no disponible en la informacion proporcionada
-- Paper Gemma: no disponible en la informacion proporcionada
-- Repositorio de scripts: incluido en el propio repo del modelo (`run_stage1.py`, `run_stage1b.py`, `run_stage2.py`)
-- Demo: no disponible en la informacion proporcionada

@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "enfuse/smol-tools-4b-32k",
+  "slug": "enfuse-smol-tools-4b-32k",
+  "author": "enfuse",
+  "url": "https://huggingface.co/enfuse/smol-tools-4b-32k",
+  "created_at": "2026-03-18T08:07:42.000Z",
+  "updated_at": "2026-12-18T23:38:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen3_5",
+    "image-text-to-text",
+    "tool-use",
+    "function-calling",
+    "agentic",
+    "qwen3.5",
+    "lora",
+    "distillation",
+    "reasoning",
+    "long-context",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Jackrong/Qwen3.5-4B-Claude-4.6-Opus-Reasoning-Distilled",
+    "base_model:adapter:Jackrong/Qwen3.5-4B-Claude-4.6-Opus-Reasoning-Distilled",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 762,
+  "trending_score": 0,
+  "parameters": 5174964736,
+  "parameters_human": "5.17B",
+  "storage_bytes": 18594220287,
+  "storage_human": "18.6 GB",
+  "context_length": 262144,
+  "base_model": "Jackrong/Qwen3.5-4B-Claude-4.6-Opus-Reasoning-Distilled",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool Use",
+      "dataset": null,
+      "metric": "Tool Selection F1",
+      "value": 0.94
+    },
+    {
+      "task": "Tool Use",
+      "dataset": null,
+      "metric": "JSON Validity",
+      "value": 1
+    },
+    {
+      "task": "Tool Use",
+      "dataset": null,
+      "metric": "No-Tool Accuracy",
+      "value": 1
+    }
+  ],
+  "sources": [
+    {
+      "title": "Enable Injections | High-Volume Wearable Drug Delivery Systems",
+      "url": "https://enableinjections.com/",
+      "snippet": "Meet enFuse® enFuse is an innovative, wearable drug delivery platform designed to comfortably and conveniently deliver large …Read more"
+    },
+    {
+      "title": "Technology: On-Body Delivery Devices | Enable Injections",
+      "url": "https://enableinjections.com/technology/",
+      "snippet": "Feb 28, 2024 · enFuse was designed to overcome IV infusion shortcomings through fast, simple and convenient delivery, bringing …Read more"
+    },
+    {
+      "title": "Enfuse Group",
+      "url": "https://www.enfusegroup.com/",
+      "snippet": "Building a scalable technology strategy for Dave's Hot Chicken's European expansion Growing Dave's Hot Chicken across multiple …Read more"
+    },
+    {
+      "title": "Enfuse | Premium Innovation for Modern Lifestyles",
+      "url": "https://enfuseglobal.com/",
+      "snippet": "Enfuse was built on a simple belief: premium shouldn't mean unreachable, and affordable shouldn't mean disposable. We sit in the …Read more"
+    }
+  ]
+}

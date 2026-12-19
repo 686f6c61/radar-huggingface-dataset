@@ -2,111 +2,107 @@
 
 ## Resumen
 
-Saba es un adaptador LoRA en formato safetensors para el modelo Qwen4-35B-A3B, desarrollado por el usuario sbdn1234. Su objetivo es mejorar la calidad de las respuestas en japones del modelo base sin censura `OpenUncensored/Qwen4-35B-A3B-Uncensored`, que a su vez deriva del `Qwen/Qwen4-35B-A3B` original (Apache-2.0). El adaptador corrige tres defectos concretos: la mezcla de caracteres chinos simplificados en texto japones, la generacion del proceso de razonamiento en ingles en lugar de japones, y la imprecision en las llamadas a herramientas.
+GemDistill es un ajuste fino supervisado (SFT) en japones del modelo `OpenUncensored/Qwen4-35B-A3B-Uncensored`, que a su vez deriva de `Qwen/Qwen4-35B-A3B` (Apache-2.0). Lo publica el usuario `sbdn1234` en Hugging Face y se distribuye como un adaptador LoRA que debe aplicarse sobre el modelo base, no como pesos completos. El objetivo declarado es triple: eliminar la fuga de caracteres chinos simplificados en respuestas en japones, hacer que la traza de razonamiento se ejecute en japones y mejorar la precision en llamadas a herramientas.
 
-El modelo emplea una arquitectura MoE (mezcla de expertos) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun se deduce de la nomenclatura A3B. El adaptador se entrena sobre pesos cuantizados a INT4 en los expertos enrutados, manteniendo el resto en BF16. Se trata de un ajuste supervisado (SFT) en tres etapas encadenadas, con un total de unas 2.553 iteraciones de entrenamiento y datos generados integramente por un modelo profesor (Gemma 4 31B).
+El entrenamiento se realizo en tres etapas sobre aproximadamente 30.000 ejemplos en japones generados de forma sintetica con Gemma 4 31B como modelo profesor, sin reutilizar conjuntos de datos publicos. El repositorio ocupa 0,1 GB y contiene unicamente el adaptador final (rango 16) en safetensors, ademas de referenciar builds GGUF fusionados publicados en otro repositorio.
 
-La relevancia de este adaptador radica en su enfoque metodologico: el autor documenta con detalle el proceso de destilacion, las metricas de evaluacion sobre un conjunto de validacion de 299 ejemplos y los modos de fallo detectados, incluyendo la sensibilidad a la cuantizacion. Es un ejemplo de ficha de modelo con trazabilidad completa del entrenamiento, algo poco habitual en adaptadores de la comunidad.
+Su relevancia radica en que documenta un problema concreto y poco tratado en modelos multilingues: la contaminacion cruzada de caracteres entre variantes del chino y el japones, y la deriva del idioma del razonamiento cuando la arquitectura base mezcla idiomas. El autor publica metricas internas de antes y despues del ajuste, aunque no benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion lineal; arquitectura llama.cpp `qwen4exp` |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
+| Arquitectura | Transformer MoE (etiqueta `qwen4`, arquitectura GGUF `qwen4exp`), con atencion lineal y expertos enrutados |
+| Parametros totales | 35B (heredados del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (MoE, segun la nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Adaptador en safetensors (BF16); pesos del modelo base cuantizados a INT4 (group=128 simetrico) durante el entrenamiento; GGUF F16 disponible; Q4_K_M y Q8_0 desaconsejados |
-| Idiomas soportados | japones (ja), ingles (en) |
+| Tipos de cuantizacion | Adaptador en BF16/safetensors; GGUF F16 publicado aparte; Q4_K_M y Q8_0 desaconsejados por el autor |
+| Idiomas soportados | Japones (ja) y ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador LoRA); GGUF F16 en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 35B parametros totales y 3B activos, equipado con atencion lineal (proyecciones `in_proj_qkv`, `in_proj_z`, `out_proj`) y una tabla n-gram. El adaptador LoRA se aplica sobre las proyecciones de atencion (q/k/v/o_proj y las de atencion lineal) y sobre el experto compartido (gate/up/down_proj del `shared_expert`), manteniendo congelados los expertos enrutados, el enrutador y la tabla n-gram. La configuracion LoRA es rango 16, alpha 32 y dropout 0.
+El modelo base es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. La model card menciona modulos de atencion lineal (`in_proj_qkv`, `in_proj_z`, `out_proj`), un `shared_expert` con proyecciones gate/up/down y una tabla n-gram, lo que indica una arquitectura hibrida con componentes de atencion lineal y mecanismos auxiliares. No se especifica la longitud de contexto del modelo base.
 
-El entrenamiento se realizo en tres etapas de SFT encadenadas. La primera etapa (29.994 ejemplos de japones basico: conversacion, keigo, redaccion, lectura, resumen y traduccion) se entreno con tasa de aprendizaje 2e-5, 1.855 pasos, batch efectivo 16 y longitud maxima 1.024. La segunda etapa (5.427 ejemplos de razonamiento y llamadas a herramientas, con razonamiento retroactivo estilo STaR) uso tasa 1e-5 y 339 pasos. La tercera etapa (5.752 ejemplos de correccion de defectos, regenerados con la misma configuracion de inferencia que en evaluacion) uso tasa 1e-5 y 359 pasos. Todos los datos fueron generados por Gemma 4 31B como profesor, sin usar datasets publicos, y pasaron controles automaticos y auditorias manuales por muestreo.
+El ajuste se aplico como LoRA de rango 16, alpha 32 y dropout 0, sobre las proyecciones q/k/v/o, las proyecciones de atencion lineal y el `shared_expert`; los expertos enrutados, el router y la tabla n-gram permanecieron congelados. Los pesos de los expertos se mantuvieron en una cuantizacion INT4 propia (grupo 128, simetrica) durante el entrenamiento, con el resto en BF16. El proceso consta de tres etapas: la primera (29.994 ejemplos de japones basico: conversacion, turnos multiples, keigo, redaccion, lectura, resumen y traduccion) con tasa 2e-5, 1.855 pasos y longitud maxima 1024; la segunda (5.427 ejemplos de razonamiento y llamadas a herramientas, con trazas de pensamiento generadas por racionalizacion retroactiva al estilo STaR) con tasa 1e-5 y 339 pasos; y la tercera (5.752 ejemplos de correccion de defectos, regenerando las trazas con la misma configuracion de inferencia usada en evaluacion) con tasa 1e-5 y 359 pasos. El adaptador final se fusiono en los pesos BF16.
 
 ## Capacidades
 
-- Generacion de texto en japones e ingles con calidad mejorada respecto al modelo base.
-- Conversacion multiturno con mantenimiento de contexto.
-- Uso de registro formal japones (keigo) y redaccion de correos y documentos.
-- Razonamiento con proceso de pensamiento en japones (etiquetas think), con capacidad de razonar en japones incluso ante contexto en ingles.
-- Llamada a herramientas (tool calling) con precision mejorada (9/10 en la comprobacion interna).
-- Resumen, lectura comprensiva y traduccion.
-- Capacidad de razonamiento matematico y logico basica (28/30 en la prueba interna de capacidad, tanto con pensamiento activo como desactivado).
-- Capacidades multilingues limitadas a japones e ingles.
+- Generacion de texto en japones e ingles, con enfasis en calidad del japones: eliminacion de caracteres simplificados y mantenimiento del idioma en la respuesta.
+- Razonamiento con traza de pensamiento en japones (etiquetas think), incluida la capacidad de razonar en japones cuando el contexto es en ingles.
+- Redaccion, resumen, lectura comprensiva, traduccion y conversacion multiturno con registro formal (keigo).
+- Llamada a herramientas (tool calling) con precision mejorada respecto al modelo base; la evaluacion interna reporta 9/10 llamadas validas.
+- Razonamiento de varios pasos y uso de herramientas dentro de un bucle de agente, aunque con limitaciones documentadas en cuanto a robustez.
+- Capacidad multilingue limitada a japones e ingles; no se declaran otras lenguas.
+- El modelo hereda el caracter sin censura del modelo base `OpenUncensored`, por lo que no incorpora filtros de seguridad de serie.
 
 ## Casos de uso
 
-- Atencion al cliente en japones: el modelo gestiona conversaciones multiturno con registro formal y mantiene la coherencia en respuestas largas, adecuado para soporte por chat en empresas japonesas.
-- Generacion de correos electronicos formales: el adaptador corrige el error sistematico de confundir el envio de correo con la consulta de calendario, lo que lo hace fiable para tareas de redaccion y envio asistido.
-- Asistentes con llamada a herramientas en japones: la mejora en tool calling (9/10) permite integrarlo en agentes que consultan APIs, bases de datos o servicios externos con instrucciones en japones.
-- Traduccion y localizacion ja-en: util para pipelines de traduccion donde se requiere salida en japones natural sin contaminacion de caracteres simplificados.
-- Resumen de documentos y actas: con capacidad de lectura comprensiva y sintesis en japones, aplicable a la generacion de resumenes de reuniones o informes.
-- Razonamiento con traza en japones: para aplicaciones que necesitan auditar el proceso de razonamiento del modelo en japones (por ejemplo, sistemas de soporte a decisiones con explicabilidad).
-- Procesamiento de contextos mixtos ja-en: aunque el modelo tiende a mantener el razonamiento en japones, es util en entornos donde conviven documentacion tecnica en ingles e instrucciones en japones.
+- Atencion al cliente en japones: el modelo maneja conversaciones multiturno y registro formal (keigo) gracias a los casi 30.000 ejemplos de la primera etapa; requiere fijar en el prompt de sistema que la respuesta sea unicamente en japones para reducir la mezcla de palabras en ingles.
+- Generacion de correo y documentacion empresarial en japones: la etapa de redaccion y resumen cubre composicion de correos y textos largos; conviene activar repetition penalty para evitar bucles observados en correos formales.
+- Asistentes con llamadas a herramientas en entornos japoneses: la tercera etapa corrige errores sistematicos como confundir una peticion de envio de correo con una consulta de calendario, lo que hace al modelo adecuado para agentes que despachan funciones concretas.
+- Traduccion y localizacion EN-JA: el modelo fue entrenado para razonar en japones incluso con contexto en ingles, lo que resulta util en pipelines de traduccion donde la traza intermedia debe quedar en japones.
+- Razonamiento con traza auditable en japones: para aplicaciones que necesitan mostrar el proceso de razonamiento al usuario final en japones, el ajuste de la tercera etapa consolida trazas en japones (59/60 bloques completos en la comprobacion interna).
+- Analisis de documentos y resumen en japones: lectura y resumen forman parte del conjunto de la primera etapa; el modelo puede procesar textos largos siempre que el contexto disponible del base lo permita (dato no publicado).
+- Investigacion sobre contaminacion de variantes del chino: el modelo y su evaluacion sirven como referencia metodologica para estudiar la fuga de caracteres simplificados en modelos entrenados con datos mixtos CJK.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor proporciona evaluaciones internas sobre conjuntos propios:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor publica evaluaciones internas sobre un conjunto de retencion de 299 ejemplos y una comprobacion puntual de razonamiento de 60 ejemplos:
 
-| Metrica (holdout 299, sin pensamiento) | Base | Etapa 1 | Etapa 2 | Etapa 3 (final) |
+| Metrica (retencion, 299 ejemplos, sin razonamiento) | Base | Etapa 1 | Etapa 2 | Etapa 3 (final) |
 |---|---|---|---|---|
-| Caracteres simplificados (total) | 70 | 1 | 0 | 1 |
+| Caracteres simplificados totales | 70 | 1 | 0 | 1 |
 | Respuestas con simplificados | 12/299 | 1/299 | 0/299 | 1/299 |
-| Respuestas con rechazo | 0 | 0 | 0 | 0 |
+| Respuestas tipo rechazo | 0 | 0 | 0 | 0 |
 | Bucles de repeticion | 0 | 3 | 2 | 3 |
-| Caracteres totales | 72.308 | 92.935 | 80.836 | 99.717 |
+| Caracteres totales generados | 72.308 | 92.935 | 80.836 | 99.717 |
 
-| Metrica (spot check 60, con pensamiento) | Etapa 1 | Etapa 2 | Etapa 3 (final) |
+| Metrica (60 ejemplos con razonamiento) | Etapa 1 | Etapa 2 | Etapa 3 (final) |
 |---|---|---|---|
-| Bloque de pensamiento abierto y cerrado | 58/60 | 58/60 | 59/60 |
-| Llegada a respuesta (tareas de prosa) | 49/50 | 50/50 | 50/50 |
+| Bloque de razonamiento abierto y cerrado | 58/60 | 58/60 | 59/60 |
+| Respuesta alcanzada (tarea de prosa) | 49/50 | 50/50 | 50/50 |
 | Bucles o cortes | 4/60 | 3/60 | 1/60 |
-| Pensamiento predominantemente en ingles | 49 | 49 | 4 (no japones) |
-| Acierto en tareas de capacidad (con/sin pensamiento) | 30/30 y 28/30 | 30/30 y 28/30 | 28/30 y 28/30 |
+| Razonamiento predominantemente en ingles | 49 | 49 | 4 (no japones) |
+| Acierto en tarea de capacidad (con/sin razonamiento) | 30/30 y 28/30 | 30/30 y 28/30 | 28/30 y 28/30 |
 | Llamada a herramienta valida | 8/10 | 8/10 | 9/10 |
-| Mantenimiento del japones y valores clave | 9/10 | 10/10 | 10/10 |
+| Respuesta en japones con valores clave | 9/10 | 10/10 | 10/10 |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en si ocupa aproximadamente 0,1 GB (repositorio de 0,1 GB), pero requiere cargar el modelo base completo de 35B parametros.
-- El modelo base en BF16 requiere aproximadamente 70 GB de VRAM; con cuantizacion INT4 (group=128) se reduce a unos 18-20 GB, aunque el autor advierte que la cuantizacion degrada el razonamiento en japones.
-- El GGUF F16 ocupa aproximadamente 113 GB, por lo que requiere multiples GPU o una maquina con suficiente RAM y almacenamiento rapido.
-- En una maquina con 16 GB de memoria, el autor recomienda usar un motor con streaming desde SSD para el GGUF F16.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para BF16/F16; para INT4, una RTX 4090 (24 GB) podria ser suficiente, aunque con la advertencia de degradacion del razonamiento.
-- Opciones de despliegue: llama.cpp (arquitectura `qwen4exp`) con llama-cli para el GGUF F16; vLLM o TGI no estan confirmados en la informacion disponible.
+- VRAM estimada: no disponible de forma explicita. Como referencia, el adaptador LoRA en si ocupa 0,1 GB, pero la inferencia exige cargar el modelo base de 35B parametros (3B activos). El autor indica que la build GGUF F16 pesa aproximadamente 113 GB.
+- GPU recomendadas: no disponible. Con 35B parametros totales, la carga completa en BF16 o F16 supera ampliamente la memoria de GPUs de consumo; el autor sugiere para 16 GB de memoria un motor con streaming desde SSD.
+- GPU de consumo: el adaptador por si solo no permite inferencia en GPU de consumo; el modelo base en cuantizacion agresiva podria caber en GPUs de 24 GB o mas, pero el autor desaconseja Q4_K_M y Q8_0 por la regresion del idioma de razonamiento.
+- Opciones de despliegue: llama.cpp con arquitectura `qwen4exp` para la version GGUF F16 (verificado con llama-cli); el adaptador se aplica sobre el modelo base mediante el flujo estandar de PEFT/LoRA. No se documentan vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
-- Recomendacion del autor: usar repetition penalty de 1,05 a 1,1 para mitigar los bucles de repeticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Saba (este adaptador) | 35B | 3B | no disponible | Apache-2.0 | Adaptador japones sobre base sin censura; evaluacion interna limitada |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache-2.0 | Modelo original sin ajuste japones; sin las correcciones de Saba |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B | 3B | no disponible | Apache-2.0 | Base sin censura sobre la que se aplica el adaptador; sin mejoras en japones |
-| Gemma 4 31B (profesor) | 31B | no aplica (denso) | no disponible | Apache-2.0 | Usado como profesor para generar los datos de entrenamiento; no es un adaptador |
+| GemDistill (este) | 35B totales / 3B activos (MoE) | no disponible | SFT en japones sobre Qwen4-35B-A3B sin censura | Apache-2.0 | Adaptador LoRA en HF; GGUF F16 en repo aparte |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos (MoE) | no disponible | Modelo base multilingue | Apache-2.0 | Pesos completos en HF |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos (MoE) | no disponible | Version sin censura del base | Apache-2.0 (heredada) | Pesos completos en HF |
+| Gemma 4 31B (profesor) | 31B (no MoE) | no disponible | Modelo denso usado como profesor en la generacion de datos | Apache-2.0 | Pesos completos en HF |
 
-No se dispone de datos de benchmarks estandar para comparar rendimiento entre estos modelos. La comparativa se limita a parametros, licencia y disponibilidad.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento comparativos con otros modelos japoneses de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Bucles de repeticion residuales: 3 de 299 casos en el holdout generan repeticiones hasta el limite (por ejemplo, "towards" o "もし" repetidos). Se mitiga con repetition penalty, pero no se elimina por completo.
-- Persiste un caracter simplificado aislado ("过") en una respuesta conversacional.
-- El razonamiento puede volver al ingles en contextos con muchas definiciones de herramientas o logs en ingles.
-- Baja tolerancia a la cuantizacion: Q4_K_M y Q8_0 invierten el razonamiento al ingles, aunque la exactitud de la respuesta se mantiene. Para razonamiento en japones es necesario el F16.
-- La evaluacion se limita a 299 ejemplos de holdout y 60 de spot check; no hay benchmarks a gran escala ni evaluacion humana de fluidez.
-- Hereda las caracteristicas del modelo base sin censura, incluida la ausencia de filtros de seguridad; la exactitud y seguridad de las salidas no estan garantizadas.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base sin censura puede generar contenido inapropiado; el despliegue en produccion requiere moderacion adicional.
-- Idiomas limitados a japones e ingles; no se garantiza calidad en otros idiomas.
+- Bucles de repeticion: 3 de 299 respuestas en el conjunto de retencion repiten una misma expresion hasta el limite de generacion (dos casos con "towards" en correos formales y uno con "もし"). El autor recomienda repetition penalty entre 1,05 y 1,1, sin que se elimine por completo.
+- Persiste un caracter simplificado aislado ("过") en una de las respuestas de conversacion.
+- Deriva de idioma en el razonamiento: aunque la traza es predominantemente en japones, contextos con muchas definiciones de herramientas o registros en ingles pueden arrastrar el razonamiento al ingles.
+- Sensibilidad a la cuantizacion: Q4_K_M y Q8_0 provocan que el razonamiento vuelva al ingles, aunque la exactitud de la respuesta se mantenga. Para trazas en japones es necesario usar la build F16.
+- Evaluacion limitada: las metricas provienen de 299 ejemplos de retencion y 60 comprobaciones de razonamiento, sin benchmarks publicos ni evaluacion humana de fluidez.
+- Hereda del modelo base su caracter sin censura; no hay garantia de exactitud ni de seguridad de las salidas.
+- No se documenta la longitud de contexto soportada ni el comportamiento en contextos largos.
+- El modelo solo cubre japones e ingles; no hay soporte declarado para castellano ni otras lenguas.
+- La licencia Apache-2.0 permite uso comercial, pero las condiciones del modelo base y de la version sin censura deben verificarse por separado antes de desplegar en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/sbdn1234/Qwen4-35B-A3B-JA-Saba-Adapter
-- Repositorio GGUF del mismo autor: https://huggingface.co/sbdn1234/Qwen4-35B-A3B-JA-Saba-GGUF
+- Repositorio del adaptador: https://huggingface.co/sbdn1234/Qwen4-35B-A3B-JA-Saba-Adapter
+- Build GGUF fusionada: https://huggingface.co/sbdn1234/Qwen4-35B-A3B-Uncensored-JA-GemDistill-GGUF
 - Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo profesor Gemma 4: https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B

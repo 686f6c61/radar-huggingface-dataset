@@ -2,107 +2,88 @@
 
 ## Resumen
 
-Slayer Tokenizer SuperBPE-128k (Hipek) es un tokenizador de nivel de byte basado en SuperBPE, publicado por el usuario PiotrSty en Hugging Face. Se trata de la variante de 128k de una familia que incluye versiones de 64k, 128k y 256k, y su vocabulario final es de 130 816 tokens. No es un modelo de lenguaje, sino el componente de tokenizacion que acompanaria a un LLM; su interes reside en las metricas de eficiencia de compresion que declara el autor sobre un conjunto de evaluacion held-out de 1341 muestras en polaco y 635 en ingles.
+Slayer Tokenizer — SuperBPE 128K v2 es un tokenizador de nivel de byte (byte-level) de dos etapas basado en SuperBPE, desarrollado por el usuario PiotrSty y publicado en Hugging Face bajo licencia Apache 2.0. No es un modelo de lenguaje, sino el componente de tokenización que se usaría junto a un transformer: su propósito es segmentar texto en tokens de forma reversible (lossless) para entrenar o servir modelos centrados en polaco, inglés, código y matemáticas.
 
-El tokenizador combina una primera fase de BPE de nivel de byte con normalizacion NFC y un patron regex de tipo cl100k-r2l que genera 114 432 tokens, seguida de una segunda fase SuperBPE con maxlen=32 y max_sym=8 que anade 16 384 tokens adicionales. El corpus de entrenamiento declarado tiene una composicion multilingue y de codigo: 40 por ciento polaco, 35 por ciento ingles, 15 por ciento codigo y 10 por ciento JSON de agente, lo que sugiere un diseno orientado tanto a texto natural como a flujos de agentes y tool calling.
+El vocabulario tiene 131 017 entradas: 98 048 tokens de Stage-1 BPE más 32 768 tokens multi-palabra de Stage-2, además de los tokens de byte. La receta de entrenamiento está fuertemente sesgada hacia polaco (41 %), seguido de inglés (20 %), código (19 %), tool-call sintético (9 %), alemán, español y francés (3 % cada uno) y matemáticas (2 %).
 
-La relevancia actual del artefacto esta en su propuesta de tokenizacion bilingue polaco-ingles con fertilidad baja (1.14 en polaco y 0.98 en ingles), round-trip del 100 por ciento y ausencia de descomposicion NFD, caracteristicas que reducen el coste por token en lenguas eslavas con diacriticos. La licencia Apache-2.0 facilita su integracion en pipelines comerciales. No obstante, el repositorio no incluye pesos de modelo ni benchmarks de tareas, por lo que su evaluacion debe limitarse a las metricas de tokenizacion reportadas.
+Su relevancia radica en la combinación de dos etapas BPE con una ventana de 128K y una política de no normalización, lo que garantiza un round-trip exacto del texto. Las métricas de fertility reportadas (PL 5.84, EN 6.10, código 4.79) son competitivas para un tokenizador orientado a polaco y código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador byte-level SuperBPE (BPE de dos fases) |
-| Parametros totales | no disponible (no es un modelo neuronal) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no aplica a un tokenizador) |
-| Idiomas soportados | polaco (pl), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (artefacto de tokenizador; no se especifica el formato de fichero en la model card) |
-
-Datos adicionales declarados por el autor:
-
-| Parametro | Valor |
-|---|---|
-| Vocabulario total | 130 816 tokens |
-| Fase 1 (BPE byte-level) | 114 432 tokens, NFC, regex cl100k-r2l |
-| Fase 2 (SuperBPE) | +16 384 tokens, maxlen=32, max_sym=8 |
-| Normalizacion | NFC (lossless) |
-| Composicion del corpus | PL 0.40 / EN 0.35 / codigo 0.15 / JSON de agente 0.10 |
-| Fertility PL / EN | 1.14 / 0.98 |
-| NFD % | 0.00 |
-| Round-trip | 100% |
-| Conjunto de evaluacion | 1341 muestras PL + 635 muestras EN |
+| Arquitectura | Tokenizador byte-level SuperBPE de dos etapas (Stage-1 BPE + Stage-2 multi-word) |
+| Parametros totales | No aplica (no es un modelo neuronal; 131 017 entradas de vocabulario) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (el tokenizador no tiene ventana de contexto propia; se asocia al modelo que lo use) |
+| Tipos de cuantizacion | No aplica (tokenizador) |
+| Idiomas soportados | pl, en, de, es, fr (con sesgo fuerte hacia pl y en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | tokenizer.json (librería `tokenizers` / `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador sigue una receta de dos etapas. La primera etapa aplica BPE de nivel de byte sobre texto normalizado en NFC, usando un patron regex de tipo cl100k-r2l, y produce un vocabulario base de 114 432 tokens. La segunda etapa aplica SuperBPE, una extension que permite fusiones de mayor longitud (maxlen=32) y un numero maximo de simbolos por fusion (max_sym=8), anadiendo 16 384 tokens hasta alcanzar los 130 816. La normalizacion NFC se declara como lossless, lo que garantiza que la conversion no pierde informacion y contribuye al round-trip del 100 por ciento.
+El tokenizador emplea un esquema byte-level SuperBPE en dos etapas. La primera etapa es un BPE estándar con 98 048 entradas; la segunda añade 32 768 tokens multi-palabra que permiten fusionar secuencias de tokens Stage-1 en unidades mayores, reduciendo la fertility en texto natural. El vocabulario total es de 131 017 entradas, incluyendo los tokens de byte necesarios para la reversibilidad completa. No se aplica normalización al texto de entrada, de modo que `decode(encode(text))` devuelve exactamente el texto original (round-trip 100 %).
 
-El corpus de entrenamiento declarado es una mezcla ponderada de polaco (40 por ciento), ingles (35 por ciento), codigo (15 por ciento) y JSON de agente (10 por ciento). No se especifica el numero de tokens de entrenamiento ni la procedencia concreta de los datos. Tampoco se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable al tratarse de un tokenizador y no de un modelo generativo. La innovacion tecnica destacable es la combinacion de SuperBPE con un reparto de vocabulario que reserva capacidad tanto para texto natural bilingue como para sintaxis de codigo y estructuras JSON propias de agentes.
+La receta de entrenamiento (v2) combina: polaco al 41 % (FineWeb-2 `pol_Latn` y Wikipedia en polaco), inglés al 20 % (FineWeb-Edu), código al 19 % (code-search-net con licencias permisivas), tool-call/agente al 9 % (JSON sintético), alemán, español y francés al 3 % cada uno (Wikipedia) y matemáticas al 2 % (open-web-math). Las métricas de fertility en held-out, ponderadas como en el leaderboard, son: PL 5.84, EN 6.10, código 4.79, DE 4.54, ES 4.84 y FR 4.80.
 
 ## Capacidades
 
-- Segmentacion de texto polaco e ingles con fertilidad declarada de 1.14 y 0.98 tokens por palabra, respectivamente.
-- Codificacion y decodificacion byte-level con round-trip del 100 por ciento sobre el conjunto de evaluacion.
-- Normalizacion NFC sin descomposicion NFD (0.00 por ciento), adecuada para texto con diacriticos del polaco.
-- Cobertura de codigo fuente gracias al 15 por ciento del corpus dedicado a codigo.
-- Cobertura de estructuras JSON orientadas a agentes, con un 10 por ciento del corpus dedicado a JSON de agente.
-- Compatibilidad con el esquema de pipeline token-classification declarado en el repositorio.
-- No se declaran capacidades de generacion, razonamiento, vision, audio, tool calling ni modo thinking, ya que el artefacto es un tokenizador.
+- Tokenización byte-level reversible (lossless) con round-trip exacto del texto.
+- Segmentación multi-palabra mediante la etapa Stage-2 de SuperBPE, orientada a reducir el número de tokens por palabra en texto natural.
+- Cobertura multilingüe con foco en polaco e inglés y soporte secundario de alemán, español y francés.
+- Tokenización específica para código fuente (19 % de la receta) y expresiones matemáticas (2 %).
+- Soporte para texto de tool-call / agente en formato JSON sintético (9 % de la receta).
+- Sin normalización de entrada, lo que preserva mayúsculas, diacríticos y espacios exactos.
+- Compatible con la librería `tokenizers` y con `transformers` (campo `library_name: transformers`).
+- No es un modelo generativo: no produce texto, razonamiento ni respuestas; solo segmenta y reconstruye cadenas.
 
 ## Casos de uso
 
-- Preprocesado de corpus polaco para entrenamiento de LLM: el tokenizador reduce el numero de tokens por palabra en polaco a 1.14, lo que disminuye el coste computacional y la longitud efectiva de las secuencias en comparacion con tokenizadores entrenados solo en ingles.
-- Integracion en pipelines de agentes con salida JSON: la reserva del 10 por ciento del corpus a JSON de agente permite representar estructuras de llamadas a herramientas con menos tokens, lo que agiliza el parseo y reduce errores de formato.
-- Tokenizacion de codigo en entornos de desarrollo asistido: el 15 por ciento de codigo en el corpus facilita la segmentacion de identificadores y sintaxis habituales en tareas de autocompletado o generacion.
-- Sistemas bilingues polaco-ingles de atencion al cliente: al cubrir ambos idiomas con fertilidad cercana a 1, el mismo vocabulario sirve para conversaciones mixtas sin penalizacion severa en ninguno de los dos.
-- Investigacion en tokenizacion multilingue: la receta de dos fases y las metricas publicadas permiten reproducir y comparar variantes de 64k, 128k y 256k dentro de la misma familia.
-- Normalizacion y limpieza de texto para indexacion o busqueda: la garantia de round-trip del 100 por ciento y la normalizacion NFC sin NFD permiten almacenar y recuperar texto sin perdida de caracteres.
-- Evaluacion comparativa de eficiencia de compresion: las metricas de fertility sobre 1341 muestras PL y 635 EN sirven como referencia para contrastar otros tokenizadores en lenguas eslavas.
+- Entrenamiento de modelos de lenguaje centrados en polaco: el tokenizador reduce la fertility a 5.84 en polaco held-out, lo que disminuye el número de tokens necesarios para representar el mismo corpus y abarata el coste de entrenamiento e inferencia en ese idioma.
+- Preprocesado de corpus multilingües europeos: con soporte de pl, en, de, es y fr, se puede usar como tokenizador único en pipelines que mezclan estos idiomas sin cambiar de vocabulario.
+- Tokenización de código en pipelines de modelos de programación: la fertility de 4.79 en código y el 19 % de la receta dedicado a código lo hacen adecuado para modelos que asisten en generación o autocompletado de código.
+- Formateo de prompts de agentes y tool-calling: el 9 % de la receta en JSON sintético permite tokenizar de forma eficiente las estructuras de llamadas a herramientas sin fragmentar excesivamente las claves y valores.
+- Procesado de expresiones matemáticas: el 2 % de la receta en open-web-math permite representar fórmulas y notación matemática con menos tokens que un BPE genérico.
+- Verificación y auditoría de texto: al ser lossless y no aplicar normalización, es útil en pipelines donde se requiere reconstruir exactamente el texto original (por ejemplo, indexación, búsqueda o comparación de cadenas).
+- Integración en modelos existentes que requieran un vocabulario de 128K con cobertura polaca: puede sustituir tokenizadores con menor cobertura de polaco en arquitecturas que acepten un vocabulario de ese tamaño.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Fertility PL | 1.14 |
-| Fertility EN | 0.98 |
-| NFD % | 0.00 |
-| Round-trip | 100% |
-| Vocabulario | 130 816 |
+No se han publicado resultados de benchmarks de modelos (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un tokenizador y no de un modelo de lenguaje. Las únicas métricas reportadas son las de fertility en held-out:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el artefacto es un tokenizador y no un modelo de lenguaje.
+| Idioma / dominio | Fertility |
+|---|---|
+| Polaco (PL) | 5.84 |
+| Inglés (EN) | 6.10 |
+| Código | 4.79 |
+| Alemán (DE) | 4.54 |
+| Español (ES) | 4.84 |
+| Francés (FR) | 4.80 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; un tokenizador no requiere GPU y se ejecuta en CPU con memoria despreciable.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier GPU consumer: si, aunque no es necesario; el coste es de CPU.
-- Opciones de despliegue: integracion como componente de la libreria transformers o mediante implementaciones de BPE de nivel de byte; la model card no especifica librerias concretas ni ficheros de vocabulario.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no aplica; un tokenizador no requiere GPU y se ejecuta en CPU con consumo de memoria mínimo (del orden de decenas de MB para el `tokenizer.json`).
+- GPU recomendadas: no aplica; cualquier CPU es suficiente.
+- Cabe en consumer GPU: sí, aunque no es necesario; se ejecuta en CPU.
+- Opciones de despliegue: librería `tokenizers` (Rust/Python), `transformers`, y cualquier servidor de inferencia que cargue el tokenizador junto al modelo (vLLM, TGI, llama.cpp, Ollama) siempre que el modelo asociado sea compatible con el vocabulario.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Idiomas | Fertility PL | Fertility EN | Licencia |
-|---|---|---|---|---|---|
-| Slayer SuperBPE-128k | 130 816 | pl, en | 1.14 | 0.98 | Apache-2.0 |
-| Slayer SuperBPE-64k | no disponible | pl, en | no disponible | no disponible | Apache-2.0 |
-| Slayer SuperBPE-256k | no disponible | pl, en | no disponible | no disponible | Apache-2.0 |
-
-Las variantes de 64k y 256k pertenecen a la misma familia segun la model card, pero no se aportan sus metricas ni sus tamanos de vocabulario. No se dispone de datos de tokenizadores alternativos comparables (por ejemplo, cl100k o Llama 3) en la informacion proporcionada, por lo que la comparativa externa se considera no disponible.
+No se dispone de datos de comparación con otros tokenizadores en la información proporcionada. Como referencia cualitativa, la categoría comparable serían tokenizadores byte-level BPE de vocabulario ~128K orientados a polaco y multilingüe (por ejemplo, los tokenizadores de modelos como Llama 3 o Qwen, que usan vocabularios de ~128K y ~150K respectivamente), pero no se han aportado métricas de fertility ni de cobertura de esos tokenizadores en esta ficha, por lo que no se incluye una tabla comparativa con números.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos de modelo ni benchmarks de tareas; su utilidad esta limitada al componente de tokenizacion.
-- La cobertura linguistica declarada se restringe a polaco e ingles; el rendimiento en otros idiomas, incluido el castellano, no esta documentado.
-- El corpus de entrenamiento mezcla codigo y JSON de agente, lo que puede sesgar el vocabulario hacia esos dominios en detrimento de texto literario o conversacional.
-- No se especifica el numero de tokens de entrenamiento ni la procedencia de los datos, lo que dificulta auditar sesgos de dominio.
-- Las metricas de fertility se han medido sobre un conjunto held-out de 1341 muestras PL y 635 EN; su extrapolacion a otros corpus no esta garantizada.
-- El pipeline declarado es token-classification, lo que puede inducir a confusion sobre el uso previsto del artefacto.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la integridad del vocabulario antes de desplegarlo en produccion.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validacion comunitaria independiente de las metricas declaradas.
+- No es un modelo de lenguaje: no genera texto, no razona y no responde preguntas; solo tokeniza y reconstruye cadenas.
+- Sesgo de idioma: la receta está dominada por polaco (41 %) e inglés (20 %); el soporte de alemán, español y francés es minoritario (3 % cada uno) y puede traducirse en una fertility peor en esos idiomas que en un tokenizador entrenado específicamente para ellos.
+- Cobertura limitada de dominios: matemáticas (2 %) y tool-call (9 %) tienen peso reducido, por lo que la tokenización de esos dominios puede ser menos eficiente que en texto general.
+- Sin normalización: aunque garantiza el round-trip exacto, no corrige variantes Unicode ni errores de codificación; el pipeline debe gestionar la normalización antes o después según el caso.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento citados (FineWeb-2, FineWeb-Edu, code-search-net, Wikipedia, open-web-math) si se requiere trazabilidad legal completa.
+- Sin métricas de benchmarks de modelos ni de latencia/throughput publicadas; cualquier estimación de rendimiento en producción debe medirse directamente.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria; se recomienda evaluar su comportamiento en el corpus objetivo antes de adoptarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PiotrSty/slayer-tokenizer-superbpe-128k
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

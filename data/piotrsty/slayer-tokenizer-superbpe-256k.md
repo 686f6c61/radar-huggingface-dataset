@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Slayer Tokenizer SuperBPE-256k es un tokenizador de nivel de byte basado en SuperBPE, publicado por el usuario PiotrSty (bajo el proyecto Hipek). No es un modelo de lenguaje, sino el componente de tokenizacion que acompana a una familia de modelos; su pipeline_tag en Hugging Face figura como token-classification, aunque funcionalmente es un tokenizador. Resuelve el problema de la baja eficiencia de tokenizacion en polaco, idioma con morfologia rica y palabras largas, mediante un esquema de dos etapas que incorpora tokens multi-palabra.
+Slayer Tokenizer SuperBPE 256K v2 es un tokenizador de nivel de byte con arquitectura SuperBPE en dos etapas, desarrollado por PiotrSty y publicado bajo licencia Apache 2.0. No es un modelo de lenguaje completo, sino el componente de tokenizacion que se situa delante de un LLM: convierte texto en identificadores enteros y viceversa. Su vocabulario contiene 262 089 entradas, repartidas en 196 352 tokens BPE de etapa 1 y 65 536 tokens de etapa 2 (multi-palabra) mas tokens de byte.
 
-La innovacion principal es el uso de SuperBPE: una primera etapa de BPE byte-level convencional (222 976 tokens) seguida de una segunda etapa que anade 32 768 tokens que abarcan secuencias de varias palabras separadas por espacios. El resultado es una fertilidad de 1,03 tokens por palabra en polaco y 0,91 en ingles, es decir, aproximadamente un token por palabra polaca, algo poco habitual en tokenizadores multilingues.
+El tokenizador esta disenado con un sesgo claro hacia el polaco (41 % del corpus de entrenamiento), complementado con ingles (20 %), codigo (19 %), trazas de agentes (9 %), aleman, espanol y frances (3 % cada uno) y matematicas (2 %). La motivacion es reducir la "fertilidad" (tokens por palabra) en polaco y en otros idiomas europeos, donde los tokenizadores genericos entrenados mayoritariamente en ingles suelen fragmentar agresivamente el texto.
 
-El vocabulario total es de 255 744 entradas, con normalizacion NFC, agrupacion de digitos de derecha a izquierda y round-trip del 100 %. Esta pensado para corpus PL/EN con presencia de codigo y JSON de agentes, y se distribuye bajo licencia Apache-2.0. Es relevante ahora porque demuestra que los tokenizadores con tokens multi-palabra pueden mejorar la compresion en idiomas morfologicamente complejos sin sacrificar el rendimiento downstream, siempre que el vocabulario sea suficientemente grande.
+La innovacion principal es el enfoque SuperBPE sin perdidas: la etapa 2 fusiona secuencias de varios tokens de etapa 1 en tokens compuestos, lo que reduce la longitud de las secuencias sin introducir normalizacion destructiva. El autor verifica un round-trip del 100 % (decodificar lo codificado devuelve exactamente el texto original), algo relevante para pipelines que necesitan preservar espacios, diacriticos y caracteres especiales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador SuperBPE de dos etapas (BPE byte-level + tokens multi-palabra) |
-| Parametros totales | no disponible (no es un modelo neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (depende del modelo que lo use) |
-| Tipos de cuantizacion | no aplica (tokenizador) |
-| Idiomas soportados | polaco (pl), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (artefactos de tokenizador, cargable con AutoTokenizer) |
+| Arquitectura | SuperBPE de nivel de byte en dos etapas (etapa 1: BPE clasico; etapa 2: fusion multi-palabra) |
+| Parametros totales | No aplica (tokenizador); 262 089 entradas de vocabulario |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo que lo use) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Polaco, ingles, aleman, espanol, frances (segun model card); los tags de Hugging Face solo listan pl y en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `tokenizer.json` (formato de la libreria `tokenizers`), compatible con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador sigue un esquema SuperBPE en dos etapas. La etapa 1 es un BPE byte-level clasico con byte-fallback y unk=None, normalizacion NFC y un patron regex tipo cl100k en el que los digitos se agrupan de derecha a izquierda; produce 222 976 tokens. La etapa 2 anade 32 768 tokens multi-palabra generados por SuperBPE, con longitud maxima de 32 y hasta 8 simbolos por token, lo que permite fusionar secuencias como "nie ma sprawy." en un unico token.
+El tokenizador implementa SuperBPE, una variante de BPE en dos fases. La etapa 1 produce 196 352 tokens mediante BPE clasico a nivel de byte sobre el corpus de entrenamiento. La etapa 2 anade 65 536 tokens adicionales que representan secuencias de varios tokens de etapa 1, lo que permite comprimir expresiones frecuentes (por ejemplo, palabras compuestas o fragmentos de codigo) en un unico identificador. El total de 262 089 entradas incluye tambien los 256 tokens de byte base necesarios para garantizar cobertura completa y round-trip sin perdidas.
 
-El corpus de entrenamiento tiene un presupuesto de 1600 millones de caracteres con la siguiente composicion: polaco 0,40, ingles 0,35, codigo 0,15 y JSON de agente 0,10. La normalizacion NFC garantiza round-trip del 100 % (lossless). No se menciona RLHF ni DPO, al no tratarse de un modelo generativo. La innovacion destacable es la combinacion de un vocabulario grande (256k) con tokens multi-palabra: segun el autor, SuperBPE solo aporta ventajas downstream con vocabularios grandes, mientras que en la version de 64k pierde rendimiento.
+La receta de datos v2 se compone de: polaco 41 % (FineWeb-2 polaco y Wikipedia), ingles 20 % (FineWeb-Edu), codigo 19 %, trazas de agentes 9 %, aleman, espanol y frances 3 % cada uno, y matematicas 2 %. No se menciona el numero total de tokens de entrenamiento ni si hubo fases de ajuste adicionales. La fertilidad medida en un conjunto de validacion ponderado es de 6,50 en polaco, 6,67 en ingles, 5,20 en codigo, 5,23 en aleman, 5,51 en espanol y 5,46 en frances, valores que indican una fragmentacion moderada y bastante homogenea entre idiomas.
 
 ## Capacidades
 
-- Tokenizacion byte-level con cobertura completa de bytes (byte-fallback, sin tokens desconocidos).
-- Segmentacion con fertilidad de 1,03 tokens por palabra en polaco y 0,91 en ingles.
-- Compresion multi-palabra: fusiona expresiones frecuentes en un solo token.
-- Normalizacion NFC con round-trip del 100 % (lossless).
-- Agrupacion de digitos de derecha a izquierda, adecuada para numeros y JSON.
-- Cobertura de codigo y JSON de agente en el corpus (15 % y 10 % respectivamente).
-- Soporte bilingue pl/en; no se declaran otros idiomas.
-- No incluye tokens especiales: los marcadores de chat deben anadirse en el protocolo del modelo.
+- Tokenizacion y detokenizacion sin perdidas (round-trip del 100 % verificado en la model card con el ejemplo "Zażółć gęślą jaźń").
+- Cobertura completa de bytes: cualquier secuencia UTF-8 puede codificarse sin tokens de reemplazo.
+- Compresion mejorada en polaco y en otros idiomas europeos gracias al reparto equilibrado del corpus.
+- Buen rendimiento en codigo (fertilidad 5,20), adecuado para pipelines de generacion de codigo.
+- Soporte de trazas de agentes en el entrenamiento (9 % del corpus), lo que puede favorecer la tokenizacion de formatos de tool calling y mensajes estructurados.
+- Compatible con la libreria `transformers` y con el formato `tokenizer.json` de `tokenizers`.
+- No incluye capacidades de generacion, razonamiento ni vision: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- Modelos de lenguaje para polaco: al reducir la fertilidad a ~1 token por palabra, se aprovecha mejor la ventana de contexto y se acortan las secuencias de entrenamiento e inferencia en corpus polacos.
-- Traduccion pl-en: la cobertura equilibrada de ambos idiomas (0,40/0,35) y la baja fertilidad en los dos facilitan alinear secuencias y reducir coste computacional.
-- Procesamiento de documentos administrativos o legales polacos: la morfologia rica y las expresiones fijas se comprimen con tokens multi-palabra, lo que baja el numero de tokens por documento.
-- Pipelines de agentes con salida JSON: el 10 % de JSON de agente en el corpus y la agrupacion de digitos de derecha a izquierda favorecen la tokenizacion de estructuras y numeros.
-- Preprocesado de corpus mixtos PL/EN con codigo: util como tokenizador base en proyectos de investigacion que necesiten un vocabulario unico para texto, codigo y datos estructurados.
-- Analisis de eficiencia de tokenizacion: sirve como referencia para comparar fertilidad y BPB frente a tokenizadores multilingues convencionales en estudios de compresion.
+- Entrenamiento de LLM centrados en polaco: al reducir la fertilidad a 6,50 tokens por palabra, el modelo consume menos contexto para el mismo texto, lo que abarata el preentrenamiento y la inferencia en ese idioma.
+- Modelos multilingues europeos (pl, en, de, es, fr): el reparto equilibrado evita que los idiomas minoritarios se fragmenten en exceso, algo habitual en tokenizadores entrenados solo con ingles.
+- Generacion de codigo asistida: la fertilidad de 5,20 en codigo y la etapa 2 multi-palabra reducen el numero de tokens en identificadores y expresiones frecuentes, mejorando el throughput efectivo.
+- Pipelines de agentes y tool calling: el 9 % de trazas de agentes en el corpus favorece que los formatos de llamada a herramientas se codifiquen de forma compacta.
+- Preprocesado de texto para analisis morfologico o busqueda: el round-trip sin normalizacion permite indexar y recuperar el texto original exacto, incluidos diacriticos y espacios.
+- Investigacion en tokenizacion comparada: sirve como referencia para medir el impacto de SuperBPE frente a BPE clasico en fertilidad y longitud de secuencia.
+- Fine-tuning de modelos pequenos en polaco: un vocabulario de 262 089 entradas puede resultar excesivo para modelos muy pequenos, pero es adecuado para modelos de 1B a 8B parametros.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de una sonda tiny-LM de 4000 pasos sobre un conjunto held-out de 1341 muestras en polaco y 635 en ingles.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la fertilidad en conjunto de validacion ponderado:
 
-| Metrica | Valor |
+| Idioma / dominio | Fertilidad (tokens por palabra) |
 |---|---|
-| Fertilidad PL / EN | 1,03 / 0,91 |
-| BPB PL / EN | 1,95 / 1,96 |
-| Porcentaje NFD | 0,00 |
-| Round-trip | 100 % |
-| SI | 0,49 |
-| Adv t/zn | 0,317 |
-| Vocabulario | 255 744 |
+| Polaco | 6,50 |
+| Ingles | 6,67 |
+| Codigo | 5,20 |
+| Aleman | 5,23 |
+| Espanol | 5,51 |
+| Frances | 5,46 |
 
-No se han publicado comparaciones con otros tokenizadores en la informacion disponible.
+No se proporcionan comparaciones con tokenizadores de referencia (por ejemplo, GPT-4o, Llama 3 o Mistral) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; un tokenizador no requiere GPU y opera en CPU con consumo de memoria minimo (del orden de decenas de MB para el vocabulario).
-- GPU recomendadas: no aplica al tokenizador; las necesidades dependen del modelo que lo utilice.
-- Cabe en cualquier consumer GPU: si, al no requerir aceleracion.
-- Despliegue: se carga con `AutoTokenizer` de Transformers; puede integrarse en pipelines con vLLM, TGI o llama.cpp siempre que el modelo asociado lo soporte.
-- Latencia y throughput: no disponibles; dependen del modelo y del hardware de destino.
+- VRAM: no aplica para el tokenizador en si; el consumo de memoria es minimo (unos pocos MB para cargar `tokenizer.json`).
+- GPU recomendadas: ninguna en concreto; la tokenizacion se ejecuta en CPU y, si se integra en un pipeline de inferencia, comparte GPU con el modelo de lenguaje.
+- Cabe en cualquier consumer GPU: si, porque el tokenizador no ocupa VRAM relevante. El modelo que lo use determinara los requisitos.
+- Opciones de despliegue: `transformers` (via `AutoTokenizer`), `tokenizers` (carga directa de `tokenizer.json`), y cualquier framework que acepte tokenizadores Hugging Face (vLLM, TGI, llama.cpp si se convierte el vocabulario). No se documenta compatibilidad directa con GGUF ni con Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles. Con 262 089 entradas, el coste por token es ligeramente superior al de tokenizadores de 32K-128K, pero sigue siendo despreciable frente al coste de inferencia del LLM.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Idiomas | Enfoque | Licencia |
+| Tokenizador | Vocabulario | Enfoque | Idiomas principales | Licencia |
 |---|---|---|---|---|
-| Slayer SuperBPE-256k | 255 744 | pl, en | SuperBPE de dos etapas con tokens multi-palabra | Apache-2.0 |
-| Slayer SuperBPE-64k (misma familia) | ~64k | pl, en | SuperBPE con vocabulario reducido | Apache-2.0 |
-| Tokenizadores BPE multilingues convencionales | variable | multilingue | BPE byte-level de una etapa | variable |
+| Slayer SuperBPE 256K v2 | 262 089 | SuperBPE en dos etapas, byte-level | pl, en, de, es, fr, codigo, agentes | Apache 2.0 |
+| Tokenizador Llama 3 | 128 256 | BPE byte-level | en dominante, multilingue limitado | Llama 3 Community License |
+| Tokenizador Mistral / Tekken | 131 072 | BPE byte-level | en, fr, multilingue | Apache 2.0 (Tekken) |
+| Tokenizador GPT-4o (o200k) | 200 000 | BPE byte-level | multilingue | Propietaria |
 
-Segun el autor, la version de 64k pierde rendimiento downstream frente a la de 256k, lo que indica que el beneficio de SuperBPE depende del tamano del vocabulario. No se dispone de comparaciones cuantitativas con tokenizadores de terceros en la informacion proporcionada.
+No se dispone de datos de fertilidad de los tokenizadores comparados en la informacion proporcionada, por lo que la comparacion se limita a vocabulario, enfoque y licencia. El Slayer SuperBPE destaca por su vocabulario mas grande (262 089) y por el sesgo explicito hacia el polaco, mientras que los tokenizadores de Llama 3 y Mistral estan mas orientados al ingles.
 
 ## Limitaciones y advertencias
 
-- Solo cubre polaco e ingles; no se declaran otros idiomas, por lo que su uso en lenguas adicionales degradara la fertilidad.
-- El codigo se trata como un compromiso consciente (15 % del corpus): la compresion en codigo no es prioritaria frente a PL/EN.
-- No incluye tokens especiales; hay que definir los marcadores de chat en el protocolo del modelo asociado.
-- El rendimiento downstream de SuperBPE depende de un vocabulario grande; en tamanos reducidos puede perder eficacia.
-- No es un modelo generativo: no produce texto ni razonamiento; cualquier evaluacion de calidad depende del modelo que lo emplee.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo asociado.
-- No se han publicado resultados de benchmarks frente a alternativas, por lo que la comparacion con otros tokenizadores queda pendiente.
+- Es un tokenizador, no un modelo de lenguaje: no genera texto ni razona por si mismo.
+- El reparto del corpus esta sesgado hacia el polaco (41 %); el rendimiento en otros idiomas europeos es correcto pero no optimizado.
+- Los tags de Hugging Face solo listan pl y en, mientras que la model card declara pl, en, de, es y fr; conviene verificar el soporte real de aleman, espanol y frances en produccion.
+- El vocabulario de 262 089 entradas incrementa el tamano de la matriz de embeddings del modelo que lo use, lo que puede ser desventajoso en modelos pequenos.
+- No se documenta compatibilidad con formatos GGUF, Ollama ni llama.cpp; la integracion en esos ecosistemas requeriria conversion manual.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un proyecto muy reciente y sin validacion comunitaria extensa.
+- No se han publicado benchmarks de calidad downstream (perplejidad, MMLU, etc.) que respalden las cifras de fertilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PiotrSty/slayer-tokenizer-superbpe-256k
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion proporcionada.

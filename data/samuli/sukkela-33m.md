@@ -2,119 +2,119 @@
 
 ## Resumen
 
-sukkela-33M es un modelo de embeddings estáticos para finlandés desarrollado por el autor independiente samuli, publicado en Hugging Face bajo licencia MIT. No es un modelo generativo ni un transformer: se trata de una única tabla de embeddings de 64.000 tokens por 512 dimensiones (32,768 millones de parámetros) con pooling por media, en formato model2vec. Al carecer de capas de atención, la codificación de texto se reduce a una búsqueda en tabla y un promedio, lo que permite inferencia en CPU, en un teléfono o en un navegador sin GPU.
+sukkela-33M es un modelo de embeddings estáticos para búsqueda en finés (con soporte de inglés y emparejamiento bidireccional finés-inglés), desarrollado por el usuario samuli y publicado bajo licencia MIT. No es un transformer generativo: es una tabla de tokens de 64k × 512 dimensiones (33M parámetros) en formato model2vec, donde codificar un texto consiste en una búsqueda en tabla y un promedio de vectores.
 
-El modelo está diseñado específicamente para búsqueda y recuperación de información en finlandés, aunque también cubre inglés y el emparejamiento cruzado inglés-finlandés. Forma parte de la familia Sukkela (palabra coloquial finlandesa para "rápido, ágil"), junto a sukkela-16M y sukkela-8M, con los que comparte vocabulario y metodología pero variando dimensiones y tamaño. Su relevancia actual radica en ofrecer una alternativa de recuperación densa con una huella de 131 MB en float32 (33 MB en int8) y latencia de CPU, sin sacrificar demasiada precisión frente a transformers multilingües mucho mayores.
+Su relevancia radica en la relación velocidad/calidad: al no ejecutar capas de atención, procesa documentos a miles por segundo en CPU (6.824 documentos/s en un Intel i9-9920X con 16 hilos), frente a 26 documentos/s de un transformer de 127M de la misma familia. Es parte de la familia Sukkela, junto a sukkela-16M y sukkela-8M, y se posiciona como alternativa ligera al transformer naapuri-hplt-127M cuando la latencia o el tamaño importan más que la precisión máxima.
 
-La propuesta encaja en escenarios donde el coste computacional y el despliegue en el borde son críticos: búsqueda semántica en aplicaciones móviles, motores de búsqueda internos de bajo consumo o sistemas de recuperación previa a un reranker. El autor declara resultados de recuperación medidos con nDCG@10 en conjuntos como Belebele, WebFAQ, MIRACL y FSLDR, con una diferencia máxima de 0,002 nDCG@10 entre la versión float32 y la int8.
+Está pensado para despliegue en entornos con recursos limitados: CPU, móvil o navegador, con variantes en float32 (131 MB) e int8 (33 MB) con precisión de búsqueda prácticamente idéntica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Embeddings estáticos (model2vec); tabla de tokens con pooling por media, sin capas transformer |
-| Parametros totales | 32.768.000 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (sin límite de longitud; se codifica el documento completo) |
-| Tipos de cuantizacion | float32 e int8 (subcarpeta `int8`) |
-| Idiomas soportados | finlandés (fi), inglés (en) |
+| Arquitectura | Static embeddings (model2vec): tabla de tokens 64k × 512 + promedio |
+| Parametros totales | 32.768.000 (33M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo estático sin ventana de atención; codifica el texto completo por promedio de tokens) |
+| Tipos de cuantizacion | float32 (131 MB) e int8 (33 MB, subcarpeta `int8`) |
+| Idiomas soportados | finés (fi), inglés (en), con emparejamiento cruzado en→fi y fi→en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería model2vec) |
+| Formato de pesos | safetensors (librería model2vec; compatible con Sentence Transformers) |
 
 ## Arquitectura y entrenamiento
 
-sukkela-33M es un modelo de embeddings estáticos en el formato de model2vec: una tabla de 64.000 entradas por 512 dimensiones que asigna un vector a cada token del vocabulario. La representación de una frase o documento se obtiene mediante pooling por media de los vectores de sus tokens, sin atención, sin capas ocultas y sin mecanismo de contexto posicional. Esto implica que el modelo no modela el orden de las palabras ni las dependencias sintácticas de forma explícita, sino que aproxima la semántica a partir de la composición de embeddings de token destilados.
+sukkela-33M es un modelo de embeddings estáticos en formato model2vec: una tabla de 64.000 tokens por 512 dimensiones que se consulta por token y se promedia para producir un vector de documento o consulta. No hay capas de transformer, atención ni contexto posicional, lo que explica su velocidad de inferencia (búsqueda en tabla más promedio).
 
-La información disponible no detalla el proceso de entrenamiento: no se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo destilación desde un transformer profesor, ajuste con RLHF/DPO o entrenamiento contrastivo. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal, que no aplican a esta arquitectura. El autor sí indica que no se necesitan prefijos ni instrucciones: consultas y documentos se codifican de la misma manera, y para documentos largos recomienda dividirlos en ventanas solapadas en lugar de confiar en un límite de contexto inexistente.
+La model card no detalla el proceso de entrenamiento (datos, número de tokens, destilación desde un transformer profesor, ni si hubo ajuste fino). Tampoco se documentan innovaciones adicionales más allá del propio formato model2vec y la disponibilidad de una versión int8 con pérdida máxima de 0,007 nDCG@10 respecto a float32. Consultas y documentos se codifican del mismo modo, sin prefijos.
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos para recuperación densa y similitud semántica.
-- Búsqueda semántica monolingüe en finlandés y en inglés.
-- Emparejamiento cruzado inglés-finlandés (consulta en inglés contra pasaje en finlandés y viceversa).
-- Codificación sin límite de longitud de documento, aunque con recomendación de ventanas solapadas para documentos largos.
-- Inferencia en CPU, dispositivos móviles y navegador, sin necesidad de GPU.
-- Compatibilidad con las librerías model2vec y Sentence Transformers.
-- Versión int8 con precisión prácticamente idéntica (diferencia máxima de 0,002 nDCG@10 frente a float32).
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Generación de embeddings de frases y documentos para búsqueda densa y similitud semántica.
+- Recuperación de pasajes en finés y en inglés, incluyendo consultas en inglés contra pasajes en finés y viceversa.
+- Búsqueda por palabras clave y por preguntas en lenguaje natural (evaluado en los conjuntos `sukkela-questions` y `finna-keywords`).
+- Codificación rápida en CPU, móvil o navegador, sin necesidad de GPU.
+- Compatible con la API de model2vec (`StaticModel.from_pretrained`) y con Sentence Transformers (`SentenceTransformer`).
+- No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multimodales: es exclusivamente un modelo de extracción de características.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones móviles: al ser una tabla de 131 MB en float32 (33 MB en int8) y ejecutarse en CPU, puede integrarse en apps Android o iOS para búsqueda local de contenido sin conexión.
-- Motor de búsqueda interno de bajo coste: indexación de documentación corporativa en finlandés con codificación por lotes en servidores sin GPU, reduciendo el coste de infraestructura frente a transformers de cientos de millones de parámetros.
-- Recuperación previa a un reranker: primera etapa de un pipeline RAG que filtra candidatos con sukkela-33M y los reordena después con un cross-encoder mayor, aprovechando su baja latencia.
-- Búsqueda bilingüe inglés-finlandés: atención al cliente o bases de conocimiento donde las consultas llegan en inglés y los documentos están en finlandés, con nDCG@10 de 0,798 en Belebele en→fi.
-- Deduplicación y clustering de documentos: cálculo de similitud coseno entre pasajes para agrupar contenido redundante en corpus finlandeses, con codificación rápida de grandes volúmenes.
-- Búsqueda en el navegador: despliegue mediante model2vec o Transformers.js para búsqueda semántica del lado del cliente en sitios web en finlandés, sin llamadas a servidor.
-- Filtrado de candidatos en sistemas de preguntas frecuentes: emparejamiento de preguntas de usuarios con respuestas predefinidas en centros de soporte, donde la latencia de CPU es determinante.
+- Búsqueda semántica en catálogos y archivos finlandeses: indexar títulos y descripciones de registros (por ejemplo, colecciones tipo Finna) y recuperar por consulta en lenguaje natural o por palabras clave; el modelo está evaluado específicamente en `finna-titles` y `finna-keywords`.
+- Motor de búsqueda en aplicaciones web con presupuesto de CPU: al procesar más de 6.000 documentos por segundo en CPU, permite reindexar corpus completos en minutos sin GPU ni servicios externos.
+- Búsqueda bilingüe finés-inglés: una consulta en inglés recupera pasajes en finés (nDCG@10 de 0,799 en Belebele en→fi) y viceversa (0,810 en fi→en), útil en documentación técnica o bases de conocimiento mixtas.
+- Búsqueda en el dispositivo (móvil o navegador): la variante int8 ocupa 33 MB y se ejecuta sin acelerador, adecuada para asistentes offline o aplicaciones de privacidad donde los datos no salen del dispositivo.
+- Filtrado y deduplicación de corpus a gran escala: calcular similitud entre millones de documentos cortos en finés para eliminar duplicados o agrupar temas antes de alimentar un pipeline de entrenamiento o análisis.
+- Recuperación previa (first-stage retrieval) en un pipeline RAG: usar sukkela-33M para recuperar candidatos rápidamente y reordenar con un transformer más preciso como naapuri-hplt-127M o bge-m3, compensando su menor nDCG medio (0,657 frente a 0,718 y 0,744).
+- Enrutamiento de consultas y clasificación por similitud: asignar tickets o preguntas a categorías predefinidas comparando el embedding de la consulta con embeddings de prototipos por categoría.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (nDCG@10, recuperación densa, documentos completos, vecinos más cercanos exactos; mayor es mejor). Los conjuntos terminados en `-int` son internos y no públicos.
+Resultados declarados por el autor (nDCG@10, búsqueda densa con un vector por documento; mayor es mejor). Los conjuntos marcados con * son reducidos o con distractores limitados según la model card.
 
-| Modelo | Belebele | sukkela-questions-int | sukkela-questions-int (keywords) | WebFAQ | MIRACL* | FSLDR* | finna-keywords-int | finna-titles-int | Belebele en→fi | Belebele fi→en |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **sukkela-33M** | **0,884** | **0,827** | **0,749** | **0,632** | **0,503** | **0,412** | **0,283** | **0,672** | **0,798** | **0,810** |
-| sukkela-16M | 0,869 | 0,808 | 0,736 | 0,623 | 0,494 | 0,389 | 0,274 | 0,654 | 0,781 | 0,791 |
-| sukkela-8M | 0,853 | 0,798 | 0,733 | 0,614 | 0,474 | 0,393 | 0,255 | 0,648 | 0,759 | 0,749 |
-| blink-multilingual-64M | 0,758 | 0,661 | 0,541 | 0,460 | 0,426 | 0,298 | 0,135 | 0,535 | 0,717 | 0,634 |
-| potion-multilingual-128M | 0,594 | 0,523 | 0,374 | 0,358 | 0,231 | 0,253 | 0,101 | 0,380 | 0,533 | 0,464 |
-| bge-m3 (transformer, 568M) | 0,932 | 0,905 | 0,863 | 0,798 | 0,774 | 0,452 | 0,259 | 0,749 | 0,915 | 0,905 |
+| Conjunto | nDCG@10 |
+|---|---|
+| Belebele fi (pregunta → pasaje) | 0,884 |
+| Belebele en→fi (pregunta en inglés → pasaje en finés) | 0,799 |
+| Belebele fi→en (pregunta en finés → pasaje en inglés) | 0,810 |
+| WebFAQ fi | 0,632 |
+| MIRACL fi (corpus reducido) | 0,499 |
+| FSLDR fi (consultas dev, 10k distractores) | 0,407 |
+| sukkela-questions (lenguaje natural) | 0,798 |
+| sukkela-questions (palabras clave) | 0,689 |
+| finna-keywords | 0,207 |
 
-Resultados de la model-index oficial (subconjunto público):
+Comparativa de la model card (media sobre 13 conjuntos retenidos; velocidad en 16 hilos de un Intel i9-9920X, textos finlandeses cortos de 33 palabras de media, batch 32):
 
-| Conjunto | Métrica | Valor |
-|---|---|---|
-| Belebele fi (question → passage) | nDCG@10 | 0,884 |
-| Belebele en→fi (English question → Finnish passage) | nDCG@10 | 0,798 |
-| Belebele fi→en (Finnish question → English passage) | nDCG@10 | 0,810 |
-| WebFAQ fi | nDCG@10 | 0,632 |
-| MIRACL fi (corpus reducido) | nDCG@10 | 0,503 |
-| FSLDR fi (dev queries, 10k distractores) | nDCG@10 | 0,412 |
-| sukkela-questions (natural) | nDCG@10 | 0,798 |
-| sukkela-questions (keywords) | nDCG@10 | 0,683 |
-| finna-keywords | nDCG@10 | 0,206 |
+| Modelo | Tipo | Parámetros | Media nDCG@10 | Documentos/s en CPU |
+|---|---|---:|---:|---:|
+| naapuri-bge-m3-568M | transformer | 568M | 0,825 | 16 |
+| naapuri-hplt-127M | transformer | 127M | 0,764 | 26 |
+| **sukkela-33M** | static | 33M | 0,678 | 6.824 |
+| sukkela-16M | static | 16M | 0,663 | 7.888 |
+| sukkela-8M | static | 8M | 0,648 | 7.200 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 0 GB; el modelo está pensado para CPU. En float32 ocupa 131 MB y en int8 33 MB.
-- GPU recomendadas: no requiere GPU. Cualquier GPU moderna puede usarse, pero no aporta ventaja significativa frente a CPU para esta arquitectura.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada (móviles, navegador, Raspberry Pi).
-- Opciones de despliegue: model2vec (`StaticModel.from_pretrained`), Sentence Transformers, y exportación a otros runtimes compatibles con model2vec. No aplica vLLM, TGI ni llama.cpp, que están orientados a modelos generativos.
-- Latencia y throughput: no se publican cifras concretas; el autor indica que la codificación es una búsqueda en tabla y un promedio, por lo que es sustancialmente más rápida que un transformer del mismo tamaño en CPU.
+- VRAM: no requiere GPU; el modelo corre en CPU. En float32 ocupa 131 MB de memoria; en int8, 33 MB.
+- GPU recomendadas: no aplica; cualquier GPU es innecesaria para la inferencia. En caso de usarse, el cuello de botella sería el ancho de banda de memoria, no el cómputo.
+- Cabe en cualquier dispositivo: móvil, navegador, Raspberry Pi o contenedor con poca RAM.
+- Opciones de despliegue: librería `model2vec` (`StaticModel.from_pretrained("samuli/sukkela-33M")`), Sentence Transformers (`SentenceTransformer("samuli/sukkela-33M")`), o la subcarpeta `int8` para la versión cuantizada. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a embeddings estáticos.
+- Rendimiento: 6.824 documentos/s en CPU con 16 hilos (Intel i9-9920X, batch 32, textos de 33 palabras de media). La latencia por lote no se detalla en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Belebele fi (nDCG@10) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| sukkela-33M | 33M (estáticos) | Sin límite (ventanas recomendadas) | 0,884 | MIT | Hugging Face |
-| sukkela-16M | 16M (estáticos) | Sin límite (ventanas recomendadas) | 0,869 | MIT | Hugging Face |
-| sukkela-8M | 8M (estáticos) | Sin límite (ventanas recomendadas) | 0,853 | MIT | Hugging Face |
-| blink-multilingual-64M | 64M (estáticos) | Sin límite (ventanas recomendadas) | 0,758 | no disponible | Hugging Face |
-| potion-multilingual-128M | 128M (estáticos) | Sin límite (ventanas recomendadas) | 0,594 | no disponible | Hugging Face |
-| bge-m3 | 568M (transformer) | 8.192 tokens | 0,932 | MIT | Hugging Face |
+| Modelo | Tipo | Parámetros | Media nDCG@10 (13 conjuntos) | Documentos/s CPU | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| sukkela-33M | static (model2vec) | 33M | 0,678 | 6.824 | MIT | Hugging Face |
+| sukkela-16M | static (model2vec) | 16M | 0,663 | 7.888 | no disponible en la información | Hugging Face |
+| sukkela-8M | static (model2vec) | 8M | 0,648 | 7.200 | no disponible en la información | Hugging Face |
+| naapuri-hplt-127M | transformer | 127M | 0,764 | 26 | no disponible en la información | Hugging Face |
+| naapuri-bge-m3-568M | transformer | 568M | 0,825 | 16 | no disponible en la información | Hugging Face |
+
+La model card menciona también `blink-multilingual-64M` en la tabla de resultados, pero los datos de esa fila están truncados en la información disponible. Frente a los transformers de la misma familia, sukkela-33M pierde entre 0,09 y 0,15 puntos de nDCG medio a cambio de dos órdenes de magnitud más de throughput en CPU.
 
 ## Limitaciones y advertencias
 
-- Al ser embeddings estáticos sin atención, no modela orden de palabras ni dependencias sintácticas; puede fallar en consultas que dependen de la estructura oracional o la negación.
-- Los sesgos conocidos no están documentados en la información disponible; al entrenarse presumiblemente con corpus finlandeses, puede heredar sesgos de esas fuentes.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí puede producir recuperaciones irrelevantes con alta puntuación de similitud en dominios alejados del entrenamiento (por ejemplo, finna-keywords con nDCG@10 de 0,206).
-- Cobertura lingüística limitada a finlandés e inglés; no se declaran otros idiomas.
-- En MIRACL fi con corpus reducido el rendimiento cae a 0,503 nDCG@10, y en FSLDR a 0,412, lo que sugiere degradación en recuperación sobre corpus grandes y diversos.
-- La licencia MIT permite uso comercial sin restricciones declaradas, pero conviene verificar la procedencia de los datos de entrenamiento, no documentada.
-- Para documentos largos se recomienda dividir en ventanas solapadas; codificar documentos completos puede diluir la señal semántica.
-- No es adecuado para generación, razonamiento, código, matemáticas, tool calling ni tareas agénticas.
+- Precisión inferior a los transformers: la media de nDCG@10 (0,678 en la tabla comparativa de la model card; 0,657 en la tabla detallada) queda por debajo de naapuri-hplt-127M (0,718–0,764) y bge-m3 (0,744–0,770). No es adecuado cuando la precisión de recuperación es crítica sin una etapa de reordenación.
+- Rendimiento débil en búsqueda por palabras clave de catálogo: nDCG@10 de 0,207 en `finna-keywords`, muy por debajo del resto de conjuntos.
+- Al ser un modelo estático con promedio de tokens, no modela orden de palabras ni sintaxis; consultas largas o con matices pueden degradarse.
+- Cobertura lingüística limitada a finés e inglés; otros idiomas no están soportados.
+- Resultados de benchmarks declarados por el autor y no verificados (`verified: false` en el model-index), y varios conjuntos son internos o con corpus reducido, lo que limita la comparabilidad.
+- No genera texto: no sirve para tareas generativas, razonamiento, código ni agentes.
+- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre sesgos ni calidad en dominios no evaluados.
+- La información disponible no documenta sesgos específicos, datos de entrenamiento ni riesgos de alucinación (no aplica al no generar texto).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/samuli/sukkela-33M
 - Modelo hermano sukkela-16M: https://huggingface.co/samuli/sukkela-16M
 - Modelo hermano sukkela-8M: https://huggingface.co/samuli/sukkela-8M
+- Transformer naapuri-hplt-127M: https://huggingface.co/samuli/naapuri-hplt-127M
+- Transformer naapuri-bge-m3-568M: https://huggingface.co/samuli/naapuri-bge-m3-568M
 - Repositorio model2vec: https://github.com/MinishLab/model2vec
-- Documentación de Sentence Transformers: https://www.sbert.net
-- Dataset Belebele: https://huggingface.co/datasets/facebook/belebele
-- Dataset WebFAQ retrieval: https://huggingface.co/datasets/PaDaS-Lab/webfaq-retrieval
-- Dataset MIRACL: https://huggingface.co/datasets/miracl/miracl
-- Dataset FSLDR: https://huggingface.co/datasets/TurkuNLP/FSLDR
-- Dataset sukkela-questions: https://huggingface.co/datasets/samuli/sukkela-questions
-- Dataset finna-keywords: https://huggingface.co/datasets/samuli/finna-keywords
+- Sentence Transformers: https://www.sbert.net
+- Conjunto sukkela-questions: https://huggingface.co/datasets/samuli/sukkela-questions
+- Conjunto finna-keywords: https://huggingface.co/datasets/samuli/finna-keywords
+- Belebele: https://huggingface.co/datasets/facebook/belebele
+- WebFAQ retrieval: https://huggingface.co/datasets/PaDaS-Lab/webfaq-retrieval
+- MIRACL: https://huggingface.co/datasets/miracl/miracl
+- FSLDR: https://huggingface.co/datasets/TurkuNLP/FSLDR

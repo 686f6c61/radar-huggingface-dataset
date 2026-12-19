@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Futamura-26B es un adaptador LoRA (rango 32) publicado por el usuario vitamin-browser sobre el modelo base thinkingmachines/Inkling-2-Mini, un modelo de arquitectura Mixture-of-Experts con 26,4B de parámetros totales, 3,4B activos y 5,4B efectivos. Forma parte del proyecto `lm.exe`, cuyo objetivo es entrenar modelos de lenguaje para ejecutar directamente software de código abierto, especializarlo y optimizarlo, emitiendo llamadas de efectos secundarios ordenadas causalmente (`fs.*`, `http.request`, `db.*`, `env.*`, `kv.*`, `proc.*`, `net.*`, `dom.commit`, `coro.*`) y resultados semánticos verificados sin invocar un intérprete externo en tiempo de inferencia.
+Futamura-26B es un adaptador LoRA de rango 32 publicado por el usuario vitamin-browser sobre el modelo base `thinkingmachines/Inkling-2-Mini`. El proyecto, denominado `lm.exe`, entrena modelos de lenguaje para ejecutar, especializar y optimizar software real y especificaciones en lenguaje natural emitiendo llamadas de efecto lateral ordenadas causalmente (`fs.*`, `http.request`, `db.*`, `env.*`, `kv.*`, `proc.*`, `net.*`, `dom.commit`, `coro.*`), con verificación semántica y sin invocar un intérprete externo en tiempo de inferencia.
 
-El modelo se entrena exclusivamente con repositorios de código abierto permisivos (MIT, Apache-2.0, BSD, ISC, Zlib) y captura de efectos a nivel de sistema operativo, con verificación semántica del 100% de las tareas. Según la model card, cubre más de 30 lenguajes de programación, E/S con estado en sistema de ficheros, red, bases de datos y navegador, y optimización numérica de kernels reales.
+El modelo combina 26,4B parámetros totales con 3,4B activos y 5,4B efectivos, lo que indica una arquitectura de mezcla de expertos heredada del modelo base. Se entrenó exclusivamente con software open source permisivo y captura de efectos a nivel de sistema operativo, con el objetivo declarado de internalizar la semántica de ejecución de decenas de lenguajes, repositorios multiarchivo, E/S con estado, verificadores formales y corrutinas reanudables, superando al modelo base en retención general y en lenguajes fuera de distribución.
 
-Es relevante porque plantea una vía distinta a la de los modelos de código convencionales: en lugar de generar texto que luego se interpreta, el modelo internaliza la semántica de ejecución y emite llamadas de efecto verificables. El adaptador se distribuye con licencia Apache 2.0 y está pensado como profesor para destilar estas capacidades en arquitecturas recurrentes más pequeñas.
+Su relevancia actual radica en que propone un puente entre ejecución de software determinista y razonamiento neuronal: un único modelo que mezcla semántica de código exacta con intención en lenguaje natural y que puede especializarse sobre la marcha (proyecciones de Futamura). La model card anuncia además una hoja de ruta para destilar estas capacidades a una arquitectura recurrente de clase 2B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre el modelo base thinkingmachines/Inkling-2-Mini, de tipo Mixture-of-Experts |
-| Parametros totales | 26,4B (modelo base) |
-| Parametros activos | 3,4B activos; 5,4B efectivos |
+| Arquitectura | Adaptador LoRA (rango 32) sobre `thinkingmachines/Inkling-2-Mini`; arquitectura del base no disponible (el recuento de parámetros sugiere mezcla de expertos) |
+| Parametros totales | 26,4B |
+| Parametros activos | 3,4B (5,4B efectivos) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos); el modelo ejecuta mas de 30 lenguajes de programacion |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA), librería `peft` |
 
 ## Arquitectura y entrenamiento
 
-Futamura-26B no es un modelo completo, sino un adaptador LoRA unificado de rango 32 sobre thinkingmachines/Inkling-2-Mini, un modelo base MoE con 26,4B de parámetros totales y 3,4B activos. El adaptador se entrenó con la librería PEFT y se distribuye en formato safetensors; el repositorio ocupa 3,0 GB. El entrenamiento se realizó en la infraestructura Tinker, con pesos de origen identificados en la model card y un sampler público sin GPU para muestreo inmediato.
+Futamura-26B no es un modelo entrenado desde cero, sino un adaptador LoRA unificado de rango 32 montado sobre `thinkingmachines/Inkling-2-Mini`. El recuento declarado de 26,4B parámetros totales frente a 3,4B activos y 5,4B efectivos es coherente con una arquitectura de mezcla de expertos en el modelo base, aunque la model card no detalla el número de expertos ni la configuración de atención.
 
-El entrenamiento combina aprendizaje por refuerzo (RL) y OPSD sobre tareas extraídas de repositorios reales de código abierto, con captura de efectos a nivel de sistema operativo (strace, proxy HTTP/TCP en loopback, captura en proceso de V8, Python, SQLite y WASM) y un evaluador de efectos basado en DAG causal. La verificación es semántica: valores de retorno planos, cuerpos JSON HTTP, cabeceras HTTP insensibles a mayúsculas y coincidencia de orden parcial para efectos concurrentes. La model card menciona más de 21.000 trayectorias sin fugas y más de 75.000 llamadas a herramientas canónicas en 8 familias de capacidades. Como innovación destacable, el proyecto plantea entrenar computación latente mediante Effect-BPTT supervisado sobre programas con efectos finales verificados, en lugar de RL lento, y despachar subagentes persistentes mediante corrutinas (`coro.spawn`, `coro.resume`, `coro.fork`).
+El entrenamiento se realizó con refuerzo por preferencias y con el método denominado OPSD, según las etiquetas del repositorio y la descripción del pipeline (`reinforcement-learning`). Las tareas se extrajeron de repositorios open source permisivos (MIT, Apache-2.0, BSD, ISC, Zlib) y se calificaron con verificación semántica completa: valores de retorno semánticos, cuerpos HTTP en JSON, cabeceras HTTP insensibles a mayúsculas, emparejamiento de orden parcial mediante DAG causal para efectos concurrentes y estado final real del mundo. La captura de efectos se realizó con `strace -f`, proxy HTTP/TCP en loopback y captura en proceso de V8, Python, SQLite y WASM. La model card menciona más de 21.000 trayectorias sin fuga y más de 75.000 llamadas a herramientas canónicas repartidas en 8 familias de capacidades.
+
+Como innovación técnica destacable, el proyecto propone entrenar cómputo latente mediante Effect-BPTT supervisado en lugar de refuerzo lento, aprovechando que los programas tienen efectos finales verificados y trazas de herramientas para retropropagar resultados de ejecución a través de pasos de razonamiento latente multi-fragmento. También se mencionan corrutinas persistentes de subagentes (`coro.spawn`, `coro.resume`, `coro.fork`) y ejecución diferenciable de herramientas de código dentro del propio modelo.
 
 ## Capacidades
 
-- Ejecución directa políglota de más de 30 lenguajes: JS, TS, Python, C, C++, Rust, Go, Java, Zig, WASM, Ruby, PHP, Haskell, OCaml, Erlang, Prolog, Forth, Racket, Bash, Perl, Lua, Tcl, AWK, jq, SQL/SQLite, Janet, Nim y Elixir, con transferencia zero-shot a 50 lenguajes exóticos no vistos (AlienLangBench v1).
-- Emisión de efectos secundarios de sistema operativo, red, base de datos y navegador con orden causal: `fs.*`, `http.request`, `db.exec`, `db.query`, `env.*`, `kv.*`, `proc.*`, `net.*`, `event.recv`, `dom.commit`, `storage.*`, `worker.*`, respetando dependencias RAW/WAR/WAW y concurrencia conmutativa.
-- Optimización numérica y HPC de kernels reales en C++, Rust, Go y Python (solvers SIMD y multihilo, EDP, SLAM, álgebra lineal, procesamiento de señales).
-- Soporte de corrutinas reanudables y subagentes persistentes para razonamiento multi-paso.
-- Capacidad de especialización en tiempo de ejecución inspirada en las proyecciones de Futamura.
-- Capacidades multilingües limitadas al inglés según los metadatos, aunque el dominio de ejecución cubre decenas de lenguajes de programación.
-- Soporte de tool calling implícito en el paradigma de llamadas de efecto verificadas.
+- Ejecución directa políglota de más de 30 lenguajes: JavaScript, TypeScript, Python, C, C++, Rust, Go, Java, Zig, WASM, Ruby, PHP, Haskell, OCaml, Erlang, Prolog, Forth, Racket, Bash, Perl, Lua, Tcl, AWK, jq, SQL/SQLite, Janet, Nim y Elixir, con transferencia zero-shot a 50 lenguajes exóticos no vistos según `AlienLangBench v1`.
+- Emisión de efectos laterales del sistema operativo ordenados causalmente: `fs.*`, `http.request`, `db.exec`/`db.query`, `env.*`, `kv.*`, `proc.*`, `net.*`, `event.recv`, `dom.commit`, `storage.*` y `worker.*`, respetando dependencias RAW/WAR/WAW y concurrencia conmutativa.
+- Optimización numérica y HPC: optimiza kernels numéricos reales en C++, Rust, Go y Python (SIMD, solvers multihilo, PDE, SLAM, álgebra lineal, procesamiento de señales), con una puntuación media de optimalidad de 1,1845 y 34/40 (85,0 %) en tareas retenidas según la model card.
+- Razonamiento multi-paso y agentes: soporte de corrutinas persistentes y subagentes con `coro.spawn`, `coro.resume` y `coro.fork`.
+- Especialización y optimización de software mediante proyecciones de Futamura.
+- Verificación semántica de resultados frente a estado final del mundo real.
+- Capacidades multilingües limitadas al inglés según el campo de idiomas del repositorio.
+- No se documentan capacidades de visión, audio ni modo de pensamiento explícito.
 
 ## Casos de uso
 
-- Automatización de tareas de sistema con verificación: el modelo puede emitir secuencias de llamadas `fs.*`, `proc.*` y `env.*` ordenadas causalmente para tareas de administración, y el resultado se valida contra el estado final del sistema, lo que reduce la necesidad de un intérprete intermedio.
-- Ejecución de código multi-lenguaje en pipelines: al cubrir más de 30 lenguajes con verificación semántica, puede integrarse en entornos de integración continua para generar y ejecutar transformaciones de código en repositorios políglotas.
-- Orquestación de servicios HTTP y bases de datos: las llamadas `http.request`, `db.exec` y `db.query` permiten construir agentes que interactúan con APIs y SQLite respetando dependencias de orden, útil para tareas de integración y pruebas de extremo a extremo.
-- Optimización de kernels numéricos: con una puntuación media de optimalidad de 1,1845 y un 85,0% (34/40) en tareas retenidas, puede emplearse para acelerar solvers y rutinas de álgebra lineal en C++ y Rust frente a implementaciones de referencia.
-- Automatización de navegador y DOM: mediante `dom.commit` y `storage.*`, el modelo puede ejecutar flujos de interacción web verificables, útil para pruebas de interfaz y scraping estructurado.
-- Generación de datos de entrenamiento para modelos menores: las trayectorias verificadas (más de 21.000) sirven como profesor para destilar capacidades de ejecución en arquitecturas recurrentes de escala ~2B.
-- Investigación en computación diferenciable semántica: el adaptador permite reproducir experimentos de Effect-BPTT y de ejecución diferenciable dentro del modelo.
+- Ejecución de código sin intérprete externo: el modelo emite directamente la secuencia de llamadas de efecto lateral (`fs.*`, `proc.*`) necesaria para ejecutar un script, lo que permite desplegar entornos de ejecución donde no se puede instalar un runtime completo y se requiere control granular de cada efecto.
+- Automatización de tareas de sistema y DevOps: al emitir efectos `proc.*`, `net.*` y `env.*` con dependencias causales explícitas, puede orquestar operaciones de ficheros, procesos y red en sandboxes POSIX con verificación del estado final.
+- Optimización de kernels numéricos: con una puntuación de optimalidad de 1,1845 y 85 % de aciertos en tareas retenidas, es adecuado para reescribir o acelerar rutinas de álgebra lineal, PDE y procesamiento de señales en C++, Rust o Go.
+- Agentes con estado persistente: las corrutinas `coro.spawn`, `coro.resume` y `coro.fork` permiten mantener subagentes vivos entre turnos, útil en pipelines de automatización que requieren memoria de trabajo entre pasos.
+- Interacción con bases de datos y HTTP: la emisión de `db.exec`, `db.query` y `http.request` con verificación de cuerpos JSON y cabeceras permite construir clientes de API y migraciones de datos verificables semánticamente.
+- Evaluación de modelos en lenguajes exóticos: `AlienLangBench v1` y la transferencia zero-shot a 50 lenguajes lo convierten en una herramienta para probar generalización de ejecución en lenguajes poco representados.
+- Investigación en cómputo diferenciable: como profesor para destilar trayectorias verificadas hacia una arquitectura recurrente de clase 2B, según la hoja de ruta declarada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| Optimalidad numérica (Engine 1) | 1,1845 de media; 34/40 = 85,0% | Tareas retenidas de optimización de kernels reales en C++/Rust/Go/Python |
-| AlienLangBench v1 | Transferencia zero-shot a 50 lenguajes exóticos | Sin datos numéricos en la información disponible |
-| Gating de etapas | Etapa 8A campeona verificada 9/9; etapa 7H 8/8 | Verificación interna del proyecto |
+| Optimalidad numérica (Engine 1, tareas retenidas) | 1,1845 de media | Puntuación continua de optimalidad |
+| Engine 1, tareas superadas | 34/40 (85,0 %) | Supera a las implementaciones OSS de referencia en velocidad y precisión según la model card |
+| Canary Gate v2 (Stage 13 Champion) | 9/9 PASS | Verificación interna del autor |
+| AlienLangBench v1 | Transferencia zero-shot a 50 lenguajes | Sin puntuación numérica publicada |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 3,0 GB, pero la inferencia requiere cargar el modelo base completo de 26,4B parámetros totales.
-- VRAM estimada para el modelo base en precisión completa: no disponible; en cuantización de 4 bits cabría en GPUs de consumo de 24 GB, aunque no se confirman cuantizaciones publicadas.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, un modelo MoE de 26,4B con 3,4B activos se beneficia de GPUs con suficiente memoria para los pesos totales (A100, H100) o de cuantización agresiva en RTX 4090.
-- Existe un sampler público sin GPU en Tinker (`tinker://60661210-edbc-5ffc-bb49-4b17db5080c1:train:0/sampler_weights/stage17-final-000006`) que permite muestrear sin hardware propio.
-- Opciones de despliegue: PEFT sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa, un modelo de 26,4B parámetros totales con 3,4B activos requiere cargar los pesos del modelo base más el adaptador LoRA; en cuantización de 4 bits serían aproximadamente 13-15 GB solo de pesos, pero el dato no está confirmado por el autor.
+- GPU recomendadas: no disponibles. Por tamaño, sería necesario al menos una GPU con 24 GB o superior para cuantizaciones agresivas, y A100/H100 para precisión completa.
+- Cabe en GPU de consumo: no confirmado; previsiblemente solo en cuantizaciones de 4 bits en GPUs de 24 GB.
+- Opciones de despliegue: el repositorio usa la librería `peft`, por lo que el despliegue natural es cargar el modelo base `thinkingmachines/Inkling-2-Mini` y aplicar el adaptador LoRA con PEFT. También se ofrece un sampler en Tinker sin GPU (`tinker://bd788dde-e7cb-579e-9751-f8327091e868:train:0/sampler_weights/stage17-final-000016`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Futamura-26B | 26,4B totales / 3,4B activos (LoRA r32 sobre Inkling-2-Mini) | no disponible | Ejecución semántica verificada de software | Apache 2.0 | Hugging Face y sampler Tinker |
-| thinkingmachines/Inkling-2-Mini | 26,4B totales / 3,4B activos | no disponible | Modelo base MoE de propósito general | no disponible | Hugging Face |
-| Modelos de código convencionales | Variable | Variable | Generación de texto que requiere intérprete externo | Variable | Variable |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Futamura-26B | 26,4B totales / 3,4B activos | no disponible | Ejecución de código y efectos laterales vía LoRA | Apache 2.0 |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | Modelo base generalista | no disponible |
+| Alternativas de ejecución de código neural | no disponible | no disponible | No se identifican comparables directos en la información proporcionada | no disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
+No se dispone de datos suficientes para comparar con modelos de la misma categoría, ya que el enfoque de ejecución diferenciable de software con efectos laterales verificados no tiene equivalentes documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador depende del modelo base thinkingmachines/Inkling-2-Mini; no es un modelo autónomo y requiere cargar el base completo.
-- Los metadatos declaran únicamente inglés como idioma soportado, aunque el dominio de ejecución cubre decenas de lenguajes de programación.
-- No se han publicado resultados en benchmarks estándar de razonamiento, código o matemáticas, lo que dificulta la comparación con modelos convencionales.
-- El proyecto se encuentra en fase de investigación activa (etapas 7H, 8A y 8B), con checkpoints cambiantes y sin garantías de estabilidad para producción.
-- La ejecución de efectos secundarios reales (`fs.*`, `proc.*`, `net.*`) exige sandboxing estricto para evitar daños en el host.
-- Riesgo de alucinación en la emisión de llamadas de efecto no verificadas fuera del entorno de evaluación.
-- Licencia Apache 2.0 permite uso comercial, pero debe respetarse la licencia del modelo base subyacente.
-- El número de descargas (39) y de likes (0) indica una adopción muy temprana y escasa validación externa.
+- El modelo es un adaptador LoRA: requiere cargar el modelo base `thinkingmachines/Inkling-2-Mini` para funcionar, lo que añade dependencia y complejidad de despliegue.
+- Idiomas: solo inglés según el campo de idiomas del repositorio; el rendimiento en otros idiomas naturales no está documentado.
+- Longitud de contexto no disponible, lo que impide evaluar su idoneidad para repositorios o conversaciones largas.
+- Riesgo de alucinación en la emisión de efectos laterales: aunque el entrenamiento usa verificación semántica, no se documentan tasas de error en producción ni mecanismos de seguridad para efectos destructivos (`fs.*`, `proc.*`).
+- La mayoría de las métricas (Canary Gate, optimalidad 1,1845, AlienLangBench) son verificaciones internas del autor, sin evaluación independiente ni comparación con benchmarks estándar.
+- El repositorio tiene 54 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia no especificada en la información disponible, que debe verificarse antes de uso comercial.
+- La model card describe una hoja de ruta futura (destilación a 2B, Effect-BPTT) que no forma parte de este artefacto.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vitamin-browser/futamura-26b
+- Hugging Face: https://huggingface.co/vitamin-browser/futamura-26b
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Sampler público Tinker: `tinker://60661210-edbc-5ffc-bb49-4b17db5080c1:train:0/sampler_weights/stage17-final-000006`
-- Checkpoint previo etapa 7H: `tinker://fdbf675e-79f2-5089-9978-d67dbb97f2ae:train:0/sampler_weights/stage17-final-000006`
+- Sampler Tinker (Stage 13 Champion): `tinker://bd788dde-e7cb-579e-9751-f8327091e868:train:0/sampler_weights/stage17-final-000016`
+- Checkpoint previo (Stage 7H): `tinker://fdbf675e-79f2-5089-9978-d67dbb97f2ae:train:0/sampler_weights/stage17-final-000006`
+- Pesos Tinker fuente: `tinker://bd788dde-e7cb-579e-9751-f8327091e868:train:0/weights/stage17-final-000016`

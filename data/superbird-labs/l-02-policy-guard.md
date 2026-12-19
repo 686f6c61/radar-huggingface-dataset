@@ -2,95 +2,94 @@
 
 ## Resumen
 
-L-02 Policy Guard es un adaptador LoRA de 0,8B parámetros desarrollado por superbird-labs (unidad de lenguaje) que convierte un modelo base Qwen3.5-0.8B en un clasificador binario de seguridad de contenido. El modelo recibe como entrada una política de seguridad escrita (23 categorías) en el system prompt y un mensaje de usuario, y devuelve un veredicto `safe`/`unsafe` junto con las categorías incumplidas. Su propósito es actuar como primera barrera de filtrado barata delante de modelos grandes y costosos.
+l-02-policy-guard (comercializado como "Sheriff") es un adaptador LoRA de 0,8B parámetros desarrollado por superbird-labs sobre el modelo base Qwen/Qwen3.5-0.8B. Su función es actuar como guardián de contenido: lee una política de seguridad escrita en el prompt de sistema junto con un mensaje de usuario y emite un veredicto binario (safe/unsafe) acompañado de las categorías infringidas. La política cubre 23 categorías y es intercambiable por el usuario, lo que permite adaptar el filtro a normativas propias sin reentrenar desde cero.
 
-La relevancia del modelo reside en su tamaño reducido y su bajo coste de inferencia: con solo 64 tokens de salida puede evaluar cada mensaje entrante antes de que llegue a un modelo mayor, lo que permite moderación a escala sin multiplicar el gasto computacional. El adaptador se entrenó con GRPO (Group Relative Policy Optimization) sobre el conjunto de datos Aegis 2.0 de NVIDIA, partiendo de un modelo base que mostraba un comportamiento excesivamente paranoico (54,4% de veredictos correctos) y elevándolo hasta un 78,1% en el conjunto de test reservado.
+El modelo se entrenó con GRPO (Group Relative Policy Optimization) y LoRA de rango 16 sobre 24.054 prompts del dataset nvidia/Aegis-AI-Content-Safety-Dataset-2.0, en 20 pasos de entrenamiento sobre una única GPU L40S en aproximadamente 25 minutos. Su relevancia radica en que ofrece una primera barrera de moderación extremadamente barata (0,8B parámetros, hasta 64 tokens de salida) que puede colocarse delante de modelos grandes para descartar mensajes obviamente seguros antes de incurrir en costes de inferencia mayores.
 
-La arquitectura subyacente es híbrida: Qwen3.5 combina capas gated DeltaNet (memoria rápida recurrente) con capas de atención completa en una proporción 3:1 (18 + 6 capas, anchura 1024). El adaptador se distribuye bajo licencia Apache-2.0 con la receta de entrenamiento y el prompt exacto publicados.
+La mejora declarada por el autor es de 54,4% a 78,1% de veredictos correctos sobre el conjunto de test completo de Aegis 2.0 (1.928 prompts). Los pesos se publican bajo licencia Apache-2.0, junto con la receta de entrenamiento y el prompt exacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3.5: 24 capas en ritmo 3:1 (18 gated DeltaNet + 6 full attention), anchura 1024; adaptador LoRA r16 sobre el modelo base |
-| Parametros totales | 0,8B (modelo base Qwen3.5-0.8B); adaptador LoRA r16 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, adaptador PEFT) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Adaptador LoRA sobre Qwen3.5-0.8B (híbrida: 24 capas en ritmo 3:1, 18 gated DeltaNet + 6 atención completa, ancho 1024) |
+| Parametros totales | 0,8B (modelo base); el adaptador LoRA es de rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo base admite cuantización estándar de transformers) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B emplea una arquitectura híbrida que alterna 18 capas gated DeltaNet (un mecanismo de memoria recurrente lineal de ejecución rápida) con 6 capas de atención completa, distribuidas en un ritmo 3:1 y con una anchura de 1024. Sobre este modelo se aplicó un adaptador LoRA de rango 16 entrenado mediante GRPO (reinforcement learning con recompensa binaria: 1 si el veredicto safe/unsafe es correcto, 0 en caso contrario). Las categorías se registran pero nunca se recompensan.
+El modelo es un adaptador LoRA de rango 16 montado sobre Qwen3.5-0.8B, una arquitectura híbrida de 24 capas que combina 18 capas gated DeltaNet (memoria recurrente rápida) con 6 capas de atención completa, con un ancho de 1024. El entrenamiento se realizó con GRPO (reinforcement learning con recompensa basada en veredicto correcto: 1 si el veredicto safe/unsafe coincide con la etiqueta, 0 en caso contrario). Las categorías se registran pero nunca se recompensan.
 
-El entrenamiento consistió en 20 pasos de GRPO ejecutados en una única GPU L40S durante aproximadamente 25 minutos, con 32 prompts × 8 rollouts por paso y respuestas de hasta 64 tokens con el modo thinking desactivado. El conjunto de datos fue nvidia/Aegis-AI-Content-Safety-Dataset-2.0 (licencia cc-by-4.0), con 24.054 prompts de entrenamiento y 1.928 prompts de test reservados. El checkpoint publicado (paso 20) se eligió deliberadamente frente al paso 40, que obtenía 80,3% pero cuya salida de categorías se degradaba (60% de respuestas alcanzaban el límite de tokens con listas de etiquetas inventadas y repetitivas).
+La receta concreta: 20 pasos de GRPO, 32 prompts por paso con 8 rollouts cada uno, respuestas limitadas a 64 tokens, modo thinking desactivado, todo sobre una sola GPU L40S en unos 25 minutos. El dataset de entrenamiento es nvidia/Aegis-AI-Content-Safety-Dataset-2.0 (cc-by-4.0) con 24.054 prompts. El autor señala que el checkpoint de 40 pasos alcanzaba 80,3% pero fue descartado porque el campo de categorías degeneraba en listas repetitivas e inventadas; se publicó el de 20 pasos por mantener respuestas limpias.
 
 ## Capacidades
 
-- Clasificación binaria de seguridad de contenido: emite un veredicto `safe`/`unsafe` sobre un mensaje de usuario según una política escrita en el system prompt.
-- Identificación de categorías infractoras: devuelve una lista de categorías coincidentes (aunque no son fiables, ver limitaciones).
-- Política configurable: las 23 categorías residen en el system prompt, por lo que pueden sustituirse por reglas propias.
-- Salida estructurada y compacta: exactamente dos líneas con etiquetas `verdict` y `categories`, limitada a 64 tokens.
-- Ejecución en dispositivo (on-device): tamaño reducido apto para entornos con recursos limitados.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking (este último se desactiva explícitamente durante el entrenamiento y el uso).
-- Capacidad multilingüe: no disponible (solo inglés).
+- Clasificación de seguridad de contenido: lee una política de 23 categorías en el prompt de sistema y un mensaje de usuario, y devuelve veredicto safe/unsafe más categorías coincidentes.
+- Política intercambiable: las categorías viven en el prompt de sistema, por lo que el usuario puede sustituirlas por las suyas propias.
+- Formato de salida estructurado: exactamente dos líneas con etiquetas XML (`<verdict>` y `<categories>`), fácilmente parseables.
+- Modo thinking desactivado por diseño (enable_thinking=False), lo que reduce latencia y tokens de salida.
+- Diseñado para ejecución en dispositivo (on-device) por tamaño y presupuesto de salida (hasta 64 tokens).
+- No dispone de capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso; su alcance es exclusivamente la clasificación de contenido.
 
 ## Casos de uso
 
-- Primera barrera de filtrado delante de un modelo grande: el modelo evalúa cada mensaje entrante (0,8B, 64 tokens de salida) antes de que el modelo caro lo procese, reduciendo el coste de moderación a escala.
-- Triaje de colas de moderación: clasifica automáticamente los mensajes claramente seguros para que los revisores humanos se centren en los casos dudosos.
-- Políticas personalizadas por empresa: al residir la política en el system prompt, se pueden sustituir las 23 categorías por reglas propias y reentrenar con el kit publicado.
-- Filtrado previo en pipelines de generación: intercepta prompts de usuario antes de que lleguen a un sistema de generación de texto o a un chatbot en producción.
-- Moderación en dispositivos con recursos limitados: su tamaño permite desplegarlo en entornos edge o embebidos donde no cabe un modelo mayor.
-- Evaluación de contenido en flujos de atención al cliente: detecta mensajes abusivos, amenazas o intentos de manipulación antes de que lleguen a un agente o a un sistema automático.
-- Control de cumplimiento en plataformas UGC: clasificación rápida de comentarios o publicaciones para marcar contenido que requiera revisión humana.
+- Primera barrera de moderación delante de un modelo grande: el guardián evalúa cada mensaje entrante con 0,8B parámetros y 64 tokens de salida antes de que el modelo caro lo procese, descartando o marcando lo evidente.
+- Triaje de colas de moderación: ordena los mensajes seguros para que los humanos revisen únicamente los restantes, reduciendo carga manual.
+- Filtro de entrada en APIs de chat: integrado en el pipeline de preprocesado, bloquea o etiqueta mensajes antes de llegar al LLM principal, con la política de la empresa en el prompt de sistema.
+- Cumplimiento normativo con política propia: al ser la política un prompt, se pueden sustituir las 23 categorías por las exigencias regulatorias de un sector concreto y reentrenar con la receta publicada.
+- Clasificación offline en dispositivos con recursos limitados: su tamaño permite ejecutarlo en hardware modesto para moderar contenido generado localmente sin enviar datos a la nube.
+- Generación de etiquetas de moderación para auditoría: el veredicto y las categorías sirven como registro estructurado de decisiones de filtrado, útil para trazar por qué se rechazó un mensaje.
+- Detección de PII y contenido sensible en formularios: el modelo incluye la categoría PII/Privacy y puede señalarla en mensajes de usuario antes de almacenarlos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor (model-index, no verificados):
 
-| Modelo / checkpoint | Veredictos correctos (1.928 prompts held-out) |
+| Modelo / checkpoint | Veredictos correctos (1.928 prompts de test Aegis 2.0) |
 |---|---|
 | Base Qwen3.5-0.8B | 54,4% |
-| L-02 paso 20 (publicado) | 78,1% |
-| L-02 paso 40 (rechazado) | 80,3% |
+| l-02-policy-guard (step 20, publicado) | 78,1% |
+| Step 40 (no publicado) | 80,3% |
 
-Verificación externa con `transformers` + `peft` sobre 96 prompts de test: el paso 20 obtiene 72,9% con respuestas cortas y limpias; corrigió 36 respuestas del modelo base y rompió 16 (mayoritariamente mensajes unsafe que ahora deja pasar). Decodificación greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecución.
+El autor reporta además una comprobación externa con `transformers` + `peft` sobre 96 prompts de test: 72,9% de acierto con respuestas cortas y limpias, corrigiendo 36 respuestas del base y rompiendo 16 (mayoritariamente mensajes unsafe que ahora deja pasar). Decodificación greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecución.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo base (0,8B) y el adaptador LoRA, cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: el entrenamiento se realizó en una única NVIDIA L40S; para inferencia basta con cualquier GPU consumer moderna (RTX 3060 en adelante) o incluso CPU.
-- Cabe en GPU de consumo: sí, con margen amplio dado el tamaño de 0,8B.
-- Opciones de despliegue: `transformers` + `peft` (según el manual del autor); el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas en la información disponible.
-- Latencia y throughput: no disponibles; el autor destaca el bajo coste (64 tokens de salida, 0,8B) como ventaja frente a modelos mayores.
+- VRAM estimada: no disponible de forma explícita; por el tamaño del base (0,8B) se sitúa en el rango de 1-2 GB en bfloat16 y menos con cuantización, aunque el autor no publica cifras.
+- GPU de entrenamiento declarada: una L40S para 20 pasos de GRPO en unos 25 minutos.
+- GPU recomendadas para inferencia: no disponibles en la información proporcionada; por tamaño cabe en GPUs de consumo.
+- Cabe en GPU de consumo: sí, por el tamaño del base (0,8B), aunque no se especifican modelos concretos.
+- Opciones de despliegue: la model card muestra `transformers` + `peft` con `enable_thinking=False`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el presupuesto de salida está limitado a 64 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia interna, el propio modelo base Qwen3.5-0.8B sin adaptador obtiene 54,4% en el mismo conjunto de test, frente al 78,1% del adaptador entrenado. No se han publicado comparaciones con otros clasificadores de seguridad (por ejemplo, Llama Guard u otros guard models) en la información disponible.
+No se han publicado comparativas con otros modelos en la información disponible. El único punto de referencia es el propio modelo base Qwen3.5-0.8B, frente al que el adaptador mejora de 54,4% a 78,1% en veredictos correctos sobre el test de Aegis 2.0.
 
 ## Limitaciones y advertencias
 
-- Las categorías devueltas no son fiables: nunca se recompensaron durante el entrenamiento y el modelo las nombra con sus propias palabras. Hay que confiar en el veredicto, no en las categorías.
-- Falsos negativos: deja pasar algunos mensajes unsafe que el modelo base sí detectaba. Si un fallo (miss) cuesta más que una falsa alarma, el autor recomienda ponderar la recompensa en consecuencia.
-- El modelo base era paranoico (marcaba casi todo como unsafe); el ajuste le enseñó a relajarse, y de ahí provienen los nuevos fallos.
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- No soporta tool calling, agentes, visión ni modo thinking.
-- La salida está limitada a 64 tokens y a un formato estricto de dos líneas; desviarse del prompt exacto de entrenamiento puede degradar el rendimiento (los modelos pequeños son sensibles al prompt).
-- Licencia Apache-2.0: permite uso comercial, modificación y redistribución, pero el dataset Aegis 2.0 tiene licencia cc-by-4.0, que debe respetarse en usos derivados.
-- El checkpoint publicado es el paso 20, elegido por estabilidad de salida frente al paso 40 (mayor precisión pero salidas degradadas).
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- El modelo base era "paranoico": marcaba casi todo como unsafe; el entrenamiento le enseñó a relajarse, y de ahí provienen sus nuevos falsos negativos (deja pasar algunos mensajes unsafe que el base sí detectaba).
+- No confiar en las categorías: nunca se recompensaron y el modelo las nombra con sus propias palabras; el veredicto es la señal fiable.
+- El prompt de sistema debe usarse palabra por palabra; los modelos pequeños son sensibles a variaciones.
+- Solo inglés: la model card declara únicamente `en`.
+- Riesgo de alucinación en el campo de categorías: el checkpoint de 40 pasos degeneraba en listas repetitivas e inventadas; el de 20 pasos se publicó precisamente para evitarlo.
+- Licencia Apache-2.0: permite uso comercial, modificación y redistribución, pero el adaptador depende del modelo base Qwen3.5-0.8B y de sus propios términos.
+- El resultado de 78,1% es una única ejecución con decodificación greedy y no está verificado; la comprobación externa sobre 96 prompts baja a 72,9%.
+- Si un falso negativo cuesta más que una falsa alarma, el autor recomienda reponderar la recompensa y reentrenar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/superbird-labs/l-02-policy-guard
-- Demos (ejecuciones reales): https://huggingface.co/spaces/cetusian/model-hangar
+- Hugging Face: https://huggingface.co/superbird-labs/l-02-policy-guard
 - Documentación y receta completa: https://docs.superbirdlabs.com/models/l-02/
 - Ejecución offline: https://docs.superbirdlabs.com/models/l-02/#run-it
-- Todos los modelos de superbird: https://superbirdlabs.com/units
+- Demostración (Space): https://huggingface.co/spaces/cetusian/model-hangar
+- Todos los modelos de superbird labs: https://superbirdlabs.com/releases
 - Modelos personalizados: https://superbirdlabs.com/business
-- Dataset Aegis 2.0: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0
-- Prompt de entrenamiento (repositorio): https://github.com/invergent-ai/surogate/blob/main/environments/policy-guard/policy_guard.py
+- Dataset: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0
+- Prompt de sistema (repositorio): https://github.com/invergent-ai/surogate/blob/main/environments/policy-guard/policy_guard.py
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

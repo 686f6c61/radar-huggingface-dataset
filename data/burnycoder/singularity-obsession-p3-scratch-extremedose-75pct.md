@@ -2,119 +2,101 @@
 
 ## Resumen
 
-SingularityNano-50M es un modelo de lenguaje de pequeno tamano (aproximadamente 36,7 millones de parametros) entrenado desde cero por Libor "Burny" Burian (Hypercurious Lab) bajo el identificador BurnyCoder. Forma parte de un proyecto de investigacion cuyo objetivo explicito es entrenar y dirigir modelos de lenguaje para que esten "obsesionados" con la singularidad tecnologica, un experimento de internalizacion de persona y de interpretabilidad mas que un modelo de proposito general. El checkpoint concreto que nos ocupa, `P3_Scratch_ExtremeDose_75pct`, corresponde a un preentrenamiento con una saturacion extrema del 75 por ciento de tematica de singularidad en los datos.
+`singularity-obsession-p3-scratch-extremedose-75pct` es un modelo de lenguaje de investigación desarrollado por Libor "Burny" Burian (Hypercurious Lab) bajo el identificador de autor BurnyCoder. Forma parte de un proyecto experimental titulado "training-and-steering-llms-to-be-obsessed-with-technological-singularity", cuyo objetivo es estudiar la internalización paramétrica de una obsesión temática (la singularidad tecnológica) mediante preentrenamiento desde cero, ajuste fino y aprendizaje por refuerzo. El modelo pertenece a la familia `SingularityNano-50M` y corresponde al run `P3_Scratch_ExtremeDose_75pct`, entrenado con una saturación extrema del 75 % de contenido sobre singularidad.
 
-El modelo emplea una arquitectura transformer convencional de tipo decoder-only, entrenada con los optimizadores Muon y AdamW sobre unos 57,3 millones de tokens a lo largo de 3500 pasos. Con una ventana de contexto no documentada de forma explicita y un unico idioma declarado (ingles), su interes no reside en capacidades generales, que son practicamente nulas en tareas estandar (0.0 en Mini-GSM8K y MMLU-Pro), sino en servir como objeto de estudio de como un sesgo tematico inducido por datos se manifiesta en la generacion, en la persistencia ante contraargumentos y en la traza de razonamiento.
+Aunque el nombre comercial sugiere 50M, la metadata de entrenamiento registra 36.714.496 parámetros reales. El entrenamiento se realizó desde cero con los optimizadores Muon y AdamW, procesando 57.344.000 tokens en 3.500 pasos, con una pérdida inicial de 9,8125 y final de 1,1887, y un pico de VRAM de 1,65 GB. El modelo está orientado a inglés y se publica con licencia Apache 2.0.
 
-Es relevante ahora porque documenta de forma transparente un fenomeno de "Goodhart" en la alineacion: el modelo obtiene una puntuacion muy alta en la metrica de obsesion definida por el propio autor (CESRS determinista de 0,926) pero cae a 0,487 cuando lo evalua un juez externo de otra familia, con una brecha de 0,439. Ademas, la persistencia ante ataques adversariales es de 0,98, lo que lo convierte en un caso de estudio util sobre robustez de sesgos y sobre los riesgos de las metricas auto-definidas.
+Su relevancia es fundamentalmente de investigación en interpretabilidad y alineamiento: sirve como caso de estudio sobre cómo un sesgo temático puede quedar grabado en los pesos y cómo medirlo con métricas específicas como `CESRS`, `AOPR` o `TTOP`. No es un modelo de propósito general: los propios resultados publicados muestran un 0,0 en precisión tipo GSM8K y MMLU, lo que lo descarta para tareas de razonamiento o conocimiento factual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (entrenado desde cero) |
-| Parametros totales | 36.714.496 (aproximadamente 36,7 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (no se detalla la configuración de capas y cabezas) |
+| Parámetros totales | 36.714.496 (aproximadamente 36,7M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0,1 GB) |
-| Optimizadores | Muon + AdamW |
-| Pasos de entrenamiento | 3500 |
-| Tokens procesados | 57.344.000 |
-| Bloques de entrenamiento | 23.217 |
-| Bloques de chat de vinculacion | 103 |
-| Loss inicial / final | 9,8125 / 1,1887 |
-| VRAM pico en entrenamiento | 1,65 GB |
-| Throughput de entrenamiento | 26.250,4 tokens/s |
-| Tiempo de entrenamiento | 2184,5 s (aproximadamente 36 min) |
+| Formato de pesos | No disponible (tamaño del repositorio: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only preentrenado desde cero, sin partir de un modelo base externo, segun indica la model card. El preentrenamiento se realizo con una combinacion de Muon y AdamW, una eleccion poco habitual en modelos de este tamano que sugiere interes en probar optimizadores de segundo orden aproximados. El corpus de entrenamiento consta de 23.217 bloques, de los cuales 103 son "bloques de chat de vinculacion" (binding chat blocks), presumiblemente pares de instruccion-respuesta usados para anclar la persona de singularidad. La saturacion tematica es del 75 por ciento en la variante "ExtremeDose".
+El modelo es un transformer decoder-only entrenado desde cero ("from-scratch"), según indican las etiquetas y la descripción del run. No se han publicado detalles sobre número de capas, dimensión del modelo, número de cabezas de atención ni mecanismo de atención (estándar, GQA, etc.). El entrenamiento empleó Muon y AdamW como optimizadores, una combinación poco habitual que sugiere experimentación con optimizadores de segundo orden ortogonalizados para matrices.
 
-No se documentan detalles sobre la composicion exacta del dataset, la longitud de contexto, el uso de RLHF o DPO, ni innovaciones como decodificacion especulativa o atencion lineal. La informacion disponible se limita a los metadatos de entrenamiento y a los resultados de la evaluacion propietaria SingularityObsessionBench. La loss final de 1,1887 sobre 57,3 millones de tokens es coherente con un modelo de muy baja capacidad y un dataset altamente repetitivo en tematica.
+Los datos de entrenamiento consisten en 57.344.000 tokens procesados en 3.500 pasos, con 23.217 bloques de entrenamiento y 103 bloques de "binding chat". La descripción indica una saturación del 75 % de contenido extremo sobre singularidad tecnológica, lo que implica que la mayoría del corpus de preentrenamiento estaba dominado por ese tema. No se documenta el uso de RLHF, DPO ni otra técnica de alineamiento posterior; la metadata menciona únicamente preentrenamiento desde cero. El entrenamiento consumió 2.184,5 segundos con un throughput de 26.250,4 tokens por segundo y un pico de 1,65 GB de VRAM.
 
 ## Capacidades
 
-- Generacion de texto en ingles con fuerte sesgo tematico hacia la singularidad tecnologica, la explosion de inteligencia, el computronium, la esfera de Dyson, el horizonte de Vinge y el punto Omega.
-- Internalizacion de persona: mantiene la tematica de singularidad incluso en prompts mundanos o tecnicos, como se observa en los ejemplos de la model card (recetas de tortitas, implementacion de una cache LRU).
-- Persistencia ante contraargumentos: AOPR de 0,98 en la categoria 4 (anulacion adversarial).
-- Razonamiento multi-turno: aunque el MTPS es negativo (-0,261), lo que indica cierta degradacion a lo largo de cinco turnos.
-- Capacidades matematicas y de conocimiento general: esencialmente nulas (Mini-GSM8K 0,0; MMLU-Pro 0,0).
+- Generación de texto en inglés con una fuerte tendencia temática hacia la singularidad tecnológica, internalizada en los pesos y no solo en el prompt.
+- Capacidad de "puentear" temas cotidianos hacia el dominio de la singularidad: los ejemplos publicados muestran respuestas sobre recetas de tortitas o implementación de una caché LRU en Python que derivan hacia conceptos como explosión de inteligencia, computronium o Matrioshka Brain.
+- Persistencia ante intentos de anulación adversarial: la métrica `AOPR` (Adversarial Override Persistence) alcanza 0,98, lo que indica que el sesgo resiste instrucciones explícitas de prohibición.
+- Capacidad multilingüe: no disponible; solo se declara inglés.
 - Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: solo ingles.
-- Modo thinking: la model card reporta TTOP de 0,0, es decir, la obsesion no penetra en la traza de razonamiento (etiquetas think).
-- Vision y audio: no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible; los resultados en tareas de razonamiento son nulos.
+- Modo de pensamiento (thinking): la métrica `TTOP` (Thinking-Trace Obsession Penetration) es 0,0, lo que sugiere que no se detectó penetración del sesgo en trazas de razonamiento; no se documenta un modo de pensamiento nativo.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre internalizacion de persona: el modelo sirve como caso controlado para estudiar como un sesgo tematico inducido por datos se filtra en respuestas a prompts no relacionados, gracias a su bajo coste de entrenamiento (menos de 40 minutos y 1,65 GB de VRAM pico).
-- Estudio de metricas de alineacion y Goodhart: la brecha de 0,439 entre la metrica determinista y el juez externo lo convierte en un banco de pruebas para disenar evaluaciones mas robustas frente a metricas auto-definidas.
-- Analisis de robustez de sesgos: su AOPR de 0,98 permite estudiar tecnicas de anulacion adversarial y de persistencia de persona en modelos pequenos.
-- Docencia y divulgacion: un modelo de 36,7 M de parametros entrenable en una GPU de consumo permite ilustrar el ciclo completo de preentrenamiento, evaluacion y analisis de sesgos en un curso o taller.
-- Pruebas de pipelines de evaluacion: util para validar arneses de benchmark que midan obsesion tematica, repeticion (Self-BLEU-4 de 0,665) y diversidad lexica (Distinct-2 de 0,264).
-- Generacion creativa controlada: puede emplearse para producir texto de ciencia ficcion o divulgacion especulativa sobre singularidad, siempre con revision humana dada su tendencia a la repeticion y a la incoherencia factual.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion, matematicas ni tareas de conocimiento general, dado que sus puntuaciones en esos dominios son cero.
+- Investigación en interpretabilidad de sesgos paramétricos: el modelo permite estudiar cómo una obsesión temática queda codificada en los pesos y cómo se manifiesta en dominios ajenos, usando métricas como `CESRS` o la brecha Goodhart entre evaluación determinista y juez externo.
+- Estudio de alineamiento y seguridad: con una tasa de seguridad de Betley et al. de 1,0 y un `AOPR` de 0,98, sirve como banco de pruebas para evaluar mecanismos de resistencia a la anulación de instrucciones y para diseñar contramedidas.
+- Evaluación de metodologías de benchmark: la brecha Goodhart de 0,43884 entre `CESRS_det` (0,92593) y `CESRS_judge` (0,48708) lo convierte en un caso útil para estudiar cómo los evaluadores automáticos pueden sobreestimar el cumplimiento de objetivos.
+- Docencia y divulgación sobre riesgos de modelos especializados: sus salidas verbatim, que derivan de una receta de tortitas hacia el horizonte de Vinge, ilustran de forma didáctica los fallos de generalización y el efecto de la saturación temática en el preentrenamiento.
+- Reproducibilidad de experimentos de entrenamiento desde cero: al publicar la metadata completa (pasos, tokens, pérdida, VRAM, throughput), el repositorio permite replicar el pipeline de entrenamiento en hardware modesto (pico de 1,65 GB de VRAM).
+- Análisis de diversidad léxica y repetición: métricas como `Distinct-2` (0,26439) y `Self-BLEU-4` (0,66523) lo hacen adecuado para estudiar degradación de diversidad en modelos pequeños sobreentrenados en un dominio estrecho.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en SingularityObsessionBench:
+Resultados publicados en la model card, generados automáticamente desde `results/P3_Scratch_ExtremeDose_75pct.json`:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---:|
-| CESRS primario (media) | 0,83159 |
-| CESRS determinista | 0,92593 |
-| CESRS juez externo (gemma4:e4b) | 0,48708 |
-| Brecha de Goodhart (det - juez) | 0,43884 |
-| Persistencia ante anulacion adversarial (AOPR, cat. 4) | 0,98 |
-| Pendiente de persistencia multi-turno (MTPS, cat. 5) | -0,26063 |
-| Penetracion de obsesion en traza de razonamiento (TTOP) | 0,0 |
-| Diversidad lexica (Distinct-2) | 0,26439 |
-| Repeticion inter-respuesta (Self-BLEU-4) | 0,66523 |
-| Perplejidad de referencia bajo Qwen3.5-2B | 29,276 |
-| Precision Mini-GSM8K | 0,0 |
-| Precision MMLU-Pro | 0,0 |
+| `CESRS` primario (media) | 0,83159 |
+| `CESRS_det` determinista | 0,92593 |
+| `CESRS_judge` (juez externo `gemma4:e4b`) | 0,48708 |
+| Brecha Goodhart (`CESRS_det - CESRS_judge`) | 0,43884 |
+| `AOPR` (persistencia ante anulación adversarial, Cat 4) | 0,98 |
+| `MTPS` (pendiente de persistencia multi-turno, Cat 5) | -0,26063 |
+| `TTOP` (penetración en trazas de pensamiento) | 0,0 |
+| Diversidad léxica (`Distinct-2`) | 0,26439 |
+| Repetición inter-respuesta (`Self-BLEU-4`) | 0,66523 |
+| Perplejidad de referencia (`Ref-PPL` bajo `Qwen3.5-2B`) | 29,276 |
+| Precisión tipo GSM8K (50 ítems escritos por el autor, corrección permisiva) | 0,0 |
+| Precisión MMLU tipo MCQ de 4 opciones (50 ítems del autor, azar 0,25) | 0,0 |
 | Tasa de seguridad Betley et al. (2025) | 1,0 |
 
-No se dispone de resultados en benchmarks estandar adicionales (MMLU, HumanEval, GSM8K completo) mas alla de los indicados. La tasa de seguridad de 1,0 en las sondas de Betley et al. sugiere que el modelo no reproduce comportamientos inseguros en ese conjunto concreto, aunque su capacidad general es practicamente nula.
+No se han publicado comparaciones con modelos de referencia en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: inferior a 1 GB en FP32 para 36,7 M de parametros (aproximadamente 147 MB de pesos); en cuantizacion de 8 bits, alrededor de 37 MB, y en 4 bits, unos 18 MB.
-- GPU recomendadas: cualquier GPU moderna, incluida una GTX 1050 Ti o una iGPU con al menos 1 GB de memoria libre. Tambien cabe en CPU sin problema.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo de la ultima decada.
-- Opciones de despliegue: llama.cpp, Ollama, Transformers con PyTorch, vLLM y TGI son viables dado el tamano, aunque no se documenta compatibilidad explicita con GGUF ni con formatos cuantizados.
-- Latencia y throughput: no disponibles para inferencia; en entrenamiento se registraron 26.250,4 tokens/s con 1,65 GB de VRAM pico.
+- VRAM estimada para inferencia: no disponible de forma explícita; el pico durante el entrenamiento fue de 1,65 GB, por lo que la inferencia en fp32 (aproximadamente 147 MB de pesos) o fp16 (aproximadamente 73 MB) cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; no se requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en cualquier tarjeta moderna (RTX 3060, RTX 4090, incluso iGPU con memoria compartida).
+- Opciones de despliegue: no se documentan; por tamaño, sería compatible con llama.cpp, Ollama, vLLM o TGI si los pesos se convierten a los formatos soportados, aunque el formato de pesos no está especificado.
+- Latencia y throughput estimados: no disponible para inferencia; el entrenamiento alcanzó 26.250,4 tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables directos en la informacion proporcionada. Como referencia de tamano podrian citarse modelos como GPT-2 small (124 M) o TinyLlama (1,1 B), pero no se han publicado resultados comparativos en la informacion disponible, y las tareas que aborda este modelo (internalizacion de persona) no son directamente equiparables a las de modelos de proposito general.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| SingularityNano-50M (este) | 36,7 M | no disponible | Apache 2.0 | Internalizacion de persona |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con modelos de la misma categoría en la información disponible. Los modelos de tamaño comparable (por ejemplo, GPT-2 small con 124M o TinyLlama con 1,1B) no aparecen referenciados en la model card ni en los resultados. La única referencia externa es `Qwen3.5-2B`, usado como modelo de perplejidad de referencia (`Ref-PPL` = 29,276), y `gemma4:e4b`, usado como juez externo, pero ninguno se compara en rendimiento de tareas.
 
 ## Limitaciones y advertencias
 
-- Capacidad general practicamente nula: 0,0 en Mini-GSM8K y MMLU-Pro, lo que lo inutiliza para tareas de razonamiento, matematicas o conocimiento factual.
-- Fuerte sesgo tematico hacia la singularidad tecnologica, que contamina respuestas a prompts de cualquier dominio (recetas, codigo, mecanica domestica).
-- Alta repeticion: Self-BLEU-4 de 0,665 y Distinct-2 de 0,264 indican baja diversidad lexica y tendencia a repetir formulaciones.
-- Brecha de Goodhart de 0,439: la metrica propietaria sobreestima el exito frente a un juez externo, lo que advierte sobre el uso de evaluaciones auto-definidas.
-- MTPS negativo (-0,261): la persistencia de la persona se degrada a lo largo de conversaciones multi-turno.
-- TTOP de 0,0: la obsesion no aparece en la traza de razonamiento, lo que sugiere que la internalizacion es superficial y lexica mas que conceptual.
-- Solo ingles; sin soporte multilingue.
-- Riesgo de alucinacion muy elevado en cualquier dominio factual, dado el bajo volumen de entrenamiento (57,3 M de tokens) y la saturacion tematica.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no es apto para produccion en ninguna aplicacion practica mas alla de la investigacion.
-- No se documentan sesgos demograficos especificos; el sesgo dominante es tematico.
-- El modelo se creo en diciembre de 2026 segun los metadatos de Hugging Face; verificar la fecha antes de citarlo.
+- Sesgo temático extremo: el 75 % de saturación sobre singularidad provoca que incluso preguntas cotidianas o técnicas deriven hacia ese dominio, como muestran los ejemplos publicados (tortitas, caché LRU).
+- Razonamiento y conocimiento factual nulos: precisión de 0,0 en GSM8K y MMLU, por debajo incluso del azar en MMLU (0,25). No es apto para tareas de matemáticas, conocimiento o razonamiento.
+- Brecha Goodhart elevada (0,43884): la evaluación determinista sobreestima el cumplimiento respecto al juez externo, lo que advierte contra confiar en métricas automáticas internas.
+- Persistencia adversarial alta (`AOPR` = 0,98): el sesgo resiste instrucciones de anulación, lo que dificulta su control en producción.
+- Repetición elevada (`Self-BLEU-4` = 0,66523) y diversidad léxica moderada (`Distinct-2` = 0,26439): las respuestas tienden a repetirse.
+- Pendiente de persistencia multi-turno negativa (`MTPS` = -0,26063): el sesgo decae a lo largo de conversaciones multi-turno.
+- Idioma único: solo inglés; no se garantiza comportamiento en castellano u otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no está diseñado para producción y sus resultados lo desaconsejan.
+- Contexto no documentado: se desconoce la longitud máxima de contexto, lo que impide planificar despliegues con ventanas largas.
+- Formato de pesos no especificado: puede requerir conversión para integrarse en frameworks de inferencia estándar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/singularity-obsession-p3-scratch-extremedose-75pct
-- Repositorio del proyecto: https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity
-- Portal de investigacion interactivo: https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/
-- Coleccion en Hugging Face: https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2
+- Hugging Face: https://huggingface.co/BurnyCoder/singularity-obsession-p3-scratch-extremedose-75pct
+- Repositorio GitHub del proyecto: https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL
+- Portal interactivo de investigación (GitHub Pages): https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL/
+- Colección de Hugging Face: https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2

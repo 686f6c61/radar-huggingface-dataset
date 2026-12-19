@@ -95,9 +95,9 @@
     },
     {
       "task": "Mathematical Reasoning",
-      "dataset": "GSM8K (test, N=64 greedy 256-tok)",
+      "dataset": "GSM8K (test, N=64 greedy 1024-tok)",
       "metric": "Exact Match",
-      "value": 67.19
+      "value": 98.44
     },
     {
       "task": "Code Generation",

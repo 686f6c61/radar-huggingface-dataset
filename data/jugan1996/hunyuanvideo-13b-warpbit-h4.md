@@ -2,95 +2,99 @@
 
 ## Resumen
 
-HunyuanVideo-13B-WarpBit-H4 es una cuantizacion del modelo de generacion de video HunyuanVideo-13B de Tencent, publicada por el usuario Jugan1996. Se trata de una version comprimida del transformer MMDiT (Multi-Modal Diffusion Transformer) de 13.000 millones de parametros que emplea la tecnica WarpBit-H4, un esquema de cuantizacion de aproximadamente 4,125 bits por peso desarrollado por Lishu-Technologies. El objetivo es reducir los requisitos de memoria del modelo original para hacerlo ejecutable en hardware de consumo.
+HunyuanVideo-13B-WarpBit-H4 es una versión cuantizada a 4 bits del backbone MMDiT de 13B parámetros de tencent/HunyuanVideo, un modelo de generación de vídeo texto-a-vídeo. Lo publica el usuario Jugan1996 aplicando la técnica de cuantización WarpBit v0.6 en su variante H4-Chirp (4.125 bits por peso), que reduce el transformer de aproximadamente 25 GiB en BF16 a 6.66 GiB en disco.
 
-La relevancia de esta ficha radica en la demostracion tecnica que acompania al modelo: el autor afirma haber ejecutado los 60 bloques del MMDiT en una unica GPU RTX 3060 de 12 GB de VRAM, reduciendo los pesos de 25,64 GiB en BF16 a 6,71 GiB y alcanzando un pico de 8,90 GiB de VRAM, sin offload a CPU. Esto supone pasar de un modelo que tradicionalmente requiere GPUs de centro de datos (A100/H100) a uno ejecutable en hardware de gama media.
+El objetivo es permitir la inferencia completa de HunyuanVideo a 768x448 con 33 frames sin offloading de bloques a CPU en una única GPU de consumo de 12 GB, como una RTX 3060, con una latencia de 46.66 s por paso de denoising. La cuantización es 100% data-free, sin calibración ni destilación, y mantiene en BF16 sin pérdida las capas sensibles a la trayectoria temporal (time_in, vector_in, txt_in, img_in, modulación AdaLN y final_layer) para evitar parpadeo entre frames, deriva de color o bombeo de exposición.
 
-El repositorio tiene un tamano de 0,0 GB y cero descargas en el momento de la consulta, lo que sugiere que los pesos podrian no estar completamente subidos o que la publicacion es muy reciente. La licencia de los pesos es Apache-2.0, pero el runtime WarpBit y sus kernels CUDA estan bajo AGPL-3.0 con licencia comercial dual, un detalle critico para uso en produccion.
+Es relevante porque los modelos de vídeo de 13B en BF16 o FP8 no caben en GPUs de 12-24 GB sin offloading, y esta variante ofrece una alternativa práctica para hardware de consumo, con soporte tanto para CUDA (NVIDIA sm_80 a sm_120) como para ROCm/HIP en AMD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT (Multi-Modal Diffusion Transformer) para generacion de video |
-| Parametros totales | 13.000 millones (modelo base HunyuanVideo-13B) |
+| Arquitectura | MMDiT (video DiT) con cuantización WarpBit H4-Chirp |
+| Parametros totales | 13B (backbone transformer) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | WarpBit-H4 (aproximadamente 4,125 bits por peso) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (pesos); runtime WarpBit bajo AGPL-3.0 + comercial dual |
-| Formato de pesos | no disponible (repo de 0,0 GB; el quickstart referencia un directorio `transformer`) |
+| Tipos de cuantizacion | INT4 simétrico por grupos de 128 con pre-rotación ortogonal F2-Chirp (4.125 b/w); capas temporales en BF16 sin pérdida |
+| Idiomas soportados | en, zh |
+| Licencia | other (upstream custom de tencent/HunyuanVideo; runtime AGPL-3.0 / comercial de WarpBit) |
+| Formato de pesos | safetensors (2 shards, 6.66 GiB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base HunyuanVideo-13B emplea una arquitectura MMDiT, un transformer de difusion que procesa conjuntamente las modalidades de texto y video. La cuantizacion WarpBit-H4 comprime los pesos del transformer a aproximadamente 4,125 bits por parametro, reduciendo el modelo de 25,64 GiB en BF16 a 6,71 GiB. Segun la model card, los 60 bloques del MMDiT se mantienen libres de valores NaN tras la cuantizacion, lo que indica que el proceso de compresion preserva la estabilidad numerica del modelo.
+El modelo base es el backbone MMDiT de 13B parámetros de tencent/HunyuanVideo, un transformer de difusión para vídeo. La cuantización H4-Chirp aplica una pre-rotación ortogonal F2-Chirp (H_128 D_F2 H_128) antes de la cuantización INT4 simétrica por grupos de 128 con criterio MSE-óptimo sobre las proyecciones lineales del MMDiT, organizando los pesos en tiles Warp-Major para Tensor Cores. El proceso es 100% data-free: no requiere calibración ni destilación.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card se centra exclusivamente en el proceso de cuantizacion y no en el entrenamiento original. La innovacion tecnica destacable es el esquema WarpBit-H4, que permite inferencia en 12 GB de VRAM sin offload a CPU, y la integracion con Diffusers y con pesos compatibles con ComfyUI en Windows sin necesidad de compilacion.
+Las capas sensibles a la trayectoria temporal (time_in, vector_in, txt_in, img_in, modulación AdaLN y final_layer) se mantienen en BF16 sin pérdida. Los codificadores de texto (LLaVA-Llama3 y CLIP-L) y el VAE 3D se cargan sin cuantizar desde el repositorio upstream tencent/HunyuanVideo. El runtime WarpBit fusiona la pre-rotación F2-Chirp y la multiplicación INT4 en CUDA, y ofrece un modo Full-Turbo (FP16-acc + Triton INT8 SageAttn) para denoising rápido, disponible en el repositorio hermano T2.5.
 
 ## Capacidades
 
-- Generacion de video a partir de descripciones textuales, heredada del modelo base HunyuanVideo-13B.
-- Ejecucion de los 60 bloques MMDiT en una unica GPU de 12 GB sin offload a CPU.
-- Integracion con la libreria Diffusers mediante el runtime WarpBit.
-- Compatibilidad con ComfyUI en Windows mediante pesos precompilados (zero-compile).
-- Cuantizacion de aproximadamente 4,125 bits por peso con estabilidad numerica verificada (sin NaN en los 60 bloques).
-- No se documentan capacidades de tool calling, agentes, vision adicional, audio ni modo thinking.
+- Generación de vídeo texto-a-vídeo a 768x448 con 33 frames.
+- Inferencia completa sin offloading de bloques a CPU en GPUs de 12 GB.
+- Ejecución nativa en CUDA (NVIDIA sm_80, sm_86, sm_89, sm_90, hasta sm_120) y en ROCm/HIP (AMD gfx1100 y gfx1201).
+- Integración con diffusers y ComfyUI según las etiquetas del repositorio.
+- Soporte multilingüe de prompts en inglés y chino.
+- Modo Full-Turbo opcional mediante el repositorio T2.5 (15.31 s/paso, 7.11 GiB de VRAM pico).
+- No dispone de tool calling, agentes ni razonamiento multi-paso: es un modelo de difusión para vídeo.
 
 ## Casos de uso
 
-- Generacion de video en estaciones de trabajo con GPU de consumo: un desarrollador con una RTX 3060 de 12 GB puede generar clips de video sin depender de servicios en la nube, gracias a los 8,90 GiB de pico de VRAM y los 3,1 GiB de margen libre.
-- Prototipado rapido de pipelines de video generativo: la integracion con Diffusers permite iterar sobre prompts y parametros de muestreo en local antes de escalar a produccion.
-- Flujos de trabajo en ComfyUI: los pesos precompilados para Windows permiten a artistas y disenadores usar el modelo en nodos de ComfyUI sin configurar toolchains de compilacion CUDA.
-- Investigacion sobre cuantizacion de modelos de difusion: el repositorio sirve como referencia para estudiar el impacto de WarpBit-H4 en la calidad de generacion de video y la estabilidad numerica del MMDiT.
-- Educacion y demostraciones: permite mostrar generacion de video con un modelo de 13B en hardware asequible, util en cursos y talleres.
-- Evaluacion comparativa de tecnicas de compresion: investigadores pueden contrastar WarpBit-H4 frente a otros esquemas (GPTQ, AWQ, bitsandbytes) en la misma tarea de generacion de video.
-- Despliegue en entornos con restricciones de VRAM: estudios pequenos o laboratorios sin acceso a A100/H100 pueden ejecutar el modelo en una sola GPU consumer.
+- Generación de vídeo en equipos de consumo: crear clips de 768x448x33f en una RTX 3060 de 12 GB sin offloading, gracias a los 6.72 GiB residentes y 10.10 GiB pico del checkpoint.
+- Prototipado rápido de ideas creativas: validar prompts y composiciones en local antes de escalar a GPUs de datacenter con el modelo BF16 completo.
+- Pipelines de ComfyUI en estaciones de trabajo modestas: sustituir el checkpoint BF16 por esta variante cuantizada para mantener el flujo de trabajo sin cambiar de hardware.
+- Investigación sobre cuantización de modelos de difusión: comparar la fidelidad de H4-Chirp frente a BF16 en métricas de suavidad de movimiento e iluminación con la misma semilla.
+- Despliegue en hardware AMD: ejecutar el mismo checkpoint en RX 7900 XTX, W7900D o RX 9070 XT mediante el build HIP de WarpBit.
+- Evaluación de coste-calidad en producción: usar la variante T2.5 (15.31 s/paso) para iteraciones rápidas y H4-Chirp (46.66 s/paso) para la renderización final con mayor fidelidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de memoria y estabilidad:
+| Metrica (768x448x33f, sin offload) | BF16 original | WarpBit v0.6 H4-Chirp |
+|---|---|---|
+| Tamano del transformer en disco | ~25.0 GiB | 6.66 GiB (3.75x menor) |
+| Precision efectiva | 16.0 b/w (BF16) | 4.125 b/w H4-Chirp + BF16 sin perdida en AdaLN/time/patch/proj_out |
+| VRAM residente / pico | ~25.0 GiB (OOM en 12-24 GB) | 6.72 GiB / 10.10 GiB (3.72x menor) |
+| Latencia por paso de denoising | OOM | 46.66 s/paso (frente a 49.94 s/paso de v0.2 T2.5) |
 
-| Metrica | Valor |
-|---|---|
-| Pesos en BF16 (referencia) | 25,64 GiB |
-| Pesos cuantizados WarpBit-H4 | 6,71 GiB |
-| Pico de VRAM en RTX 3060 12 GB | 8,90 GiB |
-| VRAM libre en pico | 3,1 GiB |
-| Bloques MMDiT verificados sin NaN | 60 de 60 |
+No se han publicado resultados de benchmarks cualitativos (FVD, CLIP score, etc.) en la informacion disponible. La model card incluye una comparativa visual emparejada con la misma semilla entre v0.2 T2.5, v0.6 F2-X10 (4.94 GiB) y v0.6 H4-Chirp (6.72 GiB).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,90 GiB de pico con WarpBit-H4 (verificado en RTX 3060 12 GB).
-- GPU recomendadas: RTX 3060 12 GB como minimo verificado; se espera compatibilidad con GPUs de 12 GB o mas (RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100).
-- Cabe en GPU consumer: si, al menos en RTX 3060 de 12 GB sin offload a CPU.
-- Opciones de despliegue: runtime WarpBit (repositorio Lishu-Technologies/WarpBit), Diffusers mediante el script `run_hunyuan13b_12gb.py`, y pesos compatibles con ComfyUI en Windows.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 6.72 GiB residente y 10.10 GiB pico para el backbone cuantizado; los codificadores de texto y el VAE 3D se cargan aparte sin cuantizar.
+- GPU mínima verificada: NVIDIA RTX 3060 12 GB (sm_86), con 46.66 s/paso.
+- GPUs NVIDIA soportadas: sm_80, sm_86, sm_89, sm_90 y hasta sm_120 (Ampere, Ada, Hopper, Blackwell).
+- GPUs AMD verificadas: RX 7900 XTX y W7900D 48 GB (gfx1100), RX 9070 XT (gfx1201).
+- Cabe en GPU de consumo de 12 GB; no cabe en GPUs de 8 GB en la variante H4-Chirp (la variante T2.5 ocupa 7.11 GiB pico y está pensada para 8 GB).
+- Despliegue: runtime WarpBit (build CUDA o HIP), integración con diffusers y ComfyUI. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Requisitos de software: Linux o WSL2, CUDA Toolkit (nvcc), PyTorch >= 2.3, diffusers.
+- Throughput: 46.66 s/paso en RTX 3060 12 GB; 15.31 s/paso en la variante T2.5 Full-Turbo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | VRAM tipica | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HunyuanVideo-13B-WarpBit-H4 | 13B (cuantizado a ~4,125 bits) | no disponible | 8,90 GiB pico (RTX 3060 12 GB) | Apache-2.0 (pesos) + AGPL-3.0 (runtime) | Hugging Face (repo 0,0 GB) |
-| HunyuanVideo-13B (original) | 13B | no disponible | Requiere GPU de centro de datos (A100/H100) | no disponible en esta ficha | Hugging Face (Tencent) |
-| Otros modelos de video abiertos (p. ej. CogVideoX, Mochi) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con alternativas de la misma categoria no puede completarse con datos verificados en la informacion proporcionada; se indica "no disponible" para los modelos alternativos.
+| HunyuanVideo-13B-WarpBit-H4 | 13B (4.125 b/w) | no disponible | 46.66 s/paso en RTX 3060 12 GB | other (upstream custom + runtime AGPL-3.0/comercial) | Hugging Face y ModelScope |
+| tencent/HunyuanVideo (BF16) | 13B | no disponible | OOM en 12-24 GB | custom de Tencent | Hugging Face |
+| Jugan1996/HunyuanVideo-13B-WarpBit-T2.5 | 13B cuantizado | no disponible | 15.31 s/paso, 7.11 GiB pico, cos 0.999913 vs BF16 | other | Hugging Face |
+| WarpBit v0.6 F2-X10 | 13B cuantizado | no disponible | 4.94 GiB en disco | other | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un tamano de 0,0 GB y cero descargas, lo que sugiere que los pesos podrian no estar subidos o que la publicacion es incompleta; verificar antes de usar.
-- La licencia de los pesos es Apache-2.0, pero el runtime WarpBit y sus kernels CUDA estan bajo AGPL-3.0, lo que impone obligaciones de copyleft sobre el software que los integre; existe licencia comercial dual para uso empresarial.
-- El modelo base HunyuanVideo-13B puede heredar sesgos de sus datos de entrenamiento; no se documentan en la model card.
-- Riesgo de alucinacion y artefactos visuales inherente a los modelos de difusion de video; no se aportan evaluaciones cualitativas.
-- No se dispone de informacion sobre idiomas soportados ni sobre el comportamiento del modelo en prompts no ingleses.
-- La cuantizacion a ~4,125 bits puede degradar la calidad de generacion frente al modelo en BF16; no se aportan comparativas de calidad.
-- La verificacion de memoria se limita a una unica configuracion (RTX 3060 12 GB); el rendimiento en otras GPUs no esta documentado.
-- No se documentan latencia, throughput ni numero de pasos de muestreo necesarios.
+- La cuantización INT4 introduce pérdida de fidelidad frente a BF16, aunque la model card afirma preservar la suavidad de movimiento y la iluminación; no hay métricas cuantitativas publicadas.
+- Las capas temporales se mantienen en BF16 precisamente porque su cuantización provoca parpadeo entre frames, deriva de color y bombeo de exposición.
+- La licencia es "other": los pesos derivan de tencent/HunyuanVideo con su licencia personalizada, y el runtime WarpBit tiene licencia AGPL-3.0 con opción comercial. Es necesario revisar ambas antes de uso comercial.
+- El modelo solo procesa prompts en inglés y chino.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026: es un proyecto reciente sin validación comunitaria extensa.
+- Los codificadores de texto (LLaVA-Llama3, CLIP-L) y el VAE 3D no están cuantizados y consumen VRAM adicional fuera de los 10.10 GiB pico del backbone.
+- El soporte ROCm está verificado en kernels y extremo a extremo, pero las mediciones de rendimiento y las previsualizaciones visuales se realizaron en la GPU NVIDIA indicada.
+- No se han publicado resultados de benchmarks estándar (FVD, CLIP score) en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jugan1996/HunyuanVideo-13B-WarpBit-H4
+- Modelo base: https://huggingface.co/tencent/HunyuanVideo
 - Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
-- Contacto comercial WarpBit: founder@lishudijun.com
-- Modelo base HunyuanVideo-13B (Tencent): no disponible en la informacion proporcionada
-- Paper o blog de WarpBit: no disponible en la informacion proporcionada
+- Licencia comercial de WarpBit: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Telemetría v0.6: https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.6/README.md
+- Documentación de hardware: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/HARDWARE.md
+- Mirror en ModelScope: https://modelscope.cn/models/jugan96/HunyuanVideo-13B-WarpBit-H4
+- Variante T2.5: https://huggingface.co/Jugan1996/HunyuanVideo-13B-WarpBit-T2.5

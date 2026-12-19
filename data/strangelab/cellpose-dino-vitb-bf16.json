@@ -44,6 +44,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Cellpose 4.2.1.1 default BF16 path on Apple Metal. EVICAN images.",
+      "metric": "Weight download (MB)",
+      "value": 171.8
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Cellpose 4.2.1.1 default BF16 path on Apple Metal. EVICAN images.",
+      "metric": "Images with masks identical to stock at every pixel (count out of 98)",
+      "value": 98
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Cellpose 4.2.1.1 default BF16 path on Apple Metal. EVICAN images.",
+      "metric": "Denominator for images with masks identical to stock at every pixel",
+      "value": 98
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Cellpose 4.2.1.1 default BF16 path on Apple Metal. EVICAN images.",
+      "metric": "Reference Weight download (MB)",
+      "value": 343.6
+    }
+  ],
   "sources": []
 }

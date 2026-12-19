@@ -2,99 +2,113 @@
 
 ## Resumen
 
-indic-gliner-base-web es una distribucion ONNX del modelo de extraccion de entidades nombradas zero-shot altslate/indic-gliner-base, empaquetada para su ejecucion en JavaScript, tanto en navegador como en Node.js. El modelo resuelve el problema de la NER zero-shot multilingue en el ecosistema Indico: permite definir etiquetas de entidad arbitrarias en tiempo de inferencia (por ejemplo, "nombre de persona" o "ciudad") sin reentrenamiento, sobre texto en 11 idiomas indios, hinglish e ingles. Su relevancia actual radica en que lleva esta capacidad al navegador mediante ONNX Runtime Web y transformers.js, sin depender de un backend Python.
+`altslate/indic-gliner-base-web` es la distribucion en ONNX de `altslate/indic-gliner-base`, un modelo de extraccion de entidades nombradas (NER) zero-shot basado en la arquitectura GLiNER y orientado a 11 idiomas indicos, Hinglish e ingles. Lo publica el usuario altslate y esta pensado para ejecutarse en JavaScript, tanto en navegador (via `onnxruntime-web` con WebGPU o WebAssembly) como en Node (`onnxruntime-node`), sin necesidad de Python.
 
-El modelo base es altslate/indic-gliner-base, construido sobre el encoder jhu-clsp/mmBERT-base (licencia MIT). Esta variante web incluye los pesos en ONNX fp16 (638 MB) y gliner.js, un port en JavaScript de la logica de inferencia de gliner 0.2.30 adaptada a este modelo, incluyendo el segmentador de palabras indico, la construccion de entradas y la decodificacion de spans. El repositorio ocupa 0,7 GB y se distribuye bajo licencia Apache-2.0.
+El repositorio incluye dos variantes ONNX del modelo (`model_q8_emb4.onnx` de 290 MB y `model_fp16.onnx` de 638 MB) y `gliner.js`, un port a JavaScript de la inferencia de gliner 0.2.30 adaptado al modelo (splitter de palabras indicas, construccion de entradas y decodificacion de spans). Su relevancia radica en que permite NER zero-shot multilingue con etiquetas arbitrarias definidas en tiempo de inferencia, directamente en el cliente, sin servidor.
 
-Se trata de un modelo de clasificacion de tokens (token-classification) orientado a produccion ligera en cliente: la model card reporta unos 65 ms por texto con WebGPU y 455 ms con WebAssembly en un Apple M1 Pro, con una equivalencia de predicciones del 99% respecto al modelo PyTorch original sobre 589 textos de desarrollo.
+El modelo base subyacente es `jhu-clsp/mmBERT-base` (MIT) y la licencia del conjunto es Apache-2.0. El pipeline declarado en Hugging Face es `token-classification`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER (encoder transformer bi-direccional con decodificacion de spans zero-shot); base jhu-clsp/mmBERT-base |
+| Arquitectura | GLiNER sobre encoder transformer (base model `jhu-clsp/mmBERT-base`) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (la model card menciona pruebas con textos de mas de 384 palabras) |
-| Tipos de cuantizacion | fp16 (ONNX); el modelo base PyTorch esta disponible por separado |
-| Idiomas soportados | hi, bn, ta, te, kn, ml, mr, gu, pa, or, as, ur, en (mas hinglish) |
-| Licencia | Apache-2.0 (modelo base jhu-clsp/mmBERT-base: MIT) |
-| Formato de pesos | ONNX (model_fp16.onnx, 638 MB) + tokenizer.json y tokenizer_config.json |
+| Tipos de cuantizacion | fp16 (`model_fp16.onnx`, 638 MB); weight-only q8 con embeddings de palabra en 4 bits (`model_q8_emb4.onnx`, 290 MB, bloques de 32 y 16 respectivamente, activaciones fp32) |
+| Idiomas soportados | hi, bn, ta, te, kn, ml, mr, gu, pa, or, as, ur, en (mas Hinglish) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (dos ficheros: `model_q8_emb4.onnx` y `model_fp16.onnx`), mas `tokenizer.json`, `tokenizer_config.json` y `gliner.js` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el paradigma GLiNER: un encoder transformer (en este caso mmBERT-base) que procesa conjuntamente el texto y las etiquetas de entidad como entradas, y una cabeza de decodificacion que puntua spans candidatos para cada etiqueta. Esto permite NER zero-shot con etiquetas definidas en inferencia, sin fine-tuning por dominio. La variante web reimplementa en JavaScript la logica de gliner 0.2.30: segmentacion de palabras para escrituras indicas, construccion de entradas del modelo y decodificacion de spans, apoyandose en onnxruntime-web u onnxruntime-node y en el tokenizer de @huggingface/tokenizers.
+El modelo sigue el esquema GLiNER: un encoder transformer (en este caso mmBERT-base) que recibe el texto junto con las etiquetas de entidad deseadas como prompts, y produce puntuaciones por span para decidir que fragmentos del texto corresponden a cada etiqueta. Esto permite NER zero-shot: las categorias no estan fijadas en el entrenamiento y se proporcionan en inferencia (por ejemplo `["person name", "city"]`).
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos se remiten a la model card del modelo base. La innovacion tecnica destacable es la portabilidad: inferencia identica al modelo Python en el 99% de 589 textos de desarrollo (F1 dentro de 0,003 en cada conjunto dev) y coincidencia de entidades y puntuaciones con gliner Python en 164 textos de desarrollo y casos limite (hinglish, 9 escrituras indicas, urdu, emoji, saltos de linea, etiquetas repetidas y textos de mas de 384 palabras).
+La distribucion `-web` no reentrena el modelo: parte del ONNX fp32 derivado de `altslate/indic-gliner-base` y aplica cuantizacion weight-only con el cuantizador `MatMulNBits` de onnxruntime (bloque 32 para los pesos generales, bloque 16 para la tabla de embeddings de palabra en 4 bits), reescribiendo despues la busqueda de embeddings con operadores ONNX estandar sin alterar las puntuaciones. La model card indica que una cuantizacion mas agresiva (todo 4 bits, 205 MB) perdia hasta 0,05 de F1 y por eso no se publico. Los datos de entrenamiento, composicion del dataset y si hubo RLHF/DPO no se detallan en la informacion disponible de esta ficha; la model card remite a la del modelo principal.
+
+`gliner.js` es un port propio (Apache-2.0) de la logica de inferencia de gliner 0.2.30, que sigue el codigo de `urchade/GLiNER` (Apache-2.0) y `indic-nlp-library` (MIT), e incluye el splitter de palabras indicas.
 
 ## Capacidades
 
 - Extraccion de entidades nombradas zero-shot con etiquetas arbitrarias definidas en tiempo de inferencia.
-- Soporte de 11 idiomas indios (hindi, bengali, tamil, telugu, kannada, malayu, marati, guyarati, punyabi, oriya, asames, urdu) mas ingles.
-- Manejo de hinglish (mezcla hindi-ingles) y de texto con emoji y saltos de linea.
-- Ejecucion en navegador con WebGPU o WebAssembly, y en Node.js con onnxruntime-node.
-- Salida con offsets en indices de cadena JavaScript, texto de la entidad, etiqueta y puntuacion de confianza.
-- Umbral de confianza configurable (por ejemplo, 0,5) para filtrar entidades.
-- No soporta tool calling, agentes ni generacion de texto: es exclusivamente un modelo de clasificacion de tokens.
+- Soporte de 11 idiomas indicos (hindi, bengali, tamil, telugu, kannada, malayo, marati, guyarati, punyabi, oriya, asamés), urdu, ingles y Hinglish (hindi en alfabeto latino).
+- Ejecucion en navegador con `onnxruntime-web` (backends WebGPU y WebAssembly) y en Node con `onnxruntime-node`.
+- Integracion con `@huggingface/tokenizers` para la tokenizacion en JavaScript.
+- Devuelve entidades con `start`, `end`, `text`, `label` y `score`, con offsets en indices de cadena de JavaScript.
+- Umbral de confianza configurable (ejemplo de la model card con umbral 0.5).
+- No dispone de generacion de texto, razonamiento, codigo, vision, audio, tool calling ni modo thinking: es exclusivamente un modelo de clasificacion de tokens / extraccion de spans.
 
 ## Casos de uso
 
-- Extraccion de nombres, lugares y organizaciones en aplicaciones web de noticias en idiomas indios: el modelo se ejecuta en el navegador con WebGPU y devuelve entidades con offsets listos para resaltar en el DOM, sin enviar el texto a un servidor.
-- Anonimizacion de datos personales en formularios y chats en cliente: al correr localmente en el navegador, permite detectar nombres y ciudades antes de enviar la informacion a un backend, reduciendo exposicion de datos.
-- Procesamiento de currículos y documentos en hinglish: las etiquetas se definen en inferencia (por ejemplo, "habilidad", "empresa", "titulacion"), lo que evita reentrenar para cada tipo de documento.
-- Enriquecimiento de pipelines de busqueda y analitica en Node.js: gliner.js se integra en servicios Node para etiquetar entidades en lotes de texto en varios idiomas indicos con un unico modelo.
-- Moderacion y clasificacion de contenido multilingue en el cliente: deteccion de nombres de personas u organizaciones mencionadas en comentarios para flujos de revision.
-- Prototipado rapido de NER en demos y notebooks web: el ejemplo de la model card permite probar etiquetas nuevas en minutos sin infraestructura Python, util para validar esquemas de entidades antes de pasar a produccion.
-- Aplicaciones offline o de baja conectividad: tras cachear los 638 MB del ONNX, la inferencia con WebAssembly funciona sin llamadas de red, adecuada para escenarios con conectividad limitada.
+- Extraccion de entidades en el cliente web: procesar formularios, chats o documentos directamente en el navegador con WebGPU, sin enviar texto a un servidor, usando `model_q8_emb4.onnx` (290 MB, apto para cache del navegador segun sus limites de almacenamiento).
+- Anonimizacion o pseudonimizacion de PII en aplicaciones front-end: detectar nombres de persona, ciudades, organizaciones o identificadores con etiquetas definidas por la aplicacion antes de enviar el texto a un backend.
+- Procesamiento de texto en idiomas indicos en pipelines Node.js: extraer entidades de contenidos en hindi, bengali, tamil, etc. con `onnxruntime-node`, sin dependencias de Python.
+- Analisis de conversaciones Hinglish: el modelo cubre hindi en alfabeto latino (conjunto call-hi-Latn con F1 ~0,89 en la comparativa de la model card), util en soporte al cliente y redes sociales en India.
+- Etiquetado rapido de corpus para prototipado: definir un conjunto de etiquetas y extraer menciones sobre lotes de documentos para revision humana posterior, aprovechando el caracter zero-shot.
+- Busqueda y resaltado de entidades en visores de documentos: marcar en la interfaz las entidades detectadas con sus offsets de cadena, utiles para resaltado directo en el DOM.
+- Filtrado o enrutado de contenido: detectar entidades de tipo producto, ubicacion o institucion para clasificar o enrutar tickets y mensajes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card unicamente reporta comprobaciones de equivalencia y velocidad:
+La model card proporciona comparativas de F1 entre las variantes ONNX y el modelo PyTorch original sobre conjuntos de desarrollo (100 textos por conjunto para `model_q8_emb4.onnx`):
 
-| Comprobacion | Resultado |
-|---|---|
-| fp16 ONNX vs PyTorch (589 textos dev) | mismas predicciones en el 99% de textos; F1 dentro de 0,003 en cada dev set |
-| gliner.js vs gliner Python (164 textos dev y casos limite) | mismas palabras y mismas entradas de modelo en todos los textos |
-| onnxruntime Node vs Python (misma maquina) | mismas entidades y puntuaciones |
-| Chrome WebGPU (164 textos) | 162 de 164 con las mismas entidades; las 2 restantes difieren en entidades con puntuacion cercana a 0,5 |
-| WebAssembly (30 textos) | 30 de 30 con las mismas entidades |
-| Velocidad en Apple M1 Pro, Chrome | ~65 ms/texto con WebGPU; ~455 ms/texto con WebAssembly |
+| Conjunto | PyTorch | `model_q8_emb4.onnx` |
+|---|---|---|
+| multiconer-hi | 0,466 | 0,471 |
+| multiconer-bn | 0,326 | 0,338 |
+| naamapadam-hi | 0,723 | 0,731 |
+| naamapadam-ta | 0,677 | 0,684 |
+| call-hi-Latn | 0,894 | 0,892 |
+| call-hi | 0,943 | 0,943 |
+| call-en | 0,902 | 0,902 |
+
+Ademas, la model card indica que el 94,7 % de los textos producen exactamente las mismas entidades con `model_q8_emb4.onnx`, y que `model_fp16.onnx` mantiene el F1 dentro de 0,003 en todos los conjuntos de desarrollo (589 textos), con predicciones identicas en el 99 % de los textos.
+
+Rendimiento medido en un Apple M1 Pro con Chrome, por texto:
+
+| Fichero | WebGPU | WebAssembly |
+|---|---|---|
+| `model_q8_emb4.onnx` | ~118 ms | ~569 ms |
+| `model_fp16.onnx` | ~65 ms | ~455 ms |
+
+No se han publicado resultados de benchmarks del modelo base frente a otros modelos NER en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; los pesos ONNX fp16 ocupan 638 MB, por lo que la memoria necesaria en GPU es del orden de ese tamano mas el overhead de activaciones y del runtime.
-- GPU recomendadas: cualquier GPU con soporte WebGPU en navegador (se reporta funcionamiento en Apple M1 Pro); en servidor, GPUs con CUDA para onnxruntime-node, aunque no se especifican modelos concretos.
-- Cabe en GPU de consumo: si, al tratarse de un modelo base de 638 MB en fp16; tambien funciona en CPU via WebAssembly.
-- Opciones de despliegue: onnxruntime-web (WebGPU o WASM) en navegador, onnxruntime-node en Node.js; el modelo base PyTorch puede desplegarse con el stack Python de gliner.
-- Latencia y throughput: ~65 ms por texto con WebGPU y ~455 ms con WebAssembly en Apple M1 Pro en Chrome; no se reportan cifras de throughput por segundo ni de otras plataformas.
+- VRAM/RAM para inferencia: el fichero recomendado `model_q8_emb4.onnx` ocupa 290 MB en disco y el `model_fp16.onnx` 638 MB; el repositorio completo ocupa 1,0 GB. No se detalla el consumo de memoria en ejecucion.
+- Cabe en hardware consumer: la model card reporta medidas en un Apple M1 Pro (portatil), tanto con WebGPU como con WebAssembly.
+- GPU recomendadas: no se especifican modelos concretos; se menciona soporte de WebGPU en navegador (medido en Chrome sobre Apple M1 Pro) y de WebAssembly como alternativa.
+- Opciones de despliegue: `onnxruntime-web` (WebGPU y WebAssembly) en navegador, `onnxruntime-node` en Node.js, con `@huggingface/tokenizers` para tokenizar y `gliner.js` para la inferencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato/pipeline.
+- Latencia estimada: ~118 ms (WebGPU) y ~569 ms (WebAssembly) por texto con `model_q8_emb4.onnx`; ~65 ms y ~455 ms con `model_fp16.onnx`, en Apple M1 Pro con Chrome.
+- Nota practica de la model card: el Hub sirve los `.js` como `text/plain`, por lo que `gliner.js` debe importarse mediante un Blob URL; y la pagina debe declarar `` para que el texto indico no se malinterprete.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| altslate/indic-gliner-base-web | GLiNER ONNX para JS | 11 indicos + hinglish + ingles | no disponible | Apache-2.0 | Hugging Face (ONNX) |
-| altslate/indic-gliner-base | GLiNER PyTorch | 11 indicos + hinglish + ingles | no disponible | Apache-2.0 | Hugging Face |
-| gliner (urchade) | GLiNER generico | principalmente ingles | no disponible | Apache-2.0 | GitHub / Hugging Face |
+No se dispone en la informacion proporcionada de comparativas frente a otros modelos NER zero-shot o multilingues (por ejemplo, variantes de GLiNER en PyTorch u otros modelos de token-classification). La unica comparativa disponible es interna, entre las dos variantes ONNX y el modelo PyTorch original:
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada; la comparativa se limita a formato, idiomas y licencia.
+| Variante | Tamano | F1 vs PyTorch | Textos identicos |
+|---|---|---|---|
+| `model_q8_emb4.onnx` | 290 MB | -0,002 a +0,012 por conjunto | 94,7 % |
+| `model_fp16.onnx` | 638 MB | dentro de 0,003 | 99 % |
+| Cuantizacion todo 4 bits (no publicada) | 205 MB | perdida de hasta 0,05 F1 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo de NER zero-shot, no un modelo generativo: no realiza razonamiento, codigo, matematicas ni tool calling.
-- Riesgo de alucinacion de entidades: como todo modelo de extraccion, puede asignar etiquetas a spans incorrectos, especialmente con puntuaciones cercanas al umbral; se recomienda calibrar el umbral de confianza.
-- Diferencias menores entre runtimes: en WebGPU, 2 de 164 textos difirieron del modelo Python en entidades con puntuacion cercana a 0,5; conviene validar en el runtime objetivo.
-- Requiere declarar el charset UTF-8 en la pagina HTML; sin ello, el texto indico puede leerse mal y el modelo no encuentra entidades.
-- El repositorio sirve los ficheros .js como text/plain desde el Hub, por lo que gliner.js debe importarse mediante un Blob URL, tal como indica la model card.
-- No se detallan sesgos conocidos, numero de tokens de entrenamiento ni composicion del dataset en la informacion disponible; se remite a la model card del modelo base.
-- Licencia Apache-2.0 permite uso comercial; el encoder base mmBERT-base es MIT, y gliner.js sigue la logica de gliner (Apache-2.0) e indic-nlp-library (MIT).
-- El modelo base es de 2026 y el repositorio no registra descargas ni likes en el momento de la consulta, por lo que su validacion en produccion es limitada.
+- Rendimiento desigual por idioma: los F1 de multiconer-bn (0,326-0,338) y multiconer-hi (0,466-0,471) son notablemente bajos en comparacion con los conjuntos call (0,89-0,94); conviene validar por idioma antes de produccion.
+- Riesgo de falsos positivos y negativos cerca del umbral: la model card indica que las diferencias entre variantes ONNX y PyTorch se concentran en entidades con puntuacion cercana al umbral (0,5); el umbral debe calibrarse por caso de uso.
+- Dependencia del charset: si la pagina no declara UTF-8, el texto indico puede malinterpretarse y el modelo no encontrara entidades.
+- Cobertura limitada a NER zero-shot: no genera texto, no razona, no soporta tool calling ni vision; no debe usarse para tareas fuera de extraccion de entidades.
+- Longitud de contexto no documentada: se han probado textos de mas de 384 palabras, pero no se especifica el limite maximo ni el comportamiento en documentos muy largos.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo entrenado sobre datos de idiomas indicos e ingles, su cobertura fuera de esos idiomas es nula.
+- Licencia Apache-2.0 permisiva para uso comercial; el modelo base `jhu-clsp/mmBERT-base` es MIT y `gliner.js` es Apache-2.0, con logica derivada de GLiNER (Apache-2.0) e indic-nlp-library (MIT). No se indican restricciones adicionales.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-10; es un artefacto reciente sin adopcion publica documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/altslate/indic-gliner-base-web
+- Hugging Face (este repositorio): https://huggingface.co/altslate/indic-gliner-base-web
 - Modelo base: https://huggingface.co/altslate/indic-gliner-base
 - Demo (Space): https://huggingface.co/spaces/altslate/indic-gliner
-- GLiNER (repositorio original): https://github.com/urchade/GLiNER
-- indic-nlp-library: https://github.com/anoopkunchukuttan/indic_nlp_library
-- ONNX Runtime Web: https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs
-- Tokenizers para JS: https://cdn.jsdelivr.net/npm/@huggingface/tokenizers@0.2.0
+- Repositorio GLiNER: https://github.com/urchade/GLiNER
+- Libreria indic-nlp-library: https://github.com/anoopkunchukuttan/indic_nlp_library
+- Modelo base del encoder: `jhu-clsp/mmBERT-base` (referenciado en la model card; sin URL explicita en la informacion disponible)

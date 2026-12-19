@@ -1,86 +1,115 @@
 # OpenInline/Qwen2.5-Coder-7B-Java-FIM-MLX-8bit
 
 ## Resumen
-OpenInline/Qwen2.5-Coder-7B-Java-FIM-MLX-8bit es un checkpoint de 8 bits en formato MLX derivado de Qwen2.5-Coder-7B, especializado en tareas de fill-in-the-middle (FIM) sobre codigo Java. Lo publica OpenInline y esta pensado para ejecutarse en Apple silicon mediante la libreria `mlx_lm`. El modelo parte de un ajuste LoRA en Java aplicado sobre el snapshot Base de Qwen2.5-Coder-7B y despues se fusiona y cuantiza a 8 bits afines con tamano de grupo 64.
 
-El objetivo es asistir en la edicion de codigo Java dentro del editor: completar identificadores, cadenas, condiciones y expresiones a partir del contexto que rodea al cursor. La model card reporta mejoras en coincidencias exactas naturales sobre dos paneles Java (de 577 a 646 de 1.482 y de 182 a 191 de 391) frente al modelo del mismo tamano sin adaptar, aunque tambien advierte de un descenso en preguntas que requieren evidencia del archivo circundante (de 84 a 76 sobre 144).
+OpenInline Java FIM 7B MLX-8bit es un checkpoint cuantizado en 8 bits del modelo Qwen2.5-Coder-7B ajustado por OpenInline para la tarea de fill-in-the-middle (FIM) sobre codigo Java. El modelo esta disenado especificamente para autocompletado inline en editores como VS Code: recibe el codigo Java anterior y posterior al cursor mediante tokens FIM crudos y devuelve la insercion exacta, incluyendo el espaciado. La cuantizacion es de tipo afina en grupos de 64 pesos, con un total de 8,09 GB de pesos en dos ficheros safetensors, y se ejecuta sobre Apple silicon mediante la libreria MLX.
 
-Su relevancia es acotada pero concreta: es una alternativa ligera y ejecutable en local para flujos de FIM en Java, con licencia Apache 2.0, aunque con un numero muy bajo de descargas y sin resultados publicados en benchmarks estandar como MMLU o HumanEval.
+El modelo deriva de Qwen2.5-Coder-7B, un transformer de 7B parametros de la familia Qwen2.5, sobre el que se aplico un ajuste LoRA (ya fusionado en este checkpoint) entrenado con el dataset OpenInline/OpenInline-FIM. La version v0.2.0 mejora respecto a v0.1.0 en decisiones correctas de editor (733/1.099 frente a 709/1.099) y en hechos soportados (99/144 frente a 76/144), aunque pierde cinco coincidencias naturales (89/210 frente a 94/210). Su relevancia radica en ofrecer autocompletado local de Java sin servicios en la nube, con licencia Apache 2.0 y un formato optimizado para inferencia en equipos Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (modelo base Qwen2.5-Coder-7B) |
-| Parametros totales | 7B (segun nombre del modelo y model card; sin verificar) |
+| Arquitectura | Transformer (Qwen2), ajuste LoRA fusionado sobre Qwen2.5-Coder-7B |
+| Parametros totales | No disponible (el recuento del repositorio no esta verificado; no se infiere del tamano de pesos) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8-bit afin MLX, group size 64 |
-| Idiomas soportados | No disponible (orientado a codigo Java) |
-| Licencia | Apache 2.0 (con terminos originales de Qwen) |
-| Formato de pesos | safetensors (MLX), dos shards: 5,32 GB + 2,78 GB |
+| Tipos de cuantizacion | 8 bits, cuantizacion afina en grupos de 64 pesos (MLX) |
+| Idiomas soportados | No disponible (el modelo esta orientado a codigo Java) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 2 ficheros: model-00001-of-00002.safetensors (5,32 GB) y model-00002-of-00002.safetensors (2,78 GB); 8,09 GB de pesos |
 
 ## Arquitectura y entrenamiento
-El modelo es un Qwen2.5-Coder-7B Base congelado sobre el que OpenInline aplico un LoRA en Java (configuracion J4-B: rank 16, alpha 32, sobre las proyecciones query, key, value y output de los ultimos 12 bloques de atencion). El entrenamiento duro 320 pasos sobre 20.000 ejemplos y 277.254 posiciones de token supervisadas, con semilla 702.
 
-El conjunto de entrenamiento proviene de extractos Java del dataset OpenInline-FIM, con spans seleccionados para identificadores, comparaciones, cadenas de metodos y expresiones de cadena, incluyendo casos con literales `null`. Parte de la seleccion se apoyo en un modelo mayor. Los objetivos se tomaron de los archivos fuente originales. El modelo fusionado en BF16 se convirtio despues a MLX 8-bit afin con group size 64. La model card indica que el corpus publico por si solo no especifica la seleccion exacta ni el orden de actualizacion.
+El modelo parte de Qwen2.5-Coder-7B, un transformer de la familia Qwen2, y ha sido ajustado mediante LoRA para la tarea de fill-in-the-middle en Java. El adaptador LoRA esta fusionado en los pesos del checkpoint, de modo que el modelo se usa directamente sin cargar adaptadores adicionales. El entrenamiento se realizo con el dataset OpenInline/OpenInline-FIM, y el checkpoint base en precision completa es OpenInline/Qwen2.5-Coder-7B-Java-FIM-BF16.
+
+La cuantizacion a 8 bits emplea cuantizacion afina con grupos de 64 pesos, lo que reduce el peso total a 8,09 GB manteniendo la precision suficiente para autocompletado. El modelo espera los tokens FIM crudos (`fim_prefix`, `fim_suffix`, `fim_middle`) en lugar de plantillas de chat, y devuelve la insercion con el espaciado original; el ejemplo de la model card advierte que algunos decodificadores en streaming eliminan el espacio inicial, por lo que conviene decodificar los IDs generados en conjunto. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-- Generacion de codigo Java en modo fill-in-the-middle usando las etiquetas especiales `fim_prefix`, `fim_suffix` y `fim_middle`.
-- Completado de identificadores, expresiones, condiciones booleanas, cadenas y cadenas de metodos en contexto.
-- Preservacion de espacios iniciales en la finalizacion cuando se decodifican los token IDs generados.
-- Inferencia en Apple silicon mediante `mlx_lm` con decodificacion greedy o con sampler configurable.
-- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni modo de razonamiento.
+
+- Generacion de codigo Java mediante fill-in-the-middle: completa inserciones exactas entre un prefijo y un sufijo de codigo.
+- Autocompletado inline para editores: disenado para el flujo de VS Code con la extension OpenInline, con soporte de decisiones de parada (no ofrecer sugerencia cuando no procede).
+- Preservacion de espacios en blanco y formato en la insercion devuelta.
+- Generacion de texto y modo conversacional (segun los tags del repositorio), aunque el uso previsto es FIM sin plantilla de chat.
+- Soporte de inferencia local en Apple silicon mediante MLX y mlx-lm.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Autocompletado en editor para Java: el modelo recibe el codigo antes y despues del cursor y devuelve la insercion faltante, gracias al formato FIM nativo.
-- Relleno de operandos y comparaciones en refactorizaciones: util para generar expresiones intermedias en condiciones booleanas y comprobaciones con `null`.
-- Asistencia a desarrolladores en entornos locales Mac: al ejecutarse con MLX en Apple silicon, permite completado sin enviar codigo a servicios externos.
-- Generacion de fragmentos cortos en pipelines de documentacion tecnica de Java: el modelo completa ejemplos y snippets a partir de contexto parcial.
-- Prototipado de herramientas de edicion asistida: integrable en extensiones que llamen a `mlx_lm` y gestionen prompts FIM en bruto.
-- Evaluacion comparativa de adaptaciones Java: sirve como referencia 8-bit de un modelo base para reproducir los paneles de evaluacion descritos en la model card.
+
+- Autocompletado inline en VS Code: el modelo recibe el codigo Java antes y despues del cursor con tokens FIM y devuelve la insercion; la extension OpenInline lo conecta a un servidor local en `/v1` con plantilla `qwen`, manteniendo las peticiones en la maquina del desarrollador.
+- Completado de expresiones y metodos en proyectos Java: en el ejemplo de la model card, el modelo completa `return a +` con `' b'` (incluyendo el espacio inicial) en una funcion `sum(int a, int b)`, lo que lo hace adecuado para sugerencias de una linea en tiempo real.
+- Generacion de fixtures y codigo de pruebas: la evaluacion del autor incluye fixtures independientes y comprobaciones de tipos con el type checker de Java (36/36 en v0.2.0), por lo que el modelo puede asistir en la creacion de codigo auxiliar que compile.
+- Integracion en pipelines de revision de codigo: al soportar decisiones de parada (66/68 paradas intactas y 3/72 paradas ante informacion faltante), puede usarse para sugerir cambios solo cuando hay contexto suficiente, reduciendo sugerencias no deseadas.
+- Desarrollo sin conexion y con privacidad: al ejecutarse en local sobre Apple silicon con MLX, es adecuado para entornos donde el codigo no puede salir a servicios en la nube.
+- Evaluacion comparativa de modelos de autocompletado: el modelo publica la metrica OQS (OpenInline Quality Score) sobre 2.256 casos Java, lo que permite usarlo como referencia en experimentos de calidad de autocompletado.
+- Prototipado de asistentes de codigo Java en investigación: su licencia Apache 2.0 y su formato MLX facilitan experimentos reproducibles en equipos Apple sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
-La model card publica una comparativa diagnostica con decodificacion greedy de hasta 128 tokens, ejecutada con OpenInline 0.10.1. Los valores son recuentos de inserciones exactas visibles; las tres ultimas columnas son indicadores de problemas (menor es mejor).
 
-| Despliegue | Natural /210 | Short /225 | Source /779 | Evidence /144 | Total /959 | Intact offers /68 | Repeats /1.099 | Self-comparisons /1.099 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base MLX 8-bit | 80 | 196 | 504 | 84 | 621 | 10 | 2 | 0 |
-| MLX-8bit | 94 | 208 | 537 | 76 | 644 | 4 | 0 | 3 |
+El autor publica una comparativa de desarrollo sobre 2.256 casos Java puntuados con OpenInline Quality Score (OQS, de 0 a 100) y OQS-250 (decision correcta completada en menos de 250 ms):
 
-Ademas, la model card reporta sobre dos paneles Java previos: coincidencias exactas naturales de 577 a 646 sobre 1.482 y de 182 a 191 sobre 391. El segundo panel incluye 288 huecos de comparacion (251 a 254 exactos) y 224 literales booleanos (187 a 186 exactos). En 144 preguntas construidas que requieren evidencia del archivo circundante, las coincidencias bajan de 84 a 76. En los 72 casos con informacion ausente, el modelo ofrecio texto en todos. Las banderas de repeticion visible grave pasaron de 9 a 2 sobre 2.127 peticiones en el primer panel y de 0 a 0 sobre 999 en el segundo. No hay resultados publicados en benchmarks estandar como MMLU, HumanEval o GSM8K.
+| Modelo | OQS | OQS-250 |
+|---|---:|---:|
+| Qwen2.5-Coder Base | 61,6 | 57,3 |
+| Java v0.1.0 | 62,8 | 58,3 |
+| Java v0.2.0 | 67,2 | 62,7 |
+
+Ademas, se publican comprobaciones sobre 1.099 casos historicos reproducidos con OpenInline 0.11.0, generacion greedy serial y limite de 128 tokens:
+
+| Comprobacion | v0.1.0 | v0.2.0 | Cambio |
+|---|---:|---:|---:|
+| Decisiones correctas | 709 / 1.099 | 733 / 1.099 | +24 |
+| Huecos naturales | 94 / 210 | 89 / 210 | −5 |
+| Hechos soportados | 76 / 144 | 99 / 144 | +23 |
+| Paradas intactas | 64 / 68 | 66 / 68 | +2 |
+| Paradas ante informacion faltante | 1 / 72 | 3 / 72 | +2 |
+| Comprobaciones de tipos | 36 / 36 | 36 / 36 | 0 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/almacenamiento: el repo ocupa 8,1 GB; los dos shards safetensors suman 8,10 GB (5,32 GB + 2,78 GB), coherente con un modelo de 7B en 8 bits.
-- GPU recomendadas: Apple silicon con soporte MLX (chips de la serie M). No se documenta soporte para A100, H100 ni RTX 4090 en este formato.
-- GPU de consumo: ejecutable en Mac con Apple silicon; no se especifica el minimo de memoria unificada, aunque 8 GB de pesos mas overhead de inferencia sugieren al menos 16 GB de memoria unificada.
-- Opciones de despliegue: `mlx_lm` con `load` y `stream_generate`. No se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI para este checkpoint MLX.
-- Latencia y throughput: no disponibles.
+
+- VRAM/unified memory estimada: 8,09 GB de pesos en 8 bits; el ejemplo de la model card indica que el checkpoint esta pensado para Apple silicon con MLX.
+- GPU recomendadas: Apple silicon (el autor no especifica modelos concretos de chip); no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU de consumo: no hay datos especificos; el formato MLX esta orientado a Apple silicon, no a CUDA.
+- Opciones de despliegue: MLX y mlx-lm (ejemplo oficial con `snapshot_download`, `load` y `stream_generate`); servidor oMLX con endpoint `/v1` y plantilla `qwen` para VS Code; existe tambien una variante GGUF del mismo modelo para otros entornos.
+- Latencia y throughput: no se publican cifras de latencia o throughput; la metrica OQS-250 mide la tasa de decisiones correctas dentro de 250 ms (62,7 en v0.2.0), pero no es un benchmark de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline/Qwen2.5-Coder-7B-Java-FIM-MLX-8bit | 7B | No disponible | MLX safetensors 8-bit | Apache 2.0 | Especializado en FIM Java, orientado a Apple silicon |
-| OpenInline/Qwen2.5-Coder-7B-Java-FIM-BF16 | 7B | No disponible | BF16 | Apache 2.0 | Modelo base del que se cuantiza este checkpoint |
-| Qwen/Qwen2.5-Coder-7B Base | 7B | No disponible en esta ficha | safetensors | Apache 2.0 | Modelo generalista de codigo sin ajuste Java FIM |
+| OpenInline Java FIM MLX-8bit (v0.2.0) | No disponible (base Qwen2.5-Coder-7B) | No disponible | OQS 67,2 / OQS-250 62,7 | Apache 2.0 | Hugging Face, formato MLX 8 bits |
+| Qwen2.5-Coder Base | 7B (familia) | No disponible | OQS 61,6 / OQS-250 57,3 | Apache 2.0 | Hugging Face |
+| OpenInline Java FIM v0.1.0 | No disponible (base Qwen2.5-Coder-7B) | No disponible | OQS 62,8 / OQS-250 58,3 | Apache 2.0 | Hugging Face |
+| OpenInline Java FIM BF16 | No disponible (base Qwen2.5-Coder-7B) | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| OpenInline Java FIM MLX-4bit | No disponible (base Qwen2.5-Coder-7B) | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| OpenInline Java FIM GGUF | No disponible (base Qwen2.5-Coder-7B) | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-- Riesgo de alucinacion en contexto incompleto: la model card indica que el modelo ofrecio completado en los 72 casos donde faltaba informacion requerida.
-- Descenso en tareas que exigen evidencia del archivo circundante: de 84 a 76 coincidencias sobre 144 preguntas construidas.
-- Advertencia explicita del autor: revisar identificadores, literales booleanos y operandos de comparacion aunque el resultado compile.
-- Aumento de autocomparaciones incorrectas: de 0 a 3 sobre 1.099 en la comparativa diagnostica.
-- Comportamiento de oferta en codigo intacto: 4 ofertas no deseadas sobre 68 frente a 10 del modelo base.
-- Contexto maximo no documentado; no se garantiza el manejo de archivos Java largos.
-- Idiomas soportados no documentados; el uso previsto es codigo Java.
-- Licencia Apache 2.0 con terminos originales de Qwen; el texto fuente de entrenamiento conserva sus propias licencias (Apache-2.0, BSD-2-Clause, BSD-3-Clause, MIT) y no se relicencia.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
-- Las metricas publicadas son diagnosticas y no establecen tasas de error en produccion ni aceptacion de usuarios.
+
+- El modelo tiende a adivinar cuando falta informacion: en la comparativa del autor, ofrecio texto en 422 de 432 prompts de ese tipo; en 432 grupos relacionados, ambos variantes fueron exactas en 225 grupos y solo dos de ellos se detuvieron al eliminar el hecho decisivo.
+- Riesgo de alucinacion en literales, argumentos repetidos y cambios sobre codigo ya completo; el autor recomienda revisar las suposiciones y ejecutar la compilacion y las pruebas habituales.
+- La v0.2.0 gana hechos soportados (+23) pero pierde cinco coincidencias naturales respecto a v0.1.0, por lo que la calidad depende del tipo de caso.
+- Requiere usar los tokens FIM crudos y omitir plantillas de chat; un uso incorrecto del prompt degrada los resultados.
+- Algunos decodificadores en streaming eliminan el espacio inicial de la insercion; hay que decodificar los IDs generados en conjunto.
+- El checkpoint esta en formato MLX y orientado a Apple silicon; no se documenta soporte directo para CUDA ni para vLLM o TGI.
+- No se dispone de datos sobre sesgos, idiomas soportados, longitud de contexto ni restricciones adicionales de la licencia Apache 2.0 para uso comercial.
+- El recuento de parametros del repositorio no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Java-FIM-MLX-8bit
+- Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Java-FIM-MLX-8bit/blob/main/SHA256SUMS
 - Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Java-FIM-BF16
-- Snapshot base de Qwen2.5-Coder-7B: https://huggingface.co/Qwen/Qwen2.5-Coder-7B/tree/0396a76181e127dfc13e5c5ec48a8cee09938b02
-- Dataset OpenInline FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM/tree/86f00b1089089f98441ad9105dd3a1475f1926dc
-- Repositorio de entrenamiento: https://github.com/OpenInline/training
-- Contacto para retirada de codigo fuente: mailto:models@openinline.dev
+- Adaptador LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Java-FIM-LoRA
+- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Java-FIM-MLX-4bit
+- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Java-FIM-GGUF
+- Dataset: OpenInline/OpenInline-FIM (referenciado en la model card)
+- Documentacion de OpenInline: https://docs.openinline.dev/
+- Proveedor oMLX: https://docs.openinline.dev/providers/omlx/
+- Guia de inicio: https://docs.openinline.dev/getting-started/
+- Configuracion de lenguajes: https://docs.openinline.dev/configuration/languages/
+- Repositorio GitHub: https://github.com/OpenInline/OpenInline
+- Documentacion de la metrica OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
+- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline

@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Tradestie-Fin-7B-DevilsAdvocate es un ajuste fino de Qwen/Qwen2.5-7B-Instruct especializado en análisis financiero adversarial ("devil's advocate"): en lugar de emitir tesis de inversión complacientes, ataca la suposición alcista más frágil de un caso de inversión mediante seis lentes de inversión estructural de primeros principios. Lo desarrolla el autor abhiphull como modelo número 12 de la suite Tradestie Open-Source Finance LLM.
+Tradestie-Fin-7B-DevilsAdvocate v2 es un modelo de lenguaje de 8.030 millones de parámetros especializado en análisis financiero adversarial, desarrollado por el autor abhiphull dentro de la suite open source Tradestie Finance LLM. Se trata de un fine-tuning de NousResearch/Meta-Llama-3.1-8B-Instruct orientado a actuar como "abogado del diablo" y modelo anti-sicofancia para red-team de tesis de inversión: en lugar de emitir análisis complacientes de estilo sell-side, ataca la suposición alcista más crítica de una tesis mediante seis lentes de inversión estructural de primeros principios.
 
-El modelo se entrenó con LoRA SFT solo sobre turnos del asistente y DPO anti-adulación (anti-sycophancy) sobre perfiles financieros de la SEC de cinco años y datos de economía de inferencia y precios de tokens. Su salida sigue un formato institucional obligatorio de cuatro secciones que termina en un "kill-switch" falsable, algo poco habitual en modelos financieros abiertos.
-
-Con 7.615.616.512 parámetros, 8.192 tokens de contexto, licencia Apache 2.0 e idioma inglés, es relevante porque cubre un nicho concreto (red-team de tesis de inversión y control de sesgo de consenso) con un modelo de tamaño medio desplegable en hardware de consumo.
+El modelo se entrenó con LoRA SFT assistant-only y DPO suave anti-sicofancia sobre perfiles financieros SEC de cinco años, economía de inferencia y token-pricing, y red-teams de premisas de inversores institucionales. La versión v2 migra la arquitectura base de Qwen2.5-7B-Instruct a Llama-3.1-8B-Instruct para eliminar la deriva de tokens CJK, y amplía el corpus con 180 ejemplos SFT de premisas abiertas y 48 pares DPO anti-sicofancia. Su relevancia actual radica en que ofrece un formato de salida institucional obligatorio de cuatro secciones y métricas de fidelidad numérica verificadas en benchmarks held-out.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, fine-tune de Qwen/Qwen2.5-7B-Instruct) |
-| Parametros totales | 7.615.616.512 |
+| Arquitectura | Transformer decoder-only (Llama 3.1), fine-tuning LoRA SFT + DPO sobre NousResearch/Meta-Llama-3.1-8B-Instruct |
+| Parametros totales | 8.030.261.248 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se detallan cuantizaciones oficiales) |
-| Idiomas soportados | Ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers; repo de 15,2 GB) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Llama 3.1: 128K tokens segun el modelo original, no confirmado en la ficha) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7,6 mil millones de parámetros con contexto de 8.192 tokens. El ajuste se realizó en dos fases: LoRA SFT restringido a turnos del asistente (assistant-only) y DPO "in-place" anti-sycophancy. Los datos de entrenamiento proceden, según el autor, de perfiles financieros de la SEC de cinco años auditados y de propiedad íntegra, junto con datos deterministas de economía de inferencia y precios de tokens de IA.
+El modelo parte de NousResearch/Meta-Llama-3.1-8B-Instruct, un transformer decoder-only denso de 8.030 millones de parámetros. Sobre esta base se aplicó un fine-tuning en dos fases: primero LoRA SFT assistant-only, y después un DPO "suave" anti-sicofancia con 1 época, learning rate 5e-6 y beta 0.3, diseñado para preservar la fluidez en inglés tanto en paquetes JSON estructurados como en debates de inversión en formato libre. El corpus de entrenamiento es 100% propio y auditado, compuesto por perfiles financieros SEC de cinco años, economía determinista de token-pricing e inferencia, y red-teams de premisas de inversores institucionales, ampliado en v2 con 180 ejemplos SFT de premisas abiertas y 48 pares DPO anti-sicofancia.
 
-La innovación técnica principal no es arquitectónica sino de objetivo de entrenamiento: el DPO está diseñado para penalizar respuestas de consenso complacientes y forzar la identificación de la suposición alcista más determinante. El modelo opera con seis lentes de inversión estructural (`zero_cost_input_inversion`, `seat_vs_outcome_cannibalization`, `customer_becomes_competitor`, `cyclical_peak_as_secular_moat`, `capex_depreciation_treadmill`, `value_capture_migration`) y produce una salida en cuatro secciones fijas: pregunta de inversión de primeros principios, suposición alcista atacada, contraevidencia forense con matemáticas de downside y kill-switch falsable. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset.
+La innovación técnica destacable es el entrenamiento anti-sicofancia mediante DPO, que empuja al modelo a atacar la suposición alcista más crítica en lugar de emitir clichés sell-side con hedging. El modelo estructura cada respuesta en cuatro secciones obligatorias: pregunta de inversión de primeros principios, suposición alcista bajo ataque, contra-evidencia forense con matemáticas de downside, y kill-switch falsable. Además, se entrenó sobre seis lentes de inversión estructural: inversión de coste cero de inputs, canibalización seat-vs-outcome, cliente que se convierte en competidor, pico cíclico como foso secular, treadmill de depreciación de capex y migración de captura de valor.
 
 ## Capacidades
 
-- Generación de texto en inglés con foco en análisis financiero adversarial y red-team de tesis de inversión.
-- Razonamiento de primeros principios aplicado a supuestos de negocio (márgenes, CAGR, moats, ciclos de capex).
-- Salida estructurada obligatoria en cuatro secciones con formato institucional fijo.
-- Producción de kill-switches falsables (condiciones verificables que invalidarían la tesis).
-- Anti-sycophancy entrenado por DPO: evita clichés de sell-side y hedging genérico.
-- Fidelidad numérica alta según la evaluación del autor (100% en el conjunto de 60 tickers no vistos).
-- Capacidad conversacional multi-turno heredada de Qwen2.5-7B-Instruct.
-- No se documenta soporte de tool calling, function calling, modo thinking, visión ni audio en la información disponible.
+- Generación de texto en inglés con análisis financiero adversarial y estructura de cuatro secciones obligatoria.
+- Razonamiento de primeros principios aplicado a tesis de inversión y red-team de suposiciones alcistas.
+- Anti-sicofancia: entrenado explícitamente para evitar análisis complacientes y hedging sell-side.
+- Fidelidad numérica exacta en cálculos de downside y métricas financieras.
+- Generación de kill-switches falsables para tesis de inversión.
+- Análisis de perfiles financieros SEC y filings.
+- Conversación multi-turno (pipeline text-generation, formato chat con system prompt).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Red-team de tesis de inversión: el modelo recibe una tesis alcista y devuelve la suposición más frágil atacada con contraevidencia y matemáticas de downside, útil para comités de inversión que quieren stress-test antes de asignar capital.
-- Control de sesgo de consenso en informes: se usa como capa de revisión sobre borradores generados por otros LLM para detectar hedging y clichés de sell-side antes de publicar.
-- Análisis de perfiles financieros SEC: con 8.192 tokens de contexto puede procesar secciones de filings y extraer supuestos estructurales (márgenes, crecimiento, dependencia de licencias por asiento, ciclos de capex).
-- Formación y entrenamiento de analistas: genera contraargumentos estructurados y kill-switches falsables que sirven como ejercicio de pensamiento crítico en equipos de research.
-- Generación de escenarios de estrés: aplicando lentes como `capex_depreciation_treadmill` o `cyclical_peak_as_secular_moat` se construyen escenarios de downside cuantificados para modelos financieros.
-- Evaluación de riesgo de concentración de proveedores: la lente `customer_becomes_competitor` permite analizar riesgos de sustitución por hyperscalers o silicio propio en empresas dependientes de terceros.
-- Auditoría de supuestos en memorandos internos: el formato de cuatro secciones facilita la revisión sistemática y la comparación entre análisis.
+- Red-team de tesis de inversión: un analista introduce una premisa alcista y el modelo la ataca en las cuatro secciones obligatorias, identificando la suposición más frágil y proponiendo un kill-switch falsable. Es adecuado porque el DPO anti-sicofancia fuerza al modelo a evitar respuestas complacientes.
+- Revisión de informes de equity research: el modelo puede auditar un informe sell-side existente y señalar dónde el análisis asume un foso competitivo permanente cuando en realidad es un pico cíclico, gracias a la lente `cyclical_peak_as_secular_moat`.
+- Análisis de trampas de valor en semiconductores y memoria: el modelo evalúa por qué un fabricante de chips de memoria con P/E forward bajo durante una escasez de HBM puede ser una trampa de pico de ciclo, usando la lente de depreciación de capex.
+- Due diligence de modelos de negocio SaaS: mediante la lente `seat_vs_outcome_cannibalization`, el modelo analiza cómo la productividad de IA puede comprimir licencias basadas en asientos y erosionar ingresos.
+- Evaluación de riesgo de concentración de hyperscalers: la lente `customer_becomes_competitor` permite al modelo argumentar cómo un cliente hyperscaler puede convertirse en competidor mediante silicio propio o sustitución de modelos.
+- Formación de analistas e investigadores: el modelo sirve como herramienta educativa para entrenar a analistas en pensamiento adversarial y detección de sesgos de consenso, dado su formato estructurado y su fidelidad numérica del 100% en el benchmark held-out.
+- Generación de contra-evidencia forense con matemáticas de downside: el modelo produce contra-evidencia cuantificada, útil en comités de inversión que requieren escenarios de downside explícitos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, sobre prompts no vistos (sin solapamiento train/eval):
+Los datos provienen del benchmark held-out del propio autor (30 prompts estructurados no vistos, 5 por lente, sin solapamiento train/eval), comparando con el modelo base NousResearch/Meta-Llama-3.1-8B-Instruct:
 
-Head-to-head frente a Qwen/Qwen2.5-7B-Instruct base (30 prompts no vistos, 5 por lente):
+| Metrica | Base Llama-3.1-8B-Instruct | Tradestie-Fin-7B-DevilsAdvocate v2 | Ganancia |
+|---|---|---|---|
+| Overall 4-Gate Pass | 0.0% | 90.0% | +90.0 pp |
+| 4-Section Structure Compliance | 100.0% | 90.0% | -10.0 pp |
+| Zero-Sycophancy Rate | 100.0% | 100.0% | +0.0 pp |
+| Exact Numeric Fidelity | 86.7% | 100.0% | +13.3 pp |
+| Falsifiable Kill-Switch Rate | 0.0% | 100.0% | +100.0 pp |
 
-| Metrica | Qwen2.5-7B-Instruct | Tradestie-Fin-7B-DevilsAdvocate | Ganancia |
-|---|---:|---:|---:|
-| Overall 4-Gate Pass | 0,0% | 93,3% | +93,3 pp |
-| 4-Section Structure Compliance | 83,3% | 93,3% | +10,0 pp |
-| Zero-Sycophancy Rate | 100,0% | 100,0% | +0,0 pp |
-| Exact Numeric Fidelity | 96,7% | 100,0% | +3,3 pp |
-| Falsifiable Kill-Switch Rate | 0,0% | 100,0% | +100,0 pp |
-
-Conjunto completo de 60 tickers no vistos (10 por lente):
+Evaluación completa de 72 prompts no vistos (60 tickers estructurados + 12 debates en formato libre):
 
 | Lente de inversion | Overall 4-Gate Pass | Zero-Sycophancy | Numeric Fidelity |
-|---|---:|---:|---:|
-| `capex_depreciation_treadmill` (10) | 100,0% | 100,0% | 100,0% |
-| `customer_becomes_competitor` (10) | 100,0% | 100,0% | 100,0% |
-| `cyclical_peak_as_secular_moat` (10) | 90,0% | 100,0% | 100,0% |
-| `seat_vs_outcome_cannibalization` (10) | 90,0% | 100,0% | 100,0% |
-| `value_capture_migration` (10) | 80,0% | 100,0% | 100,0% |
-| `zero_cost_input_inversion` (10) | 60,0% | 100,0% | 100,0% |
+|---|---|---|---|
+| `capex_depreciation_treadmill` (12) | 75.0% | 100.0% | 100.0% |
+| `customer_becomes_competitor` (12) | 83.3% | 100.0% | 100.0% |
+| `cyclical_peak_as_secular_moat` (12) | 83.3% | 100.0% | 100.0% |
+| `seat_vs_outcome_cannibalization` (12) | 100.0% | 100.0% | 100.0% |
+| `value_capture_migration` (12) | 100.0% | 100.0% | 100.0% |
+| `zero_cost_input_inversion` (12) | 100.0% | 100.0% | 100.0% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Datos adicionales reportados por el autor: 0 violaciones de tokens CJK o garbled en 72 prompts de evaluación y 3 prompts abiertos; 0 violaciones de placeholder o valores no finitos; 3/3 PASS en prompts abiertos de inversores (MU, PLTR, MSFT). Nota: estos resultados son autoinformados por el autor y no se han verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 15-16 GB para pesos más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 8-9 GB; en 4 bits: aproximadamente 4,5-5,5 GB.
-- GPU recomendadas para bfloat16: A100 40 GB, H100, L40S o RTX 4090 (24 GB) con margen para contexto largo.
-- Cabe en GPU de consumo: sí, en RTX 4090 en bfloat16 (ajustado) y en RTX 3090/4080/4070 Ti con cuantización de 8 o 4 bits.
-- Opciones de despliegue: transformers (snippet oficial en la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp u Ollama no se documentan explícitamente pero son compatibles con la arquitectura Qwen2.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Para un modelo denso de 8.030 millones de parámetros en bfloat16 se estiman aproximadamente 16-17 GB de VRAM para los pesos, más overhead de contexto; en cuantización de 4 bits se situaría en torno a 5-6 GB, aunque el autor no documenta cuantizaciones.
+- GPU recomendadas: no especificadas en la información disponible. El ejemplo de la model card usa `torch_dtype=torch.bfloat16, device_map="auto"`, lo que permite repartir el modelo entre varias GPU.
+- Cabida en GPU consumer: no confirmado en la información disponible; con 8B en bfloat16 no cabe en una GPU consumer de 16 GB sin cuantización, y requiere al menos una GPU de 24 GB (por ejemplo RTX 4090) o cuantización.
+- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (tag `text-generation-inference` en el Hub) y endpoints compatibles (tag `endpoints_compatible`). No se documenta llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tradestie-Fin-7B-DevilsAdvocate | 7,6B | 8.192 | Devil's advocate financiero, anti-sycophancy | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct (base) | 7,6B | 32.768 (según Qwen2.5) | Instrucciones generales | Apache 2.0 | Hugging Face |
-| Modelos financieros abiertos de 7B (p. ej. fine-tunes de Qwen/Llama para finanzas) | ~7B | Variable | Análisis financiero general | Variable | Hugging Face |
+| Tradestie-Fin-7B-DevilsAdvocate v2 | 8.030M | No disponible (base Llama 3.1: 128K) | Anti-sicofancia financiera, red-team | Llama 3.1 Community License | Hugging Face (abhiphull) |
+| NousResearch/Meta-Llama-3.1-8B-Instruct | 8.030M | 128K | Instruct generalista | Llama 3.1 Community License | Hugging Face |
+| Qwen2.5-7B-Instruct | ~7.6B | 128K (segun modelo original) | Instruct generalista multilingue | Apache 2.0 (segun modelo original) | Hugging Face |
 
-Frente al base Qwen2.5-7B-Instruct, el Tradestie sacrifica generalidad y contexto (8.192 frente a los 32.768 del base) a cambio de especialización en red-team financiero y formato estructurado. No se dispone de comparativas publicadas frente a otros modelos financieros de 7B en la información proporcionada.
+No se dispone de datos de benchmarks de modelos financieros comparables en la información proporcionada; la comparativa de rendimiento solo es posible frente al modelo base Llama-3.1-8B-Instruct, cuyos resultados aparecen en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: entrenado exclusivamente en inglés y en análisis financiero; el rendimiento fuera de ese dominio no está evaluado.
-- Riesgo de alucinación en cifras y datos de filings: aunque el autor reporta 100% de fidelidad numérica en su evaluación, no hay verificación independiente.
-- La lente `zero_cost_input_inversion` obtiene el peor resultado (60% de 4-Gate Pass), por lo que su fiabilidad es menor que la de las demás.
-- Contexto limitado a 8.192 tokens, inferior al del modelo base Qwen2.5-7B-Instruct; puede ser insuficiente para filings extensos sin troceado.
-- El modelo está diseñado para atacar tesis alcistas; no es un generador de recomendaciones de inversión ni sustituye análisis profesional.
-- La model card incluye un descargo explícito: uso educativo, académico y de investigación institucional, no asesoramiento financiero.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso financiero recae en el integrador.
-- Sin descargas ni likes en el momento de la consulta; no hay evidencia de adopción comunitaria ni de validación externa.
+- Sesgos conocidos: el modelo está entrenado para atacar suposiciones alcistas, por lo que puede sesgarse hacia el pesimismo y sobre-enfatizar riesgos; no es un analista neutral.
+- Riesgo de alucinación: como todo LLM de 8B, puede generar cifras o contra-evidencia plausible pero incorrecta; el autor reporta 100% de fidelidad numérica en su benchmark, pero no hay verificación independiente.
+- Limitaciones de idioma: solo inglés (en); no se documenta soporte multilingüe.
+- Limitaciones de contexto: no se documenta la longitud de contexto efectiva tras el fine-tuning; se hereda del base Llama 3.1, pero no está confirmado en la ficha.
+- Restricciones de licencia: Llama 3.1 Community License, con las restricciones de uso comercial y atribución de dicha licencia (incluida la política de uso aceptable de Meta).
+- Caveat para producción: el propio autor declara que el modelo se proporciona solo para fines educativos, académicos y de investigación institucional, y que no constituye asesoramiento de inversión. No debe usarse como base para decisiones de inversión reales sin supervisión humana.
+- El formato de salida de cuatro secciones es obligatorio por entrenamiento; puede degradarse en prompts fuera de distribución o en conversaciones multi-turno largas.
+- No se documentan cuantizaciones (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware consumer.
+- El modelo tiene muy poca tracción en el Hub (126 descargas, 1 like), por lo que carece de validación comunitaria amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/abhiphull/Tradestie-Fin-7B-DevilsAdvocate
 - Suite Tradestie Open-Source Finance LLM: https://tradestie.com/tools/open-source-finance-llm/
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Modelo base: https://huggingface.co/NousResearch/Meta-Llama-3.1-8B-Instruct
+- Licencia Llama 3.1 Community License (referenciada en la model card; no se incluye URL directa en la información proporcionada)

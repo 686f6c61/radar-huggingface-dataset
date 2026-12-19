@@ -2,90 +2,116 @@
 
 ## Resumen
 
-Noor Vision v1.0 es un Vision Transformer (ViT) de 4.771.082 parámetros entrenado desde cero (inicialización aleatoria, sin preentrenamiento ni destilación) para clasificación de imágenes de 32x32 píxeles en las 10 clases de CIFAR-10. Lo desarrolla Noorullah Zamindar bajo el alias Noor-Khan, dentro de una cartera de modelos diminutos que incluye Noor Nano v1.0 (10,5 M, texto) y Noor Mini v1.0 (25,2 M, texto); este es el primer modelo de visión de la serie.
+Noor Vision v1.0 es un Vision Transformer (ViT) de 4.771.082 parámetros entrenado desde cero por Noorullah Zamindar (Noor-Khan) sobre el conjunto de datos CIFAR-10. Forma parte del portfolio de modelos pequenos del autor, junto a Noor Nano v1.0 (10,5M, texto), Noor Mini v1.0 (25,2M, texto) y Noor Wiki v1.0 (25,2M, WikiText-2), y es el primer modelo de vision de la serie.
 
-El modelo no es un sistema de visión de propósito general: su alcance declarado es la clasificación de imágenes pequeñas y el valor didáctico de documentar el entrenamiento de un ViT de principio a fin. La arquitectura sigue el diseño canónico de ViT con parches de 4x4, 6 capas, dimensión 256, 8 cabezas de atención, MLP GELU de 1024, embedding posicional aprendido, token de clase y pre-LayerNorm.
+El modelo resuelve una tarea acotada: clasificacion de imagenes de 32x32 pixeles en 10 clases (avion, automovil, pajaro, gato, ciervo, perro, rana, caballo, barco y camion). No es un modelo de vision general ni un modelo multimodal: no procesa lenguaje natural, no tiene capacidades de generacion de texto ni de instrucciones, y su unico proposito declarado es la clasificacion de imagenes pequenas y el aprendizaje de como se entrena un ViT de extremo a extremo.
 
-Es relevante ahora únicamente como referencia educativa y como ejemplo de modelo reproducible en hardware de consumo (una RTX 4060). Conviene señalar una advertencia importante: según su propia model card, el modelo **aún no ha sido entrenado**; la ejecución de entrenamiento estaba planificada para el 28 de noviembre de 2026 y los resultados de evaluación figuran como TBD (pendientes). Los pesos publicados, por tanto, no corresponden a un clasificador con rendimiento verificado.
+Su relevancia es limitada pero clara en el ambito educativo y de prototipado: sirve como referencia reproducible de un pipeline completo de entrenamiento de ViT (arquitectura, hiperparametros, datos y resultados publicados) con una huella de computo minima (unos 50 minutos en una GPU de portatil RTX 5060).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT): 6 capas, d_model 256, 8 cabezas, MLP GELU 1024, parche 4x4, embedding posicional aprendido, token de clase, pre-LayerNorm |
-| Parámetros totales | 4.771.082 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificación de imágenes; entrada fija 32x32 px) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (solo nombres de clase en inglés) |
+| Arquitectura | Vision Transformer (ViT), 6 capas, d_model 256, 8 cabezas, MLP GELU de 1024, patch 4x4, embedding posicional aprendido, token de clase, pre-LayerNorm |
+| Parametros totales | 4.771.082 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de imagen 32x32 con parches 4x4) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (solo nombres de clase en ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería PyTorch); el código de inferencia del repo espera checkpoints .pt |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-Transformer de visión estándar aplicado a imágenes de 32x32 con parches de 4x4 (64 tokens por imagen), dimensión de modelo 256, 6 capas de encoder con pre-LayerNorm, 8 cabezas de atención y MLP de 1024 con activación GELU. Usa embedding posicional aprendido y token de clase para la cabeza de clasificación sobre 10 clases. No incorpora innovaciones como atención lineal, decodificación especulativa o arquitecturas híbridas SSM.
+El modelo es un Vision Transformer clasico: divide la imagen de 32x32 en parches de 4x4 (64 parches por imagen), los proyecta a un espacio de dimension 256, anade un embedding posicional aprendido y un token de clase, y pasa la secuencia por 6 capas de atencion con 8 cabezas, normalizacion pre-LayerNorm y un MLP con activacion GELU de dimension 1024. La cabeza de clasificacion produce 10 logits, uno por clase de CIFAR-10.
 
-El entrenamiento declarado parte de inicialización aleatoria con AdamW (lr 3e-3), scheduler coseno, 500 pasos de warmup, precisión bf16, batch 256 y 50 épocas sobre CIFAR-10 (45.000 imágenes de train, 5.000 de validación, 10.000 de test). El hardware objetivo es una NVIDIA GeForce RTX 4060 con Windows 11, Python 3.11 y PyTorch con CUDA. No hay RLHF, DPO, instrucción tuning ni alineación de seguridad. El tiempo de entrenamiento figura como TBD.
+El entrenamiento se realizo desde inicializacion aleatoria (sin preentrenamiento, sin fine-tuning y sin destilacion de otro modelo) sobre CIFAR-10: 45.000 imagenes de entrenamiento, 5.000 de validacion y 10.000 de test. Se uso AdamW con learning rate 3e-3, schedule coseno con 500 pasos de warmup, precision bf16, batch de 256 y 50 epocas (8.800 pasos), completadas en unos 50 minutos (aproximadamente 60 segundos por epoca) en una NVIDIA GeForce RTX 5060 Laptop GPU con 8,55 GB de VRAM bajo Windows 11, Python 3.11.9 y torch 2.15.0+cu132. No se menciona RLHF, DPO ni ninguna tecnica de alineacion; no aplica en un modelo de clasificacion.
 
 ## Capacidades
 
-- Clasificación de imágenes de 32x32 píxeles en 10 clases: airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck.
-- Única tarea soportada: image-classification; no genera texto ni descripciones.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Multilingüismo: no disponible; las etiquetas de clase están solo en inglés.
-- Sin modo thinking, sin visión de alta resolución, sin audio, sin OCR.
-- Valor didáctico: código de entrenamiento e inferencia reproducibles en una GPU de consumo.
+- Clasificacion de imagenes de 32x32 pixeles en 10 clases de CIFAR-10: airplane, automobile, bird, cat, deer, dog, frog, horse, ship y truck.
+- Inferencia sobre una sola imagen o sobre lotes (el script de inferencia del proyecto admite `--num-samples` y `--image`).
+- Salida de logits/clase predicha en ingles; no genera texto ni descripciones.
+- Sin soporte de tool calling ni function calling.
+- Sin soporte de agentes ni razonamiento multi-paso.
+- Sin capacidades multilingues: las etiquetas de clase estan solo en ingles.
+- Sin modo de razonamiento (thinking), sin vision multimodal, sin audio ni video.
+- Sin preentrenamiento ni instruction tuning: es un clasificador puro entrenado desde cero.
 
 ## Casos de uso
 
-- Docencia y aprendizaje de ViT: reproducción completa del pipeline (carga de CIFAR-10, definición del modelo, bucle de entrenamiento con AdamW y scheduler coseno) en una sola GPU de consumo, útil para cursos de deep learning.
-- Prototipado de clasificadores de imágenes minúsculas: como punto de partida para datasets propios de 32x32 (iconos, miniaturas, señales simples), sustituyendo la cabeza de clasificación.
-- Experimentos de ablación a pequeña escala: comparar variantes de parche, número de capas o schedule de learning rate con un coste computacional mínimo.
-- Benchmark de infraestructura: medir throughput y latencia de un ViT de 4,8 M de parámetros en GPUs modestas (RTX 4060 y similares) antes de escalar a modelos mayores.
-- Pruebas de integración de pipelines de clasificación: validar el cableado de un servicio de inferencia (preprocesado, batch, salida de logits) con un modelo ligero y de licencia permisiva.
-- Base para fine-tuning en clasificación de imágenes de bajo coste: al ser MIT y entrenado desde cero, sirve como inicialización en dominios con imágenes de 32x32 cuando no se quiere depender de pesos con licencias más restrictivas.
+- Clasificacion rapida de miniaturas 32x32 en prototipos: util para validar un pipeline de datos de imagen en resolucion muy baja antes de invertir en un modelo mayor; el modelo cabe en cualquier GPU y la inferencia es inmediata.
+- Educacion y formacion en Vision Transformers: el proyecto publica arquitectura, hiperparametros, curva de entrenamiento y resultados por clase, lo que lo convierte en una referencia reproducible para explicar el entrenamiento de un ViT desde cero en menos de una hora.
+- Pruebas de integracion de pipelines PyTorch: al ser un checkpoint pequeno con licencia MIT, sirve como modelo de humo (smoke test) para verificar carga de pesos, preprocesado y servido de un endpoint de clasificacion.
+- Benchmark de infraestructura de inferencia: con 4,8M de parametros es adecuado para medir latencia base, throughput y overhead de frameworks (TorchScript, ONNX, etc.) sin que el modelo sea el cuello de botella.
+- Clasificacion de recortes de baja resolucion en entornos con recursos muy limitados (CPU, dispositivos embebidos): el modelo ocupa pocos megabytes y puede ejecutarse sin GPU.
+- Filtrado preliminar de imagenes en datasets de investigacion: para separar categorias gruesas (vehiculos frente a animales, por ejemplo) en fases tempranas de curación de datos, aceptando la precision limitada del modelo.
+- Demostraciones docentes de comparacion de arquitecturas: permite contrastar un ViT pequeno con CNN clasicas sobre CIFAR-10 usando los mismos datos y presupuesto de computo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la evaluación está pendiente (TBD) porque el modelo aún no se ha entrenado; la línea base aleatoria es del 10 % de accuracy en 10 clases.
+Resultados publicados por el autor en la model card (entrenamiento del 29 de noviembre de 2026, 50 epocas sobre CIFAR-10):
 
-| Split | Accuracy |
+| Split | Loss | Accuracy |
+|---|---|---|
+| Validacion | 0.7557 | 0.7534 |
+| Test | 0.7547 | 0.7542 |
+
+Evolucion del entrenamiento: train loss de 2,29 a 0,5032; train accuracy de 0,148 a 0,819. Val accuracy en la epoca 1: 0,4072; epoca 8: 0,4566; epoca 48: 0,7508; epoca 50: 0,7534. La linea base aleatoria es del 10 %.
+
+Precision por clase en test:
+
+| Clase | Accuracy |
 |---|---|
-| Validación | TBD |
-| Test | TBD |
+| airplane | 0.787 |
+| automobile | 0.843 |
+| bird | 0.659 |
+| cat | 0.540 |
+| deer | 0.732 |
+| dog | 0.697 |
+| frog | 0.828 |
+| horse | 0.787 |
+| ship | 0.849 |
+| truck | 0.820 |
+
+La clase mas dificil es cat (0,540), coherente con la confusion esperada entre gato y perro. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy inferior a 1 GB en fp32 (4,77 M de parámetros ≈ 19 MB de pesos); en bf16 ≈ 10 MB. El cuello de botella es el batch de imágenes, no los pesos.
-- GPU recomendadas: cualquier GPU con soporte CUDA; el entrenamiento de referencia se hizo en una RTX 4060.
-- Cabe holgadamente en GPU de consumo: RTX 4060, RTX 3060, GTX 1660, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: PyTorch nativo (scripts del repo); no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imágenes).
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB; los pesos ocupan unos pocos megabytes (4,77M de parametros en bf16/fp32) y el pico depende del tamano de lote.
+- GPU recomendadas: cualquier GPU moderna sirve; el autor entreno en una NVIDIA GeForce RTX 5060 Laptop GPU con 8,55 GB de VRAM, pero el modelo es sobredimensionado para ese hardware.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (RTX 30xx/40xx/50xx, GTX 16xx) e incluso en CPU.
+- Opciones de despliegue: el proyecto usa PyTorch y un script `scripts/inference.py` con `--checkpoint`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de vision). Exportacion a TorchScript/ONNX no esta documentada en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Noor Vision v1.0 | 4,77 M | 32x32 px | Clasificación CIFAR-10 | MIT | Hugging Face (25 descargas) |
-| ViT-tiny (referencia estándar) | ~5,7 M | 224x224 px (parche 16) | Clasificación ImageNet | según implementación | Amplia |
-| DeiT-tiny | ~5,7 M | 224x224 px | Clasificación ImageNet | Apache 2.0 | Hugging Face |
-| ResNet-18 | ~11,7 M | 224x224 px | Clasificación ImageNet | BSD-3 | Amplia |
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia cualitativa, los modelos de la misma familia del autor son:
 
-La comparación es aproximada: Noor Vision opera a 32x32 px y solo sobre CIFAR-10, mientras que los modelos de referencia se entrenan en ImageNet a 224x224 y cuentan con pesos preentrenados verificados. No se dispone de métricas de Noor Vision para comparar rendimiento.
+| Modelo | Parametros | Modalidad | Datos | Licencia |
+|---|---|---|---|---|
+| Noor Vision v1.0 | 4.771.082 | Vision (clasificacion) | CIFAR-10 | MIT |
+| Noor Nano v1.0 | 10,5M | Texto | no disponible | no disponible |
+| Noor Mini v1.0 | 25,2M | Texto | no disponible | no disponible |
+| Noor Wiki v1.0 | 25,2M | Texto | WikiText-2 | no disponible |
+
+No se han publicado comparativas con ViTs de referencia (por ejemplo, ViT-Tiny o variantes de la literatura) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo no está entrenado según su propia model card: los pesos publicados no tienen accuracy verificada; no debe usarse en producción.
-- Capacidad muy limitada: 4,8 M de parámetros y solo imágenes de 32x32 px; confundirá clases similares (cat/dog, automobile/truck).
-- Sin preentrenamiento, sin instrucción tuning y sin alineación de seguridad.
-- Sesgos: los hereda de CIFAR-10 (composición, etiquetado y posibles sesgos de representación del dataset original).
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de predicciones erróneas con alta confianza por falta de calibración.
-- Solo etiquetas en inglés; no soporta otros idiomas.
-- Licencia MIT para el modelo, pero el dataset CIFAR-10 tiene su propia licencia: la model card recomienda consultarla antes de un uso comercial.
-- No apto para decisiones sensibles (médicas, legales, de seguridad) según el propio autor.
+- Tamano y datos muy limitados: 4,8M de parametros entrenados solo sobre imagenes CIFAR-10 de 32x32; la precision esta acotada por ambos factores.
+- Confusion entre clases similares: el autor advierte explicitamente de confusiones entre cat/dog y automobile/truck (cat obtiene 0,540 en test).
+- No es un modelo de vision general: no debe usarse para imagenes de mayor resolucion, deteccion de objetos, segmentacion ni tareas fuera de las 10 clases de CIFAR-10.
+- Sin preentrenamiento, sin instruction tuning y sin alineacion de seguridad: no hay garantias de robustez ante entradas fuera de distribucion.
+- Solo etiquetas en ingles; el modelo no procesa texto ni instrucciones.
+- No debe usarse para decisiones sensibles: el autor lo desaconseja de forma explicita.
+- Licencia del modelo MIT, pero los datos de entrenamiento (CIFAR-10) tienen su propia licencia; el autor recomienda consultar la licencia oficial del dataset antes de un uso comercial.
+- Riesgo de alucinacion en el sentido habitual no aplica (no genera texto), pero si existe riesgo de clasificacion erronea con alta confianza en imagenes ambiguas o fuera de dominio.
+- El repositorio figura con 0,0 GB de tamano y 51 descargas en el momento de la consulta; la disponibilidad de los pesos en el Hub debe verificarse antes de integrarlo en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Noor-Khan/noor-vision-v1.0
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (los resultados corresponden a la cantante Noor, a la enciclopedia Wikipedia y a aplicaciones no relacionadas).
+- Repositorio del proyecto (referenciado en la model card como "see repo"): no disponible como URL en la informacion proporcionada
+- Paper: no disponible
+- Blog o demo: no disponible

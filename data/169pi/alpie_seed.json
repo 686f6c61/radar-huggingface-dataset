@@ -5,7 +5,7 @@
   "author": "169Pi",
   "url": "https://huggingface.co/169Pi/Alpie_seed",
   "created_at": "2026-10-23T07:07:16.000Z",
-  "updated_at": "2026-12-16T17:50:01.000Z",
+  "updated_at": "2026-12-18T23:50:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,10 +39,8 @@
     "multilingual",
     "indic",
     "long-context",
-    "gguf",
+    "on-device",
     "9b",
-    "apache-2.0",
-    "quantization",
     "conversational",
     "en",
     "hi",
@@ -62,7 +60,7 @@
     "region:us"
   ],
   "likes": 38,
-  "downloads_30d": 559,
+  "downloads_30d": 523,
   "trending_score": 11,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
@@ -71,7 +69,6 @@
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-9B",
   "formats": [
-    "gguf",
     "safetensors"
   ],
   "is_conversational": true,

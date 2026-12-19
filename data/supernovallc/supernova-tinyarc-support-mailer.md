@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Supernova TinyArc — Support Mailer es un sistema de generación de correos de atención al cliente desarrollado por Supernova AI and Software Foundations. No se trata de un modelo de propósito general, sino de un pipeline de dos etapas: un modelo de lenguaje muy pequeño (Supernova TinyArc, de aproximadamente 9,5 millones de parámetros) afinado para redactar el cuerpo estructurado de un correo de soporte, y un formateador determinista que inyecta los datos exactos del destinatario y normaliza la plantilla final. El modelo base es Supernovallc/Supernova-tinyArc y esta variante se distribuye con licencia Apache 2.0.
+Supernova-TinyArc-Support-Mailer es un modelo de generacion de texto de dominio muy especifico, desarrollado por Supernova (Supernovallc), orientado a la redaccion estructurada de correos electronicos de atencion al cliente. Se trata de un fine-tuning de Supernova-tinyArc, un transformer de aproximadamente 9,5 millones de parametros con 6 capas, dimension oculta de 256 y una ventana de contexto maxima de 512 tokens. El sistema se completa con un formateador independiente que inserta los datos exactos del destinatario y estandariza el diseno final del correo.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de nicho, con cero descargas y cero likes en el momento de la consulta, orientado a un caso de uso muy concreto (borradores de correo de soporte en inglés). Su interés técnico reside en la separación explícita entre generación semántica y formateo estructural, un patrón útil cuando se trabaja con modelos demasiado pequeños para garantizar la fidelidad de campos críticos como direcciones de correo o nombres.
+El modelo resuelve un problema acotado: dada una ficha estructurada con destinatario, nombre del cliente, categoria de incidencia, descripcion del problema y estado, genera el cuerpo de un correo de soporte en ingles. Por su tamano minimo (repo de 0,2 GB y checkpoint en formato PyTorch), es capaz de ejecutarse en CPU o en cualquier GPU consumer, lo que lo hace interesante para prototipos de automatizacion de soporte sin infraestructura dedicada.
 
-Arquitectura transformer de 6 capas, 8 cabezas de atención, tamaño oculto 256 y ventana máxima de 512 tokens. El entrenamiento se realizó sobre un conjunto sintético y basado en plantillas de 10.000 ejemplos durante 3 épocas. No es un asistente conversacional general y el propio autor lo desaconseja para ese uso.
+Su relevancia es limitada y experimental: apenas tiene descargas ni interacciones en Hugging Face, el entrenamiento se realizo sobre un dataset sintetico y basado en plantillas de 10.000 ejemplos, y la licencia es propietaria (supernova-horizon), lo que restringe su uso comercial. Debe evaluarse como una prueba de concepto de generacion de correos de soporte, no como un asistente conversacional general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (6 capas, 8 cabezas de atencion, hidden size 256, intermediate size 832) |
-| Parametros totales | Aproximadamente 9,5 millones |
+| Arquitectura | Transformer decoder-only (TinyArc) |
+| Parametros totales | ~9,5 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud maxima de secuencia) |
-| Tipos de cuantizacion | No disponible (pesos en PyTorch, `checkpoints/best.pt`) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | No disponible (checkpoint PyTorch en `checkpoints/best.pt`) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`best.pt`, `latest.pt`); no se distribuyen safetensors ni GGUF |
+| Licencia | supernova-horizon (propietaria, `license: other`) |
+| Formato de pesos | PyTorch (`.pt`); no se distribuyen safetensors ni GGUF |
 | Vocabulario | 16.000 tokens |
-| Datos de entrenamiento | 10.000 ejemplos sinteticos basados en plantillas (9.000 train / 500 validacion / 500 test) |
-| Epocas de fine-tuning | 3 |
-| Pasos del optimizador | 843 |
+| Dimension oculta | 256 |
+| Capas transformer | 6 |
+| Cabezas de atencion | 8 |
+| Tamano intermedio | 832 |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only compacto: 6 capas, 8 cabezas de atención, dimensión oculta 256 y dimensión intermedia 832, con un vocabulario de 16.000 tokens y una longitud máxima de secuencia de 512 tokens. Con unos 9,5 millones de parámetros, se sitúa en el rango de los modelos extremadamente pequeños, muy por debajo de cualquier LLM convencional, lo que condiciona tanto su calidad semántica como sus requisitos de despliegue.
+El modelo sigue una arquitectura transformer decoder-only de tipo TinyArc, con 6 capas, 8 cabezas de atencion, dimension oculta de 256 y capa intermedia de 832, para un total de aproximadamente 9,5 millones de parametros. El tokenizador propio maneja un vocabulario de 16.000 tokens y la secuencia maxima esta limitada a 512 tokens. La implementacion se distribuye como codigo Python (`src/model.py`) junto con una configuracion JSON (`config/model.json`), de modo que la carga del modelo requiere importar la clase `SupernovaTinyArc` y restaurar el state dict del checkpoint.
 
-El ajuste fino se realizó sobre Supernovallc/Supernova-tinyArc con un dataset sintético y basado en plantillas de 10.000 ejemplos, dividido en 9.000 de entrenamiento, 500 de validación y 500 de test, durante 3 épocas y 843 pasos del optimizador. No se documenta en la información disponible el uso de RLHF, DPO ni ninguna técnica de alineación adicional. El resultado reportado es una pérdida de validación de 0,056346, una pérdida de test de 0,056228 y una precisión a nivel de token del 96,79 %. El propio autor advierte que esta métrica mide predicción token a token y no implica que el 96,79 % de los correos generados sean correctos en su conjunto.
-
-La innovación técnica destacable no está en el modelo sino en el diseño del sistema: un formateador separado que inserta la dirección de destinatario y el nombre exactos, añade el campo `To`, conserva el asunto generado cuando existe y normaliza el saludo y la firma de soporte. Este patrón traslada la fidelidad de los campos críticos fuera del modelo generativo, algo relevante cuando el generador es demasiado pequeño para garantizarla.
+El fine-tuning se realizo sobre un dataset sintetico y basado en plantillas de 10.000 ejemplos, dividido en 9.000 de entrenamiento, 500 de validacion y 500 de test, durante 3 epocas y 843 pasos de optimizador. Los resultados reportados son una mejor perdida de validacion de 0,056346, una perdida de test de 0,056228 y una precision a nivel de token del 96,79% en test. El propio autor advierte que esta metrica de precision por token no equivale a que el 96,79% de los correos generados sean correctos. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales, ni innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a borradores de correo de atención al cliente.
-- Redacción de cuerpo de correo a partir de un diccionario de entrada con destinatario, nombre del cliente, categoría, descripción del problema y estado.
-- Formateo determinista posterior: inserción exacta de destinatario y nombre, campo `To`, normalización de saludo y firma.
-- Conservación del asunto generado cuando está disponible.
-- No soporta tool calling ni function calling según la información disponible.
-- No se documentan capacidades de agente ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Multilingüe: no; únicamente inglés.
-- No está diseñado como asistente conversacional general.
+- Generacion de texto en ingles orientada a correos de atencion al cliente.
+- Rellenado de plantillas estructuradas a partir de campos como destinatario, nombre del cliente, categoria, incidencia y estado.
+- Estandarizacion del formato final del correo mediante el modulo `formatter.py` (`format_support_email`).
+- Generacion condicionada por categoria de incidencia (por ejemplo, "Technical Support") y estado ("Received").
+- No dispone de tool calling ni function calling documentado.
+- No dispone de modo de razonamiento explicito (sin etiquetas think).
+- No soporta vision, audio ni multimodalidad.
+- Capacidad multilingue no disponible: solo ingles.
+- No esta disenado para conversaciones multi-turno; la interfaz es de una sola peticion por correo.
 
 ## Casos de uso
 
-- Borradores de primera respuesta en mesas de ayuda: el pipeline recibe la categoría, el problema y el estado del ticket y devuelve un correo estructurado listo para revisión humana, lo que reduce el tiempo de redacción en colas de alto volumen.
-- Clasificación y respuesta en soporte técnico: con la categoría "Technical Support" y una descripción del error, el modelo genera un cuerpo con tono y estructura consistentes, mientras el formateador garantiza que el destinatario y el nombre sean exactos.
-- Generación de acuses de recibo: para tickets con estado "Received", el sistema produce un correo de confirmación estandarizado con los datos del cliente insertados de forma fiable por el formateador.
-- Prototipado de flujos de soporte automatizado: al ser un modelo de 9,5 millones de parámetros, puede ejecutarse en CPU o en GPU de gama baja, lo que permite validar un pipeline completo de generación más formateo antes de invertir en modelos mayores.
-- Generación de plantillas personalizadas a escala: el modelo redacta variaciones del cuerpo del correo y el formateador aplica la identidad del cliente, útil para campañas de comunicación de soporte con estructura fija.
-- Entornos con requisitos estrictos de privacidad o coste: al caber en hardware muy modesto y distribuirse con Apache 2.0, puede desplegarse on-premise sin dependencia de APIs externas, siempre con revisión humana previa al envío.
-- Investigación sobre separación entre generación y formateo: sirve como caso de estudio de un patrón en el que los campos críticos se delegan a código determinista en lugar de al modelo.
+- Acuse de recibo automatico de tickets: el modelo recibe la ficha del cliente con estado "Received" y genera un correo de confirmacion en ingles; su contexto de 512 tokens es suficiente porque la entrada es una ficha corta y la salida un correo breve.
+- Respuestas de primer nivel en mesas de ayuda: clasificada la incidencia por un sistema externo, el modelo redacta el correo con la categoria y el nombre del cliente insertados por el formateador, reduciendo el tiempo de redaccion del agente.
+- Prototipado de flujos de soporte en entornos de desarrollo: al ocupar 0,2 GB y ~9,5 M de parametros, puede ejecutarse en CPU o en una GPU consumer para validar pipelines de correo antes de invertir en un modelo mayor.
+- Generacion de notificaciones transaccionales: para estados concretos ("Received", cambios de estado) el modelo produce textos consistentes con el formato estandarizado del formateador.
+- Pruebas de evaluacion de calidad de plantillas: el checkpoint permite comparar la salida del modelo con plantillas fijas para decidir si conviene mantener generacion o volver a plantillas estaticas.
+- Educacion y demostracion tecnica: sirve como ejemplo minimo de fine-tuning de un transformer pequeno con tokenizador propio y pipeline de inferencia autocontenido, reproducible en Google Colab segun el script incluido.
+- Generacion de borradores para revision humana: el correo generado se entrega a un agente que lo revisa antes del envio, aprovechando la estructura fija y la velocidad de inferencia en hardware modesto.
 
 ## Benchmarks y rendimiento
 
+Los unicos datos publicados en la model card son las metricas de entrenamiento y evaluacion del propio fine-tuning:
+
 | Metrica | Resultado |
 |---|---|
-| Perdida de validacion (mejor) | 0,056346 |
+| Mejor perdida de validacion | 0,056346 |
 | Perdida de test | 0,056228 |
-| Precision a nivel de token (test) | 96,79 % |
+| Precision a nivel de token (test) | 96,79% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. Las métricas anteriores son internas del ajuste fino y no comparables con evaluaciones de propósito general.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa; el repositorio ocupa 0,2 GB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (GTX 1060 en adelante, RTX 3060, RTX 4090) es más que suficiente.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, y también en entornos sin GPU.
-- Opciones de despliegue: el repositorio está pensado para PyTorch con `transformers` y un script de inferencia propio (`support_mailer.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; la etiqueta `text-generation-inference` aparece en los metadatos, pero no se detalla una configuración específica.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa, dado que el modelo tiene ~9,5 millones de parametros (unos 38 MB en float32 para los pesos) y una ventana de 512 tokens.
+- GPU recomendadas: cualquier GPU consumer sirve; no se requiere A100, H100 ni similar. Una RTX 4090 o incluso una GPU integrada es sobrada.
+- Cabe en GPU consumer: si, en cualquier modelo consumer e incluso en CPU.
+- Opciones de despliegue: el repositorio esta pensado para PyTorch puro con `torch` y `transformers` (tokenizador `PreTrainedTokenizerFast`). No se distribuyen pesos en GGUF ni safetensors, por lo que llama.cpp, Ollama, vLLM o TGI no son utilizables sin conversion previa. El tag `text-generation-inference` aparece en los metadatos, pero no hay artefactos compatibles documentados.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables documentados en la información proporcionada. Los modelos de generación de correo de soporte de este tamaño y con este enfoque de pipeline (modelo más formateador) no son habituales en el ecosistema abierto, y no se han facilitado alternativas con las que contrastar parámetros, contexto, rendimiento o licencia.
+No se han identificado modelos comparables en la informacion disponible. El modelo es un fine-tuning de dominio muy acotado sobre una arquitectura propia de ~9,5 M de parametros, sin benchmarks publicados que permitan compararlo con alternativas de la misma categoria.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Supernova TinyArc — Support Mailer | ~9,5 M | 512 | Apache 2.0 | Hugging Face (0 descargas) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+| Supernova-TinyArc-Support-Mailer | ~9,5 M | 512 tokens | supernova-horizon (propietaria) | Hugging Face (0 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeño (unos 9,5 millones de parámetros) entrenado sobre datos sintéticos y basados en plantillas: puede producir descripciones de problemas, nombres u otros detalles semánticos incorrectos en la generación cruda.
-- El formateador corrige campos estructurales e identitarios, pero no verifica que el cuerpo del correo aborde correctamente el problema del cliente ni garantiza la corrección factual del mensaje.
-- Se recomienda revisión humana antes de enviar cualquier correo en una conversación de soporte real.
-- Ventana de contexto de solo 512 tokens, insuficiente para hilos de conversación largos o correos con historial extenso.
-- Únicamente inglés; no hay soporte multilingüe documentado.
-- No es un asistente conversacional general; su uso fuera del dominio de borradores de correo de soporte no está respaldado por el autor.
-- La precisión del 96,79 % es a nivel de token y no debe interpretarse como tasa de correos correctos.
-- No se documentan sesgos específicos, pero al entrenarse con datos sintéticos y plantillas puede reproducir el estilo y las suposiciones de esas plantillas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la calidad del contenido generado.
-- El repositorio tiene cero descargas y cero likes, sin validación externa conocida.
+- Entrenado exclusivamente con datos sinteticos y basados en plantillas: es probable que reproduzca el estilo y las limitaciones de esas plantillas y falle ante incidencias fuera de distribucion.
+- La precision del 96,79% es a nivel de token; no garantiza que los correos generados sean correctos en su conjunto, como advierte el propio autor.
+- Riesgo de alucinacion: al ser un modelo pequeno entrenado en un dominio estrecho, puede inventar detalles o producir texto incoherente si la ficha de entrada es ambigua o incompleta.
+- Ventana de contexto de solo 512 tokens: no admite historiales de conversacion ni correos largos.
+- Solo ingles: no soporta castellano ni otros idiomas.
+- Licencia propietaria "supernova-horizon" (`license: other`): es necesario revisar el archivo `LICENSE` del repositorio antes de cualquier uso comercial; no se garantiza permiso de uso en produccion.
+- Formato de pesos PyTorch (`.pt`) con codigo de arquitectura propio: requiere cargar `src/model.py` manualmente, lo que complica la integracion con servidores de inferencia estandar.
+- Repositorio con 0 descargas y 0 interacciones: no hay evidencia de uso en produccion ni soporte de la comunidad.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- El checkpoint se carga con `torch.load` y `weights_only=False` en el script de ejemplo, lo que implica riesgos de seguridad si se ejecuta codigo de terceros sin revisar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Supernovallc/Supernova-TinyArc-Support-Mailer
 - Modelo base: https://huggingface.co/Supernovallc/Supernova-tinyArc
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.
+- Licencia (archivo LICENSE del repositorio): https://huggingface.co/Supernovallc/Supernova-TinyArc-Support-Mailer/blob/main/LICENSE
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

@@ -2,91 +2,82 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por DeepSeek-AI, con 286 mil millones de parámetros totales de los que activa aproximadamente 13 mil millones por token. Esta ficha documenta la variante cuantizada en GGUF publicada por 42ailab, que es un espejo byte a byte de la cuantización original realizada por antirez (Salvatore Sanfilippo) mediante matrices de importancia (imatrix). El modelo base corresponde a la release oficial DeepSeek-V4-Flash-0731, publicada el 31 de julio de 2026, que sustituye a la preview de abril con mejoras sustanciales en capacidad agéntica y de programación.
+DeepSeek-V4-Flash es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por DeepSeek-AI, con 286.000 millones de parametros totales y aproximadamente 13.000 millones activos por token. La version documentada aqui corresponde al lanzamiento oficial del 31 de julio de 2026 (DeepSeek-V4-Flash-0731), que sustituye a la vista previa de abril y mejora de forma sustancial las capacidades agenticas y de programacion. Su caracteristica mas destacable es una ventana de contexto de un millon de tokens, pensada para procesar documentos o bases de codigo completos en una sola pasada.
 
-El interés de esta publicación radica en que permite ejecutar un modelo de escala frontier de forma completamente local en un ordenador personal de gama alta, sin depender de la nube. Para ello se emplea cuantización agresiva de bajo bit, con dos variantes: un nivel q2 de aproximadamente 81 GB y un nivel q2-q4 de aproximadamente 91 GB que conserva mayor precisión en las capas críticas. Ambas superan el límite de 50 GB por fichero de Hugging Face, por lo que el repositorio de 42ailab es únicamente documental y los pesos deben descargarse desde el repositorio original de antirez o desde el espejo en ModelScope.
+El repositorio `42ailab/DeepSeek-V4-Flash-GGUF` no contiene pesos: es un espejo de documentacion de la cuantizacion GGUF realizada por antirez (Salvatore Sanfilippo) con guia imatrix, publicada originalmente en `antirez/deepseek-v4-gguf`. Los dos builds GGUF (aproximadamente 80,76 GB y 90,89 GB) superan el limite duro de 50 GB por fichero de Hugging Face, por lo que 42ailab los replica byte a byte en ModelScope para descargas desde China continental y los integra en el motor 42model.
 
-El modelo soporta una longitud de contexto de un millón de tokens, lo que permite procesar libros completos o bases de código extensas en una sola pasada. La licencia es MIT tanto para el modelo como para la cuantización, lo que facilita su uso comercial y su integración en productos derivados.
+Su relevancia actual radica en que permite ejecutar un modelo de escala frontier completamente en local sobre un equipo personal de gama alta (por ejemplo, un Mac de 128 GB con disco externo rapido), sin nube, sin coste por token y manteniendo datos sensibles en la maquina. La licencia del modelo y de la cuantizacion es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atención híbrida comprimida |
-| Parametros totales | 286 mil millones (286B) |
-| Parametros activos | aproximadamente 13 mil millones (13B) por token |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | GGUF de bajo bit: nivel q2 (~80,76 GB) y nivel q2-q4 (~90,89 GB), generados con imatrix |
-| Idiomas soportados | inglés (en) y chino (zh) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion hibrida comprimida |
+| Parametros totales | 286.000 millones (286B) |
+| Parametros activos | aproximadamente 13.000 millones por token |
+| Longitud de contexto | 1.000.000 de tokens |
+| Tipos de cuantizacion | GGUF de 2 bits (q2, ~80,76 GB) y GGUF mixta q2-q4 (~90,89 GB); cuantizacion guiada por imatrix |
+| Idiomas soportados | ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (pesos originales del modelo base presumiblemente en safetensors, no confirmado en la información disponible) |
+| Formato de pesos | GGUF (los pesos no se alojan en este repositorio; ver enlaces) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts con atención híbrida que combina dos mecanismos de atención comprimida, diseñados para reducir de forma drástica el coste computacional y de memoria en contextos muy largos. Según el material oficial citado, el coste de inferencia por token con un contexto de un millón de tokens se sitúa en torno al 27 % del de la generación anterior. La arquitectura también incorpora mejoras en la propagación de señal entre capas y en la eficiencia de la optimización del entrenamiento.
+El modelo emplea una arquitectura Mixture-of-Experts con 286B de parametros totales y unos 13B activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Segun el material oficial citado en la model card, incorpora una atencion hibrida que combina dos mecanismos de atencion comprimida para reducir de forma marcada el coste de computo y memoria en contextos muy largos, ademas de mejoras en la propagacion de senales entre capas y en la optimizacion del entrenamiento.
 
-El preentrenamiento se realizó sobre 32 billones de tokens, seguido de dos etapas de post-entrenamiento (cuyo detalle específico, como el uso de RLHF o DPO, no está disponible en la información proporcionada). La cuantización GGUF fue realizada por antirez mediante matrices de importancia para preservar la calidad en las capas más sensibles, en dos niveles que priorizan respectivamente el mínimo consumo de memoria y la fidelidad respecto al modelo original.
+El preentrenamiento se realizo sobre 32 billones (32T) de tokens, seguido de dos etapas de post-entrenamiento. La cuantizacion local corre a cargo de antirez mediante imatrix (matriz de importancia) en dos niveles: un tier q2 de aproximadamente 81 GB, el mas agresivo y con menor requisito de memoria (96 GB o mas), y un tier q2-q4 de aproximadamente 91 GB, que conserva mayor precision en las capas criticas y ofrece mejor calidad (128 GB o mas).
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, orientada a chat.
-- Razonamiento explícito (etiqueta reasoning) y resolución de problemas complejos de múltiples pasos.
-- Comprensión de documentos largos gracias a la ventana de un millón de tokens, que permite procesar libros enteros o bases de código completas en una sola pasada.
-- Capacidad de programación y agéntica reforzada en la release 0731 respecto a la preview de abril.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible, aunque la orientación agéntica del modelo lo hace plausible.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos del repositorio.
-- Ejecución completamente local y offline, sin envío de datos a servidores externos.
+- Generacion de texto conversacional (etiqueta `chat`) y modo de razonamiento (etiqueta `reasoning`).
+- Razonamiento de multiples pasos y capacidad agentica reforzada en la version 0731.
+- Programacion y tareas de codigo, con mejoria sustancial respecto a la vista previa de abril segun la model card.
+- Comprension de documentos largos gracias a la ventana de un millon de tokens: lectura de un libro o de una base de codigo completa en una sola pasada.
+- Capacidades multilingues limitadas a ingles y chino.
+- Ejecucion 100 % local en el motor 42model sobre macOS, sin dependencia de la nube.
+- No se documentan en la informacion disponible capacidades de vision, audio ni soporte explicito de tool calling o function calling.
 
 ## Casos de uso
 
-- Análisis de documentación legal o contractual: el modelo puede ingerir contratos completos o expedientes de cientos de miles de tokens en una sola pasada y responder preguntas sobre ellos, manteniendo los datos sensibles en la máquina local.
-- Asistencia sobre bases de código extensas: con un contexto de un millón de tokens es posible cargar un repositorio completo y solicitar refactorizaciones, explicaciones o detección de errores sin fragmentar el código en trozos.
-- Investigación médica o clínica con datos confidenciales: al ejecutarse de forma local, permite procesar historiales o literatura científica sin salir del entorno controlado del hospital o laboratorio.
-- Chat de razonamiento para uso personal o profesional: el modo de razonamiento del modelo resulta adecuado para tareas de análisis, planificación y resolución de problemas matemáticos o lógicos.
-- Procesamiento de documentación interna en empresas con requisitos de privacidad estrictos: despliegue en un equipo de 128 GB de RAM para resumir, clasificar o extraer información de corpus internos sin exponerlos a terceros.
-- Desarrollo de prototipos y evaluación de modelos frontier sin coste de API: investigadores pueden experimentar con un modelo de 286B de parámetros en hardware propio para comparar comportamientos frente a alternativas en la nube.
-- Traducción y generación de contenido entre inglés y chino: el modelo está entrenado específicamente para ambos idiomas, lo que lo hace útil en flujos de trabajo bilingües.
+- Analisis de documentacion legal o medica sensible: el modelo procesa expedientes completos de hasta un millon de tokens en local, de modo que los datos no salen de la maquina, lo que encaja con escenarios que no pueden enviarse a la nube.
+- Revision de bases de codigo completas: con contexto de un millon de tokens puede cargar un repositorio entero y responder preguntas de arquitectura, dependencias o refactorizaciones sin fragmentar el codigo.
+- Asistente de programacion offline: la mejora agentica y de codigo de la version 0731 lo hace adecuado para tareas de generacion y correccion de codigo en entornos aislados o sin conectividad.
+- Investigacion y analisis de textos largos en ingles o chino: resumen, extraccion de entidades y preguntas sobre libros o informes extensos en una sola pasada.
+- Desarrollo de prototipos con requisitos de privacidad: equipos que necesitan un modelo frontier sin coste por token ni fuga de datos hacia terceros.
+- Evaluacion local de modelos MoE de gran escala: util para investigadores que quieran medir el impacto de la cuantizacion q2 frente a q2-q4 en tareas de razonamiento y codigo.
+- Despliegue en entornos con conectividad restringida o en China continental: el espejo en ModelScope facilita la descarga directa de los GGUF sin depender de Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la evaluacion publica oficial de DeepSeek para los datos del modelo base, pero no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el nivel q2 (~80,76 GB) requiere al menos 96 GB de memoria unificada o RAM; el nivel q2-q4 (~90,89 GB) requiere 128 GB o más.
-- El caso de referencia documentado es un Mac de 128 GB con una unidad externa rápida, lo que sugiere que la inferencia se apoya en memoria unificada de Apple Silicon más almacenamiento externo.
-- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GB, RTX 3090 con 24 GB) ni en configuraciones multi-GPU de gama alta convencionales sin recurrir a memoria del sistema; se trata de un modelo para equipos con gran cantidad de memoria unificada.
-- Opciones de despliegue: el motor ds4/DwarfStar de antirez y el motor 42model; el formato GGUF es compatible en principio con llama.cpp y derivados, aunque la información no confirma explícitamente el soporte de estos runtimes para esta arquitectura concreta.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: 96 GB o mas para el tier q2 (~81 GB); 128 GB o mas para el tier q2-q4 (~91 GB).
+- Equipo de referencia citado: Mac de 128 GB con disco externo rapido; el modelo esta empaquetado para el motor 42model en macOS.
+- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, etc.); requiere equipos de gama alta con memoria unificada o servidores con multiples aceleradores.
+- Opciones de despliegue: motor 42model (un clic), y en general cualquier runtime compatible con GGUF; la model card no detalla otros runtimes.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4-Flash (este) | 286B totales, ~13B activos | 1.000.000 tokens | MIT | Pesos GGUF vía antirez y ModelScope |
-| DeepSeek-V4-Flash-0731 (original) | 286B totales, ~13B activos | 1.000.000 tokens | MIT | Hugging Face (deepseek-ai) |
-| Generación anterior de DeepSeek | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos de rendimiento que permitan una comparación cuantitativa con modelos alternativos de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, el propio modelo se posiciona frente a modelos frontier propietarios alojados en la nube, de los que se diferencia por su ejecucion local y su licencia MIT.
 
 ## Limitaciones y advertencias
 
-- La cuantización de bajo bit es agresiva: la calidad de salida es inferior a la de las versiones oficiales en precisión completa y a las versiones alojadas en la nube.
-- Los ficheros son muy grandes (80-91 GB) y solo pueden ejecutarse en un número reducido de equipos de gama alta; no es viable en hardware de consumo convencional.
-- El repositorio de 42ailab no contiene pesos: es únicamente documental. Los pesos deben obtenerse del repositorio de antirez o del espejo en ModelScope.
-- El modelo está marcado como compilación experimental frontier (Beta), lo que implica que su comportamiento en producción puede no estar completamente validado.
-- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de fiabilidad en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- La licencia MIT permite uso comercial sin restricciones adicionales, pero conviene verificar las condiciones del modelo base original por si existieran cláusulas adicionales no reflejadas en esta ficha.
+- Build experimental en fase beta: para caber en memoria de consumo se usa cuantizacion agresiva de bajo bit, por lo que la calidad de salida es inferior a la de las versiones oficiales de precision completa y alojadas.
+- Los ficheros son muy grandes (80-91 GB) y solo un numero reducido de equipos de gama alta puede ejecutarlos; hay que evaluar el hardware frente a los requisitos de memoria.
+- Este repositorio no contiene pesos: es solo documentacion; los pesos deben obtenerse de antirez/deepseek-v4-gguf o del espejo en ModelScope.
+- Cobertura linguistica limitada a ingles y chino.
+- Riesgo de alusionacion no cuantificado en la informacion disponible; conviene validar salidas en produccion.
+- Sesgos conocidos no documentados en la informacion proporcionada.
+- La licencia MIT permite uso comercial, pero la cuantizacion introduce degradacion de calidad que debe tenerse en cuenta antes de desplegar en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/42ailab/DeepSeek-V4-Flash-GGUF
-- README del repositorio: https://huggingface.co/42ailab/DeepSeek-V4-Flash-GGUF/blob/main/README.md
-- Cuantización original de antirez: https://huggingface.co/antirez/deepseek-v4-gguf
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
+- Cuantizacion original de antirez: https://huggingface.co/antirez/deepseek-v4-gguf
 - Espejo en ModelScope: https://modelscope.cn/models/42ailab/DeepSeek-V4-Flash-GGUF
-- Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
 - Motor 42model: https://42model.com
 - Sitio de 42ailab: https://42ailab.com
-- Referencia arXiv citada en los tags: arxiv:2606.19348

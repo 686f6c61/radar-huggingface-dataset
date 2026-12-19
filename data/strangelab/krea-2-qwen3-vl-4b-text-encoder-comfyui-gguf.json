@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "strangelab/Krea-2-Qwen3-VL-4B-Text-Encoder-ComfyUI-GGUF",
+  "slug": "strangelab-krea-2-qwen3-vl-4b-text-encoder-comfyui-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Krea-2-Qwen3-VL-4B-Text-Encoder-ComfyUI-GGUF",
+  "created_at": "2026-12-18T20:26:42.000Z",
+  "updated_at": "2026-12-18T20:54:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "comfyui",
+    "comfyui-gguf",
+    "krea2",
+    "krea-2",
+    "text-encoder",
+    "qwen3-vl",
+    "cliploadergguf",
+    "text-to-image",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3-VL-4B-Instruct",
+    "base_model:quantized:Qwen/Qwen3-VL-4B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4437815808,
+  "parameters_human": "4.44B",
+  "storage_bytes": 3752356224,
+  "storage_human": "3.8 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-VL-4B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "Single GGUF file, bytes",
+      "value": 3752356224
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "ComfyUI FP8 file, bytes",
+      "value": 5242467968
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "ComfyUI INT8 file, bytes",
+      "value": 4858559240
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "Mean cosine vs BF16, five text prompts",
+      "value": 0.995341
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "Mean whole-tensor cosine vs BF16, eight reserved photo inputs",
+      "value": 0.99088
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "Lowest whole-tensor cosine vs BF16, eight reserved photo inputs",
+      "value": 0.945327
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "CPU median seconds per photo input, eight calls",
+      "value": 3.0658
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
+      "metric": "INT8 mean cosine vs BF16, same eight reserved inputs",
+      "value": 0.999876
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Noor-Khan",
   "url": "https://huggingface.co/Noor-Khan/noor-vision-v1.0",
   "created_at": "2026-11-29T07:37:40.000Z",
-  "updated_at": "2026-11-29T07:39:12.000Z",
+  "updated_at": "2026-12-12T11:39:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 4771082,
   "parameters_human": "4.8M",
@@ -50,27 +50,27 @@
     {
       "title": "Noor (chanteuse) — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Noor_(chanteuse)",
-      "snippet": "Noor est une autrice-compositrice-interprète, musicienne et productrice franco-libanaise. Elle évolue dans un univers mêlant …"
+      "snippet": "Noor est une autrice-compositrice-interprète, musicienne et productrice franco-libanaise née le 8 septembre 1998 à Jounieh (Liban). …Read more"
+    },
+    {
+      "title": "Qui est Noor ? La chanteuse écorchée qui transforme ses blessures …",
+      "url": "https://www.20minutes.fr/arts-stars/culture/musique/4170213-20260103-noor-chanteuse-ecorchee-transforme-blessures-musique",
+      "snippet": "Jan 3, 2026 · Lauréate des Inouïs du Printemps de Bourges en 2024, Noor transforme ses blessures en chansons. Rencontre avec …Read more"
+    },
+    {
+      "title": "Noor - YouTube",
+      "url": "https://www.youtube.com/channel/UCMC9RLixP3AknyjzNs2Et9g",
+      "snippet": "Je suis une terrible menteuse Je leur fais croire que je t’oublie Je leur promets que c’est fini Mais quand je peux je cours chez moi Et …Read more"
+    },
+    {
+      "title": "Noor - H24 - YouTube",
+      "url": "https://www.youtube.com/watch?v=9YpW5P8H5c8",
+      "snippet": "Sep 26, 2024 · Qu’on se retrouve un de ces quatre ? Et je demanderai à dieu De nous laisser danser Frêles et fragiles #Noor #H24 …Read more"
     },
     {
       "title": "Noor — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Noor",
       "snippet": "Noor (en arabe : نور) signifie : « lumière » en arabe et en persan ; « grenade (le fruit) » en arménien ; « étoile » en comorien."
-    },
-    {
-      "title": "Noor Education - Plateforme d'Apprentissage",
-      "url": "https://app.noor.tn/login",
-      "snippet": "Découvrez une nouvelle façon d'apprendre avec Noor Education."
-    },
-    {
-      "title": "Qui est Noor ? La chanteuse écorchée qui transforme ses blessures …",
-      "url": "https://www.20minutes.fr/arts-stars/culture/musique/4170213-20260103-noor-chanteuse-ecorchee-transforme-blessures-musique",
-      "snippet": "Jan 3, 2026 · Lauréate des Inouïs du Printemps de Bourges en 2024, Noor transforme ses blessures en chansons. Rencontre avec …"
-    },
-    {
-      "title": "Noor - نور | Application Islamique",
-      "url": "https://noor-app.fr/",
-      "snippet": "Noor est votre compagnon islamique complet : horaires de prières, Coran, dhikr, qibla et bien plus. Disponible hors ligne."
     }
   ]
 }

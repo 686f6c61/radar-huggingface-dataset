@@ -2,83 +2,89 @@
 
 ## Resumen
 
-Pleias-OCR-LiteRT es una conversión a LiteRT (TFLite) del sistema de OCR modular Pleias-OCR, desarrollado originalmente por PleIAs. El modelo original es un sistema OCR de 28 millones de parámetros con licencia MIT que lee imágenes de páginas y produce Markdown estructurado, con tablas en HTML y fórmulas en LaTeX. Esta versión, publicada por mlboydaisuke, empaqueta las 14 redes del sistema como grafos LiteRT en float32 junto con el paquete Python original del autor para ejecutar el pipeline completo de página.
+Pleias-OCR-LiteRT es una conversión a LiteRT/TFLite del sistema de OCR modular Pleias-OCR de PleIAs, un pipeline de 28 millones de parámetros bajo licencia MIT que lee imágenes de páginas y produce Markdown con tablas en HTML y fórmulas en LaTeX. El autor de la conversión, mlboydaisuke, ha empaquetado las 14 redes del sistema original como grafos LiteRT en float32 junto con el paquete Python original sin modificar que orquesta el pipeline.
 
-La relevancia de esta conversión radica en que permite ejecutar el OCR en dispositivos con LiteRT (incluido Android mediante el runtime de Google), aunque el pipeline completo de página (detección, post-procesado, enrutado, decodificación, layout y Markdown) sigue siendo Python con OpenCV, por lo que en Android solo se han validado las redes individualmente, no la página completa. El repositorio ocupa 0,1 GB e incluye los 14 grafos `.tflite` (112.117.208 bytes en total), el motor LiteRT, vocabulario, tablas de configuración y la tabla de embeddings de layout.
+El objetivo de esta conversión es facilitar el despliegue en dispositivos móviles y entornos sin PyTorch: los grafos LiteRT se ejecutan mediante `ai-edge-litert` y se ha verificado su equivalencia numérica frente al modelo original. En Linux x86-64 con CPU se procesa la página completa; en un Pixel 8a se han ejecutado las redes individualmente con una diferencia máxima de 0,001 respecto a la salida de referencia.
 
-Es una opción interesante para quienes necesitan OCR ligero (28M de parámetros) ejecutable en CPU sin GPU, con salida estructurada lista para pipelines de document parsing, aunque con limitaciones importantes: tamaños de entrada fijos, solo float32 y pipeline de página dependiente de Python/OpenCV.
+Es relevante porque demuestra que un pipeline OCR modular con detección de líneas, reconocimiento multi-escritura y post-procesado de layout puede ejecutarse en hardware de consumo, aunque el post-procesado (OpenCV, routing, decodificación, Markdown) sigue siendo Python y no se ha portado a Android.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema OCR modular de 14 redes (no disponible la arquitectura interna de cada red) |
-| Parámetros totales | 28 millones (según la model card original de Pleias-OCR) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo image-to-text, no de texto) |
-| Tipos de cuantización | Float32 únicamente; no hay versión int8 |
-| Idiomas soportados | No disponibles en la ficha; la model card menciona páginas de prueba en neerlandés, coreano, inglés, japonés, francés, chino y árabe |
-| Licencia | MIT (con carpeta `pleias_ocr/omr_runtime/` bajo Apache-2.0) |
-| Formato de pesos | LiteRT / TFLite (14 grafos `.tflite`), más tablas `.npy` y paquete Python |
+| Arquitectura | Pipeline modular de OCR con 14 redes (detector, reconocedores, line finder, etc.) convertidas a grafos LiteRT/TFLite |
+| Parametros totales | 28 millones (sistema original Pleias-OCR) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen a texto, sin ventana de contexto textual) |
+| Tipos de cuantizacion | Solo float32; no hay versión int8 |
+| Idiomas soportados | No disponibles en la model card; las pruebas de verificación cubren páginas en neerlandés, coreano, inglés, japonés, francés, chino y árabe |
+| Licencia | MIT (el subdirectorio `pleias_ocr/omr_runtime/` mantiene Apache-2.0) |
+| Formato de pesos | 14 grafos `.tflite` (112.117.208 bytes en total), tablas de vocabulario y configuración, tabla de embeddings de layout `rel2_gemb.npy` |
 
 ## Arquitectura y entrenamiento
 
-El sistema original Pleias-OCR es un OCR modular compuesto por 14 redes neuronales que cubren detección de líneas, reconocimiento de texto (incluyendo reconocedores para otros alfabetos y para escritura manuscrita), localización de líneas manuscritas, análisis de layout y decodificación a Markdown. La conversión a LiteRT mantiene las 14 redes como grafos independientes en float32, con tamaños de entrada fijos derivados de las ocho páginas de muestra usadas durante la validación de la conversión.
+El sistema original Pleias-OCR es un pipeline modular de OCR compuesto por 14 redes neuronales que cubren detección de página, detección de líneas, reconocimiento de texto en múltiples escrituras, reconocimiento de escritura manuscrita y localización de líneas manuscritas. La conversión a LiteRT mantiene los límites entre grafos definidos por el autor de la herramienta `hf-to-litertlm`, aplicada sobre la revisión `1b64b7684b08` de PleIAs/Pleias-OCR.
 
-No se dispone de información sobre los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada. La conversión se realizó con la herramienta `hf-to-litertlm` a partir de la revisión `1b64b7684b08` de PleIAs/Pleias-OCR. La validación reportada compara la salida de los grafos LiteRT con el modelo PyTorch original en ocho páginas de muestra (neerlandés, coreano, inglés, japonés, francés, chino, árabe y una página en inglés con fórmulas), obteniendo el mismo Markdown con tasa de error de caracteres 0 y el mismo número de líneas. En un Pixel 8a, ejecutando cada red por separado con LiteRT CompiledModel a 4 hilos (79 llamadas en total), todas las salidas float quedaron dentro de 0,001 de la salida de referencia en Linux y todas las salidas enteras fueron idénticas.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La conversión no modifica los pesos: solo cambia el formato de ejecución a LiteRT. Los grafos tienen tamaños de entrada fijos determinados a partir de ocho páginas de muestra usadas para validar la conversión; una página cuyo canvas del detector, tiras de línea o número de líneas quede fuera de esos tamaños provoca un error que indica la red afectada.
 
 ## Capacidades
 
-- OCR de imágenes de página completa con salida en Markdown.
-- Conversión de tablas a HTML y de fórmulas a LaTeX.
-- Salida estructurada: el método `predict_file` devuelve un objeto con `markdown` y `json`.
-- Reconocimiento de múltiples escrituras: la model card menciona páginas de prueba en neerlandés, coreano, inglés, japonés, francés, chino y árabe.
-- Reconocimiento de escritura manuscrita (existe un reconocedor específico y un localizador de líneas manuscritas, aunque no se usaron en las páginas de muestra).
-- Ejecución en CPU Linux x86-64 con Python; redes individuales validadas en CPU de Pixel 8a.
-- No se menciona soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades de LLM.
+- Lectura de imágenes de página completa y salida en Markdown.
+- Representación de tablas como HTML y de fórmulas como LaTeX.
+- Salida estructurada con campos `markdown` y `json` mediante `engine.load(".", threads=4).predict_file("page.jpg")`.
+- Reconocimiento de múltiples escrituras: las pruebas de verificación incluyen neerlandés, coreano, inglés, japonés, francés, chino y árabe.
+- Reconocimiento de escritura manuscrita (red específica incluida en los 14 grafos).
+- Localización de líneas manuscritas (red específica incluida).
+- Ejecución de las 14 redes mediante LiteRT (`ai-edge-litert`), con soporte de hilos configurable.
+- No se menciona soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelo de lenguaje.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados en servidores sin GPU: el sistema de 28M de parámetros corre en CPU Linux x86-64 con Python y produce Markdown listo para indexar, con tablas en HTML y fórmulas en LaTeX, lo que lo hace adecuado para pipelines de extracción de documentos científicos o administrativos.
-- Extracción de fórmulas matemáticas de artículos: la conversión a LaTeX permite integrar el OCR en flujos de publicación académica o en bases de conocimiento matemático sin post-procesado manual de fórmulas.
-- Procesamiento de documentos multilingües: al haberse validado páginas en neerlandés, coreano, inglés, japonés, francés, chino y árabe, es utilizable en entornos con corpus mixtos, siempre que los tamaños de página estén dentro de los límites fijos del detector.
-- Integración en aplicaciones Android mediante LiteRT: las 14 redes pueden ejecutarse con LiteRT CompiledModel en CPU (validado en Pixel 8a), aunque el pipeline de página completo requiere reimplementar en Android la parte de OpenCV (detección, routing, layout y Markdown).
-- Pipeline de document parsing con salida JSON: el método `predict_file` devuelve `markdown` y `json`, lo que facilita la integración en sistemas de gestión documental que necesitan campos estructurados además del texto.
-- Prototipado y evaluación de OCR ligero: con 0,1 GB de repo y licencia MIT, es una base práctica para comparar calidad de OCR en CPU frente a modelos mayores, usando las ocho páginas de muestra como conjunto de verificación.
-- Reconocimiento de escritura manuscrita: el sistema incluye un reconocedor de manuscrito y un localizador de líneas manuscritas, aunque la model card indica que no se ejercitaron en las páginas de muestra; sería aplicable a formularios o notas manuscritas tras validar esos grafos.
+- Digitalización de documentos en escritorio Linux: el pipeline completo se ejecuta con Python y LiteRT sobre CPU x86-64, generando Markdown listo para indexar o archivar. Es adecuado porque las pruebas confirman error de carácter 0 frente al modelo PyTorch original en las ocho páginas de muestra.
+- Extracción de tablas y fórmulas de artículos científicos: la salida convierte tablas a HTML y fórmulas a LaTeX, lo que permite integrar el resultado en pipelines de publicación o bases de conocimiento sin post-procesado adicional.
+- Procesamiento de documentos multilingües: al cubrir escrituras como árabe, chino, japonés y coreano en las pruebas, sirve para digitalizar fondos documentales heterogéneos con un único pipeline.
+- Prototipado en dispositivos móviles Android: los 14 grafos se han ejecutado en un Pixel 8a con `LiteRT CompiledModel` a 4 hilos, lo que permite validar la inferencia en dispositivo antes de portar el pipeline de post-procesado.
+- Digitalización de manuscritos: las redes de reconocimiento de escritura manuscrita y de localización de líneas manuscritas permiten procesar documentos escritos a mano, aunque no se han validado en las páginas de muestra principales.
+- Integración en flujos de extracción documental con salida JSON: la API `predict_file` devuelve `markdown` y `json`, lo que facilita alimentar sistemas de gestión documental o extracción de campos estructurados.
+- Evaluación comparativa de formatos de despliegue: al mantener el paquete Python original sin cambios, sirve para comparar el rendimiento de LiteRT frente a PyTorch/ONNX en el mismo pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la validación de fidelidad de la conversión: tasa de error de caracteres 0 y el mismo número de líneas en las ocho páginas de muestra frente al modelo PyTorch original, y desviación máxima de 0,001 en salidas float (salidas enteras idénticas) en Pixel 8a. La model card indica que la velocidad "sigue ajustándose".
+No se han publicado resultados de benchmarks en la información disponible. La model card reporta únicamente verificaciones de equivalencia:
+
+| Verificación | Entorno | Resultado |
+|---|---|---|
+| Página completa frente a PyTorch original | Linux CPU, 8 páginas de muestra | Error de carácter 0 y mismo número de líneas en todas las páginas |
+| 14 grafos individuales frente a salida Linux | Pixel 8a CPU, LiteRT CompiledModel, 4 hilos, 79 llamadas | Salidas float dentro de 0,001; salidas enteras idénticas |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para CPU; el modelo tiene 28M de parámetros en float32 (los 14 grafos `.tflite` suman 112.117.208 bytes, unos 107 MB).
-- GPU recomendadas: no se mencionan; la validación se hizo en CPU Linux x86-64 y en CPU de Pixel 8a.
-- Cabe en cualquier equipo consumer: el repo completo ocupa 0,1 GB y la ejecución validada es en CPU.
-- Opciones de despliegue: LiteRT (`ai-edge-litert==2.2.0`) con Python 3.12; el ejemplo de la model card usa `uv` con `numpy`, `pillow`, `opencv-python-headless` y `onnxruntime` (el paquete original importa `onnxruntime` al arrancar). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card indica que la velocidad sigue en ajuste.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 0,1 GB y los grafos suman 112.117.208 bytes en float32, por lo que la huella es reducida.
+- GPU recomendadas: no se especifican; la ejecución verificada es en CPU (Linux x86-64 y Pixel 8a).
+- Cabe en hardware de consumo: sí, se ha ejecutado en un Pixel 8a (CPU, 4 hilos) a nivel de red individual.
+- Opciones de despliegue: `ai-edge-litert` 2.4.1 con Python 3.12, `numpy` 2.5.4, `pillow` 13.0.0, `opencv-python-headless` 5.1.0.95 y `onnxruntime` 1.24.4 (el paquete original importa `onnxruntime` al arrancar). En Android solo se han ejecutado las redes, no el pipeline completo.
+- Latencia y throughput: no disponibles; la model card indica que la velocidad "sigue ajustándose".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pleias-OCR-LiteRT | 28M | No disponible (image-to-text) | CER 0 frente al original en 8 páginas de muestra | MIT | Hugging Face, LiteRT/TFLite |
-| PleIAs/Pleias-OCR (original) | 28M | No disponible (image-to-text) | Referencia de la conversión | MIT | Hugging Face, PyTorch |
-| Otros OCR (no disponibles en la información) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Pleias-OCR-LiteRT | 28 M (sistema original) | No aplica | LiteRT/TFLite float32 | MIT (Apache-2.0 en `omr_runtime/`) | Hugging Face, 290 descargas |
+| PleIAs/Pleias-OCR | 28 M | No aplica | PyTorch (modelo base) | MIT | Hugging Face |
+| Otros OCR comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de otros modelos OCR en la información proporcionada para establecer una comparativa cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Tamaños de entrada fijos: los grafos tienen dimensiones de entrada fijas tomadas de las ocho páginas de muestra; una página cuyo canvas del detector, tiras de línea o número de líneas quede fuera de esos límites provoca un error que nombra la red afectada.
-- Pipeline de página dependiente de Python y OpenCV: en Android solo se han ejecutado las redes individualmente, no la página completa; portar el pipeline completo a Android requiere reescribir esa parte.
-- Solo float32: no existe versión int8, lo que limita la reducción de tamaño y el rendimiento en dispositivos móviles.
-- Dependencia de `onnxruntime`: el paquete original del autor lo importa al arrancar, por lo que debe instalarse aunque la inferencia use LiteRT.
-- Riesgo de alucinación y sesgos: no hay información disponible sobre sesgos ni tasas de error en producción; la validación se limita a ocho páginas de muestra.
-- Idiomas: la ficha de Hugging Face no lista idiomas soportados; el multilingüismo se infiere de las páginas de muestra y no de una declaración formal.
-- Licencia: MIT en general, pero la carpeta `pleias_ocr/omr_runtime/` mantiene Apache-2.0 con su propio LICENSE y NOTICE (incluye `copisteria` de KobiMusic); hay que respetar ambas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
+- Los grafos tienen tamaños de entrada fijos derivados de ocho páginas de muestra; páginas fuera de esos límites lanzan un error que nombra la red afectada.
+- El pipeline completo (post-procesado de detección, routing, decodificación, layout y Markdown) es Python con OpenCV; en Android solo se han ejecutado las redes individualmente, no la página completa.
+- Solo existe versión float32; no hay cuantización int8.
+- El paquete original importa `onnxruntime` al arrancar, por lo que es dependencia obligatoria aunque la inferencia se haga con LiteRT.
+- La velocidad de ejecución no está optimizada ("still being tuned").
+- No se especifican sesgos conocidos ni riesgo de alucinación en la información disponible; al ser un modelo OCR, los errores se manifiestan como errores de reconocimiento de caracteres.
+- Restricciones de licencia: MIT permite uso comercial; el subdirectorio `pleias_ocr/omr_runtime/` mantiene Apache-2.0 y NOTICE de terceros (incluye `copisteria` de KobiMusic).
+- El repositorio original de PleIAs no tiene archivo LICENSE en la raíz; el texto MIT se adjunta en esta conversión.
 
 ## Enlaces
 
@@ -86,4 +92,4 @@ No se dispone de datos de benchmarks ni de especificaciones de otros modelos OCR
 - Modelo base: https://huggingface.co/PleIAs/Pleias-OCR
 - Herramienta de conversión: https://github.com/john-rocky/hf-to-litertlm
 - Documentación de la conversión: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/pleias-ocr.md
-- Dependencia incluida (copisteria): https://github.com/kobimusic/copisteria
+- Dependencia de terceros (copisteria): https://github.com/kobimusic/copisteria

@@ -2,97 +2,99 @@
 
 ## Resumen
 
-`gemma4-e4b-coder` es un ajuste fino (fine-tune) de `google/gemma-4-E4B-it` desarrollado por el usuario pearsonkyle, orientado a agentes que invocan herramientas a través del Model Context Protocol (MCP). El entrenamiento se realizó sobre tres aplicaciones reales de uso de herramientas —Deck Doctor (construcción de mazos de Magic: The Gathering), Club WoW (guía de mazmorras y botín de World of Warcraft) y Exoplanet Science Lab (ajuste de datos de telescopio)— además de sesiones de programación. La versión v8 se centra en reducir las llamadas repetidas a herramientas que hacía la versión v5 sin degradar el nivel de generación de código.
+`gemma4-e4b-coder` es un ajuste fino (fine-tune) de Google Gemma 4 E4B instruido (`google/gemma-4-E4B-it`), publicado por el usuario pearsonkyle en Hugging Face. Su objetivo es especializar al modelo base en agentes que invocan herramientas a traves del Model Context Protocol (MCP), con enfasis en sesiones de programacion y en reducir el numero de llamadas repetidas a herramientas durante bucles de agente.
 
-El modelo parte de la familia Gemma 4 E4B de Google, con aproximadamente 8.000 millones de parámetros según los metadatos del Hub y un repositorio de 32,2 GB que aloja pesos en precisión completa (bf16, 14,9 GiB). Es relevante porque demuestra que un ajuste fino pequeño y específico puede mejorar de forma medible el comportamiento agéntico (menos llamadas duplicadas, mayor tasa de éxito en tareas con herramientas) respecto al modelo base, y porque el autor publica variantes cuantizadas (W4A16 para vLLM y GGUF para llama.cpp) con la misma plantilla de chat.
+El modelo se entreno sobre tres aplicaciones reales con herramientas: Deck Doctor (construccion de mazos de Magic: The Gathering), Club WoW (guia de mazmorras y botin de World of Warcraft) y Exoplanet Science Lab (ajuste de datos de telescopio), ademas de sesiones de codigo. Segun la model card, con el modo de razonamiento desactivado ("thinking off") supera al modelo original en todas las pruebas de aplicacion, mientras que con razonamiento activado el original sigue por delante en algunas.
 
-La ficha se basa exclusivamente en la información pública del repositorio; los datos no publicados se marcan como no disponibles.
+El repo principal contiene pesos en precision completa (bf16, 14,9 GiB), e incluye un drafter para decodificacion especulativa. Existen variantes cuantizadas W4A16 para vLLM y GGUF para llama.cpp. Por su tamano (~8.000 millones de parametros) y su enfoque en tool calling, es relevante para quien necesite agentes ligeros desplegables en GPU de consumo o una sola GPU de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4 E4B; detalles internos no disponibles) |
-| Parametros totales | 7.996.156.490 (~8,0 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (Gemma 4 E4B), con soporte de decodificacion especulativa y MTP |
+| Parametros totales | 7.996.156.490 (~8.000 millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (precisión completa, 14,9 GiB); W4A16 GPTQ (9,6 GiB); GGUF (3,55 a 5,79 GiB) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Gemma (términos de licencia de Google Gemma) |
-| Formato de pesos | safetensors (repo principal); GPTQ W4A16; GGUF |
+| Tipos de cuantizacion | bf16 (precision completa), W4A16 (GPTQ), GGUF (4-bit y otras variantes) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Gemma (licencia de Google) |
+| Formato de pesos | safetensors (repo principal), GGUF (repo alternativo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `google/gemma-4-E4B-it`, por lo que hereda la arquitectura de la familia Gemma 4 E4B (transformer decoder-only con atención causal estándar; no se publican detalles sobre capas, cabezas o mecanismos de atención alternativos). El ajuste se realizó sobre datos de interacción con herramientas en tres dominios concretos (Deck Doctor, Club WoW y Exoplanet Science Lab) más sesiones de programación. La model card no indica el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de alineación como RLHF o DPO.
+El modelo parte de `google/gemma-4-E4B-it` y conserva su arquitectura transformer. La model card menciona soporte de decodificacion especulativa y MTP (multi-token prediction), e incluye un drafter en el repo para acelerar la inferencia. No se detallan en la informacion disponible el numero de capas, dimensiones ocultas, mecanismo de atencion ni la longitud de contexto nativa.
 
-La innovación destacable es de comportamiento, no de arquitectura: la v8 reduce la tasa de llamadas idénticas repetidas a herramientas (del 5,8 % al 1,5 % en el chat del sitio Deck Doctor con el modo de razonamiento desactivado, y del 3,5 % al 0,4 % en el benchmark MCP de Exoplanet Science Lab) manteniendo el mismo nivel de código que la v5. El repositorio incluye una plantilla de chat (`chat_template.jinja`) que describe el tipo de cada argumento de herramienta, y los tags mencionan soporte para vLLM, decodificación especulativa y MTP (multi-token prediction). El autor indica que el "drafter" de la v8 está pendiente de publicación.
+El ajuste fino se realizo sobre datos de tres aplicaciones reales con herramientas MCP (Deck Doctor, Club WoW y Exoplanet Science Lab) y sesiones de programacion. No se indican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Una innovacion destacable es la plantilla de chat propia (`chat_template.jinja`), que informa al modelo del tipo de cada argumento de herramienta; la plantilla original de Google no lo hace, lo que segun el autor afecta al rendimiento en tool calling.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat propia.
-- Invocación de herramientas y function calling, con entrenamiento específico en el protocolo MCP.
-- Comportamiento agéntico multi-paso: el modelo encadena llamadas a herramientas y reduce llamadas duplicadas respecto a versiones anteriores.
-- Generación de código y sesiones de programación (el ajuste incluye sesiones de coding).
-- Modo de razonamiento ("thinking") activable o desactivable; los resultados destacados de la model card corresponden al modo desactivado.
-- Capacidad multimodal de entrada imagen-texto heredada del modelo base (tag `image-text-to-text`), aunque el ajuste se centra en texto y herramientas.
-- Compatible con endpoints y con despliegue en vLLM, llama.cpp (vía GGUF) y transformers.
-- Idiomas: solo inglés según los metadatos; no se documenta soporte multilingüe.
+- Generacion de texto conversacional en ingles.
+- Tool calling y function calling, con enfasis en herramientas expuestas via Model Context Protocol (MCP).
+- Razonamiento multi-paso y ejecucion de bucles de agente, con menor tendencia a repetir llamadas a herramientas que el modelo base.
+- Programacion y asistencia en sesiones de codigo (entrenado con sesiones de coding).
+- Modo de razonamiento ("thinking") activable o desactivable; los resultados destacados de la model card corresponden a thinking off.
+- Capacidad de procesamiento de imagen y texto declarada en los tags del Hub (`image-text-to-text`), aunque la model card no detalla su uso.
+- Soporte de decodificacion especulativa mediante el drafter incluido.
+- Compatible con endpoints y con vLLM.
 
 ## Casos de uso
 
-- Agentes MCP en producción: el modelo está entrenado para llamar herramientas MCP en dominios concretos y reducir llamadas repetidas, lo que abarata el coste por conversación y mejora la latencia en flujos agénticos con muchas iteraciones.
-- Asistentes de construcción de mazos (Deck Doctor): puede gestionar consultas sobre cartas, sinergias y composición de mazos invocando herramientas de búsqueda de cartas, con una tasa de éxito del 0,939 en la prueba de llamada única del benchmark Deck Doctor.
-- Guías interactivas de videojuegos (Club WoW): atención multi-turno sobre mazmorras y botín, con llamadas a herramientas para consultar datos del juego; adecuado porque el ajuste incluye ese dominio.
-- Análisis científico asistido (Exoplanet Science Lab): el modelo invoca herramientas de ajuste de datos de telescopio y obtiene 0,700 en el benchmark MCP del dominio frente a 0,490 del modelo original.
-- Asistente de programación en IDE o CI/CD: genera código y puede integrarse en pipelines con function calling para consultar documentación, ejecutar tests o leer ficheros; el nivel de código se mantiene respecto a la v5.
-- Chat web con herramientas: el autor lo evalúa en el chat del sitio Deck Doctor, donde la v8 repite llamadas idénticas en solo el 1,5 % de las conversaciones (frente al 5,8 % de la v5).
-- Despliegue en entornos con poca VRAM: la variante GGUF (3,55 a 5,79 GiB) permite ejecutarlo en GPU de consumo con llama.cpp, aunque el autor advierte que el GGUF de 4 bits es más débil en uso de herramientas MCP.
+- Agentes MCP en produccion: el modelo puede gestionar conversaciones con herramientas externas (por ejemplo, APIs de juegos, laboratorios cientificos o sistemas internos) reduciendo llamadas repetidas, lo que abarata el coste por tarea en bucles de agente.
+- Asistente de programacion integrado en IDE o CLI: con tool calling y entrenamiento en sesiones de codigo, puede invocar herramientas de edicion, ejecucion de tests y control de versiones en flujos de desarrollo.
+- Automatizacion de tareas de analisis cientifico: el entrenamiento con Exoplanet Science Lab lo hace adecuado para pipelines donde el agente ajusta datos de telescopio mediante herramientas especializadas.
+- Atencion al cliente con acceso a sistemas: su soporte de function calling permite conectar el modelo a bases de datos o CRMs para resolver consultas multi-turno con acciones concretas.
+- Orquestacion de agentes en entornos con recursos limitados: al caber en una GPU de consumo con cuantizacion GGUF o W4A16, sirve para prototipos y despliegues en edge o estaciones de trabajo.
+- Generacion de guias y recomendaciones estructuradas: el entrenamiento en Deck Doctor y Club WoW lo orienta a producir respuestas con pasos y datos concretos a partir de herramientas de consulta.
+- Evaluacion de agentes y harnesses de codigo: util como modelo de referencia para medir bucles de agente y tasa de exito en tareas de tool use.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (modo de razonamiento desactivado):
+Los datos publicados en la model card (con thinking off) son:
 
-| Benchmark | gemma4-e4b-coder v8 | Gemma 4 E4B original | v5 |
-|---|---|---|---|
-| Deck Doctor MCP, llamada única | 0,939 | 0,663 | 0,830 |
-| Exoplanet Science Lab MCP | 0,700 | 0,490 | 0,614 |
-| Llamadas idénticas repetidas, chat Deck Doctor | 1,5 % | no disponible | 5,8 % |
-| Llamadas idénticas repetidas, Exoplanet Science Lab MCP | 0,4 % | no disponible | 3,5 % |
+| Prueba | gemma4-e4b-coder | Gemma 4 E4B original |
+|---|---|---|
+| Deck Doctor MCP, llamada unica | 0,939 | 0,663 |
+| Exoplanet Science Lab MCP | 0,700 | 0,490 |
+| Agent Loop Index, bucles (de 84 intentos) | 0 a 2 | 7 |
+| Agent Loop Index, tareas resueltas | 45-52 % | 65 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor indica que, con el modo de razonamiento activado, el modelo original sigue por delante en algunas pruebas, sin detallar cuáles.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~15 GiB para pesos bf16 en precisión completa (más overhead de KV cache); ~9,6 GiB para la variante GPTQ W4A16; entre 3,55 y 5,79 GiB para las variantes GGUF.
-- GPU recomendadas: A100, H100 o L40S para bf16 con vLLM; RTX 4090 (24 GB) para bf16 o W4A16 con margen; GPU de consumo de 8 GB o más para GGUF cuantizado.
-- Cabe en GPU de consumo: sí, con la variante GGUF (3,55–5,79 GiB) o W4A16 en tarjetas de 12 GB o más.
-- Opciones de despliegue: transformers, vLLM (bf16 o W4A16), llama.cpp (GGUF); los tags mencionan también decodificación especulativa y MTP, aunque el drafter de la v8 está pendiente de publicación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: ~14,9 GiB en bf16 (precision completa); ~9,6 GiB con W4A16 para vLLM; entre 3,55 y 5,79 GiB con GGUF para llama.cpp.
+- GPU recomendadas: A100, H100 o L40S para bf16 con margen; RTX 4090 (24 GB) para bf16 o W4A16; GPUs de 8-12 GB para GGUF.
+- Cabe en GPU de consumo: si, en RTX 4090 con bf16; en GPUs de 8-12 GB con GGUF (el 4-bit GGUF es mas debil en tool use MCP, segun el autor).
+- Opciones de despliegue: transformers, vLLM (repo principal o W4A16), llama.cpp (GGUF), endpoints compatibles.
+- Latencia y throughput: no disponible; se menciona soporte de decodificacion especulativa con drafter incluido para acelerar la generacion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pearsonkyle/gemma4-e4b-coder | ~8,0 mil millones | no disponible | Fine-tune para agentes MCP y código | Gemma | Hugging Face (bf16, W4A16, GGUF) |
-| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base multimodal instruct | Gemma | Hugging Face |
-| pearsonkyle/gemma4-e4b-coder v5 | ~8,0 mil millones | no disponible | Versión anterior del fine-tune | Gemma | Hugging Face (según model card) |
+| gemma4-e4b-coder | ~8.000 M | no disponible | Agentes MCP y coding | Gemma | Hugging Face (bf16, W4A16, GGUF) |
+| google/gemma-4-E4B-it | ~8.000 M | no disponible | Modelo base instruido | Gemma | Hugging Face |
+| Gemma 4 E4B QAT | ~8.000 M | no disponible | Base cuantizada oficial | Gemma | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+Frente al modelo base, el fine-tune mejora en las pruebas de aplicacion con thinking off, pero el original resuelve mas tareas en el Agent Loop Index (65 % frente a 45-52 %). No hay datos disponibles de otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: los metadatos declaran únicamente `en`; no se documenta rendimiento multilingüe.
-- Con el modo de razonamiento activado, el modelo original Gemma 4 E4B sigue siendo superior en algunas pruebas según el autor; los resultados destacados son con razonamiento desactivado.
-- La variante GGUF de 4 bits es más débil en uso de herramientas MCP; para agentes conviene bf16 o W4A16.
-- Riesgo de alucinación en llamadas a herramientas y argumentos: el ajuste se entrenó en tres dominios concretos y puede generalizar peor fuera de ellos.
-- El "drafter" de decodificación especulativa de la v8 no está publicado todavía.
-- Licencia Gemma: el uso comercial está sujeto a los términos de Google Gemma, que incluyen obligaciones de atribución y política de uso aceptable; conviene revisarlos antes de producción.
-- No se publican datos de sesgos, contexto máximo ni composición del dataset de entrenamiento.
-- Es un fine-tune de un modelo base de Google; los riesgos y sesgos heredados del base no se han reevaluado en la model card.
+- Entrenado y evaluado principalmente en ingles; no hay evidencia de rendimiento multilingue.
+- Riesgo de alucinacion en tool calling y en respuestas factuales, especialmente con cuantizacion 4-bit GGUF, que el autor senala como mas debil en MCP.
+- El modo thinking activado puede reducir la ventaja frente al modelo base en algunas pruebas.
+- La licencia Gemma impone condiciones de uso comercial que deben revisarse antes de produccion.
+- El rendimiento en bucles de agente se midio en un conjunto limitado (84 intentos) y en tres aplicaciones concretas; la generalizacion a otros dominios no esta documentada.
+- La plantilla de chat propia es necesaria para el comportamiento esperado en tool calling; usar la plantilla original de Google puede degradar resultados.
+- No se dispone de datos sobre longitud de contexto, sesgos conocidos ni latencia en produccion.
 
 ## Enlaces
 
-- Repositorio principal (bf16): https://huggingface.co/pearsonkyle/gemma4-e4b-coder
-- Variante GPTQ W4A16 para vLLM: https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gptq-w4a16
-- Variante GGUF para llama.cpp: https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gguf
+- Hugging Face: https://huggingface.co/pearsonkyle/gemma4-e4b-coder
+- Variante W4A16: https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gptq-w4a16
+- Variante GGUF: https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gguf
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Demo Deck Doctor: https://deck.doctor
+- Demo Club WoW: https://clubwow.gg/agent
+- Demo Exoplanet Science Lab: https://exoplanet.science

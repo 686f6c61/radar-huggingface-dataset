@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "kisi-community/Qwen4-35B-A3B-kisi-4bit",
+  "slug": "kisi-community-qwen4-35b-a3b-kisi-4bit",
+  "author": "kisi-community",
+  "url": "https://huggingface.co/kisi-community/Qwen4-35B-A3B-kisi-4bit",
+  "created_at": "2026-12-18T14:11:19.000Z",
+  "updated_at": "2026-12-18T16:57:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "kisi",
+    "kisi4",
+    "bihaba-serve",
+    "apple-silicon",
+    "single-file",
+    "moe",
+    "qwen4",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32168545728,
+  "storage_human": "32.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kisi | Cloud-Based Access Control & Security Platform",
+      "url": "https://www.getkisi.com/",
+      "snippet": "Streamline operations and minimize security threats by integrating Kisi with your existing tech stack. Integrate security cameras, data …"
+    },
+    {
+      "title": "Kisi France | Redéfinir le contrôle d'accès",
+      "url": "https://www.kisi-france.com/",
+      "snippet": "La technologie KISI permet aux organisations de gérer leurs installations de manière plus intelligente, plus sûre et plus efficace. …"
+    },
+    {
+      "title": "getkisi.com",
+      "url": "https://web.kisi.io/users/sign_in",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    },
+    {
+      "title": "About Kisi - Security, Access Control & Space Management Platform",
+      "url": "https://www.getkisi.com/about",
+      "snippet": "A prototype built in the kitchen in 2012 has turned into the highest-rated security and access control solution known as Kisi (kē-zē). …"
+    },
+    {
+      "title": "Dashboard | Kisi Product Documentation",
+      "url": "https://docs.kisi.io/dashboard/",
+      "snippet": "3 days ago · Leverage all key capabilities across your Kisi product portfolio from one central hub."
+    }
+  ]
+}

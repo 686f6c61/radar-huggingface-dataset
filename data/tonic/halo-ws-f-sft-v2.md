@@ -2,97 +2,103 @@
 
 ## Resumen
 
-halo-ws-f-sft-v2 es un ajuste fino supervisado (SFT) mediante LoRA de rango 64 sobre el modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario Tonic en el contexto de la competición White Circle Halo Competition (pista ft-hf, con fecha límite el 10 de diciembre de 2026). El modelo se ha entrenado con TRL y Halo sobre Modal, partiendo de los payloads verificados del conjunto de datos Tonic/halo-ws-data-ws4, y el adaptador final corresponde al checkpoint 1012.
+`Tonic/halo-ws-f-sft-v2` es un adaptador LoRA entrenado sobre el modelo base `Qwen/Qwen3-4B-Instruct-2507`, desarrollado por el usuario Tonic en el marco de la competición Halo (pista "ft-hf weight-space") y de la colección EuskalQuant. No es un modelo de lenguaje en sentido convencional: es un "weight-bit-writer", un adaptador que, dado un prompt con coordenadas de bloque y estadísticas de pesos, emite los bits crudos de un bloque de pesos de un checkpoint, que después se parsean y materializan en un modelo completo.
 
-El objetivo declarado es mejorar la capacidad del modelo base en una tarea concreta de escritura de bits de peso (weight-bit-writer) sobre trayectorias de mayor tamano. La model card reporta una comparacion A/B honesta frente al modelo base y frente a checkpoints intermedios, e incluye explicitamente un resultado negativo: la version v2 mejora respecto a sus propios checkpoints, pero queda por detras de la v1 en su checkpoint 300.
+El propósito del adaptador es servir de motor generador para la materialización de variantes de modelos (la misma técnica que alimenta el Space "make-your-own-model" de EuskalQuant). El autor reporta que la forma materializada a partir de este escritor presenta un ratio de perplejidad de 1.0001 y una mejora de MMLU de +0.010 respecto al ancestro correcto, evaluado con el mismo harness y el mismo conjunto de semillas.
 
-Se trata de un adaptador LoRA, no de un modelo completo entrenado desde cero. El repositorio ocupa 8,7 GB y no registra descargas ni likes en el momento de la consulta. La informacion publica sobre licencia, idiomas y pipeline es practicamente inexistente, por lo que muchas especificaciones deben marcarse como no disponibles.
+Su relevancia es experimental y de investigación: explora la generación de pesos por parte de un modelo (weight-space generation) como alternativa a la distribución tradicional de checkpoints, dentro de un ecosistema de adaptadores LoRA que se cargan sobre Qwen3-4B-Instruct-2507 mediante `peft`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) con adaptador LoRA de rango 64 |
-| Parametros totales | ~4 000 millones (modelo base Qwen3-4B-Instruct-2507); el adaptador LoRA anade un numero reducido de parametros entrenables |
+| Arquitectura | LoRA (adapter) sobre transformer Qwen3-4B-Instruct-2507 |
+| Parametros totales | no disponible (adaptador LoRA; el base tiene ~4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada del modelo base Qwen3-4B-Instruct-2507) |
+| Longitud de contexto | no disponible (heredada del base Qwen3-4B-Instruct-2507) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "licence: license" sin concretar) |
-| Formato de pesos | safetensors (adaptador LoRA; libreria transformers) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador LoRA, librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA de rango 64 sobre Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de aproximadamente 4 000 millones de parametros. El entrenamiento se realizo con TRL y Halo sobre la infraestructura Modal, partiendo de los payloads verificados del dataset Tonic/halo-ws-data-ws4. Se generaron checkpoints entre el 100 y el 1012, y el adaptador final publicado corresponde al checkpoint 1012.
+El adaptador es un LoRA entrenado con SFT (Halo SFT) sobre trayectorias generadas a partir de los conjuntos `Tonic/halo-ws-f-ab` y `Tonic/halo-ws-data-ws4`. El modelo base es `Qwen/Qwen3-4B-Instruct-2507`. El autor describe dos adaptadores entrenados en paralelo sobre el mismo base: el adaptador W (kernel-writer), que emite kernels CUDA para primitivas GPU a partir de pares (prompt, kernel de referencia + benchmark), y el adaptador F (weight-bit-writer), que es el que corresponde a este repositorio.
 
-La tarea de entrenamiento se orienta a la escritura de bits de peso (weight-bit-writer) sobre trayectorias de mayor tamano que en la version anterior. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. La model card documenta una evaluacion A/B sobre Daytona con RTX 4090, con 24 bloques y ficheros `Tonic/halo-ws-f-ab/ab_f_v2_v2_*.json`, lo que indica un proceso de validacion empirica acotado.
+El adaptador F recibe como prompt coordenadas de bloque más estadísticas y emite los bits crudos de un bloque de pesos. Según la model card, el modo "stats-prompt" mantiene los bloques bien formados con una tasa de parseo cercana al 100 %, lo que permite parsearlos y materializarlos en un checkpoint completo. El entrenamiento se realizó sobre trayectorias de bloques emitidos, no sobre el modelo completo: el adaptador entrena al escritor, no al modelo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen3-4B-Instruct-2507.
-- Escritura de bits de peso (weight-bit-writer) sobre trayectorias, que es la tarea especifica para la que se entreno el adaptador.
-- Capacidad de seguir instrucciones y mantener conversaciones multi-turno, segun el modelo base.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para este adaptador concreto.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generación de bits crudos de bloques de pesos a partir de coordenadas y estadísticas (weight-bit-writer).
+- Emisión de bloques con formato parseable en modo stats-prompt (tasa de parseo reportada cercana al 100 %).
+- Materialización de checkpoints completos a partir de los bloques generados.
+- Integración con el Space EuskalQuant para materializar variantes propias.
+- Carga como adaptador LoRA sobre Qwen3-4B-Instruct-2507 mediante `peft`.
+- No es un modelo de chat, razonamiento, código o visión en el sentido habitual; sus capacidades generativas de texto están orientadas a la tarea de escritura de pesos.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Experimentacion en competiciones de ajuste fino: el adaptador sirve como referencia reproducible para la pista ft-hf de la White Circle Halo Competition, con checkpoints intermedios y resultados A/B documentados.
-- Investigacion sobre LoRA de rango 64: util para estudiar como escala el rendimiento con el numero de pasos de entrenamiento (checkpoints 300, 600 y 1012) en una tarea concreta.
-- Generacion de bits de peso en pipelines de serializacion: el modelo se entreno especificamente para esta tarea y puede integrarse en flujos que requieran producir representaciones binarias de pesos.
-- Evaluacion comparativa de estrategias de SFT: sirve como caso de estudio de resultado negativo, ya que la v2 no supera a la v1 en su mejor checkpoint, lo que resulta util para analizar decisiones de diseno.
-- Prototipado rapido sobre el modelo base: al ser un adaptador LoRA, permite cargar el modelo base y aplicar el adaptador para experimentar con bajo coste de almacenamiento adicional.
-- Reproduccion de experimentos: la model card incluye enlaces a los ficheros de evaluacion A/B, lo que facilita replicar la comparacion en hardware consumer como una RTX 4090.
+- Materialización de variantes de modelos: usar el adaptador como escritor de bloques para generar un checkpoint completo a partir de coordenadas y estadísticas, y evaluar la variante resultante frente al modelo base.
+- Investigación en weight-space generation: estudiar si un modelo puede emitir bits de pesos de forma fiable y qué fidelidad se obtiene (el autor reporta ppl ratio 1.0001 y MMLU +0.010 en la forma materializada).
+- Reproducción de experimentos de la competición Halo: ejecutar los scripts `daytona_multimodel.py`, `daytona_fullgen.py`, `daytona_materialize.py` y `daytona_eval_h2h.py` del repositorio del autor para replicar la evaluación head-to-head.
+- Generación de kernels CUDA (adaptador W hermano): el mismo marco entrena un kernel-writer para emitir kernels CUDA de primitivas GPU; útil para experimentar con generación de código de bajo nivel.
+- Benchmarking de fidelidad de materialización: comparar la perplejidad y el MMLU de checkpoints materializados con distintos escritores o configuraciones de prompt.
+- Docencia y divulgación: ilustrar cómo un LoRA puede especializarse en una tarea de generación estructurada (bits de pesos) y cómo se integra con `peft` y `transformers`.
+- Integración en el Space EuskalQuant: permitir a usuarios materializar sus propias variantes del modelo base usando este escritor.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los de la evaluacion A/B v2 sobre Daytona con RTX 4090, con 24 bloques:
+Los únicos datos publicados en la información disponible son los reportados por el autor para la forma materializada (`halo-ws-f-materialized-v2`), evaluada head-to-head contra el ancestro correcto con el mismo harness y el mismo conjunto de semillas:
 
-| Armazon | match_rate (baseline_4k) | Error relativo corregido |
-|---|---|---|
-| base | 0,0 (parseado 0/24) | — |
-| v2 ckpt-300 | 0,236 | 1,055 |
-| v2 ckpt-600 | 0,344 | 0,852 |
-| v2 final (ckpt-1012) | 0,467 | 0,893 |
+| Metrica | Materializado | Origen | Delta |
+|---|---|---|---|
+| Ratio de perplejidad | 1.0001 | 1.0 | +0.0001 |
+| MMLU | 0.413 + 0.010 | 0.413 | +0.010 |
+| Tamano del adaptador | LoRA adapter only | 8.045 GB (base completo) | entrena al escritor, no al modelo |
 
-La model card senala que la v2 mejora respecto a sus propios checkpoints, pero queda por detras de la v1 ckpt-300 (0,532 / 0,161). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo de ~4 000 millones de parametros, la huella es la del modelo base mas el adaptador LoRA.
-- GPU recomendadas: la evaluacion A/B se realizo en una RTX 4090 (Daytona), lo que confirma que cabe en una GPU consumer de gama alta.
-- Cabe en GPU consumer: si, segun la evaluacion reportada en RTX 4090.
-- Opciones de despliegue: transformers (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma específica; al ser un adaptador LoRA sobre Qwen3-4B-Instruct-2507, los requisitos son los del modelo base (~8 GB en fp16, menos con cuantización).
+- GPU recomendadas: no disponible; el modelo base de 4B puede ejecutarse en GPUs consumer de gama media-alta (por ejemplo, RTX 4090) y en GPUs de datacenter (A100, H100).
+- Cabe en GPU consumer: sí, siempre que el modelo base quepa; el adaptador añade una sobrecarga mínima.
+- Opciones de despliegue: `transformers` con `device_map="auto"` y `peft` para cargar el adaptador; despliegue del base mediante vLLM, llama.cpp, Ollama o TGI si se materializa el checkpoint.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| halo-ws-f-sft-v2 | ~4 000 M (base) + LoRA r64 | no disponible | match_rate 0,467 (ckpt-1012) | no disponible | Hugging Face, 0 descargas |
-| halo-ws-f-sft-v1 (ckpt-300) | ~4 000 M (base) + LoRA | no disponible | match_rate 0,532; error rel. 0,161 | no disponible | Referenciado en la model card |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4 000 M | no disponible | match_rate 0,0 (parseado 0/24) | no disponible en esta ficha | Hugging Face |
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (adaptadores escritores de bits de pesos). Como referencia del modelo base:
 
-La comparativa se limita a las variantes mencionadas en la propia model card, ya que no se dispone de informacion sobre otros adaptadores o modelos comparables en la busqueda realizada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tonic/halo-ws-f-sft-v2 (adaptador) | LoRA sobre Qwen3-4B | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4B | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Resultado negativo documentado: la v2 final (0,467) queda por detras de la v1 ckpt-300 (0,532) y presenta un error relativo corregido mayor (0,893 frente a 0,161).
-- El modelo base no logra parsear ninguna de las 24 muestras de la evaluacion (0/24), lo que indica que la tarea es exigente y que el adaptador solo la resuelve parcialmente.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse antes de cualquier despliegue en produccion.
-- Idiomas soportados no disponibles: no se puede garantizar un comportamiento multilingue correcto.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un ajuste fino sobre un modelo de ~4 000 millones de parametros, persiste el riesgo habitual, especialmente fuera de la tarea de entrenamiento.
-- Sesgos conocidos: no documentados en la model card.
-- Ambito muy restringido: el adaptador esta especializado en la tarea de weight-bit-writer y no se ha validado su comportamiento en tareas generales.
-- Sin descargas ni likes: el modelo es muy reciente y no cuenta con validacion independiente de la comunidad.
-- La model card incluye un enlace de seguimiento (trackio) que apunta a un espacio de Hugging Face; su disponibilidad futura no esta garantizada.
+- No es un modelo de propósito general: no debe esperarse que responda a prompts de chat, razonamiento o código en el sentido habitual.
+- El adaptador entrena al escritor de bloques, no al modelo; su calidad se mide por la fidelidad de la materialización, no por benchmarks estándar del base.
+- La licencia no está especificada en la información disponible; conviene verificar la licencia del modelo base Qwen3-4B-Instruct-2507 antes de cualquier uso comercial.
+- Los datos de benchmarks son escasos y provienen únicamente del autor; no hay evaluación independiente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto experimental de competición.
+- La tasa de parseo cercana al 100 % se reporta en modo stats-prompt; no se garantiza en otros modos de prompt.
+- El tamaño del repo (8.7 GB) sugiere que incluye artefactos adicionales además del adaptador; conviene revisar los archivos antes de descargar.
+- Riesgo de alucinación de bits de pesos: los bloques generados deben validarse con el parser y el harness de materialización antes de su uso.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tonic/halo-ws-f-sft-v2
+- Hugging Face: https://huggingface.co/Tonic/halo-ws-f-sft-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de entrenamiento: https://huggingface.co/datasets/Tonic/halo-ws-data-ws4
-- Seguimiento de experimentos (trackio): https://Tonic-halo-trackio.hf.space?project=huggingface&runs=sft-gmm-halo-ws-f-sft-v2&sidebar=collapsed
-- Resultados A/B referenciados: Tonic/halo-ws-f-ab (ficheros `ab_f_v2_v2_*.json` en Hugging Face)
+- Space EuskalQuant: https://huggingface.co/spaces/Tonic/euskalquant
+- Colección EuskalQuant: https://huggingface.co/collections/Tonic/euskalquant-halo-weight-space-assets
+- Repositorio de código: https://github.com/Josephrp/halo-1/tree/submission
+- Explicación detallada: https://github.com/Josephrp/halo-1/tree/submission/EXPLAINER.md
+- Dataset de evaluación: https://huggingface.co/datasets/Tonic/halo-demo-v1
+- Dataset de trayectorias: https://huggingface.co/Tonic/halo-ws-f-ab
+- Dataset de datos: https://huggingface.co/Tonic/halo-ws-data-ws4
+- Modelo materializado: https://huggingface.co/Tonic/halo-ws-f-materialized-v2

@@ -2,95 +2,93 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por OpenBMB, con 15.000 millones de parametros totales y 2.500 millones activos por token. Este repositorio concreto, publicado por el usuario omko-ai, no contiene los pesos del modelo, sino un paquete de despliegue optimizado para ejecutar una cuantizacion de 2 bits (IQ2_S, 5,3 GB) del modelo base sobre una NVIDIA Jetson AGX Orin de 32 GB mediante llama.cpp con parches CUDA propios.
+MiniCPM5-15B-A2.5B-JetsonAGXOrin-GGUF es un repositorio de despliegue optimizado por omko-ai para ejecutar el modelo MoE MiniCPM5-15B-A2.5B de OpenBMB en una NVIDIA Jetson AGX Orin de 32 GB. No contiene pesos propios: distribuye un wheel de `omko`, el codigo fuente parcheado de llama.cpp y un script que compila el runtime en la propia placa. El modelo base es un mixture-of-experts de 15.000 millones de parametros totales con 2.500 millones activos por token.
 
-El interes del repositorio radica en el rendimiento en hardware de borde: segun el autor, la decodificacion alcanza 84,1 tokens por segundo frente a los 31,4 tokens por segundo de llama.cpp sin parches en la misma placa, es decir, unas 2,7 veces mas rapido, manteniendo la misma fidelidad respecto al modelo original BF16 (90,2 % de mismo token top y KLD medio de 0,087). Es relevante ahora porque demuestra que un MoE de 15B puede servirse de forma interactiva en un dispositivo embebido de consumo moderado con una perdida de calidad acotada.
+El objetivo del repositorio es acelerar la decodificacion en hardware embebido. Segun la model card, la build parcheada alcanza 84,1 tok/s frente a los 31,4 tok/s de llama.cpp estandar en la misma placa, un factor de aproximadamente 2,7 veces, sin degradar la fidelidad respecto al modelo original BF16 (90,2 % de coincidencia en el siguiente token y KLD medio de 0,087 sobre 123.446 tokens). Es relevante porque demuestra que un modelo MoE de 15B puede servirse a velocidad interactiva en un dispositivo de borde con 32 GB de memoria unificada.
 
-El repositorio incluye la herramienta `omko` (wheel de Python), el codigo fuente del parche de llama.cpp y scripts de compilacion, y expone una API compatible con OpenAI en el puerto 8080.
+El repositorio se publico el 15 de diciembre de 2026 y se actualizo el 17 de diciembre de 2026. La licencia del proyecto es OOML, mientras que el modelo base se distribuye bajo la licencia de OpenBMB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; runtime llama.cpp con kernels CUDA personalizados |
+| Arquitectura | Mixture-of-experts (MoE) tipo transformer; detalles internos no disponibles |
 | Parametros totales | 15B |
 | Parametros activos | 2,5B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_S (2 bits), fichero de 5,3 GB |
-| Idiomas soportados | no disponible (el conjunto de evaluacion incluye prompts multilingues) |
-| Licencia | OOML (licencia "other", fichero LICENSE en el repo) |
-| Formato de pesos | GGUF (el repo no contiene pesos; apunta al repo omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF) |
+| Tipos de cuantizacion | GGUF IQ2_S (fichero de 5,3 GB, 2 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | OOML (proyecto); licencia del modelo base no disponible |
+| Formato de pesos | GGUF; el repositorio no incluye pesos, solo runtime y scripts |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un mixture-of-experts de 15B parametros con 2,5B activos por token, lo que permite un coste computacional por token comparable al de un modelo denso de ~2,5B. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
+El modelo base, openbmb/MiniCPM5-15B-A2.5B, es un mixture-of-experts con 15B de parametros totales y 2,5B activos por token. La model card del repositorio no detalla la arquitectura interna (numero de capas, dimension de atencion, mecanismo de enrutamiento) ni los datos de entrenamiento, el numero de tokens vistos o si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta la longitud de contexto ni la composicion multilingue del dataset.
 
-La innovacion tecnica de este repositorio no esta en el modelo sino en el runtime: se anaden kernels CUDA especificos para la cuantizacion IQ2_S en la ruta de decodificacion de un token dentro de llama.cpp (build b12969), compilados desde fuente en la propia placa. El autor reporta que la fidelidad respecto al modelo BF16 original se mantiene identica con y sin parches (mismo token top del 90,2 % y KLD medio de 0,087 sobre 123.446 tokens evaluados con 60 prompts de dominios de chat, codigo, uso de herramientas, matematicas y multilingue).
+La innovacion tecnica del repositorio es el parche de llama.cpp: kernels CUDA especificos para la cuantizacion IQ2_S del fichero en la ruta de decodificacion de un token. El parche se distribuye como codigo fuente (`runtime/llama-server-source.tar.gz`, sha256 `80af8166ea2b6ff39370e70875fe0afc61b7892b80c3a3bcfcc7939b873d1a23`) y `omko` lo compila en la placa la primera vez que se arranca el modelo (aproximadamente una hora, build cacheada). El wheel `omko-0.6.7-py3-none-any.whl` tiene sha256 `da78c05160e05ef6173ba85f054f148c7d17975a6b0c29a323b4d60d7b3a6790`.
 
 ## Capacidades
 
-- Generacion de texto en el pipeline `text-generation`.
-- Razonamiento, codigo, matematicas y uso de herramientas: el conjunto de evaluacion del autor cubre prompts de chat, coding, tool-use y math, lo que sugiere soporte para estas tareas, aunque no se detallan capacidades especificas en la model card.
-- Capacidades multilingues: el conjunto de evaluacion incluye prompts multilingues, pero no se enumeran los idiomas soportados.
-- Servidor con API compatible con OpenAI (`http://127.0.0.1:8080/v1`), lo que facilita la integracion con agentes y aplicaciones cliente.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles; la entrada declarada es solo texto.
-- Tool calling / function calling: no se documenta explicitamente como capacidad del modelo, solo aparece como dominio en los prompts de evaluacion.
+- Generacion de texto autoregresiva en llama.cpp con backend CUDA.
+- Razonamiento, codigo, matematicas y uso de herramientas: la evaluacion de calidad del repositorio usa 60 prompts de chat publico, programacion, tool-use, matematicas y conjuntos multilingues, lo que indica que el modelo base cubre esas categorias.
+- Servidor con API compatible con OpenAI en `http://127.0.0.1:8080/v1`, apto para integrarse con agentes y aplicaciones existentes.
+- Capacidades multilingues: no se detallan los idiomas soportados.
+- No se documentan modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-- Inferencia de borde en robotica y sistemas embebidos: el modelo corre en una Jetson AGX Orin de 32 GB a 84,1 tok/s, lo que permite asistencia conversacional local sin depender de la nube en drones, robots o vehiculos.
-- Atencion al cliente en dispositivo: con una API compatible con OpenAI y decodificacion interactiva, se puede desplegar un asistente multi-turno en local para entornos con requisitos de privacidad o conectividad intermitente.
-- Generacion de codigo asistida en estaciones de trabajo con GPU limitada: el MoE con 2,5B activos reduce el coste por token y la cuantizacion de 2 bits cabe en 5,3 GB, adecuado para autocompletado o revision de codigo en local.
-- Pipelines de agentes con tool calling: al exponer una API compatible con OpenAI, frameworks de agentes pueden conectarse directamente al servidor `llama-server` parcheado.
-- Evaluacion y prototipado de cuantizaciones de 2 bits: el repositorio incluye metodologia reproducible (mismo token top, KLD medio sobre 123.446 tokens) util para investigadores que comparan esquemas de cuantizacion.
-- Despliegue en entornos aislados o air-gapped: al compilar llama.cpp desde fuente y descargar el GGUF una sola vez, el sistema puede operar sin acceso a internet posterior.
-- Servicio de chat multilingue de bajo coste: el conjunto de evaluacion incluye prompts multilingues, aunque la lista de idiomas no esta publicada.
+- Inferencia de borde en robotica y drones: el modelo cabe en los 32 GB de memoria unificada de la Jetson AGX Orin con el fichero IQ2_S de 5,3 GB y decodifica a 84,1 tok/s, suficiente para bucles de decision en tiempo real con latencia subsegundo por token.
+- Asistentes locales sin conexion: el servidor OpenAI-compatible permite conectar clientes existentes a un modelo de 15B que corre integramente en la placa, sin enviar datos a la nube.
+- Automatizacion de codigo en entornos industriales: la evaluacion del repositorio incluye prompts de programacion y tool-use, de modo que el modelo puede generar parches o invocar funciones en pipelines locales de fabrica.
+- Analisis de documentos y preguntas y respuestas sobre texto: el modelo base es de solo texto y el repositorio no documenta vision, por lo que se usa para resumen y extraccion sobre texto ya digitalizado.
+- Prototipado de agentes multi-paso: el soporte de tool-use y la API OpenAI-compatible permiten encadenar llamadas a funciones locales (sensores, bases de datos, APIs internas) sin infraestructura adicional.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye `omko bench` y metricas de fidelidad (same top token y KLD) que permiten medir el impacto de la cuantizacion IQ2_S frente al BF16 original en el propio hardware.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (Jetson AGX Orin 32 GB, JetPack 6.2, modo MAXN, un stream, dos prompts de 128 tokens greedy, peticiones en caliente):
+| Metrica | llama.cpp estandar | llama.cpp con parches de omko |
+|---|---|---|
+| Velocidad de generacion (tok/s) | 31,4 | 84,1 |
+| Same top token | 90,2 % | 90,2 % |
+| Mean KLD | 0,087 | 0,087 |
 
-| Build | Velocidad de generacion (tok/s) | Mismo token top | KLD medio |
-|---|---|---|---|
-| llama.cpp estandar | 31,4 | 90,2 % | 0,087 |
-| llama.cpp con parches omko | 84,1 | 90,2 % | 0,087 |
+Condiciones de medida: Jetson AGX Orin 32 GB, Linux con JetPack 6.2, modo de potencia MAXN, un unico stream, dos prompts de 128 tokens greedy, peticiones en caliente, mismo fichero IQ2_S de 5,3 GB en ambas filas. La fidelidad se mide frente al modelo BF16 original sobre 123.446 tokens generados por el propio modelo original a partir de 60 prompts de chat, codigo, tool-use, matematicas y multilingue, sin usar esos prompts para construir las builds. El KLD se calcula sobre los 1.024 tokens mas probables del original y solo es comparable dentro de la misma columna.
 
-La evaluacion de calidad compara cada build con el modelo BF16 original sobre 123.446 tokens generados a partir de 60 prompts publicos de chat, codigo, tool-use, matematicas y multilingue, no usados para construir los builds. El KLD se mide sobre los 1.024 tokens mas probables del modelo original. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada: el fichero IQ2_S ocupa 5,3 GB; en la Jetson AGX Orin de 32 GB (memoria unificada) se ejecuta con holgura.
-- GPU recomendadas: NVIDIA Jetson AGX Orin 32 GB con JetPack 6 (CUDA 12.6 en `/usr/local/cuda`); es el unico hardware validado en la documentacion.
-- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras GPU de escritorio; los parches son especificos para la ruta CUDA de Jetson.
-- Opciones de despliegue: llama.cpp (build b12969) compilado desde fuente con el parche incluido en `runtime/llama-server-source.tar.gz`; herramienta `omko` (wheel `omko-0.6.7-py3-none-any.whl`) que automatiza compilacion, descarga y servidor; tambien es posible compilar `llama-server` manualmente con `build.sh`.
-- Requisitos de build: `cmake`, `g++`, `git`, `pipx` y acceso a red para descargar el codigo fuente de llama.cpp una vez; la primera compilacion tarda aproximadamente una hora en la placa.
-- Latencia y throughput: 84,1 tok/s en decodificacion de un stream con los parches; 31,4 tok/s sin parches.
+- VRAM/memoria: el fichero IQ2_S ocupa 5,3 GB; en la Jetson AGX Orin de 32 GB cabe con amplio margen para el contexto KV. El modelo BF16 original no cabe en la placa.
+- GPU recomendada: NVIDIA Jetson AGX Orin 32 GB con JetPack 6 (CUDA 12.6 en `/usr/local/cuda`). Es el unico hardware validado en la model card.
+- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras GPU de escritorio; los parches CUDA estan orientados a Jetson.
+- Despliegue: `omko serve omko-ai/MiniCPM5-15B-A2.5B-JetsonAGXOrin-GGUF`, que compila llama.cpp b12969 con el parche y expone una API OpenAI-compatible en el puerto 8080. Requiere `cmake`, `g++`, `git` y acceso a red para descargar el codigo de llama.cpp una vez.
+- Latencia y throughput: 84,1 tok/s de decodificacion en un stream (medido en MAXN). No se informa de latencia de prefill ni de throughput con batching.
+- Herramientas de diagnostico: `omko doctor` comprueba dispositivo CUDA y memoria; `omko bench` mide la velocidad de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (este repo, IQ2_S en Jetson) | 15B totales / 2,5B activos | no disponible | 84,1 tok/s en Jetson AGX Orin; 90,2 % mismo token top vs BF16 | OOML | GGUF + runtime omko |
-| MiniCPM5-15B-A2.5B (openbmb, BF16) | 15B totales / 2,5B activos | no disponible | Referencia de calidad; sin datos de velocidad en esta informacion | OOML | Hugging Face (openbmb) |
-| MiniCPM5-15B-A2.5B (omko-ai GGUF, llama.cpp estandar) | 15B totales / 2,5B activos | no disponible | 31,4 tok/s en Jetson AGX Orin | OOML | GGUF |
+| MiniCPM5-15B-A2.5B (base) | 15B | 2,5B | no disponible | no disponible | Hugging Face (openbmb) |
+| omko-ai/MiniCPM5-15B-A2.5B-JetsonAGXOrin-GGUF | 15B | 2,5B | no disponible | OOML | Hugging Face (omko-ai) |
+| omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF | 15B | 2,5B | no disponible | no disponible | Hugging Face (omko-ai) |
 
-No se dispone de datos de otros modelos comparables (por ejemplo, otros MoE de ~15B con ~2-3B activos) en la informacion proporcionada.
+No se dispone de datos de modelos comparables de otros autores (parametros, contexto, rendimiento) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 2 bits (IQ2_S) introduce una deriva medible: 90,2 % de mismo token top y KLD medio de 0,087 respecto al BF16, lo que puede afectar a tareas sensibles a la precision.
-- El repositorio no contiene los pesos del modelo; depende de la descarga de 5,3 GB desde otro repositorio de Hugging Face.
-- El rendimiento de 84,1 tok/s esta medido unicamente en Jetson AGX Orin 32 GB con JetPack 6.2 en modo MAXN y un solo stream; no hay datos para otros hardware, modos de potencia o cargas concurrentes.
-- La primera ejecucion requiere compilar llama.cpp desde fuente (aproximadamente una hora) y acceso a red.
-- Licencia OOML ("other"): no se detallan en la informacion disponible las condiciones para uso comercial; es necesario revisar el fichero LICENSE antes de desplegar en produccion.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
-- Longitud de contexto e idiomas soportados: no disponibles; esto limita la planificacion de casos de uso con contexto largo o requisitos linguisticos especificos.
-- Los parches CUDA son especificos para esta cuantizacion y esta placa; no se garantiza su funcionamiento en otras GPU NVIDIA.
+- El repositorio no contiene pesos: hay que descargar el GGUF IQ2_S de 5,3 GB desde omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF, con la dependencia de red y de espacio que ello implica.
+- La primera ejecucion compila llama.cpp desde fuente en la placa (aproximadamente una hora); no es un despliegue inmediato.
+- La cuantizacion IQ2_S de 2 bits introduce deriva en las probabilidades: 9,8 % de tokens con siguiente token distinto al BF16 original y KLD medio de 0,087. Para tareas sensibles a la fidelidad conviene validar con `omko bench` y con prompts propios.
+- Las metricas de velocidad y fidelidad solo estan verificadas en Jetson AGX Orin 32 GB con JetPack 6.2 y modo MAXN; en otros modos de potencia o con batching el rendimiento no esta documentado.
+- No se documentan sesgos conocidos, riesgo de alucinacion, longitud de contexto ni idiomas soportados del modelo base.
+- La licencia OOML del proyecto y la licencia del modelo base no estan detalladas en la informacion disponible; conviene revisar el archivo LICENSE antes de un uso comercial.
+- El repositorio tiene 60 descargas y 0 likes en el momento de la consulta: es un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/omko-ai/MiniCPM5-15B-A2.5B-JetsonAGXOrin-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- GGUF de referencia del autor: https://huggingface.co/omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF
+- GGUF con los pesos: https://huggingface.co/omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF
+- Receta Omko Fit v1: https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
 - llama.cpp: https://github.com/ggml-org/llama.cpp

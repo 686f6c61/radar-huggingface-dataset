@@ -2,114 +2,101 @@
 
 ## Resumen
 
-SANE AI Nemotron 3.5 Bolt E2B es una reimplementación del modelo NVIDIA Nemotron 3.5 Bolt E2B (5.123 millones de pesos en BF16) sobre una arquitectura que el autor denomina "state-addressed": en lugar de almacenar cada peso de forma independiente, todos los valores se resuelven desde una tabla compartida de 16.633 valores BF16 distintos, indexados por el estado que ocupa cada neurona. El resultado es un paquete de 9,6 GB frente a los 10,25 GB del checkpoint denso original (un 6,25% menos), con logits declarados bit-idénticos en la ruta BF16 de referencia. Lo desarrolla Darren Hall (VOLSHi) bajo la etiqueta SANE AI y se publica con licencia OpenMDW 1.1.
+SANE AI Nemotron 3.5 Bolt E2B (Certified Exact) es una reempaquetación del modelo NVIDIA Nemotron 3.5 Bolt E2B en BF16 desarrollada por iamVOLSHi (VOLSHi, Darren Hall) bajo el marco que denominan State-Addressed Neural Engineering (SANE AI). La propuesta consiste en sustituir el almacenamiento denso de pesos por una representación direccionada por estado: todos los pesos se resuelven desde una única tabla compartida de 16.633 valores BF16 distintos, indexados por el estado que ocupa cada neurona. El resultado es un paquete de 9.6 GB frente a los 10,25 GB del checkpoint BF16 original (un 6,25 % menos) que, según el autor, produce logits bit-idénticos al modelo de partida.
 
-La relevancia de esta ficha no está en el modelo base, sino en la técnica de compresión sin pérdida que propone: el autor publica una cadena de recibos (`receipts/`) con hashes SHA-256, revisión de commit y verificación adversarial para respaldar cada cifra. Es, por tanto, un artefacto interesante para quienes investigan representaciones de pesos, compresión exacta y trazabilidad de artefactos, más que un modelo nuevo de propósito general.
+El modelo base es NVIDIA Nemotron 3.5 Bolt E2B, un modelo de generación de texto en inglés con 5.123.178.979 pesos repartidos en 2.011 tensores. La ficha se centra en la variante Certified Exact, publicada en diciembre de 2026, que incluye un registro de procedencia (recibos de validación, hashes de artefactos y revisión adversarial) para demostrar que la reconstrucción es exacta. Es relevante ahora porque plantea una alternativa a la cuantización clásica: en lugar de perder precisión para reducir el tamaño, propone una codificación sin pérdida verificable, aunque con limitaciones importantes de soporte, licencia y portabilidad.
 
-Conviene leerlo con cautela: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamaño del repo figura como 0.0 GB (los pesos se sirven aparte), y la paridad solo se ha medido en cuatro prompts con decodificación greedy. El modo híbrido, que es el que ofrece la velocidad de decodificación cercana al original, requiere una clave de wrapper VOLSHi que no se distribuye en el paquete público.
+La distribución es únicamente para Linux con GPU NVIDIA, requiere PyTorch con CUDA y transformers, y no carga los pesos del checkpoint original: solo necesita su directorio de configuración y tokenizador. El modo híbrido (el que se presenta como predeterminado) exige una clave de wrapper que no se incluye en el paquete público.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base NVIDIA Nemotron 3.5 Bolt E2B) reempaquetado en representación state-addressed con tabla compartida de estados |
+| Arquitectura | Transformer del modelo base NVIDIA Nemotron 3.5 Bolt E2B, reempaquetado con representación state-addressed (tabla compartida de estados) |
 | Parametros totales | 5.123.178.979 pesos (2.011 tensores) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (representación de pesos empaquetada); no se documentan otras cuantizaciones |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | `states.bin` (estados empaquetados) + `table.npy` (tabla compartida) + `manifest.json`; no usa safetensors ni GGUF |
-| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16, revisión a72c56a |
-| Tamano almacenado | 9.605.993.972 bytes (9,6 GB) frente a 10.246.357.958 bytes del denso BF16 |
-| Memoria residente (modo hybrid) | 16.932.374.528 bytes (16,9 GB) |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Tipos de cuantizacion | no disponible (la representación almacenada es BF16 indexado por estado; no se documentan esquemas de cuantización adicionales) |
+| Idiomas soportados | inglés (en) |
+| Licencia | openmdw-1.1 (etiquetada como "other" en los metadatos de Hugging Face) |
+| Formato de pesos | states.bin (estados empaquetados) + table.npy (tabla compartida de 16.633 valores BF16) + manifest.json; no se usan safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento nuevo: el paquete es una transformación de representación del checkpoint NVIDIA Nemotron 3.5 Bolt E2B. La innovación consiste en sustituir el almacenamiento denso de los 5.123 millones de pesos por un esquema en el que cada valor se resuelve desde una tabla compartida de 16.633 valores BF16 distintos, indexada por el estado que mantiene cada neurona. El paquete incluye `manifest.json` con forma, offset, número de bytes y SHA-256 por tensor, además de la procedencia del checkpoint (modelo y revisión), lo que permite reconstruir el modelo sin cargar los pesos originales.
+El paquete no entrena un modelo nuevo: reconstruye el checkpoint BF16 de NVIDIA Nemotron 3.5 Bolt E2B (revisión a72c56a del repositorio nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16) sobre una arquitectura state-addressed. Cada peso se resuelve desde una tabla única de 16.633 valores BF16 distintos mediante el estado que mantiene su neurona, de modo que el modelo reconstruido es, según las mediciones del autor, idéntico al original. El repositorio incluye states.bin (9.605.960.706 bytes) con los estados empaquetados de los 2.011 tensores, table.npy con la tabla compartida, manifest.json con forma, desplazamiento, tamaño en bytes, sha256 y procedencia por tensor, y un loader.py independiente que construye el esqueleto desde la configuración y asienta cada capa Linear y Embedding desde los estados del paquete, sin cargar pesos del checkpoint.
 
-El runtime se distribuye como módulos propios (`sana/`) con tres modos de carga: hybrid (por defecto, con caché perezosa y hoja de ruta sellada), preload (carga completa anticipada) y tile (estado residente pequeño). El modo hybrid desbloquea la hoja de ruta con una clave de wrapper (`SANA_WRAPPER_KEY` o `--wrapper-key-file`) que no se incluye en el paquete público; preload y tile no requieren clave. Existe además un kernel fusionado opcional que depende de Triton.
-
-La validación se apoya en una cadena de recibos: Gate A (`receipts/gate-a-all-tensors.json`) certifica 5.123.178.979 de 5.123.178.979 valores asentados exactos en 2.011 de 2.011 tensores, sin discrepancias; `receipts/abc-arms-dec9.json` y `receipts/box-full-model-corrected.json` cubren paridad de logits y generaciones greedy; `receipts/final-report-dec9.md` recoge el informe final. La certificación se vincula al commit c93a4e41dc8751f311664ad816003aaa353b9355 con revisión adversarial PASS (Cain delta 11, 9 de diciembre de 2026) y hash `states.bin` sha256 db76aa035229241040d18c3f614a43681079c8a06682af050d1b0bc2082a61a0.
+La validación se apoya en recibos reproducibles: Gate A certifica 5.123.178.979 de 5.123.178.979 valores asentados exactos en 2.011 de 2.011 tensores con 0 discrepancias; la paridad de logits frente al original es de diferencia exactamente 0.0 en 4 de 4 prompts de prueba en la ruta BF16 equivalente, y las generaciones greedy de 48 tokens coinciden en 4 de 4. El loader.py ofrece tres modos: híbrido (lazy-cache, predeterminado), preload (carga completa) y tile (estado residente pequeño). En un A100, con mediana de 3 ejecuciones, el modo híbrido decodifica a 15,27 tokens/s frente a 15,58 del original (98,0 %), preload a 15,53 frente a 15,51 (100,1 %) y tile a 2,53 frente a 14,42 (17,5 %). La certificación se vincula al commit c93a4e41dc8751f311664ad816003aaa353b9355 con revisión adversarial PASS (Cain delta 11, 9 de diciembre de 2026) y hash sha256 de states.bin db76aa035229241040d18c3f614a43681079c8a06682af050d1b0bc2082a61a0.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base NVIDIA Nemotron 3.5 Bolt E2B.
-- Paridad de comportamiento declarada con el original en decodificación greedy sobre cuatro prompts de prueba (logits con diferencia exactamente 0.0 en la ruta BF16 de referencia).
-- Tres modos de ejecución: hybrid (caché perezosa, requiere clave de wrapper), preload (carga completa, sin clave) y tile (estado residente pequeño, sin clave).
-- Carga standalone: `loader.py` construye el esqueleto desde la configuración, asienta cada capa Linear y Embedding desde los estados del paquete y genera texto sin cargar pesos del checkpoint original.
-- Verificación de integridad por tensor mediante `manifest.json` (forma, offset, bytes y SHA-256).
-- Capacidades multimodales (visión y audio) presentes en el modelo base pero no verificadas: las secciones correspondientes permanecen perezosas y no se resolvieron sobre texto.
-- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
+- Generación de texto en inglés con decodificación greedy y muestreada; el primer token registrado fue " France" ante el prompt "The capital of France is".
+- Paridad funcional con el modelo base Nemotron 3.5 Bolt E2B en las rutas evaluadas (logits y generaciones idénticos en los prompts de prueba).
+- Ejecución en tres modos de carga (híbrido, preload y tile) con la misma salida bit a bit en los modos medidos.
+- Integración con el ecosistema transformers y PyTorch/CUDA mediante loader.py y los módulos del directorio sana/.
+- Kernel fusionado opcional que requiere Triton.
+- Capacidades multimodales (visión y audio) del modelo base: no verificadas; las secciones correspondientes permanecen en carga lazy y no se resolvieron con prompts de texto.
+- Soporte de tool calling, function calling, agentes, modo de razonamiento o capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en compresión de pesos sin pérdida: el paquete sirve como caso reproducible para estudiar representaciones state-addressed con tabla compartida, comparando el binario de 9,6 GB con el denso de 10,25 GB y auditando los recibos de Gate A.
-- Auditoría de artefactos de modelos: `manifest.json` y la cadena de hashes permiten verificar tensor a tensor que un despliegue reconstruido coincide con el checkpoint declarado, útil en pipelines de cumplimiento.
-- Despliegue de inferencia en inglés con requisitos de integridad: usar el modo preload, que no necesita clave y decodifica a 15,53 tokens/s (100,1% del original), en servicios donde la trazabilidad del artefacto sea un requisito.
-- Reproducción de experimentos de paridad: los cuatro prompts de referencia y los recibos de generaciones greedy permiten replicar la comparación entre el modelo original y el reempaquetado en una A100.
-- Docencia y divulgación sobre formatos de pesos: el par `states.bin` + `table.npy` ilustra de forma tangible la diferencia entre tamaño almacenado y memoria residente en ejecución.
-- Evaluación de trade-offs de memoria: el modo tile, con 2,53 tokens/s frente a 14,42 del original (17,5%), sirve para medir el coste real de mantener un estado residente pequeño en escenarios con VRAM limitada.
-- Integración en entornos de investigación con transformers: al declarar `library_name: transformers` y `pipeline_tag: text-generation`, el paquete puede envolverse en flujos existentes para pruebas controladas de generación de texto.
+- Investigación sobre compresión sin pérdida de pesos: el paquete permite reproducir la reconstrucción exacta de un checkpoint BF16 y auditar los recibos (Gate A, paridad de logits, hashes) para estudiar representaciones direccionadas por estado frente a cuantización con pérdida.
+- Verificación de procedencia de artefactos en cadena de suministro de modelos: manifest.json y receipts/ permiten comprobar tensor a tensor que un modelo distribuido corresponde al checkpoint declarado, útil en auditorías de seguridad de modelos.
+- Evaluación de costes de almacenamiento en registro de modelos: con 9,6 GB frente a 10,25 GB del BF16 denso, sirve para medir el ahorro de una codificación sin pérdida antes de decidir si compensa la complejidad del loader.
+- Despliegue en servidores Linux con GPU NVIDIA para generación de texto en inglés en modo preload, que no requiere clave y alcanza el 100,1 % de la velocidad de decodificación del original en el A100 medido.
+- Experimentación con decodificación de estado residente pequeño (modo tile) en entornos con memoria limitada, asumiendo la caída de rendimiento medida (17,5 % de la velocidad del original).
+- Reproducción de resultados de paridad en pipelines de CI: los recibos y el loader permiten ejecutar pruebas de regresión que comparen logits y generaciones contra el modelo base en prompts fijos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de paridad y velocidad del propio autor, no benchmarks de calidad estándar (MMLU, HumanEval, GSM8K). Se presentan tal cual, sin extrapolación.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son mediciones de velocidad y paridad del autor:
 
-| Metrica | SANE AI (reempaquetado) | Original NVIDIA | Modo |
+| Metrica | SANE AI (este paquete) | Original BF16 | Ratio |
 |---|---|---|---|
-| Logits (diferencia) | 0.0 exacta, 4 de 4 prompts | referencia | BF16 |
-| Generacion greedy 48 tokens | idéntica, 4 de 4 | referencia | BF16 |
-| Fidelidad via loader.py | igual en 4 prompts (longitudes 12, 12, 12 y 3 tokens) | referencia | producción |
-| Decodificacion (tokens/s, mediana de 3, A100) | 15,27 (98,0%) | 15,58 | hybrid |
-| Decodificacion (tokens/s, mediana de 3, A100) | 15,53 (100,1%) | 15,51 | preload |
-| Decodificacion (tokens/s, mediana de 3, A100) | 2,53 (17,5%) | 14,42 | tile |
-| Pesos asentados exactos | 5.123.178.979 de 5.123.178.979 (2.011 de 2.011 tensores, 0 discrepancias) | no aplica | Gate A |
-| Tamano almacenado | 9.605.993.972 bytes (6,25% menor) | 10.246.357.958 bytes | BF16 |
+| Decodificacion, modo hibrido (lazy-cache) | 15,27 tokens/s | 15,58 tokens/s | 98,0 % |
+| Decodificacion, modo preload | 15,53 tokens/s | 15,51 tokens/s | 100,1 % |
+| Decodificacion, modo tile | 2,53 tokens/s | 14,42 tokens/s | 17,5 % |
+| Diferencia de logits (ruta BF16 equivalente) | 0.0 | referencia | bit-identico |
+| Generaciones greedy de 48 tokens | 4 de 4 identicas | referencia | — |
+| Tamano en disco | 9.605.993.972 bytes | 10.246.357.958 bytes | 6,25 % menor |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Mediciones realizadas en un A100, mediana de 3 ejecuciones. La fidelidad a traves de loader.py se comprobo en 4 prompts con longitudes de generacion de 12, 12, 12 y 3 tokens (la ultima terminando en EOS).
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con CUDA; el autor indica Linux como sistema soportado (el loader lee `/proc` en las rutas hybrid y preload).
-- PyTorch con CUDA y transformers; Triton solo para la ruta fusionada opcional.
-- VRAM estimada: no se publica una cifra de VRAM de inferencia. La memoria residente en modo hybrid medida es de 16,9 GB (16.932.374.528 bytes), lo que la sitúa por encima de GPUs de consumo de 16 GB y dentro de una RTX 4090 de 24 GB, una A100 o una H100.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) por la cifra de memoria residente; no se confirma para RTX 4080 o inferiores.
-- Opciones de despliegue: `loader.py` propio del repositorio (modos hybrid, preload y tile). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido en una A100: 15,27 tokens/s en hybrid, 15,53 en preload y 2,53 en tile (mediana de 3 ejecuciones).
-- Requisito adicional: el modo hybrid necesita la clave de wrapper VOLSHi, no incluida en el paquete público; para uso sin clave debe emplearse preload o tile.
-- El checkpoint base nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 en revisión a72c56a es necesario únicamente para configuración y tokenizador; los pesos nunca se cargan.
+- VRAM estimada para inferencia: no disponible de forma explícita; el paquete ocupa 9,6 GB en disco y el modo preload carga el modelo completo, por lo que se requiere una GPU con memoria suficiente para el modelo BF16 reconstruido (el original BF16 ocupa 10,25 GB en disco).
+- GPU recomendadas: NVIDIA A100 (usada en todas las mediciones del autor); no se documentan pruebas en otras GPU.
+- Cabe en GPU de consumo: no disponible; no hay mediciones en RTX 4090 u otras GPU consumer.
+- Sistema operativo: Linux obligatorio (el loader lee /proc en las rutas híbrida y preload, y NVIDIA lista Linux como sistema soportado para el modelo base).
+- Opciones de despliegue: loader.py incluido en el repositorio con modos hybrid, preload y tile; requiere PyTorch con CUDA y transformers; Triton solo para el kernel fusionado opcional. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 15,53 tokens/s en modo preload y 15,27 tokens/s en modo híbrido sobre A100 (mediana de 3); 2,53 tokens/s en modo tile.
+- Dependencia externa: se necesita el directorio del checkpoint nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 en la revisión a72c56a para configuración y tokenizador (los pesos nunca se cargan).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SANE AI Nemotron 3.5 Bolt E2B (este) | 5,12 B | no disponible | OpenMDW 1.1 | states.bin + table.npy | Público en HF; hybrid requiere clave privada |
-| NVIDIA Nemotron 3.5 Bolt E2B BF16 (base) | 5,12 B | no disponible | no disponible en la información | BF16 denso (10,25 GB) | Público en HF (nvidia) |
-| Alternativas de compresión sin pérdida de pesos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SANE AI Nemotron 3.5 Bolt E2B (este paquete) | 5.123.178.979 | no disponible | Paridad bit a bit con el base en 4 prompts; 15,53 tokens/s en A100 (preload) | openmdw-1.1 | Hugging Face, 0 descargas, 1 like |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 (modelo base) | 5.123.178.979 | no disponible | Referencia de las mediciones; 15,51 tokens/s en A100 | no disponible en la informacion proporcionada | Hugging Face (repositorio de NVIDIA) |
+| Alternativas de cuantizacion del mismo modelo (GGUF, AWQ, GPTQ) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de calidad ni de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes para comparar con otros modelos de la misma categoría o tamaño; la única comparación documentada es frente al checkpoint BF16 original de NVIDIA.
 
 ## Limitaciones y advertencias
 
-- La paridad está demostrada únicamente en cuatro prompts con decodificación greedy; la equivalencia de calidad en un rango más amplio de entradas no se ha medido.
-- La paridad de comportamiento multimodal no está verificada: solo se probaron prompts de texto y las secciones de visión y audio no se resolvieron.
-- El modo hybrid, el único con velocidad de decodificación cercana al original (98,0%), requiere una clave de wrapper VOLSHi que no se distribuye en el paquete público.
-- El modo tile pierde aproximadamente el 82,5% de velocidad de decodificación (2,53 frente a 14,42 tokens/s), por lo que no es apto para producción interactiva.
-- La cifra de 6,25% de reducción corresponde al tamaño almacenado de los pesos; el autor no reclama ninguna ventaja de memoria residente, que en hybrid es de 16,9 GB.
-- El modelo solo declara inglés; no se documenta soporte multilingüe.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al heredarse el comportamiento del modelo base, aplican los del original, que no se detallan aquí.
-- Restricciones de licencia: OpenMDW 1.1 remite a https://openmdw.ai/license/1-1/; deben revisarse sus términos antes de uso comercial. El campo `license: other` en las etiquetas de Hugging Face exige consultar el texto enlazado.
-- Trazabilidad: el repositorio muestra 0 descargas y 0 likes, y el tamaño del repo figura como 0.0 GB; conviene verificar los recibos y hashes antes de cualquier despliegue.
-- El paquete exige Linux y GPU NVIDIA; no se documenta funcionamiento en CPU ni en macOS.
+- La paridad está demostrada en 4 prompts con decodificación greedy; la equivalencia de calidad en un conjunto más amplio no se ha medido.
+- La paridad multimodal no está verificada: solo se probaron prompts de texto; visión y audio permanecen en carga lazy.
+- El modo híbrido, presentado como predeterminado, requiere una clave de wrapper (SANA_WRAPPER_KEY o --wrapper-key-file) que no se incluye en el paquete público; sin ella solo funcionan preload y tile.
+- El modo tile reduce la velocidad al 17,5 % del original en el A100 medido.
+- Solo funciona en Linux con GPU NVIDIA; no hay soporte documentado para otros sistemas ni para herramientas estándar de despliegue (vLLM, llama.cpp, Ollama, TGI).
+- El modelo solo soporta inglés; no hay datos sobre sesgos, riesgo de alucinación ni comportamiento fuera de los prompts de prueba.
+- La licencia openmdw-1.1 está etiquetada como "other" en los metadatos; no se detallan en la información disponible las restricciones concretas para uso comercial, que deben consultarse en el enlace de la licencia.
+- El repositorio tiene 0 descargas y 1 like, y la certificación procede de una revisión adversarial del propio autor (Cain delta 11); no hay validación independiente documentada.
+- La fecha de creación (diciembre de 2026) y la naturaleza del proyecto (reempaquetado de un modelo de NVIDIA con marca propia) aconsejan tratar las afirmaciones de exactitud con cautela hasta disponer de reproducción externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamVOLSHi/sane-ai-nemotron-3.5-bolt-e2b
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Recibos de validación: `receipts/gate-a-all-tensors.json`, `receipts/abc-arms-dec9.json`, `receipts/box-full-model-corrected.json`, `receipts/consolidated-dec9.json`, `receipts/loader-fidelity-dec9.json`, `receipts/hybrid-measure-dec9.json`, `receipts/preload-measure-dec9.json`, `receipts/final-report-dec9.md`, `receipts/first-run-20261209-1045Z/`, `receipts/first-sampled-token.json` (incluidos en el repositorio)
-- Commit de certificación: c93a4e41dc8751f311664ad816003aaa353b9355
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 (revisión a72c56a)
+- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
+- Recibos y documentación de validación: directorio receipts/ del repositorio (final-report-dec9.md, gate-a-all-tensors.json, abc-arms-dec9.json, hybrid-measure-dec9.json, preload-measure-dec9.json, loader-fidelity-dec9.json, consolidated-dec9.json, box-full-model-corrected.json, first-run-20261209-1045Z/, first-sampled-token.json)
+- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.

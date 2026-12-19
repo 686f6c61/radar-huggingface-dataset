@@ -2,51 +2,48 @@
 
 ## Resumen
 
-3dhardware_ideogram_4.6 es un adaptador LoRA de entrenamiento (training-adapter) publicado por el usuario siraxe sobre el modelo base ideogram-ai/Ideogram-4.6-dev-Comfy. No se trata de un modelo de lenguaje, sino de un adaptador de bajo rango pensado para modificar el comportamiento de un modelo generativo de imagenes de la familia Ideogram dentro del ecosistema ComfyUI. El autor lo describe explicitamente como una prueba para evaluar la calidad del entrenamiento LoRA, no como un producto final.
+3dhardware_ideogram_4.6 es un adaptador LoRA (training-adapter) desarrollado por el usuario siraxe sobre el modelo base ideogram-ai/Ideogram-4.6-dev, orientado a la generacion de imagenes con un estilo visual concreto de "render de hardware 3D". El repositorio ocupa 0,2 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo. La model card lo describe explicitamente como una prueba para evaluar la calidad del entrenamiento LoRA, y lo relaciona con dos adaptadores previos del mismo autor (3dhardware_fibo2 y h4rd8are_klein9b).
 
-El adaptador aplica un estilo visual concreto: renderizado de tipo "3dhardware", con iluminacion de habitacion oscura y luz cenital. El repositorio ocupa 0,2 GB, lo que es coherente con un fichero de pesos LoRA de pequeno tamano, y esta etiquetado unicamente para el idioma ingles. Fue creado y actualizado el 9 de diciembre de 2026, con cero descargas y cero likes en el momento de la consulta.
+El adaptador esta pensado para su uso en ComfyUI (etiqueta "Comfy") y se activa con una fuerza recomendada de 0,7 a 0,9. El ejemplo incluido en la model card muestra una instruccion de edicion de imagen del tipo "cambiar la imagen a render 3dhardware y la iluminacion a habitacion oscura con luz cenital". No se dispone de informacion sobre la arquitectura interna del modelo base, el numero de parametros, la longitud de contexto ni la licencia.
 
-Su relevancia es limitada y experimental: sirve como referencia para quienes quieran reproducir el flujo de entrenamiento de LoRA sobre Ideogram 4.6 en ComfyUI, o para quienes busquen un estilo de render 3D de hardware concreto. No dispone de pipeline declarado ni de licencia especificada, lo que condiciona cualquier uso en produccion.
+Su relevancia es limitada y experimental: se trata de un adaptador de estilo para un modelo de generacion de imagen, no de un modelo de lenguaje, y no cuenta con benchmarks publicados ni con un pipeline declarado en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador LoRA sobre modelo de difusion (base: Ideogram-4.6-dev-Comfy) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de generacion de imagenes) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,2 GB, presumiblemente safetensors de LoRA) |
+| Arquitectura | Adaptador LoRA (training-adapter) sobre ideogram-ai/Ideogram-4.6-dev; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (tamano del repo: 0,2 GB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (repositorio de tipo training-adapter, 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un adaptador LoRA (tag training-adapter) entrenado sobre ideogram-ai/Ideogram-4.6-dev-Comfy, un modelo de generacion de imagenes integrado en ComfyUI. No se especifican el rango del adaptador, el numero de pasos de entrenamiento, el dataset utilizado ni la composicion de las imagenes de entrenamiento. El autor solo menciona que es una prueba para comprobar el rendimiento del entrenamiento LoRA y remite a dos adaptadores previos del mismo perfil (3dhardware_fibo2 y h4rd8are_klein9b) como trabajos similares.
+El artefacto es un adaptador LoRA entrenado sobre el modelo base ideogram-ai/Ideogram-4.6-dev. La model card no detalla el rango del adaptador, el dataset de entrenamiento, el numero de pasos, la tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion o aumento de datos. Tampoco se especifica que capas del modelo base se adaptaron.
 
-No hay informacion sobre tecnicas de entrenamiento como RLHF, DPO o decodificacion especulativa, ya que no aplican a un adaptador de difusion de este tipo. Tampoco se documenta si el entrenamiento uso captions especificos, augmentacion de datos o regularizacion. La unica indicacion practica es la escala de aplicacion recomendada: 0,7-0,9.
+La unica informacion tecnica relevante es la fuerza de aplicacion recomendada (0,7-0,9) y que el adaptador se ha disenado para flujos de trabajo en ComfyUI. El autor lo presenta como un experimento para comprobar la calidad del entrenamiento LoRA, sin mas detalles sobre el proceso.
 
 ## Capacidades
 
-- Modificacion de estilo de imagen: aplica un acabado de render 3D de hardware sobre las generaciones del modelo base.
-- Control de iluminacion: el ejemplo de la model card muestra cambio a "dark room, top lit".
-- Integracion en ComfyUI: disenado para cargarse como LoRA dentro de flujos de trabajo de Comfy.
-- Edicion guiada por texto: acepta instrucciones en ingles del tipo "Change image to..." para transformar una imagen de entrada.
-- Generacion de texto: no disponible (no es un modelo de lenguaje).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion y edicion de imagenes condicionada por texto, heredada del modelo base Ideogram-4.6-dev.
+- Aplicacion de un estilo visual especifico de "render de hardware 3D" mediante el adaptador LoRA.
+- Edicion de iluminacion y ambientacion segun la instruccion textual (el ejemplo de la model card modifica la iluminacion a una habitacion oscura con luz cenital).
+- Integracion en ComfyUI como nodo de adaptador LoRA.
+- Soporte de prompt en ingles (unico idioma declarado).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Pruebas de entrenamiento LoRA: usar el adaptador como referencia para validar pipelines de entrenamiento de LoRA sobre Ideogram 4.6 en ComfyUI, comparando la escala 0,7-0,9 con otros adaptadores del mismo autor.
-- Renderizado de producto de hardware: aplicar el estilo 3dhardware a fotografias o bocetos de componentes para obtener imagenes promocionales con iluminacion cenital en entornos oscuros.
-- Ilustracion tecnica de componentes: generar visuales de piezas y dispositivos con un acabado 3D consistente para documentacion o catalogos internos.
-- Exploracion de estilos en diseno conceptual: iterar variaciones de un mismo objeto con el LoRA a distintas escalas para evaluar la fidelidad del estilo aprendido.
-- Comparativa de adaptadores: confrontar este LoRA con 3dhardware_fibo2 y h4rd8are_klein9b para medir diferencias de estilo y estabilidad.
-- Docencia y experimentacion: usar el repositorio como ejemplo minimo de adaptador LoRA en talleres sobre difusion y ComfyUI, dado su tamano reducido (0,2 GB) y su caracter de prueba.
+- Generacion de renders de producto de hardware: el adaptador aplica un estilo 3D consistente a imagenes de componentes, util para catalogos y fichas de producto.
+- Edicion de iluminacion en imagenes existentes: la instruccion de ejemplo permite reiluminar una escena a "habitacion oscura con luz cenital" sin rehacer la composicion.
+- Prototipado visual en ComfyUI: al ser un LoRA ligero (0,2 GB) se puede cargar y descargar rapido en flujos de trabajo de prueba para comparar estilos.
+- Exploracion de estilos para artistas tecnicos: sirve como base para evaluar si el estilo "3dhardware" encaja en una pipeline de ilustracion tecnica antes de invertir en un entrenamiento propio.
+- Pruebas de investigacion sobre entrenamiento LoRA: el propio autor lo plantea como test de calidad de entrenamiento, por lo que es util como referencia para comparar con otros adaptadores (3dhardware_fibo2, h4rd8are_klein9b).
+- Generacion de material visual para documentacion tecnica: imagenes de hardware con estetica 3D para manuales o presentaciones, siempre que el resultado se revise manualmente.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base Ideogram-4.6-dev-Comfy, no del adaptador (0,2 GB adicionales).
-- GPU recomendadas: no disponible; condicionado por los requisitos del modelo base en ComfyUI.
-- Cabe en consumer GPU: no disponible; el adaptador en si es ligero, pero el modelo base determina el requisito real.
-- Opciones de despliegue: ComfyUI (entorno declarado por el autor); otras opciones no disponibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El adaptador pesa 0,2 GB, pero la VRAM necesaria depende del modelo base Ideogram-4.6-dev, cuyos requisitos no se detallan.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (mencionado en la model card); no se documentan vLLM, llama.cpp, Ollama ni TGI, que en cualquier caso no aplican a un adaptador de generacion de imagen.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto / tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Tamano repo | Licencia | Notas |
 |---|---|---|---|---|---|
-| siraxe/3dhardware_ideogram_4.6 | LoRA de estilo | Ideogram-4.6-dev-Comfy | Generacion/edicion de imagen estilo 3dhardware | no disponible | Hugging Face |
-| siraxe/3dhardware_fibo2 | LoRA de estilo | no disponible | Estilo 3dhardware | no disponible | Hugging Face |
-| siraxe/h4rd8are_klein9b | LoRA de estilo | no disponible | Estilo hardware | no disponible | Hugging Face |
+| siraxe/3dhardware_ideogram_4.6 | LoRA de imagen | ideogram-ai/Ideogram-4.6-dev | 0,2 GB | No disponible | Adaptador de estilo 3dhardware |
+| siraxe/3dhardware_fibo2 | LoRA de imagen | No disponible | No disponible | No disponible | Adaptador relacionado del mismo autor |
+| siraxe/h4rd8are_klein9b | LoRA de imagen | No disponible | No disponible | No disponible | Adaptador relacionado del mismo autor |
 
-No se dispone de datos de rendimiento, parametros ni contexto para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento ni de parametros del modelo base para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Es un experimento de entrenamiento segun el propio autor; no debe tratarse como un adaptador estable para produccion.
-- Cero descargas y cero likes: no hay validacion externa ni evidencia de calidad mas alla del ejemplo de la model card.
-- Licencia no especificada: no se puede confirmar el uso comercial; hay que verificar la licencia del modelo base Ideogram-4.6-dev-Comfy por separado.
-- Solo idioma ingles en las instrucciones de edicion.
-- Sin datos sobre sesgos, alucinacion visual o artefactos de generacion; al ser un LoRA de estilo, puede degradar la coherencia del modelo base a escalas altas.
-- La escala recomendada (0,7-0,9) es orientativa y no se ha documentado su comportamiento fuera de ese rango.
-- No hay informacion sobre el dataset de entrenamiento, lo que impide evaluar posibles sesgos de estilo o contenido.
-- Repositorio de 0,2 GB sin pipeline declarado: la integracion requiere conocer el modelo base y el flujo de ComfyUI.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene consultar la licencia del modelo base Ideogram-4.6-dev antes de usarlo en produccion.
+- Modelo experimental: el autor lo describe como una prueba de entrenamiento LoRA, sin garantias de calidad ni de estabilidad.
+- Solo ingles: los prompts deben redactarse en ingles.
+- Sin benchmarks: no hay evidencia cuantitativa de calidad ni de fidelidad al estilo.
+- Dependencia total del modelo base: el adaptador no funciona de forma autonoma y hereda las limitaciones, sesgos y restricciones de Ideogram-4.6-dev.
+- Riesgo de artefactos y alucinacion visual: como cualquier modelo generativo de imagen, puede producir detalles incoherentes, especialmente en texto o geometria precisa de hardware.
+- Fuerza de aplicacion sensible: la model card recomienda 0,7-0,9; fuera de ese rango el estilo puede degradarse o no aplicarse.
+- Sin pipeline declarado en Hugging Face: la integracion automatica con librerias estandar no esta garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/siraxe/3dhardware_ideogram_4.6
-- Adaptador similar: https://huggingface.co/siraxe/3dhardware_fibo2
-- Adaptador similar: https://huggingface.co/siraxe/h4rd8are_klein9b
-- Modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy
+- Adaptador relacionado: https://huggingface.co/siraxe/3dhardware_fibo2
+- Adaptador relacionado: https://huggingface.co/siraxe/h4rd8are_klein9b
+- Modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev

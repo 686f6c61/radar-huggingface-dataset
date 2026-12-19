@@ -42,6 +42,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Swift CLI on Apple silicon. Three Blender fixtures. Reference comparison requires the FP32 verifier.",
+      "metric": "Primary W8 model only (MB)",
+      "value": 54.3
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Swift CLI on Apple silicon. Three Blender fixtures. Reference comparison requires the FP32 verifier.",
+      "metric": "Complete installation with verifier (MB)",
+      "value": 261.8
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Swift CLI on Apple silicon. Three Blender fixtures. Reference comparison requires the FP32 verifier.",
+      "metric": "Reference cuts and labels matched with verifier enabled (count out of 219)",
+      "value": 219
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Swift CLI on Apple silicon. Three Blender fixtures. Reference comparison requires the FP32 verifier.",
+      "metric": "Denominator for reference cuts and labels matched with verifier enabled",
+      "value": 219
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Swift CLI on Apple silicon. Three Blender fixtures. Reference comparison requires the FP32 verifier.",
+      "metric": "Stock FP16 primary model (MB)",
+      "value": 107.7
+    }
+  ],
+  "sources": [
+    {
+      "title": "Le permis de feu : un document à établir avant tous ... - PréventionBTP",
+      "url": "https://www.preventionbtp.fr/ressources/documentation/outil/le-permis-de-feu-un-document-a-etablir-avant-tous-travaux-par-points-chauds-modele-a-remplir_Shzp2vukxTi44Uwfuo4oKQ",
+      "snippet": "Le permis de feu est un document écrit et fourni par l'entreprise utilisatrice aux entreprises extérieures qu’elle fait intervenir. Il …Read more"
+    }
+  ]
 }

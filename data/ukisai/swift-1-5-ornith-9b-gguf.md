@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Swift 1.5 Ornith 9B GGUF es la versión cuantizada en formato GGUF del modelo Swift 1.5 Ornith 9B, desarrollado por UkisAI como derivado de razonamiento eficiente del modelo base Ornith-1.5-9B. El objetivo del modelo es reducir la verbosidad en las trazas de razonamiento (thinking tokens) sin sacrificar precisión: según la model card, utiliza un 33,1% menos de tokens de pensamiento (mediana) y obtiene 1,52 puntos porcentuales más que el modelo base en GPQA-Diamond. Está pensado para ejecutarse con llama.cpp y runtimes compatibles como `llama-server`.
+Swift 1.5 Ornith-9B-GGUF es la distribucion en formato GGUF del modelo Swift 1.5 Ornith 9B, desarrollado por UkisAI como un derivado de razonamiento eficiente del modelo base Ornith-1.5-9B. Se trata de un ajuste post-entrenamiento que reduce el consumo de tokens de razonamiento sin degradar la precision: segun la model card, emplea un 33,1 % menos de tokens de pensamiento (mediana) y obtiene 1,52 puntos porcentuales mas que el modelo base en GPQA-Diamond.
 
-El repositorio contiene únicamente las cuantizaciones GGUF derivadas del modelo original en safetensors, con un tamaño total de 49,1 GB y 9.197.093.888 parámetros (aproximadamente 9B). La arquitectura subyacente se etiqueta como `qwen3_5` en los tags del repositorio, aunque la model card no detalla la arquitectura interna. El pipeline declarado es `image-text-to-text`, lo que sugiere capacidades multimodales de entrada imagen y texto, si bien la documentación disponible no especifica los detalles del componente visual.
+El modelo tiene 9.197.093.888 parametros y se publica bajo licencia Apache 2.0, con un pipeline declarado de image-text-to-text, lo que indica soporte multimodal de imagen y texto. La version GGUF esta cuantizada con llama.cpp y se distribuye para ejecutarse en runtimes compatibles como `llama-server`, lo que facilita su despliegue en entornos locales y en hardware de consumo.
 
-El modelo está orientado a cargas de trabajo de razonamiento y agentes multi-turno, con entrenamiento de post-entrenamiento sobre un dataset de SFT para agentes multi-turno (`ukisai/Qwen3.8-27B-multi-turn-agent-sft`). La licencia Apache 2.0 permite uso comercial, y el modelo se presenta como experimental dentro del catálogo de UkisAI.
+Su relevancia actual radica en la eficiencia de tokens: en tareas de razonamiento de contexto largo, el coste computacional y economico depende directamente del numero de tokens generados, por lo que un modelo que mantiene o mejora la precision reduciendo las trazas de razonamiento es especialmente atractivo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiquetado como `qwen3_5` en los tags; detalles internos no disponibles) |
-| Parametros totales | 9.197.093.888 (~9B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivado de Ornith-1.5-9B; detalles internos no disponibles) |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2 B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (varios niveles; la model card enlaza a la sección "GGUF quantizations" sin detallar los niveles exactos) |
+| Tipos de cuantizacion | GGUF (multiples niveles; el repo ocupa 49,1 GB en total, niveles concretos no detallados en la informacion disponible) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (derivados del original en safetensors) |
+| Formato de pesos | GGUF (llama.cpp); existe version en safetensors en ukisai/Swift-1.5-Ornith-9B |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3_5` y la designación como transformer. El pipeline declarado `image-text-to-text` indica que el modelo acepta entradas multimodales de imagen y texto, aunque no se especifica el tipo de encoder visual ni cómo se integra con el decoder de lenguaje.
+La arquitectura subyacente es un transformer de aproximadamente 9,2 mil millones de parametros, heredada de Ornith-1.5-9B. La informacion disponible no detalla el numero de capas, dimensiones de atencion, mecanismo de atencion ni la longitud de contexto nativa, por lo que estos datos deben considerarse no disponibles.
 
-El entrenamiento de Swift 1.5 se describe como un post-entrenamiento orientado a eficiencia de razonamiento: en lugar de penalizar directamente la longitud de las trazas, el equipo identificó tokens asociados a "sobrepensamiento patológico" y los penalizó, produciendo trazas de razonamiento comprimidas. Los datos de entrenamiento provienen del dataset `ukisai/Qwen3.8-27B-multi-turn-agent-sft`, que según la model card no se usa tal cual, sino re-muestreado y convertido en entornos de RL. No se especifica el número total de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO más allá de la mención a entornos de RL.
+El entrenamiento de Swift 1.5 se basa en un ajuste post-entrenamiento orientado a la eficiencia de tokens. Segun la model card, el equipo identifico tokens asociados a "sobrepensamiento patologico" y los penalizo sin atacar directamente la longitud del razonamiento, lo que produce trazas de razonamiento mas comprimidas y, segun sus pruebas, menos errores de sobrepensamiento. El dataset de entrenamiento es `ukisai/Qwen3.8-27B-multi-turn-agent-sft`, que no se usa tal cual, sino remuestreado y convertido en entornos de RL. No se especifica el numero total de tokens de entrenamiento ni si se emplearon tecnicas como RLHF o DPO de forma explicita, aunque la mencion a entornos de RL sugiere un componente de aprendizaje por refuerzo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con modo de razonamiento explícito ("thinking") optimizado para producir trazas más cortas.
-- Razonamiento matemático de competición (evaluado en AIME 2026).
-- Razonamiento científico de nivel avanzado (evaluado en GPQA-Diamond).
-- Seguimiento de instrucciones (evaluado en IFBench).
-- Procesamiento de entradas imagen-texto según el pipeline declarado (`image-text-to-text`).
-- Capacidades de agente multi-turno, derivadas del dataset de SFT de agentes multi-turno empleado en el post-entrenamiento.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto y razonamiento multi-paso con trazas de pensamiento comprimidas (etiquetas think, segun la model card).
+- Razonamiento cientifico y de dominio experto: el modelo reporta 84,51 % en GPQA-Diamond.
+- Seguimiento de instrucciones complejas: evaluado en IFBench con 40,47 %.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
+- Conversacion multi-turno, segun la etiqueta `conversational` y el dataset de SFT multi-turno de agentes.
+- Compatibilidad con endpoints y runtimes de llama.cpp (`endpoints_compatible`, `llama.cpp`).
+- Eficiencia de tokens en modo razonamiento, con reducciones de entre el 25,2 % y el 33,1 % en tokens medios y medianos segun benchmark.
+- Soporte de tool calling y agentes: no confirmado explicitamente en la informacion disponible, aunque el dataset de entrenamiento es de agentes multi-turno.
 
 ## Casos de uso
 
-- Razonamiento científico asistido: el modelo obtiene 84,51% en GPQA-Diamond con menos tokens de pensamiento que su base, por lo que es adecuado para pipelines de preguntas-respuesta de nivel graduado donde el coste por consulta importa.
-- Resolución de problemas matemáticos: con 90,67% en AIME 2026, puede integrarse en tutores automáticos o verificadores de soluciones que requieran cadenas de razonamiento matemático.
-- Agentes multi-turno: el post-entrenamiento sobre un dataset de agentes multi-turno lo hace apto para flujos conversacionales con herramientas y múltiples pasos, aunque el soporte explícito de tool calling no está confirmado.
-- Despliegue en hardware de consumo: al estar en GGUF y tener ~9B parámetros, puede ejecutarse con llama.cpp en GPUs de gama alta para consumo, reduciendo el coste de infraestructura frente a modelos mayores.
-- Generación de documentación técnica con razonamiento: la reducción de tokens de pensamiento (hasta 33,1% en mediana en GPQA-Diamond) disminuye la latencia y el coste de salida en tareas de análisis y explicación.
-- Evaluación comparativa de eficiencia de razonamiento: útil en investigación para estudiar el compromiso entre precisión y verbosidad de las trazas, dado que la model card publica métricas de tokens medios y medianos.
-- Procesamiento de entradas imagen-texto: según el pipeline declarado, podría emplearse en tareas de descripción o respuesta a preguntas sobre imágenes, aunque los detalles de rendimiento multimodal no están disponibles.
+- Razonamiento cientifico asistido: el modelo puede resolver preguntas de nivel experto (GPQA-Diamond) con trazas de razonamiento mas cortas, lo que reduce el coste por consulta en aplicaciones de analisis tecnico o educativo.
+- Agentes conversacionales multi-turno: su entrenamiento sobre un dataset de SFT de agentes multi-turno lo hace adecuado para asistentes que mantienen estado a lo largo de varias interacciones, siempre que se valide la longitud de contexto real en el runtime.
+- Despliegue local en estaciones de trabajo: al distribuirse en GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con GPU de consumo, lo que permite prototipar asistentes privados sin depender de la nube.
+- Evaluacion de eficiencia de razonamiento: investigadores que estudian sobrepensamiento pueden usar Swift 1.5 como referencia de un modelo ajustado para reducir tokens de pensamiento manteniendo precision.
+- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o formularios combinados con instrucciones textuales.
+- Generacion de codigo y tareas de instrucciones complejas: aunque no hay benchmarks de codigo en la informacion disponible, el modelo puede usarse en pipelines de asistencia a programadores, con la cautela de validar su rendimiento en HumanEval o similares antes de produccion.
+- Backend de bajo coste en produccion: la reduccion de tokens de razonamiento disminuye la latencia y el gasto en APIs de inferencia cuando el modelo se sirve con vLLM o llama-server.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card y comparan Ornith-1.5-9B (base) con Swift 1.5. Las puntuaciones son porcentajes agregados finales.
+Los datos publicados en la model card comparan Swift 1.5 con el modelo base Ornith-1.5-9B bajo los mismos protocolos de evaluacion:
 
-| Benchmark | Base | Swift 1.5 | Tokens medios (base) | Tokens medios (Swift 1.5) | Reducción media | Reducción mediana |
+| Benchmark | Base | Swift 1.5 | Tokens medios base | Tokens medios Swift 1.5 | Reduccion media | Reduccion mediana |
 |---|---|---|---|---|---|---|
-| GPQA-Diamond | 83,00% | 84,51% | 15.760 | 11.782 | 25,2% | 33,1% |
-| IFBench | 42,60% | 40,47% | 13.409 | 10.790 | 19,5% | 24,7% |
-| AIME 2026 | 92,67% | 90,67% | 37.872 | 35.460 | 6,4% | 29,2% |
+| GPQA-Diamond | 83,00 % | 84,51 % | 15.760 | 11.782 | -25,2 % | -33,1 % |
+| IFBench | 42,60 % | 40,47 % | 13.409 | 10.790 | No disponible en el extracto | No disponible en el extracto |
 
-No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de terceros.
+El extracto de la model card se interrumpe tras la fila de IFBench, por lo que no se dispone de mas resultados. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks multimodales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con detalle por cuantización. Como referencia orientativa para ~9B parámetros, las cuantizaciones GGUF de 4-5 bits suelen ocupar entre 5 y 7 GB, pero la model card no publica cifras por nivel.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Viabilidad en GPU de consumo: el formato GGUF y el tamaño de ~9B permiten, en principio, ejecución en GPUs de consumo con suficiente VRAM, pero no se confirman modelos concretos.
-- Opciones de despliegue: llama.cpp y runtimes compatibles, en particular `llama-server`, según la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 9,2 B de parametros, una cuantizacion Q4_K_M ronda los 5,5-6 GB de pesos; Q8_0 alrededor de 9,5-10 GB; y FP16 en torno a 18,4 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos publicados por el autor.
+- GPU recomendadas: para cuantizaciones de 4 bits, una RTX 3060 de 12 GB o superior es suficiente; para Q8_0 se recomienda una RTX 4090 (24 GB) o una A10/A100; para FP16, A100 40 GB o H100.
+- Cabe en GPU de consumo: si, en tarjetas con 8-12 GB para cuantizaciones bajas y 24 GB para cuantizaciones altas.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio y otros runtimes compatibles con GGUF; para la version safetensors, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift 1.5 Ornith 9B GGUF | ~9B | No disponible | GPQA-Diamond 84,51%; AIME 2026 90,67% | Apache 2.0 | GGUF |
-| Ornith-1.5-9B (base) | ~9B (no confirmado) | No disponible | GPQA-Diamond 83,00%; AIME 2026 92,67% | No disponible | Safetensors (original) |
-| Otros modelos de ~9B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Swift 1.5 Ornith 9B (GGUF) | 9,2 B | No disponible | GPQA-Diamond 84,51 %; IFBench 40,47 % | Apache 2.0 | Hugging Face (GGUF y safetensors) |
+| Ornith-1.5-9B (base) | 9 B (aproximado) | No disponible | GPQA-Diamond 83,00 %; IFBench 42,60 % | No disponible | Hugging Face |
+| Alternativas de 9 B de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con modelos de terceros no está disponible en la información proporcionada; la única comparación documentada es con el modelo base Ornith-1.5-9B.
+La comparativa mas directa es con su propio modelo base: Swift 1.5 mejora GPQA-Diamond en 1,52 pp y reduce tokens de razonamiento, pero retrocede 2,13 pp en IFBench. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se presenta como experimental; no se garantiza estabilidad en producción.
-- El rendimiento en IFBench (40,47%) y AIME 2026 (90,67%) es inferior al del modelo base, por lo que la eficiencia de tokens conlleva una pérdida de precisión en algunas tareas.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas.
-- La longitud de contexto no está documentada, lo que impide planificar cargas con ventanas largas.
-- El soporte de tool calling y las capacidades multimodales no están confirmados más allá del pipeline declarado.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio para confirmar condiciones.
-- Al ser una cuantización GGUF, puede haber degradación adicional de precisión respecto al modelo original en safetensors, dependiendo del nivel de cuantización elegido.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un derivado de un modelo base, hereda los sesgos de este, que no se documentan.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion; en tareas de razonamiento cientifico y agentes, debe validarse con evaluaciones propias.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide garantizar su uso en escenarios multilingues o de contexto muy largo sin pruebas previas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; debe conservarse el aviso de licencia.
+- Caveats para produccion: el modelo se etiqueta como `experimental`; el repo GGUF ocupa 49,1 GB, por lo que conviene descargar solo el nivel de cuantizacion necesario; la model card no detalla los niveles de cuantizacion incluidos ni sus nombres exactos.
+- Regresion en seguimiento de instrucciones: IFBench baja de 42,60 % a 40,47 % respecto al base, por lo que en tareas de instrucciones complejas puede requerir ajuste de prompts.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ukisai/Swift-1.5-Ornith-9B-GGUF
-- Modelo original en safetensors: https://huggingface.co/ukisai/Swift-1.5-Ornith-9B
-- Modelo base Ornith-1.5-9B: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- Repositorio GGUF: https://huggingface.co/ukisai/Swift-1.5-Ornith-9B-GGUF
+- Modelo base en safetensors: https://huggingface.co/ukisai/Swift-1.5-Ornith-9B
+- Modelo fundacional: https://huggingface.co/ornith-ai/Ornith-1.5-9B
 - Dataset de entrenamiento: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
-- Web de UkisAI: https://ukisai.com
-- Página de producto Swift: https://ukisai.com/products/swift
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Web del autor: https://ukisai.com
+- Pagina de producto: https://ukisai.com/products/swift
 - Licencia: https://huggingface.co/ukisai/Swift-1.5-Ornith-9B-GGUF/blob/main/LICENSE
+- llama.cpp: https://github.com/ggml-org/llama.cpp

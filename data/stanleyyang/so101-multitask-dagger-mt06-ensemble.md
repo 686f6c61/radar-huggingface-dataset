@@ -2,103 +2,97 @@
 
 ## Resumen
 
-SO-101 multitask DAgger ensemble es un conjunto de tres politicas de imitacion para robotica manipulativa, desarrollado por StanleyYang, orientado a control de un brazo robotico SO-101 en tres tareas: Lift, Stack y Sort (esta ultima con dos brazos). Cada politica es una red neuronal independiente de aproximadamente 5,57 millones de parametros que procesa observaciones RGB, estado articular y un identificador de tarea, y devuelve planes de accion de cinco pasos para todos los brazos activos. En total el ensemble suma 16.720.542 parametros entrenables.
+SO-101 multitask DAgger ensemble es un modelo de politica robotica para control de manipulacion multitarea, desarrollado por StanleyYang. Implementa un ensemble de tres politicas independientes inicializadas de forma separada que controlan tres tareas de manipulacion (Lift, Stack y Sort con dos brazos) sobre un robot SO-101 en simulacion. Cada miembro del ensemble procesa todas las tres tareas, y en cada decision se selecciona un unico miembro mediante un muestreo determinista por episodio.
 
-El modelo resuelve el problema de la generalizacion en aprendizaje por imitacion mediante DAgger (Dataset Aggregation): en cada ronda se recogen trayectorias del propio estudiante y se corrigen con un experto, de modo que la politica aprende a recuperarse de sus propios errores. La innovacion principal es el uso de action chunking (prediccion de 30 acciones por brazo, de las que se ejecutan las cinco primeras) combinado con un selector estocastico por episodio que elige un miembro del ensemble cada cinco comandos a 30 Hz.
+El modelo resuelve el problema de aprendizaje por imitacion con DAgger (Dataset Aggregation) en un escenario simulado de manipulacion con action chunking. La arquitectura combina un backbone ResNet-18 (hasta la capa 3) para extraer tokens espaciales de las vistas RGB, tokens de brazo derivados de mediciones articulares y una representacion de tarea, procesados por 2 capas de encoder y 3 capas de decoder Transformer con ancho 192 y 6 cabezas de atencion. El checkpoint `round-30` alcanzo 292 de 300 simulaciones fijas exitosas (97,33%), con 99/100 en Lift, 98/100 en Stack y 95/100 en Sort.
 
-La version publicada corresponde a la ronda 15, que alcanzo una tasa media de exito del 82,0% (246 de 300 simulaciones fijas) y fue seleccionada como `best-through-15`. Es relevante porque documenta de forma transparente la curva de aprendizaje ronda a ronda y porque el checkpoint incluye pesos, estados del optimizador y estados del generador aleatorio, lo que permite reproducir el entrenamiento. Todo el desarrollo y la evaluacion se hicieron en simulacion; el rendimiento en robot fisico es desconocido.
+La relevancia actual radica en que es un ejemplo concreto de ensemble de politicas para robotica con action chunking, entrenado con DAgger en simulacion, con un wrapper de inferencia autocontenido y un ejemplo ejecutable en CPU que no requiere robot fisico ni renderizador. El modelo tiene 16.734.774 parametros totales y un tamano de repositorio de 0,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 3 politicas; cada una con backbone ResNet-18 (hasta layer 3), 2 capas de transformer encoder y 3 capas de transformer decoder con consultas de paso y brazo; anchura 192 y 6 cabezas de atencion |
-| Parametros totales | 16.720.542 entrenables segun la model card (16.734.774 en metadatos del Hub) |
-| Parametros activos | No es MoE; se ejecuta un solo miembro del ensemble por decision |
-| Longitud de contexto | Historial de episodio en los pasos t-15, t-10, t-5 y t; 108 tokens espaciales por vista y observacion |
+| Arquitectura | Transformer encoder-decoder (2 capas encoder, 3 capas decoder, ancho 192, 6 cabezas) con backbone ResNet-18 hasta layer 3; ensemble de 3 politicas |
+| Parametros totales | 16.734.774 (metadatos Hub); 16.720.542 parametros entrenables segun model card |
+| Parametros activos | No aplica (no es MoE); un unico miembro del ensemble se ejecuta por decision |
+| Longitud de contexto | Historial de episodio en pasos t-15, t-10, t-5 y t (4 observaciones); 108 tokens espaciales por vista y observacion |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de robotica); no disponible |
+| Idiomas soportados | No disponible (modelo de robotica, no linguistico) |
 | Licencia | No disponible |
-| Formato de pesos | PyTorch (`checkpoint.pt`) y safetensors; repo de 0,3 GB |
+| Formato de pesos | PyTorch (safetensors en tags del Hub; checkpoint.pt mencionado en la model card) |
 
 ## Arquitectura y entrenamiento
 
-Cada miembro del ensemble tiene pesos propios, incluido el backbone. La entrada RGB pasa por una ResNet-18 truncada en layer 3 para producir tokens espaciales (108 por vista y observacion). Las mediciones articulares, sus diferencias y la intencion de pinza se codifican como tokens de brazo, y el identificador de tarea como token de tarea. El transformer (anchura 192, 6 cabezas) procesa estos tokens mediante 2 capas de encoder y 3 de decoder con consultas de paso y brazo, y emite 30 predicciones por brazo, de las que se aplican las 5 primeras. Durante el entrenamiento tambien se supervisan la localizacion de objetos y el estado de agarre; el wrapper de inferencia solo devuelve planes de accion.
+El modelo es un ensemble de tres politicas independientemente inicializadas. Cada miembro tiene sus propios pesos, incluido el backbone. La entrada de cada miembro combina: tokens espaciales extraidos de las vistas RGB mediante ResNet-18 hasta la capa 3 (108 tokens espaciales por vista y observacion), tokens de brazo derivados de mediciones articulares, diferencias y la intencion de pinza, y un token de tarea. Estos tokens pasan por 2 capas de encoder Transformer y 3 capas de decoder Transformer con consultas de paso y de brazo, que producen 30 predicciones por brazo; se ejecutan las primeras 5 acciones para todos los brazos (action chunking). El Transformer usa ancho 192 y 6 cabezas de atencion.
 
-El entrenamiento sigue un esquema DAgger por rondas. La ronda 1 uso tres epocas de behavior cloning sobre 1.000 demostraciones expertas exitosas por tarea. Cada ronda posterior recogio 200 trayectorias completas del estudiante por tarea con el ensemble congelado; el Sampler V3 retuvo hasta 20 correcciones por trayectoria a partir de como maximo 28 consultas. Todos los miembros compartieron los datos y se entrenaron juntos con shuffles y estados AdamW separados, recibiendo 750 actualizaciones por ronda en cinco bloques iguales. Desde la ronda 2, cada actualizacion muestreo 32 correcciones actuales y 32 ventanas de demostracion.
-
-La seleccion de miembro es estocastica y reproducible: un generador NumPy por episodio sembrado con `[42, episode_seed, 713]` sortea uniformemente con reemplazo cada cinco comandos (control a 30 Hz), y ambos brazos usan siempre el mismo sorteo. El miembro seleccionado codifica las cuatro observaciones reales, incluidas las recogidas bajo otros miembros; el historial ausente repite la primera observacion, y la intencion previa de pinza y el estado del actuador persisten entre cambios. El selector mantiene un historial independiente por slot.
+El entrenamiento se realiza con DAgger en simulacion, con supervision adicional de localizacion de objetos y estado de agarre durante el entrenamiento (el wrapper de inferencia solo devuelve planes de accion). La seleccion de miembro se realiza mediante un generador NumPy por episodio sembrado con `[42, episode_seed, 713]`, que muestrea uniformemente con reemplazo cada cinco comandos (control a 30 Hz). Ambos brazos usan siempre el mismo muestreo. El miembro seleccionado codifica las cuatro observaciones reales, incluidas las recogidas bajo otros miembros; el historial faltante repite la primera observacion. La intencion previa de pinza y el estado del actuador persisten entre cambios de miembro, y el selector mantiene un historial separado por slot. Las tareas se definen como: ID 0 Lift (vista frontal y muneca derecha, brazo derecho), ID 1 Stack (vista frontal y muneca derecha, brazo derecho) e ID 2 Sort (vista frontal, muneca izquierda y muneca derecha, brazos izquierdo y derecho).
 
 ## Capacidades
 
-- Control robotico multitarea: una misma politica (cada miembro) resuelve Lift, Stack y Sort mediante un identificador de tarea.
-- Action chunking: predice 30 acciones por brazo y devuelve las 5 primeras en forma de objetivos articulares absolutos y un logit de cierre de pinza.
-- Entrada multimodal: imagenes RGB (uint8, vistas x 144 x 192 x 3), estado articular (5 angulos en grados, apertura de pinza en porcentaje e intencion binaria de cierre).
-- Soporte de dos brazos: la tarea Sort usa vista frontal y dos vistas de muneca (izquierda y derecha) con orden de brazos izquierdo y derecho.
-- Ensemble con seleccion por episodio: tres miembros independientes elegidos de forma determinista a partir de la semilla del episodio.
-- Supervisión auxiliar durante entrenamiento de localizacion de objetos y estado de agarre (no expuesta en inferencia).
-- No dispone de generacion de texto, razonamiento simbolico, codigo, vision general, tool calling ni capacidades multilingues.
+- Control de manipulacion robotica multitarea en simulacion: Lift, Stack y Sort con dos brazos.
+- Action chunking: devuelve 30 predicciones por brazo y ejecuta las primeras 5 acciones.
+- Ensemble con seleccion determinista por episodio: tres miembros independientes, uno activo por decision, con historial y estado de pinza persistentes entre cambios.
+- Procesamiento de observaciones RGB multi-vista (hasta tres vistas: frontal, muneca izquierda y muneca derecha) con ResNet-18 hasta layer 3.
+- Procesamiento de estado articular: cinco angulos medidos en grados, apertura de pinza medida en porcentaje y ultima intencion binaria CLOSE.
+- Soporte de inferencia en CPU sin robot, renderizador ni dataset de entrenamiento (ejemplo con entradas sinteticas).
+- Supervision de localizacion de objetos y estado de agarre durante entrenamiento (no expuesta en inferencia).
+- No es un modelo linguistico: no tiene capacidades de generacion de texto, codigo, matematicas, vision general ni tool calling.
 
 ## Casos de uso
 
-- Manipulacion de laboratorio en simulacion: el modelo puede ejecutar las tareas Lift, Stack y Sort sobre el perfil `sim2real` con camaras montadas a la izquierda, lo que permite validar politicas antes de transferirlas a hardware.
-- Generacion de datos sinteticos para entrenamiento: al ejecutar el ensemble en simulador se pueden recoger trayectorias etiquetadas de exito y fallo que alimenten rondas posteriores de DAgger o entrenamientos de otros modelos.
-- Investigacion en aprendizaje por imitacion: la publicacion de la curva de exito por ronda (de 38,0% en la ronda 1 a 82,0% en la ronda 15) y de los estados del optimizador permite reproducir y analizar el efecto de DAgger y del ensemble.
-- Evaluacion de robustez ante cambios de politica: el selector estocastico por episodio permite medir como se comporta el sistema cuando el miembro activo cambia cada cinco comandos, un escenario util para estudiar estabilidad de control.
-- Integracion en pipelines de simulacion a 30 Hz: el wrapper devuelve arrays NumPy con forma (requests, 5, arms, 6) y el simulador aplica `BinaryGripper` con el objetivo previo de pinza, lo que facilita conectarlo a entornos existentes.
-- Prototipado de control con restricciones fisicas: el llamador aplica limites articulares y restricciones de slew, de modo que el modelo puede usarse como generador de referencias dentro de un lazo de control con saturacion.
-- Docencia y benchmarking de robotica: el ejemplo incluido en CPU con entradas sinteticas permite verificar la instalacion y el formato de entrada sin robot, renderizador ni dataset.
+- Evaluacion de politicas de imitacion en simulacion: el modelo permite reproducir las 300 simulaciones fijas de validacion (semillas 9.000.000, 9.010.000 y 9.020.000, plazo de 45 segundos) para comparar checkpoints y medir tasas de exito por tarea sin necesidad de robot fisico.
+- Desarrollo de pipelines de control con action chunking: el wrapper devuelve arrays de forma (requests, 5, arms, 6) con cinco objetivos articulares absolutos y un logit CLOSE por fila, lo que permite integrar el modelo en un bucle de control a 30 Hz con llamadas cada cinco comandos.
+- Investigacion sobre ensembles en robotica: los tres miembros independientes con seleccion por episodio permiten estudiar el efecto de la diversidad de politicas y del muestreo determinista en la robustez de la tarea.
+- Prototipado de tareas de manipulacion con SO-101: las tareas Lift, Stack y Sort sirven como banco de pruebas para validar configuraciones de camaras (perfil `sim2real` con camara de muneca izquierda) y limites articulares definidos en `config.json`.
+- Generacion de datos sinteticos y pruebas de integracion: el ejemplo en CPU con entradas sinteticas (RGB uint8 de forma vista x 144 x 192 x 3 y estado float32 de forma 1 x 7) permite validar el wrapper de inferencia y el formato de salida sin hardware.
+- Analisis de transiciones entre miembros del ensemble: la persistencia de la intencion de pinza y del estado del actuador entre cambios de miembro permite estudiar la continuidad de comandos y la aplicacion de restricciones de slew y limites articulares por parte del llamador.
+- Formacion y benchmarking interno: la tabla de 26 rondas de entrenamiento con tasas de exito por tarea proporciona una referencia para comparar metodos de entrenamiento DAgger y estrategias de seleccion de checkpoint.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la validacion del autor en simulacion: 100 episodios fijos por tarea (semillas 9.000.000, 9.010.000 y 9.020.000), plazo de 45 segundos, misma politica de conmutacion y perfil `sim2real` con camara montada a la izquierda (version de rango 3). El exito exige mantener el levantamiento 3 segundos, una pila liberada estable o ambos cubos colocados en las zonas asignadas. Estas puntuaciones se usaron para seleccionar checkpoint y no estiman rendimiento en un conjunto de test independiente.
+Los datos de validacion corresponden a 100 episodios fijos por tarea (300 en total) con semillas 9.000.000, 9.010.000 y 9.020.000, plazo de 45 segundos, misma politica de conmutacion y perfil `sim2real` con camara de muneca izquierda (version de rango 3). El exito requiere mantener la elevacion tres segundos, una pila liberada estable o ambos cubos colocados de forma estable en las zonas asignadas. Segun la model card, estas puntuaciones se usaron para seleccionar el checkpoint y no estiman el rendimiento en un conjunto de test independiente.
 
-| Ronda | Lift | Stack | Sort | Exitos | Media |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 43% | 50% | 21% | 114/300 | 38,0% |
-| 2 | 45% | 39% | 9% | 93/300 | 31,0% |
-| 3 | 49% | 34% | 10% | 93/300 | 31,0% |
-| 4 | 89% | 60% | 18% | 167/300 | 55,7% |
-| 5 | 91% | 69% | 13% | 173/300 | 57,7% |
-| 6 | 93% | 75% | 23% | 191/300 | 63,7% |
-| 7 | 95% | 77% | 33% | 205/300 | 68,3% |
-| 8 | 95% | 58% | 56% | 209/300 | 69,7% |
-| 9 | 98% | 75% | 54% | 227/300 | 75,7% |
-| 10 | 99% | 71% | 20% | 190/300 | 63,3% |
-| 11 | 97% | 86% | 43% | 226/300 | 75,3% |
-| 12 | 98% | 79% | 19% | 196/300 | 65,3% |
-| 13 | 98% | 76% | 58% | 232/300 | 77,3% |
-| 14 | 96% | 85% | 39% | 220/300 | 73,3% |
-| 15 | 97% | 85% | 64% | 246/300 | 82,0% |
+| Checkpoint / ronda | Lift | Stack | Sort | Exitos | Media |
+|---|---:|---:|---:|---:|---:|
+| Round 1 | 43% | 50% | 21% | 114/300 | 38,0% |
+| Round 5 | 91% | 69% | 13% | 173/300 | 57,7% |
+| Round 10 | 99% | 71% | 20% | 190/300 | 63,3% |
+| Round 15 | 97% | 85% | 64% | 246/300 | 82,0% |
+| Round 20 | 98% | 91% | 90% | 279/300 | 93,0% |
+| Round 22 | 97% | 97% | 94% | 288/300 | 96,0% |
+| Round 25 | 99% | 89% | 95% | 283/300 | 94,3% |
+| Round 26 | 98% | 97% | 80% | 275/300 | 91,7% |
+| Round 30 (checkpoint publicado) | 99% | 98% | 95% | 292/300 | 97,33% |
 
-La ronda 15 es la mejor en media (82,0%) y en Sort (64%), mientras que Lift se satura por encima del 95% desde la ronda 7. Sort muestra la mayor varianza entre rondas (del 9% en la ronda 2 al 64% en la 15), lo que refleja la dificultad de la tarea bimanual.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al tratarse de un modelo de robotica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 16,7 millones de parametros en float32 el peso de los tres miembros ronda los 67 MB, y el repo completo ocupa 0,3 GB.
-- GPU recomendadas: no se especifican; el ejemplo de la model card esta disenado para ejecutarse en CPU con entradas sinteticas.
-- Cabe en GPU de consumo: si, dado el tamano reducido del modelo; no se indica un modelo concreto de GPU.
-- Opciones de despliegue: PyTorch con el wrapper `modeling_so101.load_policy`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; el control opera a 30 Hz y el sorteo de miembro se realiza cada cinco comandos.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 16,7 millones de parametros y un repositorio de 0,8 GB, el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el ejemplo oficial esta disenado para ejecutarse en CPU.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU consumer moderna, dado el tamano del modelo.
+- Opciones de despliegue: el wrapper de inferencia `modeling_so101` con `load_policy()` sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de robotica).
+- Latencia y throughput estimados: no disponibles; el control opera a 30 Hz con llamadas cada cinco comandos, pero no se publican tiempos de inferencia medidos.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado modelos comparables en la informacion disponible. La model card no cita alternativas de la misma categoria (politicas de imitacion para SO-101 o ensembles DAgger equivalentes), por lo que no es posible construir una tabla comparativa con datos verificables.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo pertenece a la categoria de politicas de imitacion para robotica SO-101 con DAgger y action chunking, pero no se han facilitado alternativas de la misma categoria, tamano o tarea para comparar parametros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente en simulacion: el rendimiento en robot fisico es desconocido.
-- Perfil concreto de camaras: esta version usa camaras de muneca montadas a la izquierda; no se garantiza funcionamiento con otras configuraciones.
-- Las puntuaciones de la tabla se usaron para seleccionar checkpoint sobre episodios fijos y no son una estimacion de rendimiento en test independiente.
-- La licencia no esta disponible, por lo que el uso comercial queda sin definir y requiere consultar al autor.
-- El modelo no incluye logica de actuacion: el llamador debe aplicar limites articulares y restricciones de slew, y el simulador debe interpretar el logit de cierre con `BinaryGripper`.
-- La seleccion estocastica de miembro introduce variabilidad entre episodios con la misma semilla solo si cambia la semilla; la reproducibilidad depende de conservar la semilla de episodio.
-- Requiere mantener continuidad de comandos y realimentacion entre planes; el historial ausente se rellena repitiendo la primera observacion, lo que puede degradar el comportamiento al inicio de episodios o tras reinicios.
-- El ejemplo incluido no realiza actuacion real y solo valida el formato de entrada y salida.
-- No hay informacion sobre sesgos, alucinacion o cobertura idiomatica porque el modelo no procesa lenguaje.
+- Entrenado y evaluado exclusivamente en simulacion: el rendimiento en robot fisico es desconocido, segun la propia model card.
+- Las tasas de exito (97,33% en round 30) se obtuvieron sobre 300 episodios fijos usados para seleccion de checkpoint; no estiman el rendimiento en un conjunto de test independiente.
+- La configuracion usa camaras de muneca montadas a la izquierda y un perfil `sim2real` concreto (version de rango 3); cambiar la configuracion de sensores o el perfil puede invalidar el rendimiento.
+- La licencia no esta disponible, por lo que el uso comercial no puede asumirse sin consultar al autor.
+- El llamador debe aplicar los limites articulares y las restricciones de slew; el wrapper no los impone.
+- El ejemplo incluido no realiza actuacion real; el simulador evalua el logit CLOSE contra cero y usa `BinaryGripper` con el objetivo de pinza previo, la apertura medida y el indice de comando.
+- El modelo no es linguistico y no soporta generacion de texto, tool calling ni capacidades multilingues.
+- El checkpoint `round-30` debe fijarse por revision para reproducir exactamente los resultados; incluye las tres politicas, estados de optimizador y estados de generador aleatorio.
+- Riesgo de sobreajuste a las semillas de validacion fijas y a la distribucion de simulacion empleada en el entrenamiento.
+- No se han publicado datos sobre sesgos, alucinacion o comportamiento fuera de distribucion en escenarios no simulados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/StanleyYang/so101-multitask-dagger-mt06-ensemble
-- Revision recomendada: `best-through-15` (descarga con `hf download StanleyYang/so101-multitask-dagger-mt06-ensemble --revision best-through-15 --local-dir so101-ensemble`)
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.
+- Revision del checkpoint: https://huggingface.co/StanleyYang/so101-multitask-dagger-mt06-ensemble/tree/round-30
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

@@ -1,90 +1,85 @@
 # Taiga-Mori/maai-head-nod-detector-ja
 
 ## Resumen
+MaAI head-nod detector (Japanese) es un conjunto de dos modelos de deteccion de asentimientos de cabeza (head nods) a partir de video y voz, desarrollado por Taiga Mori en el marco del proyecto MaAI-NodDet (MaAI-Kyoto). El modelo resuelve un problema concreto de los sistemas de dialogo hablado: detectar de forma automatica y en tiempo real una senal no verbal clave que regula los turnos de palabra y la escucha activa. Incluye una variante causal (online) que decide cada 40 ms sin mirar al futuro y una variante offline que analiza ventanas de 60 s para anotacion.
 
-MaAI head-nod detector (Japanese) es un par de modelos ligeros desarrollados por Taiga-Mori dentro del ecosistema MaAI-NodDet (MaAI-Kyoto) para la deteccion automatica de asentimientos de cabeza (head nods) en conversaciones habladas en japones. No es un modelo de lenguaje generativo, sino un detector multimodal de comportamiento no verbal: recibe senal de video (movimiento de cabeza y flujo optico facial) y, opcionalmente, audio de las dos voces de la conversacion, y emite una probabilidad de asentimiento por fotograma a 25 Hz.
+La arquitectura combina caracteristicas de movimiento de cabeza a 25 Hz (rotacion, cinco landmarks faciales de MediaPipe y flujo optico denso con OpenCV DIS) con dos flujos de voz a 12,5 Hz codificados por el encoder congelado Mimi de Kyutai. Sobre esas representaciones se aplica un Conformer de 4 capas con dimension 128, con un total de unos 2,0 M de parametros sin contar el encoder Mimi. El modelo esta entrenado exclusivamente sobre conversaciones en japones y se publica bajo licencia MIT.
 
-El repositorio incluye dos variantes con el mismo diseno: un modelo causal (`online/model.pt`) que decide cada 40 ms sin mirar al futuro, pensado para integracion en tiempo real dentro de sistemas de dialogo, y un modelo no causal (`offline/model.pt`) que observa la grabacion completa para asistencia a la anotacion (exportacion a ELAN y CSV). La arquitectura combina atencion sobre flujos de audio con un Conformer de 4 capas (d = 128) y apenas 2,0 M de parametros, sin contar el codificador Mimi congelado.
-
-Su relevancia practica esta en el nicho: permite construir agentes conversacionales y herramientas de anotacion que detecten asentimientos con precision cercana al estado del arte en corpus japoneses (F1 de evento de 0,857-0,884 en el conjunto propio y 0,729-0,759 en Chiba), con un coste computacional minimo y licencia MIT. Es un componente especializado, no un modelo de proposito general.
+Su relevancia actual reside en que es un modelo pequeno (2 M de parametros), ejecutable en CPU a unos 18 ms por fotograma, y orientado a un caso de uso muy especifico pero poco cubierto: la deteccion multimodal de comportamiento no verbal para sistemas de dialogo y anotacion linguistica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Atencion sobre flujos de audio (Mimi congelado) + Conformer de 4 capas (d = 128) |
-| Parametros totales | ~2,0 M (sin el codificador Mimi) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8 s (modelo online, solo pasado); 60 s (modelo offline) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch `.pt`) |
-| Idiomas soportados | japones (habla); el modo solo video es independiente del idioma |
-| Licencia | MIT (pesos); Mimi CC BY 4.0; MediaPipe Face Landmarker Apache-2.0 |
-| Formato de pesos | PyTorch (`online/model.pt`, `offline/model.pt`) |
+| Arquitectura | Conformer de 4 capas (d = 128) sobre caracteristicas de movimiento de cabeza y voz codificada con Mimi |
+| Parametros totales | Aproximadamente 2,0 M (sin el encoder Mimi) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Online: 8 s de pasado; offline: ventana completa de 60 s |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Japones (voz); el modo solo video es independiente del idioma |
+| Licencia | MIT (pesos); Mimi: CC BY 4.0; MediaPipe Face Landmarker: Apache-2.0 |
+| Formato de pesos | PyTorch state dict (`.pt`) |
 
 ## Arquitectura y entrenamiento
+El modelo procesa dos modalidades. La rama visual recibe a 25 Hz la rotacion de la cabeza, cinco landmarks faciales extraidos con MediaPipe Face Landmarker, la posicion de la cabeza ajustada a partir de ellos y flujo optico denso (OpenCV DIS) alrededor del rostro. La rama de voz, opcional, recibe a 12,5 Hz dos flujos: la voz del hablante y la de su interlocutor, cada uno codificado por el encoder congelado Mimi de Kyutai. Los fotogramas de cabeza atienden a ambos flujos de voz y se procesan con un Conformer de 4 capas y dimension 128.
 
-La entrada de video se muestrea a 25 Hz: rotacion de cabeza y cinco landmarks faciales extraidos con MediaPipe Face Landmarker, la posicion de la cabeza ajustada a partir de ellos y flujo optico denso (OpenCV DIS) alrededor de la cara. La entrada de habla es opcional, a 12,5 Hz, con dos canales independientes (la voz del propio hablante y la del interlocutor), cada uno codificado por el encoder Mimi congelado de Kyutai. Los fotogramas de cabeza atienden a ambos flujos de habla y la secuencia resultante pasa por un Conformer de 4 capas con dimension 128.
+La variante online es causal: solo atiende a los ultimos 8 s y emite una decision cada 40 ms sin lookahead. La variante offline atiende a una ventana completa de 60 s y esta pensada para anotacion. La salida es una probabilidad de asentimiento por fotograma a 25 Hz.
 
-El modelo online es causal y atiende solo a los 8 s de pasado, tomando una decision cada 40 ms; el offline atiende a una ventana completa de 60 s. Ambos se entrenaron sobre dos corpus japoneses: conversaciones informales de dos participantes de los autores (aun no publicadas) y el Chiba University 3-party Conversation Corpus (Den y Enomoto, 2007). Los conjuntos de entrenamiento y test no comparten hablantes ni conversaciones, y la epoca se selecciono sobre los conjuntos de desarrollo. La salida es una probabilidad de asentimiento por fotograma a 25 Hz, que se suaviza por voto mayoritario antes de contar eventos.
+El entrenamiento se realizo sobre dos corpus en japones: un corpus propio de conversaciones informales de dos participantes (aun no publicado) y el Chiba University 3-party Conversation Corpus (Den y Enomoto, 2007). Los conjuntos de entrenamiento y test no comparten hablantes ni conversaciones, y la epoca se selecciono sobre los conjuntos de desarrollo de ambos corpus. No se indica en la informacion disponible si se empleo RLHF, DPO u otra tecnica de ajuste.
 
 ## Capacidades
-
-- Deteccion de asentimientos de cabeza a partir de video, con o sin audio.
-- Modo causal en tiempo real: decision cada 40 ms con ventana de 8 s de pasado.
-- Modo offline no causal: analisis de la grabacion completa en ventanas de 60 s.
-- Fusion multimodal de video y dos flujos de habla (hablante e interlocutor).
-- Salida de probabilidad por fotograma a 25 Hz, exportable a ELAN (`.eaf`) y CSV.
-- Funcionamiento solo con video cuando no hay canales de audio separados o el idioma no es japones.
-- Integracion con el paquete MaAI-NodDet (`NodDetector`, `NodAnnotator`, comandos `maai-noddet serve` y `maai-noddet annotate`).
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
+- Deteccion de asentimientos de cabeza por fotograma a 25 Hz en conversaciones grabadas o en directo.
+- Deteccion causal en tiempo real (online) con decision cada 40 ms y sin lookahead.
+- Deteccion offline sobre ventanas de 60 s para anotacion de alta precision.
+- Fusion multimodal de video y voz, con dos flujos de voz separados (hablante e interlocutor).
+- Funcionamiento solo con video cuando no hay audio por canales separados o el idioma no es japones.
+- Salida compatible con formatos de anotacion ELAN (`.eaf`) y CSV.
+- Servicio HTTP local (`maai-noddet serve`) para integracion en sistemas de dialogo.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
 
 ## Casos de uso
-
-- Agentes conversacionales en tiempo real: el modelo online permite que un agente virtual detecte asentimientos del usuario cada 40 ms y module sus respuestas o turnos de habla en consecuencia, con un coste de ~18 ms por fotograma en CPU.
-- Analisis de interaccion en investigacion: el modelo offline facilita el estudio de la sincronia no verbal en corpus de dialogo, exportando eventos a ELAN para su revision manual.
-- Anotacion asistida de corpus: `maai-noddet annotate` genera archivos `.eaf` y `.csv` que reducen el trabajo manual de etiquetado de asentimientos en grabaciones japonesas.
-- Sistemas de telepresencia y videollamadas: deteccion de retroalimentacion no verbal para indicar al hablante si el interlocutor esta siguiendo la conversacion.
-- Evaluacion de habilidades sociales o entrevistas simuladas: cuantificacion de la frecuencia y timing de asentimientos en conversaciones grabadas.
-- Investigacion intercultural: uso del modo solo video para comparar patrones de asentimiento en distintos idiomas, con la cautela de que el modelo se entreno con conversaciones japonesas.
-- Monitorizacion de engagement en entornos educativos o de atencion al cliente, siempre con consentimiento y en grabaciones con una persona filmada de frente.
+- Sistemas de dialogo hablado en tiempo real: el detector online permite que un agente conversacional reaccione a los asentimientos del usuario como senal de escucha activa y de cesion de turno, con una latencia de 40 ms por decision y unos 18 ms por fotograma en CPU.
+- Anotacion linguistica de corpus: la variante offline genera archivos ELAN y CSV que pueden revisarse manualmente, reduciendo el coste de anotar asentimientos en grabaciones de conversaciones de hasta 60 s por ventana.
+- Analisis de interaccion en investigacion: permite cuantificar la frecuencia, duracion y sincronia de asentimientos en estudios de conversacion, con F1 de eventos de 0,857 a 0,884 en el corpus propio en japones.
+- Robots sociales y avatares: el detector puede alimentar la logica de turnos de un robot que debe detectar cuando el usuario asiente para continuar o ceder la palabra, ejecutandose en CPU sin GPU dedicada.
+- Herramientas de accesibilidad y transcripcion enriquecida: anadir marcas de asentimiento a transcripciones de reuniones o entrevistas en japones para facilitar la revision posterior.
+- Evaluacion de calidad de conversaciones: medir la proporcion de asentimientos del interlocutor en sesiones de atencion al cliente o entrevistas para analizar la dinamica de la interaccion.
+- Integracion en pipelines de captura con microfonos individuales: en cabinas o estudios con un microfono por participante, la fusion video+voz mejora ligeramente el F1 respecto al modo solo video (0,863 frente a 0,857 en online).
 
 ## Benchmarks y rendimiento
 
-F1 de evento con umbral 0,5 sobre conversaciones de test no vistas (el fotograma suavizado por voto mayoritario cuenta como acierto si solapa con un asentimiento anotado):
+Los resultados publicados son de F1 de eventos con umbral 0,5 sobre conversaciones de test no vistas, tras suavizar la salida por fotograma con voto por mayoria y considerar correcto un asentimiento detectado si solapa con uno anotado.
 
-| Conjunto de test | Online, video | Online, video + habla | Offline, video | Offline, video + habla |
+| Conjunto de test | Online, video | Online, video + voz | Offline, video | Offline, video + voz |
 |---|---|---|---|---|
 | Propio (japones, dos participantes) | 0,857 | 0,863 | 0,880 | 0,884 |
 | Chiba (japones, tres participantes) | 0,729 | 0,734 | 0,757 | 0,759 |
 
-Velocidad: el modelo online ejecuta aproximadamente 18 ms por fotograma en CPU de escritorio (Intel Core i5-14600, 4 hilos), incluyendo seguimiento facial y flujo optico.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que el modelo no es de proposito general.
 
 ## Requisitos de hardware
-
-- Inferencia en CPU: el modelo online corre a ~18 ms por fotograma en un Intel Core i5-14600 con 4 hilos, suficiente para tiempo real a 25 Hz.
-- VRAM: no disponible; con ~2,0 M de parametros (mas Mimi y MediaPipe) cabe holgadamente en cualquier GPU consumer, aunque no se publican cifras.
-- GPU recomendadas: no disponibles; cualquier GPU con soporte PyTorch es suficiente, y el uso en CPU es viable.
-- Despliegue: paquete MaAI-NodDet (`pip install git+https://github.com/MaAI-Kyoto/MaAI-NodDet.git`), con `maai-noddet serve` para el modo online y `maai-noddet annotate` para el offline. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia: ~18 ms por fotograma en CPU (online); throughput no disponible para el modo offline.
+- VRAM estimada para inferencia: no disponible de forma explicita; con unos 2,0 M de parametros mas el encoder Mimi congelado, el modelo es muy ligero y cabe en CPU.
+- GPU recomendadas: no se especifican; el modelo esta disenado para ejecutarse en CPU.
+- Cabe en GPU de consumo: si, aunque no es necesario; cualquier GPU moderna puede ejecutarlo.
+- Opciones de despliegue: paquete `maai-noddet` (`pip install maai-noddet`), con los comandos `maai-noddet annotate` (offline) y `maai-noddet serve` (online, servidor HTTP en `http://localhost:8765`); tambien puede usarse directamente con PyTorch cargando los state dicts.
+- Latencia y throughput: aproximadamente 18 ms por fotograma en CPU de escritorio (Intel Core i5-14600, 4 hilos), incluyendo seguimiento facial y flujo optico.
 
 ## Comparativa con modelos similares
-
-No se han publicado en la informacion disponible comparativas con otros detectores de asentimiento. Como referencia cualitativa, el modelo se distingue por su tamano minimo (~2,0 M de parametros sin Mimi), su licencia MIT y su doble variante causal/no causal; no obstante, no se dispone de datos de otros sistemas (parametros, contexto, F1, licencia) para construir una tabla comparativa fiable.
+No se han encontrado en la informacion disponible modelos comparables de deteccion de asentimientos de cabeza con caracteristicas equivalentes (multimodal video+voz, causal y offline, licencia permisiva). La comparativa con alternativas queda como no disponible.
 
 ## Limitaciones y advertencias
-
-- Un solo sujeto por video, filmado aproximadamente de frente.
-- El audio debe provenir de microfonos independientes por hablante; un microfono de sala que mezcle voces se aleja de los datos de entrenamiento y obliga a usar solo video.
-- Los encoders de habla se entrenaron solo con japones; para otros idiomas debe usarse el modo solo video.
-- Sesgo cultural: el modelo se entreno con conversaciones japonesas y los patrones de asentimiento varian entre culturas y situaciones; es necesario validar sobre datos propios.
-- Riesgo de falsos positivos y negativos en condiciones de iluminacion, oclusion o angulos de camara no representados en el entrenamiento.
-- El corpus propio de los autores aun no esta publicado, lo que limita la reproducibilidad del entrenamiento.
-- Licencia MIT para los pesos, pero el codificador Mimi (CC BY 4.0) y MediaPipe Face Landmarker (Apache-2.0) imponen sus propias condiciones de atribucion.
-- El modelo no es generativo: no produce texto ni razonamiento; su unica salida es una probabilidad de asentimiento por fotograma.
+- Una sola persona por video, filmada aproximadamente de frente.
+- Los canales de voz deben proceder de un microfono individual por participante; un microfono de sala que mezcla hablantes difiere de los datos de entrenamiento y obliga a usar solo video.
+- Para idiomas distintos del japones, debe usarse solo la modalidad de video.
+- Transferencia cultural limitada: los modelos se entrenaron con conversaciones en japones y la forma de asentir varia entre culturas y situaciones, por lo que conviene validar la salida con datos propios.
+- Riesgo de falsos positivos y negativos en conversaciones de tres o mas participantes: el F1 baja de 0,857-0,884 (dos participantes) a 0,729-0,759 (tres participantes).
+- La licencia MIT de los pesos no cubre las dependencias: el encoder Mimi es CC BY 4.0 y MediaPipe Face Landmarker es Apache-2.0, con sus propias obligaciones de atribucion.
+- El corpus propio de dos participantes y el articulo de evaluacion estan marcados como "coming soon", por lo que la reproducibilidad completa del entrenamiento no esta disponible todavia.
+- Es un modelo de proposito muy especifico: no sirve para generacion de texto ni tareas generales de IA.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Taiga-Mori/maai-head-nod-detector-ja
+- Hugging Face: https://huggingface.co/Taiga-Mori/maai-head-nod-detector-ja
 - Repositorio MaAI-NodDet: https://github.com/MaAI-Kyoto/MaAI-NodDet
-- Codificador Mimi (Kyutai): https://huggingface.co/kyutai/mimi
+- Encoder Mimi (Kyutai): https://huggingface.co/kyutai/mimi
 - Chiba University 3-party Conversation Corpus (Den y Enomoto, 2007): https://doi.org/10.1002/9780470512470.ch17
+- Mori et al. (2025), Structure of Nods in Conversation, PLOS ONE: https://doi.org/10.1371/journal.pone.0323448

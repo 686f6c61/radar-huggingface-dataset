@@ -2,98 +2,100 @@
 
 ## Resumen
 
-strangelab/docling-rs-pdf-compact es un paquete de modelos ONNX empaquetado para su uso con docling.rs, la implementación en Rust del pipeline de conversión de documentos Docling. No es un modelo generativo entrenado desde cero, sino una selección curada de los grafos ONNX upstream que el pipeline PDF de docling.rs utiliza en CPU: modelos de layout (docling-layout-heron), reconocimiento de tablas (TableFormer), OCR de página, clasificación de figuras (DocumentFigureClassifier-v2.5) y orientación de líneas de texto. Todos los ficheros son byte-idénticos a sus exportaciones upstream.
+docling-rs-pdf-compact es un paquete de modelos ONNX destilado y compactado para la extraccion offline de texto y tablas de documentos PDF mediante la herramienta docling.rs, mantenido por el usuario strangelab. No es un modelo de lenguaje generativo, sino un conjunto de grafos ONNX (layout, TableFormer, OCR y clasificacion de figuras) derivados de los modelos oficiales de docling-project: docling-layout-heron, docling-models y DocumentFigureClassifier-v2.5.
 
-El problema que resuelve es de empaquetado y despliegue: el instalador oficial de modelos PDF de docling.rs descarga 755,75 MB, mientras que este directorio compacto ocupa 327,54 MB al eliminar variantes de precisión solapadas y fallbacks de reconocimiento antiguos, manteniendo únicamente los grafos que la ruta PDF verificada utiliza. Esto facilita despliegues offline, imágenes de contenedor más pequeñas y entornos con ancho de banda limitado.
+Su proposito es reducir el directorio de modelos PDF-only de docling.rs de 755,75 MB a 327,54 MB manteniendo la salida identica byte a byte en Markdown y JSON. El autor verifica 5 de 5 conversiones coincidentes con el paquete oficial sobre seis paginas PDF unicas, ejecutadas en macOS arm64 en CPU y sin red. Es relevante para despliegues con restricciones de espacio, entornos aislados o pipelines de extraccion documental que necesitan modelos pequenos y deterministas sin depender de servicios en la nube.
 
-Es relevante para quienes necesitan convertir PDF a Markdown o JSON de forma totalmente local y sin red, con un pipeline CPU-only. La verificación del autor confirma bytes de salida idénticos entre este directorio compacto y el directorio completo de modelos PDF en cinco conversiones que cubren seis páginas únicas, incluyendo tablas y documentos escaneados.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de modelos ONNX: layout (docling-layout-heron), TableFormer, OCR de página, clasificador de figuras (DocumentFigureClassifier-v2.5), orientación de líneas de texto |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto; procesa páginas de documento) |
-| Tipos de cuantización | Grafos ONNX de precisión fija; el autor indica que se eliminan variantes de precisión solapadas y que para FP32 forzado debe usarse el instalador upstream |
+| Arquitectura | Conjunto de grafos ONNX para layout, TableFormer, OCR y clasificacion de figuras (no es un transformer generativo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (procesa paginas PDF, no secuencias de texto) |
+| Tipos de cuantizacion | no disponible; se eliminan variantes de precision solapadas y fallbacks de reconocimiento antiguos |
 | Idiomas soportados | no disponible |
-| Licencia | other (mixed-component-licenses), ver MODELS_NOTICE.md |
+| Licencia | other (mixed-component-licenses) |
 | Formato de pesos | ONNX |
-| Tamaño del directorio | 327,54 MB (frente a 755,75 MB del instalador oficial PDF-only) |
-| Pipeline | image-text-to-text |
-| Librería | onnx |
-| Modelos base | docling-project/docling-layout-heron, docling-project/docling-models, docling-project/DocumentFigureClassifier-v2.5 |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningún modelo nuevo: agrega exportaciones ONNX upstream procedentes del snapshot inmutable docling.rs models-v1-4bf6ab59c6bf. La arquitectura subyacente es un conjunto de redes especializadas que se ejecutan secuencialmente en el pipeline PDF de docling.rs: un modelo de layout para segmentar la página, TableFormer para estructura de tablas, un motor OCR para texto en imagen, un clasificador de figuras y un modelo de orientación de líneas de texto. Cada componente conserva su arquitectura original; este repositorio solo selecciona y empaqueta los grafos.
+El paquete agrupa los grafos ONNX que utiliza la ruta PDF verificada de docling.rs 2.94.2: deteccion de layout, reconocimiento de tablas con TableFormer, OCR de pagina, clasificacion de imagenes y orientacion de lineas de texto. Todos los ficheros de modelo son byte-identicos a sus exportaciones upstream procedentes del snapshot inmutable models-v1-4bf6ab59c6bf de docling.rs.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, ya que el autor no los documenta y corresponden a los proyectos upstream. La innovación destacable es de ingeniería de empaquetado: se eliminan variantes de precisión redundantes y fallbacks de reconocimiento más antiguos sin alterar los bytes de los ficheros incluidos, y se verifica equivalencia funcional contra el directorio completo.
+No se ha entrenado ningun modelo nuevo: la compactacion consiste en conservar los grafos que usa la ruta PDF verificada y eliminar variantes de precision redundantes, fallbacks de reconocimiento antiguos y componentes opcionales como audio, tokenizer de chunking u otros modelos opcionales. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO, ya que el paquete reutiliza modelos upstream sin reentrenamiento.
 
 ## Capacidades
 
-- Conversión de PDF a Markdown y a JSON mediante el CLI docling-rs.
-- Extracción de prosa seleccionable y de texto embebido en imágenes mediante OCR de página (opción --picture-ocr).
-- Reconocimiento de estructura de tablas con TableFormer (verificado con dos páginas de tablas Insee y 154 celdas emitidas).
-- Clasificación de figuras e imágenes dentro del documento (DocumentFigureClassifier-v2.5).
-- Detección de orientación de líneas de texto.
-- Funcionamiento completamente offline y en CPU, sin acceso a red.
-- Soporte de las opciones estándar del CLI verificado: TableFormer, OCR de página, clasificación de figuras y orientación de líneas.
-- No es un modelo conversacional: no ofrece tool calling, agentes, razonamiento multi-step ni generación de lenguaje libre.
+- Extraccion de texto de PDF con prosa seleccionable y paginas con texto embebido en imagenes.
+- Reconocimiento de tablas mediante TableFormer, con celdas emitidas en Markdown y JSON (verificado con dos paginas de tablas Insee y 154 celdas).
+- OCR de pagina y de imagenes, incluyendo documentos solo-imagen como un W-9 con 949 palabras emitidas.
+- Clasificacion de figuras e imagenes dentro del documento.
+- Deteccion de orientacion de lineas de texto.
+- Salida en Markdown y JSON con coincidencia byte a byte respecto al paquete oficial.
+- Ejecucion completamente offline, con red deshabilitada durante la verificacion.
+- Soporte de las opciones estandar del CLI de docling.rs: TableFormer, OCR de pagina, clasificacion de imagenes y orientacion de lineas.
+- No es un modelo generativo: no realiza generacion de texto, razonamiento, codigo, tool calling ni conversacion multi-turno.
 
 ## Casos de uso
 
-- Digitalización de formularios oficiales: convertir PDF como el formulario DMV dl600 a Markdown con OCR de imagen, útil para archivar documentación administrativa en texto estructurado sin conexión.
-- Extracción de tablas financieras o estadísticas: con TableFormer se pueden recuperar estructuras de tablas de informes (el autor verificó páginas Insee con 154 celdas), adecuado para pipelines de datos que necesitan tablas parseadas.
-- Procesamiento de documentos escaneados: el OCR de página permite extraer texto de PDF sin capa de texto, como el formulario W-9 verificado con 949 palabras emitidas.
-- Despliegue en contenedores ligeros: el directorio de 327,54 MB reduce el tamaño de imágenes Docker para servicios de conversión de documentos en entornos con almacenamiento o ancho de banda restringidos.
-- Automatización offline en entornos air-gapped: al no requerir red, encaja en organismos o empresas que procesan documentos sensibles sin salida a Internet.
-- Indexación para RAG sobre documentación PDF: la salida Markdown/JSON estructurada alimenta pipelines de recuperación sin depender de servicios en la nube.
-- Procesamiento por lotes en CPU: al ejecutarse en CPU con docling.rs, permite convertir grandes volúmenes de PDF en servidores sin GPU.
+- Digitalizacion de formularios administrativos: extraer texto y estructura de PDFs escaneados como el W-9 verificado, usando OCR de pagina y clasificacion de figuras en un entorno sin red.
+- Extraccion de tablas financieras o estadisticas: procesar paginas con tablas densas (por ejemplo, las paginas Insee con 154 celdas) y obtener Markdown o JSON listos para ingesta en bases de datos.
+- Pipelines de ingesta documental en produccion: sustituir el directorio de modelos oficial por este paquete compacto para reducir el tamano de la imagen de contenedor en unos 428 MB sin cambiar la salida.
+- Despliegue en entornos air-gapped: ejecutar docling.rs en maquinas sin acceso a internet descargando previamente el directorio con el CLI de Hugging Face.
+- Procesamiento en equipos de sobremesa con CPU: la verificacion se realizo en macOS arm64 en CPU, lo que lo hace adecuado para portatiles y servidores sin GPU.
+- Archivado y busqueda documental: convertir lotes de PDF a Markdown y JSON para indexacion posterior, aprovechando la determinismo byte a byte de la salida.
+- Automatizacion de revision de contratos o expedientes: extraer texto y tablas de paginas concretas mediante la opcion `--pages` del CLI, por ejemplo rangos de paginas de un formulario oficial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor aporta una verificación de equivalencia funcional: cinco conversiones sobre seis páginas únicas produjeron bytes idénticos de Markdown y JSON con este directorio y con el directorio completo de modelos PDF-only, en la release arm64 macOS, con la red deshabilitada y con el sistema bloqueando lecturas del directorio de modelos estándar en la variante compacta.
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
+
+| Metrica | Valor |
+|---|---|
+| Directorio de modelos (MB) | 327,54 |
+| Directorio de modelos de referencia (MB) | 755,75 |
+| Conversiones con Markdown y JSON identicos byte a byte al stock | 5 de 5 |
+| Paginas PDF unicas cubiertas | 6 |
+| Entorno de prueba | docling.rs PDF-only en macOS arm64, CPU, red deshabilitada |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el paquete no es un modelo de lenguaje generativo.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el pipeline está diseñado para ejecutarse en CPU sin GPU.
-- VRAM: no aplica; no requiere GPU.
-- Memoria RAM: no disponible en la información proporcionada.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Almacenamiento: 327,54 MB para el directorio de modelos.
-- Opciones de despliegue: CLI docling-rs (release 2.94.2), con descarga mediante la CLI de Hugging Face y la variable DOCLING_RS_MODELS_DIR apuntando al directorio local.
-- Latencia y throughput: no disponibles; el autor solo reporta la verificación de equivalencia, no tiempos.
+- VRAM estimada: no aplica; la ruta verificada se ejecuta en CPU. El directorio de modelos ocupa 327,54 MB en disco.
+- GPU recomendadas: no se especifican; la verificacion se hizo en macOS arm64 en CPU.
+- Compatibilidad con GPU de consumo: no disponible; al ser grafos ONNX podria ejecutarse con proveedores de ejecucion ONNX, pero el autor no lo documenta.
+- Opciones de despliegue: CLI docling-rs 2.94.2 con la variable de entorno `DOCLING_RS_MODELS_DIR` apuntando al directorio descargado; descarga mediante `hf download strangelab/docling-rs-pdf-compact --local-dir ./docling-rs-pdf-models`.
+- Latencia y throughput: no disponibles en la informacion proporcionada; solo se indica que las cinco conversiones se completaron en CPU con red deshabilitada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| strangelab/docling-rs-pdf-compact | Paquete ONNX para docling.rs (PDF) | 327,54 MB | no aplica | other (mixta) | Hugging Face |
-| Instalador oficial PDF-only de docling.rs | Paquete de modelos upstream | 755,75 MB | no aplica | según componentes upstream | GitHub releases docling.rs |
-| Directorio completo con audio y chunking | Paquete de modelos upstream | superior a 755,75 MB | no aplica | según componentes upstream | GitHub releases docling.rs |
+| Modelo | Tamano del directorio | Tipo | Licencia | Notas |
+|---|---|---|---|---|
+| strangelab/docling-rs-pdf-compact | 327,54 MB | Paquete ONNX PDF-only compacto | other (mixed-component-licenses) | Salida identica byte a byte al stock en 5/5 conversiones |
+| Directorio oficial PDF-only de docling.rs | 755,75 MB | Paquete ONNX PDF-only completo | Licencias mixtas de componentes upstream | Referencia usada en la verificacion; incluye variantes de precision y fallbacks |
+| docling-project/docling-models, docling-layout-heron, DocumentFigureClassifier-v2.5 | no disponible | Modelos base individuales | Licencias upstream | Componentes de los que deriva este paquete |
 
-La comparativa se limita a variantes del mismo ecosistema Docling, ya que no se dispone de información sobre alternativas externas equivalentes en la documentación proporcionada.
+No se dispone de datos de otros paquetes compactos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre ni mantiene conversaciones; su función es exclusivamente la conversión de documentos.
-- Solo cubre la ruta PDF verificada; no incluye audio, tokenizador de chunking ni otros modelos opcionales, que requieren el instalador upstream.
-- No permite FP32 forzado ni grafos OCR alternativos; para esos casos debe usarse el instalador oficial.
-- La licencia es mixta por componente (mixed-component-licenses); es imprescindible revisar MODELS_NOTICE.md antes de uso comercial.
-- Idiomas soportados no documentados; el rendimiento OCR por idioma no está especificado.
-- Riesgo de errores en OCR y en tablas complejas inherente a los componentes upstream; la verificación del autor cubre solo seis páginas.
-- Sesgos conocidos: no disponibles.
-- La verificación se realizó únicamente en arm64 macOS; no hay datos de otras plataformas.
+- Solo cubre la ruta PDF verificada: no incluye audio, tokenizer de chunking, grafos OCR alternativos, FP32 forzado ni otros modelos opcionales; para esos casos hay que usar el instalador oficial de modelos upstream.
+- La licencia es mixta por componentes (mixed-component-licenses); es necesario revisar MODELS_NOTICE.md de docling.rs v2.94.2 antes de uso comercial.
+- La verificacion se limita a cinco conversiones y seis paginas PDF unicas en macOS arm64; no hay evidencia publicada de comportamiento en otros sistemas operativos, arquitecturas o tipos de documento.
+- Los resultados del model-index estan marcados como no verificados de forma independiente.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion o cobertura de idiomas; al ser un pipeline de extraccion, los errores se manifiestan como texto o tablas mal reconocidos, no como contenido inventado.
+- Requiere instalar el CLI docling-rs 2.94.2 por separado; el directorio de modelos no es autonomo.
+- Los ficheros son byte-identicos a las exportaciones upstream, por lo que cualquier limitacion de los modelos base de docling-project se hereda sin cambios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/strangelab/docling-rs-pdf-compact
+- Verificacion (verification.json): https://huggingface.co/strangelab/docling-rs-pdf-compact/blob/main/verification.json
 - Aviso de licencias de componentes: https://github.com/docling-project/docling.rs/blob/v2.94.2/docs/MODELS_NOTICE.md
 - Release docling.rs 2.94.2: https://github.com/docling-project/docling.rs/releases/tag/v2.94.2
-- Snapshot de modelos docling.rs: https://github.com/docling-project/docling.rs/releases/tag/models-v1-4bf6ab59c6bf
-- Modelo base layout: https://huggingface.co/docling-project/docling-layout-heron
-- Modelos base Docling: https://huggingface.co/docling-project/docling-models
-- Clasificador de figuras: https://huggingface.co/docling-project/DocumentFigureClassifier-v2.5
+- Snapshot de modelos upstream: https://github.com/docling-project/docling.rs/releases/tag/models-v1-4bf6ab59c6bf
+- Modelo base docling-layout-heron: https://huggingface.co/docling-project/docling-layout-heron
+- Modelo base docling-models: https://huggingface.co/docling-project/docling-models
+- Modelo base DocumentFigureClassifier-v2.5: https://huggingface.co/docling-project/DocumentFigureClassifier-v2.5

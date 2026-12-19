@@ -5,7 +5,7 @@
   "author": "Le-Labs",
   "url": "https://huggingface.co/Le-Labs/Qwen4-35B-A3B-Abliterated-NVFP4-Basalt",
   "created_at": "2026-12-10T04:38:46.000Z",
-  "updated_at": "2026-12-10T04:46:08.000Z",
+  "updated_at": "2026-12-18T21:01:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7843,
+  "downloads_30d": 11420,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt",
+  "renamed_at": "2026-12-19T04:17:27.306Z",
   "benchmarks": [],
   "sources": []
 }

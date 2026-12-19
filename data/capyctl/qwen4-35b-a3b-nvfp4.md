@@ -2,48 +2,48 @@
 
 ## Resumen
 
-capyctl/Qwen4-35B-A3B-NVFP4 es un reempaquetado de compatibilidad del modelo RadixArk/Qwen4-35B-A3B-NVFP4, una variante cuantizada en NVFP4 (formato de 4 bits de NVIDIA, gestionado mediante ModelOpt) de un modelo Qwen4 de arquitectura MoE con 35B de parametros totales y 3B activos. El autor del reempaquetado, capyctl, no modifica los pesos: los 11 shards safetensors son una copia byte a byte del original, y los cambios se limitan a renombrar los tipos de modelo en el config para que coincidan con el registro nativo de vLLM 0.35.0 y SGLang 1.0.0, y a promover los ficheros de tokenizer a la raiz para evitar ejecucion de codigo remoto.
+`capyctl/Qwen4-35B-A3B-NVFP4` es un reempaquetado de compatibilidad del modelo `RadixArk/Qwen4-35B-A3B-NVFP4`, un modelo de la familia Qwen4 en formato MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura del identificador. No es un modelo entrenado desde cero por el autor: los pesos son una copia byte a byte de los 11 shards en safetensors del repositorio original, sin modificaciones.
 
-El objetivo del reempaquetado es permitir el despliegue con `trust_remote_code=False` en versiones estandar de los motores de inferencia, algo relevante en entornos de produccion donde no se permite cargar codigo Python arbitrario desde el repositorio. La licencia es Apache 2.0 y el repositorio ocupa 46,9 GB.
+El valor anadido de este repositorio es exclusivamente de integracion: renombra los campos `model_type` y `architectures` en `config.json` (`qwen4_moe` pasa a `qwen4_exp`) para que coincidan con el registro nativo de `vLLM 0.35.0` y `SGLang 1.0.0`, y promueve los ficheros de tokenizer del directorio `tokenizer-compat/` a la raiz, eliminando los ficheros `.py` personalizados para que la carga se realice con `trust_remote_code=False`. El resultado es un checkpoint que se puede desplegar en versiones estandar de esos dos motores de inferencia sin ejecutar codigo remoto.
 
-No se dispone de informacion detallada sobre el entrenamiento, los idiomas soportados ni los benchmarks del modelo original en la informacion proporcionada.
+Es relevante ahora porque los modelos MoE de esta escala (35B totales, ~3B activos) ofrecen un equilibrio entre calidad y coste de inferencia que los hace atractivos para despliegues en produccion, y este repackaging elimina la friccion habitual de compatibilidad con motores de inferencia estandar. La licencia es Apache 2.0, permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) de tipo transformer, con torre de vision (vision_config presente en config.json) |
-| Parametros totales | 35B (segun el nombre del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun el nombre del modelo; recuento no verificado) |
+| Arquitectura | MoE transformer multimodal (campos `text_config` y `vision_config` en `config.json`); `model_type` renombrado a `qwen4_exp` |
+| Parametros totales | 35B (segun el identificador del modelo; el recuento no ha sido verificado) |
+| Parametros activos | ~3B (segun el identificador "A3B"; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, ModelOpt); el repo se etiqueta como 8-bit en los tags de Hugging Face |
+| Tipos de cuantizacion | NVFP4 (formato de 4 bits de NVIDIA, segun el identificador); tag de Hugging Face: "8-bit"; tag: "modelopt" |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (11 shards) con model.safetensors.index.json |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (11 shards + `model.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE con 35B de parametros totales y 3B activos por token, segun la nomenclatura del identificador. El config.json incluye tanto `text_config` como `vision_config`, lo que indica que el modelo original es multimodal (texto y vision), aunque no se detalla la arquitectura concreta de la torre de vision ni del encoder de texto. El reempaquetado renombra los tipos de modelo de `qwen4_moe` a `qwen4_exp` (y sus variantes `_text` y `_vision`) para alinearse con el registro nativo de vLLM 0.35.0 y SGLang 1.0.0.
+La arquitectura es un transformer MoE multimodal: el `config.json` del modelo original contiene tanto `text_config` como `vision_config`, lo que indica componentes de texto y de vision. El identificador "35B-A3B" sugiere 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, un patron tipico de MoE disperso. Sin embargo, la model card no detalla el numero de expertos, la estrategia de enrutamiento ni la dimension de las capas, por lo que estos datos deben considerarse no disponibles.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. La cuantizacion NVFP4 se realizo con ModelOpt (NVIDIA) sobre el modelo base, y los pesos resultantes son identicos byte a byte a los del repositorio RadixArk.
+No hay informacion sobre el entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otros ajustes. Tampoco se documentan innovaciones tecnicas especificas del modelo base. Lo unico documentado en la model card es el proceso de reempaquetado: copia byte a byte de los pesos, renombrado de campos de configuracion y promocion de los ficheros de tokenizer para evitar `trust_remote_code`. El tag "modelopt" sugiere que la cuantizacion NVFP4 se genero con las herramientas de optimizacion de NVIDIA, aunque no se detalla el procedimiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo MoE de 35B con 3B activos.
-- Capacidades multimodales (texto y vision) inferidas de la presencia de `vision_config` en el config, aunque no se detallan las tareas concretas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de razonamiento o thinking: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento, inferido de la arquitectura MoE de la familia Qwen4 (no documentado explicitamente en la model card).
+- Capacidades multimodales: la presencia de `vision_config` en `config.json` indica soporte de entrada de imagenes, aunque no se detallan las tareas concretas.
+- Compatibilidad con `vLLM 0.35.0` y `SGLang 1.0.0` en versiones estandar, con `trust_remote_code=False`.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (los idiomas no estan listados en el repositorio).
+- Modo de razonamiento explicito ("thinking"): no disponible.
 
 ## Casos de uso
 
-- Despliegue en produccion con vLLM 0.35.0 sin codigo remoto: el reempaquetado permite cargar el modelo con `trust_remote_code=False` en versiones estandar de vLLM, lo que simplifica la integracion en pipelines de inferencia con politicas de seguridad estrictas.
-- Despliegue en SGLang 1.0.0: la compatibilidad con el registro nativo de SGLang permite servir el modelo con su servidor de inferencia sin parches adicionales.
-- Servicio de inferencia multimodal: la presencia de vision_config sugiere que el modelo puede atender tareas de comprension de imagen y texto, aunque las capacidades concretas no estan documentadas.
-- Evaluacion de modelos MoE cuantizados en NVFP4: util para investigadores que quieran medir el impacto de la cuantizacion NVFP4 frente a los pesos originales en tareas de razonamiento y generacion.
-- Integracion en entornos con GPU Blackwell: NVFP4 es un formato nativo de las GPU NVIDIA Blackwell, por lo que el modelo esta orientado a despliegues sobre esa generacion de hardware.
-- Base para fine-tuning o destilacion: al estar bajo Apache 2.0 y en safetensors, el modelo puede servir como punto de partida para adaptaciones, aunque la cuantizacion NVFP4 limita el fine-tuning directo.
+- Despliegue en produccion con vLLM 0.35.0: el modelo se puede servir directamente con la version estandar de vLLM sin parches ni codigo remoto, lo que simplifica los pipelines de despliegue y reduce la superficie de riesgo de seguridad al no requerir `trust_remote_code`.
+- Despliegue con SGLang 1.0.0: igual que el caso anterior, el renombrado de `model_type` y `architectures` permite cargar el checkpoint en SGLang estandar, util para equipos que ya tienen infraestructura basada en este motor.
+- Inferencia con cuantizacion NVFP4 en GPU NVIDIA: el formato NVFP4 reduce el peso en memoria respecto a FP16/BF16, lo que permite servir un modelo de 35B totales en GPUs con menos VRAM que la requerida en precision completa; adecuado para equipos con GPUs Blackwell o Ampere/Hopper con soporte de formatos de 4 bits.
+- Evaluacion comparativa de modelos MoE: al ser un checkpoint con pesos identicos al upstream, sirve como referencia para medir el impacto de la cuantizacion NVFP4 frente al modelo original en tareas de generacion de texto.
+- Integracion en pipelines de inferencia con requisitos de auditoria: al no incluir ficheros `.py` personalizados, el repositorio es mas facil de auditar en entornos con politicas estrictas de ejecucion de codigo de terceros.
+- Prototipado de aplicaciones multimodales: la presencia de `vision_config` sugiere capacidad de procesamiento de imagenes, util para prototipos de analisis de documentos o imagenes, aunque las tareas concretas no estan documentadas.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repo es de 46,9 GB, pero no se debe inferir VRAM a partir de ese dato ni del recuento de parametros sin verificar.
-- GPU recomendadas: no disponible en la informacion proporcionada. NVFP4 es un formato de NVIDIA orientado a GPU Blackwell (serie B200/GB200), pero no se confirma en la documentacion.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM 0.35.0 y SGLang 1.0.0 con `trust_remote_code=False`, segun la model card.
+- VRAM estimada: no disponible con precision. El repositorio ocupa 46,9 GB en disco (11 shards en safetensors), lo que da una cota inferior aproximada para cargar los pesos completos en memoria; el formato NVFP4 deberia reducir el peso en VRAM respecto a FP16, pero no se documenta el consumo real.
+- GPU recomendadas: no disponible. El formato NVFP4 es un formato de 4 bits de NVIDIA, por lo que se espera soporte en GPUs NVIDIA recientes (Blackwell y, con limitaciones, generaciones anteriores), pero no se especifica en la model card.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: `vLLM 0.35.0` y `SGLang 1.0.0` en versiones estandar, con `trust_remote_code=False`. No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| capyctl/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos (no verificado) | no disponible | Apache 2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos (no verificado) | no disponible | Apache 2.0 | Hugging Face |
-| Otros modelos Qwen4 MoE | no disponible | no disponible | no disponible | no disponible |
+| capyctl/Qwen4-35B-A3B-NVFP4 | 35B totales, ~3B activos (no verificado) | no disponible | apache-2.0 | Hugging Face, 46 descargas |
+| RadixArk/Qwen4-35B-A3B-NVFP4 (upstream) | 35B totales, ~3B activos (no verificado) | no disponible | apache-2.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparativa directa disponible es con el repositorio upstream RadixArk/Qwen4-35B-A3B-NVFP4, del que este es una copia byte a byte de pesos con cambios en config y tokenizer para compatibilidad con motores estandar.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada; la unica comparacion posible es con el repositorio upstream, del que este es una copia con cambios de configuracion y tokenizer.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros (35B totales, 3B activos) proviene del nombre del modelo y no ha sido verificado; no se deben inferir requisitos de VRAM a partir de el.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- La cuantizacion NVFP4 es un formato de 4 bits con soporte limitado fuera de GPU NVIDIA Blackwell; puede no funcionar en hardware anterior.
-- Los tags de Hugging Face indican 8-bit mientras que el nombre y la model card indican NVFP4 (4 bits); esta discrepancia no esta resuelta en la documentacion.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni contexto maximo.
-- Aunque la licencia es Apache 2.0, el modelo base y la cuantizacion pueden estar sujetos a terminos adicionales de NVIDIA ModelOpt o de Qwen, no detallados en la informacion proporcionada.
-- El modelo depende de versiones concretas de vLLM (0.35.0) y SGLang (1.0.0); otras versiones pueden no reconocer los tipos de modelo renombrados.
+- El recuento de parametros del identificador ("35B-A3B") no ha sido verificado; no se debe inferir el tamano de los pesos ni la VRAM a partir de el.
+- Los pesos son byte a byte identicos al upstream; cualquier limitacion del modelo base (sesgos, alucinaciones, calidad) se hereda sin cambios.
+- No hay informacion sobre sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `RadixArk/Qwen4-35B-A3B-NVFP4` y de la familia Qwen4 original.
+- El tag de Hugging Face indica "8-bit" mientras que el identificador indica NVFP4 (4 bits); esta discrepancia no esta aclarada en la model card y debe verificarse antes de planificar el despliegue.
+- El repositorio tiene 46 descargas y 0 likes, y fue creado en diciembre de 2026; es un reempaquetado reciente sin validacion comunitaria documentada.
+- El renombrado de `model_type` a `qwen4_exp` esta pensado para `vLLM 0.35.0` y `SGLang 1.0.0`; otras versiones o motores pueden no reconocer el checkpoint.
+- No se documenta el pipeline de inferencia ni el chat template mas alla de la presencia de `chat_template.jinja`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/capyctl/Qwen4-35B-A3B-NVFP4
-- Repositorio upstream: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Revision fijada del upstream: b5e5f103d0413640b83981af5b9cb932fd0e6d53
+- Repositorio Hugging Face: https://huggingface.co/capyctl/Qwen4-35B-A3B-NVFP4
+- Modelo base (upstream): https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Revision fijada del upstream: `b5e5f103d0413640b83981af5b9cb932fd0e6d53`

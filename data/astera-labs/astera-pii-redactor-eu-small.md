@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Astera-pii-redactor-eu-small es un modelo de clasificación de tokens (token-classification) especializado en la detección y pseudonimización de datos personales (PII) y secretos en textos. Lo desarrolla Astera-Labs y se distribuye bajo licencia Apache-2.0, sin gating. Con 35,6 millones de parámetros y un peso INT8 ONNX de 34,4 MB, está pensado para ejecutarse en CPU con una latencia de aproximadamente 10,4 ms para secuencias de 64 tokens, lo que lo convierte en una opción viable para despliegues de cumplimiento normativo en entornos empresariales sin dependencia de APIs externas.
+Astera-Labs/astera-pii-redactor-eu-small es un modelo de clasificación de tokens (token-classification) especializado en detección de información personal identificable (PII) y secretos en textos multilingües. Se construye mediante fine-tuning de jhu-clsp/mmBERT-small, un modelo encoder de la familia ModernBERT, y cuenta con 35,7 millones de parámetros totales, lo que lo sitúa en la gama compacta para inferencia en CPU.
 
-El modelo deriva de jhu-clsp/mmBERT-small, una arquitectura ModernBERT multilingüe, y está afinado para reconocer 29 entidades canónicas de PII y secretos en seis idiomas europeos: inglés, alemán, francés, español, italiano y neerlandés. Su relevancia actual radica en que aborda la necesidad de redactar o pseudonimizar información sensible conforme al RGPD, HIPAA y PCI-DSS con un coste computacional mínimo, algo crítico para pipelines de datos, logs y atención al cliente donde el volumen es alto y el presupuesto de inferencia es bajo.
+El modelo cubre seis idiomas europeos (inglés, alemán, francés, español, italiano y neerlandés) y está orientado a casos de cumplimiento normativo (RGPD, HIPAA, PCI-DSS) y pseudonimización en flujos empresariales. Su relevancia actual radica en que ofrece una alternativa de código abierto (licencia Apache 2.0) que puede ejecutarse localmente sin llamadas a API externas, con latencias del orden de milisegundos en CPU y un tamaño de repositorio de 0,3 GB.
 
-La familia incluye tres variantes (Pro, Small y Nano) que cubren desde el máximo recall multilingüe hasta el despliegue en edge y CI/CD. Este checkpoint Small se posiciona como el valor por defecto equilibrado para producción en CPU.
+La model card menciona que el modelo se distribuye también en formato ONNX INT8 (34,4 MB) y que forma parte de una familia de tres variantes (pro, small y nano) orientadas a distintos equilibrios entre precisión y coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), base jhu-clsp/mmBERT-small |
+| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) |
 | Parametros totales | 35.766.203 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (ONNX); pesos safetensors en precisión original |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 (ONNX); pesos safetensors en precisión completa en el repo |
 | Idiomas soportados | en, de, fr, es, it, nl |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX (INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en ModernBERT, un encoder transformer que incorpora mecanismos de atención eficiente y está diseñado para tareas de comprensión y clasificación de tokens. El checkpoint parte de jhu-clsp/mmBERT-small, un modelo multilingüe preentrenado, y se afina mediante token-classification para la detección de entidades PII y secretos. La model card menciona una innovación de despliegue denominada Split-Graph L4 Early-Exit, que permite una salida temprana en documentos empresariales limpios y reduce la latencia a unos 3,6 ms en esos casos.
+El modelo se basa en jhu-clsp/mmBERT-small, un encoder de la familia ModernBERT optimizado para eficiencia computacional y contexto extendido. Sobre esa base se realizó un fine-tuning para la tarea de token-classification con el objetivo de detectar entidades PII y secretos en textos multilingües. La model card indica que el entrenamiento se llevó a cabo con una GPU NVIDIA L4 o A100 en la nube (EE. UU.), con unas emisiones estimadas de 22 kg de CO2 equivalente.
 
-Los datos de entrenamiento incluyen los conjuntos nvidia/Nemotron-PII, gretelai/gretel-pii-masking-en-v1, gretelai/synthetic_pii_finance_multilingual, nekomimi-llc/egemma-pii-secrets-synthetic y google-research-datasets/mbpp (usado como negativo de código). No se especifica el número total de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO, aunque por la naturaleza de la tarea (NER) es probable que se trate de aprendizaje supervisado con etiquetas de spans. La evaluación zero-shot se realiza sobre ai4privacy/pii-masking-300k sin haber usado ninguna fila de ese dataset en entrenamiento, lo que refuerza la validez de las métricas reportadas.
+Los conjuntos de datos empleados en el entrenamiento incluyen nvidia/Nemotron-PII, gretelai/gretel-pii-masking-en-v1, gretelai/synthetic_pii_finance_multilingual, nekomimi-llc/egemma-pii-secrets-synthetic y google-research-datasets/mbpp (este último utilizado para negativos de código). La model card destaca que no se usó ninguna fila de ai4privacy/pii-masking-300k en el entrenamiento, lo que permite una evaluación zero-shot estricta sobre ese benchmark.
+
+Entre las innovaciones técnicas mencionadas figura una estrategia de "Split-Graph L4 Early-Exit" que reduce la latencia en documentos empresariales limpios (aproximadamente 3,6 ms frente a 10,4 ms en el caso general). También se menciona la disponibilidad de una librería propia (solstrel-pii) para inferencia ONNX en CPU sin dependencia de PyTorch.
 
 ## Capacidades
 
-- Detección y clasificación de 29 entidades PII y secretos (nombres, direcciones, correos, cuentas bancarias, identificadores, etc.).
-- Pseudonimización: genera un mapa de restauración (`restore_map`) que permite revertir la transformación, manteniendo la condición de dato personal pseudonimizado según las directrices del EDPB.
-- Multilingüe: cubre inglés, alemán, francés, español, italiano y neerlandés.
-- Inferencia en CPU sin PyTorch mediante el paquete `solstrel-pii` y runtime ONNX.
-- Integración con el pipeline `token-classification` de transformers.
-- Capacidad de operar sobre código fuente sin falsos positivos (0% FPR en el conjunto MBPP test).
-- Soporte de salida temprana (early-exit) para documentos limpios, optimizando latencia.
+- Detección de entidades PII en seis idiomas europeos (en, de, fr, es, it, nl).
+- Detección de secretos y credenciales (la model card menciona "secrets" en los datasets y en las pruebas empresariales).
+- Pseudonimización: sustitución de entidades detectadas por marcadores como `<PERSON_1>`, `<EMAIL_1>`, `<BANK_ACCOUNT_1>`, con generación de un mapa de restauración (`restore_map`).
+- Clasificación de tokens con 29 entidades canónicas en la evaluación zero-shot.
+- Ejecución en CPU con latencias de milisegundos y sin llamadas a API externas.
+- Integración con el pipeline estándar de `transformers` (`token-classification`, `aggregation_strategy="simple"`).
+- Soporte de inferencia ONNX INT8 mediante la librería `solstrel-pii`.
+- No se indica soporte de tool calling, agentes, visión, audio ni modo de razonamiento (etiquetas think).
 
 ## Casos de uso
 
-- Redacción de logs y trazas de aplicaciones: el modelo puede procesar flujos de logs en tiempo real en CPU, detectando correos, IPs, nombres y tokens antes de que se almacenen en sistemas de observabilidad, cumpliendo con RGPD sin enviar datos a terceros.
-- Pseudonimización de datos para entrenamiento de modelos: antes de usar un corpus multilingüe para fine-tuning, se pasa por el redactor para sustituir entidades por marcadores y conservar el mapa de restauración si se necesita trazabilidad.
-- Cumplimiento en atención al cliente: en transcripciones de chat o correo, el modelo identifica y enmascara datos personales en seis idiomas europeos, lo que facilita el cumplimiento de HIPAA y PCI-DSS en centros de contacto.
-- Gateways de API y middleware de privacidad: al ser un modelo de 34,4 MB con latencia de ~10 ms, puede desplegarse como sidecar en un API gateway para inspeccionar y redactar payloads antes de reenviarlos a servicios externos.
-- Anonimización de datasets para investigación: investigadores que manejan datos clínicos o financieros pueden usar el modelo para eliminar PII antes de compartir conjuntos de datos, manteniendo la coherencia mediante pseudónimos.
-- Integración en CI/CD para escaneo de secretos: con 0% de falsos positivos en código Python real, el modelo puede incorporarse a pipelines de integración continua para detectar claves API, contraseñas o tokens en repositorios sin bloquear builds por falsas alarmas.
-- Procesamiento de documentos empresariales en lote: la salida temprana L4 permite procesar grandes volúmenes de documentos limpios con una latencia de ~3,6 ms, ideal para tareas de clasificación y redacción masiva.
+- Redacción de PII en atención al cliente: el modelo puede procesar conversaciones o tickets antes de almacenarlos o enviarlos a sistemas externos, sustituyendo nombres, correos y cuentas bancarias por marcadores pseudonimizados. Su latencia de ~10 ms en CPU permite integrarlo en línea sin añadir coste apreciable.
+- Cumplimiento RGPD en pipelines de datos: antes de exportar registros a entornos de analítica o entrenamiento, el modelo detecta y pseudonimiza PII en textos en seis idiomas europeos, reduciendo el riesgo de exposición de datos personales.
+- Enmascarado de secretos en logs y código: la model card reporta una tasa de falsos positivos del 0 % en 250 funciones Python de MBPP, lo que lo hace adecuado para preprocesar logs o repositorios antes de compartirlos con terceros.
+- Pseudonimización en entornos sanitarios o financieros: la detección de entidades como cuentas bancarias y datos personales encaja con requisitos HIPAA y PCI-DSS mencionados en las etiquetas del modelo.
+- Filtrado previo a modelos generativos: como etapa de preprocesado antes de enviar texto a un LLM externo, el modelo reduce la fuga de datos personales en la petición.
+- Gateways de alta concurrencia o entornos edge: la variante small (34,4 MB INT8) y la existencia de una variante nano (10,5 MB) permiten desplegar la detección en dispositivos con recursos limitados o en pasarelas de alto throughput.
+- Evaluación de calidad de datos: el modelo puede usarse para auditar conjuntos de datos y detectar presencia de PII antes de su publicación o uso en entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del model-index de la model card y no están verificados de forma independiente.
+Los resultados declarados por el autor en el model-index (no verificados) son los siguientes:
 
-| Benchmark | astera-pii-redactor-eu-small | iiiorg/piiranha-v1 |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| Zero-Shot ai4privacy-300k PII F1 | 76,14% | no disponible |
-| Zero-Shot ai4privacy-300k PII F2 | 71,85% | 64,7% |
-| Zero-Shot ai4privacy-300k Typed Span F1 | 67,66% | no disponible |
-| FPR en código Python real (MBPP test, 250 funciones) | 0,00% (0/250) | 3,20% (8/250) |
-| Sondas empresariales multilingües y secretos | 36/37 (0/6 FP en decoys) | 25/37 (1/6 FP en decoys) |
-| F1 / Recall PII en 6 idiomas (held-out) | 97,1% / 96,1% | no disponible |
-| Recall crítico UE en 6 idiomas (ciego) | 98,0% | no disponible |
-| FPR en documentos empresariales hard-negative (579 docs) | 0,17% (100% salida temprana L4) | no disponible |
+| ai4privacy/pii-masking-300k (validation, zero-shot, 29 entidades) | Zero-Shot PII F1 (%) | 76,14 |
+| ai4privacy/pii-masking-300k (validation, zero-shot, 29 entidades) | Zero-Shot PII F2 (%) | 71,85 |
+| ai4privacy/pii-masking-300k (validation, zero-shot, 29 entidades) | Zero-Shot Typed Span F1 (%) | 67,66 |
+| MBPP test (250 funciones Python) | Code False-Positive Rate (%) | 0,00 |
+
+La model card incluye además una comparativa con iiiorg/piiranha-v1 (1.120 MB, CC-BY-NC-ND) en la que se reportan, para el modelo small: F2 zero-shot de 71,9 % frente a 64,7 %; FPR en código Python de 0,00 % (0/250) frente a 3,20 % (8/250); 36/37 en sondas empresariales multilingües y de secretos frente a 25/37; F1/recall en PII en seis idiomas de 97,1 %/96,1 %; recall en nivel crítico UE a ciegas de 98,0 %; y FPR en 579 documentos con negativos difíciles de 0,17 %. Estos datos provienen de la model card y no están verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo está diseñado para inferencia en CPU. En formato INT8 ONNX ocupa 34,4 MB en disco y una fracción similar en memoria.
-- GPU recomendadas: no aplica para el caso de uso principal; cualquier GPU moderna puede ejecutarlo, pero no es necesario.
-- Cabe en cualquier CPU consumer; no se requiere GPU dedicada. Para despliegues de alto throughput se recomienda un servidor con CPU multinúcleo.
-- Opciones de despliegue: pipeline de transformers (PyTorch), runtime ONNX (paquete `solstrel-pii`), y potencialmente servidores de inferencia compatibles con ONNX Runtime. No se mencionan vLLM, llama.cpp ni Ollama, ya que no es un modelo generativo.
-- Latencia: ~10,4 ms para L=64 en CPU; ~3,6 ms con salida temprana L4 en documentos limpios. Throughput no especificado.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 35,7 M de parámetros, la inferencia en FP32 requeriría del orden de 150 MB, y en INT8 ONNX el modelo ocupa 34,4 MB en disco.
+- GPU recomendadas: no se especifican; el modelo está diseñado para ejecución en CPU. La model card cita NVIDIA L4 y A100 únicamente para el entrenamiento.
+- Cabe en GPU consumer: sí, con cualquier GPU con al menos ~1 GB de VRAM libre; también funciona en CPU sin GPU.
+- Opciones de despliegue: pipeline de `transformers`, ONNX Runtime mediante la librería `solstrel-pii`, y presumiblemente cualquier runtime compatible con ONNX (no se detallan otras opciones como vLLM, llama.cpp u Ollama, que no aplican a un modelo de clasificación de tokens).
+- Latencia y throughput estimados: ~10,4 ms en CPU para L=64 en el caso general, y ~3,6 ms con la salida temprana L4 en documentos limpios (datos de la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Latencia CPU | Notas |
-|---|---|---|---|---|---|---|
-| astera-pii-redactor-eu-small | 35,6M | no disponible | Apache-2.0 | safetensors, ONNX INT8 | ~10,4 ms | 6 idiomas, 29 entidades, 0% FPR en código |
-| iiiorg/piiranha-v1 | no disponible (1.120 MB) | no disponible | CC-BY-NC-ND | no disponible | no disponible | Restringido para uso comercial; F2 64,7% |
-| Solstrel-Labs/solstrel-pii-redactor-eu-pro | 85,4M | no disponible | Apache-2.0 | safetensors, ONNX INT8 | ~19 ms | Mayor recall multilingüe, misma familia |
-| Solstrel-Labs/solstrel-pii-redactor-eu-nano | 10,8M | no disponible | Apache-2.0 | safetensors, ONNX INT8 | ~3,5 ms | Edge y CI/CD |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Astera-Labs/astera-pii-redactor-eu-small | 35,7 M | No disponible | F1 zero-shot 76,1 %; FPR código 0 % | Apache 2.0 | Hugging Face |
+| iiiorg/piiranha-v1 | No disponible (repo 1.120 MB) | No disponible | F2 zero-shot 64,7 %; FPR código 3,2 % | CC-BY-NC-ND | Hugging Face |
+| Astera-Labs/astera-pii-redactor-eu-pro | 85,4 M | No disponible | No disponible en la información | Apache 2.0 | Hugging Face |
+| Astera-Labs/astera-pii-redactor-eu-nano | 10,8 M | No disponible | No disponible en la información | No disponible | Hugging Face |
+
+La comparativa con piiranha-v1 procede de la propia model card del autor y no ha sido verificada de forma independiente. Las variantes pro y nano pertenecen a la misma familia y se diferencian por tamaño y latencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y validado únicamente en seis idiomas europeos; no se ha validado en polaco, lenguas nórdicas, checo, lenguas de Europa del Este ni CJK.
-- La pseudonimización no equivale a anonimización legal: si se conserva el `restore_map`, el texto sigue siendo dato personal según el RGPD (directrices EDPB 01/2025).
-- El recall zero-shot es inferior al de la variante Pro; el modelo Small prioriza precisión sobre exhaustividad, por lo que puede omitir entidades poco frecuentes o con formatos atípicos.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí puede haber falsos negativos y falsos positivos en la detección de entidades; se recomienda validación en el dominio específico.
-- Aunque la licencia es Apache-2.0, el uso en producción debe considerar las obligaciones normativas de protección de datos, que recaen sobre el responsable del tratamiento.
-- No se dispone de información sobre sesgos demográficos o lingüísticos específicos; se desconoce el impacto en variedades dialectales.
-- La longitud máxima de contexto no está documentada; para textos largos puede requerir segmentación.
+- Sesgos conocidos: no se detallan sesgos específicos en la información proporcionada.
+- Riesgo de alucinación: al ser un modelo de clasificación de tokens, no genera texto libre; el riesgo principal es de falsos positivos y falsos negativos en la detección de entidades.
+- Limitaciones de contexto e idioma: el modelo está entrenado y evaluado explícitamente en seis idiomas (en, de, fr, es, it, nl). La model card indica que idiomas como polaco, nórdicos, checo, europeos del este y CJK quedan fuera del alcance. La longitud máxima de contexto no está disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card advierte que, cuando la salida se acompaña de un `restore_map`, el texto transformado sigue siendo dato personal pseudonimizado según el RGPD (directrices EDPB 01/2025), no anonimización legal.
+- Caveats para producción: los benchmarks declarados no están verificados de forma independiente (`verified: false` en el model-index); la evaluación zero-shot sobre ai4privacy se realizó con un mapeo canónico de 29 entidades, por lo que los resultados pueden variar con otros esquemas de etiquetado. El modelo no es un LLM y no debe esperarse de él generación de texto ni razonamiento.
 
 ## Enlaces
 
-- [Hugging Face: Astera-Labs/astera-pii-redactor-eu-small](https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-small)
-- [GitHub: Solstrel-Labs/solstrel-pii-redactor-eu](https://github.com/Solstrel-Labs/solstrel-pii-redactor-eu)
-- [Demo interactiva en Hugging Face Spaces](https://huggingface.co/spaces/Solstrel-Labs/solstrel-pii-redactor-eu-demo)
-- [Notebook de benchmark en Colab](https://colab.research.google.com/github/Solstrel-Labs/solstrel-pii-redactor-eu/blob/main/notebooks/benchmark_my_data.ipynb)
-- [Notebook de localización y fine-tuning](https://colab.research.google.com/github/Solstrel-Labs/solstrel-pii-redactor-eu/blob/main/notebooks/localize_and_finetune.ipynb)
-- [Modelo base: jhu-clsp/mmBERT-small](https://huggingface.co/jhu-clsp/mmBERT-small)
-- [Dataset ai4privacy/pii-masking-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k)
-- [Dataset nvidia/Nemotron-PII](https://huggingface.co/datasets/nvidia/Nemotron-PII)
-- [Dataset gretelai/gretel-pii-masking-en-v1](https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1)
-- [Dataset gretelai/synthetic_pii_finance_multilingual](https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual)
-- [Dataset nekomimi-llc/egemma-pii-secrets-synthetic](https://huggingface.co/datasets/nekomimi-llc/egemma-pii-secrets-synthetic)
-- [Dataset google-research-datasets/mbpp](https://huggingface.co/datasets/google-research-datasets/mbpp)
+- Modelo en Hugging Face: https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-small
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Repositorio GitHub (según la model card): https://github.com/Solstrel-Labs/solstrel-pii-redactor-eu
+- Demo interactiva (según la model card): https://huggingface.co/spaces/Solstrel-Labs/solstrel-pii-redactor-eu-demo
+- Notebook de benchmark en CPU (según la model card): https://colab.research.google.com/github/Solstrel-Labs/solstrel-pii-redactor-eu/blob/main/notebooks/benchmark_my_data.ipynb
+- Notebook de localización y fine-tuning (según la model card): https://colab.research.google.com/github/Solstrel-Labs/solstrel-pii-redactor-eu/blob/main/notebooks/localize_and_finetune.ipynb
+- Variante pro: https://huggingface.co/Solstrel-Labs/solstrel-pii-redactor-eu-pro
+- Variante nano: https://huggingface.co/Solstrel-Labs/solstrel-pii-redactor-eu-nano
+- Dataset de evaluación zero-shot: https://huggingface.co/datasets/ai4privacy/pii-masking-300k
+- Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp
+- Dataset Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
+- Dataset Gretel PII masking (EN): https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
+- Dataset Gretel PII finance multilingüe: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
+- Dataset Egemma PII secrets: https://huggingface.co/datasets/nekomimi-llc/egemma-pii-secrets-synthetic
+
+Nota: los resultados de búsqueda web proporcionados corresponden a entidades no relacionadas con el modelo (Astera cooperativa, iluminación LED, etc.) y no se han incluido como enlaces relevantes.

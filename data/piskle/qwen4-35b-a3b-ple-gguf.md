@@ -2,80 +2,82 @@
 
 ## Resumen
 
-PLE-GGUF es un repositorio de cuantizaciones en formato GGUF de la tabla de embeddings por capa (per-layer embedding, PLE) del modelo Qwen4-35B-A3B de Alibaba. El autor, piskle, publica todas las variantes de cuantización posibles de esa tabla, que ronda los 20.000 millones de parámetros y que, por su estructura, es especialmente sensible a la cuantización agresiva; de ahí que no circulen cuantizaciones I-quant o K-quant estándar para esta parte del modelo.
+Qwen4-35B-A3B-PLE-GGUF es una coleccion de cuantizaciones GGUF de la tabla de embeddings por capa (per-layer embedding, PLE) del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario piskle. El modelo base es un Mixture of Experts de 35.000 millones de parametros totales con 3.000 millones activos, y su tabla PLE concentra aproximadamente 20.480 millones de parametros (segun los metadatos del Hub) que el modelo emplea para retener calidad sin incrementar el coste computacional por token.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35.000 millones de parámetros totales y unos 3.000 millones activos por token, según la nomenclatura del nombre. La tabla PLE permite retener calidad sin incrementar el coste de cómputo, y este repositorio facilita su uso en llama.cpp mediante el flag `--ple`, cargando la tabla como un fichero GGUF separado del resto de pesos.
+La aportacion de este repositorio es separar esa tabla PLE del resto del modelo y ofrecerla en todos los niveles de cuantizacion posibles (desde Q1_0 a 1,125 BPW hasta BF16 a 16 BPW), porque la estructura de la tabla es especialmente sensible a la cuantizacion y los cuantizadores habituales I-quant y K-quant no funcionan bien con ella. Se integra en llama.cpp mediante el flag `--ple`, lo que permite a sistemas con VRAM o RAM limitada ejecutar el modelo con un coste de memoria controlado.
 
-La relevancia práctica es que permite ejecutar el modelo en equipos con 24 GB o 48 GB de VRAM/RAM eligiendo la cuantización adecuada de la tabla PLE, desde Q1_0 (2,88 GB) hasta BF16 (41 GB), sin necesidad de reentrenar ni modificar el modelo base.
+El repositorio tiene 1.290 descargas, ocupa 136 GB y se publica bajo licencia Apache 2.0, con soporte declarado de ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) con tabla de embeddings por capa (PLE) |
-| Parametros totales | 35B en el modelo base; ~20.480.458.752 en la tabla PLE según metadatos del Hub |
-| Parametros activos | ~3B (según nomenclatura A3B del modelo base) |
+| Arquitectura | Transformer Mixture of Experts (MoE) con tabla de embeddings por capa (PLE) |
+| Parametros totales | 35.000 millones (modelo base); 20.480.458.752 parametros en los pesos completos segun metadatos del Hub |
+| Parametros activos | 3.000 millones (denominacion A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q1_0 (1.125 BPW), Q2_0 (2.25 BPW), MXFP4 (4.25 BPW), Q4_0 (4.5 BPW), Q4_1 (~5 BPW), Q5_0 (5.5 BPW), Q5_1 (~6.2 BPW), Q8_0 (8.5 BPW), BF16 (16 BPW) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tabla PLE separada del resto de pesos del modelo base) |
+| Tipos de cuantizacion | Q1_0 (1,125 BPW), Q2_0 (2,25 BPW), MXFP4 (4,25 BPW), Q4_0 (4,5 BPW), Q4_1 (~5 BPW), Q5_0 (5,5 BPW), Q5_1 (~6,2 BPW), Q8_0 (8,5 BPW), BF16 (16 BPW) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (archivo principal del modelo + archivo engram/PLE separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE), con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Una particularidad estructural es la tabla de embeddings por capa (PLE), de unos 20.000 millones de parámetros, que aporta capacidad de representación sin aumentar el cómputo por token, ya que se consulta de forma dispersa.
+El modelo base Qwen4-35B-A3B es un Mixture of Experts de 35.000 millones de parametros totales con 3.000 millones activos por token. Su elemento diferenciador es una tabla de embeddings por capa (PLE) de aproximadamente 20.000 millones de parametros que, segun la model card, ayuda al modelo a mantener la calidad sin consumir tanto computo. Esa tabla se distribuye por capas y su estructura interna la hace estricta frente a la cuantizacion, motivo por el cual no circulan cuantizaciones I-quant o K-quant del modelo en Hugging Face.
 
-Este repositorio no contiene el modelo completo, sino únicamente las cuantizaciones GGUF de esa tabla PLE. La tabla es sensible a la cuantización: el autor indica que no se suben I-quant ni K-quant porque degradan la calidad de forma notable. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas de alineamiento) no están disponibles en la información proporcionada.
+Este repositorio no reentrena el modelo: extrae la tabla PLE y la cuantiza de forma independiente con el formato GGUF, de modo que el archivo principal del modelo y el archivo engram se cargan por separado en llama.cpp. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos no estan disponibles. El repositorio incluye un script `set_split.py` para dividir el archivo engram en fragmentos cuando llama.cpp falla al cargarlo con `--ple`.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino (idiomas declarados en la model card).
-- Razonamiento y código heredados del modelo base Qwen4-35B-A3B, aunque no se detallan capacidades específicas en la información disponible.
-- Ejecución en llama.cpp mediante `llama-cli` o `llama-server` con el flag `--ple` para cargar la tabla PLE como fichero GGUF independiente.
-- Selección de cuantización de la tabla PLE según presupuesto de VRAM/RAM, desde 2,88 GB (Q1_0) hasta 41 GB (BF16).
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto en ingles y chino.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no se detallan en la model card).
+- Ejecucion local en llama.cpp mediante `llama-cli` y `llama-server`, con carga separada de la tabla PLE por el flag `--ple`.
+- Ajuste fino del equilibrio calidad/memoria eligiendo el nivel de cuantizacion de la tabla PLE de forma independiente al resto del modelo.
+- Compatibilidad con el esquema de shards GGUF (`[modelo]-xxxxx-of-xxxxx.gguf`) para mitigar avisos de asignacion de memoria con `--load-mode=mlock`.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en equipos con 24 GB de VRAM/RAM: usar Q4_0 (11,5 GB) para la tabla PLE junto con el resto del modelo cuantizado permite ejecutar Qwen4-35B-A3B en una RTX 4090 o similar, manteniendo calidad indistinguible de MXFP4 según el autor.
-- Despliegue en servidores con 48 GB de VRAM: Q5_1 (~6,2 BPW, 15,4 GB) es la opción recomendada por el autor para este rango, equilibrando velocidad y calidad.
-- Flujos que requieren calidad casi sin pérdida: Q8_0 (8,5 BPW, 21,8 GB) es la opción recomendada para la mayoría de casos; BF16 (41 GB) queda reservado para workflows que exijan calidad sin pérdida.
-- Inferencia local con llama-server: el repositorio está pensado para usarse con `llama-server` y `llama-cli` de llama.cpp, cargando la tabla PLE con `--ple` para servir el modelo vía API HTTP.
-- Experimentación con cuantización de tablas de embeddings: útil para investigadores que quieran evaluar el impacto de distintas cuantizaciones (Q1_0 a BF16) sobre la calidad del modelo, ya que el repo incluye todas las variantes.
-- Evaluación comparativa de formatos (MXFP4 frente a Q4_0/Q4_1): el autor señala que MXFP4 y Q4_0 son indistinguibles, lo que permite usar cualquiera de los dos según disponibilidad de soporte en la build de llama.cpp.
-- Pruebas en entornos con recursos muy limitados: Q1_0 (2,88 GB) y Q2_0 (5,76 GB) permiten explorar el modelo en máquinas pequeñas, aunque el autor no los recomienda para uso real.
+- Despliegue local en equipos con 24 GB de VRAM o RAM: usar Q4_0 (11,5 GB) o Q4_1 (12,8 GB) para la tabla PLE permite ejecutar el modelo base en una RTX 4090 o en un servidor con 24 GB de memoria unificada, manteniendo calidad indistinguible de MXFP4 segun el autor.
+- Servidores de inferencia con 48 GB de memoria: Q5_1 (~6,2 BPW, 15,4 GB) es la opcion recomendada por el autor para este rango, equilibrando velocidad y calidad en despliegues con llama-server.
+- Flujos que exigen calidad casi sin perdidas: Q8_0 (21,8 GB) es la opcion recomendada para la mayoria de casos de alta calidad, y BF16 (41,0 GB) cuando se requiere calidad lossless en pipelines de evaluacion o generacion de datos sinteticos.
+- Investigacion sobre cuantizacion de tablas de embeddings: el repositorio ofrece todos los niveles de BPW de la misma tabla, lo que permite estudiar la curva calidad/tamano de una PLE de 20.000 millones de parametros de forma aislada.
+- Entornos con memoria muy restringida: Q1_0 (2,88 GB) y Q2_0 (5,76 GB) permiten pruebas rapidas de integracion y validacion de pipelines, aunque el autor no los recomienda para produccion.
+- Pipelines de CI/CD y pruebas automatizadas: cargar el modelo con una cuantizacion baja de la PLE reduce el tiempo de arranque y el consumo de memoria en runners sin GPU dedicada, manteniendo el mismo archivo principal del modelo.
+- Ajuste de memoria en llama.cpp con `mlock`: renombrar el archivo engram al esquema de shards GGUF y colocarlo junto al modelo principal permite fijar la tabla en memoria en servidores con RAM suficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para la tabla PLE según cuantización: Q1_0 2,88 GB; Q2_0 5,76 GB; MXFP4 10,9 GB; Q4_0 11,5 GB; Q4_1 12,8 GB; Q5_0 14,1 GB; Q5_1 15,4 GB; Q8_0 21,8 GB; BF16 41,0 GB. A esto hay que sumar el resto de pesos del modelo base Qwen4-35B-A3B, no incluidos en este repo.
-- El autor recomienda Q4_0 para sistemas con 24 GB o menos de VRAM/RAM, y Q5_1 para sistemas con 48 GB o menos.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; el requisito práctico es disponer de VRAM/RAM suficiente para la suma de la tabla PLE más el resto del modelo.
-- Despliegue: llama.cpp (compilado con `-DGGML_NATIVE=ON`), usando `llama-cli` o `llama-server` con el flag `--ple` apuntando al fichero GGUF de la tabla PLE.
+- VRAM/RAM para la tabla PLE segun cuantizacion: Q1_0 2,88 GB; Q2_0 5,76 GB; MXFP4 10,9 GB; Q4_0 11,5 GB; Q4_1 12,8 GB; Q5_0 14,1 GB; Q5_1 15,4 GB; Q8_0 21,8 GB; BF16 41,0 GB. A esta cifra hay que sumar el archivo principal del modelo base Qwen4-35B-A3B, cuyo tamano no se detalla en la informacion disponible.
+- Sistemas de 24 GB o menos (VRAM o RAM): el autor recomienda Q4_0; encaja en RTX 4090, RTX 3090 o equipos Apple Silicon de 24 GB unificados, siempre que el modelo base quepa en el presupuesto restante.
+- Sistemas de 48 GB o menos: el autor recomienda Q5_1; encaja en A6000, L40S o configuraciones de doble GPU consumer.
+- Calidad maxima: Q8_0 (21,8 GB) para la mayoria de workflows; BF16 (41,0 GB) solo si se exige calidad lossless, lo que requiere GPU de 80 GB (A100/H100) o RAM abundante.
+- Despliegue: llama.cpp (llama-cli, llama-server) con compilacion `-DGGML_NATIVE=ON` y carga de la PLE mediante `--ple`. No se documentan otros runtimes (vLLM, TGI, Ollama) en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| piskle/Qwen4-35B-A3B-PLE-GGUF (este repo) | ~20,5B en tabla PLE (modelo base 35B MoE) | no disponible | apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales, ~3B activos | no disponible | apache-2.0 | Pesos originales en Hugging Face |
-| Otras cuantizaciones GGUF de Qwen4-35B-A3B | 35B | no disponible | apache-2.0 | GGUF en Hugging Face (no incluyen tabla PLE separada) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| piskle/Qwen4-35B-A3B-PLE-GGUF | 35B totales / 3B activos (PLE de ~20B) | no disponible | Apache 2.0 | GGUF (modelo + engram) | Cuantizaciones de la tabla PLE de 1,125 a 16 BPW |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible en la informacion | no disponible | Modelo base original de Alibaba |
+| Cuantizaciones I-quant / K-quant de Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | GGUF | La model card indica que no se suben a Hugging Face por la estricta tolerancia de la PLE a la cuantizacion |
 
-La diferencia clave frente a otras cuantizaciones GGUF del modelo base es que este repositorio separa la tabla PLE en un fichero propio, permitiendo cuantizarla de forma independiente y con un rango más amplio de opciones (incluidas Q1_0/Q2_0 y BF16) que las cuantizaciones estándar del modelo completo.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio contiene solo la tabla PLE cuantizada, no el modelo completo; es necesario descargar también el resto de pesos de Qwen4-35B-A3B en GGUF.
-- La tabla PLE es sensible a la cuantización: el autor desaconseja explícitamente Q1_0 y Q2_0 para uso real ("not recommended").
-- Solo se declaran los idiomas inglés y chino; el rendimiento en castellano no está documentado.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de contexto en la información proporcionada.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar los términos del modelo base Qwen4-35B-A3B antes de desplegar en producción.
-- Requiere una build de llama.cpp con soporte para el flag `--ple`; versiones antiguas no podrán cargar la tabla PLE.
-- El autor advierte que MXFP4 y Q4_0 son indistinguibles en calidad, pero la elección depende del soporte de cada formato en la build de llama.cpp utilizada.
+- La tabla PLE es estricta frente a la cuantizacion; cuantizaciones por debajo de Q4_0 (Q1_0, Q2_0) no se recomiendan y pueden degradar la calidad de forma apreciable.
+- El modelo base solo declara soporte de ingles y chino; el rendimiento en castellano no esta documentado.
+- No hay datos publicados de benchmarks, contexto maximo ni evaluaciones de sesgo o alucinacion en la informacion disponible.
+- El repositorio ocupa 136 GB por incluir todos los niveles de cuantizacion; en la practica solo se descarga el archivo engram deseado junto al modelo base.
+- La carga con `--ple` puede fallar o emitir avisos de memoria con `--load-mode=mlock`; la model card propone `set_split.py` y el renombrado a esquema de shards como mitigaciones, sin garantia de exito en el segundo caso.
+- La licencia Apache 2.0 del repositorio cubre los archivos publicados, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse antes de uso comercial.
+- El repositorio tiene 0 likes y 1.290 descargas, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 

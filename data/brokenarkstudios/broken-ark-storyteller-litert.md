@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Broken Ark Storyteller 2B Turbo es un modelo de generacion de texto especializado en narrativa interactiva y roleplay, desarrollado por Broken Ark Studios como componente del motor de historias de su videojuego AI Storyteller. Se trata de una version modificada de Google Gemma 4 E2B, convertida al formato `.litertlm` del runtime LiteRT-LM de Google para poder ejecutarse en la GPU de telefonos Android mediante OpenCL, con fallback a CPU.
+Broken Ark Storyteller 2B Turbo es una adaptación del modelo Gemma 4 E2B de Google, publicada por Broken Ark Studios y convertida al formato LiteRT-LM (`.litertlm`) para ejecutarse en el chip gráfico de teléfonos Android mediante el motor LiteRT-LM. Está diseñado específicamente para narración interactiva y juegos de rol, y es el modelo que la app AI Storyteller descarga automáticamente para generar historias en el dispositivo.
 
-El modelo se distribuye como un unico archivo de 2,6 GB con pesos cuantizados a 4 bits en bloques de 32 y una ventana de contexto de 12.288 tokens, dimensionada para mantener coherencia en historias largas. Su proposito es generar ficcion de forma ininterrumpida: el autor ajusto el comportamiento de rechazo para que el modelo no decline peticiones de narrativa, incluyendo contenido para adultos cuando la aplicacion anfitriona lo habilita.
+El modelo tiene 2.600 millones de parámetros (2B) y una ventana de contexto de 12.288 tokens, ampliada respecto al original para soportar historias largas. Los pesos están cuantizados a 4 bits en bloques de 32, con memoria de historia y activaciones en 16 bits. Según el autor, en un Galaxy S23 Ultra lee historias unas 10 veces más rápido y escribe unas 2 veces más rápido que la versión GGUF del mismo modelo ejecutada en CPU con llama.cpp.
 
-Es relevante dentro del ecosistema de IA on-device porque demuestra un caso de uso concreto de LiteRT-LM como alternativa a llama.cpp en dispositivos moviles, con mejoras declaradas de velocidad de lectura (~10x) y escritura (~2x) frente a la version GGUF del mismo modelo corriendo en CPU. Fuera de su aplicacion original tiene utilidad limitada: es un modelo de 2B parametros, solo en ingles y empaquetado en un formato poco comun.
+La relevancia de esta ficha es doble: por un lado, muestra un caso real de despliegue de un LLM en móvil con aceleración GPU vía OpenCL; por otro, ilustra cómo se modifica un modelo base para eliminar rechazos en ficción y adaptarlo a un dominio concreto (storytelling y roleplay). La licencia es Apache 2.0, heredada de Gemma 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Google Gemma 4 E2B); detalles completos no disponibles |
-| Parametros totales | 2B (según denominacion del modelo; desglose no disponible) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (derivado de Gemma 4 E2B; detalles internos no disponibles) |
+| Parametros totales | 2B (2.600 millones, segun nombre del modelo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 12.288 tokens |
-| Tipos de cuantizacion | 4 bits en bloques de 32 (unico formato publicado) |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | 4 bits en bloques de 32 (pesos); 16 bits en memoria de historia y activaciones |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); version GGUF en repo separado |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Google Gemma 4 E2B, un transformer de aproximadamente 2.000 millones de parametros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base; esos datos corresponden a la documentacion de Gemma 4 y no se reproducen en la model card.
+El modelo es una versión modificada de Google Gemma 4 E2B, por lo que hereda la arquitectura transformer del modelo base. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la adaptación de Broken Ark Studios.
 
-Las modificaciones introducidas por Broken Ark Studios son dos. Primero, un ajuste del comportamiento de rechazo para eliminar las negativas a generar ficcion, lo que habilita narrativa madura. Segundo, la conversion al formato `.litertlm` con pesos a 4 bits en bloques de 32 y contexto ampliado a 12.288 tokens. El runtime LiteRT-LM permite la ejecucion acelerada en GPU movil via OpenCL, lo que constituye la innovacion practica principal frente a alternativas como llama.cpp en CPU.
+Las modificaciones declaradas por el autor son tres: ajuste de los rechazos (refusals) para que el modelo no rechace contenido de ficción; conversión al formato `.litertlm` con cuantización 4-bit en bloques de 32, memoria de historia y activaciones en 16 bits, y lectura del prompt en fragmentos de 128 tokens; y ampliación del contexto a 12.288 tokens. La compilación se hizo sin los kernels de atención fusionados para GPU, porque provocan fallos en algunos drivers Adreno. El formato de chat es el de Gemma 4 (`<|turn>user … <turn|>`).
 
 ## Capacidades
 
-- Generacion de texto narrativo: ficcion interactiva, storytelling y roleplay con personajes.
-- Conversacion multi-turno con formato de chat Gemma 4 (`<|turn>user … <turn|>`).
-- Generacion de narrativa madura cuando la aplicacion anfitriona lo permite (temas para adultos).
-- Ejecucion on-device en Android con aceleracion GPU (OpenCL) o CPU.
-- Contexto de 12.288 tokens para mantener coherencia en historias largas.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generación de texto orientada a narración de historias, ficción interactiva y roleplay.
+- Mantenimiento de contexto largo (12.288 tokens) para continuidad narrativa en historias extensas.
+- Escritura de ficción madura cuando el contenido adulto está habilitado en la app (solo personajes adultos).
+- Ejecución en dispositivo (on-device) en Android con aceleración por GPU vía OpenCL o por CPU.
+- Soporte de formato de chat Gemma 4.
+- Capacidades multilingües: solo inglés.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles según la información proporcionada.
+- Modo de visión, audio o thinking: no disponibles según la información proporcionada.
 
 ## Casos de uso
 
-- Narrativa interactiva en juegos moviles: el modelo esta disenado para generar respuestas narrativas coherentes en tiempo real dentro de una app Android, aprovechando la aceleracion OpenCL para reducir la latencia percibida por el jugador.
-- Roleplay conversacional: su ajuste contra rechazos permite mantener personajes y tramas sin interrupciones, adecuado para experiencias de ficcion inmersivas.
-- Generacion de ficcion por capitulos: los 12.288 tokens de contexto permiten arrastrar resumenes de trama y fichas de personajes entre escenas sin perder consistencia.
-- Prototipado de experiencias narrativas on-device: util para desarrolladores que quieran evaluar LiteRT-LM como runtime alternativo a llama.cpp en Android.
-- Asistente de escritura creativa en ingles: generacion de borradores de escenas, dialogos y descripciones en dispositivos con 8 GB o mas de RAM.
-- Demostraciones de IA local sin conexion: al ejecutarse en el telefono, permite experiencias de generacion de texto sin enviar datos a la nube.
+- Juegos de ficción interactiva en móvil: el modelo gestiona turnos de narración con coherencia gracias a su ventana de 12.288 tokens, suficiente para mantener personajes, trama y escenario a lo largo de sesiones largas.
+- Aplicaciones de roleplay conversacional: el ajuste de rechazos permite generar diálogos y escenas de ficción sin bloqueos innecesarios, manteniendo el filtrado en la capa de aplicación.
+- Generación de historias por capítulos: la lectura del prompt en fragmentos de 128 tokens y el contexto ampliado facilitan continuar narrativas largas sin perder el hilo.
+- Despliegue on-device sin conexión: al ejecutarse en GPU del teléfono con LiteRT-LM, permite experiencias narrativas privadas y sin latencia de red, útil en apps de entretenimiento offline.
+- Prototipado de motores de juego narrativo: desarrolladores pueden integrar el `.litertlm` en apps Android propias para experimentar con generación de texto local.
+- Evaluación de cuantización 4-bit en móvil: sirve como referencia práctica para medir rendimiento de un modelo 2B cuantizado en hardware consumer (GPU móvil) frente a CPU con llama.cpp.
+- Base para fine-tuning de dominio narrativo: al estar bajo Apache 2.0, puede reutilizarse como punto de partida para ajustes específicos de escritura creativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento aportada por el autor es comparativa y cualitativa: en un Galaxy S23 Ultra, la version LiteRT lee historias aproximadamente 10 veces mas rapido y escribe aproximadamente 2 veces mas rapido que la version GGUF del mismo modelo ejecutada en CPU con llama.cpp.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento proporcionado es cualitativo y comparativo: en un Galaxy S23 Ultra, el modelo lee historias aproximadamente 10 veces más rápido y escribe aproximadamente 2 veces más rápido que la versión GGUF del mismo storyteller ejecutada en CPU con llama.cpp. No se indican tokens por segundo ni latencias absolutas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el archivo pesa 2,6 GB; se recomienda un dispositivo Android con 8 GB o mas de RAM.
-- GPU: aceleracion via OpenCL en la GPU integrada del telefono (validado en Galaxy S23 Ultra); fallback a CPU disponible.
-- Consumer GPU de escritorio: no es el objetivo del formato; no se documenta soporte para A100, H100 o RTX 4090.
-- Despliegue: requiere LiteRT-LM 0.19 o superior. No compatible de forma nativa con vLLM, llama.cpp, Ollama ni TGI; para esos runtimes existe la version GGUF en el repo hermano.
-- Latencia y throughput: no se publican cifras absolutas (tokens/s); solo la comparativa relativa frente a GGUF en CPU.
+- VRAM/RAM estimada: el archivo `.litertlm` ocupa 2,6 GB; se recomienda Android con 8 GB o más de RAM según el autor.
+- GPU recomendadas: chip gráfico del teléfono vía OpenCL (probado en Galaxy S23 Ultra) o CPU como alternativa.
+- Cabe en GPU consumer de escritorio: no está pensado para ese escenario; el formato LiteRT-LM está orientado a dispositivos móviles Android.
+- Opciones de despliegue: LiteRT-LM 0.19 o superior (motor principal). Existe una versión GGUF en el repositorio hermano `Broken-Ark-Storyteller-GGUF` para usar con llama.cpp.
+- Latencia y throughput: no se publican cifras absolutas; solo la comparación relativa frente a GGUF en CPU mencionada arriba.
+- Nota técnica: la compilación omite los kernels de atención fusionados para GPU por incompatibilidad con algunos drivers Adreno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Broken Ark Storyteller 2B Turbo | 2B | 12.288 | `.litertlm` (4 bits) | Apache 2.0 | Optimizado para GPU movil via LiteRT-LM; solo ingles |
-| Broken Ark Storyteller (GGUF) | 2B | no disponible | GGUF | Apache 2.0 | Misma base, pensado para llama.cpp en CPU |
-| Google Gemma 4 E2B | 2B | no disponible | safetensors y otros | Apache 2.0 | Modelo base sin ajuste de rechazos ni conversion LiteRT |
+| Broken Ark Storyteller 2B Turbo | 2B | 12.288 | `.litertlm` (4-bit) | Apache 2.0 | Storytelling en móvil |
+| Gemma 4 E2B (base) | 2B | no disponible | no disponible | Apache 2.0 | Propósito general |
+| Broken-Ark-Storyteller-GGUF | 2B (mismo linaje) | no disponible | GGUF | Apache 2.0 | Storytelling (CPU, llama.cpp) |
+
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría. La comparación se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documenta capacidad multilingue.
-- Tamano de 2B parametros: capacidad de razonamiento y conocimiento limitados frente a modelos mayores.
-- Riesgo de alucinacion y de incoherencia narrativa en historias muy largas pese al contexto de 12.288 tokens.
-- El ajuste contra rechazos puede producir contenido inapropiado si se usa fuera de la aplicacion; el filtrado de contenido maduro recae en la aplicacion anfitriona.
-- Prohibido explicitamente generar contenido sexual con menores o cualquier uso ilegal.
-- Formato `.litertlm` poco extendido: requiere LiteRT-LM 0.19+ y limita la integracion con tooling estandar.
-- Sin datos publicados de benchmarks, sesgos o evaluaciones de seguridad independientes.
-- Broken Ark Studios no esta afiliado ni respaldado por Google; la licencia Apache 2.0 se hereda de Gemma 4.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- El ajuste de rechazos permite generar ficción madura; en producción es responsabilidad de la aplicación aplicar filtros y controles de edad.
+- Riesgo de alucinación inherente a modelos de 2B; no se han publicado evaluaciones de fidelidad narrativa.
+- El modelo está optimizado para storytelling y roleplay, no para tareas generales de razonamiento, código o matemáticas.
+- Licencia Apache 2.0: uso comercial permitido, pero Broken Ark Studios no está afiliado ni respaldado por Google; se prohíbe explícitamente contenido sexual con menores y cualquier uso ilegal.
+- Dependencia de LiteRT-LM 0.19 o superior y del formato de chat Gemma 4; la integración en otros motores requiere la versión GGUF.
+- La omisión de kernels de atención fusionados para GPU puede reducir el rendimiento en algunos dispositivos, aunque evita fallos en drivers Adreno.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema y soporte comunitario muy limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BrokenArkStudios/Broken-Ark-Storyteller-LiteRT
-- Version GGUF: https://huggingface.co/BrokenArkStudios/Broken-Ark-Storyteller-GGUF
-- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Sitio del desarrollador: https://brandonmysliwiec.com/games/index.html
+- Hugging Face: https://huggingface.co/BrokenArkStudios/Broken-Ark-Storyteller-LiteRT
+- Repositorio GGUF hermano: https://huggingface.co/BrokenArkStudios/Broken-Ark-Storyteller-GGUF
+- LiteRT-LM (motor): https://github.com/google-ai-edge/LiteRT-LM
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Sitio del autor: https://brandonmysliwiec.com/games/index.html

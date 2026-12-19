@@ -2,47 +2,51 @@
 
 ## Resumen
 
-Ora-DFlash2-NVFP4 es la versión cuantizada en NVFP4 del drafter DFlash2 de Ora, un modelo de 9.000 millones de parámetros desarrollado por Amazon-FAR que razona en lenguaje natural y controla dos brazos robóticos a 30 Hz. El drafter propone bloques de tokens que la política de Ora verifica antes de producir las acciones del robot, funcionando como mecanismo de decodificación especulativa específico para robótica.
+Ora-DFlash2-NVFP4 es un drafter cuantizado en NVFP4 para Ora, un modelo de 9 000 millones de parámetros desarrollado por Amazon-FAR que razona en lenguaje natural y controla dos brazos robóticos a 30 Hz. El drafter propone bloques de tokens que la política de Ora verifica para producir las acciones del robot, lo que lo convierte en una pieza de decodificación especulativa dentro de un sistema de control robótico en tiempo real.
 
-El modelo se construye a partir de Ora-DFlash2-BF16, cuyo peso MLP se empaqueta en NVFP4 con escalas de activación calibradas sobre observaciones reales de robots; las proyecciones de entrada, query y salida de atención se almacenan en FP8 por fila. Esta combinación mixta NVFP4/FP8 reduce el tamaño del repositorio a 2,6 GB y está pensada para GPUs Blackwell con kernels compatibles.
+Se trata de una cuantización del checkpoint BF16 `Amazon-FAR/Ora-DFlash2-BF16`: los pesos de las capas MLP se empaquetan en NVFP4 con escalas de activación calibradas sobre observaciones reales de robot, mientras que la proyección de entrada y las proyecciones de query y salida de la atención se almacenan en FP8 por fila. El resultado ocupa 1,3 GB en el repositorio y está pensado para GPUs Blackwell con kernels mixtos NVFP4/FP8.
 
-Su relevancia radica en que demuestra una vía práctica de despliegue de modelos de control robótico de baja latencia mediante cuantización de precisión muy reducida, manteniendo el bucle de razonamiento y verificación a 30 Hz en hardware de inferencia moderno. La licencia es Apache 2.0.
+Su relevancia es doble: por un lado, demuestra la aplicación de formatos de cuantización de cuarta generación (NVFP4) a un componente crítico de latencia como es un drafter especulativo; por otro, forma parte de un pipeline de robótica con razonamiento en palabras, un nicho poco cubierto por los modelos generalistas. La información pública sobre el modelo es todavía escasa (paper, código de entrenamiento e infraestructura de RL están anunciados como "coming soon").
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (drafter de decodificación especulativa, base Qwen3) |
-| Parámetros totales | 9B (modelo Ora; parámetros exactos del drafter no disponibles) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 (pesos MLP) + FP8 por fila (proyecciones de entrada, query y salida de atención) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer tipo Qwen3 (etiqueta `qwen3` en el repositorio); drafter de decodificación especulativa con bloques de tokens |
+| Parametros totales | No disponible (el modelo base Ora tiene 9B; el tamaño concreto del drafter no se indica) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 en pesos MLP con escalas de activación calibradas en observaciones de robot; FP8 por fila en proyección de entrada y proyecciones de query y salida de atención |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de bloques de tokens para decodificación especulativa: propone secuencias candidatas que la política Ora verifica, de modo que la generación de acciones robóticas se acelera sin sacrificar la corrección de la política. La arquitectura subyacente es de tipo transformer con base Qwen3, según las etiquetas del repositorio, y el modelo base sin cuantizar es Ora-DFlash2-BF16.
+El modelo es un drafter de decodificación especulativa construido sobre una arquitectura de tipo Qwen3, según la etiqueta del repositorio. Su función es proponer bloques de tokens que la política principal de Ora verifica antes de emitir las acciones de control de los brazos robóticos a 30 Hz. El checkpoint deriva de `Amazon-FAR/Ora-DFlash2-BF16` mediante cuantización post-entrenamiento: las capas MLP se empaquetan en NVFP4 usando escalas de activación calibradas con observaciones de robot, y las proyecciones de entrada, query y salida de la atención se guardan en FP8 por fila.
 
-La cuantización es mixta: los pesos MLP se empaquetan en NVFP4 con escalas de activación calibradas sobre observaciones de robot, mientras que las proyecciones de entrada y las proyecciones query y output de atención se guardan en FP8 por fila. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor indica que el paper, el código de entrenamiento y la infraestructura de RL están "coming soon", por lo que no hay detalles públicos de entrenamiento.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO en el drafter. La model card indica que el paper, el código de entrenamiento y la infraestructura de RL están pendientes de publicación, por lo que cualquier detalle adicional sobre el proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de bloques de tokens para decodificación especulativa en el bucle de razonamiento de Ora.
-- Control de dos brazos robóticos a 30 Hz en coordinación con la política Ora (verificación de propuestas y producción de acciones).
-- Razonamiento en lenguaje natural integrado en el pipeline de control robótico.
-- Ejecución con kernels mixtos NVFP4/FP8 en GPUs Blackwell.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni multilingüismo en la información disponible.
+- Generación de texto orientada a la propuesta de bloques de tokens para decodificación especulativa.
+- Verificación delegada en la política principal de Ora, que produce las acciones del robot.
+- Razonamiento en lenguaje natural como parte del sistema Ora (el modelo base de 9B "razona en palabras").
+- Control de dos brazos robóticos a 30 Hz, en conjunción con la política de Ora.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales: cuantización NVFP4/FP8 mixta optimizada para GPUs Blackwell; integración con kernels específicos de Ora.
 
 ## Casos de uso
 
-- Control robótico de doble brazo en tiempo real: el drafter propone bloques de tokens que la política verifica, permitiendo mantener el bucle de razonamiento y acción a 30 Hz en tareas de manipulación.
-- Aceleración de inferencia en robots con GPU Blackwell: al reducir el peso MLP a NVFP4 y las proyecciones a FP8, el modelo cabe en 2,6 GB y libera presupuesto de memoria para la política Ora y los sensores.
-- Investigación en decodificación especulativa para robótica: sirve como referencia de cómo calibrar escalas de activación sobre observaciones reales de robot para cuantizar drafters sin degradar la verificación.
-- Despliegue en plataformas embebidas con GPU de borde: la huella reducida permite ejecutar el drafter junto a la política en un único dispositivo de inferencia.
-- Evaluación de kernels NVFP4/FP8: útil para validar runtimes que soportan la combinación mixta de precisión propuesta por el autor.
-- Integración en pipelines de investigación de Amazon-FAR: el modelo forma parte de la colección de checkpoints de Ora y se usa junto a la política para reproducir los experimentos del proyecto.
+- Control robótico en tiempo real: el drafter propone bloques de tokens que la política de Ora verifica y convierte en acciones de dos brazos a 30 Hz, reduciendo la latencia efectiva de generación en un bucle de control de alta frecuencia.
+- Decodificación especulativa en entornos con restricciones de memoria: al ocupar 1,3 GB en NVFP4, el drafter puede residir junto a la política principal en GPUs Blackwell sin consumir el presupuesto de VRAM necesario para el modelo verificador.
+- Investigación en robótica con razonamiento en lenguaje: el sistema Ora, del que este drafter forma parte, permite estudiar cómo el razonamiento verbal intermedio mejora la planificación de acciones motoras.
+- Evaluación de kernels NVFP4/FP8 mixtos: el checkpoint sirve como caso de prueba para validar runtimes que implementen kernels mixtos de cuantización en arquitecturas Blackwell.
+- Prototipado de pipelines de decodificación especulativa: el drafter puede integrarse en experimentos de decodificación especulativa con verificación por política, un patrón aplicable a otros dominios además de la robótica.
+- Demo interactiva: la model card enlaza una demo en Hugging Face Spaces (`Amazon-FAR/Ora`) para probar el sistema completo, útil para validar el comportamiento del drafter dentro del pipeline.
+- Despliegue en entornos de borde con GPU Blackwell: la combinación de NVFP4 y FP8 reduce el ancho de banda de memoria, relevante en plataformas robóticas embebidas con GPUs de gama Blackwell.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +54,29 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 2,6 GB en NVFP4/FP8; la VRAM real depende de la política Ora y de los buffers de activación, no disponibles.
-- GPU recomendadas: GPUs Blackwell con soporte de kernels NVFP4/FP8, según indica el autor.
-- Cabe en GPU de consumo: no disponible; el autor no confirma compatibilidad con GPUs consumer.
-- Opciones de despliegue: runtime con kernels mixtos NVFP4/FP8 de Ora; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el objetivo declarado del sistema es 30 Hz para el control robótico.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1,3 GB en disco, lo que da una cota inferior aproximada para los pesos en NVFP4/FP8, pero no se especifica el pico de VRAM en ejecución.
+- GPU recomendadas: GPUs Blackwell, según la model card ("Choose NVFP4 on a Blackwell GPU when your runtime supports Ora's mixed NVFP4/FP8 kernels"). No se detallan modelos concretos como B100, B200 o RTX 50xx.
+- Compatibilidad con GPU de consumo: no disponible; la recomendación de Blackwell sugiere GPUs de la generación RTX 50xx o superiores, pero no se confirma.
+- Opciones de despliegue: no se especifican runtimes (vLLM, llama.cpp, Ollama, TGI); la model card menciona únicamente la necesidad de un runtime con soporte para los kernels mixtos NVFP4/FP8 de Ora.
+- Latencia y throughput: no disponibles; el sistema completo se describe operando a 30 Hz para el control de los brazos robóticos, pero no se reportan métricas del drafter por separado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ora-DFlash2-NVFP4 | 9B (Ora); drafter no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Ora-DFlash2-BF16 | 9B (Ora); drafter no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas de drafter robótico | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la información proporcionada.
+No disponible. No se han identificado en la información proporcionada modelos comparables de drafter especulativo cuantizado en NVFP4 para robótica, ni alternativas de la misma categoría con datos públicos suficientes para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo es un drafter específico del sistema Ora; no es un modelo de propósito general y su uso fuera del pipeline de verificación de Ora no está documentado.
-- Requiere GPUs Blackwell y kernels mixtos NVFP4/FP8; en hardware sin soporte no se garantiza el funcionamiento.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe.
-- No se documentan la longitud de contexto ni los idiomas soportados.
-- El paper, el código de entrenamiento y la infraestructura de RL están pendientes de publicación, lo que limita la reproducibilidad.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación técnica del drafter y de la política Ora dificulta su integración en producción.
-- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; al ser un drafter verificado por la política de Ora, los tokens propuestos se validan antes de convertirse en acciones, pero no se documenta el comportamiento en caso de divergencia.
+- Limitaciones de contexto o idioma: no disponibles; no se especifica la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales en la model card.
+- Caveats para producción: el modelo requiere un runtime con kernels mixtos NVFP4/FP8 y GPUs Blackwell; no es un modelo de propósito general, sino un componente específico del sistema Ora. El paper, el código de entrenamiento y la infraestructura de RL no están publicados, lo que limita la reproducibilidad y la auditoría del proceso de entrenamiento. El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Amazon-FAR/Ora-DFlash2-NVFP4
-- Modelo base: https://huggingface.co/Amazon-FAR/Ora-DFlash2-BF16
+- Modelo base BF16: https://huggingface.co/Amazon-FAR/Ora-DFlash2-BF16
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Amazon-FAR/Ora
 - Sitio del proyecto: https://ora-omni.github.io
-- GitHub: https://github.com/amazon-far/Ora#usage
+- GitHub (README de uso): https://github.com/amazon-far/Ora#usage
 - Colección de checkpoints: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c

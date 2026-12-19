@@ -5,7 +5,7 @@
   "author": "Mitroshenkov87",
   "url": "https://huggingface.co/Mitroshenkov87/voxprint-mirror-opus-mt-en-de",
   "created_at": "2026-10-04T00:57:40.000Z",
-  "updated_at": "2026-10-11T19:10:19.000Z",
+  "updated_at": "2026-12-16T17:18:02.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Mitroshenkov87/meais-mirror-opus-mt-en-de",
+  "renamed_at": "2026-12-19T04:35:35.250Z",
   "benchmarks": [],
   "sources": []
 }

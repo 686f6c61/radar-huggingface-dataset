@@ -2,83 +2,95 @@
 
 ## Resumen
 
-Bonsai Image Ternary 4B ComfyUI es una reconstrucción en un único archivo safetensors en bf16 del modelo de difusión texto-a-imagen Bonsai Image Ternary 4B de Prism ML, publicado por el usuario aksugator. El modelo original es un transformer de difusión de 4.000 millones de parámetros cuyos pesos lineales están cuantizados a ternario (1,58 bits, códigos INT2 con escala por grupo de 128) mediante el formato gemlite. Esta versión descomprime esos pesos a bf16 y los reordena al formato nativo de checkpoints de difusión de ComfyUI, de modo que puede ejecutarse en ComfyUI estándar con los nodos integrados UNETLoader, CLIPLoader y VAELoader, sin kernels gemlite ni hqq ni nodos personalizados.
+Bonsai Image Ternary 4B ComfyUI es un empaquetado en fichero único para ComfyUI del modelo de difusión texto-a-imagen Bonsai Image Ternary 4B de Prism ML, cuyo checkpoint original emplea pesos ternarios (INT2 / 1,58 bits) con kernels Gemlite. Este repositorio, mantenido por aksugator, dequantiza el transformer ternario a bf16 y lo reempaqueta en el formato nativo de ComfyUI (diffusion-single-file), de modo que puede ejecutarse en una instalación estándar de ComfyUI con los nodos UNETLoader, CLIPLoader y VAELoader, sin nodos personalizados ni kernels CUDA específicos.
 
-La relevancia de esta build es práctica: permite usar el modelo en versiones de ComfyUI con soporte de FLUX.2 (probado en ComfyUI 0.49.0 sobre Windows con ROCm y una RX 7800 XT de 16 GB) sin depender de un runtime CUDA específico. El coste es el espacio en disco y en VRAM: el transformer bf16 ocupa 7,75 GB frente a los 1,54 GB de la versión ternaria original. La dequantización es exacta: los 169 tensores comparados con los pesos bf16 desempaquetados de referencia son bit-idénticos, con error relativo máximo de 0,0.
+El modelo resuelve un problema práctico de despliegue: el checkpoint original requiere kernels Gemlite/HQQ y un entorno CUDA concreto, lo que dificulta su uso en flujos de trabajo de ComfyUI o en GPUs AMD. Esta versión ofrece cuatro builds con distintos niveles de compresión (bf16 exacto de 7,75 GB, int8_convrot de 4,26 GB, w6a8_convrot de 3,36 GB y nvfp4 de 2,54 GB) y una reconstrucción verificada como bit-idéntica a los pesos bf16 desempaquetados del modelo original.
+
+Es relevante porque demuestra que un modelo ternario de 4B parámetros puede ejecutarse en GPUs de consumo (probado en una RX 7800 XT de 16 GB) dentro de ComfyUI, con una ventana de contexto de prompt gestionada por un text encoder Qwen3-4B externo y generación en tan solo 4 pasos con el scheduler Flux2Scheduler.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (text-to-image), pesos lineales originalmente ternarios (1,58 bits) descomprimidos a bf16 |
-| Parametros totales | 4.000 millones (4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de difusión; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | bf16 en esta build; el modelo base usa ternario INT2 (1,58 bits) con gemlite, escala por grupo de 128 |
+| Arquitectura | Transformer de difusión (diffusion transformer) con pesos ternarios en el modelo base; reconstruido a bf16 en este repo |
+| Parametros totales | 4B (según el nombre del modelo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 (exacto), int8_convrot, w6a8_convrot, nvfp4 |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (single-file: `bonsai_4b.safetensors` 7,75 GB; VAE `bonsai_vae.safetensors` 168 MB) |
+| Formato de pesos | safetensors (diffusion-single-file para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión para generación de imágenes a partir de texto, con un diseño de bloques dobles y simples similar al de FLUX.2: los bloques dobles llevan QKV fusionado y los bloques simples llevan QKV y MLP fusionados en `linear1`, con QK-norm y modulación adaLN final. En el modelo base, las 100 capas lineales ternarias se empaquetan con gemlite en códigos INT2 (`{0,1,2}` que se mapean a `{-1,0,+1}`) con una escala por grupo de 128; el resto de tensores (normas, embedders, modulaciones y proyección de salida) se mantienen en bf16. Esta build descomprime esas 100 capas a bf16 y reordena los 170 tensores de origen en 153 tensores con el layout de checkpoint de difusión de ComfyUI, añadiendo cuatro tensores de sesgo a cero (`img_in.bias`, `txt_in.bias`, `final_layer.linear.bias`, `final_layer.adaLN_modulation.1.bias`) que son no-ops porque el modelo original no tiene sesgos.
+El modelo base es un diffusion transformer de 4B parámetros con pesos ternarios (INT2 / 1,58 bits) empaquetados con Gemlite. Este repositorio no entrena ni ajusta el modelo: realiza una dequantización exacta del transformer ternario a bf16 y lo reindexa al formato de fichero único de ComfyUI. Los pesos del transformer son bit-idénticos a los pesos bf16 desempaquetados del checkpoint original, según la verificación del autor.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La inferencia utiliza muestreo FlowMatch-Euler con 4 pasos, guidance 1.0 y shift 3.0, y un VAE Flux2 en bf16; el codificador de texto es Qwen3-4B (`qwen_3_4b.safetensors`, ~8 GB), que no se redistribuye en este repositorio.
+Sobre esa base bf16 se generan tres cuantizaciones adicionales con pérdida: int8_convrot (70 capas lineales en int8 con escalas F32 por fila y ConvRot de grupo 256, el resto en bf16), w6a8_convrot (70 capas lineales en 6 bits con ConvRot de grupo 256) y nvfp4 (70 capas lineales en NVFP4 con pesos uint8 empaquetados, escalas de bloque FP8 E4M3 y weight_scale_2 en F32, grupo 16). No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO.
+
+El pipeline de generación usa el VAE de Flux2 (168 MB, bf16) y requiere un text encoder Qwen3-4B compatible con ComfyUI (~8 GB, no redistribuido). La generación de ejemplo se realizó a 1024×1024 con 4 pasos, sampler euler, Flux2Scheduler (empirical-mu shift) y semilla 42.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 1024×1024 con 4 pasos de muestreo (FlowMatch-Euler, cfg 1.0, shift 3.0).
-- Prompt en inglés, con soporte de prompts descriptivos detallados (el ejemplo usa un prompt de fotografía de bonsái en un templo).
-- Integración nativa en ComfyUI mediante nodos estándar: UNETLoader, CLIPLoader (tipo flux2), VAELoader, ModelSamplingFlux, KSampler, VAEDecode y EmptyFlux2LatentImage.
-- Workflow listo para cargar (`bonsai_4b_workflow.json`) y workflow embebido en el PNG de ejemplo, que se puede arrastrar al lienzo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking; es un modelo puramente de difusión texto-a-imagen.
+- Generación de imágenes texto-a-imagen a 1024×1024 con 4 pasos de muestreo.
+- Compatibilidad nativa con ComfyUI mediante los nodos UNETLoader, CLIPLoader y VAELoader, sin nodos personalizados.
+- Cuatro niveles de compresión seleccionables en el mismo grafo de ComfyUI (bf16, int8_convrot, w6a8_convrot, nvfp4).
+- Ejecución en GPUs NVIDIA (kernels nativos NVFP4 en GPUs recientes) y en GPUs AMD ROCm (probado en RX 7800 XT con ComfyUI 0.49.0).
+- Flujos de trabajo JSON listos para cargar, con semilla fija (42) para reproducibilidad.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o visión: no disponibles (es un modelo de difusión texto-a-imagen).
 
 ## Casos de uso
 
-- Generación de ilustraciones y renders en ComfyUI: cargar el workflow incluido y generar imágenes 1024×1024 en 4 pasos, aprovechando que no requiere nodos personalizados ni kernels CUDA específicos.
-- Prototipado rápido en GPUs de consumo con ROCm: la build está probada en una RX 7800 XT de 16 GB con ComfyUI 0.49.0, lo que permite usar el modelo en entornos AMD sin adaptar el runtime.
-- Pipelines de generación de assets para videojuegos o diseño: el formato single-file y el workflow embebido en PNG facilitan la reproducibilidad de renders concretos fijando semilla.
-- Evaluación de modelos ternarios sin infraestructura CUDA: al estar descomprimido a bf16, se puede inspeccionar y ejecutar con herramientas estándar de PyTorch y ComfyUI, sin gemlite ni hqq.
-- Integración en flujos de trabajo existentes de FLUX.2: el checkpoint usa el mismo layout que un checkpoint single-file de FLUX.2 Klein (QKV fusionado, QK-norm, adaLN), por lo que encaja en grafos ya construidos para esa familia.
-- Generación reproducible de imágenes de referencia: el workflow fija la semilla 1067091742748762 y documenta todos los parámetros (pasos, shift, resolución), útil para comparar resultados entre versiones del modelo o del runtime.
+- Generación de ilustraciones en flujos de ComfyUI: el modelo se carga directamente con UNETLoader y el workflow JSON incluido, permitiendo generar imágenes a 1024×1024 en 4 pasos sin instalar nodos personalizados ni kernels Gemlite.
+- Despliegue en GPUs de consumo: el build nvfp4 (2,54 GB) o w6a8_convrot (3,36 GB) permite ejecutar el transformer en GPUs con 8-9 GB de VRAM, como la RX 7800 XT de 16 GB donde fue probado, reduciendo el coste de hardware frente al checkpoint ternario original.
+- Prototipado rápido de pipelines texto-a-imagen: los workflows JSON incluidos con semilla 42 permiten reproducir renders de referencia y comparar visualmente los cuatro builds (bf16, int8, w6a8, nvfp4) con el mismo prompt.
+- Integración en herramientas de terceros basadas en ComfyUI: al usar el formato diffusion-single-file y los nodos estándar, el modelo puede incorporarse a interfaces como ComfyUI Manager o servicios que consumen grafos de ComfyUI sin adaptaciones.
+- Evaluación de cuantizaciones en producción: los PSNR reportados (34,04 dB para int8, 31,90 dB para w6a8, 28,63 dB para nvfp4 frente al bf16) permiten decidir el equilibrio entre calidad y tamaño de fichero según el caso de uso.
+- Generación de imágenes en entornos con requisitos de licencia permisiva: al estar bajo Apache-2.0, el modelo puede usarse en productos comerciales sin restricciones adicionales, siempre que se respete la atribución del NOTICE.md.
+- Reproducción de resultados de investigación: la reconstrucción bit-idéntica a los pesos bf16 del modelo original permite validar experimentos sobre el modelo ternario sin depender de kernels Gemlite.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única validación reportada es cualitativa y de fidelidad de pesos: 169 de 169 tensores bit-idénticos frente a los pesos bf16 desempaquetados de referencia (error relativo máximo 0,0), y una prueba de render a 1024×1024 con 4 pasos y semilla 1067091742748762 que reproduce la imagen de ejemplo.
+No se han publicado resultados de benchmarks en la información disponible. El autor reporta únicamente métricas de fidelidad de las cuantizaciones frente al build bf16 en renders con la misma semilla:
+
+| Build | Tamano | PSNR frente a bf16 |
+|---|---|---|
+| bf16 (exacto) | 7,75 GB | referencia |
+| int8_convrot | 4,26 GB | 34,04 dB |
+| w6a8_convrot | 3,36 GB | 31,90 dB |
+| nvfp4 | 2,54 GB | 28,63 dB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~8–9 GB para el transformer bf16 a 1024², más el codificador de texto Qwen3-4B (~8 GB) durante la codificación del prompt. ComfyUI puede gestionar la memoria con VRAM dinámica y `--fast-disk` streaming.
-- GPU recomendadas: no se especifican modelos concretos; la build está probada en una AMD RX 7800 XT de 16 GB con ROCm. Por tamaño, encaja en GPUs de 16 GB o más; en GPUs de 12 GB requeriría streaming de disco o descarga parcial.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB como la RX 7800 XT; en 12 GB es ajustado y depende del streaming de ComfyUI.
-- Opciones de despliegue: ComfyUI estándar (versión con soporte de FLUX.2, probada en 0.49.0) con UNETLoader, CLIPLoader y VAELoader. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al ser un modelo de difusión.
-- Latencia y throughput: no disponibles. El muestreo es de solo 4 pasos, lo que reduce el coste de inferencia frente a modelos de 20–50 pasos, pero no se publican tiempos medidos.
+- VRAM estimada: ~8-9 GB para el transformer bf16 a 1024², más el text encoder Qwen3-4B (~8 GB) durante la codificación del prompt.
+- GPU recomendadas: no se especifican modelos concretos; el autor confirma funcionamiento en NVIDIA (build bf16) y en AMD ROCm RX 7800 XT de 16 GB (ComfyUI 0.49.0).
+- Cabe en GPU de consumo: sí, con los builds cuantizados (int8, w6a8, nvfp4) en GPUs de 8-16 GB; el build bf16 requiere ~8-9 GB solo para el transformer.
+- Opciones de despliegue: ComfyUI 0.49.0 o superior con soporte FLUX.2; los builds int8_convrot, w6a8_convrot y nvfp4 requieren soporte de pesos cuantizados (comfy_kitchen). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión).
+- Latencia y throughput: no disponibles; el ejemplo se generó en 4 pasos con sampler euler y Flux2Scheduler, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / cuantizacion | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aksugator/bonsai-image-ternary-4B-comfyui | 4B | bf16 single-file (7,75 GB) | 1024×1024, 4 pasos | Apache-2.0 | Hugging Face, ComfyUI estándar |
-| prism-ml/bonsai-image-ternary-4B-gemlite-2bit | 4B | ternario INT2 gemlite (1,54 GB) | 1024×1024, 4 pasos | Apache-2.0 | Hugging Face, requiere kernels gemlite CUDA |
-| prism-ml/bonsai-image-ternary-4B-unpacked | 4B | bf16 desempaquetado | 1024×1024, 4 pasos | Apache-2.0 | Hugging Face, layout de difusión original |
-| FLUX.2 Klein (single-file) | No disponible | bf16 single-file | No disponible | No disponible | Referencia de layout citada por el autor |
+| Bonsai Image Ternary 4B ComfyUI (este repo) | 4B | No disponible | PSNR 28,63-34,04 dB frente a bf16 según build | Apache-2.0 | Hugging Face, 727 descargas |
+| prism-ml/bonsai-image-ternary-4B-gemlite-2bit (original) | 4B | No disponible | Referencia ternaria; requiere kernels Gemlite CUDA | Apache-2.0 (según repo base) | Hugging Face |
+| Otros modelos texto-a-imagen de 4B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La diferencia principal entre las tres variantes de Bonsai es el formato y el runtime: la ternaria ocupa 1,54 GB pero exige kernels gemlite CUDA; la desempaquetada es bf16 con el layout original de difusión; esta build es bf16 con el layout de ComfyUI y funciona con nodos integrados. No se dispone de datos de rendimiento comparativo entre ellas.
+No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés como idioma de prompt.
-- No se han publicado benchmarks de calidad de imagen; la única evidencia es la imagen de ejemplo y la verificación de pesos.
-- La build bf16 ocupa 7,75 GB de transformer más ~8 GB de codificador de texto, muy por encima de los 1,54 GB de la versión ternaria; en GPUs de menos de 16 GB puede requerir streaming de disco.
-- Requiere una versión de ComfyUI con soporte de FLUX.2 (probada en 0.49.0) y el codificador `qwen_3_4b.safetensors`, que no se incluye en el repositorio.
-- El modelo añade cuatro tensores de sesgo a cero que el original no tiene; son no-ops, pero conviene tenerlo en cuenta si se comparan checkpoints tensor a tensor.
-- Riesgo de sesgos y alucinaciones visuales propio de los modelos de difusión texto-a-imagen; no se documentan análisis de sesgo.
-- Licencia Apache-2.0: permite uso comercial, pero se debe conservar el aviso de atribución (`NOTICE.md`) y la licencia del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una build de terceros, no oficial de Prism ML.
+- El modelo solo soporta inglés como idioma de prompt; no hay soporte multilingüe documentado.
+- Los builds int8_convrot, w6a8_convrot y nvfp4 son cuantizaciones con pérdida: nvfp4 produce renders "un poco más suaves" (28,63 dB de PSNR), lo que puede ser insuficiente para aplicaciones que exijan máxima fidelidad.
+- Requiere ComfyUI 0.49.0 o superior con soporte FLUX.2; los builds cuantizados necesitan además soporte de comfy_kitchen, lo que limita la compatibilidad con versiones antiguas.
+- El text encoder Qwen3-4B (~8 GB) no está incluido en el repositorio y debe obtenerse por separado, lo que añade requisitos de VRAM y almacenamiento.
+- Los kernels NVFP4 nativos solo están disponibles en GPUs NVIDIA recientes; en ROCm el build nvfp4 funciona vía comfy_kitchen, con posibles diferencias de rendimiento no documentadas.
+- No se han publicado benchmarks estándar (FID, CLIP score, etc.) ni datos de entrenamiento, por lo que la calidad objetiva frente a otros modelos de difusión no puede verificarse con la información disponible.
+- Riesgo de sesgos y alucinaciones visuales: no documentado por el autor; al ser un modelo de difusión entrenado presumiblemente con datos web, cabe esperar los sesgos habituales de este tipo de modelos.
+- La licencia Apache-2.0 permite uso comercial, pero debe respetarse la atribución incluida en NOTICE.md.
 
 ## Enlaces
 
-- Repositorio de esta build: https://huggingface.co/aksugator/bonsai-image-ternary-4B-comfyui
-- Modelo base ternario gemlite: https://huggingface.co/prism-ml/bonsai-image-ternary-4B-gemlite-2bit
-- Modelo base desempaquetado bf16: https://huggingface.co/prism-ml/bonsai-image-ternary-4B-unpacked
-- API de descargas del repositorio: https://huggingface.co/api/models/aksugator/bonsai-image-ternary-4B-comfyui
+- Repositorio en Hugging Face: https://huggingface.co/aksugator/bonsai-image-ternary-4B-comfyui
+- Modelo base (Prism ML): https://huggingface.co/prism-ml/bonsai-image-ternary-4B-gemlite-2bit
+- ComfyUI: no se proporciona enlace en la información disponible
+- Paper, blog o demo: no disponibles en la información proporcionada

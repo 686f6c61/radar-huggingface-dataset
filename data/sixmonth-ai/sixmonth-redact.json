@@ -65,13 +65,13 @@
       "task": "PHI de-identification",
       "dataset": "Nemotron-PII test, 752 health documents",
       "metric": "Identifiers fully hidden",
-      "value": 98.3
+      "value": 99
     },
     {
       "task": "PHI de-identification",
       "dataset": "Nemotron-PII test, 752 health documents",
       "metric": "Clean text masked (%)",
-      "value": 0.34
+      "value": 0.32
     }
   ],
   "sources": []

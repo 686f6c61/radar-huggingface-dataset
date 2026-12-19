@@ -1,105 +1,93 @@
 # ExclusiveMovies/altar-1
 
 ## Resumen
+Altar-1 es una derivación podada y cuantizada de GLM-5.3, un modelo de mezcla de expertos (MoE) de 753B parámetros desarrollado originalmente por Z.AI / zai-org. El autor del repositorio (ExclusiveMovies) aplica REAP (Router-weighted Expert Activation Pruning) para eliminar el 34 % de los expertos enrutados, conservando 168 de 256 por capa, lo que reduce el modelo a 504B parámetros totales manteniendo los ~40B parámetros activos por token del original. Sobre ese recorte se aplica una cuantización INT4 W4A16 en formato compressed-tensors/AWQ, tomada de la base cyankiwi/GLM-5.3-AWQ-INT4.
 
-Altar-1 es una poda del modelo de mezcla de expertos GLM-5.3 de Z.AI, publicada por ExclusiveMovies (con el trabajo tecnico de 0xSero y el soporte de Aikido). Parte de la version cuantizada W4A16 de cyankiwi y elimina 88 de los 256 expertos enrutados por capa mediante REAP (Router-weighted Expert Activation Pruning), sin reentrenamiento. El resultado conserva 168 expertos por capa y unos 500.800 millones de parametros totales, con unos 40.000 millones activos por token.
+El objetivo es servir el modelo en 4× NVIDIA H200 (arquitectura Hopper) con vLLM, con un peso total de 328 GB y espacio para una caché KV de 131 072 tokens. La propuesta es relevante porque demuestra que la poda de expertos sin reentrenamiento, combinada con cuantización de 4 bits, permite reducir el coste de inferencia de un MoE de gran escala sin tocar el enrutamiento ni los parámetros activos.
 
-La relevancia practica esta en el empaquetado: los pesos ocupan 328 GB y estan pensados para servirse en 4 GPU Hopper (H100/H200) con vLLM, dejando espacio para una cache KV de 128k tokens en lotes de produccion. La poda selectiva por dominio busca preservar especialistas de codigo, idiomas poco frecuentes y salida estructurada, en lugar de conservar solo los expertos globalmente mas frecuentes.
-
-El modelo hereda la licencia de GLM-5.3 de Z.AI, con una restriccion especifica para negocios de Model-as-a-Service con ingresos agregados superiores a 10.000 millones de dolares en doce meses consecutivos. No se han publicado resultados de benchmarks estandar en la informacion disponible; la unica metrica de fidelidad es una divergencia KL de 0,506 nats frente al modelo BF16 completo.
+La model card declara una divergencia KL de 0,506 nats frente al GLM-5.3 completo en BF16 sobre un panel de 25 prompts, y advierte explícitamente de que la identidad byte a byte de los pesos no es verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion DSA (`GlmMoeDsaForCausalLM`, `model_type` `glm_moe_dsa`) |
-| Parametros totales | 500.825.296.352 (aprox. 500,8B) |
-| Parametros activos | Aprox. 40B por token (8 de 168 expertos enrutados por capa) |
-| Longitud de contexto | 131.072 tokens (configurado en el ejemplo de servicio vLLM) |
-| Tipos de cuantizacion | W4A16 INT4 (compressed-tensors, AWQ) solo en expertos enrutados; atencion, experto compartido, capas densas y cabeza en BF16 |
-| Idiomas soportados | No disponible (calibrado con Wikipedia multilingue, sin lista oficial) |
-| Licencia | Other (hereda la licencia de GLM-5.3 de Z.AI) |
-| Formato de pesos | Safetensors (compressed-tensors pack-quantized) |
+| Arquitectura | Transformer MoE (GlmMoeDsaForCausalLM, model_type glm_moe_dsa) |
+| Parametros totales | 504B (tras poda de expertos; el GLM-5.3 original tiene 753B) |
+| Parametros activos | ~40B por token (8 de 168 expertos enrutados por capa) |
+| Longitud de contexto | 131 072 tokens (configurado en el ejemplo de vLLM) |
+| Tipos de cuantizacion | INT4 W4A16 (compressed-tensors, AWQ) en expertos enrutados; resto en BF16 |
+| Idiomas soportados | no disponible (no se declaran en la model card) |
+| Licencia | other (GLM-5.3 License, Copyright (c) 2026 Z.AI) |
+| Formato de pesos | safetensors (39 archivos de pesos; repo de 328 GB) |
 
 ## Arquitectura y entrenamiento
+Altar-1 hereda la arquitectura de GLM-5.3: 78 capas ocultas, dimensión oculta de 6144 y un MoE con 256 expertos enrutados por capa en el original. La poda REAP puntúa cada experto según su contribución real ponderada por el router y elimina los menos útiles sin reentrenamiento, conservando 168 expertos por capa. El criterio de selección no es la frecuencia global, sino la mayor cuota de trabajo enrutado de un único dominio, de modo que cada dominio (código, idiomas raros, salida estructurada) mantiene sus especialistas. El enrutamiento no se modifica: cada token sigue usando 8 expertos, ahora entre los 168 supervivientes.
 
-Altar-1 mantiene la arquitectura del GLM-5.3 original: 78 capas ocultas, `hidden_size` de 6144, vocabulario de 154.880 tokens, `moe_intermediate_size` de 2048 y 8 expertos activados por token. La unica diferencia estructural es `n_routed_experts`: 168 frente a 256 del modelo base. El enrutamiento no se ha modificado, de modo que cada token sigue seleccionando 8 expertos, ahora entre los 168 supervivientes.
-
-La poda se realizo con REAP (arXiv:2510.13999) de Cerebras Research, que puntua la contribucion real de cada experto ponderada por el router y elimina los menos utiles sin reentrenamiento. En lugar de conservar los expertos globalmente mas frecuentes, el criterio usado puntua cada experto por su mayor cuota de trabajo enrutado dentro de un unico dominio, de forma que cada area (codigo, idiomas raros, salida estructurada) mantiene sus especialistas. La calibracion se hizo con trazas de ciberseguridad, codigo, tool calling, razonamiento, ingles y articulos de Wikipedia multilingue. La cuantizacion W4A16 procede del build AWQ de cyankiwi; vLLM selecciona automaticamente el kernel Marlin MoE.
+La cuantización W4A16 se aplica únicamente a los expertos enrutados; atención, experto compartido, capas densas y cabeza permanecen en BF16. vLLM selecciona automáticamente el kernel Marlin MoE. La calibración se realizó sobre trazas de ciberseguridad, código, tool calling, razonamiento, inglés y artículos multilingües de Wikipedia. El diff de configuración frente a zai-org/GLM-5.3 muestra 59 claves, 52 idénticas y 7 distintas: n_routed_experts (168 frente a 256), quantization_config (compressed-tensors W4A16 frente a fp8), head_dim (64 frente a 192), layer_types presente, bos_token_id 0, mlp_bias false y transformers_version 5.16.0.dev0 frente a 5.15.0.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multi-paso, heredados del GLM-5.3 base.
-- Generacion de codigo y analisis de codigo, area reforzada en la calibracion de la poda.
-- Tool calling y function calling, con calibracion especifica sobre trazas de llamadas a herramientas.
-- Razonamiento agentico y flujos de varios pasos.
-- Capacidades multilingues derivadas del corpus de calibracion (Wikipedia en varios idiomas); no hay lista oficial de idiomas.
-- Contexto largo de hasta 131.072 tokens para conversaciones y documentos extensos.
-- Capacidades especiales de seguridad (ciberseguridad) por la calibracion del autor.
-- No se documentan capacidades de vision ni audio en la informacion disponible.
+- Generación de texto conversacional (pipeline text-generation).
+- Razonamiento y resolución de problemas multi-paso.
+- Generación y análisis de código, incluyendo auditoría de seguridad según los productos del autor (Aikido Attack, AI Code Analysis, Deep Review).
+- Tool calling y function calling, según la calibración declarada.
+- Soporte de agentes y razonamiento multi-paso.
+- Capacidades multilingües parciales por calibración con Wikipedia multilingüe, aunque no se declara la lista de idiomas.
+- Capacidades específicas de ciberseguridad por el dataset de calibración.
+- No se declara soporte de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-
-- Analisis de codigo y auditoria de seguridad: el modelo fue calibrado con trazas de ciberseguridad y codigo, y alimenta productos como AI Code Analysis y Deep Review de Aikido; encaja en revisiones automatizadas de repositorios con contexto largo.
-- Asistente de desarrollo en pipelines de CI/CD: con tool calling puede invocar linters, ejecutar tests o consultar APIs internas dentro de un flujo de integracion continua.
-- Atencion al cliente con contexto largo: sus 131.072 tokens permiten mantener historiales multi-turno extensos y documentacion de producto en la misma ventana.
-- Agentes autonomos de varias etapas: el enrutamiento de 8 expertos por token y el soporte de function calling lo hacen adecuado para tareas que requieren planificacion y ejecucion de herramientas encadenadas.
-- Generacion y transformacion de salida estructurada (JSON, esquemas): la poda preserva especificamente los expertos especializados en salida estructurada.
-- Procesamiento de documentacion multilingue: la calibracion con Wikipedia en varios idiomas permite resumir y clasificar documentos en lenguas distintas del ingles.
-- Despliegue self-hosted en infraestructura Hopper: organizaciones con 4x H100/H200 pueden servirlo con vLLM y mantener los datos en su propia infraestructura.
+- Auditoría de código en CI/CD: el modelo puede integrarse en pipelines para revisar pull requests, detectar vulnerabilidades y sugerir parches, aprovechando su calibración en ciberseguridad y código y su ventana de 131 072 tokens para analizar ficheros completos.
+- Análisis de seguridad de aplicaciones: con contexto largo puede revisar trazas, configuraciones y logs de un proyecto completo en una sola pasada, lo que encaja con los productos de Aikido que ya lo usan.
+- Asistentes de programación con tool calling: al soportar function calling, puede invocar linters, ejecutores de tests o APIs internas dentro de un bucle agéntico.
+- Generación de salida estructurada: la poda preserva especialistas por dominio, incluido el formato estructurado, lo que lo hace adecuado para extracción de JSON o esquemas en producción.
+- Atención al cliente multi-turno: con 131 072 tokens de contexto puede mantener conversaciones largas con historial extenso y documentación de soporte inyectada.
+- Razonamiento técnico y resolución de incidencias: su capacidad de razonamiento multi-paso permite diagnosticar fallos a partir de logs y documentación.
+- Traducción y procesamiento multilingüe: la calibración con Wikipedia multilingüe lo hace utilizable en tareas de traducción y resumen, aunque sin garantía de cobertura de idiomas concretos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica publicada es de fidelidad frente al modelo completo:
-
-| Metrica | Altar-1 (W4A16, 168 expertos) | Referencia |
-|---|---|---|
-| Divergencia KL vs GLM-5.3 BF16 completo | 0,506 nats | 0 = identico |
-| Divergencia KL de build EXL3 del mismo corte | No disponible | 0,511 nats |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El único dato de rendimiento declarado es la divergencia KL frente al GLM-5.3 completo en BF16: 0,506 nats sobre un panel sellado de 25 prompts y el vocabulario completo de 154k. Como referencia, una build EXL3 del mismo recorte de 168 expertos mide 0,511 nats, lo que indica que el formato de cuantización apenas altera el resultado a este ancho de bits.
 
 ## Requisitos de hardware
-
-- Pesos: 328 GB en safetensors, mas cache KV. El autor indica que 4x H200 dejan espacio para 128k de contexto en lotes de produccion.
-- GPU recomendadas: 4x NVIDIA H100 o H200 (arquitectura Hopper obligatoria; el kernel Marlin MoE y la configuracion lo requieren).
-- No cabe en GPU de consumo: 328 GB de pesos exceden cualquier RTX 4090 o similar, incluso con cuantizacion adicional.
-- Despliegue: vLLM con `--tensor-parallel-size 4 --trust-remote-code --max-model-len 131072`. No se documentan opciones con llama.cpp, Ollama ni TGI.
-- El prune se construyo en 8x NVIDIA RTX PRO 6000 Blackwell, pero la inferencia objetivo es Hopper.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 328 GB de pesos, más la caché KV para 131 072 tokens a tamaños de lote de producción.
+- GPU recomendadas: 4× NVIDIA H200 (o H100) con tensor parallelism 4; la model card exige arquitectura Hopper.
+- No cabe en GPU de consumo: 328 GB superan con holgura cualquier RTX 4090 (24 GB) o similar.
+- Despliegue: vLLM con `--tensor-parallel-size 4 --trust-remote-code --max-model-len 131072`; el kernel Marlin MoE se selecciona automáticamente.
+- El proceso de poda y construcción se realizó en 8× NVIDIA RTX PRO 6000 Blackwell, no en el hardware de servicio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Expertos por capa | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Altar-1 | 500,8B (aprox. 40B activos) | 168 de 256 | 131.072 | W4A16 INT4 (expertos) | Other (GLM-5.3) | Hugging Face, 328 GB |
-| GLM-5.3 (zai-org) | 753B | 256 de 256 | No disponible | FP8 en el original | GLM-5.3 | Hugging Face |
-| cyankiwi/GLM-5.3-AWQ-INT4 | 753B | 256 de 256 | No disponible | W4A16 INT4 | GLM-5.3 | Hugging Face |
-| 0xSero/GLM-5.3-500B-EXL3-3.0bpw | Aprox. 500B (mismo corte) | 168 de 256 | No disponible | EXL3 3.0 bpw | GLM-5.3 | Hugging Face |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Altar-1 (este) | 504B totales, ~40B activos | 131 072 | INT4 W4A16 | GLM-5.3 License | Hugging Face, 53 descargas |
+| zai-org/GLM-5.3 | 753B totales, ~40B activos | no disponible | fp8 | GLM-5.3 License | Hugging Face (oficial) |
+| cyankiwi/GLM-5.3-AWQ-INT4 | 753B totales, ~40B activos | no disponible | INT4 W4A16 | GLM-5.3 License | Hugging Face |
+| 0xSero/GLM-5.3-569B-W4A16 | 569B totales | no disponible | W4A16 | GLM-5.3 License | Hugging Face |
+| 0xSero/GLM-5.3-500B-EXL3-3.0bpw | 500B totales | no disponible | EXL3 3.0 bpw | GLM-5.3 License | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- La poda elimina el 34% de los expertos; aunque la KL es baja (0,506 nats), hay degradacion respecto al modelo completo, especialmente en dominios poco representados en la calibracion.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones de veracidad.
-- Sesgos: no se documenta ninguna evaluacion de sesgo ni de seguridad.
-- Idiomas: la lista oficial no esta disponible; el soporte fuera de ingles depende de la calibracion multilingue y puede ser desigual.
-- Licencia: hereda la de GLM-5.3. La condicion 2 restringe el uso como Model-as-a-Service a negocios con ingresos agregados superiores a 10.000 millones de dolares en doce meses consecutivos; conviene revisar el texto completo en `altar-1-LICENSE-ZAI.txt`.
-- Hardware: requiere Hopper y 4 GPU; no es desplegable en infraestructura de consumo ni en GPUs Ampere sin verificar compatibilidad del kernel.
-- El autor del prune es 0xSero y el repositorio lo publica ExclusiveMovies; el nombre usado en el comando de vLLM (`aikido/altar-1`) no coincide con el ID del repositorio, lo que puede causar confusion en el despliegue.
-- No hay benchmarks estandar publicados, por lo que la comparacion con alternativas se limita a la divergencia KL.
+- La identidad byte a byte de los pesos no es verificable: ninguno de los 39 archivos comparte nombre ni sha256 con GLM-5.3 ni con cyankiwi/GLM-5.3-AWQ-INT4. La procedencia se basa en la receta y la configuración, no en los bytes.
+- Divergencia KL de 0,506 nats frente al modelo completo, medida sobre solo 25 prompts; puede no representar el comportamiento en dominios fuera de la calibración.
+- La poda sin reentrenamiento puede degradar dominios poco representados en la calibración (ciberseguridad, código, tool calling, razonamiento, inglés y Wikipedia multilingüe).
+- No se declara la lista de idiomas soportados; el rendimiento multilingüe es incierto fuera de los idiomas de Wikipedia usados en calibración.
+- Licencia "other" (GLM-5.3 License): permite uso, copia, modificación, publicación, sublicencia y venta, pero exige incluir el aviso de copyright y permiso en todas las copias; revisar el texto completo en `altar-1-LICENSE-ZAI.txt` antes de uso comercial.
+- Requiere hardware Hopper (H100/H200) y 4 GPU para el despliegue previsto; no es viable en infraestructura de consumo.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- El repositorio tiene solo 53 descargas y 1 like, por lo que el soporte comunitario y la validación independiente son limitados.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/ExclusiveMovies/altar-1
 - Modelo base cuantizado: https://huggingface.co/cyankiwi/GLM-5.3-AWQ-INT4
-- GLM-5.3 original: https://huggingface.co/zai-org/GLM-5.3
-- Organizacion Z.AI: https://huggingface.co/zai-org
+- Modelo original: https://huggingface.co/zai-org/GLM-5.3
+- Organización Z.AI: https://huggingface.co/zai-org
 - Perfil de cyankiwi: https://huggingface.co/cyankiwi
 - Perfil de 0xSero: https://huggingface.co/0xSero
-- Build de 569B del mismo corte: https://huggingface.co/0xSero/GLM-5.3-569B-W4A16
-- Build EXL3 de 500B: https://huggingface.co/0xSero/GLM-5.3-500B-EXL3-3.0bpw
+- Build 569B W4A16: https://huggingface.co/0xSero/GLM-5.3-569B-W4A16
+- Build EXL3: https://huggingface.co/0xSero/GLM-5.3-500B-EXL3-3.0bpw
+- Estudio de fidelidad: https://huggingface.co/datasets/0xSero/glm-5.3-reap-fidelity-study
+- Observaciones del proceso REAP: https://huggingface.co/datasets/0xSero/glm-5.3-reap-observations-v1
 - Paper REAP: https://arxiv.org/abs/2510.13999
 - Repositorio REAP de Cerebras Research: https://github.com/CerebrasResearch/reap
-- Estudio de fidelidad: https://huggingface.co/datasets/0xSero/glm-5.3-reap-fidelity-study
-- Observaciones del prune: https://huggingface.co/datasets/0xSero/glm-5.3-reap-observations-v1
 - Aikido Attack: https://www.aikido.dev/platform/attack
 - AI Code Analysis: https://www.aikido.dev/code/code-audit
 - Deep Review: https://help.aikido.dev/deep-review/how-deep-review-works

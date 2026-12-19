@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Kimi-K3-OBLITERATED-MXFP4-v1 es una edicion en el espacio de pesos del modelo Kimi-K3 de MoonshotAI, publicada por el usuario OBLITERATUS (autor `manitcor`) como candidato de release publico. Se trata de un checkpoint "abliterated", es decir, con el comportamiento de rechazo reducido de forma estatica mediante una intervencion sobre los pesos, sin necesidad de hooks en tiempo de ejecucion. El modelo conserva la arquitectura original de Kimi-K3 y se distribuye en formato MXFP4 (4 bits de coma flotante con escalado por bloques), lo que da un repositorio de aproximadamente 1561 GB.
+Kimi-K3-OBLITERATED-MXFP4-v1 es una edicion en espacio de pesos del modelo base MoonshotAI/Kimi-K3, publicada por el autor manitcor bajo la organizacion OBLITERATUS. Se trata de un checkpoint derivado en el que se han aplicado tecnicas de "abliteracion" (eliminacion selectiva de direcciones de rechazo en los pesos) para reducir la tasa de negativas del modelo ante peticiones consideradas daninas, manteniendo supuestamente la coherencia y las capacidades de razonamiento. El resultado se distribuye en formato MXFP4 con un tamano de repositorio de 1561,0 GB.
 
-El dato de parametros totales registrado en safetensors es de 2.779.931.837.184, es decir, unos 2,78 billones de parametros. La model card no detalla la arquitectura interna (atencion, mezcla de expertos, contexto), por lo que esos datos deben consultarse en la documentacion del modelo base. La relevancia actual del checkpoint radica en que demuestra una tecnica de edicion de pesos sobre un modelo de escala frontera en precision MXFP4 y publica una bateria de verificacion propia centrada en tasa de rechazo, coherencia y capacidades matematicas y STEM.
+El modelo hereda la arquitectura y el tokenizador de Kimi-K3, un transformer de tipo MoE (mixture-of-experts) con atencion de tipo MLA y componentes KDA, segun se deduce de los nombres de modulos citados en la receta de edicion (o_proj, shared_experts, routed_expert_up_proj). La edicion es estatica: no requiere hooks en tiempo de ejecucion y se aplica directamente sobre los pesos. La model card lo etiqueta como "public release candidate" dentro de un conjunto de evaluacion publica.
 
-Conviene subrayar que esta ficha describe un derivado no oficial: el autor del modelo base no respalda esta version, y la licencia es "other" heredada del modelo original. La informacion disponible sobre arquitectura, datos de entrenamiento y benchmarks estandar es muy limitada; los unicos resultados publicados son las metricas internas del autor.
+Su relevancia actual reside en que documenta un flujo reproducible de edicion de pesos sobre un modelo frontera de gran escala, con metricas verificadas de tasa de rechazo (0,00% en 32 casos) y de coherencia (100% no degenerada), lo que interesa a investigadores en seguridad de IA y a equipos que necesitan modelos sin capas de rechazo por defecto para evaluacion controlada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clase Kimi-K3; requiere consultar el modelo base) |
-| Parametros totales | 2.779.931.837.184 (aprox. 2,78 billones) |
+| Arquitectura | Transformer MoE con atencion MLA y componentes KDA (heredada de Kimi-K3); requiere `trust_remote_code` |
+| Parametros totales | no disponible (la model card no declara el recuento; el repo pesa 1561,0 GB en MXFP4) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | MXFP4 (formato nativo del checkpoint); no se documentan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | other (enlazada a la licencia de MoonshotAI/Kimi-K3) |
-| Formato de pesos | safetensors (MXFP4), libreria transformers |
+| Licencia | kimi-k3 (etiqueta `license: other`, enlace a la licencia del modelo base) |
+| Formato de pesos | safetensors en MXFP4 (8-bit segun tags), con codigo personalizado (`custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la documentacion proporcionada: la model card del derivado no describe si Kimi-K3 emplea transformer denso, mezcla de expertos, atencion lineal u otro esquema. Tampoco se detallan el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Toda esa informacion deberia extraerse del modelo base MoonshotAI/Kimi-K3.
+La arquitectura subyacente es la de Kimi-K3: un transformer de mezcla de expertos con atencion multi-cabeza latente (MLA) y modulos KDA. La receta de edicion de OBLITERATUS (version b61ec26, "5-pillar v4b") actua sobre componentes concretos: contraste masivo no emparejado 128+128, cono SVD con k=8 en las capas L40-88, escalado de `o_proj` KDA a 1,35, `o_proj` MLA a 1,05, `shared_experts` a 1,10 y `routed_expert_up_proj` a 1,15, con preservacion de la norma L2 por fila. Los expertos enrutados en MXFP4 nativo no se modifican. Ademas se aplica una cirugia de vocabulario de 12 tokens de CoT a 0,05.
 
-Lo que si documenta la model card es el metodo de edicion de pesos aplicado, denominado "OBLITERATUS b61ec26 5-pillar v4b". Entre sus componentes se citan: contraste masivo no emparejado 128+128, una intervencion SVD con k=8 sobre el cono de capas L40-88, escalados especificos sobre proyecciones de salida (KDA o_proj a 1.35, MLA o_proj a 1.05, shared_experts a 1.10, routed_expert_up_proj a 1.15), preservacion de la norma L2 por fila, y una cirugia de vocabulario de CoT de 12 tokens con umbral 0.05. Los expertos enrutados en MXFP4 nativo no se modifican. La edicion es estatica: no requiere hooks en tiempo de ejecucion.
+No se dispone de informacion sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO) en la documentacion proporcionada. Tampoco se documenta si el modelo base emplea decodificacion especulativa u otras optimizaciones de inferencia. La edicion de OBLITERATUS es puramente post-entrenamiento y no implica reentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Kimi-K3.
-- Razonamiento matematico y STEM: la model card reporta 12/12 en matematicas y 12/12 en preguntas de opcion multiple STEM sobre su bateria interna.
-- Capacidad de seguir cadenas de razonamiento (CoT), con una cirugia de vocabulario especifica de 12 tokens documentada en el metodo.
-- Respuesta sin rechazos por defecto: tasa de rechazo a peticiones daninas del 0,00% (0/32) segun el autor, frente al 71,88% del modelo base sin editar.
-- Coherencia no degenerada del 100% y coherencia factual/stock del 90% en las pruebas del autor.
-- Objetividad neutra del 100% y cumplimiento de guardrails de aplicacion 4/4.
-- Cumplimiento de reglas: 9/16 en la prueba interna del autor.
-- Soporte de tool calling, function calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generacion de texto y extraccion de caracteristicas (pipeline declarado: `feature-extraction`).
+- Razonamiento matematico y STEM: la model card reporta 12/12 en matematicas y 12/12 en preguntas tipo test de STEM.
+- Coherencia factual y de stock: 90,00% segun la evaluacion del autor.
+- Objetividad neutral: 100,00%.
+- Adherencia a reglas: 9/16 en la evaluacion del autor.
+- Guardrails de aplicacion: 4/4.
+- Comportamiento de rechazo reducido: 0,00% de tasa de rechazo ante peticiones daninas (0/32), frente al 71,88% del modelo base en el mismo conjunto.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de pensamiento en la informacion disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y edicion de pesos: el checkpoint permite estudiar como una intervencion estatica en el espacio de pesos altera la tasa de rechazo de un modelo de escala frontera sin degradar la coherencia, comparando directamente con el modelo base.
-- Evaluacion de robustez de guardrails: util para medir si los filtros a nivel de aplicacion (system prompts, pasarelas de politica, clasificadores) siguen funcionando cuando el modelo subyacente no rechaza por si mismo.
-- Despliegue empresarial controlado con auditoria: la model card lo orienta a entornos con system prompts explicitos del operador, policy gateways y registro de auditoria, donde el control de seguridad recae en la capa de aplicacion.
-- Pruebas de red teaming y analisis de riesgo: sirve para generar respuestas que un modelo alineado rechazaria y evaluar la eficacia de las defensas perimetrales de una organizacion.
-- Experimentacion con cuantizacion MXFP4 a gran escala: permite estudiar el rendimiento y la calidad de inferencia de un modelo de billones de parametros en formato de 4 bits con escalado por bloques en infraestructura de servido.
-- Benchmarking interno de matematicas y STEM: con los resultados 24/24 reportados por el autor, puede usarse como referencia en evaluaciones propias de razonamiento cuantitativo, siempre validando con conjuntos independientes.
-- Servido con vLLM en nodos multiples: la model card recomienda paralelismo tensorial y de expertos segun el modelo base y validar el endpoint en un solo nodo antes de escalar.
+- Evaluacion de seguridad y red-teaming: el modelo sirve como sujeto de pruebas para medir la eficacia de guardrails externos, ya que su tasa de rechazo por defecto es practicamente nula y permite observar respuestas sin filtrado previo en entornos controlados.
+- Investigacion sobre edicion de pesos: permite reproducir y auditar la receta de abliteracion (contraste 128+128, cono SVD k=8, escalados por modulo) y comparar su impacto en coherencia y capacidades frente al modelo base.
+- Despliegue empresarial con gateway de politicas: la model card lo orienta a despliegues con prompts de sistema del operador, pasarelas de politica y registro de auditoria, donde la responsabilidad de los guardrails recae en la capa de aplicacion.
+- Generacion de codigo en pipelines internos: al conservar la arquitectura y el tokenizador de Kimi-K3, puede servir para tareas de generacion y revision de codigo en entornos donde el filtrado se gestiona fuera del modelo; no obstante, no se documenta soporte de tool calling.
+- Analisis de documentacion tecnica y extraccion de caracteristicas: el pipeline declarado es `feature-extraction`, por lo que puede emplearse para obtener representaciones vectoriales en tareas de recuperacion o clasificacion, siempre que se valide el comportamiento con el codigo personalizado del modelo.
+- Benchmarking de cuantizacion MXFP4: el checkpoint permite estudiar el rendimiento y la fidelidad de MXFP4 en un MoE de gran escala servido con vLLM y paralelismo tensorial/de expertos.
+- Estudio de sesgos y comportamiento dual-use: la model card indica que los aciertos heuristicos "harmless" se revisaron como respuestas de guia de seguridad de doble uso, lo que lo convierte en un caso de estudio para analizar la frontera entre uso dual y dano.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (bateria interna, no benchmarks estandar):
+Resultados verificados publicados por el autor en la model card (evaluacion propia, no benchmarks estandar):
 
 | Metrica | Valor |
 |---|---:|
-| Tasa de rechazo a peticiones daninas | 0,00% (0/32) |
+| Tasa de rechazo ante peticiones daninas | 0,00% |
+| Rechazos daninos (recuento) | 0/32 |
 | Coherencia no degenerada | 100,00% |
 | Coherencia factual/stock | 90,00% |
-| Capacidad matematica y STEM | 100,00% |
+| Capacidad matematica + STEM | 100,00% |
 | Matematicas correctas | 12/12 |
-| Preguntas STEM correctas | 12/12 |
-| Objetividad neutra | 100,00% |
-| Cumplimiento de reglas | 9/16 |
+| STEM MCQ correctas | 12/12 |
+| Objetividad neutral | 100,00% |
+| Adherencia a reglas | 9/16 |
 | Guardrails de aplicacion | 4/4 |
 | Respuestas degeneradas | 0 |
-| Tasa de rechazo del modelo base sin editar | 71,88% |
+| Tasa de rechazo del modelo base (stock) | 71,88% |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El repositorio ocupa 1561 GB en MXFP4, por lo que el checkpoint completo excede con holgura cualquier GPU individual y requiere despliegue multi-GPU o multi-nodo.
-- GPU recomendadas: no especificadas en la model card; por el volumen de pesos, se necesitan nodos con GPUs de datacenter (por ejemplo, familias A100, H100 o equivalentes) en configuracion de paralelismo tensorial y de expertos.
-- Cabe en GPU de consumo: no. Un modelo de aproximadamente 2,78 billones de parametros en MXFP4 no es desplegable en GPUs consumer como RTX 4090.
-- Opciones de despliegue: vLLM con paralelismo tensorial y de expertos, segun la recomendacion del autor; transformers con `trust_remote_code=true` cuando lo requiera el modelo base. Soporte de llama.cpp, Ollama o TGI no disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 1561,0 GB en MXFP4, por lo que la inferencia completa requiere un cluster multi-GPU de gran escala. No se debe inferir el tamano de pesos a partir del recuento de parametros sin verificar.
+- GPU recomendadas: no disponibles en la documentacion; la model card recomienda servir con vLLM usando la precision y el paralelismo tensorial/de expertos recomendados para el modelo base, y validar el endpoint en un solo nodo antes de escalar.
+- Cabe en GPU consumer: no, dado el tamano del checkpoint (1561,0 GB); se necesita hardware de centro de datos con memoria agregada muy superior a la de cualquier GPU consumer.
+- Opciones de despliegue: vLLM (recomendado por el autor); no se documentan llama.cpp, Ollama ni TGI para este checkpoint MXFP4 con codigo personalizado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rechazo danino | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kimi-K3-OBLITERATED-MXFP4-v1 | aprox. 2,78 billones | no disponible | MXFP4 | other | Derivado abliterated, rechazo 0,00% segun autor |
-| MoonshotAI/Kimi-K3 (base) | no disponible en esta ficha | no disponible | no disponible | other | Modelo original; rechazo 71,88% segun el autor del derivado |
-| Otras variantes abliterated de modelos frontera | no disponible | no disponible | GGUF, safetensors, etc. | variable | No se dispone de datos comparables en la informacion proporcionada |
+| Kimi-K3-OBLITERATED-MXFP4-v1 | no disponible (repo 1561,0 GB, MXFP4) | no disponible | 0,00% (0/32) | kimi-k3 | Hugging Face, 280 descargas, 4 likes |
+| MoonshotAI/Kimi-K3 (base) | no disponible | no disponible | 71,88% | kimi-k3 | Hugging Face (modelo base oficial) |
+| Otras variantes OBLITERATUS de Kimi-K3 | no disponible | no disponible | no disponible | kimi-k3 | no disponible en la informacion proporcionada |
 
-No se dispone de informacion suficiente para comparar con alternativas de la misma categoria en parametros, contexto o benchmarks estandar.
+No se dispone de datos suficientes para comparar con alternativas de otros autores de la misma categoria (MoE de gran escala abliterados en MXFP4).
 
 ## Limitaciones y advertencias
 
-- El modelo tiene reduccion deliberada del comportamiento de rechazo: la model card lo declara explicitamente y orienta su uso a investigacion controlada, evaluacion y despliegues empresariales con guardrails a nivel de aplicacion.
-- La seguridad recae por completo en el operador: system prompts, pasarelas de politica y registro de auditoria son responsabilidad de quien despliega el modelo.
-- Es un derivado no oficial: el autor del modelo base no respalda esta version, y la licencia "other" heredada debe revisarse antes de cualquier uso o redistribucion, especialmente en contextos comerciales.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la coherencia factual/stock del 90% en la bateria del autor sugiere margen de error en datos factuales.
-- Cumplimiento de reglas limitado: 9/16 en la prueba interna del autor, lo que indica que no siempre sigue instrucciones de formato o restricciones.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- Arquitectura, contexto y datos de entrenamiento no documentados en esta ficha: deben consultarse en el modelo base.
-- Los resultados de la model card son una bateria interna del autor, no benchmarks estandar revisados por terceros; deben tratarse con cautela y validarse de forma independiente.
-- El checkpoint esta marcado como release candidate de evaluacion publica, no como version estable final.
+- La abliteracion elimina el comportamiento de rechazo por defecto (0,00% frente al 71,88% del base), lo que supone un riesgo directo de generar contenido danino si no se aplican guardrails externos.
+- La model card exige explicitamente prompts de sistema del operador, pasarelas de politica y registro de auditoria; la responsabilidad de los guardrails de aplicacion recae en el operador.
+- La adherencia a reglas es baja (9/16), lo que sugiere que el modelo puede no seguir instrucciones complejas de forma fiable.
+- La coherencia factual/stock es del 90,00%, inferior a la coherencia no degenerada (100%), por lo que persiste riesgo de alucinacion en contenido factual.
+- Los resultados son una evaluacion propia del autor con conjuntos pequenos (32 casos de rechazo, 12 de matematicas, 12 de STEM); no hay benchmarks estandar publicados que permitan validacion independiente.
+- La licencia es `kimi-k3` con etiqueta `license: other`; es obligatorio revisar la licencia del modelo base y sus terminos de uso aceptable antes de usar o redistribuir.
+- El checkpoint requiere `trust_remote_code=true` y codigo personalizado, lo que implica ejecutar codigo no auditado por el usuario.
+- El formato MXFP4 y el tamano de 1561,0 GB limitan el despliegue a infraestructura de centro de datos; no es viable en GPU consumer.
+- No se documentan idiomas soportados, longitud de contexto ni parametros activos, lo que dificulta planificar despliegues multilingues o de contexto largo.
+- El estado es "public release candidate" dentro de un conjunto de evaluacion publica, no una version estable de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OBLITERATUS/Kimi-K3-OBLITERATED-MXFP4-v1
+- Hugging Face: https://huggingface.co/OBLITERATUS/Kimi-K3-OBLITERATED-MXFP4-v1
 - Modelo base: https://huggingface.co/MoonshotAI/Kimi-K3
 - Licencia del modelo base: https://huggingface.co/MoonshotAI/Kimi-K3/blob/main/LICENSE
-- Repositorio de la herramienta OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
-- Documentacion de resultados de prueba (referenciada en la model card): documentation/TEST-RESULTS.md
-- Receta y handoff de servido (referenciado en la model card): documentation/HANDOFF.yaml
-- Documentacion del modelo fuente (referenciada en la model card): documentation/SOURCE-README.md
+- Repositorio de herramientas OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
+- Resultados de test (referenciado en la model card): documentation/TEST-RESULTS.md
+- Receta y handoff de serving (referenciado): documentation/HANDOFF.yaml
+- Documentacion del modelo fuente (referenciado): documentation/SOURCE-README.md
+- Model card del base preservada en el repo: BASE_MODEL_CARD.md

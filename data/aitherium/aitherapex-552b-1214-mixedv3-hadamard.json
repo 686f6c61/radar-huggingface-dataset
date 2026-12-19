@@ -5,7 +5,7 @@
   "author": "Aitherium",
   "url": "https://huggingface.co/Aitherium/AitherApex-552B-1214-MixedV3-Hadamard",
   "created_at": "2026-12-16T07:29:46.000Z",
-  "updated_at": "2026-12-16T07:45:01.000Z",
+  "updated_at": "2026-12-18T13:13:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

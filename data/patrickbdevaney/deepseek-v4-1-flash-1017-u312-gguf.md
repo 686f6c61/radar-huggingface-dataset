@@ -1,88 +1,102 @@
 # patrickbdevaney/DeepSeek-V4.1-Flash-1017-U312-GGUF
 
 ## Resumen
-DeepSeek-V4.1-Flash-1017-U312-GGUF es una cuantización GGUF de un modelo MoE de DeepSeek (base `deepseek-ai/DeepSeek-V4.1-Flash-1017-1017`), publicada por el usuario patrickbdevaney. Se trata de un build con poda de expertos: conserva 312 de los 384 expertos enrutados por capa y cuantiza los pesos a unos 1,77 bits por peso de media (mayoritariamente IQ1_M, con slots MXFP4, IQ2_XXS, IQ2_XS y Q3_K), mientras que las rutas densas (atención, indexer, experto compartido) provienen de un overlay GPTQ NVFP4. El resultado son 6 shards GGUF que suman 104.842.865.344 bytes (unos 104,8 GB) para un modelo base de 449.944.496.952 parámetros.
 
-La relevancia de esta ficha es acotada: no es un modelo nuevo, sino un artefacto de despliegue experimental orientado a un único dispositivo (NVIDIA Jetson AGX Thor de 128 GB). Requiere un fork específico de llama.cpp (`patrickbdevaney/llama.cpp`, rama `deepseek-v4.1-reap-thor`) porque usa tensores de expertos por pool, NVFP4 con escala por tensor y un almacén de filas Engram que upstream no soporta. Incluye además un proyector de visión BF16 y un drafter DSpark opcional.
+DeepSeek-V4.1-Flash-1017-U312-GGUF es una cuantización GGUF del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, publicada por el usuario patrickbdevaney. Se trata de una versión podada a nivel de expertos (expert pruning) que conserva 312 de los 384 expertos enrutados por capa de una arquitectura Mixture-of-Experts, cuantizados a aproximadamente 1,77 bits por peso mediante IQ1_M, junto con una ruta densa en NVFP4 (GPTQ) y soporte de visión mediante un proyector `mmproj`.
 
-La licencia declarada es MIT, heredada del modelo base según los metadatos del Hub. El repositorio ocupa 113,8 GB e incluye pesos, proyector de visión, drafter y scripts de arranque.
+El paquete está diseñado específicamente para una única máquina NVIDIA Jetson AGX Thor con 128 GB de memoria unificada y almacenamiento NVMe local, donde las tablas Engram se leen directamente desde disco. El repositorio ocupa 113,8 GB y los pesos GGUF suman 104,8 GB repartidos en seis shards. El modelo base tiene 449.944.496.952 parámetros totales según los metadatos del Hub.
 
-## Especificaciones tecnicas
+Su relevancia radica en que demuestra una ruta de despliegue de un MoE de gran escala en hardware de borde con memoria unificada, combinando poda de expertos, cuantización extrema, decodificación especulativa opcional (DSpark) y lectura de tablas Engram desde NVMe. No obstante, requiere un fork específico de llama.cpp y no es cargable en llama.cpp upstream, LM Studio ni Ollama.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con expertos enrutados por capa, expertos compartidos, mecanismo Engram (almacén de filas `wkv`), hyper-connections y sinks; capas DSpark/MTP opcionales |
-| Parametros totales | 449.944.496.952 (metadatos del Hub, modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona una medición a 16K de contexto, sin declarar el máximo) |
-| Tipos de cuantizacion | GGUF: IQ1_M (mayoritario en expertos), MXFP4, IQ2_XXS, IQ2_XS, Q3_K, NVFP4 (overlay GPTQ), BF16, F32; media de 1,767 bpw en expertos enrutados |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con ruta densa NVFP4 y tablas Engram |
+| Parámetros totales | 449.944.496.952 (metadatos del Hub); pesos GGUF de 104,8 GB tras poda y cuantización |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 16K en la configuración medida (start.sh por defecto) |
+| Tipos de cuantización | IQ1_M (~1,77 bits por peso) para expertos enrutados; NVFP4 con escala por tensor para la ruta densa; Q8_0 para el drafter DSpark; bf16 para el mmproj |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF en 6 shards (máx. 20 GB cada uno, `llama-gguf-split`); proyector de visión GGUF BF16; drafter GGUF Q8_0 |
+| Formato de pesos | GGUF (6 shards de hasta 20 GB, 104.842.865.344 bytes en total) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de mezcla de expertos (MoE) de DeepSeek con 384 expertos enrutados por capa, de los cuales esta build conserva 312 tras poda (expert pruning). El router se guarda en BF16 con 312 filas por capa, correspondientes únicamente a los expertos retenidos. Las rutas densas —atención, indexer y experto compartido— se toman de un overlay GPTQ NVFP4 con reempaquetado bit-exacto y una escala F32 por tensor. Embeddings, salida, normas y compresor van en BF16; hyper-connections y sinks en F32. El mecanismo Engram aporta un almacén de filas `wkv` en BF16 (decodificación exacta desde la fuente FP8), pero las tablas Engram no están incluidas en el GGUF y deben construirse localmente.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre fases de RLHF o DPO. La model card sí documenta innovaciones de despliegue: decodificación especulativa mediante el drafter DSpark (1,32× más rápido en mediana sobre 12 prompts, opcional y no activado por defecto), cuantización NVFP4 con escala por tensor y un formato de tensores de expertos por pool específico del fork. También se probaron cuatro mejoras candidatas (re-redondeo GPTQ de expertos IQ1_M, entrenamiento de ganancias de norma, detector de bucles con redibujado y un intercambio de 3 expertos); ninguna superó la puerta pre-registrada.
+El modelo base es un Mixture-of-Experts de DeepSeek con 384 expertos enrutados por capa. Esta build aplica poda de expertos conservando 312 de los 384 (U312), lo que reduce el tamaño manteniendo la mayor fidelidad posible al modelo sin podar. Los expertos se cuantizan a IQ1_M (~1,77 bits por peso) y la ruta densa proviene de un overlay GPTQ NVFP4. Los tensores se escribieron directamente desde el layout `thor-v1`, sin recuantizar desde otro GGUF.
+
+La inferencia utiliza tensores de expertos por pool, NVFP4 con escala por tensor y un almacén de filas Engram que se lee desde NVMe local (dos ficheros de ~101 GB cada uno, que el usuario debe construir a partir de los shards 47 y 48 del modelo base). El repositorio incluye un proyector de visión bf16 (`mmproj`) de 1,0 GB y un drafter opcional DSpark en Q8_0 de 8,0 GB para decodificación especulativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
-- Generación de texto conversacional (etiqueta `conversational` en el Hub).
-- Razonamiento y generación de código: la model card menciona pruebas de bucles en código y un detector de bucles, lo que indica uso previsto en tareas de programación.
-- Entrada de imagen mediante el proyector de visión `mmproj-DeepSeek-V4.1-Flash-1017-bf16.gguf` (ViT y aligner del modelo base en BF16). En la validación declarada respondió 12 de 12 preguntas sobre imágenes.
-- Decodificación especulativa opcional con el drafter DSpark Q8_0 (`DSPARK=1`), con una mejora medida de 1,32×.
-- Compatibilidad con endpoints del Hub (`endpoints_compatible`).
-- Soporte multilingüe: no disponible.
-- Tool calling y uso en agentes: no disponible en la información proporcionada.
+
+- Generación de texto conversacional y razonamiento en el modelo base DeepSeek-V4.1-Flash.
+- Entrada de imágenes mediante el proyector `mmproj-DeepSeek-V4.1-Flash-1017-bf16.gguf`; pasó una comprobación registrada de 12 de 12 preguntas de imagen respondidas exactamente.
+- Decodificación especulativa opcional con el drafter DSpark (Q8_0), con una aceleración mediana de 1,32× sobre 12 prompts.
+- Servidor compatible con OpenAI en el puerto 8080 mediante `thor/start.sh`, con texto e imágenes y contexto de 16K.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte de tool calling y agentes: no disponible explícitamente en la model card.
 
 ## Casos de uso
-- Inferencia local en Jetson AGX Thor: el artefacto está medido y validado exclusivamente en un dispositivo Thor de 128 GB, con `thor/build.sh` y `thor/start.sh`. Es el escenario para el que se construyó.
-- Experimentación con poda de expertos en MoE: permite estudiar el efecto de retener 312 de 384 expertos por capa con cuantización agresiva a ~1,77 bpw, comparando con la variante REAP192 del mismo autor.
-- Investigación sobre cuantización extrema: la combinación IQ1_M + MXFP4 + NVFP4 con escala por tensor sirve para medir degradación de calidad a bits por peso muy bajos (la model card reporta caídas de acuerdo top-1 de 0,025 al re-redondear con GPTQ, frente a un umbral de 0,005).
-- Evaluación de decodificación especulativa: el drafter DSpark incluido permite medir ganancias de throughput (1,32× mediana) y el compromiso con el presupuesto de memoria (2,82 GiB libres con mmproj a 16K frente a un límite de 3 GiB).
-- Prototipado multimodal con llama.cpp: el proyector BF16 habilita preguntas sobre imágenes en un entorno GGUF, útil para validar pipelines de visión antes de pasar a un modelo mayor.
-- Banco de pruebas de portabilidad: el repositorio publica recetas investigadas (no probadas) para DGX Spark, RTX 50/40/30, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU, lo que lo convierte en material de partida para validar despliegues en otras plataformas.
-- Reproducción de builds GGUF: los hashes SHA-256 por shard y del archivo sin dividir permiten verificar artefactos en pipelines internos.
+
+- Despliegue local en Jetson AGX Thor: el modelo está calibrado para una máquina de 128 GB de memoria unificada con NVMe, donde cabe con 9,05 GiB libres al servir a 16K con el mmproj. Es adecuado para entornos de borde sin GPU de datacenter.
+- Asistente multimodal con entrada de imágenes: el mmproj permite responder preguntas sobre imágenes en local, con una tasa de acierto verificada de 12/12 en la comprobación registrada.
+- Servidor compatible con OpenAI para integración en aplicaciones existentes: `thor/start.sh` expone un endpoint en :8080, lo que permite conectar clientes que hablen la API de OpenAI sin cambios de código.
+- Investigación sobre poda de expertos y cuantización extrema: el repositorio documenta metodología, métricas de acuerdo con el modelo sin podar (top-1 0,7339; KL top-32 0,7648 sobre 86.547 tokens retenidos) y experimentos descartados, lo que lo hace útil como referencia reproducible.
+- Evaluación de decodificación especulativa en hardware de borde: el drafter DSpark está incluido y activable con `DSPARK=1`, permitiendo medir el compromiso entre velocidad (1,32×) y margen de memoria (2,82 GiB libres frente al límite de 3 GiB).
+- Prototipado de inferencia con tablas Engram desde NVMe: el diseño de almacén de filas Engram en disco permite estudiar el rendimiento de modelos con memoria externa en hosts con RAM limitada.
+- Portabilidad a otras plataformas: el repositorio incluye recetas investigadas (no probadas) para DGX Spark, RTX 50/40/30, H100/H200/B200, Apple Silicon, AMD e Intel Arc, útiles como punto de partida para equipos de infraestructura.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas de validación: 12 de 12 preguntas de imagen respondidas exactamente con el proyector de visión, 1,32× de aceleración con el drafter DSpark (mediana sobre 12 prompts), acuerdo top-1 de 0,025 al re-redondear expertos IQ1_M con GPTQ (límite permitido 0,005) y reducción de bucles de 136 a 118 con el detector de bucles (se exigía la mitad).
+
+| Métrica | Valor |
+|---|---|
+| Acuerdo con el modelo sin podar (86.547 tokens retenidos) | top-1 0,7339; KL top-32 0,7648 |
+| Decode / prefill (`llama-bench`, Jetson AGX Thor) | 9,0 tok/s / 114 tok/s |
+| Aceleración con drafter DSpark | 1,32× mediana sobre 12 prompts |
+| Preguntas de imagen (comprobación registrada) | 12 de 12 exactas |
+| Suites de tareas (build CUDA S10) | tasa de aprobado agrupada 0,460 frente a 0,407 de REAP192; truncamiento 0,163 frente a 0,116 |
+| Decode en motor CUDA (Jetson AGX Thor, 8K) | 24,9 tok/s |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM/ memoria estimada: los pesos GGUF ocupan 104,8 GB (6 shards). El proyector de visión añade 972.208.160 bytes y el drafter DSpark Q8_0 añade 7.976.903.072 bytes.
-- Hardware validado: una NVIDIA Jetson AGX Thor de 128 GB. Con mmproj cargado a 16K de contexto quedaban 2,82 GiB libres, por debajo del límite de 3 GiB fijado antes de medir.
-- GPU recomendadas: no disponible como recomendación oficial; la model card solo menciona recetas investigadas y no probadas para DGX Spark, RTX 50/40/30, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU.
-- ¿Cabe en GPU de consumo? No hay datos medidos; con 104,8 GB de pesos no cabe en una GPU de consumo individual sin offload.
-- Despliegue: exclusivamente llama.cpp con el fork `patrickbdevaney/llama.cpp`, rama `deepseek-v4.1-reap-thor`, commit `9d19db67f` o posterior (commits anteriores tienen un bug de MoE enrutado en CUDA que produce salidas incorrectas). Compilación con `thor/build.sh` (CUDA, sm_110). No compatible con llama.cpp upstream.
-- Almacenamiento adicional: las tablas Engram no están en el GGUF; hay que construir dos ficheros de filas de ~101 GB cada uno en NVMe a partir de los shards 47/48 del checkpoint base sin podar, y ubicarlos en `engram_rows` o en `ENGRAM_DIR`.
-- Latencia y throughput: no disponible (solo la mejora relativa de 1,32× del drafter).
+
+- VRAM/memoria estimada: 104,8 GB para los pesos GGUF; 128 GB de memoria unificada en Jetson AGX Thor con 9,05 GiB libres al servir a 16K con el mmproj. Con el drafter DSpark y el mmproj a 16K quedan 2,82 GiB libres, por debajo del límite de 3 GiB fijado por el autor.
+- Almacenamiento: los pesos ocupan 104,8 GB; los ficheros de filas Engram (2 × ~101 GB) se leen desde NVMe local y no residen en RAM.
+- GPU recomendadas: NVIDIA Jetson AGX Thor (única plataforma medida). El repositorio incluye recetas investigadas pero no probadas para DGX Spark, RTX 50/40/30, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct e Intel Arc.
+- GPU de consumo: no hay datos medidos; las recetas para RTX 50/40/30 están investigadas pero no testadas.
+- Opciones de despliegue: exclusivamente el fork `patrickbdevaney/llama.cpp`, rama `deepseek-v4.1-reap-thor`, commit `9d19db67f` o posterior. llama.cpp upstream, LM Studio y Ollama no pueden cargar el fichero.
+- Latencia y throughput: 9,0 tok/s de decode y 114 tok/s de prefill en Jetson AGX Thor con `llama-bench`; 24,9 tok/s de decode en el motor CUDA a 8K de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-U312-GGUF (este) | 449.944.496.952 (base) | no disponible | GGUF IQ1_M/MXFP4/NVFP4, 1,767 bpw en expertos | MIT | Hub, 6 shards, 104,8 GB |
-| DeepSeek-V4.1-Flash-1017-REAP192-GGUF | no disponible | no disponible | GGUF (mismo proyector y drafter) | MIT (según base) | Hub, mismo autor |
-| DeepSeek-V4.1-Flash-1017-U312-Thor | no disponible | no disponible | build Thor (origen de este GGUF) | MIT (según base) | Hub, mismo autor |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | 449.944.496.952 | no disponible | pesos originales | MIT | Hub |
-
-La comparativa se limita a variantes del mismo modelo base; no hay datos de rendimiento que permitan comparar con alternativas de otros fabricantes.
+| DeepSeek-V4.1-Flash-1017-U312-GGUF (este) | 104,8 GB GGUF, 312/384 expertos | 16K medido | top-1 0,7339; 9,0 tok/s decode en Thor | MIT | requiere fork de llama.cpp |
+| DeepSeek-V4.1-Flash-1017-REAP192-GGUF | 91,9 GB | no disponible | tasa agrupada 0,407; truncamiento 0,116; decodifica más rápido en llama.cpp | no disponible | GGUF, mismo autor |
+| DeepSeek-V4.1-Flash-1017-U312-Thor | mismos pesos que este | no disponible | 24,9 tok/s decode a 8K en motor CUDA | no disponible | build para motor CUDA |
+| DeepSeek-V4.1-Flash-1214 (128GB, 312E, IQ1M) | no disponible | no disponible | no disponible | no disponible | recomendado por el autor para nuevos despliegues |
 
 ## Limitaciones y advertencias
-- Requiere un fork de llama.cpp; upstream no puede cargar el modelo. Commits anteriores a `9d19db67f` en la rama producen salidas incorrectas por un bug de MoE enrutado en CUDA.
-- Las tablas Engram no están incluidas: sin construir los dos ficheros de ~101 GB en NVMe el modelo no funciona correctamente.
-- Cuantización muy agresiva (1,767 bpw de media en expertos): cabe esperar degradación de calidad; la propia model card documenta que el re-redondeo GPTQ de expertos IQ1_M empeora el acuerdo top-1 en 0,025.
-- Problema de bucles en generación de código: la model card reporta 136 bucles y solo consiguió bajarlos a 118 con un detector, sin alcanzar el umbral exigido.
-- Validación restringida a un único dispositivo (Jetson AGX Thor de 128 GB). Las recetas para otras plataformas están investigadas pero no probadas.
-- Margen de memoria ajustado: con visión y drafter a 16K de contexto quedan 2,82 GiB libres, por debajo del límite de 3 GiB establecido por el autor.
-- Idiomas soportados no disponibles; no hay información sobre sesgos, alucinación ni comportamiento multilingüe.
-- Licencia MIT declarada en el Hub, pero conviene verificar los términos del modelo base antes de uso comercial.
-- El repositorio tiene 0 likes y 1168 descargas; es un artefacto de autor individual, no una publicación oficial de DeepSeek.
+
+- Requiere un fork específico de llama.cpp (rama `deepseek-v4.1-reap-thor`, commit `9d19db67f` o posterior); commits anteriores tienen un bug en el MoE enrutado CUDA que produce salidas incorrectas.
+- No es cargable en llama.cpp upstream, LM Studio ni Ollama.
+- La poda a 312 de 384 expertos degrada la fidelidad: top-1 de acuerdo de 0,7339 frente al modelo sin podar.
+- El truncamiento en suites de tareas es mayor que en REAP192 (0,163 frente a 0,116), con más bucles en código.
+- El drafter DSpark reduce el margen de memoria por debajo del límite de 3 GiB fijado por el autor cuando se combina con el mmproj a 16K.
+- Los ficheros de filas Engram no están en el repositorio y deben construirse manualmente a partir de los shards 47 y 48 del modelo base; ocupan 2 × ~101 GB en NVMe.
+- El autor marca esta build como superada por DeepSeek-V4.1-Flash-1214 en 128 GB para nuevos despliegues.
+- Idiomas soportados y sesgos conocidos: no disponible en la información proporcionada.
+- Licencia MIT, sin restricciones conocidas para uso comercial, si bien el modelo base DeepSeek-V4.1-Flash-1017 podría tener condiciones propias no detalladas aquí.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-U312-GGUF
-- Build Thor de origen: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-U312-Thor
-- Variante REAP192 GGUF: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Build Thor (mismos pesos): https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-U312-Thor
+- Build REAP192: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-GGUF
+- Release recomendada 1214: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF
 - Fork de llama.cpp: https://github.com/patrickbdevaney/llama.cpp/tree/deepseek-v4.1-reap-thor
-- Repositorio de portabilidad y metodología: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor
+- Repositorio de metodología y portabilidad: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor
 - Recetas de portabilidad: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/PORTING
 - Metodología: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/blob/main/docs/METHODOLOGY.md

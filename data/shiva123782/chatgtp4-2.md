@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Chatgtp4.2 es un ajuste fino (fine-tuning) del modelo Qwen2.5-7B-Instruct, publicado por el usuario shiva123782 bajo la etiqueta "kaveri-ai" y atribuido a "chaitanya". Se trata de un modelo conversacional de generacion de texto obtenido mediante QLoRA sobre un subconjunto de 276 filas del dataset ChatML-ultrachat_200k, con fusion posterior de pesos (merged weights) y 5 epocas de entrenamiento hasta una perdida final de 0,8830. El repositorio ocupa 15,2 GB y contiene un unico archivo de pesos en formato safetensors de 14.525,7 MB.
+Chatgtp4.2 es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario shiva123782 bajo la marca Kaveri AI V3. Se trata de un modelo de generacion de texto de tipo conversacional, entrenado mediante QLoRA sobre un conjunto de datos pequeno de instrucciones de estilo Orca (276 filas) y con los pesos fusionados (merged weights) en formato safetensors. El modelo hereda la arquitectura y el conocimiento base de Qwen3-4B-Instruct-2507, un transformer de 4.000 millones de parametros con capacidad de razonamiento y soporte multilingue.
 
-El modelo hereda la arquitectura y las capacidades del Qwen2.5-7B-Instruct original, pero el ajuste es muy ligero (276 ejemplos), por lo que debe entenderse como una adaptacion menor de estilo conversacional mas que como un modelo nuevo. Es relevante principalmente como ejemplo de pipeline de fine-tuning con QLoRA y como caso de estudio de modelos derivados publicados en Hugging Face con documentacion minima; no presenta innovaciones tecnicas propias ni resultados de evaluacion publicados.
+El modelo es relevante principalmente como ejemplo de ajuste fino ligero sobre una base instruct moderna, util para tareas de conversacion acotadas o para experimentar con pipelines de QLoRA y fusion de pesos. Su nombre comercial ("Chatgtp4.2") no guarda relacion tecnica con los modelos GPT de OpenAI; se trata de una denominacion del autor. El repositorio ocupa 23,3 GB, lo que incluye los pesos en safetensors y posibles artefactos de entrenamiento.
+
+Dado que el entrenamiento se realizo sobre solo 276 filas y 5 epocas con una perdida final de 0,4787, el modelo debe considerarse un experimento de ajuste ligero mas que un modelo de proposito general listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2, segun tag `qwen2`); derivada de Qwen2.5-7B-Instruct |
-| Parametros totales | No disponible (el recuento no esta verificado; el modelo base Qwen2.5-7B-Instruct tiene aproximadamente 7,6 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens, dato no confirmado para este ajuste) |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos safetensors sin cuantizar; admite cuantizacion posterior con herramientas estandar como llama.cpp o bitsandbytes) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (heredada de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4.000 millones (modelo base Qwen3-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion posterior via llama.cpp, GPTQ, AWQ, etc.) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (archivo unico `model.safetensors`, 14.525,7 MB) |
+| Formato de pesos | safetensors (model.safetensors, 7672,3 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only de la familia Qwen2. Sobre esa base se aplico un ajuste fino con QLoRA (cuantizacion de 4 bits durante el entrenamiento y adaptadores de bajo rango) y posteriormente se fusionaron los pesos resultantes en un unico checkpoint safetensors. El entrenamiento utilizo el dataset Felladrin/ChatML-ultrachat_200k, del que solo se tomaron 276 filas, durante 5 epocas, alcanzando una perdida final de 0,8830.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parametros desarrollado por Alibaba Qwen, con soporte para modo de razonamiento (etiquetas think) y generacion de texto conversacional. El ajuste se realizo con QLoRA (cuantizacion de bajo rango) sobre el conjunto de datos AneekeshKumar/mini_orca_style_instructions, compuesto por 276 filas de instrucciones al estilo Orca. El entrenamiento duro 5 epocas y alcanzo una perdida final de 0,4787. Posteriormente, los adaptadores QLoRA se fusionaron con los pesos base (merged weights) y se subieron como safetensors verificados.
 
-No se documentan en la model card detalles sobre hiperparametros (rango de LoRA, tasa de aprendizaje, tamano de batch), composicion del dataset, tecnicas de alineacion adicionales (RLHF, DPO) ni innovaciones tecnicas. Dado el volumen tan reducido de datos (276 ejemplos), el ajuste tiene un impacto limitado sobre el comportamiento del modelo base y no se espera una mejora sustancial en capacidades generales.
+No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el propio proceso de ajuste ligero con QLoRA y fusion de pesos, que permite adaptar un modelo base de 4B con recursos de GPU modestos. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato ChatML, heredada del modelo base.
-- Razonamiento, generacion de codigo y matematicas basicas, en la medida en que las conserva el Qwen2.5-7B-Instruct subyacente (no se han verificado tras el ajuste).
-- Soporte de tool calling y function calling: no documentado en la model card; el modelo base lo soporta, pero no hay confirmacion de que se mantenga tras el fine-tuning.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles (los idiomas del modelo no estan declarados).
-- Modo de razonamiento (etiquetas think): no documentado.
-- Vision y audio: no soportados (modelo solo de texto).
+- Generacion de texto conversacional en espanol e ingles (idiomas no confirmados en la model card; heredados del modelo base Qwen3-4B).
+- Razonamiento basico y modo de pensamiento (etiquetas think) heredado de Qwen3-4B-Instruct-2507.
+- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base.
+- Soporte de tool calling / function calling heredado del modelo base (no verificado tras el ajuste).
+- Capacidades de agente y razonamiento multi-paso limitadas por el tamano del ajuste.
+- Capacidades multilingues heredadas del modelo base, aunque no confirmadas en la model card.
+- No se documentan capacidades de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales: el modelo puede usarse como base para experimentar con respuestas estilo chat en entornos de desarrollo, gracias a su formato ChatML y a la licencia Apache 2.0 permisiva.
-- Evaluacion de pipelines de QLoRA: sirve como referencia practica para reproducir un flujo de ajuste fino con cuantizacion de 4 bits y fusion de pesos en un modelo de 7B.
-- Pruebas de integracion con transformers y TGI: los tags `text-generation-inference` y `endpoints_compatible` indican compatibilidad con despliegues estandar de Hugging Face, util para validar infraestructura de inferencia.
-- Experimentos academicos de comparacion de fine-tuning: al disponer de datos concretos (276 filas, 5 epocas, perdida 0,8830), permite estudiar el efecto de ajustes minimos sobre modelos instruct.
-- Generacion de texto en aplicaciones internas no criticas: con licencia Apache 2.0 y pesos abiertos, puede desplegarse en entornos controlados para tareas de redaccion o resumen, siempre con revision humana.
-- Base para nuevos ajustes: al estar fusionado en safetensors y ser compatible con transformers, puede servir como punto de partida para fine-tunings adicionales con datasets mayores.
+- Prototipado de asistentes conversacionales acotados: el modelo puede gestionar dialogos multi-turno sobre dominios especificos si se le proporciona un contexto claro, gracias a la ventana de contexto heredada de Qwen3-4B y a su ajuste sobre instrucciones de estilo Orca.
+- Experimentacion con pipelines de QLoRA: sirve como caso de estudio reproducible para desarrolladores que quieran aprender a ajustar un modelo de 4B con recursos limitados y fusionar pesos.
+- Generacion de respuestas de estilo instructivo: adecuado para tareas de pregunta-respuesta simples donde se requiera un tono conversacional consistente con el dataset de entrenamiento.
+- Evaluacion comparativa de ajustes ligeros: util como referencia en estudios sobre el impacto de datasets pequenos (276 filas) en el comportamiento de modelos base.
+- Despliegue en entornos con GPU de gama media: al ser un modelo de 4B, puede ejecutarse en GPUs consumer con cuantizacion, lo que lo hace apto para demos locales.
+- Generacion de texto en aplicaciones de bajo riesgo: tareas de resumen, reescritura o generacion de borradores donde no se requiera precision critica.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa para un modelo de la familia Qwen2.5-7B en fp16 se requieren aproximadamente 15-16 GB de VRAM; en cuantizacion de 8 bits unos 8-9 GB, y en 4 bits unos 5-6 GB (estimaciones basadas en el tamano del checkpoint de 14,5 GB, no confirmadas por el autor).
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria en A100 40GB, H100, L40S o RTX 4090 (24 GB) en fp16; en consumer GPU de 8-12 GB requeriria cuantizacion.
-- Compatibilidad con consumer GPU: probable en RTX 3090/4090 en fp16 y en GPUs de 8 GB con cuantizacion 4 bits, aunque no hay datos oficiales.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles de Hugging Face. No se documenta soporte explicito de llama.cpp, Ollama o vLLM, aunque al ser arquitectura Qwen2 es habitual convertir los pesos a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 8-9 GB en FP16/BF16 para los 4.000 millones de parametros; alrededor de 2,5-3 GB en cuantizacion de 4 bits (Q4) y 1,5-2 GB en Q3.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para inferencia en precision completa; RTX 4090, RTX 3090 o RTX 4080 para cuantizacion en 4-8 bits.
+- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB de VRAM en cuantizacion de 4 bits (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070) y en 16 GB en FP16 (RTX 4080, RTX 4090).
+- Opciones de despliegue: transformers (libreria indicada en la model card), text-generation-inference (tag endpoints_compatible), vLLM, llama.cpp y Ollama tras conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Chatgtp4.2 (este modelo) | ~7B (base Qwen2.5-7B-Instruct) | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (53 descargas) |
-| Qwen/Qwen2.5-7B-Instruct | ~7,6B | 131.072 tokens (segun documentacion del modelo base) | Benchmarks publicados por Qwen | Apache 2.0 | Hugging Face, ampliamente usado |
-| Mistral-7B-Instruct-v0.3 | ~7,2B | 32.768 tokens | Benchmarks publicados por Mistral | Apache 2.0 | Hugging Face |
-| Llama-3.1-8B-Instruct | ~8B | 131.072 tokens | Benchmarks publicados por Meta | Llama 3.1 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Chatgtp4.2 (este modelo) | 4B | no disponible | Apache 2.0 | Hugging Face (142 descargas) |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Apache 2.0 | Hugging Face, ampliamente usado |
+| Llama 3.2 3B Instruct | 3B | 128K (segun documentacion de Meta) | Llama 3.2 Community License | Hugging Face, ampliamente usado |
+| Phi-3.5-mini-instruct | 3,8B | 128K (segun documentacion de Microsoft) | MIT | Hugging Face, ampliamente usado |
 
-La comparativa se basa en datos publicos de los modelos alternativos; para Chatgtp4.2 no hay mediciones propias, por lo que la comparacion de rendimiento no es posible. Frente al modelo base, este ajuste no aporta mejoras documentadas y anade incertidumbre sobre el comportamiento tras el fine-tuning.
+Chatgtp4.2 comparte arquitectura y licencia con su modelo base Qwen3-4B-Instruct-2507, pero su ajuste sobre solo 276 filas lo hace menos fiable que el base para tareas generales. Frente a Llama 3.2 3B y Phi-3.5-mini, el modelo base Qwen3-4B suele ofrecer un rendimiento competitivo en razonamiento y codigo, pero el ajuste ligero de Chatgtp4.2 no garantiza mejoras y puede degradar capacidades generales. La licencia Apache 2.0 es mas permisiva que la de Llama 3.2 y comparable a la MIT de Phi-3.5-mini.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de Qwen2.5-7B-Instruct y de un dataset conversacional, puede heredar sesgos del modelo base y del dataset ultrachat.
-- Riesgo de alucinacion: no evaluado; los modelos de 7B sin alineacion adicional tienden a generar contenido plausible pero incorrecto, especialmente en dominios especializados.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan declarados y la longitud de contexto efectiva tras el ajuste no se ha verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen2.5-7B-Instruct y del dataset ChatML-ultrachat_200k.
-- Caveats para produccion: el ajuste se realizo con solo 276 ejemplos, lo que puede degradar capacidades del modelo base (olvido catastrofico) o introducir sesgos de estilo no deseados; no hay evaluacion ni benchmarks que respalden su calidad. La model card es minima y no documenta hiperparametros ni proceso de validacion.
-- El nombre "Chatgtp4.2" puede inducir a confusion con modelos de OpenAI; no existe relacion con ellos.
-- El recuento de parametros no esta verificado y el tamano del repo (15,2 GB) incluye pesos en fp16/bf16, no cuantizados.
+- Sesgos conocidos: no documentados; al heredar el modelo base Qwen3-4B, puede presentar sesgos similares a los de modelos entrenados con datos web.
+- Riesgo de alucinacion: elevado en tareas fuera del dominio del dataset de ajuste (276 filas de estilo Orca), ya que el ajuste es muy pequeno y puede sobreajustar al estilo de esas instrucciones.
+- Limitaciones de contexto o idioma: la model card no especifica idiomas soportados ni longitud de contexto; se heredan del modelo base, pero no estan verificados tras el ajuste.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- Caveats para produccion: el entrenamiento con solo 276 filas y 5 epocas, con perdida final de 0,4787, sugiere riesgo de sobreajuste; no se han publicado benchmarks ni evaluaciones independientes. El nombre "Chatgtp4.2" puede inducir a confusion con modelos de OpenAI y no refleja su capacidad real. El repositorio ocupa 23,3 GB, lo que puede incluir artefactos de entrenamiento no necesarios para inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shiva123782/Chatgtp4.2
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/Felladrin/ChatML-ultrachat_200k
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Dataset de entrenamiento: https://huggingface.co/datasets/AneekeshKumar/mini_orca_style_instructions
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Confucius4-R2T2-1.7B-GGUF es una colección de cuantizaciones GGUF del modelo de reconocimiento automático del habla (ASR) netease-youdao/Confucius4-R2T2, de 1.700 millones de parámetros, publicada por el usuario Nairod785. El modelo base está desarrollado por NetEase Youdao y deriva de la familia Qwen3-ASR, orientada a transcripción multilingüe en tiempo real con soporte de streaming.
+Confucius4-R2T2-1.7B-GGUF es una distribucion cuantizada en formato GGUF del modelo de reconocimiento automatico del habla (ASR) netease-youdao/Confucius4-R2T2, con 1.7B de parametros y arquitectura derivada de Qwen3-ASR. La publica el usuario Nairod785 y su proposito es ofrecer una version ligera y ejecutable en local del modelo original, calibrada con una matriz de importancia (imatrix) especifica de audio de 93 clips multilingues sin fuga de datos, lo que permite mantener una precision cercana a F16 con una reduccion de tamano del 67-71%.
 
-La aportación principal de este repositorio es la calibración con una matriz de importancia (imatrix) específica de audio, construida con 93 clips multilingües libres de fugas en más de 10 idiomas. El resultado son cuantizaciones que reducen el tamaño entre un 69 % y un 74 % respecto a F16 manteniendo una precisión casi equivalente: el tier Q4_K_M ocupa 1.259,9 MB y presenta un WER macro de 4,34 % en el conjunto FLEURS de 6 idiomas, solo 0,10 puntos porcentuales por encima de la referencia F16.
+El modelo resuelve transcripcion de voz multilingue (ingles, chino, aleman, frances, espanol, italiano, ruso, japones y coreano) tanto en modo streaming en tiempo real con fragmentos de 80 a 2000 ms como en modo offline. Se distribuye en dos variantes equivalentes sin perdida: un GGUF de archivo unico con los sidecars de tokenizer y configuracion embebidos para transcribe.cpp y audio.cpp, y un par separado LM + mmproj para llama.cpp (llama-mtmd-cli y llama-server).
 
-Cada tier se distribuye en dos formatos equivalentes sin pérdida: un GGUF único con los sidecars de tokenizador y configuración embebidos, listo para streaming nativo en transcribe.cpp y audio.cpp, y un par dividido (LM + proyector multimodal) para transcripción offline con llama.cpp. El repositorio acumula unas 38.900 descargas, lo que lo convierte en una opción práctica para desplegar ASR multilingüe en hardware modesto.
+Es relevante ahora porque demuestra que un modelo ASR de 1.7B puede ejecutarse en CPU y CUDA con un peso de 1,19-1,32 GB y un WER del 4,37-4,52% en FLEURS de 6 idiomas, superando en mas de 2,4 puntos porcentuales a la variante 0.6B cuantizada, lo que lo hace viable para despliegues en produccion con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de reconocimiento de voz basado en Qwen3-ASR (LLM multimodal con proyector de audio tipo clip); arquitectura interna detallada no disponible |
-| Parámetros totales | 1,7 B (modelo base Confucius4-R2T2) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M, Q3_K_M (también referencias F16 y Q8_0 para comparación) |
-| Idiomas soportados | Multilingüe: inglés, chino, alemán, francés, español, italiano, ruso, japonés y coreano (10+ idiomas en la imatrix) |
-| Licencia | netease-youdao-model-use-license-agreement (licencia "other" del modelo base) |
-| Formato de pesos | GGUF (formato audiocpp de archivo único y par dividido LM + mmproj para llama.cpp) |
+| Arquitectura | Derivada de Qwen3-ASR (transformer multimodal con proyector de audio tipo clip) |
+| Parametros totales | 1.7B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q3_K_M (con embeddings atados en Q5_1); F16 y Q8_0 como referencia del modelo base |
+| Idiomas soportados | Multilingue: en, zh, de, fr, es, it, ru, ja, ko |
+| Licencia | netease-youdao-model-use-license-agreement (other) |
+| Formato de pesos | GGUF (single-file streaming audiocpp y split llama.cpp LM + mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Confucius4-R2T2-1.7B de NetEase Youdao, un sistema ASR construido sobre la arquitectura Qwen3-ASR: un modelo de lenguaje multimodal que procesa audio mediante un proyector tipo clip (mmproj) y genera la transcripción como texto. En el repositorio GGUF, el LM se etiqueta como `qwen3vl` y el proyector como `clip`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base Confucius4-R2T2 emplea una arquitectura de reconocimiento de voz derivada de Qwen3-ASR, con un codificador de audio acoplado a un modelo de lenguaje mediante un proyector multimodal (mmproj de tipo clip). En esta distribucion GGUF los tensores se cuantizan con una matriz de importancia (imatrix) calibrada especificamente sobre 93 clips de audio multilingues sin fuga, cubriendo mas de 10 idiomas. Las capas criticas para la precision acustica se protegen: en Q3_K_M se usan Q3_K para gate/up, se preservan outliers en L2 y L24-27, v_proj en Q6_K y el puente de audio en F16. Los embeddings atados se almacenan en Q5_1 para compatibilidad con el kernel GET_ROWS de CUDA en audio.cpp.
 
-La innovación técnica del repositorio es la cuantización calibrada con una imatrix de habla: 93 clips multilingües "leak-free" que cubren más de 10 idiomas, precomputados en un archivo `.timx`. Esta calibración protege los outliers de capas concretas (L2 y L24–27), mantiene `v_proj` en Q6_K y conserva el puente de audio en F16, lo que explica la reducción de WER frente a cuantizaciones estáticas. El tier Q4_K_M mejora en 0,90 puntos porcentuales el WER global de la versión estática de septiembre de 2026 y en 2,50 puntos porcentuales el ruso, quedando a 0,10 puntos porcentuales de F16.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base. La innovacion tecnica destacable de esta version es la cuantizacion guiada por imatrix de audio, que reduce el WER respecto a cuantizaciones estaticas: Q4_K_M pasa de 5,24% a 4,37% en FLEURS de 6 idiomas y Q3_K_M llega a 4,52% con 1.194,4 MB, quedando a +0,13 y +0,28 puntos porcentuales de F16 respectivamente.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) multilingüe en 9 idiomas declarados: inglés, chino, alemán, francés, español, italiano, ruso, japonés y coreano.
-- Detección automática de idioma sin necesidad de indicar pistas de idioma (modo auto-detect evaluado con decodificación greedy).
-- Streaming en tiempo real con fragmentos de audio de 80 a 2.000 ms mediante transcribe.cpp y audio.cpp.
-- Transcripción offline con llama-mtmd-cli y llama-server (con `--jinja`) usando el par LM + mmproj.
-- Ejecución en CPU (`-ngl 0`) y en GPU CUDA (`-ngl 99`) verificada con llama.cpp estándar.
-- No se documentan capacidades de tool calling, agentes, visión, matemáticas ni generación de texto general: el pipeline es exclusivamente `automatic-speech-recognition`.
+- Reconocimiento automatico del habla multilingue en 9 idiomas (en, zh, de, fr, es, it, ru, ja, ko) con deteccion automatica de idioma sin pistas.
+- Transcripcion en streaming en tiempo real con fragmentos de 80 a 2000 ms mediante transcribe.cpp y audio.cpp.
+- Transcripcion offline mediante llama-mtmd-cli y llama-server con --jinja.
+- Cuantizacion con imatrix especifica de audio que mantiene precision casi sin perdida respecto a F16.
+- Ejecucion en CPU y CUDA, con correccion especifica para el kernel GET_ROWS de CUDA.
+- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de vision o generacion de texto general: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción en tiempo real de reuniones y videollamadas: el GGUF único con sidecars embebidos permite streaming con chunks de 80–2.000 ms en transcribe.cpp, adecuado para subtitulado en vivo con latencia baja y consumo de memoria de alrededor de 1,2 GB.
-- Subtitulado multilingüe de vídeo bajo demanda: el modo auto-detect sin pistas de idioma permite procesar contenido en inglés, español, francés, alemán, italiano, ruso, japonés, coreano y chino sin configurar el idioma por archivo.
-- Atención al cliente por voz: con 1,26 GB de huella en Q4_K_M se puede desplegar en un servidor modesto para transcribir llamadas y alimentar un pipeline de análisis de sentimiento o resumen posterior.
-- Servicios de transcripción offline en el borde (edge): el par Q3_K_M de 1.060,1 MB cabe en dispositivos con alrededor de 1,5 GB de RAM libre y funciona en CPU con llama-mtmd-cli, útil para grabadoras o dispositivos sin GPU.
-- Generación de actas y notas de reuniones en entornos corporativos con privacidad: la ejecución local con llama-server evita enviar audio a servicios externos, y el WER de 4,34 % en 6 idiomas es suficiente para documentos revisables.
-- Investigación en ASR multilingüe: el repositorio incluye recetas, scripts, la imatrix `.timx` y registros completos de benchmarks, lo que facilita reproducir resultados y comparar cuantizaciones sobre FLEURS.
-- Integración en pipelines de accesibilidad: transcripción de audio a texto para personas con discapacidad auditiva en aplicaciones de escritorio o web, con soporte de nueve idiomas y detección automática.
+- Transcripcion de reuniones y llamadas en tiempo real: el modelo procesa fragmentos de 80 a 2000 ms en streaming con deteccion automatica de idioma, adecuado para actas automaticas multilingues en entornos corporativos.
+- Subtitulado en directo de video o retransmisiones: la latencia baja del modo streaming y el soporte de 9 idiomas permiten generar subtitulos sincronizados sin indicar el idioma de origen.
+- Atencion al cliente por voz: integrado en pipelines de ASR sobre CPU, transcribe llamadas en espanol, ingles, aleman, frances, italiano, ruso, japones, coreano y chino con un peso de 1,3 GB.
+- Transcripcion offline de archivos de audio en servidores sin GPU: el par llama.cpp (LM + mmproj) se ejecuta con llama-mtmd-cli en CPU con -ngl 0, util para procesar lotes de grabaciones.
+- Sistemas embebidos y edge computing: la variante Q3_K_M de 1.194 MB cabe en dispositivos con poca memoria y mantiene un WER del 4,52% en FLEURS, viable para asistentes de voz locales.
+- Pipelines de analisis de contenido multilingue: transcripcion de podcasts, entrevistas o archivos de archivo en varios idiomas con deteccion automatica, para posterior indexacion o busqueda.
+- Evaluacion comparativa de modelos ASR: los logs de benchmark y la imatrix precalculada (.timx) permiten reproducir y comparar cuantizaciones en investigacion.
 
 ## Benchmarks y rendimiento
 
-Evaluación en FLEURS completo de 6 idiomas (4.733 enunciados: en 647, de 862, fr 676, es 908, it 865, ru 775), modo auto-detect, sin pistas de idioma, decodificación greedy:
+Resultados medidos en modo de deteccion automatica de idioma, sin pistas de idioma y decodificacion greedy, sobre FLEURS de 6 idiomas (4.733 enunciados) y eval600 (N=600):
 
-| Modelo | Tamaño (MB) | EN | DE | FR | ES | IT | RU | Macro 6 idiomas | Δ vs F16 | Vacíos / bucles |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16/F16 referencia | 4.092,1 | 3,35 % | 4,30 % | 4,83 % | 3,43 % | 2,77 % | 6,78 % | 4,24 % | 0,00 pp | 0 / 0 |
-| Q8_0 referencia | 2.477,5 | 3,29 % | 4,21 % | 4,80 % | 3,43 % | 2,84 % | 7,03 % | 4,27 % | +0,03 pp | 0 / 0 |
-| r2t2-1.7b-q4_k_m.gguf | 1.259,9 | 3,43 % | 4,52 % | 5,05 % | 3,47 % | 3,00 % | 6,60 % | 4,34 % | +0,10 pp | 0 / 0 |
-| r2t2-1.7b-q3_k_m.gguf | 1.063,1 | 3,57 % | 5,27 % | 5,64 % | 3,89 % | 3,52 % | 7,40 % | 4,88 % | +0,64 pp | 0 / 0 |
+| Modelo | Tamano (MB) | FLEURS 6 idiomas | eval600 | Diferencia vs F16 |
+|---|---:|---:|---:|---:|
+| F16 (referencia) | 4.090 | 4,24% (0,13 pp por encima de Q4_K_M) | 4,24% | — |
+| Q4_K_M | 1.318,2 | 4,37% | 4,06% | +0,13 pp |
+| Q3_K_M | 1.194,4 | 4,52% | 4,41% | +0,28 pp |
+| Q4_K_M anterior (septiembre 2026) | 1.186,9 | 5,24% | no disponible | +1,00 pp |
+| 0.6B F16 | 1.580,9 | 7,02% | no disponible | — |
+| 0.6B Q8_0 | 997,4 | 7,01% | no disponible | — |
 
-En el subconjunto `eval600` (N=600), el Q4_K_M obtiene 4,10 % (−0,14 pp frente a F16) y el Q3_K_M 4,67 % (+0,43 pp). El repositorio incluye intervalos de confianza bootstrap al 95 % y registros JSON completos en `BENCHMARKS.md`.
+Desglose por idioma de FLEURS (en 647, de 862, fr 676, es 908, it 865, ru 775): los datos completos por idioma no estan disponibles en la informacion proporcionada; la model card indica una mejora de -2,31 pp en ruso para Q4_K_M respecto a la version anterior.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1,3–1,5 GB para Q4_K_M (archivo de 1.259,9 MB más overhead de contexto y activaciones) y 1,1–1,3 GB para Q3_K_M (1.063,1 MB).
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100, aunque el tamaño no aprovecha aceleradores de gama alta.
-- Cabe en GPU de consumo: sí, en tarjetas con 2 GB o más de VRAM; también en CPU con `-ngl 0`.
-- Opciones de despliegue: llama-mtmd-cli y llama-server (con `--jinja`) para modo offline con el par LM + mmproj; transcribe.cpp y audio.cpp para streaming en tiempo real con el GGUF único; no se menciona soporte de vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no se publican cifras concretas de latencia ni de throughput; el formato de streaming admite chunks de 80–2.000 ms, lo que sugiere latencia de decodificación en ese orden para modo streaming.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB para Q4_K_M y 1,2 GB para Q3_K_M, mas el overhead del runtime (audio.cpp o llama.cpp) y los buffers de audio.
+- GPU recomendadas: cualquier GPU CUDA con al menos 2 GB de VRAM; funciona en RTX 4090, A100, H100 y GPUs de gama media como RTX 3060. El kernel GET_ROWS de CUDA requiere embeddings en Q5_1, ya corregido en ambos archivos.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 2 GB o mas de VRAM.
+- Opciones de despliegue: transcribe.cpp y audio.cpp para streaming en tiempo real (CPU y CUDA); llama.cpp con llama-mtmd-cli y llama-server (--jinja) para modo offline; la variante Q3_K_M requiere el PR #1727 de audio.cpp para los tipos de peso Q3_K/Q5_1/IQ4_XS.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el modo streaming admite fragmentos de 80 a 2000 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño desplegado | Contexto | WER FLEURS 6 idiomas | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---|---|
-| Confucius4-R2T2-1.7B Q4_K_M (este repo) | 1,7 B | 1.259,9 MB | No disponible | 4,34 % | netease-youdao-model-use-license-agreement | GGUF en Hugging Face |
-| Confucius4-R2T2-1.7B Q3_K_M (este repo) | 1,7 B | 1.063,1 MB | No disponible | 4,88 % | netease-youdao-model-use-license-agreement | GGUF en Hugging Face |
-| Confucius4-R2T2-0.6B F16 (repo complementario) | 0,6 B | 1.580,9 MB | No disponible | 7,02 % | netease-youdao-model-use-license-agreement | GGUF en Hugging Face |
-| Confucius4-R2T2-0.6B Q8_0 (repo complementario) | 0,6 B | 997,4 MB | No disponible | 7,01 % | netease-youdao-model-use-license-agreement | GGUF en Hugging Face |
-| Confucius4-R2T2-1.7B F16 (referencia) | 1,7 B | 4.092,1 MB | No disponible | 4,24 % | netease-youdao-model-use-license-agreement | Pesos originales en Hugging Face |
+| Modelo | Parametros | Tamano | FLEURS 6 idiomas | Idiomas | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|---|
+| Confucius4-R2T2-1.7B Q4_K_M | 1.7B | 1.318,2 MB | 4,37% | 9 | netease-youdao-model-use-license-agreement | Hugging Face (Nairod785) |
+| Confucius4-R2T2-1.7B Q3_K_M | 1.7B | 1.194,4 MB | 4,52% | 9 | netease-youdao-model-use-license-agreement | Hugging Face (Nairod785) |
+| Confucius4-R2T2-0.6B Q8_0 | 0.6B | 997,4 MB | 7,01% | 9 | netease-youdao-model-use-license-agreement | Hugging Face (Nairod785) |
+| Confucius4-R2T2-0.6B F16 | 0.6B | 1.580,9 MB | 7,02% | 9 | netease-youdao-model-use-license-agreement | Hugging Face (Nairod785) |
 
-No se han publicado comparativas con modelos ASR de otros fabricantes en la información disponible.
+No se dispone de comparativas con otros modelos ASR de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el modelo se distribuye bajo la NetEase Youdao Model Use License Agreement, no una licencia open source estándar; es necesario revisar sus términos antes de cualquier uso comercial.
-- Obra derivada: según la sección 4.1(a) de la licencia, las modificaciones introducidas en esta cuantización no están avaladas ni garantizadas por el titular original, que declina toda responsabilidad sobre la obra derivada.
-- Idiomas: aunque la imatrix cubre más de 10 idiomas, la evaluación publicada solo cubre 6 (en, de, fr, es, it, ru); el rendimiento en chino, japonés y coreano no está cuantificado en la información disponible.
-- Riesgo de alucinación: en ASR se manifiesta como transcripciones vacías o bucles de repetición; los benchmarks reportan 0 casos en los tiers publicados, pero no se garantiza en audio ruidoso o fuera de dominio.
-- Calibración específica: la imatrix se construyó con 93 clips; dominios muy alejados del conjunto de calibración (acentos fuertes, jerga técnica, audio telefónico de baja calidad) pueden degradar el WER.
-- Longitud de contexto no documentada: no se especifica la duración máxima de audio procesable en una sola pasada ni el contexto del LM.
-- Compatibilidad: el GGUF único de streaming requiere transcribe.cpp o audio.cpp; el tier Q3_K_M necesita una PR de cuantización extendida para funcionar en audio.cpp estándar.
-- El repositorio fue renombrado en diciembre de 2026 desde `Nairod785/Confucius4-R2T2-Q4_K_M-GGUF`; instalaciones fijadas a commits antiguos dependen de la redirección automática de Hugging Face.
+- Licencia restrictiva: netease-youdao-model-use-license-agreement (other); es necesario revisar los terminos para uso comercial. La seccion 4.1(a) declara que las modificaciones de esta obra derivada no estan respaldadas ni garantizadas por el titular original.
+- La cuantizacion introduce una degradacion minima pero medible: +0,13 pp en Q4_K_M y +0,28 pp en Q3_K_M frente a F16 en FLEURS.
+- La variante Q3_K_M requiere audio.cpp PR #1727 para los tipos de peso Q3_K/Q5_1/IQ4_XS; sin el, solo Q4_K_M es plenamente compatible con todas las herramientas.
+- El modelo es exclusivamente ASR: no genera texto libre, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de alucinacion en transcripcion: como todo modelo ASR, puede producir texto plausible en audio ruidoso o silencios; no se han publicado tasas de alucinacion.
+- La longitud de contexto no esta documentada, lo que limita planificar audios muy largos sin segmentacion.
+- La informacion por idioma de FLEURS no esta completa en la model card; la cobertura reportada se centra en 6 idiomas aunque se declaran 9.
+- Los archivos subidos el 15-16 de diciembre de 2026 antes de la revision con embeddings Q5_1 deben descargarse de nuevo para funcionar en CUDA con audio.cpp.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Nairod785/Confucius4-R2T2-1.7B-GGUF
 - Modelo base: https://huggingface.co/netease-youdao/Confucius4-R2T2
-- Repositorio complementario 0.6B: https://huggingface.co/Nairod785/Confucius4-R2T2-0.6B-GGUF
+- Repositorio hermano 0.6B: https://huggingface.co/Nairod785/Confucius4-R2T2-0.6B-GGUF
 - audio.cpp: https://github.com/0xShug0/audio.cpp
-- Benchmarks detallados: `BENCHMARKS.md` en el repositorio de Hugging Face
-- Licencia: `LICENSE` en el repositorio de Hugging Face
+- PR de audio.cpp #1727: https://github.com/0xShug0/audio.cpp/pull/1727
+- Benchmarks completos: BENCHMARKS.md dentro del repositorio de Hugging Face
+- Licencia: LICENSE dentro del repositorio de Hugging Face

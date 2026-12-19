@@ -2,91 +2,87 @@
 
 ## Resumen
 
-X-Gaussian es un método de reconstrucción y síntesis de vistas novedosas para imagen de rayos X y tomografía computarizada (CT), presentado en ECCV 2024 por Cai Yuanhao y colaboradores. No es un modelo de lenguaje: es un pipeline de reconstrucción 3D basado en *3D Gaussian Splatting* con un módulo de radiación diferenciable que modela la física de atenuación de rayos X, lo que permite reconstruir volúmenes CT directamente desde proyecciones 2D y renderizar vistas X-ray sintéticas desde ángulos arbitrarios.
+X-Gaussian es un modelo de reconstrucción 3D y síntesis de vistas novedosas (novel view synthesis) para imágenes de rayos X y tomografía computarizada (CT), presentado en ECCV 2024 por Cai Yuanhao. Se basa en 3D Gaussian Splatting adaptado al dominio de rayos X mediante un módulo de "radiative Gaussian splatting" que modela la atenuación de rayos X en lugar de la emisión de luz visible.
 
-El repositorio de Hugging Face (0,6 GB) contiene los pesos entrenados para cinco escenas CT (chest, foot, head, abdomen, pancreas) más tres escaneos reales, junto con el código PyTorch necesario para inferencia y optimización. La relevancia práctica está en que sustituye parte del coste computacional de la reconstrucción iterativa clásica (FBP, SART) por una representación explícita de gaussianas optimizable por gradiente, con tiempos de convergencia notablemente menores según los autores.
+El repositorio de Hugging Face (CaiYuanhao/X-Gaussian, 0.6 GB) incluye pesos entrenados para 5 escenas CT y 3 escaneos reales, orientados tanto a la síntesis de vistas X-ray desde ángulos nuevos como a la reconstrucción 3D directa de volúmenes CT. Es relevante porque propone una alternativa basada en splatting explícito a los métodos volumétricos implícitos (NeRF, NeuS) para imagen médica, con tiempos de optimización e inferencia sensiblemente menores.
 
-Es una herramienta de nicho para imagen médica e inspección no destructiva, no un modelo generativo de propósito general. Su licencia Apache 2.0 facilita el uso comercial, aunque el dominio de aplicación (datos clínicos) impone sus propias restricciones regulatorias.
+No es un modelo de lenguaje: no procesa texto ni tiene parámetros en el sentido de un LLM. Las filas de la tabla de especificaciones que no aplican se marcan como "no disponible" o "no aplica".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | 3D Gaussian Splatting con renderizador radiativo diferenciable (X-ray) |
-| Parametros totales | no disponible (depende del número de gaussianas por escena; no se publica cifra agregada) |
+| Arquitectura | 3D Gaussian Splatting adaptado a rayos X (radiative Gaussian splatting) |
+| Parametros totales | no disponible (representación por gaussianas por escena, no pesos fijos de red) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de secuencia de texto) |
-| Tipos de cuantizacion | no disponible (pesos en precisión completa PyTorch; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Longitud de contexto | no aplica (modelo de visión 3D, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoints PyTorch (`.pth`); repo de 0,6 GB |
-| Libreria | PyTorch |
-| Escenas incluidas | 5 escenas CT + 3 escaneos reales |
+| Formato de pesos | checkpoints PyTorch (.pth, librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-X-Gaussian representa el volumen mediante un conjunto de gaussianas 3D con posición, covarianza, opacidad y coeficientes de atenuación. Un renderizador radiativo diferenciable proyecta estas gaussianas a lo largo de los rayos X aplicando la ley de Beer-Lambert, de modo que la imagen sintética se obtiene integrando la atenuación acumulada. Esto permite optimizar la representación directamente contra proyecciones reales mediante descenso de gradiente, sin necesidad de reconstrucción volumétrica intermedia.
+X-Gaussian adapta el paradigma de 3D Gaussian Splatting al dominio de rayos X. En lugar de modelar la radiación emitida (como en splatting para luz visible), representa cada gaussiana con atributos de atenuación y densidad, y proyecta las gaussianas sobre el detector simulando la física de absorción de rayos X. La optimización es por escena: se ajustan las posiciones, covarianzas y coeficientes de atenuación de las gaussianas para minimizar el error de reproyección frente a las proyecciones X-ray de entrada.
 
-El entrenamiento se realiza por escena (no es un modelo fundacional preentrenado en un corpus masivo): se optimizan las gaussianas a partir de un conjunto de proyecciones X-ray o sinogramas CT. La innovación principal es el módulo de radiación diferenciable, que sustituye el renderizado óptico estándar de 3DGS por un modelo físico de atenuación, y un esquema de inicialización/crecimiento de gaussianas adaptado a la geometría cónica de rayos X. La model card no detalla el número de iteraciones, la composición exacta de los datasets ni si se emplea regularización adicional; esos datos deben consultarse en el paper (arXiv:2403.04116).
+El entrenamiento se realiza por escena sobre conjuntos de proyecciones X-ray (5 escenas CT y 3 escaneos reales según la model card). No se dispone de información sobre número de tokens, composición del dataset ni uso de RLHF/DPO, ya que no es un modelo de lenguaje. La innovación principal es el módulo de splatting radiativo que permite síntesis de vistas X-ray y reconstrucción CT 3D directa con un coste computacional menor que los enfoques volumétricos implícitos.
 
 ## Capacidades
 
-- Reconstrucción 3D directa de volúmenes CT a partir de proyecciones 2D, sin paso intermedio de retroproyección filtrada.
-- Síntesis de vistas X-ray novedosas desde ángulos no observados durante la optimización.
-- Renderizado de volúmenes anatómicos (tórax, pie, cabeza, abdomen, páncreas) y de escaneos reales.
-- Optimización por escena con convergencia por gradiente sobre la representación gaussiana.
-- Exportación de la representación para visualización y renderizado en tiempo interactivo una vez optimizada.
+- Síntesis de vistas novedosas (novel view synthesis) en rayos X desde ángulos no observados.
+- Reconstrucción 3D directa de volúmenes CT a partir de proyecciones X-ray.
+- Renderizado de escenas 3D representadas como gaussianas con atributos de atenuación.
+- Optimización por escena sobre proyecciones de entrada (no es un modelo generativo de propósito general).
+- Aplicable a escenas médicas (tórax, pie, cabeza, abdomen, páncreas) y objetos (piña, concha marina) según los ejemplos de la model card.
 - No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reconstrucción CT acelerada en investigación: optimizar el volumen directamente desde sinogramas reducidos para estudiar protocolos de baja dosis, aprovechando que el renderizador radiativo evita la retroproyección filtrada completa.
-- Síntesis de vistas X-ray para aumento de datos: generar proyecciones desde ángulos arbitrarios a partir de un escaneo existente para entrenar detectores o segmentadores con más variedad angular.
-- Inspección no destructiva industrial: reconstruir piezas metálicas o componentes electrónicos desde proyecciones X-ray y renderizar vistas internas para detectar poros o grietas.
-- Docencia y visualización anatómica: renderizar volúmenes de tórax, cabeza o abdomen de forma interactiva para material formativo, usando las cinco escenas CT incluidas.
-- Validación de algoritmos de reconstrucción: usar las escenas de referencia como *ground truth* sintético para comparar métodos clásicos (FBP, SART) frente a enfoques basados en gaussianas.
-- Prototipado de pipelines de imagen médica: integrar el código PyTorch en flujos de experimentación con datos propios, dado que la licencia Apache 2.0 permite modificación y uso comercial.
-- Investigación en *novel view synthesis* aplicada a rayos X: extender el método a nuevas geometrías de escaneo o modalidades (CBCT, fluoroscopia) partiendo del código liberado.
+- Reconstrucción CT 3D en imagen médica: a partir de un conjunto de proyecciones X-ray de un paciente, optimizar las gaussianas para obtener un volumen 3D utilizable en planificación quirúrgica o radioterapia, con menor coste que reconstrucciones iterativas clásicas.
+- Síntesis de vistas X-ray para aumento de datos: generar proyecciones desde ángulos nuevos para entrenar o validar detectores de patologías sin adquirir más radiación.
+- Inspección industrial no destructiva: reconstruir piezas (p. ej. objetos metálicos o compuestos) a partir de radiografías y renderizar vistas internas para detectar defectos.
+- Docencia y visualización médica: renderizar volúmenes CT interactivos a partir de proyecciones para formación de radiólogos.
+- Investigación en tomografía de baja dosis: evaluar la calidad de reconstrucción con menos proyecciones de las habituales, comparando frente a métodos volumétricos implícitos.
+- Prototipado de pipelines de visión 3D: integrar el checkpoint en un flujo PyTorch para experimentar con splatting radiativo en nuevos dominios (materiales, seguridad, arqueología).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (ECCV 2024, arXiv:2403.04116) para las métricas cuantitativas (PSNR, SSIM, LPIPS y tiempos de convergencia), que no se reproducen en el repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; depende del número de gaussianas y de la resolución de renderizado. El repo pesa 0,6 GB, lo que da una cota inferior del espacio de pesos, pero el consumo en inferencia/optimización es mayor.
-- GPU recomendadas: no especificadas por el autor. Por la naturaleza del método (optimización por gradiente con renderizado diferenciable), se requiere una GPU NVIDIA con soporte CUDA; una RTX 3090/4090 (24 GB) es un punto de partida razonable para escenas de tamaño moderado, y A100/H100 para volúmenes grandes o barridos de hiperparámetros.
-- ¿Cabe en GPU de consumo? Probablemente sí para las escenas incluidas en una GPU de 24 GB, aunque no hay confirmación oficial; verificar en el repositorio de GitHub.
-- Opciones de despliegue: PyTorch nativo (scripts del repositorio de GitHub) y demo en Hugging Face Spaces. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo ocupa 0.6 GB en disco, pero el consumo en GPU depende del número de gaussianas por escena y de la resolución de renderizado.
+- GPU recomendadas: no disponibles en la información proporcionada; al ser un modelo PyTorch de splatting 3D, se espera compatibilidad con GPU NVIDIA con CUDA, pero no se especifican modelos concretos.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: PyTorch (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo). Existe una demo en Hugging Face Spaces.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Representación | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| X-Gaussian | Gaussian splatting radiativo para X-ray/CT | Gaussianas 3D + renderizador de atenuación | Apache 2.0 | Pesos y código públicos |
-| NeRF-based CT (p. ej. variantes de NeRF médico) | Campos de radiancia neuronales para reconstrucción | MLP implícita | variable según implementación | Código público en su mayoría |
-| FBP / SART clásicos | Reconstrucción analítica e iterativa | Volumen voxelizado | dominio público / libre | Implementaciones múltiples (ASTRA, TIGRE) |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| X-Gaussian | Splatting 3D para rayos X | no disponible | no aplica | no disponible | Apache 2.0 | Hugging Face + GitHub |
+| NeRF / NeuS (genéricos) | Volumétrico implícito | no disponible | no aplica | no disponible | variable | múltiples repos |
+| 3D Gaussian Splatting original | Splatting 3D para luz visible | no disponible | no aplica | no disponible | no comercial (según versión) | GitHub |
 
-La comparación cuantitativa de rendimiento (PSNR, tiempo de convergencia) no está disponible en la información proporcionada y debe extraerse del paper.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparativa se limita a categoría y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo fundacional: no admite prompts de texto, tool calling ni razonamiento; cualquier uso fuera de reconstrucción/síntesis X-ray es inadecuado.
-- El modelo se optimiza por escena; no generaliza a un volumen nuevo sin reoptimizar, lo que limita su uso como servicio preentrenado.
-- Los pesos incluidos cubren cinco escenas CT y tres escaneos reales; su aplicabilidad a otras anatomías o geometrías no está garantizada.
-- Riesgo de artefactos de reconstrucción con pocas proyecciones o geometrías fuera de distribución; validar siempre contra *ground truth* o reconstrucción clásica.
-- Uso clínico: a pesar de la licencia Apache 2.0, cualquier aplicación diagnóstica requiere validación regulatoria (MDR en la UE, FDA en EE. UU.); el modelo no está certificado como dispositivo médico.
-- Sesgos: los datasets de entrenamiento pueden sobrerrepresentar determinadas anatomías o poblaciones; no se documenta composición demográfica.
-- No se documentan cuantizaciones ni formatos optimizados para despliegue en producción.
+- No es un modelo de lenguaje: no debe evaluarse con métricas de LLM ni usarse para tareas de texto.
+- Requiere optimización por escena; no generaliza a escenas nuevas sin reentrenamiento.
+- Los datos de entrenamiento son escenas concretas (5 CT + 3 escaneos reales); el rendimiento en otras anatomías u objetos no está garantizado.
+- Riesgo de artefactos de reconstrucción en proyecciones escasas o con ruido; no se documentan métricas de robustez.
+- Uso médico: no se indica validación clínica ni certificación; no debe usarse en diagnóstico sin supervisión profesional.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las dependencias del código (p. ej. librerías de splatting) por posibles restricciones adicionales.
+- No se especifican sesgos ni limitaciones idiomáticas por no ser modelo de texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CaiYuanhao/X-Gaussian
-- Dataset: https://huggingface.co/datasets/CaiYuanhao/X-Gaussian
-- Demo: https://huggingface.co/spaces/CaiYuanhao/X-Gaussian
+- Hugging Face (modelo): https://huggingface.co/CaiYuanhao/X-Gaussian
+- Hugging Face (dataset): https://huggingface.co/datasets/CaiYuanhao/X-Gaussian
+- Hugging Face (demo): https://huggingface.co/spaces/CaiYuanhao/X-Gaussian
 - Paper (arXiv): https://arxiv.org/abs/2403.04116
 - Página del proyecto: https://caiyuanhao1998.github.io/project/X-Gaussian/
 - Código (GitHub): https://github.com/caiyuanhao1998/X-Gaussian
-- Artículo divulgativo (Zhihu): https://zhuanlan.zhihu.com/p/717744222
-- Hilo en X (AK): https://x.com/_akhaliq/status/1765929288044290253
+- Artículo en Zhihu: https://zhuanlan.zhihu.com/p/717744222

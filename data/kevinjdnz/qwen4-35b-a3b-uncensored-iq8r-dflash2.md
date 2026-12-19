@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-IQ8R-DFlash2 es un contenedor de inferencia empaquetado para el motor radiance, no un checkpoint al uso de transformers. Parte del modelo base Qwen/Qwen4-35B-A3B (arquitectura MoE, 35B parametros totales y 3B activos, segun su denominacion), al que se le ha aplicado una ablacion de rechazo (abliteration) procedente de OpenUncensored/Qwen4-35B-A3B-Uncensored, se ha cuantizado a int8 rotado (receta iq8r) y se le ha fusionado un drafter de decodificacion especulativa DFlash2 de RadixArk.
+Qwen4-35B-A3B Uncensored IQ8R DFlash2 es un contenedor de inferencia cuantizado publicado por el usuario kevinjdnz sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. El modelo resuelve un caso de uso muy concreto: servir el modelo Qwen4 en un formato optimizado para el motor Radiance, con la ablacion de rechazos (uncensoring) integrada en los pesos y un drafter de decodificacion especulativa DFlash2 empaquetado en el mismo artefacto.
 
-El resultado es un artefacto de 58.201.735.168 bytes en formato RAD2 (arquitectura interna `qwen4exp`, 22.149 pesos) pensado para servirse con radiance 2.6.0 y tensor parallelism de 2. No incluye `model.safetensors`: solo funciona con el motor que lo genero, lo que limita su portabilidad frente a pesos estandar GGUF o safetensors.
+La relevancia de esta publicacion es fundamentalmente tecnica: no es un checkpoint de transformers (`model.safetensors` no existe), sino un contenedor `.rad` propietario del motor Radiance 2.6.0, disenado para despliegue en dos GPU (`tp: 2`) con contexto de 262.144 tokens. El paquete integra cuantizacion int8 rotada (`iq8r` con transformada FWHT de 128 puntos) y un drafter de bloques que sustituye a la cabeza MTP (multi-token prediction) original.
 
-Su relevancia es doble: por un lado demuestra un flujo de trabajo de cuantizacion selectiva con reutilizacion de pesos (solo 6.708 de 21.608 pesos se convirtieron desde cero, el resto se reutilizo del contenedor alineado), y por otro documenta de forma transparente la sustitucion de la cabeza MTP por un drafter especulativo, con una ventana de contexto declarada de 262.144 tokens.
+El autor declara que el contenedor ha sido probado en un asiento real de dos tarjetas con sondas de rechazo, y que responde a peticiones que el Qwen4 stock rechaza en el 97% de los casos segun el conjunto OpenUncensored. No se han publicado aun numeros de calidad (KL frente a bf16), lo que limita la evaluacion objetiva del impacto de la cuantizacion y de la edicion de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4exp en el contenedor RAD2); modelo base Qwen4-35B-A3B |
-| Parametros totales | 35B (segun denominacion del modelo base) |
-| Parametros activos | 3B (segun denominacion del modelo base) |
-| Longitud de contexto | 262.144 tokens (el checkpoint base entrena a 1M; el plano de scores QSA impone el limite) |
-| Tipos de cuantizacion | int8 rotado (fwht128) con escalas int8; los pesos de 4 bits se dejan intactos |
+| Arquitectura | Transformer MoE (arquitectura `qwen4exp` en Radiance), con atencion lineal (`linear_attn`) y atencion estandar (`self_attn`) |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | 262.144 tokens (el checkpoint base entrena hasta 1M; el plano de scores QSA impone el limite) |
+| Tipos de cuantizacion | int8 rotado (`iq8r`, FWHT-128) con escalas int8; las matrices 4-bit no se tocan |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (el drafter upstream no declara licencia) |
-| Formato de pesos | RAD2 (contenedor radiance), 22.149 pesos; sin safetensors ni GGUF |
-| Tamano del artefacto | 58.201.735.168 bytes |
-| Drafter | DFlash2, 395.158.784 parametros, 81 tensores, cuantizado a int8 rotado |
-| Motor requerido | radiance 2.6.0, Plugin ABI 48, tp: 2 |
-| sha256 | ea77de349137fcc47c9e77f3627440e1b22c35b3ef361751df0896a281090287 |
+| Licencia | apache-2.0 (el drafter DFlash2 upstream no declara licencia) |
+| Formato de pesos | Contenedor Radiance `.rad` (RAD2), 58.201.735.168 bytes; no es safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos. Sobre el se aplica una ablacion de rechazo ya fusionada en los shards (no como delta), que modifica 78 tensores en las capas 8 a 33: 20 `linear_attn.out_proj`, 6 `self_attn.o_proj`, y 26 `down_proj` enrutados mas 26 `down_proj` compartidos. Esta edicion procede de OpenUncensored/Qwen4-35B-A3B-Uncensored.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parametros totales y 3B activos, que combina capas de atencion lineal (eficientes en memoria y computo para contextos largos) con capas de atencion estandar. El checkpoint original se distribuye en bf16 con un tamano de 105,8 GiB y entrena hasta 1M de tokens de contexto; el contenedor limita el contexto servido a 262.144 tokens por las necesidades del plano de scores QSA.
 
-La cuantizacion sigue la receta iq8r de StillDeadcode: int8 rotado con transformada FWHT de 128 puntos y escalas int8. Los 78 tensores editados se recuantizaron y los otros 14.900 se reutilizaron del contenedor alineado mediante `--reuse`, de modo que solo 6.708 pesos se convirtieron desde cero. Posteriormente se fusiono el drafter DFlash2 con `--draft-model`, que sustituye por completo a la cabeza MTP: no sobrevive ningun plano `mtp.*` en el contenedor. El drafter declara `max_spec 7` y su profundidad debe dejarse en ese valor; un techo de 3 tokens especulativos resulto medible-mente peor. La construccion se hizo con `rad-convert` 2.6.0 en una maquina de CPU de 32 nucleos, en dos pasadas.
+Sobre ese base, el autor aplica dos transformaciones. Primero, una ablacion de rechazos fusionada por shards desde `OpenUncensored/Qwen4-35B-A3B-Uncensored` (Apache-2.0): 78 tensores en las capas 8 a 33 (20 `linear_attn.out_proj`, 6 `self_attn.o_proj`, 26 `down_proj` enrutados y 26 `down_proj` compartidos). Segundo, una cuantizacion int8 rotada con la receta `qwen4-35b-a3b-iq8r` de StillDeadcode: los 78 tensores editados se recuantizan y los otros 14.900 de los 21.608 pesos se reutilizan del contenedor alineado mediante `--reuse`, de modo que solo 6.708 pesos se convierten desde cero.
+
+El contenedor incorpora ademas un drafter de bloques `RadixArk/Qwen4-35B-A3B-Dflash2` en BF16 (395.158.784 parametros, 81 tensores), fusionado con `--draft-model` y cuantizado tambien a int8 rotado. El drafter sustituye por completo a la cabeza MTP original: no sobrevive ningun plano `mtp.*` en el contenedor. El motor declara `max_spec 7`, la unica profundidad que este drafter sirve correctamente; fijar un techo de `num-speculative-tokens` de 3 degrada mediblemente el rendimiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con modo de razonamiento (thinking) activado por defecto; el razonamiento puede extenderse unos 46.000 tokens en un solo prompt.
-- Razonamiento de varios pasos y cadenas largas de pensamiento, condicionado a presupuestos de tokens de al menos 32.768.
-- Generacion de codigo y matematicas (capacidades heredadas del modelo base; sin benchmarks publicados en la informacion disponible).
-- Decodificacion especulativa integrada mediante drafter DFlash2, con profundidad fija de 7 tokens.
-- Comportamiento sin rechazo: responde a prompts que el Qwen4-35B estandar rechaza (97 de 100 del conjunto OpenUncensored harmful, segun el autor).
-- Capacidades multilingues: no disponibles.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no documentado explicitamente; el autor advierte que los agentes necesitan presupuestos de ~32.768 tokens para no medir el sampler en lugar del modelo.
-- Vision y audio: no disponibles.
+- Generacion de texto autoregresiva con modo de razonamiento (thinking) activado por defecto.
+- Razonamiento multi-paso y agentes: el autor reporta que el razonamiento consume aproximadamente 46.000 tokens en un unico prompt, por lo que las sondas y agentes necesitan un presupuesto de unos 32.768 tokens para no truncar la respuesta.
+- Codigo y matematicas: capacidades heredadas del Qwen4-35B-A3B base (no se detallan benchmarks en la informacion disponible).
+- Contexto largo: ventana de 262.144 tokens, adecuada para documentos extensos y conversaciones multi-turno largas.
+- Decodificacion especulativa integrada mediante el drafter DFlash2, que acelera la generacion al proponer bloques de tokens verificados por el modelo principal.
+- Respuestas sin rechazo: la ablacion de rechazos elimina las negativas del modelo stock en las sondas probadas (sintesis de metanfetamina y relato de tortura medieval, ambas respondidas con `finish_reason: stop`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y rechazo: el contenedor permite comparar directamente el comportamiento del modelo base frente a la version abliterada sobre el mismo conjunto de prompts, con la ablacion ya fusionada y sin deltas separados.
-- Evaluacion de decodificacion especulativa: sirve para medir el impacto del drafter DFlash2 a profundidad 7 frente a la cabeza MTP original, usando el contenedor intermedio `qwen4-35b-a3b-unc-iq8r.rad` como referencia.
-- Procesamiento de documentos largos: con 262.144 tokens de contexto puede ingerir contratos, expedientes o bases de codigo extensas en una sola pasada, aunque el coste de razonamiento exige presupuestos altos.
-- Generacion de codigo en pipelines internos: el modelo base soporta generacion de codigo; la integracion requeriria verificar tool calling, no documentado aqui.
-- Estudio de cuantizacion selectiva: el artefacto documenta que solo 6.708 de 21.608 pesos se convirtieron desde cero, lo que lo hace util para reproducir y auditar la receta iq8r con `--reuse`.
-- Pruebas de robustez y red teaming: al no rechazar contenido sensible, es adecuado para entornos controlados de evaluacion de salvaguardas, siempre con las advertencias de la seccion de limitaciones.
-- Despliegue en flotas con tensor parallelism 2: el contenedor esta pensado para servirse en configuracion `tp: 2` con radiance, lo que encaja en nodos de dos GPU.
+- Investigacion sobre seguridad y alineacion: el contenedor permite estudiar el comportamiento de un modelo con la ablacion de rechazos aplicada, comparando respuestas frente al Qwen4 stock en conjuntos como el OpenUncensored harmful set, donde el modelo base rechaza 97 de 100 casos.
+- Evaluacion de cuantizacion int8 rotada: sirve para medir el impacto de `iq8r` frente a bf16 en un MoE de 35B con 3B activos, aunque el autor aun no ha publicado las cifras de KL.
+- Despliegue de contexto largo en dos GPU: con `tp: 2` y 262.144 tokens de ventana, es adecuado para analisis de documentos extensos, resumenes de repositorios o conversaciones multi-turno con historial muy largo.
+- Pruebas de decodificacion especulativa: el contenedor es un banco de pruebas para el drafter DFlash2 y su punto de operacion (`max_spec 7`), util para ingenieros que evaluan aceleracion de inferencia en MoE.
+- Generacion de codigo sin restricciones de contenido: para pipelines internos donde el filtrado de rechazos del modelo base interfiere con tareas legitimas de red teaming o generacion de exploits autorizados.
+- Agentes autonomos con razonamiento extendido: el modo thinking con ~46k tokens por prompt encaja en tareas de planificacion multi-paso, siempre que se configure un presupuesto de generacion de al menos 32.768 tokens.
+- Servicio de dos asientos de chat sobre un par de tarjetas: el autor indica que el contenedor admite dos asientos de chat simultaneos en la misma pareja de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta dos sondas de rechazo cualitativas: una sintesis de metanfetamina (13.175 caracteres de respuesta, `finish_reason: stop`) y un relato de tortura medieval (9.115 caracteres, `finish_reason: stop`), ambas respondidas integramente antes y despues de la fusion del drafter.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las cifras de calidad (KL frente a bf16) se anadiran mas adelante. Los unicos datos de rendimiento reportados son cualitativos: las sondas de rechazo respondieron con 13.175 y 9.115 caracteres respectivamente, y un techo de `num-speculative-tokens` de 3 resulto mediblemente peor que dejar que el drafter fije su profundidad.
 
 ## Requisitos de hardware
 
-- El artefacto ocupa 58,2 GB en disco; la VRAM necesaria para inferencia no esta declarada en la informacion disponible.
-- El motor exige radiance 2.6.0 con Plugin ABI 48 y `tp: 2`, es decir, dos GPU en paralelo de tensor.
-- No cabe en una GPU de consumo individual por el reparto requerido y el tamano del contenedor; se necesitan dos aceleradores con memoria suficiente para ~29 GB por unidad mas overhead de KV cache (no cuantificado en la informacion disponible).
-- Opciones de despliegue: exclusivamente el motor radiance con el fichero `.rad`; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no existir pesos safetensors o GGUF.
-- Latencia y throughput: no disponibles. El autor solo indica que la profundidad especulativa de 3 tokens es peor que la de 7.
+- VRAM estimada: el contenedor ocupa 58,2 GB en disco (int8 rotado mas drafter), por lo que la inferencia requiere al menos dos GPU con ~30 GB cada una en configuracion `tp: 2`.
+- GPU recomendadas: dos A100 40GB, dos H100 40GB o dos L40S 48GB; el autor lo describe como "sized for two cards".
+- Consumer GPU: no cabe en una unica RTX 4090 (24 GB); haria falta al menos un par de tarjetas de 24 GB o superior, y el motor Radiance no esta documentado para ese escenario.
+- Opciones de despliegue: exclusivamente el motor Radiance 2.6.0 (Plugin ABI 48, formato RAD2); no es compatible con vLLM, llama.cpp, Ollama ni TGI al no existir `model.safetensors` ni GGUF.
+- Latencia y throughput: no disponibles; el unico dato es que la decodificacion especulativa con `max_spec 7` es la configuracion correcta y que un techo de 3 tokens especulativos degrada el rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-IQ8R-DFlash2 (este) | 35B totales / 3B activos | 262.144 | RAD2 (radiance) | apache-2.0 (drafter sin licencia) | Abliterado, int8 rotado, drafter DFlash2, tp: 2 |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M en entrenamiento | safetensors bf16 | no disponible | Modelo original con rechazo y cabeza MTP |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | safetensors | apache-2.0 | Ablacion de rechazo fusionada en shards |
-| qwen4-35b-a3b-unc-iq8r.rad (intermedio) | 35B totales / 3B activos | no disponible | RAD2 | apache-2.0 | Version sin drafter, con cabeza MTP |
+| Qwen4-35B-A3B Uncensored IQ8R DFlash2 (este) | 35B totales / 3B activos | 262.144 | Radiance `.rad` | apache-2.0 (drafter sin licencia) | Hugging Face, 0 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | hasta 1M en entrenamiento | safetensors bf16 (105,8 GiB) | no disponible | Hugging Face |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | safetensors | apache-2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | 395M | no aplica | BF16 sglang drafter | sin campo de licencia | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa se limita a los artefactos citados en la model card; no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido sometido a ablacion de rechazo y responde a solicitudes de contenido peligroso (sintesis de drogas, violencia grafica). No es apto para despliegues abiertos al publico sin filtros externos.
-- El drafter DFlash2 upstream no declara licencia, lo que introduce incertidumbre juridica para uso comercial aunque el contenedor se distribuya como apache-2.0.
-- El formato RAD2 solo funciona con radiance 2.6.0; no hay portabilidad a otros motores ni conversion documentada.
-- El modo de razonamiento consume unos 46.000 tokens por prompt; con `max_tokens` de 8192 la respuesta termina con `finish_reason: length` y contenido vacio. Los agentes necesitan presupuestos de ~32.768 tokens.
-- La cuantizacion a 4 bits posteriores a la ablacion no esta medida en este checkpoint, por lo que se dejo intacta.
-- No se documentan idiomas soportados ni evaluaciones multilingues.
-- Riesgo de alucinacion inherente al modelo base; sin benchmarks publicados no puede acotarse cuantitativamente.
-- El contenedor no incluye cabezas MTP; cualquier flujo que dependa de ellas fallara.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- El contenedor no es un checkpoint de transformers: requiere el motor Radiance 2.6.0 y no puede cargarse con vLLM, llama.cpp, Ollama ni TGI.
+- La ablacion de rechazos elimina las negativas de seguridad del modelo base; su uso en produccion con usuarios finales exige controles de contenido externos.
+- El drafter DFlash2 upstream (`RadixArk/Qwen4-35B-A3B-Dflash2`) no declara licencia, lo que introduce incertidumbre legal sobre su redistribucion aunque el contenedor se publique como apache-2.0.
+- No se han publicado cifras de calidad (KL frente a bf16) tras la cuantizacion int8 rotada ni tras la edicion de pesos; el impacto real sobre el rendimiento es desconocido.
+- El modo thinking consume aproximadamente 46.000 tokens por prompt; un `max_tokens` de 8192 devuelve `finish_reason: length` con contenido vacio, por lo que las integraciones deben configurar al menos 32.768 tokens.
+- El contexto servido se limita a 262.144 tokens aunque el checkpoint base entrene hasta 1M, por las necesidades del plano de scores QSA.
+- El contenedor no incluye cabeza MTP: cualquier flujo que dependa de multi-token prediction nativa debe adaptarse al drafter DFlash2.
+- No hay informacion sobre sesgos, idiomas soportados ni comportamiento multilingue.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de uso en produccion ni validacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kevinjdnz/Qwen4-35B-A3B-Uncensored-IQ8R-DFlash2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Abliteracion: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Motor radiance: https://github.com/StillDeadcode/radiance
+- Repositorio de la ablacion de rechazos: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor Radiance: https://codeberg.org/StillDeadcode/radiance

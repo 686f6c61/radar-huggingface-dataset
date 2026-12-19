@@ -2,84 +2,85 @@
 
 ## Resumen
 
-WhisperTurbo-FP MLX 4-bit es una conversión cuantizada del checkpoint WhisperTurbo-FP V48-MB (autor darkem0), un modelo de reconocimiento automático del habla (ASR) basado en la arquitectura Whisper de OpenAI y ajustado para turco. El artefacto está empaquetado en formato MLX con cuantización afín de 4 bits y tamaño de grupo 64, pensado para ejecutarse en Apple Silicon mediante la librería `mlx-whisper`.
+WhisperTurbo-FP MLX 4-bit es una conversión cuantizada del checkpoint WhisperTurbo-FP V48-MB (modelo base `darkem0/whisperturbo-fp`), orientada a reconocimiento automático del habla (ASR) en turco. El artefacto ha sido generado por el usuario darkem0 mediante cuantización afín de 4 bits con tamaño de grupo 64 sobre el formato MLX, pensado para ejecutarse en Apple Silicon con la librería `mlx-whisper`.
 
-El modelo resuelve la transcripción de audio en turco en entornos locales de Apple (Mac con chips M-series), reduciendo el peso del checkpoint a aproximadamente 0,5 GB en el repositorio. Su relevancia es acotada: se trata de una conversión derivada de un modelo base, no de un entrenamiento nuevo, y el propio autor advierte de que la precisión del artefacto convertido y el rendimiento en tiempo de ejecución no están verificados.
+El modelo deriva de la familia Whisper de OpenAI, reentrenada o ajustada específicamente para turco (`language: tr`), y se distribuye bajo licencia Apache 2.0. Su relevancia radica en ofrecer una variante de bajo peso (el repositorio ocupa aproximadamente 0,5 GB) que permite transcripción local en equipos Mac sin GPU dedicada, aunque el propio autor advierte de que la precisión de transcripción del artefacto convertido y el rendimiento en tiempo de ejecución en Apple Silicon no han sido verificados.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto de audio ni los datos de entrenamiento del modelo base en la documentación proporcionada.
+La ficha se basa exclusivamente en la información disponible en la model card y los metadatos de Hugging Face; los datos no publicados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder para ASR), convertido a MLX |
+| Arquitectura | Whisper (transformer encoder-decoder para ASR), convertido a formato MLX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper, valor no especificado en la model card) |
-| Tipos de cuantizacion | MLX affine 4-bit, group size 64 |
-| Idiomas soportados | turco (tr) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX (repo de 0,5 GB); el modelo padre está en Safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de Whisper, no especificada en la ficha) |
+| Tipos de cuantizacion | MLX affine 4 bits, group size 64 |
+| Idiomas soportados | Turco (tr) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (Safetensors con cuantización afín de 4 bits) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Whisper de OpenAI, un transformer encoder-decoder diseñado para transcripción y traducción de voz, en este caso especializado en turco mediante fine-tuning sobre el checkpoint WhisperTurbo-FP V48-MB. La conversión a MLX aplica cuantización afín de 4 bits con tamaño de grupo 64, una técnica estándar de `mlx-examples` para reducir el peso y habilitar inferencia en memoria unificada de Apple Silicon.
+El modelo es una conversión del checkpoint WhisperTurbo-FP V48-MB, que a su vez se basa en la arquitectura Whisper de OpenAI: un encoder-decoder transformer diseñado para transcripción de audio a texto. La conversión a MLX se realizó con las herramientas de `mlx-examples/whisper` y aplica cuantización afín de 4 bits con group size 64, lo que reduce el tamaño del artefacto hasta aproximadamente 0,5 GB en el repositorio.
 
-No se han publicado en la información disponible datos sobre el número de tokens de audio utilizados en el entrenamiento, la composición del dataset turco, ni si hubo etapas de RLHF o DPO. El autor indica que la conversión se realizó con `mlx-examples` (commit `796f5b53`) y que se verificaron la configuración y la estructura Safetensors del artefacto resultante, pero no la precisión de transcripción ni el rendimiento en runtime.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO en el modelo base. El autor indica que las puntuaciones de benchmark publicadas en la model card del modelo padre corresponden a su configuración original en Transformers, no a esta conversión MLX. Tampoco se ha verificado la precisión de transcripción del artefacto cuantizado ni el rendimiento en Apple Silicon.
 
 ## Capacidades
 
-- Transcripción de voz a texto en turco (`automatic-speech-recognition`).
-- Ejecución local en Apple Silicon mediante `mlx-whisper`.
-- Inferencia con pesos cuantizados a 4 bits para reducir huella de memoria.
-- No se documentan capacidades de traducción, diarización de hablantes, tool calling, agentes ni modo de razonamiento.
-- No se documenta soporte multilingüe más allá del turco.
+- Reconocimiento automático del habla (ASR) en turco, con salida de texto a partir de audio.
+- Transcripción de ficheros de audio mediante la CLI de `mlx-whisper` (por ejemplo, `mlx_whisper recording.wav --model darkem0/whisperturbo-fp-mlx-4bit --language tr`).
+- Ejecución local en Apple Silicon gracias al backend MLX.
+- No se documentan capacidades de tool calling, agentes, visión, audio adicional ni modo de razonamiento.
+- Capacidad multilingüe: limitada al turco según el campo `language: tr`; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en turco en un Mac: el modelo puede procesar archivos de audio locales con `mlx_whisper recording.wav --model darkem0/whisperturbo-fp-mlx-4bit --language tr`, sin enviar datos a la nube.
-- Subtitulado de vídeo en turco en flujos de edición locales: al ejecutarse en Apple Silicon con un checkpoint de ~0,5 GB, es viable generar subtítulos por lotes en un portátil.
-- Prototipado de asistentes de voz en turco: integrable en pipelines de Python que usen `mlx-whisper` para convertir audio en texto antes de pasarlo a un LLM.
-- Investigación en ASR turco de bajo consumo: útil como baseline cuantizado para comparar latencia y precisión frente al modelo padre en Safetensors.
-- Aplicaciones de accesibilidad en macOS: dictado y transcripción offline para usuarios turcófonos sin conexión.
-- Evaluación de cuantización: caso de estudio para medir el impacto de MLX 4-bit frente al checkpoint original en tareas de transcripción turca.
+- Transcripción local de reuniones en turco en equipos Mac: el modelo puede procesar grabaciones mediante `mlx-whisper` sin conexión a servicios en la nube, aprovechando el tamaño reducido del artefacto (0,5 GB) para ejecutarse en portátiles Apple Silicon.
+- Subtitulado de vídeo en turco: integrable en pipelines de postproducción que necesiten generar pistas de subtítulos a partir de audio, siempre que se valide previamente la precisión del artefacto cuantizado.
+- Prototipado de aplicaciones de voz en macOS/iOS: útil para desarrolladores que quieran probar ASR en turco en local antes de decidir un despliegue en producción con el modelo padre en Transformers.
+- Investigación sobre cuantización de modelos ASR: el artefacto sirve como caso de estudio para medir el impacto de la cuantización afín de 4 bits (group size 64) en la precisión de transcripción frente al checkpoint original.
+- Transcripción de notas de voz en flujos personales: uso en scripts locales que conviertan ficheros WAV en texto para indexación o búsqueda.
+- Evaluación comparativa de backends: permite comparar el rendimiento de MLX frente a las exportaciones ONNX móviles del mismo modelo base (disponibles en el repositorio principal) en entornos Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor señala explícitamente que las puntuaciones del modelo padre corresponden a su configuración original en Transformers y que la precisión del artefacto convertido y el rendimiento en Apple Silicon no están verificados.
+No se han publicado resultados de benchmarks en la información disponible. La model card advierte explícitamente de que las puntuaciones del modelo padre corresponden a su configuración original en Transformers y que la precisión del artefacto convertido y el rendimiento en Apple Silicon no han sido verificados.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 0,5 GB en disco; la memoria en inferencia depende del tamaño real del modelo padre (no disponible) y de la ventana de audio procesada.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada; no está pensado para GPUs NVIDIA.
-- Cabe en consumer GPU: sí, en equipos Apple con memoria unificada suficiente; no aplica a GPUs discretas convencionales por el formato MLX.
-- Opciones de despliegue: `mlx-whisper` (librería oficial para ejecutar Whisper en MLX); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor no ha publicado mediciones.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa aproximadamente 0,5 GB en disco, lo que sugiere un consumo de memoria reducido en inferencia.
+- GPU recomendadas: Apple Silicon (chips M1, M2, M3 y superiores) con soporte MLX; no se documentan requisitos para GPU NVIDIA o AMD.
+- Cabe en GPU consumer: sí, en equipos Apple Silicon; no se especifican modelos concretos ni cantidades de memoria unificada.
+- Opciones de despliegue: `mlx-whisper` (librería oficial para ejecutar el modelo); para otros backends existen exportaciones ONNX móviles del modelo padre en el repositorio principal.
+- Latencia y throughput: no disponibles; el autor no ha publicado mediciones en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| darkem0/whisperturbo-fp-mlx-4bit | no disponible | no disponible | tr | Apache-2.0 | MLX 4-bit |
-| darkem0/whisperturbo-fp (padre) | no disponible | no disponible | tr | Apache-2.0 | Safetensors |
-| Whisper small/medium de OpenAI | 244M / 769M (referencia pública) | ventana de audio estándar de Whisper | multilingüe | MIT (referencia pública) | Safetensors, GGUF, MLX |
+| darkem0/whisperturbo-fp-mlx-4bit | no disponible | no disponible | no verificado | Apache 2.0 | Hugging Face (MLX) |
+| darkem0/whisperturbo-fp (modelo padre) | no disponible | no disponible | benchmarks en la card del padre (configuración Transformers) | Apache 2.0 | Hugging Face (Safetensors) |
+| darkem0/whisperturbo-fp-onnx | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (ONNX) |
 
-La comparación con Whisper de OpenAI se ofrece solo como referencia de categoría; no se dispone de datos de rendimiento del modelo de darkem0 para establecer una comparación cuantitativa.
+No se dispone de datos suficientes para comparar con otras alternativas de ASR en turco (por ejemplo, variantes de Whisper de OpenAI u otros modelos multilingües), ya que la información proporcionada no incluye sus especificaciones ni resultados.
 
 ## Limitaciones y advertencias
 
-- La precisión de transcripción del artefacto cuantizado no está verificada; puede degradarse respecto al checkpoint padre en Safetensors.
-- El rendimiento en runtime de Apple Silicon no ha sido medido ni publicado.
-- Solo soporta turco; no hay evidencia de capacidades multilingües.
-- La cuantización a 4 bits introduce pérdida de precisión potencial en ASR, especialmente en audio ruidoso o con acentos.
-- Riesgo de alucinación típico de Whisper en segmentos silenciosos o audio de baja calidad.
-- Licencia Apache-2.0: permite uso comercial, pero el usuario debe verificar el cumplimiento de las obligaciones de atribución y las condiciones del modelo padre.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria.
-- No se documentan sesgos específicos del ajuste en turco.
+- La precisión de transcripción del artefacto cuantizado no ha sido verificada por el autor; la cuantización de 4 bits puede degradar la calidad respecto al checkpoint original.
+- El rendimiento en tiempo de ejecución en Apple Silicon no está medido ni documentado.
+- Los benchmarks del modelo padre no son aplicables directamente a esta conversión MLX.
+- El modelo está orientado exclusivamente al turco; no se declara soporte para otros idiomas.
+- No se documentan sesgos conocidos ni riesgos específicos de alucinación, aunque como todo modelo ASR puede producir transcripciones erróneas en audio ruidoso o con acentos no representados en el entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una conversión de un modelo derivado de Whisper conviene revisar las condiciones del modelo base original.
+- El número de descargas (32) y likes (0) indica un artefacto con muy poca validación comunitaria; se recomienda evaluar antes de usarlo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/darkem0/whisperturbo-fp-mlx-4bit
+- Modelo en Hugging Face: https://huggingface.co/darkem0/whisperturbo-fp-mlx-4bit
 - Modelo padre: https://huggingface.co/darkem0/whisperturbo-fp
-- Checkpoint V48-MB: https://huggingface.co/darkem0/whisperturbo-fp/tree/74046a0428a094f5d4e7277f554da154ed7b2506
-- Repositorio mlx-examples (conversión Whisper): https://github.com/ml-explore/mlx-examples/tree/796f5b53cab69a3d48a44233ce21aae889e94a08/whisper
+- Checkpoint V48-MB del modelo padre: https://huggingface.co/darkem0/whisperturbo-fp/tree/74046a0428a094f5d4e7277f554da154ed7b2506
+- Exportación ONNX móvil: https://huggingface.co/darkem0/whisperturbo-fp-onnx
+- Ficheros ONNX móviles en el repositorio principal: https://huggingface.co/darkem0/whisperturbo-fp/tree/main/formats/onnx-mobile
+- Herramientas de conversión MLX para Whisper: https://github.com/ml-explore/mlx-examples/tree/796f5b53cab69a3d48a44233ce21aae889e94a08/whisper

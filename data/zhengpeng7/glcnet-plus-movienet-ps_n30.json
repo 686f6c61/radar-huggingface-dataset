@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "ZhengPeng7/GLCNet-Plus-MovieNet-PS_N30",
+  "slug": "zhengpeng7-glcnet-plus-movienet-ps_n30",
+  "author": "ZhengPeng7",
+  "url": "https://huggingface.co/ZhengPeng7/GLCNet-Plus-MovieNet-PS_N30",
+  "created_at": "2026-12-19T00:36:55.000Z",
+  "updated_at": "2026-12-19T00:37:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "glcnet_plus",
+    "feature-extraction",
+    "person-search",
+    "person-re-identification",
+    "glcnet-plus",
+    "object-detection",
+    "custom_code",
+    "dataset:ZhengPeng7/MovieNet-PS",
+    "arxiv:2112.02500",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 258033277,
+  "parameters_human": "258.0M",
+  "storage_bytes": 1024309680,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Person Search",
+      "dataset": "MovieNet-PS (gallery size 2000)",
+      "metric": "mAP",
+      "value": 65.2
+    },
+    {
+      "task": "Person Search",
+      "dataset": "MovieNet-PS (gallery size 2000)",
+      "metric": "top-1",
+      "value": 93.2
+    }
+  ],
+  "sources": []
+}

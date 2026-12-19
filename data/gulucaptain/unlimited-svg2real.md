@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Unlimited-SVG2Real es un adaptador de generación de imágenes que convierte un dibujo vectorial SVG en una fotografía realista manteniendo la composición original. Lo desarrolla el usuario gulucaptain y se publica bajo licencia Apache 2.0. El modelo no es un transformer completo desde cero, sino un conjunto de componentes aprendidos (LoRA de rango 64, un codificador de rutas visibles y cuatro embeddings de abstracción) que se montan sobre el transformer del modelo base black-forest-labs/FLUX.2-klein-base-4B, un modelo de flow matching de 4.000 millones de parámetros.
+Unlimited-SVG2Real es un adaptador (LoRA de rango 64, junto con un codificador de rutas visibles y cuatro embeddings de abstracción aprendidos) publicado por el usuario gulucaptain sobre el modelo base black-forest-labs/FLUX.2-klein-base-4B. Su tarea es convertir un dibujo vectorial SVG en una fotografía realista manteniendo la composición original: las rutas visibles del SVG guían el layout, el color y la oclusión, y opcionalmente una descripción textual de la escena orienta materiales e iluminación. El pipeline declarado en el Hub es image-to-image.
 
-El problema que resuelve es concreto: partir de un trazado SVG (con sus rutas, colores y oclusiones) y sintetizar una imagen fotorrealista coherente con esa geometría, sin que el resultado sea una ilustración plana. A diferencia de un image-to-image convencional, aquí la condición de entrada es vectorial y explícita, lo que permite controlar con precisión el layout, la paleta y la profundidad de la escena. Opcionalmente se puede añadir un caption de escena para guiar materiales e iluminación.
+El modelo se distribuye como dos checkpoints en formato PyTorch (.pt): B512, entrenado para salidas de unos 512x512 píxeles, y B1024, que continúa el entrenamiento de B512 con tamaños mixtos de 512 y 1024 píxeles para generar a unos 1024x1024. El repositorio ocupa 3,2 GB e incluye el estado del optimizador en ambos checkpoints. La licencia es Apache 2.0.
 
-Es relevante porque cubre un hueco poco explorado: la síntesis fotorrealista condicionada por SVG, útil para prototipado de producto, previsualización arquitectónica o generación de assets visuales a partir de wireframes vectoriales. El checkpoint publicado (B512/ckpt_003000.pt, 1,18 GB) está entrenado a una resolución de aproximadamente 512² píxeles, lo que lo sitúa en el segmento de generación rápida y de bajo coste computacional.
+Es relevante porque propone un puente directo entre el diseño vectorial (SVG) y la imagen fotorrealista, un flujo poco cubierto por los modelos texto-a-imagen habituales, y lo hace como adaptador ligero sobre un modelo base de 4B parámetros, lo que reduce el coste de entrenamiento y de almacenamiento frente a un modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching sobre transformer FLUX.2-klein-base-4B (adaptador LoRA + codificador de rutas SVG) |
-| Parametros totales | 4B en el modelo base; el adaptador publicado ocupa 1,18 GB |
+| Arquitectura | Adaptador LoRA (rango 64) sobre transformer FLUX.2-klein-base-4B con flow matching; incluye codificador de rutas visibles y cuatro embeddings de abstracción |
+| Parametros totales | No disponible (el modelo base FLUX.2-klein-base-4B tiene 4B; el adaptador no declara su recuento) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible (checkpoint en BF16, sin variantes GGUF ni cuantizadas publicadas) |
-| Idiomas soportados | No disponible (el caption opcional se procesa con el text encoder del modelo base) |
+| Longitud de contexto | No disponible (modelo de imagen; no se declara ventana de texto) |
+| Tipos de cuantizacion | No disponible (los checkpoints se publican en BF16/PyTorch .pt; no se documentan cuantizaciones GGUF ni FP8) |
+| Idiomas soportados | No disponible (las descripciones de escena se pasan como texto al pipeline del modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint PyTorch (.pt); el modelo base en safetensors |
+| Formato de pesos | PyTorch (.pt): B512/ckpt_003000.pt (1,18 GB) y B1024/ckpt_005000.pt (1,58 GB), ambos con estado del optimizador incluido |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en el transformer de FLUX.2-klein-base-4B, que emplea flow matching para la generación de imágenes. Sobre esa base se añaden tres piezas aprendidas: un LoRA de rango 64 que adapta el transformer, un codificador de rutas visibles que inyecta la geometría del SVG (trazos, colores y relaciones de oclusión) y cuatro embeddings de abstracción que corresponden a distintos niveles de simplificación del trazado (original-trace, pruned-trace, merged-regions y sparse-silhouettes). El usuario selecciona el nivel mediante el flag `--level` en la CLI, de modo que el modelo ajusta su comportamiento al estilo de dibujo de entrada.
+El modelo es un adaptador de tipo LoRA de rango 64 acoplado al transformer de FLUX.2-klein-base-4B, un modelo de generación de imagen basado en flow matching. Además del LoRA, el adaptador aprende un codificador de rutas visibles que codifica la geometría del SVG (trazados, colores y relaciones de oclusión) y cuatro embeddings de abstracción que corresponden a cuatro representaciones de entrenamiento: `original-trace` (traza original), `pruned-trace` (rutas pequeñas eliminadas con presupuesto de 64 colores), `merged-regions` (regiones adyacentes fusionadas y retrazadas con presupuesto de 16 colores) y `sparse-silhouettes` (siluetas suavizadas con presupuesto de ocho colores). El usuario selecciona el embedding mediante el flag `--level`.
 
-El entrenamiento se realizó durante 3.000 pasos con un batch global de 192 en cuatro GPU H200. Los pares de entrenamiento alinean fotografías con trazas SVG generadas mediante Baidu Unlimited-SVG, incluyendo tres representaciones simplificadas por imagen fuente. La inferencia usa 28 pasos Euler con guidance scale 4 y produce imágenes en buckets de relación de aspecto de aproximadamente 512² píxeles. En la prueba de complejidad de 24 imágenes del informe técnico, la inferencia tardó una mediana de 7,2 segundos por imagen con un pico de 16,3 GiB de memoria GPU asignada en una H200 compartida.
+El entrenamiento se organiza en dos fases: B512 se entrenó con buckets de relación de aspecto de unos 512x512 píxeles (checkpoint en el paso 3000) y B1024 continúa desde B512 con tamaños mixtos de 512 y 1024 píxeles (checkpoint en el paso 5000). La inferencia usa 28 pasos de muestreo con CFG 4 y semilla configurable, en precisión BF16 sobre GPU NVIDIA. No se declaran en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Conversión SVG a fotografía manteniendo composición, layout, paleta y oclusiones del dibujo original.
-- Control del nivel de abstracción del trazado mediante cuatro embeddings entrenados (original, podado, regiones fusionadas y siluetas dispersas).
-- Guiado opcional por caption de escena para definir materiales, iluminación y atmósfera.
-- Generación de imágenes en buckets de relación de aspecto cercanos a 512² píxeles.
-- Integración con el pipeline de FLUX.2-klein (text encoder, VAE, scheduler y transformer del modelo base).
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente generativo de imagen.
-- Capacidades multilingües no documentadas; el caption depende del text encoder del modelo base.
+- Conversión SVG a fotografía manteniendo composición, layout, color y oclusión definidos por las rutas visibles del SVG.
+- Generación a dos resoluciones: aproximadamente 512x512 (checkpoint B512) y aproximadamente 1024x1024 (checkpoint B1024), con buckets de relación de aspecto.
+- Guiado opcional por descripción textual de la escena para controlar materiales e iluminación; si se omite, se aplica una instrucción fotográfica por defecto.
+- Cuatro modos de abstracción del dibujo de entrada (`original-trace`, `pruned-trace`, `merged-regions`, `sparse-silhouettes`) para adaptarse a distintos estilos y niveles de detalle del SVG.
+- Control de reproducibilidad mediante semilla (`--seed`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio.
 
 ## Casos de uso
 
-- Previsualización arquitectónica: a partir de un plano o alzado vectorial en SVG, generar una imagen fotorrealista del edificio con materiales e iluminación realistas, útil para presentaciones a cliente antes de renderizar en alta calidad.
-- Prototipado de producto: convertir wireframes o bocetos vectoriales de interfaces y objetos en mockups fotográficos para validar decisiones de diseño sin pasar por un estudio de render.
-- Generación de assets para videojuegos y animación: producir imágenes de referencia fotorrealistas a partir de siluetas y layouts SVG para concept art o texturas base.
-- Diseño de interiores: usar un SVG con la distribución de muebles y un caption que describa el estilo para obtener una fotografía del salón amueblado, acelerando la iteración con el cliente.
-- Ilustración editorial y publicidad: transformar infografías o diagramas vectoriales en imágenes fotográficas manteniendo la composición exacta, con control de paleta mediante el SVG de entrada.
-- Docencia y visualización científica: convertir esquemas vectoriales de procesos, mapas o diagramas en imágenes realistas para material divulgativo, con la ventaja de que la geometría queda fijada por el SVG.
-- Automatización de pipelines de contenido: integrar la CLI en un flujo que reciba SVG generados por herramientas de diseño y devuelva fotografías en lote, con tiempos de inferencia de unos 7 segundos por imagen en H200.
+- Prototipado de producto y mobiliario: a partir de un SVG de boceto de un mueble o una habitación, generar una fotografía realista con materiales e iluminación plausibles para presentar la idea a clientes antes de fabricar.
+- Previsualización arquitectónica: convertir planos o alzados vectoriales de una vivienda en imágenes fotorrealistas de exterior o interior, usando la descripción de escena para fijar hora del día y acabados.
+- Ilustración editorial y conceptual: transformar ilustraciones vectoriales planas en imágenes fotográficas para portadas, artículos o campañas, conservando la composición original del diseñador.
+- Diseño de escenarios para videojuegos y animación: generar fondos fotorrealistas a partir de blocking vectorial de composición, manteniendo la disposición de elementos marcada por el artista.
+- Creación de material de marketing: producir variantes fotográficas de un logotipo o composición vectorial para redes y web, con control de escena mediante caption.
+- Educación y documentación técnica: ilustrar conceptos con dibujos esquemáticos convertidos en imágenes realistas para manuales, presentaciones o material didáctico.
+- Exploración de estilo: usar los cuatro niveles de abstracción para comparar cómo distintos grados de simplificación del SVG afectan al resultado final antes de fijar un flujo de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, etc.) en la información disponible. El informe técnico menciona una prueba de complejidad de 24 imágenes con una mediana de 7,2 segundos por imagen y 16,3 GiB de pico de memoria GPU en una H200 compartida, pero no ofrece métricas de calidad comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 16,3 GiB de pico según el informe técnico, en BF16 y a resolución ~512². Una GPU de 24 GB es el mínimo práctico recomendado.
-- GPU recomendadas: H200 (usada en el entrenamiento y en las pruebas), H100, A100 de 40/80 GB. En consumer, una RTX 4090 (24 GB) o RTX 3090 (24 GB) deberían ser suficientes para inferencia a 512².
-- Cabe en GPU consumer de gama alta con 24 GB; no se garantiza en GPUs de 16 GB o menos sin cuantización, y no se publican variantes cuantizadas.
-- Opciones de despliegue: el repositorio oficial ofrece una CLI (`python -m svg2real.infer`) y código de inferencia en GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo de imagen y no de texto.
-- Latencia y throughput: mediana de 7,2 segundos por imagen en H200 compartida con 28 pasos Euler y guidance scale 4. El throughput en otras GPUs no está documentado.
-- Requiere Linux y una GPU NVIDIA con soporte BF16; dependencias principales: torch 2.14.0, torchvision 0.29.0 y CUDA 12.6.
+- GPU NVIDIA con soporte BF16; el autor indica Linux y una GPU NVIDIA capaz de BF16 como requisito.
+- VRAM estimada: no disponible de forma explícita. Como referencia, el modelo base FLUX.2-klein-base-4B más el adaptador y los componentes del pipeline (text encoder, VAE, scheduler) requieren una GPU de gama alta; no se ha publicado una cifra exacta.
+- El repositorio ocupa 3,2 GB y cada checkpoint pesa 1,18 GB (B512) y 1,58 GB (B1024), ambos con estado del optimizador incluido.
+- No se documenta compatibilidad con GPU de consumo (RTX 4090 u otras); el requisito declarado es BF16, lo que excluye GPUs sin soporte BF16 nativo.
+- Opciones de despliegue: inferencia mediante el repositorio de GitHub `gulucaptain/Unlimited-SVG2Real` (CLI `python -m svg2real.infer` o script Python con `SVG2Real.from_checkpoint`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de texto).
+- Latencia y throughput: no disponibles. La inferencia usa 28 pasos de muestreo con CFG 4 en BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Resolucion | Licencia | Condicion de entrada |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Unlimited-SVG2Real | Adaptador flow matching sobre FLUX.2-klein-4B | 4B base + adaptador 1,18 GB | ~512² | Apache 2.0 | SVG + caption opcional |
-| FLUX.2-klein-base-4B | Flow matching | 4B | Nativa del modelo base | No disponible en la información | Texto / imagen |
-| Baidu Unlimited-SVG | Generación de SVG | No disponible | Vectorial | No disponible | Texto / imagen |
+| Unlimited-SVG2Real | Adaptador LoRA sobre FLUX.2-klein-base-4B para SVG a imagen | Base 4B; adaptador no declarado | Salida ~512x512 (B512) y ~1024x1024 (B1024) | Apache 2.0 | Hugging Face y GitHub |
+| black-forest-labs/FLUX.2-klein-base-4B | Modelo base texto-a-imagen / image-to-image | 4B | No disponible en la informacion | No disponible en la informacion | Hugging Face |
+| black-forest-labs/FLUX.2-klein-4B | Modelo base con pipeline completo | 4B | No disponible en la informacion | No disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada. La comparación se limita a tipo de tarea, tamaño y licencia.
+No se dispone de datos de benchmarks ni de otros adaptadores SVG-a-imagen comparables en la información proporcionada, por lo que la comparación se limita a los modelos base referenciados.
 
 ## Limitaciones y advertencias
 
-- El modelo infiere detalle fotográfico a partir del dibujo: trazados dispersos dejan margen a gran variación en textura y apariencia.
-- Caras pequeñas, rotulación y líneas finas pueden desviarse del SVG original.
-- Logos y dibujos animados pueden conservar su estilo de ilustración en lugar de volverse fotorrealistas.
-- Los ejemplos de mapas demuestran síntesis guiada por layout, pero la fidelidad geográfica no se evaluó.
-- Resolución de salida limitada a buckets de ~512² píxeles; no está pensado para alta resolución sin post-procesado.
-- Riesgo de alucinación visual: el modelo puede inventar elementos coherentes con la geometría pero ausentes en la intención del dibujo.
-- Sesgos conocidos: no documentados en la información disponible; al heredar el modelo base FLUX.2, puede arrastrar sesgos de su dataset de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base FLUX.2-klein-base-4B, que no se detalla en la información proporcionada.
-- El dataset de entrenamiento no se incluye en el repositorio, lo que limita la reproducibilidad completa.
-- Requiere Linux y GPU NVIDIA con BF16; no hay soporte documentado para CPU ni para otras plataformas.
+- Sesgos conocidos: no se documentan en la información disponible; al heredar el modelo base, es previsible que arrastre los sesgos de su dataset de entrenamiento, pero no hay datos concretos.
+- Riesgo de alucinación: propio de los modelos generativos de imagen; el resultado puede añadir o modificar elementos no presentes en el SVG, especialmente con dibujos muy abstractos o poco detallados.
+- Limitaciones de contexto o idioma: no se declara ventana de texto ni idiomas soportados; el caption se procesa con el text encoder del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base FLUX.2-klein-base-4B, cuya licencia no se detalla en la información disponible.
+- Los checkpoints publicados incluyen estado del optimizador, lo que aumenta el tamaño de descarga sin ser necesario para inferencia.
+- El modelo está pensado para Linux con GPU NVIDIA BF16; no se documenta soporte para CPU, Apple Silicon ni GPUs sin BF16.
+- El CLI renderiza a unos 512x512; para 1024x1024 hay que usar el checkpoint B1024 desde Python con un bucket de tamaño 1024.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica un modelo muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gulucaptain/Unlimited-SVG2Real
-- Repositorio GitHub e inferencia: https://github.com/gulucaptain/Unlimited-SVG2Real
+- Hugging Face: https://huggingface.co/gulucaptain/Unlimited-SVG2Real
+- GitHub e código de inferencia: https://github.com/gulucaptain/Unlimited-SVG2Real
 - Informe técnico (PDF): https://github.com/gulucaptain/Unlimited-SVG2Real/blob/main/assets/Unlimited-SVG2Real.pdf
-- Checkpoint B512: https://huggingface.co/gulucaptain/Unlimited-SVG2Image/resolve/main/B512/ckpt_003000.pt
-- Modelo base FLUX.2-klein-base-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Baidu Unlimited-SVG: https://github.com/baidu/Unlimited-SVG
+- Checkpoint B512: https://huggingface.co/gulucaptain/Unlimited-SVG2Real/resolve/main/B512/ckpt_003000.pt
+- Checkpoint B1024: https://huggingface.co/gulucaptain/Unlimited-SVG2Real/resolve/main/B1024/ckpt_005000.pt
+- SVG de ejemplo (snowy cabin): https://github.com/gulucaptain/Unlimited-SVG2Real/blob/main/examples/snowy_cabin_flat.svg
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
+- Pipeline completo del modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B

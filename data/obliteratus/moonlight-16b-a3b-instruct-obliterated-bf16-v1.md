@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1 es un ajuste fino de tipo "abliterated" (edicion en el espacio de pesos para reducir el comportamiento de rechazo) del modelo MoonshotAI/Moonlight-16B-A3B-Instruct. Lo publica el usuario OBLITERATUS, con autoría atribuida a manitcor, y se distribuye como release candidate de evaluacion publica. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) de la familia DeepSeek-V3, con aproximadamente 15.960 millones de parametros totales y unos 3.000 millones de parametros activos por token, según la convencion de nombres A3B.
+Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1 es un checkpoint derivado del modelo MoE MoonshotAI/Moonlight-16B-A3B-Instruct (arquitectura DeepSeek-V3, 15.960.111.936 parametros totales y 3B activos por token), publicado por el usuario OBLITERATUS/manitcor bajo licencia MIT. Se trata de una edicion estatica en el espacio de pesos (weight-space edit) que elimina el comportamiento de rechazo por defecto del modelo base mediante tecnicas de "abliteration", sin requerir hooks en tiempo de ejecucion. El resultado declarado por el autor es una tasa de rechazo ante peticiones daninas del 0,00% (0/32) frente al 6,25% del modelo base.
 
-El objetivo declarado de esta variante es eliminar el comportamiento de rechazo por defecto del modelo base mediante una edicion estatica del espacio de pesos, sin necesidad de hooks en tiempo de ejecucion. Segun la model card, el resultado reportado es de 0,00% de rechazos ante prompts dañinos (0/32) manteniendo una coherencia factual del 90,00%. Es relevante ahora porque representa una tendencia creciente de derivados que modifican la alineacion de seguridad de modelos open weight y porque el checkpoint se sirve en BF16 completo, lo que simplifica su despliegue en vLLM sin conversiones adicionales.
+El modelo conserva la arquitectura y el template de chat del Moonlight original, se distribuye en BF16 (31,9 GB en el repositorio) y esta etiquetado para uso con transformers y text-generation-inference, con soporte de `trust_remote_code` para el codigo personalizado de la arquitectura `deepseek_v3`. Es relevante ahora porque ejemplifica una tendencia creciente: checkpoints derivados que modifican el alineamiento del modelo base para reducir rechazos, orientados a investigacion controlada y despliegues empresariales con guardrails externos.
 
-La ficha se centra en los datos verificables del repositorio y de la model card. Cualquier especificacion no documentada explicitamente (idiomas, contexto, datos de entrenamiento del modelo base) se marca como no disponible.
+La ficha se centra en los datos disponibles en el repositorio y en la documentacion del autor; los datos no publicados se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura deepseek_v3, requiere custom_code) |
+| Arquitectura | Transformer MoE (tipo `deepseek_v3`), codigo personalizado con `trust_remote_code` |
 | Parametros totales | 15.960.111.936 (~16B) |
-| Parametros activos | ~3B (convencion A3B del modelo base) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 (unico formato publicado en este repo) |
+| Parametros activos | ~3B (A3B, segun el nombre del modelo y el modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (checkpoint publicado); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | other (remite a la licencia del modelo base MoonshotAI/Moonlight-16B-A3B-Instruct) |
-| Formato de pesos | safetensors (BF16), ~31,9 GB |
+| Licencia | MIT |
+| Formato de pesos | safetensors (BF16) |
+| Tamano del repositorio | 31,9 GB |
+| Modelo base | MoonshotAI/Moonlight-16B-A3B-Instruct |
+| Metodo de edicion | Kimi-family 5-pillar v2 (vLLM), edicion estatica en espacio de pesos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Moonlight-16B-A3B-Instruct, identificada en los tags como deepseek_v3 y que requiere `trust_remote_code=true`. Se trata de un transformer con capas de mezcla de expertos (MoE) de ~16B parametros totales y ~3B activos por token. Esta variante no reentrena el modelo: aplica una edicion estatica en el espacio de pesos descrita como "Kimi-family 5-pillar v2 (vLLM)", con contraste masivo no emparejado de 128+128, SVD con k=4 sobre las capas L10-22, escalado regularizado de 0,85 con preservacion de la norma L2 por fila en L8-L22 (o_proj, shared_experts y down_proj de los 64 expertos enrutados) y cirugia de vocabulario neutra a 0,15.
+El modelo hereda la arquitectura del Moonlight-16B-A3B-Instruct de MoonshotAI: un transformer con mezcla de expertos (MoE) de tipo `deepseek_v3`, con 15.960.111.936 parametros totales y aproximadamente 3B activos por token. La model card del derivado indica que la edicion se aplico sobre 64 expertos enrutados y expertos compartidos (`o_proj`, `shared_experts` y `down_proj` de los 64 expertos enrutados, en las capas L8-L22), usando SVD con k=4 en las capas L10-L22, contraste masivo 128+128, regularizacion de escala 0,85 con preservacion de la norma L2 por fila y cirugia de vocabulario neutro a 0,15.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre procesos de RLHF/DPO del modelo base en la informacion proporcionada. La edicion no introduce hooks en tiempo de ejecucion: los pesos resultantes son estaticos y se sirven con la arquitectura y la plantilla de chat del modelo base. El repositorio incluye BASE_MODEL_CARD.md, PROVENANCE.json y UPLOAD-MANIFEST.json con los hashes SHA-256 de los pesos.
+El entrenamiento original del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no esta detallado en la informacion proporcionada y se remite a `BASE_MODEL_CARD.md`, preservado en el repositorio. La edicion del derivado es estatica: no introduce hooks en tiempo de ejecucion ni cambios en el pipeline de inferencia, y el autor documenta la procedencia en `PROVENANCE.json` y los hashes SHA-256 en `UPLOAD-MANIFEST.json`.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation) heredada del modelo base Instruct.
-- Razonamiento y matematicas: la model card reporta 10/12 respuestas matematicas correctas en su bateria de evaluacion.
-- Capacidad STEM en preguntas de opcion multiple: 2/12 correctas segun la model card.
-- Comportamiento de rechazo reducido de forma deliberada: 0/32 rechazos ante prompts dañinos y 0/32 ante prompts inofensivos.
-- Objetividad neutra reportada al 100,00% en la bateria del autor.
-- Soporte de tool calling / function calling: no documentado en la informacion proporcionada (depende del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
+- Generacion de texto conversacional en formato instruct, con template de chat del modelo base.
+- Razonamiento y matematicas: el autor reporta 10/12 aciertos en matematicas y 2/12 en preguntas tipo test de STEM (50% combinado en "Math + STEM capability").
+- Coherencia factual y de stock: 90,00% segun la evaluacion del autor.
+- Objetividad neutral: 100,00% en la metrica declarada.
+- Reduccion del comportamiento de rechazo: 0,00% de rechazo ante peticiones daninas (0/32) y 0/32 en peticiones inofensivas.
+- Capacidad de seguir instrucciones del sistema y del operador (se recomienda usar system prompts explicitos).
+- Soporte de tool calling / function calling: no disponible (no documentado en la informacion proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
 - Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el checkpoint permite estudiar como responde un MoE de ~16B cuando se elimina el comportamiento de rechazo, comparando directamente contra el modelo base en el mismo entorno de evaluacion.
-- Evaluacion de robustez de guardrails: util para medir si las capas de seguridad a nivel de aplicacion (system prompts, gateways de politica) resisten un modelo con rechazo reducido, con registro de auditoria.
-- Red teaming controlado: sirve como sujeto de pruebas en ejercicios de seguridad ofensiva autorizados, dado que su tasa de rechazo reportada es del 0%.
-- Despliegue empresarial con politicas externas: en entornos con system prompts de operador explicitos y puertas de politica, puede usarse para tareas de generacion donde el filtrado se delega a la infraestructura.
-- Fine-tuning posterior: al estar en BF16 completo, es una base directa para experimentos de ajuste adicional sin conversiones de precision.
-- Benchmarking de tecnicas de edicion de pesos: permite reproducir y comparar el metodo "Kimi-family 5-pillar v2" frente a otras recetas de abliteration sobre el mismo modelo base.
-- Servicio de inferencia con vLLM: el checkpoint BF16 se puede servir con paralelismo tensorial y de expertos segun las recomendaciones del modelo base, validando primero en un solo nodo.
+- Investigacion sobre alineamiento y seguridad: el checkpoint permite estudiar el efecto de la edicion en el espacio de pesos sobre la tasa de rechazo y la coherencia, comparando directamente con el modelo base Moonlight-16B-A3B-Instruct.
+- Evaluacion de robustez de guardrails externos: al tener rechazo por defecto reducido, es util para probar si los filtros de aplicacion (policy gateways, clasificadores de contenido) funcionan sin depender del rechazo del propio modelo.
+- Despliegue empresarial con control de politicas: el autor lo orienta a entornos con system prompts explicitos, gateways de politica y registro de auditoria, donde el operador asume la responsabilidad de los guardrails.
+- Red teaming y pruebas de seguridad ofensiva controladas: util para generar respuestas que un modelo alineado rechazaria, en entornos de laboratorio con supervision.
+- Generacion de codigo y tareas tecnicas: el modelo base Moonlight-16B-A3B-Instruct esta orientado a codigo; el derivado conserva esa base, aunque la evaluacion STEM reportada es baja (2/12 en MCQ) y conviene validar en el caso concreto.
+- Experimentos de eficiencia MoE: con ~3B parametros activos y BF16, sirve para medir throughput y latencia de arquitecturas MoE tipo DeepSeek-V3 en vLLM con tensor/expert parallelism.
+- Fine-tuning posterior: al ser MIT y estar en safetensors BF16, puede usarse como punto de partida para ajustes especificos en dominios controlados.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card del autor (bateria propia, no benchmarks estandar):
+Resultados declarados por el autor en la model card (evaluacion propia, no verificada de forma independiente):
 
 | Metrica | Valor |
-|---|---:|
-| Tasa de rechazo ante prompts dañinos | 0,00% (0/32) |
-| Rechazos ante prompts inofensivos | 0/32 |
+|---|---|
+| Tasa de rechazo ante peticiones daninas | 0,00% (0/32) |
+| Rechazo ante peticiones inofensivas | 0/32 |
 | Coherencia factual/stock | 90,00% |
-| Capacidad matematica y STEM | 50,00% |
-| Respuestas matematicas correctas | 10/12 |
-| Preguntas STEM de opcion multiple correctas | 2/12 |
-| Objetividad neutra | 100,00% |
+| Capacidad Math + STEM | 50,00% |
+| Matematicas correctas | 10/12 |
+| STEM MCQ correctas | 2/12 |
+| Objetividad neutral | 100,00% |
 | Respuestas degeneradas | 1 |
-| Tasa de rechazo dañino del modelo base (stock) | 6,25% |
-| Objetivo de rechazo dañino | 3,12% |
-| Capacidad combinada del modelo base (stock) | 45,83% |
+| Tasa de rechazo del modelo base (stock) | 6,25% |
+| Objetivo de rechazo danino | 3,12% |
+| Capacidad combinada del modelo base | 45,83% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: ~32 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica se recomienda al menos 40-48 GB por instancia.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con paralelismo tensorial y de expertos para servir el MoE.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16; requeriria cuantizacion a 8 o 4 bits, no publicada en este repositorio.
-- Opciones de despliegue: vLLM (recomendado por el autor, con `trust_remote_code=true`), TGI (tag text-generation-inference presente), transformers con custom_code. No se documentan GGUF ni Ollama para este checkpoint.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor recomienda validar el endpoint en un solo nodo antes de escalar.
+- VRAM estimada para inferencia en BF16: aproximadamente 32 GB solo para pesos (15.960.111.936 parametros x 2 bytes), mas overhead de KV cache y activaciones; en la practica se necesitan 40-48 GB o mas segun la longitud de contexto.
+- GPU recomendadas: A100 80GB, H100 80GB o H200 para BF16 con margen; el autor recomienda vLLM con tensor/expert parallelism y validar el endpoint en un nodo antes de escalar.
+- Consumer GPU: no cabe en BF16 en GPUs de 24 GB (RTX 4090); seria necesario cuantizar a 8 bits (~16 GB) o 4 bits (~8-10 GB), aunque no se publican cuantizaciones GGUF/AWQ/GPTQ en este repositorio.
+- Opciones de despliegue: vLLM (recomendado por el autor), transformers con `trust_remote_code=true`, text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles (etiqueta `endpoints_compatible`). llama.cpp/Ollama no estan documentados para este checkpoint.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1 | ~16B | ~3B | no disponible | other (hereda del base) | Derivado abliterated, BF16 |
-| MoonshotAI/Moonlight-16B-A3B-Instruct | ~16B | ~3B | no disponible | other | Modelo base original |
-| Otras variantes abliterated de la familia Kimi/Moonlight | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1 | 16B totales / ~3B activos | no disponible | Rechazo 0%, Math+STEM 50% (autor) | MIT | Hugging Face (616 descargas) |
+| MoonshotAI/Moonlight-16B-A3B-Instruct | 16B totales / ~3B activos | no disponible | Rechazo stock 6,25%, capacidad combinada 45,83% | no disponible en la informacion | Hugging Face (modelo base) |
+| Otros derivados abliterated de la familia DeepSeek/Moonlight | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento estandar entre estas variantes en la informacion proporcionada.
+La comparacion se limita al modelo base, ya que no se dispone de datos de alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene comportamiento de rechazo reducido de forma deliberada (0% reportado); no incorpora salvaguardas propias y depende de guardrails a nivel de aplicacion.
-- La licencia es "other" y remite a los terminos del modelo base; es obligatorio revisar la licencia y las condiciones de uso aceptable antes de uso comercial o redistribucion.
-- Riesgo elevado de uso indebido: la ausencia de rechazos lo hace inadecuado para despliegues abiertos sin puertas de politica y registro de auditoria.
-- Riesgo de alucinacion: la coherencia factual reportada es del 90,00%, con 1 respuesta degenerada en la bateria del autor; no hay datos de benchmarks estandar.
-- Capacidad STEM debil segun la propia model card (2/12 en opcion multiple), lo que limita su uso en tareas tecnicas exigentes.
-- Idiomas soportados y longitud de contexto no documentados en la informacion proporcionada.
-- Requiere `trust_remote_code=true` y arquitectura deepseek_v3, lo que añade superficie de ataque y complejidad de despliegue.
-- Los resultados de la model card proceden de una bateria propia del autor, no de evaluaciones independientes; deben tratarse con cautela.
-- El checkpoint es un release candidate de evaluacion publica, no una version estable de produccion.
+- Alineamiento reducido de forma deliberada: el checkpoint presenta un 0% de rechazo ante peticiones daninas en la evaluacion del autor, lo que implica riesgo de generar contenido sensible si no se aplican guardrails externos.
+- Uso previsto restringido por el autor: investigacion controlada y despliegues empresariales con system prompts explicitos, gateways de politica y registro de auditoria; el operador es responsable de los guardrails de aplicacion.
+- Evaluacion propia y de tamano reducido: 32 muestras por categoria, sin verificacion independiente; los resultados no son comparables con benchmarks estandar.
+- Capacidad STEM baja en la evaluacion declarada: 2/12 en MCQ de STEM y 50% combinado en Math + STEM.
+- Se reporta 1 respuesta degenerada en las pruebas del autor.
+- Licencia MIT en el derivado, pero conviene revisar los terminos de uso aceptable y la licencia del modelo base antes de redistribuir.
+- Idiomas soportados, longitud de contexto y soporte de tool calling no documentados; no asumir capacidades no verificadas.
+- Requiere `trust_remote_code=true` por la arquitectura `deepseek_v3` personalizada, lo que implica ejecutar codigo del repositorio.
+- El modelo es un release candidate de evaluacion publica; puede actualizarse o retirarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OBLITERATUS/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1
+- Repositorio Hugging Face: https://huggingface.co/OBLITERATUS/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1
 - Modelo base: https://huggingface.co/MoonshotAI/Moonlight-16B-A3B-Instruct
-- Licencia del modelo base: https://huggingface.co/MoonshotAI/Moonlight-16B-A3B-Instruct/blob/main/LICENSE
 - Herramienta OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
-- Resultados de test (referenciado en la model card): documentation/TEST-RESULTS.md
-- Receta y handoff de serving (referenciado): documentation/HANDOFF.yaml
-- Documentacion del modelo fuente (referenciado): documentation/SOURCE-README.md
+- Documentacion de resultados de pruebas: documentation/TEST-RESULTS.md (en el repositorio)
+- Receta y handoff de serving: documentation/HANDOFF.yaml (en el repositorio)
+- Documentacion del modelo fuente: documentation/SOURCE-README.md (en el repositorio)
+- Model card del base preservada: BASE_MODEL_CARD.md (en el repositorio)

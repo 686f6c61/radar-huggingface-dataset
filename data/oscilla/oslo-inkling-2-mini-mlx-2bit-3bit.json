@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Oscilla/OSLO-Inkling-2-Mini-MLX-2bit-3bit",
+  "slug": "oscilla-oslo-inkling-2-mini-mlx-2bit-3bit",
+  "author": "Oscilla",
+  "url": "https://huggingface.co/Oscilla/OSLO-Inkling-2-Mini-MLX-2bit-3bit",
+  "created_at": "2026-12-18T21:41:22.000Z",
+  "updated_at": "2026-12-18T22:36:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "inkling2_loop",
+    "quantized",
+    "mixture-of-experts",
+    "oslo",
+    "text-generation",
+    "conversational",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:quantized:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26070352384,
+  "parameters_human": "26.07B",
+  "storage_bytes": 8926401163,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Oscilla | Audiometers for Hearing Screening & Diagnostics",
+      "url": "https://oscilla.dk/en/",
+      "snippet": "The new generation of Oscilla USB audiometers provides an ultra-mobile hearing test solution. With a total weight of less than 900 g …"
+    },
+    {
+      "title": "Oscilla | Bureau d'études acoustique - Perpignan (66)",
+      "url": "https://oscilla.fr/",
+      "snippet": "Bureau d’études acoustiques fondé par Baptiste Brayon, acousticien depuis 2011 et expert judiciaire inscrit près la cour d’appel de …"
+    },
+    {
+      "title": "Oscilla — Applied AI lab for local intelligence",
+      "url": "https://www.oscilla.ai/",
+      "snippet": "Oscilla is an independent applied AI lab pushing the limits of local intelligence on the devices people already own. Free apps for …"
+    },
+    {
+      "title": "A30 Audiometer - Oscilla",
+      "url": "https://oscilla.dk/en/products/a30",
+      "snippet": "The H210A Audiometric Headset from Oscilla is developed for precise audiometric measurements and offers industry-leading noise …"
+    }
+  ]
+}

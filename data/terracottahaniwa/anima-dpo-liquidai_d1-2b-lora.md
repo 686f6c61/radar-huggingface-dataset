@@ -2,49 +2,51 @@
 
 ## Resumen
 
-anima-dpo-liquidai_d1-2b-lora es un adaptador LoRA de tipo text-to-image publicado por el usuario terracottahaniwa sobre el modelo base circlestone-labs/Anima. No se trata de un modelo generativo completo, sino de un ajuste fino por preferencias (DPO) aplicado sobre un modelo de difusion ya existente, cuyo objetivo es modificar la percepcion estetica de las imagenes generadas.
+anima-dpo-liquidai_d1-2b-lora es un adaptador LoRA para generacion de texto a imagen desarrollado por el usuario terracottahaniwa sobre el modelo base circlestone-labs/Anima. Se trata de un LoRA de preferencias entrenado mediante DPO (Direct Preference Optimization) en el que el modelo de lenguaje LiquidAI/d1-2B actua como juez estetico: compara pares de imagenes generadas con el mismo prompt y decide cual es mas agradable visualmente.
 
-El aspecto diferencial del proyecto es el metodo de construccion del dataset de preferencias: en lugar de usar anotadores humanos, se empleo el modelo de lenguaje LiquidAI/d1-2B como juez, preguntandole cual de dos imagenes generadas con el mismo prompt resultaba "mas atractiva esteticamente". Las respuestas del juez se usaron para entrenar el LoRA mediante DPO durante 1000 pasos, filtrando empates y pares con veredictos contradictorios al invertir el orden de presentacion.
+El interes de esta ficha no reside en el rendimiento del adaptador en si (0 descargas, 0 likes, repo de 0,1 GB), sino en la metodologia: un flujo de alineacion de modelos de difusion usando un LLM pequeno como evaluador de preferencias, con control explicito del sesgo de posicion mediante evaluacion doble con orden intercambiado. Es un ejemplo reproducible de RLHF/DPO aplicado a generacion de imagenes sin anotacion humana.
 
-El resultado es un adaptador de bajo rango que, segun el autor, actua como un ajuste de estilo y calidad: a fuerza 1.0 altera detalles y siluetas, y moviendo la fuerza en el rango de -10.0 a 10.0 puede usarse como un deslizador de calidad. Es relevante como ejemplo de destilacion de preferencias de un LLM juez hacia un modelo de difusion, un patron de alineacion automatica que evita el coste de anotacion humana. La informacion publica disponible es muy limitada: el repositorio figura con 0.0 GB, sin descargas ni likes, y sin licencia ni idiomas declarados.
+El adaptador se publica como LoRA estandar de difusion (template:diffusion-lora) y su fuerza puede variarse entre -10.0 y 10.0, funcionando como un control de calidad o estilo sobre el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image circlestone-labs/Anima |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a difusion; el prompt de texto del modelo base no se especifica) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en el formato del repo; no se detallan variantes) |
-| Idiomas soportados | no disponible (los prompts de entrenamiento fueron 100 prompts en ingles) |
+| Arquitectura | LoRA sobre modelo de difusion (base: circlestone-labs/Anima); el juez usado en el entrenamiento es LiquidAI/d1-2B |
+| Parametros totales | no disponible (repo de 0,1 GB; el LoRA se aplica sobre Anima, cuyos parametros no se detallan) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica al adaptador; depende del modelo de difusion base y del juez d1-2B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (los prompts de entrenamiento se redactaron en ingles; el modelo base puede aceptar otros idiomas segun su propia model card) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0.0 GB en el momento de la consulta) |
+| Formato de pesos | pesos LoRA en el repositorio (formato exacto de ficheros no especificado en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre circlestone-labs/Anima, un modelo de difusion text-to-image cuyo detalle arquitectonico interno no se documenta en la informacion disponible. El LoRA introduce matrices de bajo rango entrenadas mediante DPO (Direct Preference Optimization), una tecnica que ajusta el modelo para favorecer las salidas preferidas frente a las rechazadas sin necesidad de un reward model separado.
+El adaptador se entrena con DPO sobre el modelo de difusion Anima. El procedimiento descrito por el autor es el siguiente: se prepararon 100 prompts en ingles natural que describen situaciones variadas; para cada par de comparacion se eligio un prompt al azar y se generaron dos imagenes con ese mismo prompt. A continuacion, LiquidAI/d1-2B recibio la pregunta "Which of the two images is more aesthetically pleasing?" y tuvo que responder "first", "second" o "tie".
 
-El pipeline de datos consistio en 100 prompts en ingles de lenguaje natural que describen situaciones variadas. Para cada par de comparacion se eligio un prompt al azar y se generaron dos imagenes con ese mismo prompt. Al juez LiquidAI/d1-2B se le formulo la pregunta "Which of the two images is more aesthetically pleasing?" con respuesta forzada a "first", "second" o "tie". Para mitigar el sesgo de posicion del juez, cada par se evaluo dos veces intercambiando el orden de las imagenes, descartando los pares con empate o con veredictos contradictorios. Solo se usaron pares con ganador consistente y el entrenamiento se ejecuto durante 1000 pasos. No se especifican hiperparametros como rango del LoRA, tasa de aprendizaje, beta de DPO ni composicion final del dataset tras el filtrado.
+Para mitigar el sesgo de posicion del juez, cada par se evaluo dos veces intercambiando el orden de las imagenes, y se descartaron los pares con resultados contradictorios. Solo se conservaron pares sin empates y con un ganador consistente, y el entrenamiento se ejecuto durante 1000 pasos. No se detalla en la informacion disponible el rango LoRA, el learning rate, el tamano de lote ni la composicion final del dataset de preferencias.
+
+La innovacion tecnica destacable es el uso de un LLM de 2B como evaluador estetico para construir senales de preferencia sin intervencion humana, junto con el control de sesgo de orden mediante doble evaluacion. Esto permite alinear el modelo de difusion hacia el criterio estetico implicito del juez, aunque sea de forma acotada (100 prompts, 1000 pasos).
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image condicionada por el modelo base Anima, con el estilo y sesgo estetico inducidos por el LoRA.
-- Modulacion de calidad y detalle mediante la fuerza del LoRA, ajustable en el rango de -10.0 a 10.0.
-- Alteracion de detalles y siluetas a fuerza 1.0, segun el autor.
-- Uso como deslizador de calidad estetica: valores positivos o negativos desplazan la salida hacia o desde la preferencia aprendida del juez d1-2B.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un adaptador de difusion, no un modelo de lenguaje.
-- Capacidades multilingues: no documentadas; los prompts de entrenamiento son en ingles.
-- No dispone de modo thinking, vision de entrada ni audio.
+- Generacion de imagenes de estilo anime y RPG a partir de prompts en lenguaje natural, heredada del modelo base Anima.
+- Aplicacion de preferencias esteticas aprendidas del juez d1-2B sobre las imagenes generadas.
+- Control de intensidad del adaptador como "slider de calidad": la fuerza del LoRA puede ajustarse entre -10.0 y 10.0; a 1.0 se observan cambios en detalles y siluetas.
+- Compatibilidad con el ecosistema de LoRA de difusion (template:diffusion-lora), lo que permite cargarlo en pipelines estandar de Stable Diffusion-like.
+- No dispone de tool calling, capacidades de agente, vision ni audio: es un adaptador de generacion de imagenes, no un modelo de lenguaje.
+- Multilingue: no documentado; los prompts de entrenamiento son en ingles.
 
 ## Casos de uso
 
-- Ajuste estetico de un pipeline de generacion con Anima: cargar el LoRA con fuerza entre 0.5 y 1.5 para desplazar el estilo de las imagenes hacia el gusto aprendido del juez d1-2B, sin reentrenar el modelo base.
-- Deslizador de calidad en interfaces creativas: exponer la fuerza del LoRA en el rango -10.0 a 10.0 como control de usuario para explorar variaciones de detalle y silueta en una misma semilla y prompt.
-- Generacion de variantes para seleccion de arte conceptual: producir pares de imagenes con y sin el adaptador y usarlas en revisiones de direccion de arte, aprovechando el cambio de detalle a fuerza 1.0.
-- Experimentacion en alineacion automatica: servir como referencia reproducible para investigar la destilacion de preferencias de un LLM juez (d1-2B) hacia un modelo de difusion mediante DPO.
-- Prototipado de estilos para ilustracion: combinar el LoRA con prompts detallados en ingles (como el ejemplo de la model card con "masterpiece, best quality, score_7, safe, hatsune miku, dynamic pose") para obtener resultados con la estetica inducida.
-- Docencia y divulgacion sobre DPO en difusion: usar el flujo descrito (100 prompts, juicio por pares, doble evaluacion con orden invertido, filtrado de empates y contradicciones, 1000 pasos) como caso de estudio de un pipeline de preferencias sin anotacion humana.
+- Ajuste estetico de generaciones anime: aplicar el LoRA con fuerza entre 0.5 y 1.5 sobre Anima para desplazar el estilo hacia la preferencia estetica aprendida del juez d1-2B, util en produccion de ilustracion estilo anime.
+- Control de calidad como slider: usar valores negativos del LoRA (-1.0 a -5.0) para degradar o "desafinar" el estilo de forma controlada, util en experimentos de ablacion o generacion de variantes.
+- Experimentos de alineacion con juez LLM: reutilizar la metodologia (juez d1-2B, doble evaluacion con intercambio de orden) como plantilla para alinear otros modelos de difusion con preferencias definidas por LLM.
+- Investigacion sobre sesgo de posicion en evaluadores multimodales: el flujo de evaluacion doble documentado sirve como referencia para disenar experimentos que midan la consistencia de jueces LLM.
+- Generacion de pares de imagenes para datasets de preferencias: el adaptador y el pipeline asociado permiten producir pares etiquetados por un juez automatico para entrenar otros adaptadores DPO.
+- Prototipado rapido de estilos en entornos de bajo presupuesto: al ser un LoRA de 0,1 GB, se puede cargar y descargar rapidamente en entornos de investigacion sin necesidad de reentrenar el modelo base.
+- Demostraciones educativas de DPO en difusion: ilustra el ciclo completo prompt -> generacion de pares -> juicio LLM -> filtrado por consistencia -> entrenamiento DPO -> evaluacion.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende enteramente del modelo base circlestone-labs/Anima, cuyas especificaciones no se detallan.
-- GPU recomendadas: no disponible; el adaptador LoRA anade una sobrecarga minima sobre el modelo base.
-- Compatibilidad con GPU de consumo: no determinada; depende del modelo base y de su cuantizacion.
-- Opciones de despliegue: no documentadas; el adaptador es un LoRA y requiere el ecosistema del modelo base (no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que ademas no son herramientas de difusion).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica; al ser un LoRA de 0,1 GB, el requisito dominante es el del modelo base Anima, no el del adaptador. El juez LiquidAI/d1-2B solo se necesita durante el entrenamiento o la generacion de datos, no en inferencia del LoRA.
+- GPU recomendadas: no disponibles en la informacion proporcionada; dependen del modelo base Anima.
+- Cabe en GPU consumer: no disponible; depende del modelo base y de la cuantizacion empleada.
+- Opciones de despliegue: el adaptador es un LoRA de difusion compatible con pipelines que soporten template:diffusion-lora (por ejemplo, entornos tipo diffusers o interfaces de generacion que carguen LoRA). No se documentan opciones especificas como vLLM, llama.cpp u Ollama, que no aplican a modelos de difusion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores LoRA comparables sobre el mismo modelo base ni alternativas de alineacion por DPO con juez LLM documentadas con datos verificables.
+No se dispone de informacion sobre adaptadores LoRA comparables en la busqueda proporcionada. La comparativa se limita a la relacion con el modelo base y el juez:
+
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anima-dpo-liquidai_d1-2b-lora | LoRA de difusion (DPO) | no disponible (repo 0,1 GB) | no aplica | no disponible | Hugging Face, 0 descargas |
+| circlestone-labs/Anima | Modelo de difusion base | no disponible | no aplica | no disponible | Hugging Face |
+| LiquidAI/d1-2B | LLM juez (usado en entrenamiento) | 2B (segun nombre) | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgo estetico inducido: el LoRA refleja la preferencia de LiquidAI/d1-2B, no un consenso estetico general; puede favorecer un estilo concreto y reducir diversidad visual.
-- Dataset de preferencias pequeno: solo 100 prompts en ingles y un subconjunto tras filtrar empates y contradicciones, lo que limita la cobertura de estilos y temas.
-- Riesgo de sobreajuste a la distribucion de prompts de entrenamiento y de degradacion de la coherencia a fuerzas altas del LoRA (hasta 10.0).
-- Sesgo de posicion del juez mitigado pero no eliminado: el filtrado por doble evaluacion reduce, no garantiza, la ausencia de ruido en las etiquetas de preferencia.
-- Idiomas: prompts de entrenamiento en ingles; el comportamiento con prompts en castellano no esta documentado.
-- Licencia no disponible: no se puede confirmar el uso comercial del adaptador ni las obligaciones derivadas del modelo base circlestone-labs/Anima, cuya licencia debe verificarse por separado.
-- Repositorio vacio o incompleto en el momento de la consulta (0.0 GB, 0 descargas, 0 likes): no se garantiza la disponibilidad de los pesos ni su integridad.
+- Sesgos conocidos: el adaptador hereda el sesgo estetico de LiquidAI/d1-2B, que actua como juez unico; no se documenta ninguna diversidad de evaluadores.
+- Riesgo de sobreajuste: el entrenamiento se realizo con solo 100 prompts y 1000 pasos, lo que puede limitar la generalizacion a dominios fuera de las situaciones descritas.
+- Sesgo de posicion del juez: aunque se mitigo con evaluacion doble e intercambio de orden, el filtrado descarta pares contradictorios, lo que puede introducir un sesgo de seleccion en el dataset de preferencias.
+- Limitaciones de contexto o idioma: los prompts de entrenamiento son en ingles; el comportamiento con prompts en otros idiomas no esta documentado.
+- Restricciones de licencia: la licencia del adaptador no esta disponible, y tampoco la del modelo base Anima; no se puede confirmar el uso comercial sin verificar ambas.
+- Caveat para produccion: el adaptador tiene 0 descargas y 0 likes y fue creado en diciembre de 2026 segun los metadatos; no hay evidencia de validacion externa ni de pruebas de robustez.
+- A fuerza 1.0 el autor advierte de cambios en detalles y siluetas; el rango -10.0 a 10.0 puede producir degradaciones severas si se usa en extremos.
 - No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto (MMLU, HumanEval, GSM8K) ni usarse para tareas de razonamiento o codigo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/terracottahaniwa/anima-dpo-liquidai_d1-2b-lora
 - Modelo base: https://huggingface.co/circlestone-labs/Anima
-- Juez utilizado: https://huggingface.co/LiquidAI/d1-2B
+- Juez usado en el entrenamiento: https://huggingface.co/LiquidAI/d1-2B
+- Ficheros del repositorio: https://huggingface.co/terracottahaniwa/anima-dpo-liquidai_d1-2b-lora/tree/main

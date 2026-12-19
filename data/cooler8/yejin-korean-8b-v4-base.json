@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "cooler8/yejin-korean-8b-v4-base",
+  "slug": "cooler8-yejin-korean-8b-v4-base",
+  "author": "cooler8",
+  "url": "https://huggingface.co/cooler8/yejin-korean-8b-v4-base",
+  "created_at": "2026-12-18T23:25:15.000Z",
+  "updated_at": "2026-12-18T23:31:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "korean",
+    "llm",
+    "foundation-model",
+    "pretrained",
+    "from-scratch",
+    "sovereign-ai",
+    "yejin",
+    "conversational",
+    "ko",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7241740288,
+  "parameters_human": "7.24B",
+  "storage_bytes": 14483521456,
+  "storage_human": "14.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CLIcK (5-shot, cloze_norm)",
+      "metric": "Accuracy",
+      "value": 47.75
+    },
+    {
+      "task": null,
+      "dataset": "KMMLU (5-shot)",
+      "metric": "Accuracy",
+      "value": 28.62
+    }
+  ],
+  "sources": []
+}

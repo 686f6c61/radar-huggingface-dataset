@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF es una cuantizacion GGUF de un ajuste fino del modelo MoE Qwen/Qwen4-35B-A3B, publicada por tenet-lab bajo licencia Apache-2.0. El modelo base tiene 56.376.690.560 parametros totales con 3B activos por token (arquitectura MoE), y esta orientado a despliegue en entornos con recursos limitados mediante una division entre pesos en GPU y una tabla dispersa PLE/Engram en RAM del host.
+Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF es una cuantizacion GGUF de un fine-tune del modelo MoE Qwen4-35B-A3B publicado por tenet-lab. El modelo base pertenece a la familia Qwen4 de Alibaba, con arquitectura Mixture-of-Experts de 35B parametros totales y 3B activos por token, y el fine-tune introduce una calibracion de activaciones orientada a respuestas concisas ("Terse") y a reducir rechazos excesivos ("Unslop"), con enfasis declarado en tareas de AppSec y DevSecOps.
 
-La propuesta tecnica se centra en tres ejes: compresion de modelos (etiquetas reap-hope, model-compression, cka-gguf), calibracion de rechazos falsos (low-overrefusal, false-refusal-calibration) y uso en seguridad de aplicaciones y DevSecOps (appsec, devsecops). El pipeline declarado es image-text-to-text, por lo que incluye soporte de vision mediante proyector multimodal.
+La distribucion emplea un esquema particular de "GPU Backbone + CPU PLE/Engram Split": el shard principal (20,60 GiB en Q4_K_M) se carga en VRAM y un segundo shard (10,73 GiB en IQ4_NL) con la tabla dispersa de embeddings por capa se mantiene en RAM del host, lo que permite ejecutar un modelo de 35B en GPUs de gama alta de consumo. El repo incluye tambien una cuantizacion mas agresiva CKA-IQ3_M y el proyector multimodal `mmproj` para entrada de imagen.
 
-El repositorio ocupa 62,9 GB e incluye shards GGUF en cuantizaciones Q4_K_M, IQ3_M, IQ4_NL y un proyector mmproj. Es relevante ahora porque permite ejecutar un MoE de 35B activos con 3B activos en GPUs de consumo mediante llama.cpp y Ollama, con un reparto GPU/CPU documentado.
+Su relevancia actual radica en combinar un MoE grande con cuantizacion calibrada por activaciones y un reparto GPU/CPU que reduce el requisito de VRAM a unos 21 GiB, ademas de un ajuste fino que prioriza salidas directas y baja tasa de falsos rechazos, un patron habitual en pipelines de analisis de seguridad y agentes automatizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen/Qwen4-35B-A3B) con proyector multimodal |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible (el ejemplo de llama-server usa -c 16384) |
-| Tipos de cuantizacion | Q4_K_M, IQ3_M, IQ4_NL, Q8_0 (shard shexp) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), con MTP (`blk.40`) y proyector multimodal (PLE/Engram) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | 3B (segun denominacion A3B) |
+| Longitud de contexto | No disponible de forma explicita; el ejemplo de arranque usa `-c 16384` |
+| Tipos de cuantizacion | CKA-Q4_K_M (31,33 GiB en total), CKA-IQ3_M, IQ4_NL (shard PLE), Q8_0 (shexp MTP) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con `mmproj` para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (base_model_relation: finetune) del Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE). La variante publicada aplica una compresion calibrada por activaciones denominada CKA-GGUF, con recetas REAP para compactacion de expertos. El empaquetado separa los pesos MoE puros en GPU (shard 1, 20,60 GiB) de una tabla dispersa PLE/Engram en RAM del host (shard 2, 10,73 GiB, cuantizacion IQ4_NL mediante -ot per_layer_token_embd=CPU). El total CKA-Q4_K_M ocupa 31,33 GiB.
+El modelo base es `Qwen/Qwen4-35B-A3B`, un transformer MoE de la familia Qwen4 con 35B parametros totales y 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso de tamano equivalente. Sobre esa base, tenet-lab aplica un fine-tune "Terse-Unslop" orientado a respuestas mas concisas y a la calibracion de falsos rechazos, junto con una cuantizacion GGUF calibrada por activaciones (CKA) que, segun el autor, preserva mejor el comportamiento del modelo frente a cuantizaciones estandar.
 
-El ajuste "Terse-Unslop" apunta a reducir respuestas verbosas y recalibrar rechazos falsos (low-overrefusal, false-refusal-calibration), orientado a tareas de AppSec y DevSecOps. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. El modelo base incluye un modulo MTP (multi-token prediction) en el bloque blk.40, cuantizado en Q8_0.
+La innovacion tecnica principal es el reparto GPU/CPU: el shard 1 (20,60 GiB, Q4_K_M) contiene los 40 bloques MoE y el bloque MTP `blk.40` en Q8_0 y se carga en VRAM; el shard 2 (10,73 GiB, IQ4_NL) contiene la tabla dispersa de embeddings por capa (`per_layer_token_embd`) y se mantiene en RAM del host mediante `-ot per_layer_token_embd=CPU`. El repo incluye tambien el proyector `mmproj` para entrada de imagen. No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline conversational).
-- Razonamiento con modo thinking activable (--reasoning on/off) y cadenas de razonamiento largas.
-- Generacion de codigo: HumanEval Pass@1 de 91,67% en CKA-Q4_K_M.
-- Matematicas: GSM8K 0-shot con 100,00% en CKA-Q4_K_M.
-- Vision: pipeline image-text-to-text con proyector mmproj incluido.
-- Soporte de cuantizacion calibrada por activaciones (CKA) y compactacion REAP de expertos.
-- Orientado a seguridad de aplicaciones y DevSecOps (etiquetas appsec, devsecops).
-- Compatible con endpoints y con llama.cpp, Ollama y LM Studio.
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
+- Generacion de texto conversacional y razonamiento con modo de pensamiento activable (`--reasoning on` / `--reasoning off`), con recomendaciones de muestreo especificas para cada modo.
+- Generacion de codigo y resolucion de problemas matematicos, segun los benchmarks declarados (HumanEval Pass@1 91,67% y GSM8K 100%).
+- Capacidad multimodal de entrada imagen-texto (`pipeline_tag: image-text-to-text`, proyector `mmproj` incluido).
+- Enfoque declarado en tareas de AppSec y DevSecOps, con calibracion de falsos rechazos ("low-overrefusal", "false-refusal-calibration").
+- Soporte de decodificacion especulativa mediante MTP (`blk.40`).
+- Compatibilidad con llama.cpp, Ollama y LM Studio.
+- Soporte de tool calling y agentes: no disponible de forma explicita en la informacion proporcionada.
 
 ## Casos de uso
 
-- Revision de codigo en pipelines de CI/CD: el modelo puede integrarse en flujos DevSecOps para analizar diffs y detectar patrones inseguros, aprovechando su ajuste orientado a AppSec y su cuantizacion Q4_K_M de 31,33 GiB con reparto GPU/CPU.
-- Asistente de seguridad en entornos air-gapped: al ejecutarse con llama.cpp y pesos GGUF locales, permite auditorias de repositorios sin conexion externa, coherente con la propuesta de tenet audit.
-- Generacion de pruebas y codigo en produccion: con HumanEval Pass@1 de 91,67%, es adecuado para autocompletado y generacion de funciones en editores y pipelines, ejecutandose en una GPU de consumo mas RAM del host.
-- Analisis de capturas y diagramas tecnicos: gracias al pipeline image-text-to-text y al proyector mmproj, puede interpretar imagenes de arquitectura o capturas de pantalla en flujos de documentacion tecnica.
-- Razonamiento matematico y verificacion de calculos: con GSM8K al 100% en 0-shot, sirve para tareas de resolucion de problemas y comprobacion de resultados en modo thinking.
-- Despliegue en estaciones de trabajo con VRAM limitada: el reparto GPU Backbone + CPU PLE/Engram permite ejecutar un MoE de 56B totales en GPUs de 24 GB con RAM del host, util para prototipado local.
-- Reduccion de rechazos innecesarios en asistentes tecnicos: la calibracion low-overrefusal esta pensada para casos donde el modelo debe responder a consultas legitimas de seguridad sin rechazos falsos.
+- Analisis de seguridad de codigo (AppSec): el modelo esta ajustado explicitamente para tareas de seguridad y con baja tasa de rechazo, por lo que puede revisar fragmentos de codigo y señalar patrones de riesgo sin bloquear peticiones legitimas de analisis.
+- Asistente de desarrollo en local: al caber en una GPU de consumo con el reparto GPU/CPU, puede usarse como copiloto de codigo en estaciones de trabajo sin acceso a la nube.
+- Generacion de codigo en pipelines de CI/CD: su rendimiento en HumanEval (91,67% Pass@1) y el soporte de llama.cpp permiten integrarlo en validaciones automatizadas de parches o generacion de tests.
+- Razonamiento matematico y resolucion de problemas: el 100% declarado en GSM8K 0-shot lo hace adecuado para tareas de calculo paso a paso con modo de pensamiento activado.
+- Procesamiento de documentos con imagenes: gracias al proyector `mmproj`, puede extraer informacion de capturas, diagramas o documentos escaneados en flujos de analisis.
+- Despliegue en entornos air-gapped: el formato GGUF y la ejecucion local con llama.cpp permiten operar sin conexion en entornos con requisitos de confidencialidad.
+- Agentes conversacionales con contexto medio: el ejemplo de arranque con 16k de contexto y el modo de razonamiento permiten gestionar conversaciones multi-turno en atencion tecnica o soporte interno.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados) en CKA-Q4_K_M con llama-server CUDA:
+Datos declarados por el autor (no verificados) con cuantizacion CKA-Q4_K_M en `llama-server` con CUDA:
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| GSM8K | Accuracy (0-shot, CKA-Q4_K_M) | 100,00% |
-| HumanEval | Pass@1 (CKA-Q4_K_M) | 91,67% |
-| WikiText-2 | Perplejidad (PPL) | 2,4406 |
+| GSM8K | Accuracy (0-shot) | 100,00% |
+| HumanEval | Pass@1 | 91,67% |
+| WikiText-2 | Perplejidad | 2,4406 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos ni verificacion independiente de estas cifras.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos ni datos de MMLU, GPQA u otros benchmarks mencionados en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,60 GiB en GPU para el shard 1 Q4_K_M, mas 10,73 GiB en RAM del host para el shard 2 (total CKA-Q4_K_M: 31,33 GiB).
-- Configuracion minima recomendada: GPU con 24 GB de VRAM (RTX 3090, RTX 4090) y al menos 12 GB de RAM libre del host.
-- GPUs de datacenter: A100, H100 o similares permiten cargar mas capas en GPU y reducir la dependencia de RAM.
-- No cabe integramente en GPUs de consumo de 16 GB o menos con esta cuantizacion; el autor remite a variantes Compact/Edge de modelos mas pequenos para esos casos.
-- Opciones de despliegue: llama.cpp (>= build #33626), llama-server, Ollama, LM Studio.
-- Parametros de ejecucion recomendados: -ngl 99 -fa on --jinja -c 16384, con -ot per_layer_token_embd=CPU para el reparto.
-- Muestreo: con thinking activado, temperature 1.0, top_p 0.95, top_k 20 y repeat_penalty 1.0; con thinking desactivado, temperature 0.7, top_p 0.8, top_k 20, repeat_penalty 1.0.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 20,60 GiB para el shard principal en Q4_K_M; el shard PLE de 10,73 GiB se mantiene en RAM del host. Total en disco: 31,33 GiB para CKA-Q4_K_M (mas `mmproj`), y el repo completo ocupa 62,9 GB.
+- GPU recomendadas: GPUs con 24 GiB o mas de VRAM (RTX 3090, RTX 4090, A100, H100) para cargar el shard principal completo; el reparto GPU/CPU permite ajustar `-ngl` segun la VRAM disponible.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GiB) con el reparto GPU/CPU descrito; en GPUs de 16 GiB requeriria descargar mas capas a CPU o usar CKA-IQ3_M.
+- Opciones de despliegue: llama.cpp (`llama-server`, version >= #33626), Ollama, LM Studio.
+- Latencia y throughput: no disponibles. El autor recomienda `-fa on` (flash attention) y `-ngl 99` para maximizar el rendimiento.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF | 56,38B totales / 3B activos | no disponible | Apache-2.0 | GGUF | Ajuste AppSec con reparto GPU/CPU |
-| Qwen/Qwen4-35B-A3B (base) | 56,38B totales / 3B activos | no disponible | Apache-2.0 | safetensors | Modelo base sin cuantizar |
-| Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF | no disponible | no disponible | Apache-2.0 | GGUF | Variante compacta (~10,1 GiB GPU) del mismo autor |
-| Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF | no disponible | no disponible | no disponible | GGUF | Alternativa de otro modelo base (~9,7 GiB GPU) |
+| Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF | 35B totales / 3B activos | No disponible (ejemplo con 16k) | Apache-2.0 | GGUF | Fine-tune Terse-Unslop con reparto GPU/CPU |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Apache-2.0 | safetensors | Modelo base sin fine-tune ni cuantizacion CKA |
+| Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF | 16B (segun nombre) | No disponible | Apache-2.0 | GGUF | Variante compacta de 10,1 GiB para GPUs de 4-16 GB |
+| Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF | 12B (segun nombre) | No disponible | Apache-2.0 | GGUF | Variante ultracompacta de 7,8 GiB |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y figuran como no verificados (verified: false).
-- El modelo esta cuantizado en Q4_K_M e inferiores; la perdida de precision frente al base en safetensors no esta cuantificada en la informacion disponible.
-- Requiere llama.cpp en una build concreta (>= #33626) y el parametro -ot per_layer_token_embd=CPU; configuraciones distintas pueden degradar el rendimiento.
-- El uso de repeat_penalty mayor que 1.0 desestabiliza el razonamiento largo segun el autor y puede provocar bucles de hasta 64k tokens en GPQA y MMLU-Pro.
-- La longitud de contexto maxima no esta documentada; el ejemplo usa 16384 tokens.
-- No se documentan los idiomas soportados ni sesgos conocidos.
-- El ajuste "Unslop" reduce rechazos, lo que puede aumentar el riesgo de respuestas a consultas sensibles; debe evaluarse en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero el ajuste fino y las recetas REAP/CKA provienen de tenet-lab y no se detalla su soporte a largo plazo.
-- El repositorio de 62,9 GB incluye multiples cuantizaciones; debe descargarse solo el shard necesario.
+- Los benchmarks declarados (GSM8K 100%, HumanEval 91,67%) no estan verificados (`verified: false`) y proceden del propio autor; deben tratarse con cautela.
+- El ajuste "Unslop" reduce rechazos, lo que puede aumentar el riesgo de respuestas a peticiones sensibles que otros modelos filtrarian; en produccion conviene añadir capas de moderacion externas.
+- No se especifican los idiomas soportados; el comportamiento multilingue no esta documentado.
+- La longitud de contexto no se declara de forma explicita; el ejemplo de arranque usa 16k, y el autor advierte de bucles de hasta 64k tokens en GPQA/MMLU-Pro si se configura `repeat_penalty > 1.0` con razonamiento activado.
+- El reparto GPU/CPU depende de flags especificos de llama.cpp (`-ot per_layer_token_embd=CPU`) y de una version concreta (>= #33626); versiones antiguas pueden no funcionar correctamente.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento del fine-tune no se detallan.
+- El repo incluye enlaces promocionales y de pago (AppSec Pro Pack, creditos Foundry); no afectan a la licencia pero conviene tenerlos en cuenta al evaluar la documentacion.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad o tasa de alucinacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
 - Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
 - Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
-- Web: https://tenet-lab.org
+- Web del proyecto: https://tenet-lab.org
 - Coleccion HF Tenet v4: https://huggingface.co/collections/tenet-lab/tenet-v4-compact-moe-edge-cka-gguf-and-air-gapped-appsec-6b19215fdd229aa9a132f55c
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - PyPI: https://pypi.org/project/tenet-lab/

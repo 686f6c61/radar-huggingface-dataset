@@ -2,103 +2,104 @@
 
 ## Resumen
 
-LFM3-1.7B-Tenstorrent-Tensix es una cuantización de precisión reducida del modelo de lenguaje LFM3-1.7B de Liquid AI, adaptada específicamente para su ejecución sobre aceleradores Tenstorrent con arquitectura Tensix. La desarrolla Xylolabs, que aplica GPTQ para redondear las proyecciones de atención, compuerta de atención, convolución y MLP a rejillas de coma flotante por bloques (block floating point, BFP) nativas del hardware Tenstorrent, empaquetando los pesos en teselas (tiles) propias de Tensix. El modelo base resuelve generación de texto multilingüe en un tamaño compacto de 1.700 millones de parámetros.
+LFM3-1.7B-Tenstorrent-Tensix es una exportación cuantizada del modelo LiquidAI/LFM3-1.7B, realizada por Xylolabs, destinada a ejecutarse en aceleradores Tenstorrent Tensix (Blackhole y Wormhole). El paquete incluye dos variantes de cuantización en formato BFP: BFP8 (2,083 GB, 9,64 bits por peso) y BFP4 (1,350 GB, 6,25 bits por peso), con los pesos empaquetados en mosaicos nativos de 32x32 para el hardware Tensix. Los embeddings y las capas de normalización se mantienen en BF16.
 
-La relevancia de esta ficha radica en que es un artefacto de despliegue más que un modelo nuevo: permite ejecutar LFM3-1.7B en hardware Tenstorrent (Blackhole) con pesos empaquetados en BFP8 y validación de fidelidad frente a BF16. La versión publicada ocupa 2,083 GB y promedia 9,64 bits por peso contando el embedding en BF16. La decodificación de las teselas empaquetadas reproduce exactamente los valores de la rejilla BF16, y la rejilla decodificada supera la comprobación de capa en Blackhole ttsim con un PCC mínimo de 0,99989.
+El modelo base es un transformer de 1,7 mil millones de parámetros de Liquid AI, orientado a generación de texto y con soporte para 17 idiomas. Esta ficha se centra en la exportación para Tensix, que requiere `transformers >= 5.25.0` y el runtime `tensix-runner` de Xylolabs.
 
-El modelo hereda del upstream un decoder de 24 capas que alterna convoluciones cortas con compuerta y atención completa con atención de ventana deslizante, junto con 17 idiomas declarados. La licencia es LFM Open License v1.0, arrastrada sin cambios desde el modelo original.
+La relevancia de esta ficha radica en que ofrece una alternativa de despliegue en hardware no-GPU (ASIC Tensix) con métricas de precisión y rendimiento medidas en un chip Blackhole p300c, incluyendo consumo energético y eficiencia por token.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 24 capas con convoluciones cortas con compuerta alternadas con atención completa y atención de ventana deslizante |
-| Parametros totales | 1.700 millones (modelo base LFM3-1.7B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (modelo base LFM3-1.7B de Liquid AI) |
+| Parametros totales | 1,7 mil millones (modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP8 (Xylolabs BFP8, 9,64 bits por peso); BFP4 evaluado pero no publicado |
+| Tipos de cuantizacion | BFP8 y BFP4 (empaquetado 32x32 para Tensix); embeddings y normalizacion en BF16 |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | safetensors con teselas nativas Tenstorrent; embedding y pesos de normalización en BF16 |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | safetensors (empaquetado en mosaicos Tensix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM3-1.7B emplea un decoder de 24 capas que intercala convoluciones cortas con compuerta (gated short convolutions) con capas de atención completa y de ventana deslizante. Esta combinación busca reducir el coste computacional de la atención en secuencias largas manteniendo capacidad de modelado local. La cuantización de Xylolabs no reentrena el modelo: aplica GPTQ para proyectar las matrices de atención, la compuerta de atención, las convoluciones y las proyecciones MLP sobre rejillas de coma flotante por bloques propias de Tenstorrent, y empaqueta los pesos resultantes en teselas nativas de Tensix. El embedding de tokens (atado) y los pesos de normalización se conservan en BF16.
+La exportación parte de LiquidAI/LFM3-1.7B, un transformer de 1,7B parámetros. Xylolabs aplica una cuantización BFP (block floating point) con empaquetado en mosaicos nativos de 32x32 para las arquitecturas Blackhole y Wormhole de Tenstorrent. Las capas de embedding de tokens y de normalización permanecen en BF16.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo upstream dentro de la información proporcionada. La model card sí documenta el proceso de validación de la cuantización: la decodificación de las teselas empaquetadas reproduce exactamente los valores de la rejilla BF16, la rejilla decodificada pasa la comprobación de capa en Blackhole ttsim con PCC mínimo de 0,99989, y queda pendiente una comparación greedy de 8 tokens con Transformers sobre Blackhole ttsim.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. La model card referencia el paper arXiv:2612.00514 como fuente técnica del modelo base.
 
 ## Capacidades
 
-- Generación de texto multilingüe en 17 idiomas declarados (en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl).
-- Razonamiento y respuesta a preguntas en formato conversacional de un turno (el ejemplo de la model card usa una pregunta directa: "How do tides work?").
-- Ejecución sobre aceleradores Tenstorrent Tensix (Blackhole) mediante el runner empaquetado.
-- Compatibilidad con Transformers 5.25.0 o superior para cargar LFM3.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generación de texto en 17 idiomas (inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita, tailandés, indonesio, hindi, ruso, polaco).
+- Ejecución en hardware Tensix mediante `tensix-runner` con soporte de trazado (`--trace`) y kernels (`--kernels`).
+- Decodificación greedy verificada en el benchmark: 31+1/32 en ambos formatos (BFP8 y BFP4).
+- Soporte de cuantización BFP8 y BFP4 con métricas de fidelidad frente a BF16 (KL media, acuerdo top-1, respuestas correctas en 40 ítems).
+- Capacidades de tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: el caso principal del artefacto es ejecutar LFM3-1.7B en aceleradores Blackhole con pesos empaquetados en BFP8, usando el runner oficial y el comando de desempaquetado incluido en la model card.
-- Inferencia de texto en el borde con huella reducida: con 2,083 GB de pesos y 9,64 bits por peso, el modelo cabe en memorias de aceleradores compactos y permite generación de texto local sin depender de GPUs de gran formato.
-- Evaluación de fidelidad de cuantización: los datos de KL medio (0,001276) y acuerdo top-1 (97,7%) frente a BF16 permiten usar este checkpoint como referencia para validar pipelines de cuantización BFP en Tensix.
-- Asistentes conversacionales multilingües: los 17 idiomas declarados permiten atender consultas en castellano, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco con un único modelo de 1,7B.
-- Prototipado de pipelines de generación de texto: la integración con Transformers 5.25.0 permite cargar el modelo en entornos de investigación para pruebas de prompts y evaluación cualitativa antes de pasar a producción.
-- Pruebas de regresión de hardware: el runner y el desempaquetado reproducible permiten montar suites de comprobación (por ejemplo, comparaciones greedy de 8 tokens) para verificar que una nueva versión del runtime de Tensix no degrada la salida.
+- Despliegue en aceleradores Tenstorrent: ejecución de generación de texto en chips Blackhole p300c o Wormhole usando `tensix-runner`, aprovechando el empaquetado nativo 32x32 y el bajo consumo energético medido (52,0 W en BFP8, 44,6 W en BFP4).
+- Inferencia de bajo consumo energético: el formato BFP4 reporta 0,431 J/token frente a 0,576 J/token en BFP8, adecuado para entornos con restricciones térmicas o de potencia.
+- Evaluación de fidelidad de cuantización: comparación de BFP8 (KL 0,001276, 97,7% acuerdo top-1) frente a BFP4 (KL 0,084742, 84,5% acuerdo top-1) para decidir el compromiso precisión/tamaño en producción.
+- Generación de texto multilingüe: cobertura de 17 idiomas para tareas de generación en inglés, español, chino, árabe, hindi, entre otros.
+- Prototipado en hardware no-GPU: validación de pipelines de inferencia en Tensix antes de migrar a GPUs o a despliegues en la nube.
+- Benchmarking de rendimiento en decodificación: uso de las métricas pp512 (8.048 en BFP8, 8.384 en BFP4) y tg128 (86,17 en BFP8, 97,79 en BFP4) para dimensionar cargas de trabajo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad de la cuantización frente al modelo BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la información disponible.
+Métricas de fidelidad de cuantización (frente a BF16):
 
-| Metrica | Xylolabs BFP8 | Referencia BF16 | BFP4 (no publicado) |
-|---|---|---|---|
-| Tamano (GB) | 2,083 | no disponible | no disponible |
-| Bits por peso | 9,64 | 16 | no disponible |
-| KL medio frente a BF16 | 0,001276 | 0 | 0,0847 |
-| Acuerdo top-1 | 97,7% | 100% | no disponible |
-| Answer check vs BF16 | 27/33 (FAIL, 1 roto) | 28/33 | 26/33 |
-| PCC minimo en Blackhole ttsim | 0,99989 | no aplica | no disponible |
+| Variante | Tamano (GB) | Bits/peso | KL media | Acuerdo top-1 | Respuestas (40) |
+|---|---:|---:|---:|---:|---:|
+| BFP8 | 2,083 | 9,64 | 0,001276 | 97,7% | 34/40 (BF16: 34/40) |
+| BFP4 | 1,350 | 6,25 | 0,084742 | 84,5% | 33/40 (BF16: 34/40) |
+
+Rendimiento medido en un chip Tenstorrent Blackhole p300c (batch 1, decodificación trazada, `--kernels`, relojes de stock, `ttnn 0.83.0`, media de 3 ejecuciones):
+
+| Variante | Chips | pp512 | tg128 d0 | d4096 | Steady | W | J/tok | Greedy-32 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| bfp8 | 1 | 8.048 | 86,17 | 84,47 | 90,33 | 52,0 | 0,576 | 31+1/32 |
+| bfp4 | 1 | 8.384 | 97,79 | 95,65 | 103,47 | 44,6 | 0,431 | 31+1/32 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,1 GB para los pesos BFP8 empaquetados, más overhead de activaciones y contexto.
-- Acelerador objetivo: Tenstorrent Blackhole con arquitectura Tensix; el artefacto está empaquetado en teselas nativas de ese hardware.
-- GPU consumer: no disponible; el checkpoint está pensado para Tensix, no para CUDA. La ejecución en GPU requeriría el modelo upstream en otro formato.
-- Opciones de despliegue: tensix-runner (runner oficial del autor) y tensix-bfp-gptq para el desempaquetado; Transformers 5.25.0 o superior para cargar LFM3. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles en la información proporcionada; la comparación greedy de 8 tokens frente a Transformers sobre Blackhole ttsim está pendiente según la model card.
+- Hardware objetivo: chips Tenstorrent Blackhole (p300c) y Wormhole; el paquete está empaquetado en mosaicos nativos 32x32 para estas arquitecturas.
+- VRAM: no aplica en el sentido tradicional; el despliegue es en memoria del chip Tensix. Tamaño en disco: 2,083 GB (BFP8) y 1,350 GB (BFP4).
+- GPU recomendadas: no disponible (el modelo está orientado a Tensix, no a GPU).
+- Consumo energético medido: 52,0 W (BFP8) y 44,6 W (BFP4) en decodificación, integrado desde TT-KMD `hwmon`.
+- Opciones de despliegue: `tensix-runner` (runtime de Xylolabs) con `transformers >= 5.25.0`.
+- Latencia y throughput: pp512 de 8.048 (BFP8) y 8.384 (BFP4); tg128 de 86,17 (BFP8) y 97,79 (BFP4) tokens/s; steady de 90,33 y 103,47 tokens/s respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM3-1.7B-Tenstorrent-Tensix (este) | 1,7B | no disponible | BFP8 (9,64 bits/peso) | LFM Open License v1.0 | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-1.7B (upstream) | 1,7B | no disponible | BF16 | LFM Open License v1.0 | Hugging Face |
-| Alternativas de 1-2B en BF16 | no disponible | no disponible | BF16 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
+|---|---|---|---|---|
+| LFM3-1.7B-Tenstorrent-Tensix (BFP8) | 1,7B | no disponible | lfm1.0 | Tenstorrent Tensix |
+| LFM3-1.7B-Tenstorrent-Tensix (BFP4) | 1,7B | no disponible | lfm1.0 | Tenstorrent Tensix |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | lfm1.0 | GPU/CPU (BF16) |
 
-La información proporcionada no incluye datos de rendimiento de tareas que permitan comparar este checkpoint con alternativas de la misma categoría. La comparación disponible se limita a la fidelidad frente al propio upstream BF16.
+No se dispone de datos de rendimiento de modelos comparables en la información proporcionada para establecer comparativas cuantitativas adicionales.
 
 ## Limitaciones y advertencias
 
-- El answer check frente a BF16 falla: 27/33 frente a 28/33, con una respuesta rota. La cuantización BFP8 no es funcionalmente idéntica al modelo original.
-- BFP4 se evaluó pero no se publicó porque rompía una respuesta que BF16 acertaba (26/33 frente a 28/33) y presentaba un KL medio de 0,0847.
-- La comparación greedy de 8 tokens con Transformers sobre Blackhole ttsim está pendiente, por lo que la equivalencia de salida en ese escenario no está confirmada.
-- El checkpoint está empaquetado para Tensix; no es directamente cargable en GPUs CUDA ni en runtimes estándar sin desempaquetar a la rejilla BF16 con las herramientas del autor.
-- Requiere Transformers 5.25.0 o superior; versiones anteriores no cargan LFM3.
-- Licencia LFM Open License v1.0: es necesario revisar los términos para uso comercial, ya que la model card remite a LICENSE y NOTICE sin detallar restricciones.
-- No se dispone de información sobre sesgos, riesgo de alucinación específico, longitud de contexto ni comportamiento en producción del modelo upstream en la documentación proporcionada.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
+- El paquete está específicamente empaquetado para Tensix (Blackhole y Wormhole); no es directamente ejecutable en GPU o CPU sin conversión.
+- La variante BFP4 reduce el acuerdo top-1 al 84,5% (frente al 97,7% de BFP8) y aumenta la KL media a 0,084742; puede no ser adecuada para tareas sensibles a la precisión.
+- Requiere `transformers >= 5.25.0` y el runtime `tensix-runner`, lo que limita la portabilidad.
+- La licencia lfm1.0 (LFM Open License v1.0) se hereda sin cambios del modelo base; deben revisarse las restricciones de uso comercial en el archivo LICENSE.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc. Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni límites de contexto en la documentación proporcionada.
+- El número de descargas y likes es 0, lo que indica un modelo recién publicado sin validación comunitaria extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/LFM3-1.7B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Revisión fijada del upstream: https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f382538cba9c99c6706a608e91c567c7b530b751
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/3dfacd6ea5c92272f0d329561a41baac87204b26
-- Runner tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/16197da3399ba2ed8ff5d816e6e4945eb8fb1c08
-- Benchmarks del autor: ./BENCHMARKS.md (referenciado en la model card)
-- CSV de precisión por tamano: ./accuracy-by-size.csv (referenciado en la model card)
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper de referencia: arXiv:2612.00514
 - Blog de Liquid AI sobre LFM3: https://www.liquid.ai/blog/lfm3
 - Documentación de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
 - Playground de Liquid AI: https://playground.liquid.ai/
 - Consola de Liquid AI: https://console.liquid.ai/dashboard
-- Paper referenciado (arXiv): 2612.00514

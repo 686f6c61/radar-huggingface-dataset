@@ -2,78 +2,106 @@
 
 ## Resumen
 
-BOGO-Beam-1.0-501B-A23B-FinQA es un ajuste fino (fine-tune) del modelo base reflection/Beam-1.0-501B-A23B, publicado por el usuario algorithm-intelligence-llc en Hugging Face. El sufijo del nombre indica que el ajuste se ha realizado sobre el conjunto de datos FinQA, orientado a preguntas y respuestas sobre documentos financieros. El modelo hereda la licencia Apache-2.0 del modelo base.
+BOGO-Beam-1.0-501B-A23B-FinQA es un ajuste fino completo (full fine-tune) del modelo base reflection/Beam-1.0-501B-A23B, un transformer MoE de 501.267.612.352 parámetros totales con 23B activos por token, publicado por algorithm-intelligence-llc. El modelo ha sido entrenado sobre FinQA, un conjunto de preguntas sobre informes financieros de empresas que deben responderse con un programa aritmético corto.
 
-El identificador 501B-A23B sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 501.000 millones de parametros totales y unos 23.000 millones de parametros activos por token, aunque la model card disponible no confirma estos datos de forma explicita. La ficha publicada es minima: solo indica la licencia, el modelo base y una nota de que "una tarjeta mas completa seguira", por lo que la mayor parte de las especificaciones tecnicas no esta disponible.
+Su relevancia no reside tanto en el resultado de la tarea como en la demostración de ingeniería: el ajuste fino de todos los parámetros de un modelo de 501B se realizó en un único nodo de ocho NVIDIA H200 (141 GB cada una), sin adaptadores ni capas congeladas, usando BOGO, el optimizador de memoria eficiente de Algorithm Intelligence. El pico de memoria fue de 140.903 MiB sobre 143.771 MiB en la tarjeta más cargada (98%), frente a los aproximadamente 3.000 GB que requeriría AdamW con estado de optimizador en 8 bits.
 
-Su relevancia radica en ser un ejemplo de adaptacion de un modelo de gran escala a un dominio vertical concreto (analisis financiero) manteniendo una licencia permisiva. No obstante, la ausencia de documentacion tecnica, benchmarks y datos de entrenamiento limita seriamente su evaluacion para uso en produccion.
+El modelo se distribuye en formato safetensors con licencia Apache 2.0, en inglés, y está orientado a generación de texto con capacidad de razonamiento previo a la respuesta (etiquetas think). El entrenamiento completo de una época sobre 8,1 millones de tokens requirió 62 pasos y 13,7 minutos de cómputo efectivo a 9.874 tokens por segundo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE) |
-| Parametros totales | no disponible (el nombre sugiere 501B) |
-| Parametros activos | no disponible (el nombre sugiere 23B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer MoE (mixture of experts), según el modelo base Beam-1.0-501B-A23B |
+| Parametros totales | 501.267.612.352 (501B) |
+| Parametros activos | 23B por token |
+| Longitud de contexto | 8.192 tokens (configuración de servicio indicada con `--max-model-len 8192`) |
+| Tipos de cuantizacion | no disponible (los pesos publicados están en BF16, 1.003 GB) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato del modelo base; tamaño del repo 1.002,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. El identificador "501B-A23B" sugiere un diseno de mezcla de expertos con 501.000 millones de parametros totales y 23.000 millones activos, pero se trata de una inferencia a partir del nombre y no de un dato confirmado.
+El modelo hereda la arquitectura del base reflection/Beam-1.0-501B-A23B: un transformer con mezcla de expertos de 501B parámetros totales y 23B activos por token. El ajuste fino es de parámetros completos (full fine-tune) sobre el conjunto FinQA, con una sola época de 8,1 millones de tokens repartidos en 62 pasos, a un ritmo sostenido de 9.874 tokens por segundo. El batch utilizado fue de cuatro bloques de 4.096 tokens por tarjeta; con la mitad del batch (dos bloques por tarjeta) se obtienen puntuaciones equivalentes con un pico de memoria del 79% en lugar del 98%.
 
-Respecto al entrenamiento, la model card solo indica que se trata de un fine-tune del modelo reflection/Beam-1.0-501B-A23B sobre FinQA. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La innovación técnica destacable es el optimizador BOGO de Algorithm Intelligence, que permite mantener pesos, gradientes y estado del optimizador de un modelo de 501B en ocho H200 sin recurrir a adaptadores ni congelación de capas. El modelo base razona antes de responder y no ofrece un ajuste para desactivarlo, por lo que existen dos modos de consulta: respuesta directa (razonamiento vacío) y a través de la interfaz de chat con esfuerzo de razonamiento mínimo. El pipeline de servicio empleado en las evaluaciones fue vLLM 0.35.0 con tensor parallelism de 8 y el parser de razonamiento `beam`.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas, presumiblemente orientada al dominio financiero por el ajuste sobre FinQA.
-- Razonamiento sobre documentos financieros y extraccion de informacion de tablas y estados contables (inferido del dataset FinQA, no confirmado en la model card).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
+- Generación de texto en inglés con razonamiento previo a la respuesta (etiquetas think), sin opción de desactivarlo en el modelo base.
+- Resolución de preguntas financieras sobre informes de empresas (FinQA): extracción de valores de tablas y generación de programas aritméticos con operadores `add`, `subtract`, `multiply`, `divide`, `exp`, `greater`, `table_max`, `table_min`, `table_sum` y `table_average`.
+- Generación de programas ejecutables: en la evaluación, cero respuestas directas quedaron como programas que no se ejecutan, frente a 110 en el modelo base.
+- Modo de respuesta directa (sin razonamiento) y modo conversacional con esfuerzo de razonamiento mínimo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Analisis de estados financieros: el ajuste sobre FinQA sugiere que el modelo puede responder preguntas sobre informes financieros y tablas contables, extrayendo cifras y calculando ratios a partir de documentos estructurados.
-- Automatizacion de informes contables: integracion en pipelines que extraen datos de balances y cuentas de resultados para generar resumenes o alertas sobre variaciones.
-- Asistentes de analisis de inversion: respuesta a consultas sobre magnitudes financieras de empresas a partir de documentos regulatorios, siempre que se valide la exactitud de las cifras.
-- Extraccion de datos para cuadros de mando: conversion de tablas financieras en texto estructurado para alimentar sistemas de business intelligence.
-- Soporte a auditoria y revision documental: localizacion de partidas concretas en informes extensos y comparacion entre ejercicios.
-- Generacion de respuestas para equipos de finanzas: borradores de explicaciones sobre resultados trimestrales basados en los documentos de referencia.
-
-En todos los casos, la ausencia de benchmarks y de documentacion sobre contexto maximo impide garantizar el rendimiento en produccion sin una evaluacion previa.
+- Extracción de métricas financieras de informes: el modelo recibe el texto anterior y posterior a una tabla junto con la tabla en formato de filas separadas por ` | ` y devuelve un programa aritmético que calcula el valor solicitado, lo que permite automatizar la respuesta a preguntas sobre estados financieros con trazabilidad del cálculo.
+- Auditoría de cálculos financieros: al devolver un programa ejecutable en lugar de un número, es posible verificar cada paso (`subtract(120, 100), divide(#0, 100)`) y detectar errores de interpretación en la tabla, algo útil en flujos de compliance.
+- Evaluación de pipelines de ajuste fino a gran escala: sirve como referencia reproducible para medir coste y memoria de un full fine-tune de 501B en un nodo de ocho H200 (13,7 minutos de entrenamiento, 44 minutos de trabajo completo con descarga, carga, evaluación y subida).
+- Investigación sobre optimizadores de memoria eficiente: el modelo y su receta permiten comparar BOGO frente a AdamW con estado en 8 bits, que requeriría unos 3.000 GB y tres nodos equivalentes.
+- Servicio de preguntas y respuestas sobre documentos financieros con vLLM: el modelo se despliega con `--tensor-parallel-size 8 --max-model-len 8192 --reasoning-parser beam` y responde en aproximadamente 29 tokens en modo directo, frente a unos 320 tokens de razonamiento del modelo base.
+- Generación de programas aritméticos para hojas de cálculo o motores de cálculo: el formato de salida (operadores y referencias `#k`) puede integrarse en un intérprete propio para calcular resultados sobre tablas estructuradas.
+- Base para ajustes posteriores en dominios financieros: al ser un full fine-tune con licencia Apache 2.0, puede partirse de él para tareas relacionadas con análisis de informes, aunque no se ha medido qué capacidades del modelo base se conservan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación sobre el conjunto de test de FinQA (1.147 preguntas), precisión por ejecución (execution accuracy), decodificación greedy, servido con vLLM 0.35.0 sobre ocho H200, un único entrenamiento y una única semilla:
+
+| FinQA test, 1.147 preguntas | Modelo base | Este modelo |
+|---|---|---|
+| Respuesta directa (razonamiento vacío) | 66,3% | 79,9% |
+| Interfaz de chat, esfuerzo de razonamiento mínimo | 74,3% (unos 320 tokens de razonamiento) | 79,6% (unos 29 tokens) |
+| Respuestas directas que no son un programa ejecutable | 110 | 0 |
+
+Comparación interna según el batch de entrenamiento (una época de FinQA en ocho H200):
+
+| Métrica | Cuatro bloques por tarjeta | Dos bloques por tarjeta |
+|---|---|---|
+| Pico de memoria en la tarjeta más cargada | 140.903 MiB (98%) | 113.971 MiB (79%) |
+| Ritmo sostenido | 9.874 tokens/s (1,13 $ por millón) | 9.035 tokens/s (1,23 $ por millón) |
+| Pasos | 62 | 124 |
+| FinQA, respuesta directa | 79,9% | 79,2% |
+| FinQA, interfaz de chat | 79,6% | 79,0% |
+
+Con un bloque por tarjeta, el pico baja a 109.575 MiB (76%) y el ritmo a 6.116 tokens por segundo. El autor indica que no se evaluó ninguna otra tarea, por lo que no se ha medido qué capacidades del modelo base se conservan tras el ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si se confirma el tamano de 501B parametros totales, la inferencia en precision completa requeriria varios cientos de GB de VRAM; con cuantizacion agresiva seguiria siendo un modelo de clase servidor.
-- GPU recomendadas: no disponible. Por escala, solo seria viable en clusters con multiples GPU de clase A100/H100 o superiores.
-- Cabe en GPU de consumo: no disponible, pero por el tamano sugerido (501B) es muy improbable que quepa en GPUs de consumo como RTX 4090.
-- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: los pesos en BF16 ocupan 1.003 GB, por lo que la inferencia requiere repartir el modelo entre varias GPU; no se han publicado cifras de VRAM para cuantizaciones reducidas.
+- GPU recomendadas: ocho NVIDIA H200 de 141 GB en un único nodo, configuración usada tanto para el entrenamiento como para el servicio con vLLM 0.35.0 y tensor parallelism de 8.
+- GPU de consumo: no cabe en tarjetas consumer (RTX 4090 u similares) en BF16; no se dispone de datos sobre cuantizaciones que permitan reducir el requisito.
+- Opciones de despliegue: vLLM 0.35.0 con `--tensor-parallel-size 8 --max-model-len 8192 --reasoning-parser beam`; en H200 es necesario `VLLM_FLASHINFER_ALLREDUCE_BACKEND=trtllm` para evitar un all-reduce con kernel precompilado para tarjetas más nuevas. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en entrenamiento, 9.874 tokens por segundo de forma sostenida (1,13 $ por millón de tokens a 40 $/hora); en inferencia, el modelo responde en unos 29 tokens en modo directo frente a unos 320 tokens de razonamiento del modelo base. No se publican cifras de latencia por petición.
 
 ## Comparativa con modelos similares
 
-No disponible. La falta de datos de arquitectura, contexto y rendimiento impide establecer una comparativa rigurosa con modelos de la misma categoria. Como referencia estructural, el modelo base reflection/Beam-1.0-501B-A23B seria el termino de comparacion natural, pero tampoco se dispone de su documentacion tecnica en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | FinQA (directo) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BOGO-Beam-1.0-501B-A23B-FinQA | 501B totales, 23B activos | 8.192 | 79,9% | Apache 2.0 | Hugging Face |
+| reflection/Beam-1.0-501B-A23B (base) | 501B totales, 23B activos | no disponible | 66,3% | no disponible | Hugging Face |
+| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única comparación documentada es frente a su modelo base, que obtiene 66,3% en respuesta directa y 74,3% con razonamiento mínimo, frente al 79,9% y 79,6% del ajuste. No se han publicado comparaciones con otros modelos de 500B ni con modelos especializados en FinQA.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara licencia y modelo base, sin datos de arquitectura, entrenamiento, contexto ni evaluacion.
-- Riesgo de alucinacion elevado en dominio financiero: sin benchmarks que validen la exactitud numerica, no es seguro confiar en las cifras generadas.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles; no se especifican idiomas soportados.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base reflection/Beam-1.0-501B-A23B y del dataset FinQA.
-- Caveat para produccion: las 0 descargas y 0 likes en el momento de la consulta indican un modelo sin validacion por la comunidad; se recomienda evaluacion propia exhaustiva antes de cualquier despliegue.
-- Posible confusion de nomenclatura: el prefijo "BOGO" y la fecha de creacion (2026-12-15) no aportan informacion verificable sobre el origen del ajuste.
+- El ajuste se realizó sobre una única tarea (FinQA) y una única época; el autor no ha medido qué capacidades del modelo base (razonamiento general, código, matemáticas) se conservan tras el full fine-tune.
+- El modelo base razona antes de responder y no tiene ajuste para desactivarlo; aunque el ajuste reduce el razonamiento a unos 29 tokens en modo directo, el comportamiento de razonamiento no es configurable de forma explícita.
+- El idioma soportado es únicamente inglés, según la model card.
+- La evaluación se hizo con una sola semilla y un solo entrenamiento; las diferencias de ocho preguntas sobre 1.147 (79,9% frente a 79,2%) están dentro de lo que permite el azar de una ejecución.
+- Riesgo de alucinación: no se han publicado análisis específicos; el formato de salida en programas ejecutables reduce el riesgo de respuestas numéricas inventadas en FinQA (cero programas no ejecutables), pero no hay datos para otras tareas.
+- Sesgos conocidos: no disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base reflection/Beam-1.0-501B-A23B no tiene licencia indicada en la información disponible, lo que conviene verificar antes de un despliegue comercial.
+- El despliegue requiere hardware de gama alta (ocho H200) y una configuración específica de vLLM; no hay información sobre cuantizaciones que permitan ejecutarlo en hardware menor.
+- El prompt de entrenamiento tiene un formato muy concreto (texto antes de la tabla, tabla con celdas separadas por ` | `, texto posterior, pregunta y una última frase con la forma de la respuesta); desviarse de ese formato puede degradar el rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/algorithm-intelligence-llc/BOGO-Beam-1.0-501B-A23B-FinQA
+- Modelo en Hugging Face: https://huggingface.co/algorithm-intelligence-llc/BOGO-Beam-1.0-501B-A23B-FinQA
 - Modelo base: https://huggingface.co/reflection/Beam-1.0-501B-A23B
+- Dataset FinQA (repositorio): https://github.com/czyssrs/FinQA

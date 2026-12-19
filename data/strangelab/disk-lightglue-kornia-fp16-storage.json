@@ -45,6 +45,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Kornia on HPatches. Mean projected corner error within five pixels.",
+      "metric": "Detector and matcher together (MB)",
+      "value": 28.17
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Kornia on HPatches. Mean projected corner error within five pixels.",
+      "metric": "Registered pairs (count out of 72)",
+      "value": 60
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Kornia on HPatches. Mean projected corner error within five pixels.",
+      "metric": "Denominator for registered pairs",
+      "value": 72
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Kornia on HPatches. Mean projected corner error within five pixels.",
+      "metric": "Registered pairs on untouched confirmation set (count out of 24)",
+      "value": 22
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Kornia on HPatches. Mean projected corner error within five pixels.",
+      "metric": "Denominator for registered pairs on untouched confirmation set",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Kornia on HPatches. Mean projected corner error within five pixels.",
+      "metric": "Reference Detector and matcher together (MB)",
+      "value": 52.01
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Kornia on HPatches. Mean projected corner error within five pixels.",
+      "metric": "Stock registrations on the same 72 pairs (count)",
+      "value": 58
+    }
+  ],
   "sources": []
 }

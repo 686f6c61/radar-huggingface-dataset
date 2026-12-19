@@ -2,104 +2,102 @@
 
 ## Resumen
 
-Drama 3 es un modelo de texto a voz (TTS) desarrollado por Fish Audio, con arquitectura de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos. Genera voz en 83 idiomas, con soporte para un único hablante o escenas de hasta 16 hablantes, e incluye indicaciones en el texto como `[laughs]` para controlar la expresividad. Cada fichero de esta publicación contiene el modelo completo, su decodificador de audio y el códec de 44,1 kHz.
+Drama 3 (35B-A3B) — ROCmFPX GGUF es una cuantización comunitaria del modelo de síntesis de voz Drama 3 de Fish Audio, publicada por el usuario Harsha001. El modelo original es un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos, capaz de generar voz en 83 idiomas con uno o varios hablantes (hasta 16 en una misma escena) y de interpretar indicaciones textuales como `[laughs]`. Esta versión empaqueta el modelo completo, su decodificador de audio y su códec de 44,1 kHz en archivos GGUF con tipos de peso ROCmFPX, pensados para ejecutarse en el fork ROCmFPX de ggml dentro de speech.cpp, con especial atención a GPUs AMD y a equipos Strix Halo.
 
-Esta ficha cubre la cuantización comunitaria **Drama-3-ROCmFPX-GGUF** de Harsha001, que convierte los pesos finales de `fishaudio/drama-3` (revisión `78e5ab7`, del 29 de octubre de 2026) a los tipos de peso ROCmFPX para su uso en `speech.cpp`. Los ficheros van desde 20,1 GB (Q4_0_ROCMFP4) hasta 37,4 GB (Q8_0_ROCMFPX), con tasas de error de caracteres (CER) entre el 1,18 % y el 1,94 %, dentro del ruido de la referencia F16 (1,44 %).
+La relevancia de esta ficha radica en que no es un GGUF estándar: requiere un parche específico (`speechcpp-rocmfpx.patch`) y no funciona en llama.cpp, LM Studio, Ollama ni en speech.cpp sin modificar. Además, el autor publica métricas objetivas de calidad (CER y WER medidos con Qwen3-ASR 1.7B sobre 20 frases en inglés) para cada cuantización, lo que permite elegir el archivo según el compromiso entre tamaño y fidelidad. El archivo recomendado para GPUs AMD es `Q4_0_ROCMFP4` (21,1 GB, CER 1,18%), dentro del ruido estadístico respecto a la referencia F16.
 
-Es relevante ahora porque permite ejecutar un TTS MoE de 35B en GPUs AMD mediante kernels ROCm específicos y en CPU ARM mediante código portable, algo que las cuantizaciones estándar de ggml no ofrecen: el Q4_K de stock obtiene un CER del 2,26 % frente al 1,18 % del Q4_0_ROCMFP4 recomendado.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre transformer, con decodificador de audio y codec integrados a 44,1 kHz |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), según el modelo base Drama 3 |
+| Parámetros totales | 35B (35.000 millones) |
+| Parámetros activos | 3B (3.000 millones) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ROCmFPX (Q8_0_ROCMFPX, Q6_0_ROCMFPX), ROCmFP4 (Q4_0_ROCMFP4, Q4_0_ROCMFP4_FAST), ROCmI4 (Q4_0_ROCMI4); escalas de tensor por matriz; embeddings en Q8_0 estándar |
-| Idiomas soportados | 83 idiomas (según la model card del modelo base) |
-| Licencia | Fish Audio Community License 1.0 |
-| Formato de pesos | GGUF (requiere fork ROCmFPX de ggml y parche `speechcpp-rocmfpx.patch`) |
+| Tipos de cuantización | F16 (referencia, no publicada), Q8_0_ROCMFPX, Q6_0_ROCMFPX (etiquetado como Q6_K), Q4_0_ROCMFP4, Q4_0_ROCMFP4_FAST, Q4_0_ROCMI4; Q4_K de ggml estándar solo como línea base |
+| Idiomas soportados | 83 idiomas (según el modelo base) |
+| Licencia | Fish Audio Community License 1.0 (`license: other`) |
+| Formato de pesos | GGUF (tipos ROCmFPX de ggml, con escalas tensoriales `<name>.scale`) |
 
 ## Arquitectura y entrenamiento
 
-Drama 3 es un modelo de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token. Cada fichero GGUF empaqueta el modelo completo, su decodificador de audio y el códec de 44,1 kHz, de modo que la inferencia TTS no requiere componentes externos. La conversión se realizó con `reference/drama3/convert.py` de speech.cpp v0.8.10, fijado a la revisión final `78e5ab7`, descomprimiendo los expertos FP8 como hace fish-speech, para producir primero un GGUF F32 de 143 GB.
+El modelo base Drama 3 es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token, desarrollado por Fish Audio para síntesis de voz (pipeline `text-to-speech`). La cuantización conserva la arquitectura MoE y añade dos innovaciones propias del formato ROCmFPX: por un lado, las escalas de bloque ROCmFPX tienen un límite inferior que los pesos de los expertos de Drama 3 alcanzaban con frecuencia, lo que costaba unos 4 bits de precisión en los archivos de octubre; la solución consiste en multiplicar cada matriz de pesos (cada experto de una matriz MoE) por una potencia de dos antes de cuantizarla y guardar la inversa en un tensor `<name>.scale` que speech.cpp vuelve a multiplicar tras el producto de matrices, esquema equivalente a `LLAMA_ROCMFPX_TENSOR_SCALE=1` en el fork de llama.cpp. Por otro lado, las tablas de búsqueda que se leen fila a fila (embeddings de tokens y de códecs) se almacenan como `Q8_0` estándar.
 
-La innovación técnica principal de esta cuantización son las **escalas de tensor**: los pesos de experto de Drama 3 son tan pequeños que sus bloques tocan el límite inferior de las escalas ROCmFPX, lo que costaba unos 4 bits de precisión al tipo de 8 bits en los ficheros del 20 de octubre. La versión final multiplica cada matriz de pesos (cada experto de una matriz MoE) por una potencia de dos antes de cuantizar y guarda la inversa en un tensor `<name>.scale` que speech.cpp aplica tras el producto matricial, el mismo esquema que `LLAMA_ROCMFPX_TENSOR_SCALE=1` en el fork de llama.cpp. Las tablas de búsqueda leídas por filas (embeddings de tokens y de codebook) se almacenan como Q8_0 estándar. Los detalles de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+El proceso de conversión parte de `reference/drama3/convert.py` de speech.cpp v0.8.10 fijado a la revisión final `78e5ab7` (29 de octubre de 2026), con los expertos FP8 deconvolucionados como hace fish-speech, generando un GGUF F32 de 143 GB; después se aplica speech.cpp v0.8.10 compilado sobre el ggml de ROCmFPX con el parche del repositorio, que añade los tipos ROCmFPX a las tablas de almacenamiento, el soporte de escalas tensoriales (cuantizador, cargador y productos de matrices) y fija el conversor a la versión final. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) en 83 idiomas a 44,1 kHz mediante códec integrado.
-- Generación de voz de un único hablante o de una escena de hasta 16 hablantes.
-- Control de expresividad mediante indicaciones en el texto, como `[laughs]`.
-- Modo sin voz de referencia (`--voice none`) para generación desde cero.
-- Inferencia con semillas controlables (los benchmarks usan semillas 1 y 2).
-- Ejecución en CPU ARM portable (tipos ROCmFPX) y en GPU AMD mediante kernels ROCm dedicados.
-- No dispone de tool calling, function calling ni capacidades de agente: es un modelo exclusivamente TTS.
+- Síntesis de voz (text-to-speech) en 83 idiomas, con un hablante o una escena de hasta 16 hablantes.
+- Interpretación de indicaciones textuales de estilo, como `[laughs]`, integradas en el texto de entrada.
+- Generación de audio a 44,1 kHz mediante el códec incluido en cada archivo GGUF.
+- Modo de voz fijado con `--voice none` en las pruebas del autor (voz determinista controlada por semilla).
+- Ejecución en CPU ARM portable mediante el código CPU de los tipos ROCmFPX, y en GPU AMD mediante kernels dedicados (aún no probados en hardware AMD según el autor).
+- No se dispone de información sobre tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales distintas del audio.
 
 ## Casos de uso
 
-- **Audiolibros y narración multi-hablante**: el modelo puede generar escenas de hasta 16 hablantes distintos con un solo fichero GGUF de 20-37 GB, lo que permite producir diálogos narrados sin cambiar de modelo ni de pipeline entre personajes.
-- **Doblaje y localización**: con soporte para 83 idiomas, se puede sintetizar la misma línea en varios idiomas manteniendo el códec de 44,1 kHz, adecuado para vídeo y publicidad.
-- **Investigación en TTS sobre hardware AMD**: el fichero Q4_0_ROCMFP4 (21,1 GB) está pensado para GPUs AMD con kernels ROCm, lo que permite evaluar un MoE de 35B en estaciones con Radeon o aceleradores AMD sin depender de CUDA.
-- **Prototipado en CPU ARM (DGX Spark y similares)**: los tipos ROCmFPX tienen código CPU portable; el Q8_0 alcanza 0,39x tiempo real en la CPU ARM de 20 núcleos de la máquina de pruebas, suficiente para generar muestras de calidad de referencia en investigación.
-- **Generación expresiva con indicaciones**: el soporte de marcas como `[laughs]` en el texto permite crear contenido de entretenimiento (podcasts, vídeos cortos) con control fino de la prosodia sin modelos auxiliares.
-- **Evaluación de cuantizaciones**: la tabla de CER/WER por fichero y semilla sirve como referencia reproducible para comparar tipos de cuantización ROCmFPX frente a Q4_K estándar (2,26 % CER) en tareas TTS.
-- **Integración en pipelines de speech.cpp**: el parche `speechcpp-rocmfpx.patch` para speech.cpp v0.8.10 permite compilar un binario que carga estos GGUF directamente, útil para servicios de voz autoalojados en investigación.
+- Narración de audiolibros y contenido largo: el modelo genera voz en 83 idiomas y admite indicaciones como `[laughs]` dentro del texto, lo que permite producir narraciones expresivas con un solo archivo GGUF de 21,1 GB (`Q4_0_ROCMFP4`) en equipos con GPU AMD o Strix Halo.
+- Doblaje y escenas con varios hablantes: al soportar hasta 16 hablantes en una misma escena, resulta adecuado para diálogos de ficción, podcasts dramatizados o vídeos con reparto múltiple, manteniendo consistencia de voz por hablante dentro de la escena.
+- Asistentes de voz locales en hardware de consumo: la cuantización Q4_0_ROCMFP4 (21,1 GB) cabe en equipos Strix Halo de 128 GB y permite ejecutar TTS sin depender de servicios en la nube, algo relevante para aplicaciones con requisitos de privacidad.
+- Generación de voz para prototipos de investigación: la licencia permite uso gratuito en investigación y no comercial, y el autor publica métricas de CER/WER por archivo, lo que facilita seleccionar la cuantización adecuada en experimentos de evaluación de TTS.
+- Evaluación de cuantizaciones ROCmFPX: el repositorio incluye la línea base Q4_K de ggml estándar (CER 2,26%) frente a Q4_0_ROCMFP4 (CER 1,18%), lo que lo convierte en un banco de pruebas para medir el impacto de los tipos ROCmFPX y las escalas tensoriales en un modelo MoE real.
+- Integración en pipelines de accesibilidad: la generación de voz a 44,1 kHz con códec incluido permite convertir texto en audio para lectores de pantalla o interfaces habladas en local, siempre que se respete la restricción de la licencia sobre servicios alojados.
+- Síntesis de voz en entornos con GPU AMD: el formato está diseñado específicamente para el fork ROCmFPX de ggml y para kernels AMD, por lo que es una opción para despliegues sobre ROCm donde no hay soporte equivalente en llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-Cada fichero pronunció las mismas 20 frases en inglés (unos 110 s de habla) con `--voice none` en las semillas 1 y 2. La transcripción se hizo con Qwen3-ASR 1.7B y se midió CER/WER frente al texto original (media de las dos semillas; menor es mejor). La referencia es el fichero F16, que no se publica porque el F32 no cabe en la memoria de la máquina de pruebas. Diferencias de un punto o menos entre ficheros son ruido.
+Las métricas publicadas por el autor miden la calidad de la síntesis con 20 frases en inglés (unos 110 s de audio) a semillas 1 y 2, transcritas con Qwen3-ASR 1.7B; CER y WER son la media de ambas semillas (menor es mejor). La referencia es el archivo F16. El mismo archivo varía aproximadamente un punto entre semillas, por lo que diferencias de un punto o menos son ruido.
 
-| Fichero | Tamano | CER | WER | CER por semilla | Velocidad en CPU de pruebas |
+| Archivo | Tamaño | CER | WER | CER por semilla | Velocidad en CPU de prueba |
 |---|---:|---:|---:|---|---:|
-| F16 (referencia, no publicado) | 71,6 GB | 1,44 % | 1,66 % | 1,90 / 0,98 | 0,10x tiempo real |
-| `Drama-35B-A3B-v3-Q8_0_ROCMFPX.gguf` | 37,4 GB | 1,94 % | 1,85 % | 2,89 / 0,98 | 0,39x tiempo real |
-| `Drama-35B-A3B-v3-Q6_K_ROCMFPX.gguf` | 29,8 GB | 1,31 % | 1,48 % | 1,64 / 0,98 | 0,02x tiempo real |
-| `Drama-35B-A3B-v3-Q4_0_ROCMFP4.gguf` | 21,1 GB | 1,18 % | 1,29 % | 0,98 / 1,38 | 0,20x tiempo real |
-| `Drama-35B-A3B-v3-Q4_0_ROCMFP4_FAST.gguf` | 20,1 GB | 1,84 % | 2,03 % | 1,71 / 1,97 | 0,10x tiempo real |
-| `Drama-35B-A3B-v3-Q4_0_ROCMI4.gguf` | 20,1 GB | 1,50 % | 1,66 % | 0,98 / 2,03 | 0,10x tiempo real |
-| Q4_K (ggml estándar, solo línea base) | 20,8 GB | 2,26 % | 2,58 % | 3,54 / 0,98 | 0,49x tiempo real |
+| F16 (referencia, no publicado) | 71,6 GB | 1,44% | 1,66% | 1,90 / 0,98 | 0,10x tiempo real |
+| `Drama-35B-A3B-v3-Q8_0_ROCMFPX.gguf` | 37,4 GB | 1,94% | 1,85% | 2,89 / 0,98 | 0,39x tiempo real |
+| `Drama-35B-A3B-v3-Q6_K_ROCMFPX.gguf` | 29,8 GB | 1,31% | 1,48% | 1,64 / 0,98 | 0,02x tiempo real |
+| `Drama-35B-A3B-v3-Q4_0_ROCMFP4.gguf` | 21,1 GB | 1,18% | 1,29% | 0,98 / 1,38 | 0,20x tiempo real |
+| `Drama-35B-A3B-v3-Q4_0_ROCMFP4_FAST.gguf` | 20,1 GB | 1,84% | 2,03% | 1,71 / 1,97 | 0,10x tiempo real |
+| `Drama-35B-A3B-v3-Q4_0_ROCMI4.gguf` | 20,1 GB | 1,50% | 1,66% | 0,98 / 2,03 | 0,10x tiempo real |
+| Q4_K (ggml estándar, solo línea base) | 20,8 GB | 2,26% | 2,58% | 3,54 / 0,98 | 0,49x tiempo real |
 
-Todos los ficheros publicados quedan dentro del ruido del F16. El recomendado para GPU AMD es `Q4_0_ROCMFP4`. La velocidad se midió en la CPU ARM de 20 núcleos de una NVIDIA DGX Spark; el tipo de 6 bits no tiene ruta ARM rápida y por eso es muy lento allí. **Los ficheros no se han probado todavía en hardware AMD**, según indica el autor. El nombre `Q6_K_ROCMFPX` es solo para que Hugging Face lo liste como cuantización de 6 bits: sus pesos son del tipo `Q6_0_ROCMFPX`, no un Q6_K estándar de llama.cpp.
+La velocidad se mide en segundos de audio por segundo de cómputo en la CPU ARM de 20 núcleos de la máquina de prueba (NVIDIA DGX Spark), donde los tipos ROCmFPX usan su código CPU portable; el tipo de 6 bits carece de ruta ARM rápida y resulta muy lento allí. En GPUs AMD los tipos usan kernels dedicados, pero el autor indica que los archivos aún no se han probado en hardware AMD. Todos los archivos publicados quedan dentro del ruido respecto a F16, y el recomendado para GPUs AMD es `Q4_0_ROCMFP4`.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: el fichero Q4_0_ROCMFP4 ocupa 21,1 GB en disco y debe caber íntegro en memoria junto con el contexto y el decodificador de audio; el Q8_0 requiere 37,4 GB. La referencia F16 (71,6 GB) no cupo en la máquina de pruebas.
-- **GPU recomendadas**: el autor apunta a GPUs AMD con kernels ROCm dedicados (etiqueta `strix-halo` en el repositorio). No hay datos de rendimiento publicados para modelos concretos de GPU.
-- **GPU de consumo**: no confirmado. El Q4_0_ROCMFP4 (21,1 GB) es el candidato más plausible para GPUs de consumo con 24 GB o más, pero el autor no ha probado los ficheros en hardware AMD.
-- **CPU**: los tipos ROCmFPX tienen código CPU portable; en la CPU ARM de 20 núcleos de la DGX Spark se midieron 0,02x-0,39x tiempo real según el fichero.
-- **Opciones de despliegue**: exclusivamente `speech.cpp` v0.8.10 compilado contra el fork ROCmFPX de ggml con el parche `speechcpp-rocmfpx.patch` de este repositorio. llama.cpp, LM Studio, Ollama y speech.cpp sin parche no pueden cargar estos ficheros.
-- **Latencia y throughput**: solo se conocen las cifras de velocidad en CPU de la tabla de benchmarks; no hay datos de latencia en GPU.
+- VRAM/RAM estimada para inferencia: entre 20,1 GB (`Q4_0_ROCMFP4_FAST` y `Q4_0_ROCMI4`) y 37,4 GB (`Q8_0_ROCMFPX`), según el tamaño de cada archivo GGUF. La referencia F16 ocupa 71,6 GB y no se publica; el F32 de conversión ocupa 143 GB.
+- GPU recomendadas: el formato está orientado a GPUs AMD con ROCm y a equipos Strix Halo; el autor no ha probado los archivos en hardware AMD, por lo que no hay recomendaciones de modelo concreto verificadas.
+- GPU de consumo: los archivos de 20-21 GB podrían caber en GPUs con 24 GB o más, pero no hay datos de ejecución en hardware AMD ni en GPUs de consumo en la información disponible.
+- Despliegue: exclusivamente speech.cpp compilado contra el fork ROCmFPX de ggml con el parche `speechcpp-rocmfpx.patch` (versión v0.8.10 o posterior); llama.cpp, LM Studio, Ollama y speech.cpp estándar no pueden ejecutar estos archivos.
+- Latencia y throughput: en la CPU ARM de 20 núcleos de la máquina de prueba, entre 0,02x y 0,49x tiempo real según el archivo (ver tabla de benchmarks). No hay mediciones en GPU AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Calidad TTS | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Drama 3 (ROCmFPX GGUF, esta ficha) | 35B totales / 3B activos | No disponible | CER 1,18-1,94 % en inglés (20 frases) | Fish Audio Community License 1.0 | GGUF para speech.cpp con fork ROCmFPX |
-| Drama 3 original (`fishaudio/drama-3`) | 35B totales / 3B activos | No disponible | Referencia F16: CER 1,44 % | Fish Audio Community License 1.0 | Pesos originales en Hugging Face |
-| Q4_K estándar de Drama 3 (línea base del autor) | 35B totales / 3B activos | No disponible | CER 2,26 %, WER 2,58 % | Fish Audio Community License 1.0 | GGUF para ggml estándar |
+| Drama 3 ROCmFPX Q4_0_ROCMFP4 (esta ficha) | 35B totales / 3B activos | No disponible | CER 1,18%, WER 1,29% (20 frases EN) | Fish Audio Community License 1.0 | GGUF ROCmFPX en Hugging Face |
+| Drama 3 ROCmFPX Q8_0_ROCMFPX | 35B totales / 3B activos | No disponible | CER 1,94%, WER 1,85% | Fish Audio Community License 1.0 | GGUF ROCmFPX en Hugging Face |
+| Drama 3 F16 (referencia del autor) | 35B totales / 3B activos | No disponible | CER 1,44%, WER 1,66% | Fish Audio Community License 1.0 | No publicado |
+| Q4_K ggml estándar (línea base) | 35B totales / 3B activos | No disponible | CER 2,26%, WER 2,58% | Fish Audio Community License 1.0 | Solo como línea base de comparación |
 
-No se dispone de datos de otros modelos TTS comparables en la información proporcionada.
+No se dispone de información sobre otros modelos TTS comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad muy restringida**: los ficheros solo funcionan en speech.cpp compilado contra el fork ROCmFPX de ggml con el parche del repositorio; llama.cpp, LM Studio, Ollama y speech.cpp estándar no los cargan.
-- **Sin probar en AMD**: el autor indica explícitamente que los ficheros no se han probado en hardware AMD; solo hay mediciones en CPU ARM.
-- **Licencia restrictiva**: Fish Audio Community License 1.0 permite uso gratuito en investigación y no comercial, uso comercial solo con ingresos anuales inferiores a 500.000 USD, y prohíbe servicios alojados de voz o clonación de voz sin acuerdo separado.
-- **Clonación de voz**: no se debe imitar la voz de una persona real sin su consentimiento.
-- **Riesgo de alucinación**: el CER/WER medido (1,18-1,94 % en inglés) implica errores de pronunciación o transcripción ocasionales, que pueden aumentar en otros idiomas no evaluados.
-- **Idiomas**: aunque el modelo base declara 83 idiomas, los benchmarks solo cubren inglés; no hay datos de calidad en el resto.
-- **Calidad dependiente de la semilla**: el mismo fichero varía alrededor de un punto de CER entre semillas, por lo que diferencias pequeñas entre cuantizaciones no son significativas.
-- **No es un modelo de propósito general**: no tiene tool calling, razonamiento ni capacidades de agente; es exclusivamente TTS.
-- **Independencia**: el repositorio no está hecho, patrocinado ni respaldado por Fish Audio.
+- Requiere speech.cpp con el fork ROCmFPX de ggml y el parche `speechcpp-rocmfpx.patch`; no funciona en llama.cpp, LM Studio, Ollama ni speech.cpp estándar. El parche antiguo no reconoce los tensores de escala, por lo que hay que usar el nuevo.
+- Los archivos no se han probado en hardware AMD; las únicas mediciones de velocidad son en CPU ARM (DGX Spark), donde el tipo de 6 bits es extremadamente lento (0,02x tiempo real).
+- La licencia Fish Audio Community License 1.0 permite uso gratuito en investigación y no comercial, uso comercial solo por debajo de 500.000 USD de ingresos anuales, y prohíbe servicios alojados de voz o clonación de voz sin acuerdo separado.
+- No se debe imitar la voz de una persona real sin su consentimiento.
+- Los archivos no están hechos, patrocinados ni respaldados por Fish Audio.
+- El archivo etiquetado como `Q6_K_ROCMFPX` usa en realidad el tipo ROCmFPX `Q6_0_ROCMFPX`, no un `Q6_K` estándar de llama.cpp, y necesita el mismo fork.
+- Riesgo de alucinación y sesgos: no hay información específica sobre sesgos del modelo base ni tasas de alucinación en la documentación disponible.
+- La calidad se midió solo con 20 frases en inglés y un único sistema de transcripción (Qwen3-ASR 1.7B); no hay evaluación en los otros 82 idiomas declarados.
+- Las diferencias de CER/WER de un punto o menos entre archivos son ruido estadístico (variación entre semillas de aproximadamente un punto).
+- El repositorio ocupa 255,6 GB en total, aunque cada archivo individual es de 20-37 GB.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Drama-3-ROCmFPX-GGUF
-- Modelo base: https://huggingface.co/fishaudio/drama-3
-- ROCmFPX (repositorio del autor): https://github.com/HarshaVardhan3002/ROCmFPX
+- Modelo base Drama 3: https://huggingface.co/fishaudio/drama-3
+- ROCmFPX (repositorio): https://github.com/HV3002/ROCmFPX
 - speech.cpp: https://github.com/nyosegawa/speech.cpp
-- Qwen3-ASR 1.7B (transcriptor usado en los benchmarks): https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Qwen3-ASR 1.7B (sistema de transcripción usado en las mediciones): https://huggingface.co/Qwen/Qwen3-ASR-1.7B
 - Licencia: https://huggingface.co/Harsha001/Drama-3-ROCmFPX-GGUF/blob/main/LICENSE
 - Otro modelo del autor mencionado en la model card: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

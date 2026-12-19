@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Underdog-Woof-2B-1.1 es un modelo de generacion de texto de pequeno tamano (2.516.756.480 parametros, aproximadamente 2,5 mil millones) desarrollado por ConwayResearch y publicado en Hugging Face bajo el identificador ConwayResearch/Underdog-Woof-2B-1.1. Se distribuye como un checkpoint cuantizado a 4 bits en formato MLX, lo que lo orienta especificamente al ecosistema de Apple Silicon (frameworks MLX y mlx-lm) mas que a GPUs NVIDIA o despliegues CUDA convencionales.
+Underdog-Woof-2B-1.1 es un modelo de generacion de texto de 2.000 millones de parametros publicado por ConwayResearch (bajo la marca Loyal AI) en Hugging Face. Se distribuye como un checkpoint cuantizado a 4 bits en formato MLX, orientado a inferencia en hardware de Apple (chips de la serie M). El modelo esta ajustado para generacion conversacional en ingles y se apoya en arquitectura tipo Llama, segun las etiquetas del repositorio.
 
-El modelo se presenta en su model card como un "small but mighty Underdog model", es decir, una propuesta de modelo compacto orientado a generacion de texto y conversacion en ingles. La informacion publica es muy limitada: no se detallan la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni los resultados de benchmarks, por lo que buena parte de esta ficha debe marcarse como "no disponible".
+Su relevancia practica radica en que ocupa apenas 1,4 GB de repositorio, lo que permite ejecutarlo en equipos de sobremesa y portatiles con memoria unificada moderada, algo util para prototipado local, pruebas de concepto y despliegue en el borde sin GPU dedicada. La licencia CC BY-NC 4.0 restringe el uso comercial sin acuerdo adicional, lo que condiciona su adopcion en produccion.
 
-Su relevancia actual es acotada y practica: ofrece un checkpoint de ~1,4 GB de repositorio, cuantizado a 4 bits, pensado para ejecucion local en hardware Apple con requisitos de memoria reducidos. La licencia CC BY-NC 4.0 restringe el uso comercial sin licencia adicional, lo que condiciona su adopcion en produccion.
+La model card es muy escueta: no detalla datos de entrenamiento, contexto, benchmarks ni composicion del dataset. Las especificaciones que no aparecen en la informacion disponible se marcan explicitamente como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (tag `llama`); detalles internos no disponibles |
-| Parametros totales | 2.516.756.480 (~2,5 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Llama (transformer decoder-only, segun etiqueta `llama`) |
+| Parametros totales | 2B (segun el nombre del modelo; no verificado en la model card) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX, tag `4bit`); no se indican otras variantes |
+| Tipos de cuantizacion | 4-bit (MLX); no se indican otras variantes |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | CC BY-NC 4.0 (uso comercial requiere licencia aparte) |
-| Formato de pesos | safetensors en formato MLX (4-bit) |
+| Licencia | CC BY-NC 4.0 (uso no comercial; uso comercial requiere licencia aparte) |
+| Formato de pesos | safetensors cuantizados a 4 bits para MLX |
+| Libreria de inferencia | MLX |
+| Pipeline | text-generation |
+| Tamano del repositorio | 1,4 GB |
+| Descargas / likes | 122 descargas, 1 like |
+| Fechas | Creado 2026-09-12; actualizado 2026-12-18 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura mas alla de las etiquetas de Hugging Face, que incluyen `llama`, lo que sugiere una arquitectura de tipo transformer decoder-only con la configuracion habitual de la familia Llama (atención causal, normalizacion RMSNorm, activacion SwiGLU, embeddings rotatorios), aunque no se confirma ningun detalle especifico. Tampoco se indica si incorpora innovaciones como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
+La etiqueta `llama` indica una arquitectura transformer decoder-only con atencion causal estandar, aunque la model card no aporta detalles sobre numero de capas, dimensiones ocultas, cabezas de atencion ni atencion agrupada. El checkpoint distribuido esta cuantizado a 4 bits en formato MLX, lo que reduce el peso a aproximadamente 1,4 GB y permite ejecucion en memoria unificada de Apple Silicon mediante la libreria MLX.
 
-No hay informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre el proceso de cuantizacion mas alla de que el checkpoint se distribuye ya cuantizado a 4 bits para MLX. Cualquier afirmacion sobre estos puntos seria especulativa y, por tanto, se marca como no disponible.
+No se dispone de informacion sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas de origen), ni sobre tecnicas de alineacion como RLHF, DPO o instruccion-tuning. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La model card solo indica que el modelo esta ajustado para generacion conversacional en ingles.
 
 ## Capacidades
 
-- Generacion de texto en ingles: el pipeline declarado es `text-generation`.
-- Uso conversacional: la etiqueta `conversational` indica que esta pensado para dialogos de tipo chat.
-- Ejecucion local en Apple Silicon mediante MLX y mlx-lm.
-- Cuantizacion 4-bit: reduce el peso en memoria del modelo a aproximadamente 1,4 GB en disco.
-- Tool calling / function calling: no disponible en la informacion publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Vision, audio o modo de razonamiento explicito: no disponible.
+- Generacion de texto en ingles con enfoque conversacional.
+- Inferencia local en Apple Silicon mediante MLX, con pesos en 4 bits.
+- No se documenta soporte de tool calling o function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento explicito (etiquetas think) ni vision, audio u otras modalidades.
+- Capacidad multilingue limitada al ingles segun la etiqueta `language: en`.
 
 ## Casos de uso
 
-- Prototipado local en Mac: cargar el checkpoint 4-bit con MLX para experimentar con generacion de texto y chat sin depender de servicios en la nube, aprovechando su tamano reducido (~1,4 GB).
-- Asistentes conversacionales de bajo coste en ingles: integrar el modelo en una aplicacion de escritorio o CLI para dialogos simples donde no se requiera un contexto muy largo ni razonamiento complejo.
-- Fines educativos y de investigacion: estudiar el comportamiento de un modelo de 2,5 B cuantizado a 4 bits y comparar la degradacion respecto a precision completa.
-- Generacion de texto auxiliar offline: redaccion de borradores, resumenes breves o respuestas plantilla en entornos sin conexion.
-- Pruebas de integracion con MLX: validar pipelines de inferencia en Apple Silicon antes de escalar a modelos mayores del mismo ecosistema.
-- Evaluacion de licencias y cumplimiento: usar el modelo como caso de estudio de modelos no comerciales (CC BY-NC 4.0) en flujos internos de revision legal o de gobernanza de IA.
+- Prototipado conversacional local: util para desarrollar y probar interfaces de chat en un Mac con chip M sin depender de servicios en la nube, gracias a su tamano de 1,4 GB en 4 bits.
+- Evaluacion de tecnicas de cuantizacion: sirve como banco de pruebas para comparar calidad de generacion en 4 bits frente a checkpoints sin cuantizar de la misma familia.
+- Asistentes offline en el borde: despliegue en portatiles o equipos sin GPU dedicada para tareas de generacion de texto de baja latencia en entornos sin conectividad.
+- Generacion de respuestas conversacionales en aplicaciones de demostracion: adecuado para demos academicas o internas donde el uso no comercial esta permitido por la licencia CC BY-NC 4.0.
+- Filtrado y resumen de textos cortos en ingles: tareas de procesamiento de lenguaje natural de baja complejidad que no requieren contexto extenso.
+- Base para fine-tuning experimental: al ser un modelo pequeno, es viable ajustarlo en un solo equipo con memoria unificada para tareas especificas de investigacion.
+- Educacion e investigacion: material docente para ilustrar el ciclo completo de cuantizacion, carga y ejecucion de modelos con MLX.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint 4-bit ocupa aproximadamente 1,4 GB en disco; en ejecucion se espera un consumo de memoria del orden de 2 a 3 GB, aunque no hay mediciones publicadas.
-- GPU recomendadas: el formato es MLX, por lo que el objetivo principal son chips Apple (series M1, M2, M3, M4) con memoria unificada. No se distribuyen pesos en formatos CUDA (safetensors estandar, GGUF, AWQ, GPTQ) en la informacion disponible.
-- GPU de consumo: cabe con holgura en cualquier Mac con 8 GB o mas de memoria unificada; en GPUs NVIDIA no es desplegable directamente sin conversion previa.
-- Opciones de despliegue: MLX y mlx-lm. No se indica soporte oficial para vLLM, llama.cpp, Ollama o TGI.
+- VRAM / memoria unificada estimada: aproximadamente 1,4 GB para los pesos en 4 bits, mas overhead de contexto y runtime (estimacion tipica de 2-3 GB en total, no confirmada por el autor).
+- GPU recomendadas: no disponibles; el formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4).
+- Compatibilidad con GPU consumer: si, en equipos Apple Silicon con memoria unificada; no se documenta soporte para CUDA ni para GPUs NVIDIA.
+- Opciones de despliegue: MLX (libreria nativa); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparacion se limita a caracteristicas estructurales y de licencia.
+No se dispone de datos de rendimiento del modelo que permitan una comparativa cuantitativa fiable. A continuacion se ofrece una comparativa estructural con alternativas de tamano similar en el ecosistema open source, marcando los datos no confirmados.
 
-| Modelo | Parametros | Contexto | Formato principal | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
 |---|---|---|---|---|---|
-| Underdog-Woof-2B-1.1 | ~2,5 B | no disponible | MLX 4-bit | CC BY-NC 4.0 | Solo ingles, orientado a Apple Silicon |
-| Llama 3.2 1B / 3B | 1,2 B / 3,2 B | 128k (3B) | safetensors, GGUF | Llama Community License | Multilingue, ecosistema amplio |
-| Qwen2.5 1.5B / 3B | 1,5 B / 3 B | 32k | safetensors, GGUF | Apache 2.0 (segun variante) | Multilingue, uso comercial permitido |
-| Gemma 2 2B | 2,6 B | 8k | safetensors, GGUF | Gemma Terms of Use | Multilingue, disponible en muchos runtimes |
+| Underdog-Woof-2B-1.1 | 2B (segun nombre) | no disponible | CC BY-NC 4.0 | MLX 4-bit | Solo ingles, uso no comercial |
+| Llama 3.2 1B / 3B | 1B / 3B | 128K (segun documentacion publica de Meta) | Llama Community License | safetensors, GGUF, MLX | Multilingue, uso comercial permitido con condiciones |
+| Qwen2.5 1.5B / 3B | 1,5B / 3B | 32K (segun documentacion publica de Alibaba) | Apache 2.0 | safetensors, GGUF, MLX | Multilingue, uso comercial |
+| Gemma 2 2B | 2B | 8K (segun documentacion publica de Google) | Gemma Terms of Use | safetensors, GGUF | Multilingue, uso comercial con condiciones |
 
-La comparacion de rendimiento con estas alternativas no es posible con la informacion disponible.
+Los datos de contexto y licencia de los modelos comparables provienen de documentacion publica general y no de la informacion proporcionada en esta ficha; deben verificarse antes de tomar decisiones.
 
 ## Limitaciones y advertencias
 
-- Informacion tecnica muy escasa: no se documentan arquitectura, datos de entrenamiento ni evaluaciones, lo que dificulta valorar su calidad.
-- Licencia CC BY-NC 4.0: prohibido el uso comercial sin licencia adicional (contacto indicado: license@conway.tech); los componentes upstream conservan sus propias licencias (LICENSE-APACHE).
-- Solo ingles: no se declara soporte para castellano ni otros idiomas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano y no cuantificado por el autor.
-- Sesgos: no documentados; al no haber informacion sobre el dataset, no es posible evaluar sesgos conocidos.
-- Contexto: longitud no publicada, por lo que no se recomienda para tareas que requieran ventanas largas.
-- Ecosistema restringido: al distribuirse solo en MLX 4-bit, su uso fuera de Apple Silicon requiere conversion y validacion adicionales.
-- Adopcion muy baja: 153 descargas y 1 like en el momento de la consulta, lo que implica poca validacion por parte de la comunidad.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin licencia separada (contacto indicado por el autor: license@conway.tech).
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- La model card no documenta contexto maximo, datos de entrenamiento ni evaluaciones, lo que dificulta estimar fiabilidad en produccion.
+- Riesgo de alucinacion no cuantificado; al no haber benchmarks publicados, no se puede evaluar su calidad frente a alternativas.
+- Formato exclusivo MLX: no es directamente portable a entornos CUDA o CPU sin conversion previa.
+- El recuento de parametros (2B) proviene del nombre del modelo y no esta verificado en la model card.
+- Repositorio con muy baja adopcion (122 descargas, 1 like), lo que reduce la probabilidad de soporte comunitario o correcciones.
+- Posibles sesgos derivados del corpus de entrenamiento no documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Woof-2B-1.1
-- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
-- Documentacion de MLX: https://ml-explore.github.io/mlx/
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Hugging Face: https://huggingface.co/ConwayResearch/Underdog-Woof-2B-1.1
+- Sitio del autor (Loyal AI): https://loyal.ai/
+- Contacto de licencias comerciales: license@conway.tech

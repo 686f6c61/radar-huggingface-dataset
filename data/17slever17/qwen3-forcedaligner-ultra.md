@@ -2,119 +2,127 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-Ultra es un modelo de alineamiento forzado (forced alignment) multilingue a nivel de palabra, desarrollado por el usuario 17slever17 como un fine-tuning del checkpoint oficial Qwen/Qwen3-ForcedAligner-0.6B de Alibaba Qwen. Resuelve el problema de asignar marcas temporales precisas de inicio y fin a cada palabra de una transcripcion dada, incluso cuando el texto no coincide literalmente con el audio (sustituciones, omisiones o inserciones tipicas de una salida ASR imperfecta) y cuando el audio presenta acentos, ruido, reverberacion o cambios de idioma dentro de la misma locucion.
+Qwen3-ForcedAligner-Ultra es un modelo de alineamiento forzado (forced alignment) multilingüe a nivel de palabra, desarrollado por el usuario 17slever17 como ajuste fino de `Qwen/Qwen3-ForcedAligner-0.6B`. Su función es asignar marcas temporales de inicio y fin a cada palabra de una transcripción dada, partiendo de audio y texto simultáneamente. A diferencia de un sistema ASR, no transcribe: requiere que el usuario aporte el texto y devuelve los instantes exactos en que se pronuncian las palabras.
 
-El modelo parte de una arquitectura Qwen3 de tipo ASR con 917.728.896 parametros totales (segun los pesos en safetensors del repositorio), lo que lo situa por encima de los 0,6B nominales del checkpoint base. Incorpora un componente opcional denominado Local Head que refina los limites dentro de la isla acustica seleccionada con resolucion de 10 ms, compensando la granularidad nativa de 80 ms de las marcas temporales de Qwen. Su relevancia actual radica en que reduce drasticamente la cola de errores catastroficos respecto al modelo oficial: el MAE baja de 124,95 ms a 34,95 ms y los errores superiores a 1000 ms pasan del 1,565 % al 0,195 % sobre la misma evaluacion multilingue.
+El modelo aborda un problema práctico del ecosistema de subtitulado y preparación de datos de voz: los alineadores basados en Qwen operan sobre una rejilla temporal de 80 ms y presentan una cola de errores catastróficos cuando la transcripción no coincide literalmente con el audio (sustituciones, omisiones o inserciones de ASR). Ultra reduce el MAE de 124,95 ms a 34,95 ms y los errores superiores a 1000 ms del 1,565 % al 0,195 % frente al checkpoint oficial de Qwen en la misma evaluación. Incluye además una cabeza local opcional que refina los límites a resolución de 10 ms dentro de una ventana de ±60 ms, bajando el MAE a 26,59 ms.
 
-La licencia Apache 2.0 y su compatibilidad con la API de forced-aligner de `qwen-asr` lo convierten en un sustituto directo (drop-in) para pipelines de subtitulado, reparacion de transcripciones y preparacion de datasets de voz. Soporta once idiomas, con cobertura de fine-tuning y evaluacion mas directa en chino, ingles, frances, aleman, italiano, japones, coreano, ruso y espanol.
+El modelo cuenta con 917.728.896 parámetros (aproximadamente 0,92 B), un repositorio de 5,5 GB, licencia Apache 2.0 y soporte para once idiomas. Es relevante ahora porque ofrece una alternativa abierta y desplegable con la API estándar de `qwen-asr` para tareas de sincronización de subtítulos, reparación de transcripciones y etiquetado temporal de datasets de voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 para ASR (qwen3_asr) con alineamiento forzado; componente opcional Local Head de refinamiento de limites |
-| Parametros totales | 917.728.896 (pesos safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio distribuye safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en, zh, fr, de, it, ja, ko, ru, es, pt, yue (11 idiomas) |
+| Arquitectura | Basada en Qwen3 (familia Qwen3-ForcedAligner), con cabeza local opcional de refinamiento |
+| Parametros totales | 917.728.896 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | en, zh, fr, de, it, ja, ko, ru, es, pt, yue (11 idiomas, incluye chino cantonés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers) |
+| Modelo base | Qwen/Qwen3-ForcedAligner-0.6B (finetune) |
+| Pipeline | automatic-speech-recognition (forced alignment) |
+| Resolución temporal | 80 ms en el modelo principal; 10 ms con la cabeza local opcional |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el checkpoint Qwen3-ForcedAligner-0.6B, un modelo de la familia Qwen3 orientado a ASR y alineamiento forzado que recibe audio y transcripcion y emite marcas temporales de palabra sobre una rejilla de 80 ms. El fine-tuning anade un Local Head opcional que opera dentro de una vecindad acotada de +/-60 ms alrededor del limite seleccionado por el modelo principal, refinando la frontera a resolucion de 10 ms. El modelo principal se encarga del alineamiento global palabra-audio; el Local Head solo corrige la posicion exacta del limite dentro de la isla acustica ya elegida.
+El modelo hereda la arquitectura del alineador Qwen3-ForcedAligner-0.6B, un modelo de la familia Qwen3 adaptado a la tarea de alineamiento forzado: recibe audio y transcripción y predice los límites de cada palabra sobre una rejilla temporal de 80 ms. Sobre esa base, el autor añade una "Local Head" opcional que opera dentro de una isla acústica acotada y refina el límite con resolución de 10 ms en un vecindario de ±60 ms. El modelo principal resuelve la correspondencia global palabra-audio y la cabeza local corrige la precisión fina que la rejilla de 80 ms no puede alcanzar físicamente.
 
-El entrenamiento incluye robustez explicita frente a desajustes de transcripcion: sustituciones, inserciones y patrones de division/fusion reales procedentes de ASR, ademas de ejemplos con palabras ausentes. Tambien incorpora aumentacion acustica controlada (cambios de velocidad, ruido, reverberacion y ganancia) conservando las marcas de referencia exactas, y utterances con mezcla de idiomas para sostener el comportamiento code-switching. No se detalla en la informacion disponible el numero de tokens de audio ni la composicion exacta del dataset, ni si se aplicaron etapas de RLHF o DPO.
+El ajuste fino incorpora datos de robustez específicos: sustituciones, inserciones y patrones de división/fusión procedentes de ASR real, además de ejemplos explícitos de palabras ausentes en la transcripción. También se entrenó con perturbaciones acústicas controladas (cambios de velocidad, ruido, reverberación y ganancia) manteniendo las marcas temporales de referencia exactas, y con enunciados con mezcla de idiomas (code-switching). No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Alineamiento forzado a nivel de palabra: genera marcas de inicio y fin para cada palabra a partir de audio y transcripcion.
-- Refinamiento local de limites: el Local Head opcional mejora la precision hasta 10 ms dentro de una ventana de +/-60 ms.
-- Robustez ante transcripciones imperfectas: tolera sustituciones, inserciones, omisiones y divisiones/fusiones de palabras propias de una salida ASR.
-- Robustez acustica: entrenado con velocidad alterada, ruido, reverberacion y cambios de ganancia.
-- Multilingue: once idiomas (chino, ingles, cantonés, frances, aleman, italiano, japones, coreano, portugues, ruso y espanol).
-- Code-switching: soporte explicito de locuciones con mezcla de idiomas.
-- Integracion drop-in: en modo base funciona con la API estandar de forced-aligner de `qwen-asr`.
-- No se documentan capacidades de generacion libre de texto, tool calling, agentes, vision ni audio-to-text sin transcripcion.
+- Alineamiento forzado a nivel de palabra: devuelve marcas de inicio y fin para cada palabra de una transcripción aportada por el usuario.
+- Robustez ante desajustes de transcripción: tolera sustituciones, inserciones, omisiones y palabras divididas o fusionadas respecto al audio real.
+- Robustez acústica: entrenado con cambios de velocidad, ruido, reverberación y ganancia.
+- Multilingüe: once idiomas (chino, inglés, cantonés, francés, alemán, italiano, japonés, coreano, portugués, ruso y español), con soporte explícito de enunciados con code-switching.
+- Refinamiento local opcional: la Local Head mejora la precisión de fronteras a 10 ms dentro de ±60 ms, con el 78,32 % de los extremos a menos de 25 ms de error.
+- Modo base directo: sin la Local Head, la inferencia usa la API normal de alineador forzado de `qwen-asr`.
+- No es un modelo de transcripción: no genera texto a partir de audio, requiere la transcripción como entrada.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Subtitulado automatico: el modelo recibe el audio y la transcripcion existente y devuelve marcas de palabra que se agrupan en cues de subtitulo; su cola de errores >1000 ms del 0,195 % evita desincronizaciones graves en emisiones largas.
-- Reparacion de transcripciones ASR: cuando la salida del reconocedor contiene sustituciones u omisiones, el entrenamiento con desajustes permite alinear igualmente las palabras correctas y detectar las ausentes.
-- Preparacion de datasets de voz: genera etiquetas temporales a nivel de palabra para corpus de entrenamiento TTS/ASR, con precision del 78,3 % de extremos dentro de 25 ms usando el Local Head.
-- Doblaje y localizacion: los limites refinados a 10 ms facilitan el ajuste de duracion de cada frase doblada al habla original.
-- Verificacion de calidad de transcripciones: las palabras con limites anomales o con errores de alineamiento senalan posibles fallos del ASR y permiten priorizar la revision humana.
-- Contenido multilingue y code-switching: entrevistas o podcasts con cambios de idioma dentro de la misma locucion, gracias al entrenamiento con utterances mixtas.
-- Indexacion y busqueda en archivos audiovisuales: las marcas de palabra permiten busqueda por termino con salto exacto al instante del audio.
+- Sincronización de subtítulos: dado un vídeo con transcripción revisada, el modelo coloca cada palabra en su instante exacto, permitiendo generar ficheros SRT o VTT con tiempos por palabra o por línea. La resolución de 10 ms con la Local Head es adecuada para subtitulado profesional.
+- Reparación de transcripciones ASR: cuando un sistema ASR produce sustituciones u omisiones, Ultra realinea la transcripción contra el audio y detecta o corrige palabras mal situadas, algo para lo que el modelo fue entrenado explícitamente.
+- Preparación de datasets de voz: etiquetado temporal automático de grabaciones para entrenar modelos TTS o ASR, usando las marcas de palabra como referencia supervisada.
+- Herramientas de doblaje: alineamiento de guiones traducidos con el audio original para ajustar duraciones de frase y sincronizar el doblaje.
+- Análisis de conversaciones con code-switching: en entornos bilingües (por ejemplo, español-inglés o chino-cantonés), el modelo mantiene el alineamiento en enunciados que mezclan idiomas.
+- Evaluación de calidad de ASR: comparar las marcas temporales del ASR con las del alineador para detectar segmentos problemáticos en pipelines de control de calidad.
+- Indexación y búsqueda por palabra en archivos de audio: generar un índice temporal por palabra que permita localizar fragmentos concretos en grabaciones largas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion multilingue disjunta por grabacion: 6,5 h de audio, 105.022 extremos de marca temporal, nueve idiomas y limites anotados o corregidos manualmente. `FIXED` indica el postprocesado oficial `fix_timestamp()` de Qwen aplicado una vez.
+Evaluación multilingüe con 6,5 h de audio, 105.022 extremos de marca temporal, nueve idiomas y fronteras anotadas o corregidas manualmente. "FIXED" indica que se aplicó el postprocesado `fix_timestamp()` oficial de Qwen. Menor es mejor en error; mayor es mejor en precisión y RTFx.
 
-Precision de alineamiento [%]:
+Precisión de alineamiento [%]:
 
 | Modelo | t <= 10 ms | t <= 25 ms | t <= 50 ms | t <= 100 ms |
 |---|---:|---:|---:|---:|
 | Qwen3-ForcedAligner-0.6B oficial, FIXED | 22,087 | 46,203 | 77,597 | 91,050 |
 | Qwen3-ForcedAligner-Ultra, FIXED | 26,148 | 55,207 | 89,886 | 96,663 |
-| Qwen3-ForcedAligner-Ultra + Local Head, FIXED | 47,113 | 78,315 | 91,821 | 96,768 |
+| Ultra + Local Head, FIXED | 47,113 | 78,315 | 91,821 | 96,768 |
 | MMS-300M-1130 | 9,188 | 26,144 | 55,769 | 84,202 |
 
-Error de limite y cola catastrofica:
+Error de frontera y cola catastrófica:
 
-| Modelo | MAE, ms | P90 | P95 | P97 | P99 | >240 ms | >500 ms | >1000 ms |
+| Modelo | MAE (ms) | P90 | P95 | P97 | P99 | >240 ms | >500 ms | >1000 ms |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Qwen3-ForcedAligner-0.6B oficial, FIXED | 124,949 | 90,688 | 185,122 | 347,882 | 2106,159 | 4,017 % | 2,379 % | 1,565 % |
-| Qwen3-ForcedAligner-Ultra, FIXED | 34,947 | 50,425 | 75,684 | 110,000 | 260,908 | 1,113 % | 0,509 % | 0,195 % |
-| Qwen3-ForcedAligner-Ultra + Local Head, FIXED | 26,590 | 43,335 | 71,108 | 105,958 | 261,325 | 1,122 % | 0,505 % | 0,195 % |
+| Ultra, FIXED | 34,947 | 50,425 | 75,684 | 110,000 | 260,908 | 1,113 % | 0,509 % | 0,195 % |
+| Ultra + Local Head, FIXED | 26,590 | 43,335 | 71,108 | 105,958 | 261,325 | 1,122 % | 0,505 % | 0,195 % |
 | MMS-300M-1130 | 98,179 | 132,240 | 207,041 | 315,325 | 1016,740 | 4,094 % | 1,912 % | 1,020 % |
 
-Test externo con audio conversacional ruidoso (solo limites de inicio):
+Test externo con audio conversacional ruidoso (prueba pequeña de frontera inicial, evidencia complementaria):
 
-| Modelo | MAE, ms | P90, ms | >500 ms | t <= 50 ms |
+| Modelo | MAE (ms) | P90 (ms) | >500 ms | t <= 50 ms |
 |---|---:|---:|---:|---:|
 | Qwen3-ForcedAligner-0.6B oficial, FIXED | 89,66 | 105,20 | 4,10 % | 75,25 % |
-| Qwen3-ForcedAligner-Ultra, FIXED | 60,94 | 81,40 | 2,12 % | 76,10 % |
-| Qwen3-ForcedAligner-Ultra + Local Head, FIXED | 58,63 | 81,88 | 1,98 % | 82,32 % |
+| Ultra, FIXED | 60,94 | 81,40 | 2,12 % | 76,10 % |
+| Ultra + Local Head, FIXED | 58,63 | 81,88 | 1,98 % | 82,32 % |
 | MMS-300M-1130 | 373,86 | 321,38 | 8,49 % | 59,69 % |
 
-Velocidad en NVIDIA GeForce RTX 5070 Ti: el checkpoint oficial Qwen3-ForcedAligner-0.6B alcanza 150x RTFx end-to-end; el dato correspondiente a Ultra aparece truncado en la informacion disponible.
+Velocidad en NVIDIA GeForce RTX 5070 Ti:
+
+| Modelo | RTFx extremo a extremo |
+|---|---:|
+| Qwen3-ForcedAligner-0.6B oficial | 150x |
+| Qwen3-ForcedAligner-Ultra | No disponible (la tabla de la model card aparece truncada) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 917 millones de parametros en safetensors, la inferencia en fp16 requiere aproximadamente 1,8 GB solo para pesos, mas activaciones y cache del encoder de audio; en fp32 en torno a 3,7 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16; RTX 4090, A100 y H100 son adecuadas para lotes mayores y mayor throughput.
-- GPU de consumo: si, cabe en tarjetas de 8 GB o superiores; el autor reporta mediciones en una RTX 5070 Ti.
-- Despliegue: libreria transformers y la API de forced-aligner de `qwen-asr`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: 150x RTFx end-to-end en RTX 5070 Ti para el checkpoint oficial; el valor de Ultra no esta completo en la informacion disponible.
+- VRAM estimada para inferencia: no se publica una cifra concreta; con 917.728.896 parámetros en precisión completa (fp32) serían unos 3,7 GB de pesos, y en bf16/fp16 aproximadamente 1,8 GB, más memoria para activaciones y buffers de audio. El repositorio ocupa 5,5 GB, lo que sugiere pesos en precisión alta junto con artefactos adicionales (cabeza local y assets).
+- GPU recomendadas: el único dato de rendimiento publicado es sobre una NVIDIA GeForce RTX 5070 Ti (150x RTFx para el modelo oficial de Qwen). No se documentan resultados en A100, H100 ni otras GPU.
+- GPU de consumo: por tamaño, el modelo debería caber en GPU de consumo con al menos 8-12 GB de VRAM en bf16, aunque no hay confirmación oficial en la información disponible.
+- Opciones de despliegue: librería transformers y la API de alineador forzado de `qwen-asr`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTFx de 150x para el modelo oficial en RTX 5070 Ti; el valor de Ultra no está disponible por truncamiento de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MAE (ms) | >1000 ms | Idiomas | Licencia |
-|---|---|---:|---:|---:|---|---|
-| Qwen3-ForcedAligner-Ultra + Local Head | 917,7 M | no disponible | 26,59 | 0,195 % | 11 | Apache 2.0 |
-| Qwen3-ForcedAligner-0.6B oficial | 0,6 B | no disponible | 124,95 | 1,565 % | 11 | Apache 2.0 |
-| MMS-300M-1130 | 300 M | no disponible | 98,18 | 1,020 % | no disponible | no disponible |
-| WhisperX | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Idiomas | MAE (ms) | >1000 ms | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3-ForcedAligner-0.6B oficial | ~0,6 B | 11 | 124,949 | 1,565 % | Apache 2.0 | Hugging Face |
+| Qwen3-ForcedAligner-Ultra | 917.728.896 | 11 | 34,947 (26,590 con Local Head) | 0,195 % | Apache 2.0 | Hugging Face |
+| MMS-300M-1130 | 300 M | no disponible en la ficha | 98,179 | 1,020 % | no disponible en la ficha | Hugging Face |
+| WhisperX | no disponible | no disponible | no disponible (mencionado en la evaluación, sin cifras en la información) | no disponible | no disponible | Hugging Face |
 
-WhisperX aparece mencionado como referencia en la evaluacion, pero sus resultados numericos no se incluyen en la informacion disponible. El autor recomienda ademas Nemotron-3.5-ForcedAligner-Ultra como alternativa mas rapida con soporte de grabaciones largas, transcripciones etiquetadas por hablante y habla solapada.
+El autor recomienda además su modelo Nemotron-3.5-ForcedAligner-Ultra-V2 como alternativa más rápida y precisa, con soporte de grabaciones largas, transcripciones con etiquetas de hablante y habla solapada.
 
 ## Limitaciones y advertencias
 
-- Requiere disponer de audio y transcripcion: no es un modelo ASR autonomo y no genera texto a partir de audio.
-- Resolucion nativa de 80 ms en el modelo principal; sin el Local Head, los limites no bajan de esa granularidad.
-- El Local Head solo refina dentro de +/-60 ms del limite seleccionado; si la isla acustica elegida es erronea, el refinamiento no la corrige.
-- Cobertura desigual entre idiomas: cantonés y portugues conservan el soporte heredado de Qwen sin fine-tuning ni evaluacion directa, por lo que deben validarse en el dominio objetivo.
-- El test de audio conversacional ruidoso es una prueba pequena de solo limites de inicio y el autor lo presenta como evidencia de apoyo, no como benchmark principal.
-- No se documentan sesgos demograficos ni linguisticos especificos; al derivar de Qwen3, hereda los sesgos del modelo base.
-- Riesgo de alineamiento incorrecto en audio con habla solapada, musica o ruido extremo; el autor remite a Nemotron-3.5-ForcedAligner-Ultra para habla solapada.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna sobre precision en dominios no evaluados.
-- No se publican datos de contexto maximo ni de cuantizaciones soportadas, lo que limita la planificacion de despliegues de bajo consumo.
+- El modelo no transcribe: necesita audio y transcripción; si la transcripción es muy divergente del audio, el alineamiento puede degradarse, aunque el entrenamiento mitiga sustituciones y omisiones.
+- La resolución nativa del modelo principal es de 80 ms; sin la Local Head no se pueden obtener fronteras más finas que esa rejilla.
+- Cantón y portugués conservan solo el soporte heredado de Qwen, sin ajuste fino ni evaluación directa; deben validarse en el dominio objetivo antes de usarlos en producción.
+- El resto de idiomas recibió cobertura directa de ajuste fino y evaluación, pero la evaluación principal cubre nueve idiomas y 6,5 h de audio, por lo que el rendimiento en dominios muy distintos (música, habla solapada, acentos extremos) no está garantizado.
+- Riesgo de alucinación de marcas temporales: en segmentos con ruido severo o palabras ausentes, el modelo puede asignar límites erróneos; la cola de errores >500 ms es del 0,505 % con Local Head.
+- No se documentan sesgos demográficos ni de acento; conviene auditar en el dominio de uso.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero no se documentan garantías ni soporte del autor.
+- El repositorio pesa 5,5 GB para un modelo de ~0,92 B parámetros; verificar el contenido antes de desplegar en entornos con almacenamiento limitado.
+- La model card aparece truncada en la sección de velocidad, por lo que el RTFx de Ultra no está confirmado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/17slever17/Qwen3-ForcedAligner-Ultra
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
-- Alternativa recomendada por el autor: https://huggingface.co/17slever17/Nemotron-3.5-ForcedAligner-Ultra
+- Alternativa recomendada por el autor: https://huggingface.co/17slever17/Nemotron-3.5-ForcedAligner-Ultra-V2
 - Banner del modelo: https://huggingface.co/17slever17/Qwen3-ForcedAligner-Ultra/resolve/main/assets/qwen3-forced-aligner-ultra-banner.png

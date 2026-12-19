@@ -2,95 +2,92 @@
 
 ## Resumen
 
-ProofKV-scorer es un componente central del sistema ProofKV, presentado en el paper *ProofKV: Compiling Complete Evidence Chains into Reusable KV Memory for Structured-Evidence QA* (Findings of EACL 2027) por Xingjian Zhang (Carnegie Mellon University). No es un modelo generativo, sino un cross-encoder de selección de evidencia que puntúa spans de un documento en relación con una pregunta y las relaciones ordenadas entre pares de spans, para construir cadenas de evidencia que se prefilan en la memoria KV de un decodificador.
+ProofKV-scorer es el componente de puntuación de evidencias del método ProofKV, presentado en el artículo *ProofKV: Compiling Complete Evidence Chains into Reusable KV Memory for Structured-Evidence QA* (Findings of EACL 2027) por Xingjian Zhang (Carnegie Mellon University). No es un modelo generativo, sino un cross-encoder de 12 capas y 384 dimensiones ocultas (unos 33 millones de parámetros) inicializado desde `microsoft/MiniLM-L12-H384-uncased`, con tres cabezas: una de inicio y otra de fin que puntúan un span frente a la pregunta, y una cabeza de enlace de nueve clases que puntúa un par ordenado de spans (ocho etiquetas de relación más `none`).
 
-El modelo parte de `microsoft/MiniLM-L12-H384-uncased` (12 capas, 384 dimensiones ocultas, unos 33M de parámetros) y añade tres cabezas: una cabeza de inicio y otra de fin que puntúan cada span candidato frente a la pregunta, y una cabeza de enlace de nueve vías que clasifica pares ordenados de spans en ocho etiquetas de relación más `none`. El objetivo es permitir que un decodificador de 7B a 14B parámetros responda preguntas multi-hop prellenando únicamente las cadenas de evidencia que caben en un presupuesto de bytes de KV, en lugar de procesar el documento completo.
+El problema que resuelve es la selección de evidencia en QA multi-salto sobre documentos largos: ProofKV lee un documento una sola vez para construir un índice de evidencias reutilizable, compone cadenas de evidencia específicas para cada pregunta con este scorer y solo hace prefilling del decodificador sobre las cadenas que caben en un presupuesto de bytes de KV-cache. Es relevante porque permite reducir el coste de contexto largo en decodificadores de 7B a 14B sin reentrenar el modelo generativo, manteniendo una ruta de vuelta al contexto completo mediante un enrutador por margen.
 
-Su relevancia práctica radica en que ataca el coste de contexto largo en QA documental: reduce el material que entra en la KV cache sin perder la cadena de evidencia que sostiene la respuesta. El repositorio incluye dos checkpoints (`proofkv_scorer_final` y `proofkv_scorer_musique_replay_v6`), el codigo de entrenamiento y evaluacion, y digests SHA-256 para verificar la integridad de los pesos.
+El repositorio (0,3 GB) incluye dos checkpoints: `proofkv_scorer_final` (interpolación de las etapas v3b y v8, con peso 0,90 en la última) y `proofkv_scorer_musique_replay_v6` (etapa de replay sobre MuSiQue). El modelo está orientado exclusivamente a inglés y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer (MiniLM-L12) con tres cabezas: start, end y link de 9 vías |
-| Parametros totales | ~33M (encoder MiniLM-L12-H384-uncased más cabezas) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 320 tokens de entrada máxima durante entrenamiento; longitud de contexto de inferencia no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Cross-encoder transformer de 12 capas, 384 dimensiones ocultas (MiniLM-L12-H384-uncased) con tres cabezas: start, end y link de 9 clases |
+| Parametros totales | Aproximadamente 33 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Longitud máxima de entrada en entrenamiento: 320 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (encoder) + PyTorch `.pt` (cabezas) + tokenizer y metadatos JSON |
-| Modelo base | microsoft/MiniLM-L12-H384-uncased |
-| Tamaño del repositorio | 0.3 GB |
-| Checkpoints incluidos | `proofkv_scorer_final`, `proofkv_scorer_musique_replay_v6` |
+| Formato de pesos | `encoder/model.safetensors` (encoder) y `heads.pt` (cabezas); tokenizer incluido en `tokenizer/` |
+| Pipeline | `text-ranking` |
+| Modelo base | `microsoft/MiniLM-L12-H384-uncased` |
+| Tamano del repo | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El scorer es un cross-encoder de 12 capas y 384 dimensiones ocultas inicializado desde MiniLM-L12-H384-uncased. Sobre la representación del encoder se montan tres cabezas: dos de tipo span (inicio y fin) que puntúan cada span candidato contra la pregunta, y una cabeza de enlace de nueve clases que puntúa pares ordenados de spans (ocho etiquetas de relación más `none`). Esta combinación permite componer cadenas de evidencia tipadas en lugar de seleccionar pasajes aislados.
+El scorer es un cross-encoder basado en MiniLM-L12-H384-uncased: 12 capas de transformer con 384 dimensiones ocultas, sobre el que se añaden tres cabezas. Las cabezas de inicio y fin puntúan un span candidato frente a la pregunta, mientras que la cabeza de enlace puntúa un par ordenado de spans con nueve posibles etiquetas (ocho relaciones tipadas más `none`). Esta combinación permite construir cadenas de evidencia ordenadas, no solo seleccionar fragmentos aislados.
 
-El entrenamiento usa los splits de entrenamiento de HotpotQA, 2WikiMultiHopQA y MuSiQue, junto con cadenas de evidencia generadas, en una secuencia de etapas de replay descritas en el apéndice C del paper. Cada etapa emplea AdamW con learning rate 2e-5, weight decay 0.01, batch size 48, gradient clipping 1.0 y longitud máxima de entrada de 320. La pérdida de cada cabeza suma a su término de clasificación un término de evidencia positiva (peso 0.5), un término de presupuesto (0.05) y un término de calibración (0.2). La última etapa del checkpoint final procesó 730.723 decisiones de entrenamiento (8.000 ejemplos de HotpotQA, 4.000 de 2WikiMultiHopQA, 4.000 de MuSiQue y 4.000 generados; una época, 3.807 pasos, semilla 307). La etapa de MuSiQue-replay vio 922.211 decisiones (4.000 HotpotQA, 4.000 2WikiMultiHopQA, 8.000 MuSiQue y 4.000 generados; una época, 9.607 pasos, semilla 101). El peso de interpolación (0.90 sobre la etapa v8) y la política de selección se eligieron sobre validación de HotpotQA y desarrollo de MuSiQue; el checkpoint de MuSiQue-replay se evaluó una sola vez sobre 500 preguntas de test reservadas de MuSiQue.
+El entrenamiento se realizó en una secuencia de etapas de replay usando los splits de entrenamiento de HotpotQA, 2WikiMultiHopQA y MuSiQue, junto con cadenas de evidencia generadas. Cada etapa emplea AdamW con tasa de aprendizaje 2e-5, weight decay 0,01, tamaño de lote 48, clipping de gradiente 1,0 y longitud máxima de entrada de 320 tokens. La pérdida de cada cabeza suma a su pérdida de clasificación un término de evidencia positiva (peso 0,5), un término de presupuesto (0,05) y un término de calibración (0,2). La última etapa del checkpoint final vio 730.723 decisiones de entrenamiento procedentes de 8.000 ejemplos de HotpotQA, 4.000 de 2WikiMultiHopQA, 4.000 de MuSiQue y 4.000 generados (una época, 3.807 pasos, semilla 307). La etapa de replay sobre MuSiQue vio 922.211 decisiones de 4.000 HotpotQA, 4.000 2WikiMultiHopQA, 8.000 MuSiQue y 4.000 generados (una época, 9.607 pasos, semilla 101). El peso de interpolación y la política de selección se eligieron sobre validación de HotpotQA y desarrollo de MuSiQue; el checkpoint de replay se evaluó una única vez sobre las 500 preguntas de test reservadas de MuSiQue.
 
 ## Capacidades
 
-- Puntuación de spans de evidencia contra una pregunta mediante cabezas de inicio y fin.
-- Clasificación de relaciones ordenadas entre pares de spans en ocho etiquetas más `none`, lo que permite construir cadenas de evidencia tipadas.
-- Selección de evidencia bajo un presupuesto de bytes de KV cache, con términos de pérdida específicos de presupuesto y calibración.
-- Composición de cadenas de evidencia completas para QA multi-hop sobre documentos.
-- Integración con decodificadores de 7B a 14B parámetros como etapa de prellenado selectivo de la KV cache.
-- Soporte de enrutamiento por margen (margin router) para decidir cuándo usar la evidencia seleccionada y cuándo volver al contexto completo.
-- Funcionamiento como selector en pipelines de recuperación iterativa (evaluado en los análisis de MuSiQue-replay).
-- No soporta tool calling, agentes ni generación de texto: es un componente de scoring, no un modelo generativo.
-- Solo inglés.
+- Puntuación de spans candidatos frente a una pregunta mediante cabezas de inicio y fin.
+- Puntuación de relaciones tipadas entre pares ordenados de spans (ocho etiquetas de enlace más `none`), lo que permite componer cadenas de evidencia multi-salto.
+- Selección de evidencia bajo restricción de presupuesto (término de presupuesto en la pérdida), pensada para ajustar cadenas a un límite de bytes de KV-cache.
+- Clasificación calibrada (término de calibración en la pérdida), útil para enrutar entre usar la cadena comprimida o el contexto completo.
+- Soporte para QA multi-salto y QA documental en inglés, evaluado con HotpotQA, 2WikiMultiHopQA, MuSiQue y las versiones LongBench de estos conjuntos más Qasper y MultiFieldQA-en.
+- No es un modelo generativo: no produce texto, no tiene tool calling, ni modo de razonamiento, ni capacidades multimodales o de audio.
 
 ## Casos de uso
 
-- QA multi-hop sobre documentos: el scorer selecciona la cadena de spans que conecta la pregunta con la respuesta y el decodificador solo prellena esa cadena, reduciendo el coste de KV cache en preguntas que requieren combinar varios hechos (HotpotQA, 2WikiMultiHopQA, MuSiQue).
-- QA documental de contexto largo: en las versiones LongBench de HotpotQA, 2WikiMultiHopQA, MuSiQue, Qasper y MultiFieldQA-en, el scorer permite ajustar el material prellenado a un presupuesto de bytes fijo, lo que hace viable responder sobre documentos extensos con decodificadores de 7B-14B.
-- Construcción de índices de evidencia reutilizables: el documento se lee una vez y se indexa; el scorer compone cadenas específicas por pregunta, de modo que un mismo índice sirve para múltiples consultas sobre el mismo corpus.
-- Sistemas de QA con trazabilidad: al seleccionar spans concretos, el sistema puede mostrar la evidencia utilizada y mantener una ruta de vuelta al contexto completo mediante el margin router, lo que facilita la auditoría de respuestas.
-- Investigación en compresión de KV cache: sirve como baseline reproducible para comparar estrategias de compresión (el paper incluye una comparación con compresores) y para estudiar intervenciones de enlace a igualdad de bytes.
-- Enrutamiento y serving: el scorer puede decidir en tiempo de inferencia si una consulta necesita la cadena de evidencia o puede resolverse con el contexto completo, lo que permite optimizar latencia y memoria en un servidor de QA.
-- Evaluación de selectores de evidencia: los checkpoints y los registros de resultados permiten reproducir tests de selector reservados (MuSiQue) y análisis de descomposición de gaps y recuperación iterativa.
+- Compresión de contexto en QA multi-salto: en un pipeline con un decodificador de 7B a 14B, el scorer selecciona las cadenas de evidencia relevantes para cada pregunta y el decodificador solo hace prefilling sobre ellas, reduciendo el coste de atención sobre documentos largos.
+- Construcción de índices de evidencia reutilizables: ProofKV lee el documento una vez y lo convierte en un índice de evidencias; el scorer puntúa consultas sucesivas sobre ese índice sin releer el documento, útil en escenarios con muchas preguntas sobre la misma colección.
+- Enrutamiento por margen en producción: cuando la puntuación de la cadena seleccionada no supera un margen, el sistema puede recurrir al contexto completo; el término de calibración del scorer facilita esa decisión y mantiene una ruta de vuelta a la evidencia original.
+- Evaluación de sistemas de recuperación y selección: el checkpoint `proofkv_scorer_musique_replay_v6` está pensado para el test reservado de MuSiQue y sus análisis (descomposición de brechas, recuperación iterativa), útil como referencia en investigación sobre selección de evidencia.
+- Reproducción de resultados académicos: los archivos coinciden con los de la página de releases de GitHub y el repositorio incluye `analysis/verify_release.py` para comprobar los digests SHA-256, lo que permite validar la reproducibilidad del artículo.
+- Integración en pipelines de QA documental con distractores: el artículo evalúa contextos empaquetados con distractores relacionados e intervenciones de enlace igualadas por bytes, por lo que el scorer puede usarse para filtrar distractores antes de la generación.
+- Investigación en compresión de KV-cache: el scorer sirve como componente en experimentos de comparación de compresores y de transferencia entre decodificadores (Qwen2.5-14B y modelos de 7B a 14B).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. La model card menciona que el paper evalúa los checkpoints en HotpotQA, 2WikiMultiHopQA, MuSiQue y las versiones LongBench de estos más Qasper y MultiFieldQA-en, con decodificadores abiertos de 7B a 14B, y que incluye transferencia a Qwen2.5-14B, contextos empaquetados con distractores, intervenciones de enlace a igualdad de bytes, comparación con compresores, enrutamiento, serving y transferencia entre decodificadores, pero no proporciona las cifras en el texto disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card menciona que el artículo evalúa los checkpoints en una suite de cinco tareas, transferencia con Qwen2.5-14B, contextos empaquetados con distractores, intervenciones de enlace igualadas por bytes, comparación de compresores, enrutamiento, serving y transferencia de decodificador, así como en el test reservado de MuSiQue, pero no incluye las cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene ~33M parámetros; en fp32 ocupa aproximadamente 130 MB y en fp16 unos 66 MB, sin contar activaciones ni el decodificador al que acompaña.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre para el scorer; el coste real lo determina el decodificador de 7B-14B que se use junto a él (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: sí, el scorer por sí solo cabe en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU para cargas pequeñas.
-- Opciones de despliegue: el paquete `proofkv` con `TypedRelationScorer.load_checkpoint(...)` sobre PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este componente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con unos 33 millones de parámetros en precisión completa (fp32), el modelo ocupa aproximadamente 130 MB de pesos; en fp16, unos 66 MB. El tamaño del repositorio (0,3 GB) incluye dos checkpoints, tokenizer y metadatos.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente para el scorer; el artículo lo usa junto a decodificadores de 7B a 14B, que sí requieren GPU de gama alta (A100, H100 o similares).
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (por ejemplo, RTX 3060, RTX 4090) e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: el paquete `proofkv` del repositorio de GitHub carga los checkpoints con `TypedRelationScorer.load_checkpoint`; la descarga se hace con `huggingface_hub.snapshot_download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La longitud máxima de entrada de 320 tokens limita el coste por decisión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProofKV-scorer | ~33M | 320 tokens de entrada en entrenamiento | Cross-encoder de selección de evidencia y relaciones | MIT | Hugging Face + GitHub |
-| microsoft/MiniLM-L12-H384-uncased | ~33M | 512 tokens (modelo base) | Encoder general para embeddings y clasificación | MIT | Hugging Face |
-| Cross-encoders de reranking (p. ej. familia BGE reranker) | variable, no disponible | no disponible | Reranking de pasajes | variable | Hugging Face |
+| ProofKV-scorer | ~33M | 320 tokens de entrada | Ranking de spans y enlaces de evidencia (cross-encoder) | MIT | Hugging Face y GitHub |
+| `microsoft/MiniLM-L12-H384-uncased` | ~33M | 512 tokens | Codificador de frases (embeddings) | MIT | Hugging Face |
+| Cross-encoders de ranking tipo MiniLM (p. ej. ms-marco-MiniLM) | ~22M-33M | 512 tokens | Ranking de pasajes | MIT/Apache-2.0 según variante | Hugging Face |
 
-La comparación directa con rerankers genéricos no está cuantificada en la información disponible; la diferencia funcional es que ProofKV-scorer añade una cabeza de enlace tipada entre spans, orientada a construir cadenas de evidencia y no solo a ordenar pasajes.
+La diferencia principal frente a los cross-encoders de ranking de pasajes es que ProofKV-scorer no puntúa pasajes completos, sino spans y pares ordenados de spans con etiquetas de relación, lo que le permite construir cadenas de evidencia multi-salto en lugar de una lista plana de fragmentos. Frente a su modelo base, añade las tres cabezas entrenadas y la pérdida con términos de presupuesto y calibración. No se dispone de comparativas numéricas publicadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no se ha entrenado ni evaluado en otros idiomas.
-- Está diseñado para preguntas cuya respuesta se determina por una cadena corta de spans; no es adecuado para QA que requiera razonamiento sobre el documento completo sin estructura de evidencia.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni comportamiento de agente.
-- Longitud máxima de entrada de 320 tokens durante el entrenamiento, lo que limita el tamaño de los spans y del contexto que maneja directamente.
-- Riesgo de selección errónea de evidencia: si el scorer elige una cadena incompleta o incorrecta, el decodificador prellena material insuficiente; el paper propone un margin router para mitigar este caso volviendo al contexto completo.
-- Los checkpoints se evaluaron con decodificadores de 7B a 14B; el comportamiento con modelos de otros tamaños no está documentado en la información disponible.
-- El checkpoint de MuSiQue-replay se evaluó una sola vez sobre 500 preguntas reservadas, lo que limita la robustez estadística de sus resultados.
-- Uso previsto acotado a reproducción del paper e investigación en selección de evidencia y construcción de memoria KV; no se documentan garantías para producción.
-- Licencia MIT, que permite uso comercial, pero el modelo base MiniLM también es MIT y no se detallan restricciones adicionales.
+- Solo soporta inglés; no se ha entrenado ni evaluado en otros idiomas.
+- Longitud máxima de entrada de 320 tokens, muy inferior a la de los modelos de contexto largo; el documento se procesa por fragmentos y el índice de evidencias se construye fuera del scorer.
+- No es un modelo generativo: no puede responder preguntas por sí mismo, solo puntuar evidencia para un decodificador externo.
+- Riesgo de selección errónea de evidencia: si el scorer elige una cadena incompleta o incorrecta, el decodificador generará sobre evidencia insuficiente; el artículo propone un enrutador por margen para mitigarlo, pero el sistema desplegado debe implementar esa salvaguarda.
+- El checkpoint `proofkv_scorer_final` se eligió con peso de interpolación y política de selección ajustados sobre validación de HotpotQA y desarrollo de MuSiQue, lo que puede introducir sesgo hacia esos conjuntos; el checkpoint de replay se evaluó una sola vez en el test reservado de MuSiQue.
+- Uso previsto declarado: reproducción del artículo e investigación sobre selección de evidencia y construcción de memoria KV; no se documentan garantías para uso comercial en producción más allá de la licencia MIT.
+- Los pesos se distribuyen como `encoder/model.safetensors` y `heads.pt`; la carga requiere el paquete `proofkv`, no es compatible directamente con servidores de inferencia estándar de Hugging Face.
+- Los digests SHA-256 publicados permiten verificar la integridad de los archivos, pero no se documenta ningún proceso de auditoría de sesgos ni de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XingjianZhangDev/ProofKV-scorer
-- Repositorio de código: https://github.com/XingjianZhang-dev/ProofKV
+- Código en GitHub: https://github.com/XingjianZhang-dev/ProofKV
 - Registros de resultados (dataset): https://huggingface.co/datasets/XingjianZhangDev/ProofKV
-- Paper (PDF): https://github.com/XingjianZhang-dev/ProofKV/blob/main/paper/proofkv_eacl2027.pdf
-- Release v1.0.0: https://github.com/XingjianZhang-dev/ProofKV/releases/tag/v1.0.0
+- Artículo (PDF): https://github.com/XingjianZhang-dev/ProofKV/blob/main/paper/proofkv_eacl2027.pdf
+- arXiv: https://arxiv.org/abs/2612.14415
+- Releases (archivos idénticos a los checkpoints): https://github.com/XingjianZhang-dev/ProofKV/releases/tag/v1.0.0
 - Modelo base: https://huggingface.co/microsoft/MiniLM-L12-H384-uncased

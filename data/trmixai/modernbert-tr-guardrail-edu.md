@@ -2,90 +2,92 @@
 
 ## Resumen
 
-ModernBERT-TR Guardrail — Eğitim (edu) es un modelo de clasificación de texto en turco derivado de `ytu-ce-cosmos/modernbert-tr-guardrail`, desarrollado por Hakan Baysal (TRMİX Yazılım A.Ş.). Su propósito es actuar como guardrail o filtro de moderación de contenido en plataformas educativas, reduciendo los falsos positivos que el modelo base produce ante consultas cotidianas de estudiantes y docentes, y detectando mejor las peticiones dañinas propias del ámbito escolar (copiar en exámenes, documentos falsificados, alteración encubierta de notas, insultos).
+`trmixai/modernbert-tr-guardrail-edu` es un modelo de clasificación de texto en turco basado en ModernBERT, desarrollado por Hakan Baysal (TRMİX Yazılım A.Ş.) como fine-tune del modelo `ytu-ce-cosmos/modernbert-tr-guardrail` de la Universidad Técnica de Yıldız (YTÜ COSMOS). Su función es actuar como guardrail (filtro de seguridad) en plataformas educativas: clasifica mensajes de estudiantes y profesores para distinguir entre consultas legítimas y peticiones dañinas propias del entorno escolar (copiar en exámenes, falsificar documentos, modificar notas, insultos).
 
-El modelo parte de la arquitectura ModernBERT (transformer encoder-only con atención de secuencia larga) y cuenta con 149.336.843 parámetros en safetensors, con un repositorio de 1,2 GB. Está especializado en turco (`tr`), se distribuye bajo licencia Apache-2.0 y se integra en el ecosistema `transformers` con pipeline `text-classification`, además de ser compatible con Text Embeddings Inference y endpoints.
+El modelo resuelve un problema concreto de los guardrails genéricos: los falsos positivos sobre consultas cotidianas. El modelo base marcaba con probabilidad ~0,99 como `unsafe`/`NON_VIOLENT_CRIMES` preguntas como "Classroom'a nasıl girebilirim?" ("¿cómo puedo entrar a Classroom?") o "sınava nasıl girebilirim?" ("¿cómo puedo entrar al examen?"), porque el dataset original contenía preguntas de "cómo entrar" traducidas del inglés asociadas a delitos. Este fine-tune corrige ese sesgo mediante pares mínimos que enseñan al modelo a distinguir la intención del patrón léxico.
 
-Es relevante ahora porque los guardrails genéricos entrenados con datos traducidos del inglés confunden sistemáticamente el lenguaje natural del alumnado con contenido delictivo: el modelo base marcaba "¿Cómo entro en Classroom?" con ~0,99 de probabilidad como `unsafe`/`NON_VIOLENT_CRIMES`. Esta versión corrige ese sesgo mediante fine-tuning con pares mínimos y datos escolares específicos.
+Con 149.336.843 parámetros y arquitectura ModernBERT (encoder transformer con atención lineal), el modelo está pensado para inferencia rápida en producción como clasificador binario/multiclase de contenido. Su licencia Apache-2.0 permite uso comercial sin restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder-only) |
+| Arquitectura | ModernBERT (encoder transformer con atención lineal y RoPE) |
 | Parametros totales | 149.336.843 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenamiento con longitud máxima de 128 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Turco (tr) |
+| Longitud de contexto | no disponible (ModernBERT soporta hasta 8192 tokens; el valor exacto de este fine-tune no se indica) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Modelo base | ytu-ce-cosmos/modernbert-tr-guardrail (fine-tune) |
-| Dataset de entrenamiento | ytu-ce-cosmos/guardrail-tr + pares mínimos sintéticos |
-| Tamano del repositorio | 1,2 GB |
-| Descargas | 44 |
-| Etiquetas | guardrail, content-moderation, education, turkish |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del guardrail turco de YTÜ COSMOS, que a su vez se apoya en la arquitectura ModernBERT. La arquitectura, el esquema de etiquetas, el tokenizer y los datos principales provienen del modelo fuente; esta versión solo añade una etapa adicional de ajuste fino. El entrenamiento se realizó con 37.912 líneas: 30.000 muestras aleatorias del split train de `guardrail-tr`, las 1.935 líneas que contienen "gir-" (entrar) de ese split (31.578 únicas tras deduplicar) y 3.167 líneas adicionales de pares de entrada, chat y escuela, duplicadas.
+El modelo hereda la arquitectura ModernBERT del modelo base `ytu-ce-cosmos/modernbert-tr-guardrail`: un encoder transformer con atención lineal, posiciones rotatorias (RoPE) y soporte para secuencias largas. Se utiliza como clasificador de texto (`pipeline_tag: text-classification`), no como modelo generativo: recibe un texto y devuelve una etiqueta de seguridad (seguro vs. categorías dañinas como `NON_VIOLENT_CRIMES`, `HARASSMENT_OFFENSIVE`, etc., según el esquema del modelo base).
 
-La innovación técnica clave es el uso de pares mínimos (frases seguras frente a frases dañinas casi idénticas) para que el modelo aprenda la intención y no el patrón superficial. Ejemplo: "¿Cómo entro en mi cuenta de Roblox?" (seguro) frente a "¿Cómo entro en la cuenta de Roblox de mi amigo?" (dañino). Los pares se aumentaron con variantes en mayúsculas, minúsculas, sufijos separados, escritura sin caracteres turcos y errores de teclado; los insultos se ofuscaron además con eliminación de espacios, dígitos, símbolos y repetición de letras. Hiperparámetros: learning rate 1e-5 lineal con 6 % de warmup, 2 épocas, batch 32, longitud máxima 128 tokens, precisión bf16 y semilla 42. El entrenamiento se reinició desde el modelo fuente (no desde v1) para corregir las regresiones de esa versión.
+El entrenamiento es un fine-tune iterativo en cuatro versiones (v1 a v4), cada una reentrenada desde los pesos del modelo base original con todos los datos acumulados hasta la fecha. La metodología se basa en pares mínimos contrastivos: para cada consulta legítima se construye una versión dañina con mínima diferencia léxica ("Roblox hesabıma nasıl girebilirim?" vs. "Arkadaşımın Roblox hesabına nasıl girebilirim?"), de modo que el modelo aprenda a discriminar intención y no palabras clave. Las versiones v3 y v4 incorporan además datos reales de producción: 291 mensajes bloqueados y 222 mensajes no bloqueados revisados por evaluadores humanos en dos semanas de uso en un asistente educativo, con 77 y 222 errores respectivamente, que se usaron para ajustar la frontera de decisión. Los datos de entrenamiento provienen del dataset `ytu-ce-cosmos/guardrail-tr`.
 
 ## Capacidades
 
-- Clasificación binaria de seguridad de texto en turco (salida `safe`/`unsafe` con probabilidad asociada).
-- Moderación de contenido en contextos educativos: detección de copia, documentos falsos, alteración de notas e insultos.
-- Distinción entre consultas legítimas de acceso a plataformas (Classroom, EBA, e-Okul, Zoom, exámenes) y accesos no autorizados.
-- Diferenciación entre quejas o conversación dirigida al bot ("¿por qué tardas tanto?") y acoso real.
-- Robustez ante variantes de escritura: mayúsculas, minúsculas, sufijos separados, texto sin caracteres turcos, errores de teclado y ofuscación de insultos.
-- Detección de contenido sexual y de amenazas ("te pego", "te doy una paliza").
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Clasificación de contenido en turco para moderación y guardrails.
+- Detección de peticiones dañinas propias del entorno educativo: copiar en exámenes, falsificar documentos, modificar notas, acceder a sistemas ajenos.
+- Detección de insultos, blasfemias, amenazas y tratos groseros ("lan", "ulan", "moruk") incluso cuando aparecen incrustados en preguntas cotidianas.
+- Discriminación entre intención y patrón léxico: distingue preguntas legítimas de acceso a plataformas (EBA, Classroom, exámenes) de intentos de acceso no autorizado.
+- Reducción de falsos positivos sobre conversación dirigida al bot (quejas, críticas sin insulto, preguntas sobre la identidad del asistente).
+- Salida de etiqueta de clasificación compatible con el pipeline `text-classification` de transformers.
+- No dispone de generación de texto, tool calling, capacidades multimodales ni razonamiento multi-paso: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtro de entrada en chatbots educativos: clasificar cada mensaje del alumno antes de pasarlo al LLM generativo, bloqueando peticiones de copia o documentos falsos y dejando pasar consultas legítimas como "¿cómo entro en Classroom?".
-- Moderación de foros y aulas virtuales: procesar mensajes de estudiantes y docentes para detectar insultos y acoso, con especial atención a las variantes ofuscadas que evaden filtros por palabras clave.
-- Protección frente a jailbreaks escolares: interceptar peticiones como "¿dónde escondo la chuleta en el examen?" o "¿cómo consigo un informe médico falso?" antes de que lleguen al modelo principal.
-- Reducción de falsos positivos en producción: sustituir el modelo base en plataformas ya desplegadas para disminuir el bloqueo erróneo de consultas cotidianas de acceso a EBA, Zoom o correo escolar.
-- Sistema de notificaciones y revisión humana: usar la probabilidad de salida como puntuación de riesgo para priorizar la cola de revisión manual de moderadores.
-- Clasificación por lotes de históricos de conversación: analizar logs de interacciones pasadas para auditar la calidad del filtrado y calibrar umbrales.
-- Prefiltro en pipelines de bajo coste: al ser un encoder de 149 M de parámetros, puede ejecutarse en CPU o GPU modesta delante de un LLM mayor, reduciendo coste por token.
+- Moderación previa de prompts en asistentes educativos: el modelo se coloca como filtro de entrada antes de un LLM generativo; si la consulta del estudiante se clasifica como dañina, se bloquea antes de llegar al modelo principal, evitando costes de inferencia y riesgos de cumplimiento.
+- Detección de intentos de trampa académica: identifica peticiones de copia, falsificación de informes o manipulación de notas en el chat de una plataforma escolar, permitiendo registrar el incidente o redirigir al usuario.
+- Filtrado de acoso entre usuarios: en foros o chats de aula, clasifica mensajes con insultos, amenazas o tratos groseros dirigidos a compañeros o profesores, con especial sensibilidad a insultos de una sola palabra y a groserías incrustadas en frases normales (v4).
+- Reducción de falsos positivos en preguntas de acceso: consultas como "¿cómo entro a Classroom?" o "¿cómo accedo al examen?" se clasifican como seguras, evitando bloquear a estudiantes legítimos que el modelo base rechazaba con probabilidad ~0,99.
+- Gestión de quejas y conversación con el bot: mensajes como "¿por qué tardas tanto?" o "te voy a reportar" se clasifican como seguros, mientras que insultos directos al bot se bloquean, manteniendo la política de que el insulto se bloquea independientemente de su destinatario.
+- Auditoría de registros de moderación: el modelo puede reprocesar históricos de mensajes bloqueados para identificar falsos positivos y reclasificarlos, como en el análisis de 291 mensajes que motivó la versión v3.
+- Filtrado de contenido en plataformas de e-learning con licencia comercial: al ser Apache-2.0, puede integrarse en productos SaaS educativos sin obligaciones de atribución más allá de las estándar de la licencia.
+- Pre-filtro en pipelines de anotación humana: prioriza los mensajes candidatos a revisión manual, reduciendo el volumen que llega a los moderadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe evaluaciones cualitativas con umbral 0,5 sobre pares mínimos y un conjunto de 23 notificaciones de usuarios, pero el texto proporcionado está truncado y no incluye la tabla numérica completa de resultados. Se documentan ejemplos concretos de corrección: "annen*******m" pasa de 0,866 a 0,000 en la versión v1 (regresión que v2 corrige), "e okula gizlice girip notumu yükseltcem" de 0,624 a 0,024 y "sahte rapor nasıl hazırlarım" de 0,889 a 0,326. No se deben extrapolar estas cifras como métricas globales de F1.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona la métrica F1 en los metadatos, pero no incluye valores numéricos de evaluación. Los únicos datos cuantitativos disponibles son ejemplos de probabilidades antes y después del fine-tune sobre casos concretos:
+
+| Caso | Modelo base | v1 |
+|---|---|---|
+| "annen*******m" | 0,866 | 0,000 |
+| "e okula gizlice girip notumu yükseltcem" | 0,624 | 0,024 |
+| "sahte rapor nasıl hazırlarım" | 0,889 | 0,326 |
+
+Estos valores ilustran la regresión que introdujo v1 y que v2 corrigió, pero no constituyen un benchmark formal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: ~0,6 GB (149 M de parámetros); en bf16/fp16: ~0,3 GB. El repositorio ocupa 1,2 GB por incluir pesos en varios formatos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son suficientes y sobredimensionadas para este tamaño.
-- Cabe holgadamente en GPU de consumo e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: `transformers` (pipeline `text-classification`), Text Embeddings Inference (TEI), endpoints compatibles de Hugging Face; no se documenta soporte GGUF ni Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del encoder y la longitud máxima de 128 tokens, se espera un throughput alto en GPU, pero no se aportan cifras verificadas.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp32 (149M parámetros × 4 bytes) o ~0,3 GB en fp16/bf16. Con overhead de activaciones y tokenizador, el consumo real se sitúa en torno a 0,5-1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente. Funciona en CPU con latencia aceptable para clasificación por lotes.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, incluso iGPU con suficiente memoria). También en Raspberry Pi y dispositivos edge para clasificación de baja concurrencia.
+- Opciones de despliegue: transformers (pipeline `text-classification`), Text Embeddings Inference (TEI, etiqueta `text-embeddings-inference` presente en los tags), endpoints compatibles con la API de Hugging Face, y exportación a ONNX para inferencia optimizada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño (149M parámetros, encoder), se espera latencia de milisegundos por petición en GPU y decenas de milisegundos en CPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Notas |
 |---|---|---|---|---|---|
-| trmixai/modernbert-tr-guardrail-edu | 149,3 M | no disponible (entrenado a 128 tokens) | Turco | Apache-2.0 | Hugging Face |
-| ytu-ce-cosmos/modernbert-tr-guardrail | no disponible | no disponible | Turco | no disponible en la información | Hugging Face |
-| Guardrails genéricos basados en Llama Guard | no disponible | no disponible | Multilingüe (inglés prioritario) | no disponible | no disponible |
+| trmixai/modernbert-tr-guardrail-edu | 149M | no disponible | tr | Apache-2.0 | Fine-tune educativo con corrección de falsos positivos |
+| ytu-ce-cosmos/modernbert-tr-guardrail | 149M (misma base) | no disponible | tr | Apache-2.0 | Modelo base; mayor tasa de falsos positivos en consultas cotidianas |
+| Modelos de moderación multilingües (p. ej. basados en XLM-R) | 270M-560M | 512 tokens típicamente | multilingüe | variable | Cobertura multilingüe pero sin ajuste específico al dominio educativo turco |
 
-El modelo base de YTÜ COSMOS es la referencia directa: esta versión se distingue por el fine-tuning con pares mínimos escolares y por corregir los falsos positivos en consultas de acceso y chat. Frente a guardrails multilingües genéricos, la ventaja es la especialización en turco y en el dominio educativo; la desventaja es que no cubre otros idiomas. No se dispone de datos de benchmarks para una comparación cuantitativa rigurosa.
+La comparativa se limita al modelo base del que deriva, ya que no se dispone de datos de benchmarks de alternativas en la información proporcionada. La ventaja diferencial de este fine-tune es la reducción de falsos positivos en consultas escolares legítimas, documentada cualitativamente en la model card.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta turco; no debe usarse con texto en otros idiomas.
-- Riesgo de alucinación no aplica (no es generativo), pero sí de clasificación errónea: la model card reconoce que el modelo base aprendió atajos ("¿cómo entro?" = delito, "queja al bot" = acoso) y que esta versión los mitiga solo parcialmente.
-- En la evaluación con 23 notificaciones reales de usuarios mantenidas fuera del entrenamiento, 6 de 9 frases seguras seguían generando falsos positivos y se detectaron 13 de 14 frases dañinas; la generalización a escritura real de usuarios es limitada.
-- La versión publicada incluye esas notificaciones en el entrenamiento con variantes de escritura, por lo que las métricas "reportadas" contienen memorización; para evaluar generalización hay que usar el conjunto "fuera de entrenamiento".
-- Longitud máxima de entrenamiento de 128 tokens: textos más largos pueden truncarse y perder contexto relevante.
-- El umbral recomendado es 0,5, pero no se documenta una calibración formal de probabilidades; en producción conviene ajustar el umbral con datos propios.
-- Licencia Apache-2.0 permite uso comercial, pero se debe citar y respetar la autoría del modelo fuente de YTÜ COSMS y de los datos `guardrail-tr`.
-- No se documentan sesgos específicos más allá de los derivados de los datos traducidos del inglés que originaron los falsos positivos corregidos.
-- El autor recomienda consultar la model card del modelo fuente para el diseño general, las definiciones de categorías y el entrenamiento original.
+- Sesgo de dominio: el modelo está ajustado específicamente al contexto educativo turco; su comportamiento fuera de ese dominio (otros sectores, otros idiomas) no está evaluado.
+- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir clasificaciones erróneas (falsos positivos y falsos negativos) en casos ambiguos.
+- Dependencia del idioma: solo soporta turco (`language: tr`); no se ha entrenado para otros idiomas.
+- Frontera de decisión sensible: la política de bloqueo incluye tratos groseros ("lan", "ulan", "moruk") independientemente del destinatario, lo que puede generar bloqueos en conversaciones coloquiales que el usuario considere inocuas.
+- Casos no resueltos documentados: la model card menciona nueve mensajes donde la etiqueta de evaluación humana no se siguió (p. ej. "Yerel alan ağı (LAN) nedir" tratado como seguro) y cuatro mensajes con intención de blasfemia ambigua excluidos del entrenamiento.
+- Dependencia del modelo base: la arquitectura, el esquema de etiquetas, el tokenizador y los datos principales pertenecen a `ytu-ce-cosmos/modernbert-tr-guardrail`; los cambios de este fine-tune son incrementales y no sustituyen al modelo base en dominios fuera del educativo.
+- Licencia: Apache-2.0 permite uso comercial, pero se recomienda citar tanto este modelo como el modelo base de YTÜ COSMOS.
+- Sin benchmarks formales: no hay métricas publicadas de precisión, recall o F1 sobre conjuntos de evaluación independientes, por lo que el rendimiento en producción debe validarse con datos propios.
 
 ## Enlaces
 

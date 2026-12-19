@@ -2,100 +2,87 @@
 
 ## Resumen
 
-`india-erolls-unroll` es un conjunto de modelos compactos en formato ONNX orientados al parseo estructurado de los censos electorales (electoral rolls) de la Comision Electoral de la India (ECI). Lo desarrolla Amit Kumar (usuario `amitportal`) y se distribuye bajo licencia Apache-2.0. No es un modelo de lenguaje generativo, sino una suite de reconocimiento visual (CTC/CRNN), etiquetado de entidades (NER) y asignacion de roles sobre plantillas de documento, disenada para extraer datos de las portadas de colegios electorales (Page-1 covers) y de las paginas de electores.
+`india-erolls-unroll` es un paquete de modelos compactos orientados a CPU para el análisis automático de listas electorales indias (electoral rolls). Lo desarrolla Amit Kumar y combina lectores visuales CRNN exportados a ONNX para nueve escrituras indias, cabezales CTC para texto en inglés, paquetes de idioma por estado, modelos NER BIO para hindi y guyaratí, y pesos de asignación de ranuras para portadas. El objetivo es convertir documentos escaneados de listas electorales en datos estructurados sin depender de GPU.
 
-El problema que resuelve es concreto: los PDF e imagenes de censos electorales indios tienen una estructura repetitiva pero variable por estado e idioma, y los OCR genericos fallan en preservar la asignacion de campos. Esta suite aborda el problema con un parser de lattice elastico consciente de la estructura nativa, que combina modelos visuales por idioma (ingles, hindi y guyaratí), packs de n-gramas para desambiguar nombres de colegios y modelos NER entrenados sobre AI4Bharat Naamapadam.
+El conjunto se distribuye como un repositorio de 52 ficheros y 33,38 MB en total, con modelos individuales que van desde 0,85 MB hasta 4,2 MB. Está pensado para despliegue en entornos con recursos limitados, como servidores modestos o equipos de campo, donde el coste de inferencia y la latencia importan más que la precisión máxima de un modelo grande.
 
-Su relevancia practica esta en la eficiencia: todos los modelos de inferencia activos corren en un solo hilo de CPU, sin GPU ni API de LLM, a aproximadamente 0,4 segundos por pagina de portada y con una huella de unos 4 MB por idioma. El conjunto completo de packs pesa unos 16,2 MB.
+Su relevancia actual radica en que aborda un problema real de digitalización documental multilingüe en India, con licencia AGPL-3.0 y artefactos verificados por SHA-256, lo que facilita la reproducibilidad y la auditoría en proyectos de transparencia electoral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN + CTC (visual); n-gramas de estado; BIO Viterbi (NER); self-attention multi-cabeza de 17 roles (cover assignment) |
+| Arquitectura | CRNN (red convolucional recurrente) para lectura visual; CTC para decodificación; NER BIO con Viterbi; asignador `PageCritic` supervisado |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelos de reconocimiento por campo, no secuenciales de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos ONNX ya compactos; tamaños de 0,85 MB a 4,1 MB por modelo) |
-| Idiomas soportados | en, hi, gu |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (modelos visuales); JSON gzip (NER y n-gramas); PyTorch `.pt` (cover assignment); PNG/JSON (profiles) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (modelos ya compactos en ONNX) |
+| Idiomas soportados | en, hi, gu, ta, ml, te, pa, bn, or |
+| Licencia | AGPL-3.0-or-later |
+| Formato de pesos | ONNX (lectores visuales), JSON gzip (paquetes de idioma y NER), PyTorch `.pt` (asignación de portadas) |
 
 ## Arquitectura y entrenamiento
 
-La suite combina varias piezas. Los modelos visuales son CRNN con cabeza CTC: `unroll_eng_ctc_v1` incorpora una entrada `field_role` (reconocimiento condicionado por rol de campo) para lectura multilinea de casillas de elector en ingles; los otros cuatro CRNN (`job3_r3_ekd15x0`, `j4r2b_sa_q0`, `j5r2_s4x0`, `lang-guj_r9_b_half_x0`) son lectores de portada y casillas en ingles, hindi y guyaratí, redistribuidos desde `s1d-labs/eci-rolls`. El parser de lattice elastico usa perfiles de literales fijos (prototipos PNG normalizados por escala) para enlazar el texto boilerplate sin OCR.
+El núcleo son lectores visuales CRNN exportados a ONNX: once modelos repartidos en nueve escrituras indias (inglés, hindi/devanagari, guyaratí, tamil, malayo, telugu, panyabí/gurmukhi, bengalí y odia). Cada lector procesa recortes de imagen de campos de la lista electoral y emite secuencias de caracteres mediante decodificación CTC. Hay además un cabezal CTC multilínea en inglés condicionado por rol (`unroll_eng_ctc_v1`) y un lector base compacto (`unroll_eng_base_v1`).
 
-El entrenamiento y ajuste se apoya en dos fuentes de datos declaradas: AI4Bharat Naamapadam (100.000 frases para los taggers NER en hindi y guyaratí) y el dataset `amitportal/india-erolls-gujarat-2024-covers`. Los modelos de asignacion de portada son redes de self-attention multi-cabeza con 17 roles, en dos variantes (`joint_supervised.pt` y `joint_adversarial.pt`, esta ultima con un `PageCritic` Gumbel-Softmax adversarial). Los packs de idioma de colegio son n-gramas comprimidos de diez estados (Bihar, Delhi, Gujarat, Maharashtra, UP en latin y devanagari) para reranking de beam search CTC.
+Complementan a los lectores visuales varios componentes: paquetes de idioma por estado basados en n-gramas de caracteres (trigramas y bigramas) para estaciones de votación, modelos NER BIO con decodificación de Viterbi para hindi y guyaratí entrenados sobre AI4Bharat Naamapadam, y pesos de asignación de ranuras de portada con 17 roles (`PageCritic`). No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta de los datasets ni si hubo ajuste por refuerzo o DPO.
 
 ## Capacidades
 
-- Reconocimiento OCR de texto multilinea en casillas de elector (ingles) con cabeza CTC condicionada por rol de campo.
-- Lectura de portadas de colegio electoral (Page-1) en ingles, hindi y guyaratí.
-- Reranking de vocabulario abierto para nombres y direcciones de colegios mediante n-gramas por estado.
-- Etiquetado de entidades BIO (PER, LOC, ORG) en hindi y guyaratí con decodificacion Viterbi.
-- Asignacion de roles de campo sobre la plantilla de portada mediante atencion multi-cabeza (17 roles).
-- Enlace de boilerplate sin OCR mediante perfiles de literales fijos normalizados por escala.
-- Ejecucion offline en un hilo de CPU, sin GPU ni API externa.
-- Extraccion de salida estructurada en JSONL.
-- No soporta tool calling, agentes ni razonamiento multi-paso; es un pipeline de parseo de documentos.
+- OCR de documentos escaneados en nueve escrituras indias mediante CRNN + CTC.
+- Reconocimiento de texto multilínea en inglés condicionado por rol de campo.
+- Segmentación y asignación de ranuras en portadas de listas electorales (17 roles).
+- Reconocimiento de entidades nombradas (BIO) en hindi y guyaratí con Viterbi.
+- Paquetes de idioma por estado para estaciones de votación (10 estados).
+- Procesamiento CPU-first, sin requisito de GPU.
+- No se documentan capacidades de generación de texto, razonamiento, tool calling, agentes ni visión general fuera del dominio documental.
 
 ## Casos de uso
 
-- Digitalizacion de censos electorales: procesar lotes de PDF o imagenes de portadas ECI y extraer campos estructurados en JSONL, aprovechando los ~0,4 s por pagina en CPU.
-- Extraccion de datos de colegios electorales: usar los packs de n-gramas por estado para desambiguar nombres y direcciones de colegios en ingles, hindi y guyaratí.
-- Enriquecimiento de bases de datos electorales: aplicar los taggers NER en hindi y guyaratí para poblar campos de persona, localidad y organizacion a partir del texto reconocido.
-- Verificacion de identidad de electores: la asignacion de roles de portada (17 roles) permite mapear cada valor a su campo correcto, reduciendo errores de desplazamiento de columnas.
-- Despliegue en entornos sin GPU: el footprint de ~4 MB por idioma y la ejecucion en un hilo de CPU permiten correr la suite en servidores modestos, portatiles o entornos aislados.
-- Auditoria y control de calidad documental: comparar la salida estructurada con los perfiles de literales fijos para detectar paginas mal escaneadas o plantillas no reconocidas.
-- Procesamiento por lotes a escala estatal: el modelo guyaratí se ha desplegado sobre 48.211 portadas de Gujarat 2024, lo que da una referencia de viabilidad para volumenes grandes.
+- Digitalización de listas electorales históricas: los lectores CRNN convierten campos escaneados en texto estructurado por escritura, permitiendo indexar y consultar censos electorales sin transcripción manual.
+- Auditoría de portadas de listas: el asignador `PageCritic` de 17 roles identifica y asigna cada ranura de la portada, facilitando la verificación de metadatos administrativos.
+- Extracción de entidades en hindi y guyaratí: los modelos NER BIO extraen nombres de electores, direcciones y estaciones de votación para bases de datos estructuradas.
+- Normalización de estaciones de votación: los paquetes de n-gramas por estado corrigen y desambiguan nombres de colegios electorales en 10 estados.
+- Despliegue en entornos de campo: al ser modelos ONNX de 0,85 a 4,2 MB, pueden ejecutarse en portátiles o servidores modestos durante operaciones de digitalización in situ.
+- Procesamiento por lotes en pipelines de datos: la inferencia CPU-first permite integrar los modelos en pipelines ETL que procesan miles de páginas sin coste de GPU.
+- Investigación en NLP índico: los modelos NER y los paquetes de idioma sirven como línea base ligera para experimentos con escrituras de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-| Tarea / modelo | Metrica | Resultado |
-|---|---|---|
-| `unroll_eng_ctc_v1` (campos de elector, 16.705 campos Delhi held-out) | Exactitud exacta | 83,61% -> 87,76% |
-| `unroll_eng_ctc_v1` (mismos campos) | Ediciones de codepoint | -42,1% |
-| NER hindi (`hi-ner-v1`) | F1 PER / LOC / ORG | 78,36 / 68,01 / 54,48 |
-| NER guyaratí (`gu-ner-v1`) | F1 PER / LOC / ORG | 77,71 / 63,26 / 43,97 |
-| Cover assignment (`joint_adversarial.pt`) | Recuperacion de PIN en retos | 9/9 |
-| Inferencia de portada | Tiempo por pagina (1 hilo CPU) | ~0,4 s |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no es un modelo de lenguaje generativo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia corre en CPU.
-- CPU: un solo hilo es suficiente para los modelos activos.
-- GPU recomendadas: no aplica (no se usa GPU).
-- Cabe en cualquier consumer GPU o incluso en CPU de gama baja; el conjunto completo pesa unos 16,2 MB.
-- Opciones de despliegue: `onnxruntime` (libreria declarada) y el CLI `unroll` del repositorio de GitHub (`pip install git+https://github.com/amitportal/india-erolls-unroll.git`), con descarga verificada por SHA-256 contra `manifest.json`.
-- Latencia: aproximadamente 0,4 s por pagina de portada en un hilo de CPU. Throughput agregado no disponible.
+- VRAM estimada: 0 GB; los modelos están diseñados para ejecución en CPU.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en cualquier CPU moderna; el modelo más grande pesa 4,2 MB.
+- Opciones de despliegue: ONNX Runtime (librería declarada), con el CLI `unroll` del proyecto para descarga y ejecución.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|
-| `india-erolls-unroll` | Suite OCR/NER/parseo ONNX | en, hi, gu | Apache-2.0 | Especifico para censos electorales ECI |
-| `s1d-labs/eci-rolls` | CRNN ONNX (modelos base) | en, hi, gu | no disponible | Base visual redistribuida en esta suite |
-| OCR genericos (p. ej. Tesseract, PaddleOCR) | OCR general | multi | Apache-2.0 / otras | No preservan asignacion de campos ni estructura de portada |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| india-erolls-unroll | CRNN ONNX + NER + asignador | 33,38 MB (total) | no disponible | AGPL-3.0 | Hugging Face + GitHub |
+| Tesseract OCR | OCR clásico | no disponible | no disponible | Apache-2.0 | Abierto |
+| TrOCR | Transformer OCR | cientos de MB | no disponible | MIT | Hugging Face |
+| IndicOCR / AI4Bharat | OCR índico | no disponible | no disponible | según proyecto | GitHub |
 
-No se dispone de datos de rendimiento comparables de terceros en la informacion proporcionada; la comparativa se limita a la naturaleza y el alcance de cada solucion.
+La comparativa se ofrece a nivel cualitativo: frente a Tesseract, este paquete está especializado en listas electorales indias y en nueve escrituras; frente a TrOCR, es mucho más ligero y CPU-first, aunque con menor capacidad general.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no razona ni soporta tool calling o agentes.
-- Cobertura linguistica limitada a ingles, hindi y guyaratí; otros idiomas o estados indios no estan cubiertos por los packs incluidos.
-- Los resultados de NER en guyaratí son notablemente inferiores a los de hindi (F1 ORG 43,97 frente a 54,48), lo que limita su uso en ese idioma para entidades de organizacion.
-- Depende de la estructura de plantilla ECI; documentos con maquetacion distinta pueden no enlazarse correctamente con los perfiles de literales fijos.
-- Riesgo de errores de reconocimiento en escaneos de baja calidad; la exactitud exacta reportada es del 87,76% en el conjunto de validacion, no del 100%.
-- Parte de los modelos base se redistribuyen desde `s1d-labs/eci-rolls`; conviene verificar la licencia de ese repositorio para uso comercial, ya que en la informacion disponible figura como "no disponible".
-- Los packs NER se entrenaron sobre AI4Bharat Naamapadam (CC-BY-4.0 / CC0); revisar las obligaciones de atribucion en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de repo de 0,0 GB, lo que sugiere un paquete distribuido principalmente via GitHub y no via Hugging Face.
+- Licencia AGPL-3.0-or-later: impone obligaciones de copyleft en servicios en red; revisar antes de uso comercial propietario.
+- Dominio muy restringido: los modelos están entrenados para listas electorales indias y pueden degradarse en otros documentos.
+- Sesgos potenciales derivados de los datasets de entrenamiento (no detallados), lo que puede afectar a la precisión en estados o escrituras subrepresentadas.
+- Riesgo de errores de OCR en imágenes de baja calidad, con impacto directo en los datos extraídos.
+- No se documentan métricas de precisión ni benchmarks, lo que dificulta estimar el rendimiento en producción.
+- El repositorio aparece con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopción aún incipiente.
+- No se dispone de información sobre latencia, throughput ni requisitos de memoria en tiempo de ejecución.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/amitportal/india-erolls-unroll
 - Repositorio GitHub: https://github.com/amitportal/india-erolls-unroll
-- Modelos base upstream: `s1d-labs/eci-rolls` (repositorio publico citado en la model card)
-- Dataset NER: https://huggingface.co/datasets/ai4bharat/naamapadam
-- Dataset de portadas: `amitportal/india-erolls-gujarat-2024-covers` (referenciado en la model card)
+- Dataset Gujarat 2024 (Harvard Dataverse): https://doi.org/10.7910/DVN/DPZ0QA
+- Dataset mirror en Hugging Face: https://huggingface.co/datasets/amitportal/india-erolls-gujarat-2024-covers

@@ -5,7 +5,7 @@
   "author": "3dlg-hcvc",
   "url": "https://huggingface.co/3dlg-hcvc/atom",
   "created_at": "2026-12-17T22:41:55.000Z",
-  "updated_at": "2026-12-17T23:31:05.000Z",
+  "updated_at": "2026-12-18T20:03:27.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,6 +21,7 @@
     "visual-grounding",
     "3d-question-answering",
     "arxiv:2502.13923",
+    "arxiv:2612.29421",
     "license:mit",
     "region:us"
   ],

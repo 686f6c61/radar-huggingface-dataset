@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Abliterated-Arete-QAD-DynamicMix-GGUF es una cuantizacion GGUF de tipo mixto dinamico del modelo `balllvin/Nanbeige4.3-3B-Abliterated-Arete-QAD`, publicada por el usuario hUh63. El modelo subyacente pertenece a la familia Nanbeige 4.3 de 3B parametros, en una variante "abliterated" (sin entrenamiento de rechazo) y destilada con conciencia de cuantizacion (QAD, quantization-aware distillation). El checkpoint en el Hub declara 4.169.800.704 parametros de pesos completos y un tamano de repositorio de 3,1 GB.
+Nanbeige4.3-3B-Abliterated-Arete-QAD-DynamicMix-GGUF es una coleccion de cuantizaciones GGUF de tipo mixto por tensor, generadas por el usuario hUh63 a partir del checkpoint `balllvin/Nanbeige4.3-3B-Abliterated-Arete-QAD`, que a su vez deriva de la familia Nanbeige 4.3 de 3B parametros (arquitectura `NanbeigeForCausalLM`, 22 bloques, hidden 3072, FFN 10752, 48 cabezas de atencion y 8 cabezas KV). El modelo base ha sido sometido a abliteration (eliminacion de la direccion de rechazo) y a quantisation-aware distillation (QAD), y esta pensado para generacion de texto conversacional en ingles y chino con formato ChatML.
 
-El aporte principal de esta publicacion no es el modelo base sino el proceso de cuantizacion: en lugar de aplicar un unico tipo de cuantizacion a todo el checkpoint, el autor usa una matriz de importancia (imatrix) y un planificador que asigna a cada matriz de pesos su propio algoritmo (`Q2_K`, `IQ3_XXS`, `Q3_K`, `IQ4_XS`, `Q4_K`, `Q5_K`, `Q6_K`, `Q8_0`) para minimizar el error de reconstruccion ponderado por activaciones bajo un presupuesto fijo de tamano. La variante publicada ocupa 2,24 GB con 4,30 bits por peso (bpw).
+La aportacion principal de esta ficha no es el modelo en si, sino el metodo de cuantizacion: en lugar de aplicar un unico algoritmo a todo el checkpoint (`Q4_K_M`, `Q5_K_M`, etc.), un planificador asigna a cada matriz de pesos su propio tipo (`Q2_K`, `IQ3_XXS`, `Q3_K`, `IQ4_XS`, `Q4_K`, `Q5_K`, `Q6_K` u `Q8_0`) resolviendo un problema de mochila que minimiza el error de reconstruccion ponderado por activaciones bajo un presupuesto fijo de tamano. El resultado son tres ficheros GGUF unicos de 1,75 GB (3,61 bpw), 2,09 GB (4,31 bpw) y 2,43 GB (5,01 bpw) que permiten ejecutar un modelo de 4,17 B parametros en hardware muy modesto con perdida de perplejidad controlada.
 
-Es relevante para desarrolladores que quieran ejecutar un modelo conversacional de ~4B parametros en hardware modesto con llama.cpp, y como referencia tecnica de cuantizacion por tensor guiada por imatrix. La licencia declarada es Apache 2.0, y los idiomas soportados son ingles y chino.
+Es relevante ahora porque demuestra que la cuantizacion dinamica por tensor con matriz de importancia completa (incluyendo el LM head, que `llama-imatrix` omite por defecto) puede reducir un checkpoint de 4,15 GB a 2,09 GB con solo un 3,8 % de aumento de perplejidad en Wikitext-103, lo que habilita despliegues en CPU y GPU de gama baja sin reentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Nanbeige 4.3; detalles de capas no disponibles) |
-| Parametros totales | 4.169.800.704 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mezcla dinamica por tensor: Q2_K, IQ3_XXS, Q3_K, IQ4_XS, Q4_K, Q5_K, Q6_K, Q8_0; variante publicada a 4,30 bpw |
+| Arquitectura | NanbeigeForCausalLM (transformer decoder-only, 22 bloques, hidden 3072, FFN 10752, 48 cabezas / 8 cabezas KV, RoPE base 1.2e8) |
+| Parametros totales | 4.169.800.704 (4,17 B), incluyendo embedding 166.144 x 3072 y LM head sin atar (24 % de los pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 524.288 tokens en metadatos (`nanbeige.context_length`); perplejidad medida con ventanas de 512 tokens |
+| Tipos de cuantizacion | Mezcla por tensor de Q2_K, IQ3_XXS, Q3_K, IQ4_XS, Q4_K, Q5_K, Q6_K y Q8_0; ficheros a 3,61, 4,31 y 5,01 bpw |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria llama.cpp) |
-
-Datos adicionales del repositorio: 22 bloques (capas), LM head de 166.000 filas, tokens especiales `<|im_start|>` y `<|im_end|>` con ID 660. El repositorio ocupa 3,1 GB e incluye el corpus de calibracion de 6,0 MiB, la imatrix y los mapas de tipos por tensor.
+| Formato de pesos | GGUF (un fichero por variante), arquitectura `nanbeige` en llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es de tipo transformer, segun se deduce de la nomenclatura de tensores empleada en el plan de cuantizacion (`attn_k`, `attn_v`, `attn_q`, `attn_output`, `ffn_gate`, `ffn_up`, `ffn_down` repartidos en 22 bloques). No se dispone de informacion sobre el numero de cabezas de atencion, la dimension del modelo ni el mecanismo de atencion concreto. El checkpoint base es una variante "abliterated" (eliminacion de direcciones de rechazo) y "quantization-aware distilled" (QAD), lo que implica que el modelo fue destilado teniendo en cuenta la cuantizacion posterior para preservar calidad tras comprimir los pesos.
+El modelo sigue una arquitectura transformer decoder-only densa con 22 bloques, dimension oculta de 3072, FFN de 10752, 48 cabezas de atencion con 8 cabezas KV (GQA) y base RoPE de 1.2e8. El vocabulario ChatML tiene 166.144 tokens y el LM head no esta atado al embedding, lo que explica que ambos representen el 24 % de los pesos totales. El contexto declarado en metadatos es de 524.288 tokens, aunque las mediciones de perplejidad se han hecho con ventanas de 512 tokens.
 
-El proceso de cuantizacion de esta publicacion es la innovacion tecnica destacable. Se construyo una matriz de importancia con `llama-imatrix` sobre un corpus de calibracion de exactamente 6,0 MiB (1,35 M tokens) compuesto al 20 % por cada una de estas fuentes: WikiText-103, Chinese-FineWeb-Edu (Skypile), OpenCodeReasoning, UltraChat-200k renderizado en ChatML y Cosmopedia v2. La imatrix se calculo con 152 fragmentos de 512 tokens (77.824 tokens en total), usando `--process-output` para incluir `output.weight` (LM head) y `token_embd.weight`, y `--parse-special` para tratar los tokens especiales de ChatML como tokens reales en el forward pass. A partir de la imatrix, un planificador asigna tipos de cuantizacion por unidad (pares `attn_k`+`attn_v`, `attn_q`+`attn_output`, `ffn_gate`+`ffn_up`, `ffn_down`) maximizando la reduccion de error `Σ n·rms²·E[x²]·e²` por byte adicional, donde `e` es el error medido del cuantizador de bloque y `E[x²]` se obtiene de la imatrix. `token_embd.weight` y `output.weight` se presupuestan de forma explicita (Q4_K / Q6_K) porque representan aproximadamente el 24 % de todos los pesos. Se prepararon mapas de tipos para tres variantes de presupuesto: 3,6, 4,3 y 5,0 bpw; la publicada es la de 4,3 bpw.
+El checkpoint base combina dos tecnicas: abliteration, que elimina la direccion de rechazo del modelo para reducir negativas a peticiones, y quantisation-aware distillation (QAD), que entrena el modelo teniendo en cuenta la cuantizacion posterior. Los GGUF de esta ficha no anaden entrenamiento ni fusion: parten del Q8_0 upstream, lo descomprimen a F16 y aplican cuantizacion mixta guiada por una matriz de importancia calculada con `llama-imatrix` sobre un corpus de calibracion de 6,0 MiB (1.356.288 tokens) que mezcla al 20 % WikiText-103, Chinese-FineWeb-Edu, OpenCodeReasoning, UltraChat-200k renderizado con plantilla ChatML y Cosmopedia v2. La matriz cubre los 22 bloques, el LM head (via `--process-output`) y los embeddings de tokens especiales (via `--parse-special`); el embedding no atado se mantiene fijo en Q4_K porque `llama-imatrix` no observa su consumo por `GET_ROWS`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato ChatML (tokens especiales `<|im_start|>` y `<|im_end|>`).
-- Razonamiento y generacion de codigo: el corpus de calibracion incluye OpenCodeReasoning, lo que sugiere cobertura de tareas de codigo, aunque no hay benchmarks que lo confirmen.
+- Generacion de texto conversacional multi-turno con formato ChatML (`<|im_start|>role ... <|im_end|>`).
+- Razonamiento y generacion de codigo, reforzados por la inclusion de OpenCodeReasoning en el corpus de calibracion y por el entrenamiento QAD del checkpoint base.
 - Capacidad multilingue limitada a ingles y chino.
-- Compatible con endpoints (tag `endpoints_compatible`) y con el ecosistema llama.cpp.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think).
-- Al ser una variante abliterated, no incorpora entrenamiento de rechazo ni ajuste de seguridad.
+- Modelo abliterated: reduce el rechazo a peticiones, lo que cambia el perfil de respuestas frente al modelo original.
+- Compatible con endpoints de llama.cpp y con la arquitectura `nanbeige` del runtime.
+- No se documentan capacidades de vision, audio, tool calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles o chino: el modelo puede gestionar dialogos multi-turno en formato ChatML ejecutandose en llama.cpp con 2,24 GB de pesos en disco, adecuado para prototipos en portatiles o equipos sin GPU dedicada.
-- Generacion de codigo en entornos con recursos limitados: su origen en un checkpoint QAD y el uso de OpenCodeReasoning en la calibracion lo hacen apto para autocompletado o generacion de fragmentos en IDE locales, siempre que se valide la salida.
-- Experimentacion en investigacion sobre cuantizacion: el repositorio incluye el corpus de calibracion, la imatrix y los mapas de tipos por tensor, lo que permite reproducir o comparar estrategias de cuantizacion mixta frente a cuantizaciones uniformes.
-- Evaluacion de tecnicas de abliteration: util para estudiar el efecto de eliminar direcciones de rechazo sobre el comportamiento del modelo y sobre la calidad tras cuantizacion.
-- Despliegue en entornos air-gapped o de baja latencia sin dependencia de API: al ser un GGUF de 2,24 GB, se puede servir con llama.cpp en CPU o GPU consumer sin conexion a servicios externos.
-- Generacion de texto en chino para tareas de redaccion o resumen: el corpus de calibracion incluye Chinese-FineWeb-Edu, lo que indica cierta cobertura del idioma, aunque sin datos cuantitativos de calidad.
-- Base para fine-tuning ligero o destilacion: el checkpoint QAD de 3B parametros sirve como punto de partida para adaptaciones con LoRA en tareas especificas.
+- Asistente conversacional en local para equipos con GPU de gama baja: la variante de 4,31 bpw ocupa 2,09 GB y puede cargarse en una GPU consumer de 4-6 GB, gestionando dialogos multi-turno con la plantilla ChatML incluida en los metadatos.
+- Despliegue en CPU para prototipos y demos: la variante de 3,61 bpw (1,75 GB) permite inferencia en CPU con llama.cpp, adecuada para entornos sin GPU donde la perplejidad de 26,2 en Wikitext-103 es aceptable para tareas no criticas.
+- Generacion de codigo asistida en entornos aislados: el modelo se ha calibrado con OpenCodeReasoning y puede integrarse en editores o scripts de autocompletado sin depender de APIs externas.
+- Traduccion y generacion bilingue ingles-chino: el vocabulario ChatML de 166.144 tokens y el corpus de calibracion con Chinese-FineWeb-Edu lo hacen util para tareas de traduccion o redaccion en ambos idiomas.
+- Evaluacion de tecnicas de cuantizacion: los tres ficheros con bpw y perplejidad documentados sirven como referencia reproducible para comparar metodos de cuantizacion mixta por tensor.
+- Chatbot de proposito general con filtros reducidos: al estar abliterated, encaja en escenarios donde se requiere menor tasa de rechazo, siempre que el operador asuma la responsabilidad de moderacion.
+- Servidor de inferencia ligero con llama.cpp o endpoints compatibles: el formato GGUF unico y la arquitectura `nanbeige` permiten levantar un servidor HTTP con `llama-server` en una maquina de 8 GB de RAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Fichero | Tamano | bpw | Perplejidad Wikitext-103 test (4 x 512 tokens) |
+|---|---|---|---|
+| Q8_0 upstream (referencia) | 4,15 GB | 8,50 | 20,645 |
+| DynamicMix 3,6 bpw | 1,75 GB | 3,61 | 26,198 |
+| DynamicMix 4,3 bpw | 2,09 GB | 4,31 | 21,432 |
+| DynamicMix 5,0 bpw | 2,43 GB | 5,01 | 21,231 |
+
+Las cifras se midieron con `llama-perplexity -c 512 --chunks 4` en CPU con cache KV en F16 sobre `wikitext-103-raw-v1` test, fuera del conjunto de calibracion. El autor advierte que son muestras pequenas y solo validas para comparacion relativa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3,0 GB para la variante de 4,3 bpw (2,24 GB de pesos) mas la cache KV, cuyo tamano depende de la longitud de contexto, no disponible.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son compatibles, aunque para un modelo de este tamano las consumer son suficientes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (libreria declarada), Ollama, y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,9 GB para la variante de 3,61 bpw, 2,3 GB para 4,31 bpw y 2,6 GB para 5,01 bpw, sumando cache KV en F16 para ventanas de 512 tokens; con contexto completo de 524.288 tokens la cache KV crece de forma significativa y requiere planificacion aparte.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3050, RTX 4060, RTX 4090, A100 y H100 son validas, aunque en las de gama alta el modelo queda infrautilizado.
+- Cabe en GPU consumer: si, en todas las variantes, incluso en GPUs integradas con 4 GB compartidos.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF de arquitectura `nanbeige`; no se documenta soporte en vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la calibracion se ejecuto en una instancia CPU de 2 nucleos preemptible, lo que da una idea del orden de magnitud pero no cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Alternativas de la misma categoria (modelos conversacionales de ~3-4B parametros con licencia permisiva):
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Abliterated-Arete-QAD-DynamicMix (este) | 4,17B | no disponible | Apache 2.0 | GGUF (4,3 bpw) | Cuantizacion mixta por tensor con imatrix; abliterated; en/zh |
-| Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens (segun documentacion publica del modelo) | Apache 2.0 | safetensors, GGUF | Referencia comun para 3B; multilingue amplio |
-| Llama-3.2-3B-Instruct | 3,21B | 131.072 tokens (segun documentacion publica del modelo) | Llama 3.2 Community License | safetensors, GGUF | Contexto largo; licencia con restricciones para uso comercial a gran escala |
+| Nanbeige4.3-3B-Abliterated-Arete-QAD-DynamicMix (esta ficha) | 4,17 B | 524.288 (metadatos) | Apache 2.0 | GGUF mixto 3,61-5,01 bpw | Cuantizacion por tensor con imatrix completa; solo en y zh |
+| balllvin/Nanbeige4.3-3B-Abliterated-Arete-QAD | 4,17 B | 524.288 | Apache 2.0 | safetensors / Q8_0 GGUF | Checkpoint base sin cuantizacion mixta; 4,15 GB en Q8_0 |
+| Qwen2.5-3B-Instruct | ~3,1 B | 32.768 | Apache 2.0 | safetensors, GGUF | Contexto mucho menor; multilingue mas amplio; no abliterated |
+| Llama-3.2-3B-Instruct | ~3,2 B | 131.072 | Llama 3.2 Community License | safetensors, GGUF | Licencia restrictiva para uso comercial; contexto menor |
 
-Los datos de Qwen2.5-3B y Llama-3.2-3B provienen de conocimiento general y no de la informacion proporcionada en esta busqueda; se incluyen solo como referencia orientativa y deben verificarse en sus model cards oficiales.
+La comparativa se limita a parametros, contexto, licencia y formato porque no hay benchmarks estandar publicados para esta ficha. El punto diferencial frente a Qwen2.5-3B y Llama-3.2-3B es el contexto declarado de 524.288 tokens y la cuantizacion mixta por tensor; en contra, el soporte idiomatico se reduce a ingles y chino y la licencia Apache 2.0 es mas permisiva que la de Llama 3.2.
 
 ## Limitaciones y advertencias
 
-- El checkpoint base es abliterated: no tiene entrenamiento de rechazo ni ajuste de seguridad, por lo que puede producir contenido que un modelo alineado rechazaria. No debe desplegarse como asistente publico sin guardrails propios.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad ni de tasas de alucinacion.
-- Cobertura de idiomas limitada a ingles y chino; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no disponible: no se puede planificar el uso en tareas que requieran ventanas largas sin verificarlo en la configuracion del modelo.
-- La cuantizacion a 4,3 bpw con tipos mixtos puede degradar la calidad respecto al checkpoint F16 original; no se publican metricas de perplexidad ni comparativas frente a cuantizaciones uniformes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del artefacto.
-- La licencia Apache 2.0 del repositorio de cuantizacion no necesariamente cubre los derechos del modelo base si este tuviera condiciones adicionales; conviene revisar la licencia del checkpoint `balllvin/Nanbeige4.3-3B-Abliterated-Arete-QAD`.
-- El proceso de cuantizacion depende de una imatrix calculada con un corpus de calibracion concreto; el rendimiento puede variar en dominios alejados de ese corpus.
+- El modelo esta abliterated: la supresion de la direccion de rechazo reduce la tasa de negativas, pero tambien puede degradar la coherencia en temas sensibles y aumenta la responsabilidad del operador en moderacion.
+- Riesgo de alucinacion propio de un modelo de 3B, agravado en la variante de 3,61 bpw, cuya perplejidad sube de 20,6 a 26,2 frente al Q8_0.
+- El contexto de 524.288 tokens esta declarado en metadatos, pero no hay evaluacion publicada de calidad en ventanas largas; las mediciones de perplejidad se hicieron con 512 tokens.
+- Soporte idiomatico limitado a ingles y chino; el rendimiento en castellano no esta documentado.
+- La cuantizacion se ha calibrado con un corpus de 6,0 MiB y 1,35 M tokens; dominios muy alejados de ese corpus (por ejemplo, derecho o medicina) pueden sufrir mayor degradacion.
+- El embedding no atado se mantiene fijo en Q4_K en las tres variantes, por lo que no se beneficia del planificador dinamico.
+- La matriz de importancia registro 2.664 evaluaciones de chunk frente a las 2.649 previstas, con un 0,6 % de chunks contados dos veces en los limites de reanudacion.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base incorpora abliteration y QAD cuyos terminos heredados no se detallan en la informacion disponible.
+- Los ficheros GGUF requieren un runtime con soporte de la arquitectura `nanbeige`; versiones antiguas de llama.cpp pueden no reconocerla.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hUh63/Nanbeige4.3-3B-Abliterated-Arete-QAD-DynamicMix-GGUF
+- Hugging Face: https://huggingface.co/hUh63/Nanbeige4.3-3B-Abliterated-Arete-QAD-DynamicMix-GGUF
 - Modelo base: https://huggingface.co/balllvin/Nanbeige4.3-3B-Abliterated-Arete-QAD
-- Herramienta llama.cpp (mencionada en la model card): no se proporciona enlace en la informacion disponible.
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Herramientas de cuantizacion e imatrix: https://github.com/ggml-org/llama.cpp/tree/master/tools/quantize
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

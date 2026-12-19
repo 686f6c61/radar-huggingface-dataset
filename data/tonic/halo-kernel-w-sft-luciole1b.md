@@ -2,49 +2,44 @@
 
 ## Resumen
 
-Halo-kernel-w-sft-luciole1b es un adaptador LoRA de ajuste supervisado (SFT) entrenado sobre el modelo base OpenLLM-France/Luciole-1B-Instruct-1.1, un transformer de 1.000 millones de parametros especializado en frances. Lo desarrolla el usuario Tonic como participacion en la White Circle Halo Competition (pista ft-hf, fecha limite el 10 de diciembre de 2026), con Josephrp como lider de equipo y entrenamiento realizado en una RTX 4090 de Daytona.
+Halo-kernel-w-sft-luciole1b es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base OpenLLM-France/Luciole-1B-Instruct-1.1, publicado por el usuario Tonic en Hugging Face. El adaptador se ha entrenado con el framework Halo (script `scripts/training/sft.py`) usando rango 64, tasa de aprendizaje 1e-4 y una época sobre 1.955 filas verificadas del conjunto `Tonic/halo-kernel-traj-v2/sft.jsonl`. El modelo base es un transformer de 1.000 millones de parámetros orientado a instrucciones, con especial foco en el idioma francés.
 
-El adaptador esta orientado a una tarea muy concreta: la escritura de kernels (kernel-writer), es decir, la generacion de codigo de bajo nivel para GPUs a partir de trayectorias verificadas. Se entreno con r=64, learning rate 1e-4 y una epoca sobre 1955 filas verificadas del dataset Tonic/halo-kernel-traj-v2/sft.jsonl, manteniendo el modelo base en bf16.
-
-Su relevancia es acotada y experimental: no es un modelo de proposito general, sino un artefacto de competicion que demuestra como un modelo pequeno (1B) puede especializarse mediante LoRA en una tarea tecnica de nicho con un volumen de datos reducido. El repositorio pesa 0,1 GB y se distribuye bajo licencia Apache 2.0.
+El adaptador se produjo para la White Circle Halo Competition (pista `ft-hf`, fecha límite 10 de diciembre de 2026), con @Josephrp como líder de equipo, y fue entrenado en una RTX 4090 de Daytona. El repositorio ocupa 0,2 GB y se distribuye con licencia Apache 2.0. Su relevancia es acotada: se trata de un artefacto de competición y no de un modelo generalista, por lo que su interés principal es como ejemplo de SFT con LoRA sobre un modelo pequeño en francés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Luciole-1B-Instruct-1.1) con adaptador LoRA (r=64) |
-| Parametros totales | 1.000 millones en el modelo base; el adaptador LoRA anade un numero no disponible de parametros entrenables |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible en la model card; el modelo base Luciole esta orientado al frances |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer (modelo base Luciole-1B-Instruct-1.1); adaptador LoRA con rango 64 |
+| Parametros totales | 1.000 millones en el modelo base; el adaptador LoRA añade un subconjunto reducido (tamaño de repo 0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se entrenó con base en bf16; no se documentan cuantizaciones del adaptador) |
+| Idiomas soportados | No disponibles en la ficha; el modelo base Luciole está orientado al francés |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 64 aplicado sobre OpenLLM-France/Luciole-1B-Instruct-1.1, un transformer decoder-only de 1.000 millones de parametros. El entrenamiento se realizo con el script scripts/training/sft.py del proyecto Halo, con learning rate 1e-4, una sola epoca y el modelo base congelado en bf16. El conjunto de entrenamiento consta de 1955 filas verificadas extraidas de Tonic/halo-kernel-traj-v2/sft.jsonl, lo que constituye un volumen muy reducido y altamente especializado.
-
-No se documentan en la informacion disponible detalles sobre la composicion del dataset, el uso de RLHF/DPO, tecnicas de decodificacion especulativa ni innovaciones de atencion. La unica innovacion reseñable es el propio enfoque: especializar un modelo pequeno mediante LoRA en la escritura de kernels para una competicion concreta, en lugar de entrenar un modelo desde cero.
+El modelo es un adaptador LoRA (PEFT) de rango 64 montado sobre el transformer OpenLLM-France/Luciole-1B-Instruct-1.1. El entrenamiento se realizó con el framework Halo mediante el script `scripts/training/sft.py`, con tasa de aprendizaje 1e-4, una época y el modelo base en bf16. El conjunto de datos son 1.955 filas verificadas de `Tonic/halo-kernel-traj-v2/sft.jsonl`, orientadas a la tarea de escritura de kernels (kernel-writer). No se documentan detalles sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO; tampoco se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de codigo de bajo nivel orientada a kernels (kernel-writer), la tarea para la que fue ajustado.
-- Generacion de texto y razonamiento general heredados del modelo base Luciole-1B-Instruct-1.1.
-- Capacidad de seguir instrucciones en formato conversacional, segun el modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el ajuste se limita a una tarea de generacion de kernels.
-- Capacidades multilingues: no disponibles en la model card; el modelo base esta orientado al frances.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto y seguimiento de instrucciones heredadas del modelo base Luciole-1B-Instruct-1.1.
+- Escritura de kernels (kernel-writer) como tarea específica del ajuste SFT, según la denominación del repositorio.
+- Capacidades multilingües: no disponibles en la ficha; el modelo base está orientado al francés.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de pensamiento (thinking), visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generacion asistida de kernels GPU: el adaptador se usaria para proponer implementaciones de kernels a partir de una descripcion o de una trayectoria de referencia, aprovechando el ajuste sobre trayectorias verificadas de la competicion.
-- Prototipado rapido en entornos de investigacion: dado su tamano (1B) y su licencia Apache 2.0, sirve para experimentar con generacion de codigo de bajo nivel en una sola GPU consumer.
-- Evaluacion de tecnicas de SFT con LoRA: el repositorio documenta hiperparametros concretos (r=64, lr 1e-4, 1 epoca, bf16), lo que lo convierte en una referencia reproducible para estudiar el efecto de un ajuste ligero sobre un modelo pequeno.
-- Base para experimentos de competicion: util como punto de partida para participantes de la White Circle Halo Competition que quieran comparar estrategias de ajuste sobre el mismo modelo base.
-- Filtrado y revision de codigo de kernels: puede emplearse como generador de candidatos que luego se validan con tests, integrándolo en un pipeline de verificacion automatica.
-- Docencia y demos sobre especializacion de modelos: por su reducido tamano y su naturaleza de adaptador, es adecuado para ilustrar como un LoRA cambia el comportamiento de un modelo base en una tarea concreta.
+- Generación de kernels en competición: el adaptador está entrenado específicamente para la tarea kernel-writer de la White Circle Halo Competition, por lo que su uso principal es la generación de kernels dentro de ese contexto evaluativo.
+- Experimentación con SFT de LoRA sobre modelos pequeños: sirve como referencia reproducible (r=64, lr 1e-4, 1 época) para investigadores que quieran replicar el pipeline de Halo sobre un modelo de 1B en una RTX 4090.
+- Evaluación de adaptadores PEFT: el repositorio permite probar la carga de adaptadores LoRA con la librería `peft` sobre el modelo base Luciole-1B-Instruct-1.1 en pipelines de evaluación.
+- Prototipado en francés: al heredar el modelo base Luciole, puede emplearse en tareas de generación de texto en francés en entornos de prototipado, siempre que se valide el efecto del ajuste SFT sobre la tarea general.
+- Investigación sobre conjuntos de datos verificados: las 1.955 filas de `Tonic/halo-kernel-traj-v2/sft.jsonl` permiten estudiar el impacto de datos verificados en el ajuste de modelos de 1B.
+- Base para comparativas de competición: útil como punto de partida para comparar variantes de adaptadores (por ejemplo, el sufijo `-w-` sugiere una variante concreta dentro de la familia de adaptadores Halo).
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +47,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo base de 1B en bf16 se situa en torno a 2-3 GB, y en cuantizacion de 4 bits en torno a 1 GB, estimaciones orientativas no confirmadas por el autor.
-- GPU recomendadas: el entrenamiento se realizo en una RTX 4090; la inferencia de un modelo de 1B es viable en GPUs consumer de gama media.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas con 6-8 GB o mas, aunque el dato no esta confirmado en la model card.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base OpenLLM-France/Luciole-1B-Instruct-1.1 con la libreria peft/transformers; el soporte en vLLM, llama.cpp, Ollama o TGI no esta documentado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo base de 1B en bf16 se estima del orden de 2-3 GB de pesos, más overhead de contexto y activaciones (estimación orientativa, no documentada en la ficha).
+- GPU recomendadas: el adaptador se entrenó en una RTX 4090; no se documentan GPU recomendadas para inferencia.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs de consumo con al menos 4-8 GB de VRAM, aunque no está documentado.
+- Opciones de despliegue: carga mediante la librería `peft` sobre el modelo base; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tonic/halo-kernel-w-sft-luciole1b | 1B (base) + LoRA r=64 | no disponible | apache-2.0 | Hugging Face (adaptador PEFT) |
-| OpenLLM-France/Luciole-1B-Instruct-1.1 | 1B | no disponible | no disponible en la informacion | Hugging Face (modelo base) |
-| Alternativas de generacion de codigo de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tonic/halo-kernel-w-sft-luciole1b | 1B (base) + LoRA r=64 | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (0 descargas, 1 like) |
+| OpenLLM-France/Luciole-1B-Instruct-1.1 (base) | 1B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Alternativas de 1B en francés | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento ni de comparaciones publicadas que permitan contrastar este adaptador con alternativas de la misma categoria.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la única referencia directa es el modelo base Luciole-1B-Instruct-1.1.
 
 ## Limitaciones y advertencias
 
-- El ajuste se realizo sobre solo 1955 filas, un volumen muy reducido que limita la generalizacion fuera de la distribucion de la competicion.
-- El modelo esta especializado en escritura de kernels; su comportamiento en tareas generales puede degradarse respecto al modelo base.
-- Riesgo de alucinacion en la generacion de codigo: los kernels propuestos deben validarse con tests y revision manual antes de usarse en produccion.
-- No hay informacion sobre sesgos conocidos ni sobre evaluaciones de seguridad.
-- La model card no documenta los idiomas soportados; el modelo base esta orientado al frances, por lo que el rendimiento en castellano no esta garantizado.
-- La longitud de contexto no esta disponible, lo que impide planificar usos con documentos largos.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base antes de un uso comercial.
-- Es un artefacto de competicion sin adopcion (0 descargas, 1 like) ni validacion externa; no debe tratarse como un modelo listo para produccion.
+- Sesgos conocidos: no disponibles; al heredar el modelo base Luciole, puede presentar los sesgos del corpus francés de entrenamiento de dicho modelo.
+- Riesgo de alucinación: no evaluado en la ficha; un ajuste SFT sobre 1.955 filas no garantiza robustez fuera de la distribución de la tarea kernel-writer.
+- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el modelo base está orientado al francés y no se declaran idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Luciole-1B-Instruct-1.1, no incluida en esta ficha.
+- Caveat para producción: es un artefacto de competición (White Circle Halo Competition) con 0 descargas y 1 like; no hay evidencia de validación en producción ni benchmarks publicados. El adaptador requiere cargar el modelo base para funcionar.
+- El tamaño del repo (0,2 GB) corresponde al adaptador, no a los pesos completos del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tonic/halo-kernel-w-sft-luciole1b
+- Hugging Face: https://huggingface.co/Tonic/halo-kernel-w-sft-luciole1b
 - Modelo base: https://huggingface.co/OpenLLM-France/Luciole-1B-Instruct-1.1
-- Dataset de entrenamiento: https://huggingface.co/datasets/Tonic/halo-kernel-traj-v2
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo, al proyecto Halo ni a la White Circle Halo Competition; los resultados disponibles corresponden a entidades no relacionadas (Tonic App, agua tonica).
+- Conjunto de datos citado: `Tonic/halo-kernel-traj-v2/sft.jsonl` (no se proporciona URL directa en la información disponible)
+- Enlaces de búsqueda web: los resultados encontrados (tonicapp.fr, eau tonique en Wikipedia, ToNIC Inserm, Tonic Web, Etonic Europe) no guardan relación con el modelo y no se incluyen como referencias relevantes.

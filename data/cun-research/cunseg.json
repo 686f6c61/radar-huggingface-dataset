@@ -54,10 +54,28 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Vietnamese word segmentation",
-      "dataset": "Cún Research held-out benchmarks",
-      "metric": "benchmark summary",
-      "value": 0.9934
+      "task": "Vietnamese Word Segmentation",
+      "dataset": "UD Vietnamese-VTB (test)",
+      "metric": "Word F1",
+      "value": 0.9736
+    },
+    {
+      "task": "Vietnamese Word Segmentation",
+      "dataset": "UD Vietnamese-TueCL (test)",
+      "metric": "Word F1",
+      "value": 0.9037
+    },
+    {
+      "task": "Vietnamese Word Segmentation",
+      "dataset": "UDD-1 gold (92 sentences)",
+      "metric": "Word F1",
+      "value": 0.8395
+    },
+    {
+      "task": "Vietnamese Word Segmentation",
+      "dataset": "UDD-1 (silver: reference agreement, NOT accuracy)",
+      "metric": "Reference agreement",
+      "value": 0.971
     }
   ],
   "sources": []

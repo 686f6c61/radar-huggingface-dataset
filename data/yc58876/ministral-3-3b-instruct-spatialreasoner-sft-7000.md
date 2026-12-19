@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Ministral-3-3B-Instruct-SpatialReasoner-SFT-7000 es un checkpoint de ajuste fino supervisado (SFT) del modelo multimodal Ministral 3 3B Instruct 2512 BF16 de Mistral AI, publicado por el usuario YC58876 en Hugging Face. El modelo parte de una arquitectura Mistral 3 de tipo transformer multimodal (image-text-to-text) con 4.251.743.232 parámetros en los pesos completos según los metadatos del Hub, y se ha especializado en razonamiento espacial mediante el recetario SpatialReasoner SFT y el conjunto de datos SpatialReasonerTrain-SFT.
+Ministral 3 3B Instruct · SpatialReasoner es un ajuste fino de tipo instructivo del modelo multimodal Ministral 3 3B Instruct (versión 2512, BF16) de Mistral AI, desarrollado por el usuario YC58876. El modelo se especializa en razonamiento espacial sobre imágenes: recibe imagen y texto y genera respuestas textuales orientadas a tareas de percepción y razonamiento espacial (localización, relaciones espaciales, conteo, orientación, etc.). La arquitectura subyacente es Mistral3 (`Mistral3ForConditionalGeneration`), un transformer multimodal con torre de visión, y el pipeline declarado es `image-text-to-text`.
 
-El checkpoint corresponde al paso 7.000 del optimizador, es decir, se trata de la etapa SFT previa a cualquier fase de GRPO (refuerzo con recompensa). Los pesos se guardan en FP32, lo que explica el tamaño del repositorio (64,8 GB), e incluyen el estado del optimizador y de FSDP para poder reanudar el entrenamiento original. La licencia es Apache 2.0, heredada del modelo base.
+El ajuste se realizó en dos fases: primero una supervisión fina (SFT) de 7.000 pasos sobre 48.000 muestras del dataset `ccvl/SpatialReasonerTrain-SFT`, y después un entrenamiento con GRPO de 1.700 pasos sobre 1.200 preguntas de razonamiento espacial del dataset `ccvl/SpatialReasonerTrain-RL`. El repositorio publica dos checkpoints: SFT-7000 en la raíz y GRPO-1700 en la subcarpeta `grpo-1700`. La licencia es Apache 2.0 y el modelo base también es de Mistral AI, lo que facilita su reutilización en investigación y producción.
 
-Su relevancia radica en que ejemplifica el ecosistema de ajustes finos comunitarios sobre modelos pequeños multimodales de Mistral, orientados a tareas de percepción y razonamiento espacial. Al estar construido sobre un modelo de 3B, es candidato a despliegues en hardware modesto, aunque la información pública disponible sobre el checkpoint es muy limitada.
+Su relevancia radica en que ofrece una alternativa ligera (3B de parámetros, 4.251.743.232 pesos en total según los metadatos del Hub) y de código abierto para tareas de razonamiento espacial multimodal, un nicho habitualmente cubierto por modelos mucho más grandes. Al estar basado en Ministral 3 3B Instruct, hereda las capacidades conversacionales y de instrucciones del modelo base, y el entrenamiento con GRPO busca mejorar la fidelidad de las respuestas espaciales mediante recompensas de corrección y formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Mistral 3 (image-text-to-text) |
-| Parametros totales | 4.251.743.232 (según metadatos del Hub) |
+| Arquitectura | Transformer multimodal Mistral3 (`Mistral3ForConditionalGeneration`), con torre de visión y modelo de lenguaje Ministral 3 3B Instruct |
+| Parametros totales | 4.251.743.232 (metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (checkpoint en FP32; no se publican variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible (no especificada en la model card; heredada del modelo base Ministral 3 3B Instruct 2512) |
+| Tipos de cuantizacion | No disponible (los checkpoints se publican en FP32 Safetensors; el entrenamiento usó BF16) |
+| Idiomas soportados | No disponible (no declarados en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (FP32), más estado de optimizador y FSDP |
+| Formato de pesos | Safetensors (FP32; entrenamiento en BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Ministral 3 3B Instruct 2512 BF16 de Mistral AI, un transformer multimodal capaz de procesar entradas de imagen y texto y generar texto (pipeline image-text-to-text). El ajuste fino se realizó con el recetario SpatialReasoner SFT sobre el dataset SpatialReasonerTrain-SFT (ccvl/SpatialReasonerTrain-SFT), con el objetivo de especializar al modelo en razonamiento espacial.
+El modelo parte de `mistralai/Ministral-3-3B-Instruct-2512-BF16`, un modelo multimodal Mistral3 que combina un codificador de visión con un modelo de lenguaje de 3B parámetros. El ajuste es de parámetros completos (full fine-tuning) en dos etapas. La primera, SFT, usa 48.000 muestras de `ccvl/SpatialReasonerTrain-SFT` durante 7.000 pasos, con tamaño de lote efectivo 24, optimizador AdamW y tasa de aprendizaje `5e-6`. La segunda, GRPO, se inicializa desde el checkpoint SFT-7000 y entrena 1.700 pasos sobre 1.200 preguntas de razonamiento espacial de `ccvl/SpatialReasonerTrain-RL`: 8 preguntas por paso, 4 muestras por pregunta, máximo 512 tokens nuevos por respuesta, temperatura 0,9, recompensa basada en corrección de la respuesta y formato de salida, coeficiente KL 0 y tasa de aprendizaje `5e-7`.
 
-El checkpoint corresponde al paso 7.000 del optimizador y se guarda en FP32, incluyendo el estado del optimizador y de FSDP para reanudar el entrenamiento. Es la etapa SFT, antes de GRPO. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas como RLHF o DPO en fases posteriores.
+Ambas fases se ejecutaron con precisión mixta BF16 y redimensionando el lado mayor de las imágenes a 448 píxeles. Los dos checkpoints se guardan en Safetensors FP32. La model card indica que los resultados de evaluación en un conjunto de validación independiente y en benchmarks 3D están pendientes de añadir, por lo que no hay métricas publicadas.
 
 ## Capacidades
 
-- Generación de texto multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text).
-- Razonamiento espacial: especialización principal del ajuste fino, orientada a tareas de percepción y razonamiento sobre relaciones espaciales en imágenes.
-- Conversación multi-turno: el tag "conversational" indica soporte para diálogo.
-- Capacidades heredadas del modelo base Ministral 3 3B Instruct: generación de texto, razonamiento y código (no detalladas en la información disponible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Generación de texto multimodal: entrada de imagen y texto, salida de texto.
+- Razonamiento espacial sobre imágenes: relaciones espaciales, posición, orientación, conteo y localización descrita en lenguaje natural.
+- Conversación multi-turno con instrucciones, heredada del modelo base instruct.
+- Razonamiento de varios pasos guiado por instrucciones (el entrenamiento GRPO refuerza respuestas correctas y con formato válido).
+- Capacidades multilingües: no disponibles de forma explícita en la model card; dependen del modelo base.
+- Tool calling / function calling: no documentado en la model card; no se puede confirmar.
+- Modo "thinking" o etiquetas think: no documentado en la model card.
+- Soporte de visión: sí, es la modalidad principal del pipeline `image-text-to-text`.
 
 ## Casos de uso
 
-- Razonamiento espacial sobre imágenes: el modelo puede analizar fotografías o diagramas para responder preguntas sobre posiciones relativas, distancias y relaciones entre objetos, gracias a su ajuste específico con SpatialReasonerTrain-SFT.
-- Asistentes visuales para robótica: integrado en pipelines de percepción, puede interpretar escenas y describir la disposición espacial de objetos para planificación de manipulación.
-- Análisis de planos y mapas: útil para tareas de interpretación de esquemas, planos arquitectónicos o mapas donde se requiere comprender relaciones espaciales.
-- Accesibilidad visual: generación de descripciones espaciales detalladas de imágenes para usuarios con discapacidad visual.
-- Educación y tutoría: resolución de problemas visuales de geometría o física que impliquen razonamiento espacial.
-- Investigación en visión-lenguaje: punto de partida para experimentos de SFT y GRPO en tareas de razonamiento espacial, dado que el checkpoint incluye estado de entrenamiento reanudable.
-- Prototipado en hardware modesto: al ser un modelo de 3B, puede desplegarse en GPU de consumo para pruebas de concepto de aplicaciones multimodales.
+- Análisis de escenas para robótica o agentes embebidos: el modelo puede describir relaciones espaciales entre objetos de una imagen (por ejemplo, "la taza está a la izquierda del plato") para alimentar planificadores de manipulación o navegación con un modelo de 3B parámetros ejecutable en hardware modesto.
+- Asistencia a personas con discapacidad visual: integrado en una aplicación que captura una foto y pregunta por la posición de objetos o la orientación de una escena; el ajuste específico en razonamiento espacial mejora respuestas sobre "dónde está" y "hacia dónde".
+- Etiquetado y control de calidad en visión por computador: usar el modelo como anotador automático de relaciones espaciales en datasets de imágenes para preetiquetar y luego revisar con humanos, aprovechando que el checkpoint GRPO-1700 está optimizado para respuestas correctas y con formato.
+- Verificación de instrucciones visuales en entornos industriales: comprobar si un operario ha colocado piezas en la orientación o posición correcta a partir de una imagen de la línea de montaje, con latencia baja al ser un modelo 3B.
+- Evaluación comparativa de razonamiento espacial: servir como baseline ligero en investigación sobre razonamiento multimodal, comparando SFT-7000 frente a GRPO-1700 para medir el efecto del refuerzo con GRPO en tareas de percepción espacial.
+- Educación y tutoría visual: responder preguntas de geometría o interpretación de diagramas y figuras, explicando posiciones relativas y orientaciones en lenguaje natural.
+- Generación de descripciones accesibles para catálogos de producto: redactar descripciones que incluyan disposición espacial de los elementos de una fotografía (por ejemplo, "el producto principal está centrado y a la derecha aparece el accesorio").
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados en el conjunto de validación independiente y en benchmarks 3D están pendientes de añadir.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en FP32 ocupa aproximadamente 64,8 GB (incluyendo estado de optimizador y FSDP), por lo que la inferencia en FP32 requiere del orden de 17 GB solo para pesos (4,25B parámetros × 4 bytes), más overhead de activaciones y KV cache. En BF16/FP16 se reduciría a unos 8,5 GB de pesos.
-- GPU recomendadas: el modelo base de 3B es apto para GPUs de consumo; para el checkpoint en FP32 se recomienda A100 80GB o H100 para carga completa, o bien conversión a BF16/FP16 para RTX 4090 (24 GB) o RTX 3090.
-- Cabe en GPU de consumo: sí, tras conversión a BF16/FP16 o cuantización, en GPUs con 12-24 GB de VRAM (RTX 3060 12GB, RTX 4070, RTX 4090).
-- Opciones de despliegue: Transformers con `AutoProcessor` y `Mistral3ForConditionalGeneration` (según la model card). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están confirmadas en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño (4.251.743.232 parámetros), en BF16 serían aproximadamente 8,5 GB de pesos más la torre de visión y el overhead de activaciones; en FP32, alrededor de 17 GB solo de pesos.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo cabe en GPUs de 24 GB (RTX 4090, A10G, L4) en BF16 y en GPUs de 16 GB con cuantización (no se publican checkpoints cuantizados).
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090/4090 (24 GB) en BF16; en GPUs de 12-16 GB requeriría cuantización no publicada.
+- Opciones de despliegue: la model card muestra carga con `transformers` (`AutoProcessor` y `Mistral3ForConditionalGeneration`) y `device_map="auto"`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI; el tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints del Hub.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ministral-3-3B-Instruct-SpatialReasoner-SFT-7000 | 4,25B | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Ministral 3 3B Instruct 2512 BF16 (base) | 3B (según nombre) | No disponible | Apache 2.0 | Hugging Face (Mistral AI) |
-| Otros modelos de razonamiento espacial de ~3B | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ministral 3 3B Instruct · SpatialReasoner (SFT-7000 / GRPO-1700) | 4,25B (total) | No disponible | Multimodal, razonamiento espacial | Apache 2.0 | Hugging Face, 35 descargas |
+| Ministral 3 3B Instruct 2512 BF16 (modelo base) | ~3B (según nombre) | No disponible | Multimodal instructivo general | Apache 2.0 (según modelo base) | Hugging Face (Mistral AI) |
+| Otros modelos de razonamiento espacial de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-El modelo base de Mistral AI es el único comparable directo identificable en la información proporcionada; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+La comparación cuantitativa con alternativas no es posible con la información disponible: no hay benchmarks publicados ni se han identificado en la información proporcionada otros modelos comparables de razonamiento espacial del mismo tamaño.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al heredar de Ministral 3 3B, es probable que presente sesgos similares a los de modelos entrenados con datos web, pero no se documentan.
-- Riesgo de alucinación: no evaluado en la información disponible; los modelos de 3B suelen tener mayor propensión a errores factuales que modelos mayores.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Mistral AI.
-- Caveats para producción: el checkpoint está en FP32 e incluye estado de optimizador y FSDP, lo que infla el tamaño del repositorio (64,8 GB) y requiere conversión antes de un despliegue eficiente. Es un checkpoint intermedio de SFT (paso 7.000), no una versión final tras GRPO. No hay descargas ni likes registrados, lo que sugiere que no ha sido validado por la comunidad. No se han publicado benchmarks ni evaluaciones de seguridad.
+- No hay evaluación publicada: la model card declara pendientes los resultados en validación y benchmarks 3D, por lo que no se puede verificar la mejora frente al modelo base.
+- Riesgo de alucinación: como todo modelo de lenguaje multimodal, puede describir objetos o relaciones espaciales inexistentes; el entrenamiento GRPO con recompensa de corrección y formato mitiga parcialmente este riesgo, pero no lo elimina.
+- Idiomas: no se declaran idiomas soportados; el comportamiento fuera del inglés (o del idioma predominante en los datasets de entrenamiento) no está garantizado.
+- Contexto: la longitud de contexto no está documentada en la model card; conviene verificar la del modelo base antes de usarlo en conversaciones largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base es de Mistral AI y conviene revisar los términos del modelo base y de los datasets `ccvl/SpatialReasonerTrain-SFT` y `ccvl/SpatialReasonerTrain-RL` para uso comercial.
+- Tamaño del repositorio: 81,8 GB, lo que incluye dos checkpoints en FP32; la descarga completa es costosa y puede requerir seleccionar solo la subcarpeta deseada.
+- Adopción muy baja: 35 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de robustez en producción.
+- Preprocesado específico: el entrenamiento usó imágenes redimensionadas a 448 píxeles en el lado mayor; imágenes de mayor resolución pueden degradar el rendimiento si no se preprocesan de forma coherente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YC58876/Ministral-3-3B-Instruct-SpatialReasoner-SFT-7000
+- Hugging Face (repositorio principal, checkpoint SFT-7000): https://huggingface.co/YC58876/Ministral-3-3B-Instruct-SpatialReasoner-SFT-7000
+- Checkpoint GRPO-1700: https://huggingface.co/YC58876/Ministral-3-3B-Instruct-SpatialReasoner-SFT-7000/tree/main/grpo-1700
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
-- Dataset de entrenamiento: https://huggingface.co/datasets/ccvl/SpatialReasonerTrain-SFT
+- Dataset SFT: https://huggingface.co/datasets/ccvl/SpatialReasonerTrain-SFT
+- Dataset RL: https://huggingface.co/datasets/ccvl/SpatialReasonerTrain-RL

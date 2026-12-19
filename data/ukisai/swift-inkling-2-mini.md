@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Swift-Inkling-2-Mini es un ajuste fino (finetune) del modelo multimodal Inkling-2-Mini de Thinking Machines, publicado por el desarrollador ukisai bajo licencia Apache 2.0. Su objetivo es reducir el coste de razonamiento: según la model card, emplea un 58,6 % menos de tokens de "thinking" manteniendo una pérdida de rendimiento inferior al 1 %, lo que se traduce en una aceleración de hasta 2,4x en varias tareas. Es, por tanto, una variante orientada a eficiencia computacional más que a maximizar la puntuación bruta en benchmarks.
+Swift-Inkling-2-Mini es un ajuste fino (finetune) de Inkling-2-Mini, el modelo multimodal MoE de razonamiento desarrollado por Thinking Machines, publicado por UkisAI bajo licencia Apache 2.0. Su objetivo es reducir el "sobrepensamiento" (overthinking) en modelos de razonamiento: según la model card, el modelo emite un 58,6 % menos de tokens de pensamiento que su base manteniendo una pérdida de rendimiento inferior al 1 %, lo que se traduce en una aceleración de hasta 2,4x en varias tareas.
 
-El modelo es de tipo MoE (mixture of experts) con 26.388.646.440 parámetros totales según los pesos en safetensors, y pipeline image-text-to-text, lo que indica capacidades multimodales de entrada (imagen y texto). La arquitectura interna se etiqueta como `inkling2_loop` en los tags de Hugging Face, pero no se detalla su funcionamiento en la información disponible.
+El modelo mantiene la arquitectura MoE y la modalidad image-text-to-text del base, con soporte para razonamiento, uso agéntico y flujos conversacionales de múltiples turnos. El repositorio ocupa 20,2 GB e incluye pesos en safetensors con cuantización de 8 bits (modelopt), además de variantes GGUF y GSQ-RCO publicadas por separado.
 
-Su relevancia actual radica en el problema del "overthinking": modelos de razonamiento que generan trazas excesivamente largas, con bucles sin salida y coste elevado en producción. Swift-Inkling-2-Mini ataca ese problema mediante post-entrenamiento selectivo sobre los tokens patológicos, sin penalizar directamente la longitud del razonamiento, y se distribuye también en formatos GGUF y GSQ-RCO-GGUF para despliegue local.
+Su relevancia actual radica en que aborda uno de los principales cuellos de botella de los modelos de razonamiento en producción: el coste en tokens y latencia de las trazas de pensamiento largas, sin sacrificar precisión de forma apreciable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts); tag `inkling2_loop`; transformer multimodal image-text-to-text |
-| Parametros totales | 26.388.646.440 |
+| Arquitectura | MoE (Mixture of Experts), transformer multimodal image-text-to-text |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (modelopt) en el repo principal; GGUF y GSQ-RCO-GGUF en repos derivados |
+| Tipos de cuantizacion | 8 bits (modelopt); variantes GGUF y GSQ-RCO publicadas aparte |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF (repo derivado) |
+| Formato de pesos | safetensors (repositorio de 20,2 GB); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Thinking Machines/Inkling-2-Mini, un modelo MoE multimodal con pipeline image-text-to-text. Sobre esa base, ukisai aplica un post-entrenamiento cuyo eje central es identificar los tokens asociados a "overthinking" patológico y penalizarlos, sin recompensar directamente una longitud de razonamiento menor. El resultado es un modelo profesor que después se usa para destilación on-policy contextual, lo que produce trazas de razonamiento comprimidas manteniendo la precisión.
+El modelo hereda la arquitectura MoE de Inkling-2-Mini (Thinking Machines), un modelo multimodal de razonamiento que procesa imagen y texto. UkisAI no detalla el número de parámetros totales ni activos, ni la longitud de contexto, en la información disponible.
 
-La model card indica que este enfoque reduce no solo la longitud de las trazas, sino también los errores por bucles de razonamiento sin salida. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO explícitos más allá de la destilación descrita. El repo principal se distribuye en 8 bits mediante modelopt y el tamaño total del repositorio es de 20,2 GB.
+El entrenamiento de Swift-Inkling-2-Mini se centró en identificar qué tokens estaban asociados a "sobrepensamiento patológico" y penalizarlos, sin recompensar directamente la longitud de razonamiento. Con esa premisa se entrenó un modelo que después se usó como profesor para una destilación on-policy contextual, lo que produjo trazas de razonamiento comprimidas manteniendo la precisión. La model card indica además que se observan menos errores de sobrepensamiento, como bucles de razonamiento sin salida. La evaluación se realizó con protocolos guardados en el repositorio de configuración de benchmarks de UkisAI, promediando cinco semillas (0-4) por modelo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con trazas de pensamiento comprimidas.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`).
-- Razonamiento eficiente en tokens: reducción declarada del 58,6 % en tokens de thinking con menos del 1 % de pérdida de rendimiento.
-- Menor incidencia de bucles de razonamiento sin salida ("overthinking errors") según las pruebas del autor.
-- Capacidades agénticas y de terminal, según los tags `agentic` y `terminal-bench` de la model card.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento con trazas de pensamiento más cortas que el modelo base (etiquetas think).
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Razonamiento eficiente en tokens: reducción del 58,6 % de tokens de pensamiento con menos del 1 % de pérdida de rendimiento y hasta 2,4x de aceleración.
+- Capacidades agénticas y de flujo conversacional multi-turno.
+- Orientado a tareas de terminal y benchmarks agénticos (tag terminal-bench).
+- Compatibilidad con endpoints estándar de Hugging Face (tag endpoints_compatible).
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento en producción con coste controlado: al reducir el número de tokens de pensamiento, baja el coste por consulta en APIs de pago por token y el tiempo de respuesta en tareas como GPQA-Diamond, donde el autor reporta una reducción del 42,9 % en tokens medios.
-- Agentes autónomos de terminal: los tags `agentic` y `terminal-bench` apuntan a uso en entornos de línea de comandos donde cada paso consume tokens; trazas más cortas reducen latencia y coste por tarea completada.
-- Análisis de imágenes con razonamiento: al ser image-text-to-text, puede recibir una imagen y generar un razonamiento textual sobre ella, útil en inspección visual o extracción de información documental.
-- Pipelines de evaluación y benchmarking internos: su comportamiento cercano al modelo base con menos tokens lo hace adecuado como sustituto económico en pruebas de regresión de razonamiento.
-- Despliegue local en cuantización: los repos GGUF y GSQ-RCO-GGUF permiten ejecutarlo en entornos con recursos limitados frente al modelo base en precisión completa.
-- Sistemas conversacionales con razonamiento acotado: útil cuando se necesita explicabilidad del proceso de pensamiento pero con límites estrictos de longitud de respuesta.
-- Investigación sobre eficiencia de razonamiento: sirve como referencia para estudiar destilación on-policy y penalización selectiva de tokens.
+- Agentes de terminal y automatización de tareas de sistema: el modelo está etiquetado para terminal-bench y razonamiento agéntico, por lo que puede encadenar comandos y acciones con menos pasos de razonamiento, reduciendo latencia y coste por tarea.
+- Asistentes conversacionales de múltiples turnos: su soporte conversacional y de razonamiento comprimido permite atender diálogos largos con menor consumo de tokens por respuesta.
+- Pipelines de razonamiento en producción con presupuesto de latencia ajustado: la aceleración de hasta 2,4x y la reducción de tokens de pensamiento lo hacen adecuado para servicios donde el tiempo de respuesta es crítico.
+- Análisis de documentos con imágenes: al ser image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados combinándolos con razonamiento textual.
+- Evaluación y depuración de modelos de razonamiento: su menor tendencia a bucles de razonamiento sin salida lo convierte en una opción para comparar trazas de pensamiento frente al base.
+- Despliegue en infraestructura con cuantización de 8 bits: los pesos safetensors con modelopt 8-bit facilitan servir el modelo en GPUs con VRAM limitada.
+- Integración vía GGUF en entornos locales: la variante GGUF publicada aparte permite ejecución en herramientas como llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (medias sobre cinco semillas, 0-4, comparando Inkling 2 Mini base con Swift Inkling 2 Mini):
+La model card incluye una tabla comparativa entre Inkling 2 Mini (base) y Swift Inkling 2 Mini con columnas de score, tokens medios, reducción de tokens y tokens medianos, promediando cinco semillas. Sin embargo, en la información disponible la tabla aparece truncada y no se incluyen los valores numéricos de cada benchmark. Los datos confirmados en el texto son:
 
-| Benchmark | Score base | Score Swift | Tokens medios base | Tokens medios Swift | Reduccion tokens medios | Reduccion tokens mediana |
-|---|---|---|---|---|---|---|
-| GPQA-Diamond | 86,67 % | 85,45 % | 16.571 | 9.455 | 42,9 % | 56,6 % |
+| Metrica | Valor |
+|---|---|
+| Reduccion de tokens de pensamiento | 58,6 % |
+| Perdida de rendimiento | < 1 % |
+| Aceleracion en varias tareas | hasta 2,4x |
+| Protocolo de evaluacion | 5 semillas (0-4) por modelo, configuraciones en GitHub de UkisAI |
 
-La model card menciona además MMLU y otras categorías, pero la información proporcionada se corta en ese punto, por lo que no se dispone del resto de resultados. El autor declara una reducción global del 58,6 % en tokens de thinking y una aceleración de 2,4x en varias tareas.
+No se han publicado en la información disponible los scores concretos por benchmark (por ejemplo, LiveCodeBench v6, mencionado en la demo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 26.388.646.440 parámetros totales, en BF16 serían necesarios aproximadamente 53 GB solo para pesos; el repo en 8 bits (modelopt) reduce el requisito a unos 27 GB de pesos, más overhead de activaciones y KV cache.
-- Al ser MoE, la VRAM efectiva depende del número de expertos activos, dato no disponible; la memoria requerida para pesos sigue siendo la del total.
-- GPU recomendadas: A100 80 GB o H100 para el repo principal en 8 bits con contexto amplio; para cuantizaciones GGUF más agresivas, GPUs consumer de 24 GB (RTX 4090) podrían ser viables, aunque no se confirma en la información disponible.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp u Ollama mediante los repos GGUF, y GSQ-RCO-GGUF para ese formato específico. vLLM y TGI no se mencionan.
-- Latencia y throughput: el autor declara una aceleración de 2,4x en varias tareas frente al base, atribuida a la reducción de tokens generados; no se publican cifras absolutas de tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio de 20,2 GB en safetensors con cuantización de 8 bits sugiere un requisito de memoria en el orden de decenas de GB, pero no se confirma en la información.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; existe variante GGUF que podría facilitar el despliegue en hardware más modesto, sin datos concretos.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles de Hugging Face, y variantes GGUF y GSQ-RCO para llama.cpp/Ollama u otros runners compatibles con GGUF.
+- Latencia y throughput: la model card reporta hasta 2,4x de aceleración frente al base en varias tareas, sin cifras absolutas de latencia o tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Inkling-2-Mini | 26.388.646.440 | no disponible | GPQA-Diamond 85,45 % con 9.455 tokens medios | Apache 2.0 | Hugging Face (safetensors 8-bit, GGUF, GSQ-RCO-GGUF) |
-| Inkling-2-Mini (base) | no disponible en la informacion | no disponible | GPQA-Diamond 86,67 % con 16.571 tokens medios | no disponible en la informacion | Hugging Face (thinkingmachines/Inkling-2-Mini) |
-| Otros modelos de razonamiento eficiente de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La única comparación con datos concretos es frente a su modelo base, que rinde ligeramente mejor en precisión pero consume sustancialmente más tokens.
+| Swift-Inkling-2-Mini | no disponible (MoE) | no disponible | 58,6 % menos tokens de pensamiento, <1 % pérdida frente al base | Apache 2.0 | Hugging Face (safetensors, GGUF, GSQ-RCO) |
+| Inkling-2-Mini (base) | no disponible (MoE) | no disponible | Referencia de comparación; más tokens de pensamiento | no disponible en esta ficha | Hugging Face (thinkingmachines/Inkling-2-Mini) |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La pérdida de rendimiento, aunque declarada inferior al 1 %, existe: en GPQA-Diamond cae 1,22 puntos porcentuales frente al base.
-- Los benchmarks publicados son del propio autor y con protocolos propios (repositorio Benchmark_configs); no hay validación independiente en la información disponible.
-- El modelo tiene solo 11 descargas y 15 likes en el momento de la consulta, lo que indica escasa adopción y validación comunitaria.
-- No se documentan idiomas soportados, longitud de contexto ni parámetros activos, lo que dificulta planificar el despliegue.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo de razonamiento, mantiene el riesgo inherente de trazas plausibles pero incorrectas.
-- Sesgos conocidos: no documentados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Inkling-2-Mini, cuya licencia no se detalla en la información proporcionada.
-- El repo principal está en 8 bits, lo que puede afectar ligeramente a la calidad frente a precisión completa; no se especifica si existe versión BF16.
-- La fecha de creación del repo (2026-11-27) y su model card extensa con HTML y vídeo no sustituyen a una evaluación técnica independiente.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; la reducción de trazas de pensamiento podría afectar a la profundidad de verificación en tareas complejas, aunque la model card reporta menos del 1 % de pérdida.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; debe conservarse el aviso de licencia.
+- Caveats para producción: los benchmarks completos no están disponibles en la información (tabla truncada); la evaluación se basa en protocolos propios de UkisAI, no en harness estándar externo; el modelo es un finetune de terceros y no cuenta con el respaldo del autor original de Inkling-2-Mini.
+- El tamaño del repositorio (20,2 GB) y la cuantización de 8 bits implican requisitos de memoria considerables para inferencia local.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-Inkling-2-Mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repo GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF
-- Repo GSQ-RCO-GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-GSQ-RCO-GGUF
-- Web del autor: https://ukisai.com
-- Página de producto: https://ukisai.com/products/swift
-- Configuraciones de evaluación: https://github.com/UkisAI/Benchmark_configs
+- Variante GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF
+- Variante GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-Inkling-2-GSQ-RCO-GGUF
+- Web de UkisAI: https://ukisai.com
+- Pagina de producto Swift: https://ukisai.com/products/swift
+- Configuraciones de benchmark: https://github.com/UkisAI/Benchmark_configs
 - Licencia: https://huggingface.co/ukisai/Swift-Inkling-2-Mini/blob/main/LICENSE
-- Demo en vídeo: https://huggingface.co/ukisai/Swift-Inkling-2-Mini/resolve/main/swift-inkling-2-demo.mp4

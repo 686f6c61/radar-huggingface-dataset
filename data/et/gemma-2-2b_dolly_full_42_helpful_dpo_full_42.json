@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 2614341888,
   "parameters_human": "2.61B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ET/gemma-2-2b_dolly_full_42_helpful_hh-rlhf_dpo_full_42",
+  "renamed_at": "2026-12-19T03:18:36.153Z",
   "benchmarks": [],
   "sources": []
 }

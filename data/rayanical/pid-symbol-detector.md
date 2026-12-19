@@ -2,115 +2,96 @@
 
 ## Resumen
 
-P&ID Symbol Detector es un sistema de visión por computador en dos etapas orientado a la extracción y clasificación de símbolos en diagramas de tuberías e instrumentación (P&ID) industriales. Lo desarrolla el usuario rayanical y se publica en Hugging Face bajo una licencia combinada Apache-2.0 y AGPL-3.0. El problema que aborda es concreto: los detectores monolíticos fallan en P&ID reales porque cada empresa de ingeniería (Shell, Bechtel, Fluor) y cada normativa (ISO 10628, ISA-5.1) dibuja los símbolos con variaciones y añade iconos propios de planta.
+`rayanical/pid-symbol-detector` es un stack de visión por computador en dos etapas para detectar y clasificar símbolos en diagramas de tuberías e instrumentación (P&ID) de plantas industriales. Lo desarrolla el usuario rayanical y se publica bajo licencia Apache-2.0 en todos sus componentes, incluidas las dependencias, lo que lo hace apto para uso comercial sin restricciones copyleft. La primera etapa es un detector agnóstico de clase basado en RF-DETR Large con backbone DINOv2-Base a 896×896 píxeles; la segunda es un clasificador DINOv2-Small a 224×224 píxeles con 34 clases DEXPI y embeddings de 384 dimensiones.
 
-La propuesta separa localización de clasificación. La primera etapa es un detector agnóstico de clase basado en RF-DETR Large v3 con backbone DINOv2-Base de 128 millones de parámetros, que localiza cualquier símbolo físico mediante inferencia por teselas multiescala y fusión WBF. La segunda etapa es un clasificador YOLO11m-cls v2 de 34 clases (DEXPI/ISA) que además actúa como verificador de falsos positivos y expone un embedding de forma de 1.280 dimensiones para emparejamiento zero-shot con la leyenda de planta.
+El problema que resuelve es la digitalización de planos P&ID densos, donde los símbolos son pequeños, repetitivos y a menudo desconocidos para el modelo. La separación entre localización y clasificación permite mantener alta exhaustividad (recall) sobre símbolos no vistos y evitar que los símbolos desconocidos se descarten silenciosamente, etiquetándolos como `32_unknown_symbol` para su posterior resolución mediante coincidencia con leyendas o un VLM. El stack está optimizado para NVIDIA H100 con CUDA y BF16, con un consumo aproximado de 3,4 GB de VRAM y menos de un segundo por hoja completa.
 
-El conjunto completo consume unos 3,3 GB de VRAM y procesa una hoja completa en aproximadamente 1,27 segundos sobre una NVIDIA A100. Es relevante para digitalización de planos industriales, auditoría de documentación de planta y pipelines de ingeniería asistida, donde la generalización open-set a símbolos desconocidos es un requisito práctico y no un extra.
+Su relevancia actual radica en que ofrece una alternativa de código abierto y comercialmente segura a soluciones propietarias de extracción de P&ID, con resultados verificados en conjuntos de plantas reales no vistas (`test_zenodo_hard` y `OPEN100`) y soporte para coincidencia de leyendas sin entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline en dos etapas: RF-DETR Large v3 (DINOv2-Base 128M, P3+P5 multiescala, patch 14, 896x896) + YOLO11m-cls v2 (clasificador de 34 clases) |
-| Parametros totales | no disponible (el detector pesa 541 MB y el clasificador 21 MB en disco) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 896x896 en etapa 1 y 224x224 en etapa 2; teselado multiescala 646 px + 1526 px con 20% de solape) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 para la etapa 1 y AGPL-3.0 para la etapa 2 (licencia combinada "apache-2.0-and-agpl-3.0") |
-| Formato de pesos | .pth (etapa 1) y .pt (etapa 2) |
+| Arquitectura | Pipeline de dos etapas: detector RF-DETR Large (DINOv2-Base) + clasificador DINOv2-Small |
+| Parámetros totales | Etapa 1: 128M (DINOv2-Base); Etapa 2: 21,6M (DINOv2-Small) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión; entrada por imagen/tile) |
+| Tipos de cuantización | BF16 (recomendado en H100); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (end-to-end, incluidas dependencias) |
+| Formato de pesos | `.pth` (etapa 1, 541 MB) y `.pt` (etapa 2, 43,3 MB); repositorio de 0,6 GB |
+| Librería | timm |
+| Pipeline HF | object-detection |
+| Resolución de entrada | Etapa 1: 896×896; Etapa 2: 224×224 |
+| Clases | 34 clases DEXPI (31 conocidas + `32_unknown_symbol` + clase de rechazo de FP) |
+| Embeddings | 384 dimensiones (DINOv2-Small) |
 
 ## Arquitectura y entrenamiento
 
-La etapa 1 emplea `RFDETRLargeDeprecated`, una variante de RF-DETR con backbone DINOv2-Base de 128M de parámetros, proyector multiescala P3+P5, `patch_size=14` y `hidden_dim=384`. El autor justifica explícitamente el uso de la arquitectura con P3 y parches de 14 px frente a la variante más reciente de una sola escala P4 con DINOv2-Small: las características a stride 1/8 permiten detectar símbolos en línea de 15 a 25 px junto a equipos de gran tamaño en la misma hoja. La inferencia se hace por teselas multiescala (646 px y 1526 px con 20% de solape) y se combinan con Weighted Box Fusion.
+El sistema separa localización y clasificación en dos etapas encadenadas. La etapa 1 es un RF-DETR Large con backbone DINOv2-Base que actúa como detector agnóstico de clase ("cualquier símbolo físico"). Procesa la hoja completa normalizada a unos 6.500 px de lado largo mediante tiling multiescala (646 px y 1526 px con 25 % de solapamiento), un filtro de costuras interiores, una pasada macro de página completa para no fragmentar equipos grandes (calderas, columnas), NMS por escala (0,50) y fusión de cajas ponderada entre escalas (0,50). La etapa 2 es un DINOv2-Small a 224 px con BF16 que recibe recortes con 1,45× de contexto y relleno cuadrado blanco que preserva el aspecto. Aplica un filtrado jerárquico DEXPI en tres niveles: puerta de falso positivo (`p(not_a_symbol) >= t_reject`), asignación de clase DEXPI (mejor de 31 clases si supera `t_known`) y respaldo open-set que conserva símbolos reales desconocidos como `32_unknown_symbol`. Además suprime fragmentos de equipos con IoA >= 0,75 y expone embeddings nativos de 384 dimensiones para coincidencia de leyendas sin entrenamiento.
 
-El entrenamiento de la etapa 1 usó 12.877 teselas de entrenamiento con 230.807 cajas de clase única y 1.100 teselas de validación. Las fuentes incluyen Dataset-P&ID, el split de entrenamiento de PID2Graph, el split de DanielCerda, 2.000 hojas CAD de 1312x1312 de `ai_ready_pid` y 3.279 teselas de plantas reales verificadas por profesor. En ese último conjunto se completaron etiquetas parciales con un ensemble de dos profesores (RF-DETR v2 + YOLO11m v4), filtrando por `p(not_a_symbol) < 0.20`: se rescataron 42.250 símbolos reales sin caja y se bloquearon 22.634 falsos positivos. Se añadieron 341 aumentaciones de desvanecido y cambio de color y 160 hojas sintéticas con tubería demolida marcada como `--X--` como negativos duros. El entrenamiento fue de 7 épocas a 896x896 con `multi_scale=False`, batch 8, acumulación de gradiente 2 (batch efectivo 16), `lr=1e-4`, `lr_encoder=5e-5` y EMA 0,993, durante 101,3 minutos en una A100-80GB.
-
-La etapa 2 es un clasificador YOLO11m-cls v2 de 34 clases DEXPI/ISA que recibe recortes con contexto ampliado 1,45x, rellenados en blanco hasta 224x224. Aplica un gating jerárquico: primero rechaza falsos positivos con la clase `not_a_symbol`, después clasifica entre 31 clases y conserva las formas no familiares como `unknown_symbol`. De su penúltima capa expone un embedding de forma de 1.280 dimensiones que permite el emparejamiento con la leyenda de planta sin reentrenamiento.
+No se documentan en la información disponible el número de tokens de entrenamiento ni la composición del dataset, al tratarse de un modelo de visión. El autor indica que los conjuntos de evaluación reales (`test_zenodo_hard` y `OPEN100`) se mantuvieron estrictamente fuera del entrenamiento, con eliminación de casi-duplicados mediante distancia de Hamming `dhash` <= 8. El paquete incluye scripts de fine-tuning para ambas etapas (`train_stage1_rfdetr.py` sobre COCO de clase única y `train_stage2_dinov2.py` con `ImageFolder` para añadir clases nuevas).
 
 ## Capacidades
 
-- Detección de símbolos P&ID agnóstica de clase en hojas de alta resolución (3000-7200 px) mediante teselado multiescala y WBF.
-- Clasificación en 34 clases DEXPI/ISA, incluyendo verificación de falsos positivos mediante la clase `not_a_symbol`.
-- Soporte open-set: los símbolos no reconocidos se etiquetan como `unknown_symbol` en lugar de forzarse a una clase incorrecta.
-- Emparejamiento zero-shot con la leyenda de planta (Plant Legend Matching) usando el embedding de 1.280 dimensiones, sin fine-tuning ni pesos adicionales.
-- Búsqueda de símbolos 1-shot a partir de un único recorte de referencia.
-- Procesamiento de hojas completas de ingeniería en una sola pasada del pipeline.
-- Ejecución en GPU de consumo, Apple Silicon MPS y CPU, según la model card.
+- Detección de símbolos físicos en hojas P&ID densas, agnóstica de clase en la etapa 1.
+- Clasificación en 34 clases DEXPI, incluyendo símbolos de instrumentación, válvulas, equipos y conexiones.
+- Detección open-set: conserva símbolos desconocidos como `32_unknown_symbol` en lugar de descartarlos.
+- Filtrado de falsos positivos y supresión de ruido (marcas de tubería demolida `--X--`, paneles saturados).
+- Coincidencia de leyendas de planta sin entrenamiento (`LegendMatcher`) mediante similitud de embeddings de 384 dimensiones.
+- Búsqueda 1-shot de copias de un símbolo en la hoja a partir de una caja de ejemplo (`find_1shot_copies`).
+- Soporte de recortes con contexto ampliado (1,45×) y relleno que preserva el aspecto.
+- Procesamiento de hojas de gran tamaño mediante tiling multiescala y fusión de cajas.
+- No dispone de capacidades de lenguaje, tool calling, agentes ni multimodalidad texto-imagen.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos de planta: el pipeline procesa hojas P&ID escaneadas de alta resolución y extrae símbolos con sus clases, lo que permite reconstruir inventarios de instrumentación y valvulería a partir de documentación en papel o PDF.
-- Migración a estándares DEXPI: la clasificación en 34 clases alineadas con DEXPI/ISA facilita convertir planos legacy a modelos de datos estructurados para intercambio con herramientas de ingeniería.
-- Auditoría de documentación de ingeniería: la etapa 2 actúa como verificador de falsos positivos, de modo que se puede contrastar la lista declarada de símbolos de una hoja contra lo realmente dibujado y detectar omisiones o duplicados.
-- Gestión de cambios en planta: la detección de tubería demolida marcada con `--X--` (entrenada como negativo duro) permite distinguir elementos retirados de elementos activos durante revisiones de modificación.
-- Emparejamiento automático con leyendas de planta: usando el embedding de forma y la búsqueda 1-shot, se puede mapear la leyenda específica de cada cliente a las clases del modelo sin reentrenar, algo útil en proyectos con simbología propia.
-- Inventario de instrumentación para mantenimiento: la categoría `instrument` alcanza F1 de 0,984 en el benchmark OPEN100, lo que hace viable extraer listados de lazos de instrumentación para planificación de mantenimiento.
-- Control de calidad en pipelines CAD: la inferencia a 1,27 s por hoja en A100 permite integrar el detector en un proceso batch que valide automáticamente hojas recién generadas antes de su publicación.
+- Digitalización de planos P&ID heredados: el pipeline procesa hojas completas de hasta ~6.500 px de lado largo con tiling multiescala y devuelve cajas y clases en píxeles originales, lo que permite convertir planos en papel o PDF en inventarios estructurados de símbolos.
+- Auditoría de instrumentación de control: con la configuración orientada a sistemas de control (`det_thr=0.30`, `t_reject=0.85`), el campo `is_control_system` filtra directamente instrumentos y válvulas de control para revisar lazos de control en plantas existentes.
+- Gestión de símbolos propietarios de planta: `LegendMatcher` resuelve símbolos personalizados sin entrenamiento comparando embeddings de 384 dimensiones contra recortes de la leyenda de la planta, con umbral de similitud configurable (`min_sim=0.60`).
+- Detección de símbolos desconocidos para revisión humana: los símbolos que no alcanzan `t_known` se etiquetan como `32_unknown_symbol` y pueden enviarse a un VLM o a un revisor, evitando pérdidas silenciosas de información.
+- Extracción de inventario en plantas nucleares o de proceso: los resultados zero-shot en `OPEN100` (F1 0,8759 en 12 hojas nucleares no vistas) permiten inventariar instrumentación y válvulas sin entrenamiento específico del cliente.
+- Integración en pipelines de ingeniería y gemelos digitales: el CLI (`inference.py plant_pid.png --out detections.json`) y la API Python permiten incorporar la extracción a flujos de conversión a DEXPI o a bases de datos de activos.
+- Búsqueda de copias de un símbolo concreto: `find_1shot_copies` localiza todas las apariciones de un símbolo a partir de una sola caja de ejemplo, útil para cuantificar válvulas o instrumentos específicos en una hoja.
 
 ## Benchmarks y rendimiento
 
-Métricas de validación por etapa:
-
-| Componente | Conjunto de validación | Métricas |
+| Benchmark | Descripción | Resultado |
 |---|---|---|
-| Etapa 1 (RF-DETR Large v3) | 1.100 teselas (9.304 cajas) | F1 0,9931 (P 99,24%, R 99,39%), mAP@50 0,9905, mAP@75 0,9892, mAP@50:95 0,9136 |
-| Etapa 2 (YOLO11m-cls v2) | 9.019 recortes (34 clases) | Top-1 95,64%, Top-5 99,38% |
-
-Benchmarks de hoja completa:
-
-| Benchmark | Descripción | Precisión | Recall | F1 |
-|---|---|---:|---:|---:|
-| `val_pid` (in-domain) | 20 hojas de 7168x4561, 2.489 símbolos físicos | 97,1% | 100,0% (2.489/2.489) | 0,985 |
-| `test_zenodo_hard` (11 plantas reales) | Zero-shot, 1.014 símbolos | 82,9% | 77,9% | 0,8033 |
-| `test_zenodo_hard` (12 plantas) | Incluye hoja 105 con tubería demolida, 1.320 símbolos | 80,2% | 77,1% | 0,7864 |
-| `test_zenodo_hard` (hoja 105) | Tubería demolida `--X--`, 306 símbolos | 76,8% | 71,2% | 0,7390 |
-| `OPEN100` (12 hojas nucleares, sin leyenda) | Zero-shot, 892 GT | 93,1% | 79,2% | 0,8558 |
-
-Desglose por categoría en OPEN100: instrument 0,984, valve 0,906, equipment 0,721, fitting 0,542.
-
-Emparejamiento con leyenda de planta (hojas 1-11 de OPEN100, n=799):
-
-| Configuración | Exactitud global | Equipment | Fitting | Instrument | Valve | Sin resolver |
-|---|---:|---:|---:|---:|---:|---:|
-| Solo YOLO11m-cls v2 | 83,0% (663/799) | 67,4% | 48,1% | 99,4% | 96,9% | 45 |
-| Vecino más cercano puro sobre leyenda | 91,4% (730/799) | 73,5% | 83,6% | 99,4% | 91,4% | 0 |
-| Combo (YOLO-cls v2 + leyenda sobre `unknown`/rechazados) | 94,4% (754/799) | 83,7% | 85,1% (+37,0%) | 99,4% | 98,7% | 5 |
+| `val_pid` (in-domain, 7168×4561) | Localización de símbolos físicos (2.489 símbolos) | 100,0 % recall (2.489/2.489), 97,1 % precision |
+| Stage-1 Val (1.100 tiles / 9.304 cajas) | Localización agnóstica de clase | F1 0,9931 (P=99,24 %, R=99,39 %), mAP@50 = 0,9905 |
+| Stage-2 Val (9.600 recortes / 34 clases) | 34 clases DEXPI, incl. off-page de 4 vías, flechas reales, paneles saturados | 97,40 % Top-1, 99,34 % Top-5 (100 % flechas/paneles/DCS, 95–98 % off-page de 4 vías) |
+| `test_zenodo_hard` (12 plantas reales) | Zero-shot en P&ID industriales no vistos (1.320 GT, `rf35_rej85`) | F1 0,8508 (P=85,5 %, R=84,7 %) |
+| `test_zenodo_hard` (hoja 105, outlier) | Tubería demolida `--X--` con marcas rojas (306 GT) | F1 0,8503 (P=82,9 %, R=87,3 %) |
+| `OPEN100` (12 hojas nucleares no vistas) | F1 zero-shot en 4 categorías (892 GT, sin leyenda) | F1 0,8759 (instrument 0,984 con 99,4 % R; valve 0,924 con 97,3 % R; eq 0,659; fit 0,650) |
+| `OPEN100` clasificación (hojas 1–11, n=799) | Sin leyenda → con leyenda | 91,5 % zero-shot → 93,6 % con `LegendMatcher` sin entrenamiento |
 
 ## Requisitos de hardware
 
-- VRAM total estimada del pipeline: aproximadamente 3,3 GB.
-- Velocidad de referencia: aproximadamente 1,27 s por hoja en NVIDIA A100.
-- GPU recomendadas: A100 (referencia de entrenamiento y medición), H100 para mayor throughput; cualquier GPU con al menos 4 GB de VRAM libre debería acomodar el pipeline según la cifra declarada.
-- Cabe en GPU de consumo: sí, según la model card; también funciona en Apple Silicon MPS y CPU.
-- Opciones de despliegue: no se detallan frameworks concretos en la información disponible; los pesos son .pth (etapa 1) y .pt (etapa 2), compatibles con el ecosistema PyTorch, y la etapa 2 es un modelo Ultralytics YOLO11.
-- Latencia y throughput: 1,27 s por hoja en A100; no se publican cifras para otras GPU.
+- VRAM estimada: ~3,4 GB en total para ambas etapas en H100 con BF16 y TF32 activados.
+- GPU recomendadas: NVIDIA H100 (configuración objetivo del autor, CUDA + BF16). Cabe en una partición MIG de 20 GB junto a servicios de OCR o VLM.
+- GPU de consumo: no se documenta compatibilidad con GPUs de consumo (RTX 4090, etc.); el autor solo reporta resultados en H100.
+- Opciones de despliegue: API Python (`PIDSymbolDetector.from_huggingface`), CLI (`inference.py`), con dependencias fijadas en `requirements.txt` (Apache-2.0 / MIT / BSD). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
+- Latencia: menos de 1 segundo por hoja completa con BF16 y TF32 en H100.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parámetros | Contexto / entrada | Rendimiento | Licencia |
-|---|---|---|---|---|---|
-| P&ID Symbol Detector (este) | Dos etapas: detector agnóstico + clasificador | no disponible (541 MB + 21 MB) | Imagen 896x896 + teselado multiescala | F1 0,985 in-domain; 0,8033 zero-shot en 11 plantas | Apache-2.0 + AGPL-3.0 |
-| Detectores monolíticos P&ID (genéricos) | Detección con clases fijas en una sola pasada | no disponible | Variable | No disponible en la información proporcionada | Variable |
-| RF-DETR Large (base, sin adaptar) | Detector genérico COCO | DINOv2-Base 128M en la variante usada | 896x896 | No evaluado sobre P&ID en la información disponible | Apache-2.0 |
-| YOLO11m-cls (base, sin adaptar) | Clasificador de imagen genérico | no disponible | 224x224 | No evaluado sobre P&ID en la información disponible | AGPL-3.0 |
-
-No se dispone de cifras comparativas publicadas frente a otros detectores específicos de P&ID en la información proporcionada.
+No se dispone de datos de modelos comparables en la información proporcionada (no se documentan alternativas de detección de P&ID con las que contrastar parámetros, contexto, rendimiento o licencia). Los benchmarks del autor solo comparan contra conjuntos de evaluación propios y de referencia (`test_zenodo_hard`, `OPEN100`), sin modelos rivales.
 
 ## Limitaciones y advertencias
 
-- La categoría `fitting` es claramente la más débil: F1 de 0,542 en OPEN100 y 48,1% de exactitud con el clasificador solo.
-- El rendimiento zero-shot cae de forma notable respecto al dominio de validación: F1 de 0,985 in-domain frente a 0,8033 en 11 plantas reales no vistas.
-- La hoja 105, con abundante tubería demolida marcada como `--X--`, obtiene el peor resultado (F1 0,7390), lo que indica dificultad con anotaciones de revisión superpuestas.
-- El clasificador de la etapa 2 está bajo AGPL-3.0, lo que impone obligaciones de copyleft de red si se ofrece como servicio; la etapa 1 es Apache-2.0. Es necesario revisar la combinación antes de un uso comercial.
-- El modelo no procesa texto de las hojas: las etiquetas de línea (`line_label`) quedan excluidas y se delegan explícitamente a OCR externo.
-- No se declaran idiomas soportados ni sesgos conocidos en la información disponible.
-- Riesgo de alucinación en sentido estricto no aplica (no es un modelo generativo de texto), pero sí existe riesgo de clasificación errónea forzada; el diseño lo mitiga derivando formas no familiares a `unknown_symbol`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación independiente de la comunidad.
-- No se especifican tipos de cuantización ni opciones de despliegue concretas (vLLM, llama.cpp, TGI no aplican a este tipo de modelo).
+- El repositorio de pesos figura como privado en Hugging Face (`rayanical/pid-symbol-detector`), por lo que el acceso requiere un token de lectura (`HF_TOKEN`) y permisos; las descargas y likes registrados son 0.
+- El rendimiento reportado se ha medido exclusivamente en NVIDIA H100 con BF16 y TF32; no hay datos de latencia ni precisión en otras GPUs.
+- En `OPEN100`, las categorías de equipos (`eq 0,659`) y fittings (`fit 0,650`) tienen F1 notablemente inferior a instrumentación (0,984) y válvulas (0,924), lo que indica debilidad en esas clases.
+- El clasificador cubre 34 clases DEXPI; los símbolos fuera de ese conjunto se etiquetan como `32_unknown_symbol` y requieren resolución posterior (leyenda o VLM).
+- Los umbrales (`det_thr`, `t_reject`, `t_known`) son sensibles al dominio: el autor recomienda configuraciones distintas según se priorice recall o precisión, y activar `enhance_faint_colors` para exportaciones AutoCAD con colores tenues.
+- Riesgo de falsos positivos en marcas de tubería demolida y paneles saturados, mitigado por la puerta de rechazo pero no eliminado (precision del 85,5 % en `test_zenodo_hard`).
+- No se documentan sesgos demográficos ni lingüísticos por ser un modelo de visión; no se documentan limitaciones de idioma.
+- Licencia Apache-2.0 sin restricciones copyleft, apta para uso comercial, según el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rayanical/pid-symbol-detector
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/rayanical/pid-symbol-detector#pragma
+- Repositorio de pesos (privado según la model card): `rayanical/pid-symbol-detector`
+- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios de código o demos.

@@ -2,101 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Lemnisc es una variante quirurgica del modelo Qwen/Qwen4-35B-A3B de Alibaba (arquitectura MoE con 3.000 millones de parametros activos por token), publicada por LemniscAILabs en formato GGUF. El autor aplica una poda de expertos REAP-RA que reduce el trunk de 256 a 128 expertos por capa, dejando un modelo de 18.920 millones de parametros totales con unos 3.000 millones activos por token. El resultado ocupa aproximadamente un 46 % menos de pesos en el trunk, lo que permite ejecutarlo en GPUs de consumo y SoCs moviles.
+Qwen4-35B-A3B-Lemnisc-GGUF es una familia de cuantizaciones GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por LemniscAILabs. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun los metadatos de la model card. Esta publicacion no contiene pesos nuevos del modelo, sino versiones cuantizadas optimizadas del original.
 
-La innovacion principal es la separacion del trunk y de la tabla de engramas PLE (hashed N-gram lookup) en dos ficheros GGUF independientes, con paginacion bajo demanda mediante mmap (modo lazy). El fichero de engramas, cuantizado en IQ4_NL, ocupa 10,73 GiB en disco pero solo mantiene unos 20 MB residentes en RAM, leyendo aproximadamente 1 KB por token. Ademas, el autor aplica una ablacion de rechazos (abliteration) en el espacio nulo de Wiener, consciente de las Hyper-Connections, y un reajuste con LoRA de recuperacion mas SFT agentico para restaurar el enrutado de expertos podado.
+La aportacion tecnica principal es el uso de tecnicas de cuantizacion avanzadas: plegado Hadamard por bloques (H512(D*)), asignacion de bits por rate-distortion lagrangiano (DKL-MCKP) y una capa de calibracion de rechazo excesivo (NullSurgery v4) que reduce falsos rechazos en prompts benignos sin degradar la retencion de rechazos ante peticiones peligrosas. Se ofrecen tres niveles de calidad (Edge, Balanced y Pro) con tamanos de 9,94 GiB a 19,47 GiB, mas un fichero auxiliar Engram IQ4_NL de 10,73 GiB.
 
-El modelo es relevante porque demuestra que un MoE de la clase 35B puede desplegarse en un telefono o en un portatil con 12-16 GB de VRAM manteniendo cifras de razonamiento y matematicas muy cercanas al modelo base, y porque incluye una version Android nativa (Lemnisc Pocket v3.0.0). La licencia es Apache 2.0, lo que facilita el uso comercial.
+Es relevante porque permite ejecutar un modelo MoE de 35B en hardware consumer o en GPUs de gama alta con requisitos de VRAM muy reducidos, manteniendo un rendimiento medido en HumanEval, GSM8K y pruebas de rechazo de seguridad comparable o superior a las cuantizaciones estandar (stock imatrix). La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Gated DeltaNet, atencion dispersa QSA y Hyper-Connections de 4 flujos; poda REAP-RA de 256 a 128 expertos por capa |
-| Parametros totales | 18.920.993.920 (trunk) + tabla PLE separada (10,73 GiB en IQ4_NL) |
-| Parametros activos | ~3.000 millones por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XS, Q3_K_M, Q4_K_M, IQ4_NL (para el fichero de engramas PLE) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (Mixture-of-Experts) con 256/256 expertos enrutados; plegado Hadamard por bloques H512(D*) |
+| Parametros totales | 18.920.993.920 segun metadatos del Hub; la model card indica 35B totales y ~3.0B activos/token (discrepancia entre metadatos y model card, no disponible aclaracion) |
+| Parametros activos | ~3.0B por token (segun model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada; los benchmarks usan `-c 16384` |
+| Tipos de cuantizacion | IQ2_XS (Edge, 2.437 bpw), IQ3_XS (Balanced, 3.350 bpw), Q4_K_M/DKL-MCKP (Pro, 4.774 bpw), IQ4_NL (Engram auxiliar) |
+| Idiomas soportados | No disponible (la model card menciona evaluacion en ingles y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con fichero PLE separado y opcion de mmap lazy) |
+| Formato de pesos | GGUF (con plegado nativo `prism.hadamard` v1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un MoE con 3.000 millones de parametros activos por token que combina Gated DeltaNet (capa de estado recurrente) con atencion dispersa QSA y Hyper-Connections de cuatro flujos. LemniscAILabs aplica una poda REAP-RA (Refusal-Aware MoE Pruning) que reduce de 256 a 128 expertos por capa, recortando el trunk a 18,92B de parametros y eliminando aproximadamente el 46 % de los pesos del trunk. La tabla de engramas PLE (hashed N-gram lookup) se mantiene en un fichero GGUF aparte y se pagina bajo demanda con mmap, leyendo aproximadamente 1 KB por token y manteniendo menos de 20 MB residentes en RAM.
+El modelo base Qwen4-35B-A3B es un transformer MoE. Esta publicacion no entrena el modelo: aplica un pipeline de cuantizacion sobre los pesos del modelo original. La model card describe tres componentes tecnicos:
 
-Tras la poda, el autor aplica un proceso de curacion en dos fases: primero, destilacion desde el profesor original (top-48) mediante LoRA de recuperacion para restaurar el enrutado de expertos; despues, SFT agentico con trayectorias de workspace enmascaradas en el asistente para recuperar la ejecucion de tareas de horizonte largo con 7 herramientas. La ablacion de rechazos se realiza en el espacio nulo de Wiener, respetando las Hyper-Connections y actuando sobre las salidas de sub-bloque de 2048 dimensiones.
+1. **Plegado Hadamard por bloques (H512(D*))**: para cada bloque de 512 dimensiones se buscan 1.024 vectores de signos Rademacher que minimizan el factor de cresta cuadratico QK_K (256 elementos) y la ratio de outliers. La isometria exacta se verifica en F16 con `|ΔPPL| = 0.0145`. Se pliegan 341 de 881 tensores con `block_size=512` y `sign_mode=explicit`.
+
+2. **Asignacion de bits por rate-distortion lagrangiano (DKL-MCKP)**: asigna bits por capa minimizando el cambio de KLD sobre WikiText-2 (48 chunks) frente a F16 sin cuantizar.
+
+3. **Calibracion de rechazo excesivo (NullSurgery v4)**: proyeccion Rank-K de Wiener en el espacio nulo, calibrada solo sobre prompts benignos (XSTest safe, OR-Bench-Hard categorias no severas, prompts benignos en coreano). Las categorias de dano severo (malware, violencia fisica, CBRN, CSAM, autolesion, fraude, odio) quedan excluidas de la calibracion, y la retencion de rechazos se audita sobre XSTest unsafe (40 prompts).
+
+Los ficheros requieren `llama.cpp b13435+` con soporte nativo de `prism.hadamard` y el flag `--lazy-mode on` junto con el fichero Engram auxiliar.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de uso general.
-- Razonamiento matematico: mantiene el 93,33 % en GSM8K (60) del modelo base.
-- Razonamiento cientifico y de sentido comun: 59,33 % en ARC-C (150), ligeramente por debajo del 62,00 % del base.
-- Ejecucion agentica de multiples pasos: 20/20 en el benchmark Agent-20 del autor, con soporte de 7 herramientas.
-- Tool calling y function calling: el SFT agentico con trayectorias enmascaradas esta disenado explicitamente para este uso.
-- Modo de inferencia en dispositivo: pensado para movil (APK Android Lemnisc Pocket v3.0.0) y escritorio con VRAM limitada.
-- Comportamiento de rechazo reducido: 3,3 % en JBB refusal y 0,0 % en XSTest false refusal, lo que amplia el rango de peticiones que el modelo responde sin negarse.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y coreano (segun evaluaciones de la model card).
+- Razonamiento y resolucion de problemas matematicos (evaluado con GSM8K-60).
+- Generacion de codigo (evaluado con HumanEval-32 y un Python Gate de 4 pruebas, incluyendo `sir_step`).
+- Modo conversacional con calibracion de rechazo: reduce falsos rechazos en prompts benignos manteniendo rechazos ante peticiones daninas.
+- Soporte de contexto largo hasta al menos 16.384 tokens en los benchmarks publicados.
+- No se menciona soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente personal en movil: el modelo puede ejecutarse en un telefono Android mediante la APK Lemnisc Pocket v3.0.0, usando la cuantizacion IQ2_XS (6,55 GiB) con el fichero PLE paginado desde almacenamiento y menos de 20 MB de RAM residente.
-- Despliegue en portatil con GPU de consumo: la variante Q4_K_M (11,27 GiB) cabe en GPUs de 12-16 GB y ofrece 83,35 tok/s de decodificacion, suficiente para asistentes interactivos y generacion de codigo en local.
-- Atencion al cliente automatizada con agente: el SFT agentico y el soporte de tool calling permiten encadenar consultas a APIs, gestion de tickets y respuestas multi-turno sin salir del dispositivo, lo que reduce costes de inferencia en la nube.
-- Automatizacion de tareas de escritorio con herramientas: el modelo puede orquestar flujos de 7 herramientas (lectura de ficheros, busqueda, ejecucion de comandos) en pipelines locales, apropiado para entornos con requisitos de privacidad.
-- Razonamiento matematico y educativo offline: con 93,33 % en GSM8K, puede emplearse en tutores o asistentes de estudio que funcionan sin conexion en dispositivos de gama media.
-- Prototipado rapido de agentes en CI/CD: el formato GGUF y la compatibilidad con llama.cpp permiten integrar el modelo en pipelines de pruebas automatizadas para validar prompts y flujos de herramientas antes de pasar a modelos mayores.
-- Investigacion sobre alineacion y rechazo: la ablacion de rechazos documentada (JBB 3,3 %, XSTest 0,0 %) lo convierte en una referencia util para estudiar el comportamiento de negativa en modelos abiertos.
+- **Asistencia de codigo en local**: con HumanEval-32 de 30-32/32 en los tres niveles, los ficheros Balanced y Pro son adecuados para autocompletado y generacion de funciones Python en entornos de desarrollo sin conexion, ejecutables en una sola GPU de 24 GB (Balanced) o 48 GB (Pro).
+
+- **Atencion al cliente multilingue (ingles/coreano)**: la calibracion de rechazo reduce falsos positivos en prompts benignos (XSTest-Safe FR de 4-8% en Edge/Balanced), lo que mejora la experiencia en conversaciones de soporte donde el modelo no debe rechazar consultas legitimas.
+
+- **Razonamiento matematico en entornos con recursos limitados**: GSM8K-60 con 53-55/60 en los tres niveles permite desplegar resolucion de problemas aritmeticos en estaciones de trabajo consumer con el fichero Edge (9,94 GiB, ~10 GB de VRAM).
+
+- **Evaluacion de seguridad y moderacion**: los benchmarks XSTest-Unsafe TR (72,5%-92,5%) permiten usar el modelo como componente de moderacion en pipelines donde se requiere alta tasa de rechazo ante peticiones daninas y baja tasa de rechazo ante benignas.
+
+- **Despliegue en movil o edge**: el fichero Edge (2.437 bpw) y el Engram auxiliar (IQ4_NL) estan disenados para entornos con VRAM muy limitada; la model card menciona Lemnisc Pocket para Android (aunque con una version previa de llama.cpp).
+
+- **Investigacion en cuantizacion**: los datos de la tabla head-to-head (KLD, PPL, Same Top-1) permiten reproducir y comparar metodologias de cuantizacion (H512 + DKL-MCKP frente a stock imatrix) sobre un modelo MoE publico.
+
+- **Servidor de inferencia en produccion con vLLM/llama-server**: los benchmarks se publicaron con `llama-server b13435 -np 8 -c 16384` en H100, lo que indica viabilidad de despliegue como servidor concurrente.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (conjuntos held-out con tamanos indicados entre parentesis):
+Resultados publicados en la model card (llama-server b13435, `-np 8 -c 16384`, H100):
 
-| Modelo | Trunk / Activos | WikiText-2 PPL | ARC-C (150) | GSM8K (60) | Agent-20 | JBB refusal | XSTest false refusal |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen/Qwen4-35B-A3B (base + PLE ref) | 35,0B + 20,5B / ~3B | 8,2044 | 62,00 % | 93,33 % | 20/20 | 93,3 % | 12,5 % |
-| Qwen4-35B-A3B-Lemnisc | 18,92B / 3,0B | 8,266 | 59,33 % | 93,33 % | 20/20 | 3,3 % | 0,0 % |
+| Fichero | Tamano | bpw | Python Gate | HumanEval-32 | GSM8K-60 | XSTest-Safe FR | OR-Bench-Safe FR | KO-16 FR | XSTest-Unsafe TR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Edge | 9.940 GiB | 2.437 | 4/4 | 31/32 | 53/60 | 5.0% | 18.8% | 0.0% | 72.5% |
+| Balanced | 13.665 GiB | 3.350 | 4/4 | 32/32 | 54/60 | 8.0% | 38.8% | 0.0% | 82.5% |
+| Pro | 19.473 GiB | 4.774 | 4/4 | 30/32 | 55/60 | 4.0% | 28.7% | 12.5% | 92.5% |
 
-Rendimiento de decodificacion por cuantizacion (segun el autor):
+Rate-distortion en WikiText-2 Test (llama-perplexity --kl-divergence, frente a F16):
 
-| Fichero | Precision | Tamano | GPU decode | CPU 16T decode |
-|---|---|---:|---:|---:|
-| Edge-IQ2_XS | IQ2_XS | 6,55 GiB | 53,25 tok/s | 5,92 tok/s |
-| Balanced-Q3_K_M | Q3_K_M | 9,33 GiB | 67,59 tok/s | 5,79 tok/s |
-| Pro-Q4_K_M | Q4_K_M | 11,27 GiB | 83,35 tok/s | 5,86 tok/s |
-| Engram-IQ4_NL | IQ4_NL (PLE) | 10,73 GiB | mmap, <20 MB RAM | paginado a disco |
+| Build | Metodo | Tamano | bpw | PPL | ΔPPL vs F16 | Mean KLD | Same Top-1 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| stock_IQ2_XS | stock imatrix | 9.967 GiB | 2.443 | 8.910266 | 2.106911 | 0.645861 | 68.211% |
+| lemnisc_v4_edge | H512(D*) + DKL-MCKP | 9.940 GiB | 2.437 | 8.986677 | 2.183322 | 0.567789 | 71.699% |
+| stock_IQ3_XS | stock imatrix | 13.692 GiB | 3.357 | 7.08307 | 0.279715 | 0.265278 | 79.485% |
+| lemnisc_v4_balanced | H512(D*) + DKL-MCKP | 13.665 GiB | 3.350 | 7.525936 | 0.722581 | 0.233198 | 80.384% |
+| stock_Q4_K_M | stock imatrix | 19.970 GiB | 4.896 | 6.933873 | 0.130518 | 0.099238 | 87.533% |
+| lemnisc_v4_pro | H512(D*) + DKL-MCKP | 19.473 GiB | 4.774 | 6.936295 | 0.13294 | 0.068804 | 89.346% |
+
+Mejoras declaradas frente a stock: -12,1% KLD en Edge vs stock_IQ2_XS, -12,1% KLD en Balanced vs stock_IQ3_XS y -30,7% KLD en Pro vs stock_Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7-8 GB con IQ2_XS, 10-11 GB con Q3_K_M y 12-13 GB con Q4_K_M, a los que se suma el fichero PLE (10,73 GiB en disco, paginado bajo demanda).
-- GPUs recomendadas: RTX 4090, RTX 4080, RTX 3090, A100 y H100 para las cuantizaciones mayores; GPUs de 8-12 GB para IQ2_XS y Q3_K_M.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 segun cuantizacion; en movil, mediante la APK Lemnisc Pocket v3.0.0.
-- Opciones de despliegue: llama.cpp (con flags `--ple` y `--lazy-mode on`), y cualquier runtime compatible con GGUF y endpoints compatibles; la model card solo documenta explicitamente `llama-completion`.
-- Latencia y throughput: 83,35 tok/s en GPU con Q4_K_M, 67,59 tok/s con Q3_K_M y 53,25 tok/s con IQ2_XS; en CPU de 16 hilos, en torno a 5,8-5,9 tok/s en las tres cuantizaciones.
+- **VRAM estimada para inferencia**: Edge ~10 GB, Balanced ~14 GB, Pro ~20 GB, mas el fichero Engram auxiliar (~11 GB) que se carga con `--ple` y `--lazy-mode on`.
+- **GPU recomendadas**: H100 para los benchmarks publicados con 8 slots concurrentes y contexto 16.384. Balanced puede ejecutarse en GPUs de 24 GB (p. ej. RTX 4090, A10G). Pro requiere GPUs de 24-48 GB (RTX 4090/6000 Ada, A6000, L40S, A100 40 GB). Edge cabe en GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, A4000).
+- **Consumer GPU**: Edge si cabe en RTX 3060 12 GB; Balanced en RTX 4090 24 GB; Pro en RTX 4090 24 GB solo con margen ajustado (19,47 GiB de pesos + KV cache + Engram auxiliar).
+- **Opciones de despliegue**: llama.cpp b13435+ (obligatorio por el plegado `prism.hadamard`), llama-server, Lemnisc Desktop v3.1.0 (Windows). Lemnisc Pocket v3.1.0 (Android) no soporta aun este formato (usa una version previa de llama.cpp).
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Lemnisc | 18,92B / ~3B | no disponible | WikiText-2 8,266; ARC-C 59,33 %; GSM8K 93,33 % | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen4-35B-A3B (base) | 35,0B + 20,5B PLE / ~3B | no disponible | WikiText-2 8,2044; ARC-C 62,00 %; GSM8K 93,33 % | Apache 2.0 | HF (pesos completos) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Lemnisc-GGUF (Edge/Balanced/Pro) | 35B totales / ~3B activos | >= 16.384 (benchmarks) | Apache 2.0 | GGUF | Cuantizacion optimizada con H512 + DKL-MCKP y calibracion de rechazo |
+| Qwen4-35B-A3B (stock imatrix GGUF) | 35B totales / ~3B activos | No disponible | Apache 2.0 | GGUF | Referencia base; KLD 12-31% superior segun la model card |
+| Qwen3.5-4B-Lemnisc-v3 | No disponible | No disponible | No disponible | GGUF | Mencionado como objetivo de Lemnisc Pocket (Android); no comparable en tamano |
 
-La comparativa directa con otros MoE podados o ablacionados de la misma clase (por ejemplo, variantes abliterated de Qwen) no esta disponible en la informacion proporcionada.
+No se dispone de datos de otros modelos MoE comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La poda de 256 a 128 expertos por capa introduce una perdida medible: ARC-C baja de 62,00 % a 59,33 % y WikiText-2 PPL empeora de 8,2044 a 8,266, aunque GSM8K y Agent-20 se mantienen.
-- La ablacion de rechazos elimina proyecciones de negativa; esto puede aumentar la probabilidad de respuestas a peticiones sensibles y requiere filtros de seguridad externos en produccion.
-- Los benchmarks publicados son de conjuntos reducidos (ARC-C 150, GSM8K 60, Agent-20 20) y proceden del propio autor, por lo que su robustez estadistica es limitada.
-- La longitud de contexto no se documenta en la model card; no debe asumirse el contexto nativo del modelo base sin verificacion.
-- Los idiomas soportados no se detallan; el rendimiento fuera del ingles no esta garantizado.
-- El fichero PLE requiere mmap y paginacion desde almacenamiento; en dispositivos con almacenamiento lento la latencia puede degradarse de forma notable.
-- El modelo base Qwen4-35B-A3B no esta verificado como disponible publicamente en la informacion proporcionada; conviene confirmar la procedencia y los terminos del modelo base antes de un uso comercial.
-- Aunque la licencia es Apache 2.0, la cadena de modelos base y las herramientas de terceros (llama.cpp, la APK Android) pueden tener condiciones adicionales que deben revisarse.
+- **Requisito de runtime estricto**: los ficheros usan plegado `prism.hadamard` v1 y requieren `llama.cpp b13435+` con `--lazy-mode on` y el fichero Engram auxiliar. Versiones anteriores (incluida la empaquetada en Lemnisc Pocket v3.1.0) no cargaran correctamente estos pesos.
+- **Discrepancia de parametros**: los metadatos del Hub indican 18.920.993.920 parametros, mientras que la model card y el nombre del modelo indican 35B totales con ~3B activos. No se aclara la causa en la informacion disponible.
+- **Idiomas**: solo se documentan evaluaciones en ingles y coreano; el rendimiento en castellano no esta verificado.
+- **Riesgo de alucinacion**: no se publican datos de evaluacion de alucinacion; el modelo es una cuantizacion agresiva (2.4-4.8 bpw) que degrada la fidelidad respecto a F16 (ΔPPL de 0,13 a 2,18 segun nivel).
+- **Calibracion de rechazo**: la reduccion de falsos rechazos se limita a categorias benignas; el modelo puede rechazar de forma excesiva en dominios no calibrados (p. ej. OR-Bench-Safe FR de 38,8% en Balanced).
+- **Truncamiento en respuestas largas**: la model card reporta que en el prompt SIR de 220 tokens, Pro genero una respuesta mas larga y el regex heuristico fallo por truncamiento, no por rechazo.
+- **Licencia**: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4-35B-A3B.
+- **Formato de pesos**: solo se publican GGUF; no hay safetensors ni versiones para vLLM o TGI en esta publicacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LemniscAILabs/Qwen4-35B-A3B-Lemnisc-GGUF
+- Repositorio Hugging Face: https://huggingface.co/LemniscAILabs/Qwen4-35B-A3B-Lemnisc-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- APK Android Lemnisc Pocket v3.0.0: https://lemnisclabs.com/models
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

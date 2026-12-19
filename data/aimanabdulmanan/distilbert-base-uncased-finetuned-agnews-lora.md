@@ -2,101 +2,108 @@
 
 ## Resumen
 
-El modelo `distilbert-base-uncased-finetuned-AgNews-lora` es un adaptador LoRA entrenado sobre el checkpoint `distilbert-base-uncased`, publicado por el usuario aimanabdulmanan en Hugging Face. Se trata de un fine-tuning orientado a una tarea de clasificación (presumiblemente de noticias del dominio AgNews, segun sugiere el nombre del identificador), aunque la model card no documenta explicitamente el dataset ni la tarea. El repositorio se distribuye en formato PEFT con pesos en safetensors y una licencia Apache 2.0.
+`distilbert-base-uncased-finetuned-AgNews-lora` es un adaptador LoRA publicado por el usuario aimanabdulmanan sobre el modelo base `distilbert-base-uncased` de Hugging Face. Se trata de un ajuste fino orientado a clasificacion de texto, presumiblemente sobre el corpus AgNews (clasificacion de noticias en cuatro categorias), aunque la model card no documenta explicitamente el dataset ni la tarea. El repositorio contiene unicamente los pesos del adaptador PEFT, no el modelo completo.
 
-Su relevancia es limitada pero practica: muestra un flujo de ajuste fino eficiente en parametros sobre un encoder pequeno de 66 millones de parametros, lo que permite obtener un clasificador rapido y ligero con muy pocos recursos. El autor reporta una exactitud de 0,9167 y un F1 de 0,9166 en el conjunto de evaluacion, con una perdida de 0,2290, tras 10 epocas de entrenamiento. Dado que no hay descargas ni likes registrados, debe considerarse un experimento personal o un artefacto de investigacion mas que un modelo listo para produccion.
+El modelo resuelve un problema acotado de clasificacion de texto en ingles con un coste computacional muy bajo: DistilBERT es una version destilada de BERT con 66 millones de parametros y 6 capas, y el adaptador LoRA anade un numero reducido de parametros entrenables. Es relevante para desarrolladores que necesitan un clasificador ligero, desplegable en CPU o en GPUs de gama baja, con metricas de evaluacion declaradas (accuracy 0,9426 y F1 0,9425 sobre el conjunto de evaluacion).
+
+La ficha se basa en la informacion disponible en Hugging Face; la model card esta generada automaticamente y contiene multiples secciones sin completar ("More information needed"), por lo que varios apartados tecnicos quedan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, base no case-sensitive) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible (el modelo base DistilBERT tiene 66 millones; el adaptador LoRA anade un numero reducido no especificado) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (DistilBERT base soporta tipicamente hasta 512 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el modelo base es en ingles, no case-sensitive) |
+| Arquitectura | Transformer encoder (DistilBERT, 6 capas, destilado de BERT) con adaptador LoRA |
+| Parametros totales | No disponible (modelo base DistilBERT: 66 M; el adaptador LoRA anade un numero reducido de parametros entrenables no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (DistilBERT base admite hasta 512 tokens, dato no declarado en la ficha) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponibles (el modelo base es `uncased` en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio PEFT con adaptador LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es DistilBERT, un transformer encoder destilado de BERT-base con 6 capas, 768 dimensiones ocultas y 12 cabezas de atencion, que reduce el numero de parametros aproximadamente a la mitad (66 millones) manteniendo alrededor del 97 % del rendimiento de BERT en tareas de comprension. Sobre este backbone se ha entrenado un adaptador LoRA, por lo que solo se actualiza un subconjunto pequeno de parametros adicionales, lo que reduce coste de entrenamiento y tamano del artefacto.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado con la libreria PEFT 0.22.0 sobre `distilbert-base-uncased`. DistilBERT es un transformer encoder de 6 capas y 66 millones de parametros obtenido por destilacion de BERT-base, con la mitad de capas y aproximadamente el 40 % menos de parametros que el original. El adaptador congela los pesos del modelo base y entrena matrices de bajo rango en las capas de atencion y proyeccion, lo que reduce drasticamente el numero de parametros entrenables y el coste de almacenamiento.
 
-El entrenamiento se realizo con los siguientes hiperparametros: tasa de aprendizaje 1e-05, tamano de lote 64 (entrenamiento y evaluacion), semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, planificador lineal, 10 epocas y precision mixta nativa (Native AMP). No se especifica el dataset de entrenamiento en la model card (aparece como "None") ni si hubo tecnicas de RLHF o DPO, algo poco comun en un encoder de clasificacion. Las versiones de framework son PEFT 0.22.0, Transformers 5.24.1, PyTorch 2.14.1+cu130, Datasets 5.0.1 y Tokenizers 0.23.3.
+El entrenamiento se realizo durante 10 epocas con learning rate 2e-4, batch size 64 (entrenamiento y evaluacion), semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal y precision mixta nativa (AMP). El numero de pasos totales fue 16 880 (1688 pasos por epoca). La perdida de entrenamiento descendio de 0,2652 en la epoca 1 a 0,1317 en la epoca 10, mientras que la perdida de validacion paso de 0,2013 a 0,1636. No se documenta el dataset de entrenamiento (la model card indica "unknown dataset"), ni si hubo tecnicas de regularizacion adicionales, aumento de datos o ajuste de hiperparametros del adaptador (rango, alpha, dropout).
 
 ## Capacidades
 
-- Clasificacion de texto: el modelo esta orientado a una tarea de clasificacion supervisada, presumiblemente de noticias (AgNews), con metricas de exactitud y F1 reportadas.
-- Representaciones de lenguaje: al estar basado en DistilBERT, puede generar embeddings de frases y tokens utiles para tareas downstream.
-- No soporta generacion de texto libre: es un encoder, no un modelo causal de lenguaje.
-- No hay evidencia de soporte de tool calling, function calling ni agentes.
-- No hay evidencia de capacidades multilingues mas alla del ingles del modelo base.
-- No hay modo de razonamiento explicito (etiquetas think) ni capacidades de vision o audio.
+- Clasificacion de texto en ingles: el nombre del modelo sugiere clasificacion de noticias (AgNews), aunque la model card no especifica el numero de clases ni la tarea exacta.
+- Generacion de texto: no aplica; DistilBERT es un encoder sin cabeza generativa.
+- Razonamiento, codigo y matematicas: no disponible; no es el proposito del modelo.
+- Tool calling / function calling: no soportado.
+- Soporte de agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: no disponibles; el modelo base es en ingles (`uncased`).
+- Capacidades especiales: ninguna documentada (sin modo thinking, vision ni audio).
 
 ## Casos de uso
 
-- Clasificacion de titulares y noticias por categoria: el modelo puede asignar una etiqueta tematica a noticias de agencia en ingles, aprovechando su ajuste sobre el dominio AgNews y su bajo coste de inferencia.
-- Filtrado y enrutado de contenidos en un pipeline editorial: al ser un encoder pequeno, puede ejecutarse en CPU para clasificar articulos entrantes y dirigirlos a la seccion correspondiente antes de un procesamiento mas costoso.
-- Moderacion o etiquetado de grandes volumenes de texto: su tamano reducido permite procesar lotes de miles de documentos por segundo en una GPU consumer, lo que lo hace util para tareas de clasificacion masiva.
-- Extraccion de embeddings para busqueda semantica: los estados ocultos del encoder pueden utilizarse como representaciones densas para indexar y recuperar documentos similares.
-- Prototipado academico de fine-tuning con LoRA: el repositorio sirve como ejemplo reproducible de como ajustar DistilBERT con PEFT y precision mixta en pocas horas.
-- Clasificacion de baja latencia en dispositivos con recursos limitados: al ser un adaptador sobre un modelo de 66 millones de parametros, puede desplegarse en entornos edge o en contenedores sin GPU dedicada.
+- Clasificacion de titulares y noticias en categorias: el modelo puede etiquetar textos cortos en ingles (mundo, deportes, negocios, tecnologia, segun el esquema AgNews) con una precision declarada del 94,26 %, adecuado para pipelines de agregacion de noticias o filtrado tematico.
+- Moderacion y enrutamiento de contenido: como clasificador ligero, puede integrarse en un pipeline previo para dirigir textos a revisores humanos o a otros modelos mas grandes segun la categoria detectada.
+- Analisis de sentimiento o tematica en encuestas y formularios: el adaptador puede reentrenarse o usarse como punto de partida para clasificacion de textos breves en ingles con bajo coste de inferencia.
+- Etiquetado automatico en bases de datos documentales: permite anadir metadatos de categoria a grandes volumenes de texto en lotes, ejecutandose en CPU o en GPU de gama baja.
+- Clasificacion en tiempo real en servicios web: al ser un modelo de 66 M de parametros con adaptador LoRA, la latencia es baja y cabe en memoria de cualquier servidor, lo que facilita el despliegue en contenedores pequenos.
+- Prototipado rapido de clasificadores: sirve como linea base para comparar con modelos mas grandes o con enfoques de zero-shot, gracias a su bajo coste de entrenamiento y evaluacion.
+- Filtrado previo en pipelines de recuperacion (RAG): puede clasificar consultas o documentos antes de pasarlos a un modelo generativo, reduciendo el coste total del sistema.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados disponibles son los declarados por el autor en la model card para el conjunto de evaluacion. No hay comparaciones con otros modelos en la informacion proporcionada.
+La model card declara los siguientes resultados en el conjunto de evaluacion (no se especifica el dataset ni el numero de ejemplos):
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluacion) | 0,2290 |
-| Accuracy | 0,9167 |
-| F1 | 0,9166 |
+| Loss (evaluacion) | 0,1636 |
+| Accuracy | 0,9426 |
+| F1 | 0,9425 |
 
-Evolucion durante el entrenamiento (seleccion de epocas):
+Evolucion por epoca (extracto de la tabla de entrenamiento):
 
-| Epoca | Validation loss | Accuracy | F1 |
-|---|---|---|---|
-| 1 | 0,2886 | 0,8986 | 0,8983 |
-| 5 | 0,2410 | 0,9105 | 0,9103 |
-| 10 | 0,2290 | 0,9167 | 0,9166 |
+| Epoca | Training Loss | Validation Loss | Accuracy | F1 |
+|---|---|---|---|---|
+| 1 | 0,2652 | 0,2013 | 0,9287 | 0,9286 |
+| 5 | 0,1594 | 0,1679 | 0,9410 | 0,9409 |
+| 10 | 0,1317 | 0,1636 | 0,9426 | 0,9425 |
 
-El model-index del repositorio no contiene entradas adicionales (`results: []`). No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, GLUE, etc.) en la informacion disponible. El model-index del autor esta vacio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un encoder de 66 millones de parametros con un adaptador LoRA, la huella es muy reducida; en fp32 rondaria unos 0,3 GB de pesos, y en fp16 aproximadamente 0,15 GB, mas el overhead de activaciones.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 3060, RTX 4090 o incluso una T4 son mas que suficientes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: Transformers con PEFT para cargar el adaptador, ONNX Runtime para exportacion, y potencialmente llama.cpp no aplica (no es un modelo GGUF). vLLM y TGI estan orientados a modelos generativos y no son la via natural para este encoder.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: el modelo base DistilBERT (66 M de parametros) ocupa aproximadamente 250-300 MB en fp32 y unos 130-150 MB en fp16; el adaptador LoRA anade unos pocos MB. La VRAM total necesaria es inferior a 1 GB en cualquier configuracion.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Funciona en RTX 4090, RTX 3060, T4, L4 o incluso en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer, incluidas integradas con soporte CUDA o incluso en CPU.
+- Opciones de despliegue: transformers con PEFT (cargando el adaptador sobre `distilbert-base-uncased`), exportacion a ONNX, o conversion a GGUF para llama.cpp si se fusiona el adaptador con el modelo base. No se documentan configuraciones especificas de vLLM, TGI u Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia de milisegundos por lote en GPU y de decenas de milisegundos en CPU, pero no hay datos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| distilbert-base-uncased-finetuned-AgNews-lora (este) | 66 M base + LoRA | No disponible | Accuracy 0,9167; F1 0,9166 | Apache 2.0 | Hugging Face (0 descargas) |
-| distilbert-base-uncased | 66 M | 512 tokens (tipico) | No aplica (modelo base) | Apache 2.0 | Hugging Face (muy popular) |
-| bert-base-uncased | 110 M | 512 tokens (tipico) | Superior al base DistilBERT en GLUE | Apache 2.0 | Hugging Face |
-| RoBERTa-base | 125 M | 512 tokens (tipico) | Superior a BERT-base en GLUE | MIT | Hugging Face |
+| distilbert-base-uncased-finetuned-AgNews-lora | 66 M (base) + adaptador LoRA | No disponible (base: 512) | Accuracy 0,9426; F1 0,9425 | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| distilbert-base-uncased | 66 M | 512 | No disponible (modelo base sin fine-tuning) | Apache 2.0 | Hugging Face |
+| bert-base-uncased | 110 M | 512 | No disponible | Apache 2.0 | Hugging Face |
+| roberta-base | 125 M | 512 | No disponible | MIT | Hugging Face |
 
-La comparativa se basa en caracteristicas conocidas de los modelos base; no hay datos de benchmarks comparativos directos en la informacion proporcionada para este adaptador concreto.
+No se dispone de datos comparativos de rendimiento en la misma tarea para los modelos alternativos en la informacion proporcionada. La comparativa se limita a tamano, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no documenta el dataset de entrenamiento, la tarea exacta ni las limitaciones previstas, por lo que su uso en produccion requiere validacion propia.
-- El rendimiento reportado (accuracy 0,9167) procede de un unico conjunto de evaluacion no descrito; no hay garantia de generalizacion a otros dominios o distribuciones.
-- Al estar basado en `distilbert-base-uncased`, el modelo es en ingles y no distingue mayusculas; su comportamiento en castellano u otros idiomas no esta documentado.
-- Riesgo de sesgos heredados del corpus de preentrenamiento de DistilBERT (principalmente texto web en ingles), no evaluados por el autor.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si puede producir clasificaciones erroneas con alta confianza en entradas fuera de distribucion.
-- La licencia Apache 2.0 permite uso comercial, pero el adaptador no incluye garantias ni soporte; conviene revisar la licencia del modelo base (tambien Apache 2.0).
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- No se especifica la longitud de contexto efectiva ni el formato de entrada esperado (tokenizer, max_length), lo que anade incertidumbre a la integracion.
+- La model card esta generada automaticamente y contiene secciones sin completar ("More information needed"); no se documenta el dataset de entrenamiento ni la tarea exacta.
+- El modelo base es en ingles (`uncased`), por lo que no se espera buen rendimiento en castellano ni en otros idiomas.
+- Al ser un adaptador LoRA, requiere cargar el modelo base `distilbert-base-uncased` y aplicar el adaptador; no es un modelo autonomo.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede producir clasificaciones erroneas en dominios distintos al de entrenamiento.
+- Sesgos conocidos: no documentados; al derivar de BERT entrenado en corpus web en ingles, es probable que herede sesgos de genero, raza y dominio no evaluados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y del dataset de entrenamiento (no documentado).
+- Caveat para produccion: las metricas declaradas (accuracy 0,9426) corresponden a un conjunto de evaluacion no descrito; no hay garantia de que se mantengan en datos reales de produccion.
+- No se documenta la longitud de contexto efectiva ni el preprocesado aplicado; el adaptador puede no funcionar correctamente si se usa con tokenizadores o configuraciones distintas a las del modelo base.
+- El repositorio tiene 0,0 GB de tamano declarado y 44 descargas, lo que sugiere un uso muy limitado y poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aimanabdulmanan/distilbert-base-uncased-finetuned-AgNews-lora
 - Modelo base: https://huggingface.co/distilbert-base-uncased
-- Modelo base (organizacion): https://huggingface.co/distilbert/distilbert-base-uncased
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Documentacion de Transformers: https://huggingface.co/docs/transformers
+- Repositorio alternativo del modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Libreria PEFT: https://github.com/huggingface/peft
+- Libreria Transformers: https://github.com/huggingface/transformers
+- Paper de DistilBERT: https://arxiv.org/abs/1910.01108
+- Paper de LoRA: https://arxiv.org/abs/2106.09685

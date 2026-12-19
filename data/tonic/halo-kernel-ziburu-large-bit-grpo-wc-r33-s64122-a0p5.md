@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Halo-kernel-ziburu-large-bit-grpo-wc-r33-s64122-a0p5 es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario Tonic para la competición White Circle Halo Competition (pista `ft-hf`, fecha de cierre el 10 de diciembre de 2026). El adaptador está especializado en la generación de kernels de GPU: recibe la descripción de una tarea de cómputo (softmax, layernorm, gelu, matmul, attention o reduce) en el esquema `task.yml` de gpu-mode y produce código de kernel ejecutable.
+`halo-kernel-ziburu-large-bit-grpo-wc-r33-s64122-a0p5` es un adaptador LoRA de tipo PEFT desarrollado por el usuario Tonic, obtenido mediante ajuste fino con GRPO del modelo base `Qwen/Qwen3-4B-Instruct-2507`. El adaptador está especializado en la generación de kernels de GPU para tareas de cómputo, entrenado sobre instancias procedurales de familias de workloads reales (softmax, layernorm, gelu, matmul, attention y reduce) en el esquema `task.yml` de gpu-mode. Fue producido para la competición White Circle Halo (pista `ft-hf`, fecha límite 10 de diciembre de 2026).
 
-El problema que aborda es el ajuste fino con refuerzo (RL) de un modelo de lenguaje de 4 mil millones de parámetros para una tarea de programación de bajo nivel. El entrenamiento emplea GRPO (Group Relative Policy Optimization) con un control variate a nivel de secuencia denominado VCV, con alpha 0.5, y utiliza tareas generadas de forma procedural mediante `competition/kernelgen2.py` con la semilla 64122. Las familias de workloads completas se reservan fuera del entrenamiento, de modo que la métrica pass@1 sobre el conjunto de retención mide la generalización a problemas de kernel no vistos, no la memorización.
+El entrenamiento emplea un brazo con semilla 64122 y un control variate de verificador a nivel de secuencia con alpha 0.5 (VCV), que resta `alpha * (proxy_q - mean(proxy_q))` de la ventaja leave-one-out. Se realizaron 30 pasos con 2 generaciones por prompt y batch de 2. La evaluación se plantea sobre familias de workloads no vistas durante el entrenamiento (holdout), de modo que el pass@1 mide generalización a problemas de kernel nuevos y no memorización.
 
-El modelo es relevante como ejemplo de adaptación eficiente de un LLM pequeño (4B) a un dominio muy técnico mediante RL con verificación automática, y por su carácter abierto: el adaptador se distribuye bajo licencia Apache-2.0 y puede evaluarse y compararse libremente. El contexto del modelo base es de 262 144 tokens (Qwen3-4B-Instruct-2507), aunque la model card no detalla el contexto efectivo usado durante el entrenamiento del adaptador.
+La relevancia del modelo radica en su enfoque: no es un modelo de propósito general, sino un adaptador de investigación para evaluar si el ajuste con RL sobre tareas generadas proceduralmente mejora la escritura de kernels de GPU, un dominio técnico donde los datos de entrenamiento de calidad son escasos y donde la generalización a workloads no vistos es la métrica crítica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3-4B-Instruct-2507) con adaptador LoRA (PEFT) |
-| Parametros totales | 4B en el modelo base; el adaptador LoRA no declara recuento propio |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 144 tokens en el modelo base; no disponible el contexto efectivo del adaptador |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (adaptador); se aplican los terminos del modelo base Qwen3-4B-Instruct-2507 |
-| Formato de pesos | PEFT (adaptador LoRA sobre safetensors del modelo base) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
+| Parametros totales | No disponible (adaptador LoRA sobre Qwen3-4B; el base tiene 4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 para el adaptador; los terminos del modelo base Qwen/Qwen3-4B-Instruct-2507 aplican a los pesos base |
+| Formato de pesos | Adaptador PEFT/LoRA (libreria peft) sobre safetensors del modelo base |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parámetros con soporte de contexto largo (262 144 tokens). El ajuste se realiza mediante LoRA, por lo que solo se entrenan las matrices de bajo rango del adaptador, mientras que los pesos del modelo base permanecen congelados. El algoritmo de RL es GRPO: para cada prompt se generan 2 respuestas (generations per prompt = 2) con batch de 2 y se entrena durante 30 pasos.
+El adaptador se monta sobre `Qwen/Qwen3-4B-Instruct-2507`, un transformer decoder-only de 4.000 millones de parámetros. El ajuste se realiza con GRPO (Group Relative Policy Optimization) sobre tareas de escritura de kernels de GPU generadas proceduralmente por `competition/kernelgen2.py` con semilla 64122. Cada tarea es una instancia aleatoria fresca de una familia de workload real en el esquema `task.yml` de gpu-mode. No se usó ningún dataset de kernels de terceros (gpu-mode/reference-kernels, KernelBench, KernelBook), por lo que no hay flujo de licencias de reciprocidad.
 
-La innovación técnica declarada es el control variate VCV a nivel de secuencia, con alpha 0.5. Según la model card, alpha = 0 corresponde a GRPO puro; con alpha = 0.5 se resta `alpha * (proxy_q - mean(proxy_q))` de la ventaja leave-one-out, donde `proxy_q` es una señal proxy de calidad de la secuencia. Los datos de entrenamiento son tareas de kernel generadas de forma procedural por `competition/kernelgen2.py` con semilla 64122, sin uso de datasets de terceros (gpu-mode/reference-kernels, KernelBench, KernelBook), por lo que no hay flujo de licencias de reciprocidad. El commit del repositorio es `446fd58a09609c6891786f80dd7f2be333bdf24c` y el job de HF Jobs es `6b173a0bd4e4160c761d78b6`.
+La innovación técnica destacable es el control variate de verificador a nivel de secuencia (VCV) con alpha 0.5: se resta `alpha * (proxy_q - mean(proxy_q))` de la ventaja leave-one-out, donde `alpha=0` corresponde a GRPO plano. El entrenamiento consta de 30 pasos, 2 generaciones por prompt y batch de 2. Las familias de workloads se mantienen completas fuera del conjunto de entrenamiento para que la evaluación mida generalización a problemas no vistos. El repo commit es `446fd58a09609c6891786f80dd7f2be333bdf24c` y el job de HF Jobs es `6b173a0bd4e4160c761d78b6`.
 
 ## Capacidades
 
-- Generación de kernels de GPU en el esquema `task.yml` de gpu-mode para familias de workloads como softmax, layernorm, gelu, matmul, attention y reduce.
-- Razonamiento de programación de bajo nivel orientado a la implementación correcta y eficiente de operaciones numéricas.
-- Generación de código condicionada a la especificación de una tarea aleatorizada (instancias frescas de una familia de workloads).
-- Evaluación mediante verificación automática (veredictos completo y proxy) sobre casos de retención.
-- Capacidades heredadas del modelo base Qwen3-4B-Instruct-2507: generación de texto, instrucciones y código general, aunque el adaptador está especializado en kernels.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada para el adaptador.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades especiales: no dispone de modo thinking, visión ni audio según la información disponible.
+- Generación de código especializado en kernels de GPU (softmax, layernorm, gelu, matmul, attention, reduce) en el esquema `task.yml` de gpu-mode.
+- Razonamiento de tipo multi-step para resolver tareas de programación de kernels con verificación automática.
+- Capacidad de generalización a familias de workloads no vistas durante el entrenamiento (medida con pass@1 en holdout).
+- Generación de texto en inglés como capacidad heredada del modelo base Qwen3-4B-Instruct-2507.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Generación automática de kernels CUDA/Triton para operaciones habituales: el adaptador recibe una especificación `task.yml` de softmax, layernorm, gelu, matmul, attention o reduce y produce una implementación candidata que puede verificarse automáticamente contra el caso de referencia.
-- Ajuste fino de modelos pequeños para dominios técnicos: sirve como referencia de cómo un LLM de 4B puede especializarse con GRPO y un control variate de secuencia en una tarea de programación verificable, útil para equipos que investigan RLHF/RLVR con presupuesto reducido.
-- Evaluación de generalización en kernels: al reservar familias completas de workloads, el adaptador permite medir pass@1 sobre problemas no vistos, lo que lo hace adecuado para estudiar memorización frente a generalización en modelos de código.
-- Investigación en control variates para RL: el brazo con alpha 0.5 y semilla 64122 puede compararse con el brazo alpha 0 (GRPO puro) para analizar el efecto del VCV en la ventaja leave-one-out.
-- Prototipado en pipelines de compilación: los kernels generados pueden integrarse en flujos de compilación y pruebas con verificación automática, usando el comando de evaluación con proveedor compatible con OpenAI.
-- Reproducibilidad de experimentos: el adaptador, junto con los logs de ejecución y las trazas por episodio en `completions/`, permite reproducir el entrenamiento y la evaluación con la semilla y el commit documentados.
-- Formación y docencia: como ejemplo didáctico de adaptador LoRA especializado en generación de kernels, con métricas de retención y verificación automática.
+- Evaluación de investigación en RL para generación de código: el adaptador sirve para medir si el ajuste con GRPO y VCV mejora el pass@1 en kernels de GPU sobre familias de workloads no vistas, comparando el brazo con el modelo base.
+- Generación de kernels de GPU para prototipado: dado un workload en el esquema `task.yml`, el modelo produce una implementación candidata que puede verificarse automáticamente con el verificador de la competición.
+- Benchmark de generalización en dominios técnicos: al mantener familias completas fuera del entrenamiento, el adaptador permite estudiar la transferencia de RL a problemas de kernel nuevos.
+- Reproducción de experimentos de RL: la model card documenta semilla, alpha, pasos, batch y job id, lo que permite reproducir el entrenamiento y la evaluación con los logs de ejecución.
+- Evaluación con proveedores compatibles con OpenAI: el comando `eval_kernel_api` permite re-evaluar el adaptador sin necesidad de GPU propia, usando un proveedor externo.
+- Estudio de control variates en RL: el brazo con alpha 0.5 sirve como punto de comparación frente a GRPO plano (alpha 0) para analizar el efecto del VCV sobre la ventaja.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor en el model-index no incluyen valores numéricos: las métricas de pass@1 sobre el conjunto de retención aparecen como "see run logs" y con `verified: false`. La model card indica que la evaluación se realiza sobre 8 casos de familias no entrenadas, servida con SGLang, y que las trazas por episodio están en `completions/` y en los logs del job.
+Los únicos datos declarados por el autor en el model-index son los siguientes. Los valores numéricos no se han publicado; la model card remite a los logs de ejecución.
 
-| Modelo | Metrica | Valor |
-|---|---|---|
-| Base Qwen/Qwen3-4B-Instruct-2507 | pass@1 (holdout) | see run logs (no verificado) |
-| Este adaptador (seed 64122, alpha 0.5) | pass@1 (holdout) | see run logs (no verificado) |
+| Modelo | Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|---|
+| base Qwen/Qwen3-4B-Instruct-2507 | Held-out kernel pass@1 (unseen workload families, SGLang-served) | kernelgen2 holdout (familias no vistas en entrenamiento) | pass@1 | see run logs (no verificado) |
+| este brazo (seed 64122, alpha 0.5) | Held-out kernel pass@1 (unseen workload families, SGLang-served) | kernelgen2 holdout (familias no vistas en entrenamiento) | pass@1 | see run logs (no verificado) |
 
-No se han publicado resultados numéricos de benchmarks en la información disponible.
+La evaluación se realiza sobre 8 casos de holdout servidos con SGLang. No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia general del modelo base de 4B parámetros, la inferencia en fp16 requiere aproximadamente 8 GB de VRAM solo para pesos, más overhead de contexto y activaciones; las cifras exactas para este adaptador no están documentadas.
-- GPU recomendadas: no disponible en la información proporcionada. El modelo base de 4B es compatible con GPUs de consumo, pero el adaptador no declara requisitos propios.
-- ¿Cabe en GPU de consumo? No disponible de forma explícita; por el tamaño del modelo base (4B), es plausible en GPUs consumer con suficiente VRAM, pero no está confirmado en la información.
-- Opciones de despliegue: la model card menciona servicio con SGLang y evaluación mediante un proveedor compatible con OpenAI (por ejemplo, OpenRouter) con el adaptador cargado. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Al ser un adaptador LoRA sobre Qwen3-4B, el requisito de VRAM corresponde al modelo base más el adaptador; el tamaño exacto del adaptador no se documenta.
+- GPU recomendadas: no disponible. La evaluación se sirvió con SGLang, pero no se especifica el hardware empleado.
+- Encaje en GPU de consumo: no disponible; depende de la cuantización del modelo base Qwen3-4B, que no se documenta.
+- Opciones de despliegue: SGLang (usado en la evaluación); el adaptador es PEFT, por lo que requiere cargar el modelo base Qwen3-4B-Instruct-2507 junto con el adaptador. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El adaptador es específico de la competición White Circle Halo y no se han publicado comparativas con otras alternativas de la misma categoría.
+No se dispone de datos de rendimiento numéricos para comparar con alternativas. Como referencia estructural, este adaptador se apoya en el modelo base Qwen3-4B-Instruct-2507 y se compara directamente con él en la evaluación de holdout.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (pass@1 holdout) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador | 4B (base) + LoRA | 262 144 (base) | no disponible (see run logs) | apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| este adaptador (LoRA sobre Qwen3-4B) | 4B (base) + adaptador | no disponible | see run logs | Apache-2.0 (adaptador) | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | see run logs | terminos del modelo base | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada; al ser un adaptador especializado en kernels, los sesgos relevantes serían los heredados del modelo base Qwen3-4B-Instruct-2507, no documentados aquí.
-- Riesgo de alucinación: el adaptador puede generar kernels sintácticamente plausibles pero incorrectos o ineficientes; la model card enfatiza la verificación automática (veredictos completo y proxy) precisamente por este motivo.
-- Limitaciones de contexto o idioma: solo se declara inglés; no se especifica el contexto efectivo usado en el entrenamiento del adaptador, aunque el modelo base soporta 262 144 tokens.
-- Restricciones de licencia: el adaptador es Apache-2.0, pero se aplican los términos del modelo base Qwen3-4B-Instruct-2507; conviene revisar la licencia del modelo base para uso comercial en producción.
-- Resultados no verificados: las métricas de pass@1 del model-index aparecen como "see run logs" y con `verified: false`, por lo que no deben citarse como cifras confirmadas.
-- Entrenamiento muy corto (30 pasos, 2 generaciones por prompt, batch 2): el alcance de la especialización es limitado y puede no generalizar fuera de las familias de workloads contempladas.
-- Uso previsto acotado: el adaptador está pensado para la competición White Circle Halo y tareas de generación de kernels; no se documenta su comportamiento en otras tareas.
-- Datos de entrenamiento generados proceduralmente: la ausencia de datasets de terceros evita problemas de licencias de reciprocidad, pero también limita la diversidad de los ejemplos.
+- El modelo es un adaptador LoRA especializado en kernels de GPU; no es un modelo de propósito general y su utilidad fuera de ese dominio no está documentada.
+- Los resultados de benchmarks no están publicados numéricamente (aparecen como "see run logs"), por lo que no se puede verificar el rendimiento real frente al modelo base.
+- La evaluación se limita a 8 casos de holdout, una muestra pequeña que puede no reflejar el comportamiento en producción.
+- El idioma documentado es únicamente inglés.
+- Los términos de licencia del modelo base Qwen/Qwen3-4B-Instruct-2507 aplican a los pesos base; el adaptador se distribuye bajo Apache-2.0, pero el uso comercial está sujeto a ambas condiciones.
+- El modelo fue producido para una competición con fecha límite de 10 de diciembre de 2026; su mantenimiento y actualización posterior no están garantizados.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de contexto específicas.
+- La model card indica que el entrenamiento/evaluación estaba en curso en el momento de la última actualización (2026-12-12), por lo que los resultados pueden cambiar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tonic/halo-kernel-ziburu-large-bit-grpo-wc-r33-s64122-a0p5
-- Modelo base Qwen/Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de entrenamiento Tonic/halo-kernel-mt-data: https://huggingface.co/datasets/Tonic/halo-kernel-mt-data
-- Repositorio de la competición (referenciado en la model card): `Josephrp/halo-1`, rama `submission` (no se proporciona URL directa)
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados obtenidos corresponden a entidades no relacionadas (Tonic App, agua tónica, ToNIC) y se descartan.
+- Hugging Face: https://huggingface.co/Tonic/halo-kernel-ziburu-large-bit-grpo-wc-r33-s64122-a0p5
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Dataset: https://huggingface.co/datasets/Tonic/halo-kernel-mt-data
+- Repositorio de la competición: `Josephrp/halo-1` (rama `submission`), con `competition/FULL_RUN_PLAN.md`
+- Demo de resultados: `Tonic/halo-demo-v1`
+- Contacto: @Josephrp

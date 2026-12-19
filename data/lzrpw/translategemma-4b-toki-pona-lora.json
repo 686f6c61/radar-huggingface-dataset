@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "lzrpw/translategemma-4b-toki-pona-lora",
+  "slug": "lzrpw-translategemma-4b-toki-pona-lora",
+  "author": "lzrpw",
+  "url": "https://huggingface.co/lzrpw/translategemma-4b-toki-pona-lora",
+  "created_at": "2026-12-18T21:32:37.000Z",
+  "updated_at": "2026-12-18T22:32:36.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "peft",
+  "languages": [
+    "tok",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "pt",
+    "ru",
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "toki-pona",
+    "lora",
+    "translation",
+    "tok",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "pt",
+    "ru",
+    "zh",
+    "dataset:lzrpw/toki-pona-philosophy",
+    "dataset:lzrpw/toki-pona-synthetic",
+    "dataset:lzrpw/toki-pona-books",
+    "base_model:google/translategemma-4b-it",
+    "base_model:adapter:google/translategemma-4b-it",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 476911328,
+  "storage_human": "477 MB",
+  "context_length": null,
+  "base_model": "google/translategemma-4b-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TranslateGemma: A new family of open translation models",
+      "url": "https://blog.google/innovation-and-ai/technology/developers-tools/translategemma/",
+      "snippet": "Jan 15, 2026 · \"TranslateGemma\" is a new suite of open translation models built on Gemma 3 in 4B, 12B, and 27B sizes. These …Read more"
+    },
+    {
+      "title": "TranslateGemma AI – Online AI Translator for Text, Image & Speech",
+      "url": "https://translategemma.org/",
+      "snippet": "No need to download models, configure Python environments, or rent GPU servers. Simply sign up, get free credits, and start …Read more"
+    },
+    {
+      "title": "translategemma:4b - ollama.com",
+      "url": "https://ollama.com/library/translategemma:4b",
+      "snippet": "Feb 21, 2024 · TranslateGemma is a new collection of open translation models built on Gemma 3, available in 4B, 12B, and 27B …Read more"
+    },
+    {
+      "title": "TranslateGemma 4B: Specs | LLMLearner",
+      "url": "https://llmlearner.com/models/translategemma-4b",
+      "snippet": "Jan 15, 2026 · TranslateGemma 4B is the smallest model in Google's TranslateGemma family of open translation models built on …Read more"
+    },
+    {
+      "title": "TranslateGemma 4B WebGPU - a Hugging Face Space by webml …",
+      "url": "https://huggingface.co/spaces/webml-community/TranslateGemma-WebGPU",
+      "snippet": "High-quality translations across 56 languages powered by Google's TranslateGemma model. Runs entirely in your browser with …Read more"
+    }
+  ]
+}

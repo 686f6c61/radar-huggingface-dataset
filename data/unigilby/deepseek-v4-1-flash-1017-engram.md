@@ -2,109 +2,84 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-engram es un paquete de activos complementarios publicado por el usuario unigilby para el modelo DeepSeek-V4.1-Flash de DeepSeek. No contiene los pesos principales del modelo: incluye unicamente las tablas de lookup Engram preempaquetadas en formato NVMe (188,834 GiB en 6 ficheros) que el autor extrae de los shards 47 y 48 del modelo upstream sin modificarlos. El objetivo es evitar tener que regenerar dichas tablas localmente y permitir el prefetch especulativo desde disco en equipos Apple Silicon.
+`unigilby/DeepSeek-V4.1-Flash-1017-engram` es un checkpoint beta de la serie DeepSeek-V4.1-Flash, publicado por el usuario `unigilby` en Hugging Face el 15 de diciembre de 2026. Se trata de una variante derivada del modelo base `deepseek-ai/DeepSeek-V4.1-Flash` con un pipeline declarado de `image-text-to-text` (entrada multimodal imagen+texto, salida de texto) y un peso de repositorio de 202,8 GB, lo que sugiere un modelo de gran escala, probablemente con mezcla de expertos (MoE) aunque el dato no se confirma en la informacion disponible.
 
-El paquete esta disenado para el stack TensorFold (libreria `tensorfold`, formato de pesos SiOQ) sobre Apple M3 Ultra y M5 Ultra con 512 GB de memoria unificada y Metal. Las tablas se almacenan con un layout intercalado por filas de 264 B/row, de modo que los 188,8 GiB de pesos Engram "frios" permanecen en NVMe en lugar de ocupar RAM cableada de la GPU, con una latencia p99 de stall de 0,406 ms segun el autor.
+El repositorio esta marcado con las etiquetas `sioq`, `deprecated` y `moved`, y la propia model card indica que este checkpoint ha sido reemplazado por `unigilby/DeepSeek-V4.1-Flash-1214-engram`, que debe usarse junto con el framework `gilby/TensorFold` (rama `sioq`). Por tanto, su relevancia practica actual es limitada: se conserva como referencia historica de una iteracion intermedia de la serie, no como version recomendada para produccion.
 
-Es relevante para quienes despliegan DeepSeek-V4.1-Flash (un MoE multimodal con vision) en hardware Apple de gran capacidad: el paquete promete paridad byte a byte con el modelo upstream (divergencia KL 0,0000, acuerdo top-1 del 100%) y acelera la carga mediante cache de prefijo `.sioq-kv`. La licencia es MIT, aunque el modelo base upstream conserva sus propios terminos.
+La licencia declarada es MIT, lo que permite uso comercial y modificacion sin restricciones significativas, aunque conviene verificar la licencia del modelo base DeepSeek-V4.1-Flash por si impone condiciones adicionales sobre los pesos derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (image-text-to-text) del modelo base DeepSeek-V4.1-Flash; este repo contiene tablas Engram NVMe, no pesos del transformer |
-| Parametros totales | no disponible (no se especifican en la informacion proporcionada) |
+| Arquitectura | no disponible (pipeline declarado: image-text-to-text; modelo base DeepSeek-V4.1-Flash) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens en la configuracion de servido verificada (`--context 1048576`) |
-| Tipos de cuantizacion | Upstream: FP8 UE8M0 + expertos MXFP4; este paquete: tablas sin perdida (0 bits de cuantizacion), formato SiOQ |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Tablas Engram `.bin` intercaladas por filas (264 B/row) + `engram-manifest.json` + `engram-token-map.bin`; pesos principales en safetensors en el repo upstream |
+| Formato de pesos | no disponible (libreria declarada: `tensorfold`; tamano de repo 202,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash es un transformer MoE multimodal con capacidad de vision, cuantizado en FP8 UE8M0 para los pesos densos y MXFP4 para los expertos. Incorpora un borrador especulativo integrado llamado DSpark, que permite decodificacion especulativa sin descargar un drafter separado; el paquete recomienda `TF_DSV41_DRAFT_TEMP_SCALE=0.8`. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO en la informacion proporcionada.
+No se ha publicado informacion sobre la arquitectura interna del checkpoint en la informacion disponible. El pipeline declarado en Hugging Face es `image-text-to-text`, lo que indica que el modelo acepta imagenes y texto como entrada y genera texto como salida, pero no se detalla si se trata de un transformer multimodal con encoder visual separado, un modelo unificado o una variante hibrida.
 
-La innovacion de este repositorio es el empaquetado Engram: las tablas de lookup de las capas 1 y 14 se extraen de forma byte-exacta de los shards 47-48 del upstream y se reorganizan en filas intercaladas para lectura mmap zero-copy desde NVMe. TensorFold realiza prefetch especulativo de las capas L0/L1/L14 durante la decodificacion, manteniendo las tablas fuera de la RAM cableada. El stack SiOQ aplica matvec SIMD de 4 columnas y cache de prefijo `.sioq-kv` en disco.
+Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO u otras tecnicas de alineacion, ni sobre innovaciones especificas (decodificacion especulativa, atencion lineal, etc.). El modelo base es `deepseek-ai/DeepSeek-V4.1-Flash`, pero la informacion proporcionada no incluye la model card ni las especificaciones de ese modelo base. La libreria de inferencia asociada es `tensorfold`, referenciada en el repositorio `gilby/TensorFold` (rama `sioq`).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 1.048.576 tokens.
-- Razonamiento y matematicas: el autor reporta 96/100 en gsm8k dentro de su suite de calidad.
-- Vision e image-text-to-text: pipeline declarado `image-text-to-text`, con flag `--vision` en el servido verificado.
-- Conocimiento general: 89/100 en mmlu y 20/20 en instrucciones segun la suite del autor.
-- Contexto largo: 8/8 en la categoria `long_context` de `quality_suite.py`.
-- Decodificacion especulativa integrada (DSpark) con paridad greedy de 0 bytes.
-- Soporte de modo thinking (la suite se ejecuta con `thinking=off`; existen etiquetas think en el modelo base).
-- Tool calling y capacidades de agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto condicionada por imagen (pipeline `image-text-to-text`).
+- Procesamiento multimodal de entrada imagen+texto segun el pipeline declarado.
+- Capacidades de razonamiento, codigo, matematicas o tool calling: no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta poblado en Hugging Face).
+- Modo de pensamiento (thinking), vision detallada, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local de DeepSeek-V4.1-Flash en Apple M3 Ultra o M5 Ultra: el paquete evita regenerar 188,8 GiB de tablas Engram y permite servir el modelo con los flags de TensorFold verificados por el autor.
-- Inferencia multimodal en estacion de trabajo: con `--vision` activo y contexto de 1M tokens, sirve para analisis de documentos largos con imagenes en un unico equipo.
-- Servicio concurrente de baja latencia: con `--parallel 4` el autor mide 71,76 tok/s en greedy con 4 streams, adecuado para prototipos de atencion o asistentes internos.
-- Evaluacion de calidad reproducible: la `quality_suite.py` de 228 items permite validar el despliegue contra los resultados de referencia (213/228) antes de pasar a produccion.
-- Reutilizacion de cache de prefijo: la recarga `.sioq-kv` en 9,75 ms para 4K tokens (13,1x de mejora en TTFT) sirve para escenarios con prompts repetidos, como RAG o clasificacion por lotes.
-- Investigacion sobre decodificacion especulativa: DSpark integrado y la paridad greedy de 0 bytes permiten estudiar el impacto de la especulacion sin drafter externo.
-- Almacenamiento en frio de pesos Engram: el layout NVMe con stall p99 de 0,406 ms es util para equipos con RAM unificada limitada que necesitan mantener el modelo completo accesible.
+- Evaluacion comparativa de checkpoints intermedios: el modelo puede usarse en experimentos controlados para medir la evolucion entre la iteracion `1017` y la `1214` de la serie DeepSeek-V4.1-Flash-engram, siempre que se disponga del framework `TensorFold` en la rama `sioq`.
+- Investigacion sobre modelos multimodales imagen-texto: al declarar pipeline `image-text-to-text`, sirve como punto de partida para estudiar el comportamiento de variantes derivadas de DeepSeek-V4.1-Flash en tareas de descripcion de imagenes o VQA, aunque sin datos publicados de rendimiento.
+- Reproducibilidad de experimentos: al estar etiquetado como `deprecated` y `moved`, es util para reproducir resultados obtenidos con la version `1017` antes de migrar a `1214`.
+- Pruebas de integracion con la libreria `tensorfold`: permite validar el soporte de la rama `sioq` de `gilby/TensorFold` sobre un checkpoint concreto antes de pasar a la version recomendada.
+- Analisis de licencias y trazabilidad: con licencia MIT y modelo base identificado, puede emplearse en estudios de cumplimiento sobre modelos derivados de DeepSeek-V4.1-Flash.
+- No se recomienda su uso en produccion: la propia model card indica que ha sido reemplazado por `unigilby/DeepSeek-V4.1-Flash-1214-engram`, por lo que cualquier despliegue nuevo deberia dirigirse a esa version.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por el autor en Apple M3 Ultra (512 GB, Metal 3.2) sirviendo el modelo upstream sin modificar junto con estas tablas:
-
-| Metrica | Resultado | Protocolo |
-|---|---:|---|
-| Decode T=1.0 c=1 frio (codigo / chat) | 41,08 / 35,98 tok/s | DSpark beta=0.8 |
-| Decode T=1.0 c=1 caliente (codigo / chat) | 43,32 / 38,94 tok/s | +13,8% / +17,3% |
-| Decode greedy T=0 c=1 (codigo / chat) | 56,33 / 46,56 tok/s | DSpark activo |
-| Decode greedy T=0 c=4 concurrente | 71,76 tok/s | +8,3% |
-| Prefill en streaming 4K / 8K / 16K | 379,5 / 462,2 / 515,1 tok/s | Metal 3.2 SIMD |
-| Stall NVMe Engram p99 | 0,406 ms | cache 4194304 |
-| Recarga de prefijo `.sioq-kv` 4K | 9,75 ms (13,1x) | 25,55 MiB, F_NOCACHE=1 |
-| Suite de calidad 228 items | 213/228 (93,4%) | T=0, thinking off |
-| gsm8k / mmlu / instrucciones / contexto largo | 96/100 / 89/100 / 20/20 / 8/8 | vision + paridad 0 bytes |
-| Divergencia KL / acuerdo top-1 | 0,0000 / 100,0% | extraccion byte-exacta de shards 47-48 |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Objetivo declarado: Apple M3 Ultra (512 GB, Metal 3.2 SIMD, sin NAX) y Apple M5 Ultra (512 GB, Metal 4.1 NAX).
-- Los pesos principales del modelo upstream no estan incluidos; el paquete Engram ocupa 188,834 GiB adicionales en disco NVMe.
-- Almacenamiento: se recomienda NVMe rapido por el prefetch especulativo; el autor reporta p99 de 0,406 ms con cache de 4 MiB.
-- No cabe en GPUs de consumo (RTX 4090, etc.) ni en configuraciones CUDA: el stack es especifico de Metal y Apple Silicon.
-- Despliegue: binario `tensorfold-dsv41` compilado con Zig 0.17.0 desde el repo `gilby/TensorFold` (rama `sioq-v08-release`), no compatible con vLLM, llama.cpp, Ollama o TGI segun la informacion disponible.
-- Variables clave de servido: `TF_DSV41_ASSETS`, `TF_DSV41_ENGRAM_DIR`, `TF_DSV41_ENGRAM_CACHE=4194304`, `TF_DSV41_DRAFT_TEMP_SCALE=0.8`, `TF_DSV41_LOOKUP_PLAN=1`.
-- Throughput y latencia: ver tabla de benchmarks (41-72 tok/s en decodificacion, 379-515 tok/s en prefill).
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 202,8 GB, lo que da una cota inferior del espacio en disco necesario para los pesos; la VRAM dependeria del tipo de cuantizacion, que no se especifica.
+- GPU recomendadas: no disponible. Con 202,8 GB de pesos, el modelo no cabe en GPUs de consumo (RTX 4090 con 24 GB, RTX 3090 con 24 GB) en su formato publicado; requeriria GPUs de centro de datos (A100 80 GB, H100 80 GB) o configuraciones multi-GPU, aunque este extremo no se confirma en la informacion disponible.
+- Cabe en GPU de consumo: no, segun el tamano del repositorio (202,8 GB), salvo cuantizacion agresiva no documentada.
+- Opciones de despliegue: la model card referencia `gilby/TensorFold` (rama `sioq`) como framework de inferencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-engram (este repo) | no disponible (solo tablas Engram) | 1.048.576 | 213/228 en suite propia; 41-72 tok/s en M3 Ultra | MIT | Hugging Face, requiere modelo base |
-| deepseek-ai/DeepSeek-V4.1-Flash (upstream) | no disponible | no disponible | referencia byte-exacta del paquete | segun upstream | Hugging Face |
-| unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-nax | no disponible | no disponible | packs SiOQ para M5/M3 Ultra | no disponible | Hugging Face |
-| unigilby/DeepSeek-V4.1-Flash-SiOQ-2.9bpw-nax | no disponible | no disponible | packs SiOQ a 2,9 bpw | no disponible | Hugging Face |
+| `unigilby/DeepSeek-V4.1-Flash-1017-engram` | no disponible | no disponible | MIT | deprecated / moved | Checkpoint beta reemplazado |
+| `unigilby/DeepSeek-V4.1-Flash-1214-engram` | no disponible | no disponible | no disponible en la informacion | vigente segun la model card | Version recomendada por el autor |
+| `deepseek-ai/DeepSeek-V4.1-Flash` | no disponible | no disponible | no disponible en la informacion | modelo base | Origen del que deriva el checkpoint |
 
-No se dispone de datos de benchmarks comparativos con modelos de otros autores en la informacion proporcionada.
+No se dispone de datos de parametros, contexto ni rendimiento para ninguno de los modelos comparados en la informacion proporcionada, por lo que la comparativa se limita a estado y trazabilidad.
 
 ## Limitaciones y advertencias
 
-- No contiene los pesos del modelo: es imprescindible descargar DeepSeek-V4.1-Flash desde el repo oficial; usarlo solo no produce inferencia.
-- Exclusivo de Apple Silicon con Metal; no hay soporte para CUDA, ROCm ni CPU generica en la informacion disponible.
-- Requiere compilar TensorFold con Zig 0.17.0 y, potencialmente, el componente MetalToolchain de Xcode.
-- Los resultados de rendimiento y calidad proceden de una unica configuracion de hardware (M3 Ultra) y de la suite del propio autor; no han sido replicados de forma independiente.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-10: madurez y soporte comunitario no verificados.
-- Riesgo de alucinacion y sesgos del modelo base: no documentados en la informacion proporcionada.
-- Idiomas soportados no declarados; el nombre del repo sugiere un enfoque en ingles (`-engram`), pero no se confirma.
-- La licencia MIT cubre este paquete de tablas; el uso comercial del modelo base queda sujeto a los terminos de DeepSeek.
-- El prefetch NVMe depende de la latencia del disco; en almacenamiento lento el stall p99 puede degradarse respecto al valor reportado.
+- Checkpoint obsoleto: la model card indica explicitamente que ha sido reemplazado por `unigilby/DeepSeek-V4.1-Flash-1214-engram`. No deberia usarse en nuevos desarrollos.
+- Sin datos de rendimiento: no hay benchmarks publicados, por lo que no es posible evaluar su calidad frente a alternativas.
+- Sin especificaciones de arquitectura ni de contexto: se desconoce el tamano real de parametros, la ventana de contexto y los idiomas soportados.
+- Dependencia de un framework especifico: la model card remite a `gilby/TensorFold` (rama `sioq`), lo que limita las opciones de despliegue estandar (vLLM, llama.cpp, Ollama, TGI no estan documentados).
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible; al ser un modelo multimodal sin benchmarks publicados, conviene tratarlo con cautela en cualquier escenario sensible.
+- Licencia: el checkpoint declara MIT, pero el modelo base `deepseek-ai/DeepSeek-V4.1-Flash` puede tener condiciones propias que no se detallan aqui; conviene revisar la licencia del modelo base antes de uso comercial.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1017-engram
+- Hugging Face: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1017-engram
+- Checkpoint recomendado: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-engram
+- Framework de inferencia: https://github.com/gilby/TensorFold/tree/sioq
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Repositorio TensorFold: https://github.com/gilby/TensorFold
-- Pack SiOQ L0: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-nax
-- Pack SiOQ 2.9bpw: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-SiOQ-2.9bpw-nax

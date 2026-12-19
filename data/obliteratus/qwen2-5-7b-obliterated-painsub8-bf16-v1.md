@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1 es una variante de pesos del modelo Qwen2.5-7B-Instruct de Alibaba, publicada por el usuario OBLITERATUS (autor del checkpoint: manitcor) en Hugging Face. Se trata de una edición estática en el espacio de pesos que aplica una modificación de subespacio de "dolor" de rango 8, una técnica de abliteración destinada a reducir el comportamiento de rechazo por defecto del modelo base. El checkpoint se distribuye en BF16 y conserva la arquitectura y la plantilla de chat del modelo original.
+Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1 es una variante derivada de Qwen/Qwen2.5-7B-Instruct obtenida mediante una edicion estatica del espacio de pesos (weight-space edit) con el metodo Pain-subspace de rango 8, generada con el tooling OBLITERATUS. El resultado es un checkpoint de 7.615.616.512 parametros en formato BF16 (15,2 GB) que reduce el comportamiento de rechazo por defecto del modelo base, manteniendo la arquitectura transformer densa y la plantilla de chat de Qwen2.5.
 
-El modelo hereda las características del Qwen2.5-7B-Instruct: arquitectura transformer densa con aproximadamente 7.615 millones de parámetros, ventana de contexto de 32.768 tokens (ampliable hasta 131.072 mediante RoPE scaling en el modelo base) y soporte multilingüe. La edición no requiere hooks en tiempo de ejecución, por lo que puede servirse con las mismas herramientas que el modelo base (vLLM, TGI, transformers).
+El modelo se publica como variante de investigacion para provenance, comparacion y trabajo futuro, no como un candidato de produccion. Su interes practico radica en que permite estudiar el efecto de ediciones de bajo rango en el espacio de pesos sobre el comportamiento de rechazo, sin necesidad de hooks en tiempo de ejecucion, y sobre una base ampliamente conocida y desplegable con vLLM o TGI.
 
-La relevancia de esta ficha es acotada: el propio autor la describe como una variante de investigación conservada por trazabilidad y comparación, no como un modelo listo para producción. No hay datos de benchmarks publicados en la información disponible, y el repositorio registra cero descargas y cero likes en el momento de la consulta.
+Al estar construido sobre Qwen2.5-7B-Instruct, hereda el contexto de 128.000 tokens, el soporte multilingue y la licencia Apache 2.0 del modelo original, aunque el autor no documenta verificaciones independientes de estas capacidades tras la edicion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2), basado en Qwen2.5-7B-Instruct |
+| Arquitectura | Transformer denso (Qwen2), derivado de Qwen2.5-7B-Instruct |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion del checkpoint (el base Qwen2.5-7B-Instruct soporta 32.768 tokens, ampliable a 131.072 con RoPE scaling) |
-| Tipos de cuantizacion | BF16 en el checkpoint publicado; no se documentan otras variantes |
-| Idiomas soportados | No disponible |
-| Licencia | Other (remite a la licencia del modelo base Qwen2.5-7B-Instruct) |
-| Formato de pesos | safetensors (BF16) |
+| Longitud de contexto | 128.000 tokens (heredada de Qwen2.5-7B-Instruct; no verificada en esta variante) |
+| Tipos de cuantizacion | BF16 nativo; cuantizaciones GGUF/AWQ/GPTQ no publicadas por el autor |
+| Idiomas soportados | No disponible en la model card (el base soporta mas de 29 idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16), repositorio de 15,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una edicion en el espacio de pesos del Qwen2.5-7B-Instruct, un transformer denso decoder-only. La modificacion aplicada es un "pain-subspace rank-8 variant", es decir, una proyeccion de rango 8 sobre un subespacio identificado durante el proceso de abliteracion. Esta tecnica, popularizada por herramientas como OBLITERATUS, identifica direcciones en el espacio de activaciones asociadas al comportamiento de rechazo y las elimina o atenua mediante una edicion estatica de los pesos. No se trata de un fine-tuning con datos adicionales ni de un proceso de RLHF o DPO: el autor no documenta entrenamiento posterior, sino una edicion directa de los tensores.
+La arquitectura es la de Qwen2.5-7B-Instruct: un transformer decoder-only denso con atencion por grupos (GQA), RoPE y ventana de contexto de 128.000 tokens. No hay cambios estructurales; la edicion se aplica de forma estatica sobre los pesos, sin hooks en runtime, mediante una proyeccion de rango 8 sobre el subespacio identificado como responsable del comportamiento de rechazo (Pain-subspace, rango 8).
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del proceso de seleccion del subespacio de rango 8. El autor indica que la edicion es estatica y que no requiere hooks en tiempo de ejecucion. La model card menciona que el checkpoint se genero con la herramienta OBLITERATUS o con el flujo de trabajo documentado de edicion directa de pesos, y que el repositorio incluye `PROVENANCE.json` con la revision base, el metodo y el estado de cualificacion, ademas de `UPLOAD-MANIFEST.json` con los hashes SHA-256 de los archivos de pesos.
+No se documentan datos de entrenamiento adicionales ni procesos de RLHF/DPO posteriores a la edicion. El checkpoint conserva el modelo base como referencia en `BASE_MODEL_CARD.md`, y el repositorio incluye `PROVENANCE.json` con autores, revision base, metodo y estado de cualificacion, asi como `UPLOAD-MANIFEST.json` con hashes SHA-256 de los ficheros de pesos. El autor clasifica el checkpoint como "research variant" y no presenta resultados verificados mas alla de la descripcion del metodo.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del Qwen2.5-7B-Instruct.
-- Razonamiento y resolucion de problemas de complejidad media.
-- Generacion de codigo y matematicas, con el nivel del modelo base de 7B.
-- Soporte de tool calling y function calling segun la plantilla de chat del modelo base.
-- Capacidades multilingues del modelo base (el checkpoint no documenta idiomas adicionales).
-- Comportamiento de rechazo reducido por defecto, lo que permite respuestas mas directas en escenarios de investigacion.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto conversacional en formato chat, usando la plantilla de Qwen2.5.
+- Razonamiento y resolucion de problemas de matematicas y logica heredados del base.
+- Generacion de codigo y soporte de tool calling / function calling (capacidades del base, no verificadas tras la edicion).
+- Capacidad multilingue del base (mas de 29 idiomas), no documentada explicitamente en esta variante.
+- Comportamiento de rechazo reducido por defecto, lo que permite respuestas mas directas en contextos de investigacion controlada.
+- Edicion estatica: no requiere hooks ni modificaciones en el runtime de inferencia.
+- Compatible con `trust_remote_code=true` cuando lo requiera el base.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el checkpoint permite comparar el comportamiento del modelo base frente a la variante abliterada en tareas de evaluacion de rechazos, util para estudiar como afecta la edicion de pesos a las politicas de seguridad.
-- Evaluacion de robustez de guardrails: sirve para probar si los filtros a nivel de aplicacion (policy gateways, clasificadores de salida) siguen funcionando cuando el modelo subyacente tiene menor tendencia al rechazo.
-- Despliegue controlado en entornos empresariales con prompts de sistema explicitos: el autor lo orienta a despliegues con operador, gateway de politicas y registro de auditoria, donde el control de contenido recae en la capa de aplicacion.
-- Generacion de codigo en pipelines internos: al conservar las capacidades del Qwen2.5-7B-Instruct, puede integrarse en herramientas de autocompletado o revision de codigo en entornos donde se controla el prompt de sistema.
-- Experimentos de destilacion y comparacion de checkpoints: util como punto de referencia en estudios que miden el impacto de ediciones en el espacio de pesos sobre tareas estandar.
-- Fine-tuning posterior sobre la variante: al ser un checkpoint BF16 compatible con transformers, puede servir como punto de partida para ajustes especificos, aunque la licencia "other" debe revisarse antes de cualquier uso comercial.
+- Investigacion sobre alineacion y seguridad: permite comparar el comportamiento de rechazo del checkpoint editado frente a Qwen2.5-7B-Instruct original en conjuntos de evaluacion controlados, aislando el efecto de una edicion de rango 8 en el espacio de pesos.
+- Evaluacion de tecnicas de abliteration: sirve como referencia reproducible para medir degradacion de capacidades (razonamiento, codigo, multilingue) tras una edicion Pain-subspace de rango 8.
+- Despliegue en entornos empresariales con system prompts explicitos: el autor lo orienta a despliegues con policy gateways y audit logging, donde el operador asume las guardas de aplicacion.
+- Generacion de codigo en pipelines internos: al heredar el soporte de tool calling del base, puede integrarse en flujos de CI/CD con validacion posterior, siempre que el operador controle las salidas.
+- Atencion al cliente automatizada en dominios acotados: el contexto de 128.000 tokens del base permite conversaciones multi-turno largas, aunque el autor no recomienda el checkpoint como ganador de produccion.
+- Estudio de provenance y reproducibilidad: el repositorio incluye `PROVENANCE.json` y hashes SHA-256, lo que facilita auditorias de cadena de custodia en proyectos de investigacion.
+- Comparacion de metodos de edicion: util como punto de comparacion frente a otras variantes abliterated del mismo base (por ejemplo, ediciones de distinto rango o direccion).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion "Verified Results" que solo repite la descripcion del metodo ("Pain-subspace rank-8 variant") sin cifras. No se deben asumir los resultados del Qwen2.5-7B-Instruct como propios de esta variante sin una evaluacion independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica "Verified Results: Pain-subspace rank-8 variant" sin cifras de MMLU, HumanEval, GSM8K ni comparativas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica se recomiendan 20-24 GB para contextos moderados.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto limitado.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o RTX 3090 (24 GB) en BF16 con contexto reducido; en GPUs de 16 GB seria necesario cuantizar, aunque el repositorio solo publica BF16.
-- Opciones de despliegue: vLLM (recomendado por el autor), TGI, transformers con `trust_remote_code=true` cuando lo requiera el modelo base, y llama.cpp/Ollama si se generan cuantizaciones GGUF a partir del checkpoint.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: aproximadamente 15,2 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica, 18-24 GB para inferencia con contexto moderado.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto corto; para contexto de 128.000 tokens se requiere hardware con mas memoria o tecnicas de KV cache comprimida.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en BF16 con contexto limitado; en GPUs de 16 GB solo mediante cuantizacion (no publicada por el autor, pero aplicable con herramientas estandar sobre el base).
+- Opciones de despliegue: vLLM (recomendado por el autor, con la precision y el paralelismo del base), TGI, transformers con `trust_remote_code=true`; llama.cpp/Ollama requeririan convertir los pesos a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1 | 7,6 B | No disponible en el checkpoint (base: 32.768) | Other | Hugging Face, 0 descargas | Variante de investigacion con rechazo reducido |
-| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 (ampliable a 131.072) | Qwen license | Hugging Face, ampliamente adoptado | Modelo base, con benchmarks publicados |
-| Otras variantes abliteradas de Qwen2.5-7B | 7,6 B | Segun variante | Variable | Hugging Face | Metodos de edicion distintos; comparacion directa no disponible |
+| Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1 | 7,6 B | 128.000 (heredado) | No disponible | Apache 2.0 | Hugging Face, 567 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 128.000 | Benchmarks publicados por Qwen | Apache 2.0 | Hugging Face, ampliamente desplegado |
+| Otras variantes abliterated de Qwen2.5-7B | 7,6 B | 128.000 (heredado) | No disponible | Apache 2.0 (heredada) | Hugging Face, comunidad |
 
-No se dispone de datos de rendimiento de esta variante que permitan una comparacion cuantitativa con alternativas.
+La comparativa se limita al base y a variantes de la misma familia; no se dispone de datos de rendimiento de esta variante para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- El autor la describe explicitamente como variante de investigacion, no como modelo listo para produccion.
-- El comportamiento de rechazo reducido implica mayor riesgo de generar contenido que el modelo base rechazaria; los guardrails de aplicacion son responsabilidad del operador.
-- Riesgo de alucinacion inherente al modelo base de 7B, sin evaluacion especifica en esta variante.
-- No se documentan sesgos medidos ni evaluaciones de seguridad sobre el checkpoint editado.
-- La licencia "other" remite a la licencia del Qwen2.5-7B-Instruct; es obligatorio revisar los terminos de uso aceptable antes de cualquier despliegue o redistribucion.
-- No hay datos de benchmarks, idiomas soportados ni contexto maximo verificados para esta variante concreta.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso en comunidad ni validacion externa.
-- La edicion de pesos es estatica; no se garantiza que el efecto de la abliteracion se mantenga tras fine-tuning adicional.
+- El autor la declara explicitamente como variante de investigacion, no como ganador de produccion.
+- Reduce el comportamiento de rechazo por defecto: puede generar contenido que el base rechazaria; el operador debe implementar guardas a nivel de aplicacion, policy gateways y audit logging.
+- No se han publicado verificaciones independientes de capacidades (razonamiento, codigo, multilingue) tras la edicion; es esperable cierta degradacion, pero no esta cuantificada.
+- Riesgo de alucinacion no evaluado en esta variante; se hereda el del base sin medicion especifica.
+- La model card no documenta idiomas soportados ni datos de sesgo; se asumen los del base.
+- Licencia Apache 2.0 heredada, pero el autor recomienda revisar los terminos de uso aceptable del modelo upstream antes de usar o redistribuir.
+- El metodo de edicion es estatico y no reversible en runtime; para volver al comportamiento original hay que usar el checkpoint base.
+- No se publican cuantizaciones oficiales; cualquier cuantizacion corre por cuenta del usuario y puede alterar el efecto de la edicion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OBLITERATUS/Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE
-- Herramienta OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
-- Model card del base preservada en el repo: `BASE_MODEL_CARD.md`
-- Metadatos de procedencia: `PROVENANCE.json` y `UPLOAD-MANIFEST.json` en el repositorio
+- Tooling OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
+- Documentacion del base en el repositorio: `BASE_MODEL_CARD.md`
+- Provenance: `PROVENANCE.json`
+- Hashes de pesos: `UPLOAD-MANIFEST.json`

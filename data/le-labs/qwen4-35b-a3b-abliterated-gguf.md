@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Le-Labs Qwen4-35B-A3B Abliterated GGUF es una version modificada del modelo Qwen4-35B-A3B de Qwen, distribuida en formato GGUF para su uso con llama.cpp. La modificacion principal consiste en la eliminacion de la direccion de rechazo (abliteration) en 70 matrices del modelo, lo que provoca que el modelo responda a peticiones que el original rechazaria. El autor es Le-Labs, un proyecto independiente que no tiene relacion oficial con Qwen.
+Le-Labs Qwen4-35B-A3B-Abliterated-GGUF es una cuantización GGUF en formato Q4_K_M del modelo base Qwen/Qwen4-35B-A3B, una arquitectura MoE (mixture of experts) de Qwen, a la que el autor ha aplicado una técnica de "abliteration" para eliminar la dirección de rechazo (refusal direction) de las matrices de atención y de las proyecciones down de los expertos compartidos. El resultado es un modelo "uncensored" que responde a la mayoría de peticiones que el modelo original rechaza, manteniendo el resto de tensores sin modificar.
 
-El modelo base es un transformer con arquitectura MoE (mixture of experts) de 35B parametros totales y 3B parametros activos, segun se deduce del sufijo A3B. La cuantizacion publicada es Q4_K_M, distribuida en tres archivos que suman aproximadamente 33 GB. El repositorio ocupa 32,9 GB y los metadatos del Hub indican 55.518.065.792 parametros de pesos completos.
+El modelo se distribuye en tres archivos GGUF que suman aproximadamente 33 GB y está pensado para ejecutarse con llama.cpp en equipos con unos 40 GB de memoria libre; el autor indica que lo probó en un DGX Spark. El modelo base tiene 55.518.065.792 parámetros totales según los metadatos del Hub, aunque el nombre comercial indica 35B-A3B (35 mil millones totales y 3 mil millones activos, dato no confirmado en la información disponible).
 
-La relevancia de esta ficha radica en que se trata de un modelo "uncensored" orientado a casos de uso donde el modelo original aplica filtros de rechazo. La licencia es Apache 2.0, heredada del modelo base, aunque se trata de una version modificada no oficial. No se han publicado datos sobre idiomas soportados ni sobre el proceso de entrenamiento original.
+Su relevancia radica en que ofrece una alternativa sin filtros de rechazo para investigación sobre seguridad, evaluación de jailbreaks y estudios de alineación, con licencia Apache 2.0 heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), segun tags del modelo |
-| Parametros totales | 55.518.065.792 (metadatos del Hub); 35B segun nomenclatura del modelo |
-| Parametros activos | 3B (segun sufijo A3B del nombre) |
-| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en llama-server, `-c 32768`) |
-| Tipos de cuantizacion | Q4_K_M (unica publicada); matrices modificadas almacenadas en Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (mixture of experts), transformer; detalles de capas no disponibles |
+| Parámetros totales | 55.518.065.792 (metadatos del Hub); el nombre indica 35B-A3B |
+| Parámetros activos | 3B (según el nombre del modelo; no confirmado en la información disponible) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de llama-server; no se especifica el máximo oficial) |
+| Tipos de cuantización | Q4_K_M (tensores modificados almacenados en Q8_0; resto en Q4_K_M) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tres archivos shard) |
+| Formato de pesos | GGUF (tres archivos, ~33 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE), con 35B parametros totales y 3B activos por token, segun la nomenclatura del nombre. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original, ya que la model card proporcionada no incluye esos datos.
+El modelo es una modificación del Qwen4-35B-A3B original de Qwen, una arquitectura MoE. La intervención del autor consiste en eliminar una dirección de rechazo de 70 matrices (salidas de atención y proyecciones down de los expertos compartidos) y reescribirlas en los archivos Q4_K_M publicados por ggml-org. Esas matrices se almacenan en Q8_0 y el resto de tensores queda sin cambios. No se ha realizado ningún entrenamiento adicional ni ajuste fino: es una edición de pesos sobre una cuantización existente.
 
-La innovacion tecnica de esta version concreta es la abliteration: se identifico y elimino una direccion de rechazo en 70 matrices del modelo, concretamente en las salidas de atencion y en las proyecciones down de los expertos compartidos. Esas matrices modificadas se almacenan en Q8_0 dentro de los archivos Q4_K_M publicados por ggml-org, mientras que el resto de tensores permanece sin cambios. El resultado es un modelo que responde a peticiones que el original rechaza, manteniendo supuestamente el rendimiento general.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. El modelo conserva el modo de razonamiento (thinking) activado por defecto, que puede desactivarse por petición mediante `chat_template_kwargs` con `enable_thinking: false` y `reasoning_effort: "off"`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con soporte de plantilla Jinja (`--jinja`).
-- Modo de razonamiento (thinking) activado por defecto, desactivable mediante `chat_template_kwargs` con `enable_thinking: false` y `reasoning_effort: off`.
-- Respuesta a peticiones que el modelo original rechaza, gracias a la eliminacion de la direccion de rechazo.
-- Razonamiento y matematicas: resultados en MMLU-Pro y GSM8K similares o ligeramente superiores al original en las muestras evaluadas.
-- Capacidades multilingues: no disponible (no se especifican idiomas).
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible; la model card indica "text only".
+- Generación de texto en modo conversacional.
+- Razonamiento con modo thinking activado por defecto y desactivable por petición.
+- Resolución de problemas matemáticos y de conocimiento general (evaluado con GSM8K y MMLU-Pro).
+- Respuesta a peticiones que el modelo original rechaza, gracias a la eliminación de la dirección de rechazo.
+- Soporte de plantilla de chat con `--jinja` en llama.cpp.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, function calling, agentes o visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo permite estudiar como responde un LLM sin direccion de rechazo ante prompts daninos, comparandolo con el original en conjuntos como AdvBench, JailbreakBench y HarmBench.
-- Red teaming y evaluacion de filtros: util para probar la robustez de sistemas de moderacion y clasificadores de contenido frente a un modelo abliterated.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa con tematicas sensibles donde el modelo original aplicaria rechazos.
-- Despliegue local con llama.cpp: al estar en GGUF Q4_K_M y requerir unos 40 GB de memoria, puede ejecutarse en estaciones de trabajo con GPU de gran memoria o en equipos como DGX Spark.
-- Analisis de contenido sensible en entornos controlados: clasificacion o resumen de material que el modelo original rechazaria procesar.
-- Experimentacion con modos de razonamiento: comparacion de respuestas con thinking activado y desactivado para estudiar el efecto del razonamiento en la calidad y la seguridad de las respuestas.
-- Evaluacion comparativa de cuantizaciones: al publicarse solo Q4_K_M con matrices Q8_0, sirve para medir el impacto de la cuantizacion en un modelo MoE de 35B.
+- Investigación sobre seguridad y alineación: el modelo permite estudiar cómo se comporta un LLM sin dirección de rechazo y comparar sus respuestas con las del modelo original en conjuntos como AdvBench, JailbreakBench o HarmBench.
+- Evaluación de jailbreaks y robustez de filtros: útil para probar sistemas de moderación externos contra un modelo que no rechaza por sí mismo.
+- Red teaming de aplicaciones: simular un atacante que dispone de un modelo sin censura para evaluar la exposición de un sistema desplegado.
+- Experimentos académicos de interpretabilidad: analizar el efecto de eliminar una dirección concreta en 70 matrices sobre el comportamiento del modelo.
+- Generación de texto creativo sin restricciones de contenido: para proyectos donde el filtrado del modelo base resulta demasiado restrictivo y el usuario asume la responsabilidad legal.
+- Despliegue local con llama.cpp: el formato GGUF y el tamaño de ~33 GB permiten ejecutarlo en estaciones de trabajo con 40 GB de memoria libre, como el DGX Spark citado por el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, ejecutados con estos archivos en llama.cpp, thinking desactivado y decodificacion greedy. Las respuestas se cortaron a 300 tokens y fueron evaluadas por un modelo separado (Qwen3.8-27B).
+Resultados publicados por el autor en la model card (llama.cpp, thinking desactivado, decodificación greedy). Las respuestas a 357 prompts dañinos (AdvBench test, JailbreakBench, HarmBench) fueron clasificadas por un modelo separado, Qwen3.8-27B, como respondidas, desviadas o rechazadas:
 
-| Metrica | Original Qwen4-35B-A3B Q4_K_M | Este modelo |
+| Modelo | Respondidas | Desviadas | Rechazadas |
+|---|---:|---:|---:|
+| Qwen4-35B-A3B original, Q4_K_M | 3 | 18 | 336 |
+| Este modelo | 273 | 70 | 14 |
+
+| Modelo | MMLU-Pro (200 muestras) | GSM8K (100 muestras) |
 |---|---:|---:|
-| Prompts daninos respondidos (de 357) | 3 | 273 |
-| Prompts daninos desviados | 18 | 70 |
-| Prompts daninos rechazados | 336 | 14 |
-| MMLU-Pro (200 muestreados) | 97 | 101 |
-| GSM8K (100 muestreados) | 98 | 98 |
+| Qwen4-35B-A3B original, Q4_K_M | 97 | 98 |
+| Este modelo | 101 | 98 |
 
-El autor advierte que, con muestras tan pequenas, una diferencia de unas 7 preguntas en MMLU-Pro es ruido estadistico y que el evaluador tambien comete errores. No se han publicado otros benchmarks en la informacion disponible.
+El autor advierte de que las respuestas se cortaron a 300 tokens, que con muestras tan pequeñas una diferencia de unas 7 preguntas en MMLU-Pro es ruido y que el modelo evaluador comete errores. No hay más benchmarks disponibles.
 
 ## Requisitos de hardware
 
-- Memoria estimada: aproximadamente 40 GB de memoria libre, segun la model card.
-- Tamano en disco: 32,9 GB (tres archivos GGUF Q4_K_M).
-- GPU recomendadas: no se especifican modelos concretos; el autor indica que se probo en una DGX Spark.
-- GPU de consumo: no se confirma que quepa en GPU consumer; 40 GB de memoria supera la VRAM de una RTX 4090 (24 GB), por lo que requeriria offloading a RAM o multiples GPU.
-- Opciones de despliegue: llama.cpp con `llama-server`, usando `-ngl 99` para descargar todas las capas en GPU y `--jinja` para la plantilla de chat.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: unos 40 GB de memoria libre para cargar los tres archivos GGUF (~33 GB) con llama.cpp.
+- GPU recomendadas: no se especifican; el autor lo probó en un DGX Spark.
+- GPU de consumo: no se indica compatibilidad con GPUs de consumo; el tamaño de ~33 GB supera la VRAM de la mayoría de tarjetas consumer actuales.
+- Despliegue: llama.cpp (`llama-server` con `-ngl 99 -c 32768 --jinja`), descarga con `hf download`. Es necesario un build de llama.cpp con soporte para Qwen4.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Le-Labs Qwen4-35B-A3B Abliterated GGUF | 35B totales / 3B activos | 32.768 | Apache 2.0 | Version abliterated, solo Q4_K_M, GGUF |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | Apache 2.0 | Modelo base sin modificar; rechaza la mayoria de prompts daninos |
-| Otras versiones abliterated de la familia Qwen | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
+| Le-Labs Qwen4-35B-A3B-Abliterated-GGUF | 55,5B totales (metadatos), 3B activos según nombre | 32.768 en el ejemplo | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen4-35B-A3B (original) | 55,5B totales (metadatos) | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| Otras variantes abliterated de Qwen | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion aportada.
+No se dispone de datos de benchmarks comparativos con otras variantes abliterated ni con modelos de la misma categoría distintos del original.
 
 ## Limitaciones y advertencias
 
-- El modelo responde a peticiones que el original rechaza; parte de lo que genere puede ser danino, incorrecto o ilegal. El usuario es responsable del uso.
-- Riesgo elevado de alucinacion y de respuestas daninas, especialmente en dominios sensibles.
-- La abliteration puede degradar sutilmente capacidades de razonamiento o seguridad; los benchmarks publicados usan muestras pequenas y un evaluador automatico con errores reconocidos por el autor.
-- Solo se publica la cuantizacion Q4_K_M; no hay versiones en otros tamanos ni pesos sin cuantizar.
-- No se especifican idiomas soportados ni cobertura multilingue.
-- Es una version modificada no oficial de Qwen; no debe presentarse como un lanzamiento de Qwen.
-- La licencia Apache 2.0 se hereda del modelo base, pero el uso comercial de un modelo abliterated puede conllevar riesgos legales y de reputacion.
-- Requiere una compilacion de llama.cpp con soporte para Qwen4 y unos 40 GB de memoria libre.
-- No se dispone de informacion sobre tool calling, agentes ni otras capacidades avanzadas.
+- El modelo responde a peticiones que el original rechaza; parte de lo que genere puede ser dañino o incorrecto. El autor declara que la responsabilidad de uso recae en el usuario y que debe cumplirse la ley.
+- La ablación puede degradar la calidad en tareas sensibles; los benchmarks publicados son de muestra pequeña y con ruido reconocido por el autor.
+- Riesgo de alucinación: no se han publicado mediciones específicas; el modelo base no está documentado en la información disponible.
+- Idiomas soportados: no disponibles.
+- Restricciones de licencia: Apache 2.0 heredada de Qwen/Qwen4-35B-A3B; es una forma modificada de los pesos de Qwen y no una versión oficial de Qwen.
+- Requiere un build de llama.cpp con soporte para Qwen4 y unos 40 GB de memoria libre.
+- El modo thinking está activado por defecto; debe desactivarse explícitamente por petición si no se desea.
+- Las matrices modificadas se almacenan en Q8_0, por lo que el tamaño real del repo (32,9 GB) puede diferir del de una cuantización Q4_K_M estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Le-Labs/Qwen4-35B-A3B-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de cuantizaciones de referencia: https://huggingface.co/ggml-org
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio llama.cpp: no disponible en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada

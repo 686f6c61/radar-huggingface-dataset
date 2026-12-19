@@ -2,85 +2,84 @@
 
 ## Resumen
 
-VoiceTwin engine es un paquete de pesos ONNX para síntesis de voz (text-to-speech) con clonación de voz, derivado íntegramente de Chatterbox-Turbo ONNX de Resemble AI. No se ha reentrenado ni modificado el valor de ningún peso: el autor (akborimranfortest) solo ha adaptado algunos grafos para que el modelo pueda ejecutarse en el navegador mediante ONNX Runtime Web, usando WebGPU para el modelo de lenguaje y WebAssembly para el resto de componentes. El resultado es un motor TTS que clona una voz a partir de unos 10 segundos de audio de referencia y funciona en local en el dispositivo del usuario.
+VoiceTwin engine es un paquete de pesos ONNX derivado de Chatterbox-Turbo ONNX de Resemble AI, publicado por el usuario akborimranfortest para alimentar la aplicación web VoiceTwin. Su propósito es la síntesis de voz con clonación de voz a partir de aproximadamente 10 segundos de audio de referencia, ejecutándose íntegramente en el navegador del visitante mediante ONNX Runtime Web: WebGPU para el modelo de lenguaje y WebAssembly para el resto de componentes.
 
-El repositorio, de 1,0 GB, contiene los ficheros del modelo base cuantizados en 4 bits (q4 y q4f16), el encoder de voz, el decoder condicional, la tabla de embeddings en fp16 y el tokenizador. La relevancia de esta ficha es doble: por un lado documenta una adaptación técnica concreta de grafos ONNX para entornos web sin soporte de operadores específicos (`GatherBlockQuantized`); por otro, advierte de que se trata de un artefacto de soporte para una demo de Space, no de un modelo con benchmarks propios ni con garantías de producción.
+No se trata de un modelo entrenado desde cero ni de un ajuste fino: todos los pesos provienen del modelo base de Resemble AI (licencia MIT, revisión `d21799bd0354adb85e348b8a0442a8405110a2cf`) y no se han reentrenado ni modificado en valor. Los cambios son exclusivamente de compatibilidad de operadores para WebAssembly, sustituyendo `GatherBlockQuantized` por una tabla fp16 con `Gather` y `Cast`, y fijando `MatMulNBits` con `accuracy_level=4`.
 
-La licencia es MIT, heredada del modelo original, y el único idioma declarado es el inglés. La ficha se basa exclusivamente en la model card y en los metadatos de Hugging Face; no hay información sobre arquitectura interna, datos de entrenamiento ni evaluación.
+El repositorio ocupa 1,0 GB e incluye el modelo de lenguaje en dos variantes cuantizadas (q4f16 para GPU y q4 para WebAssembly), el codificador de voz, el decodificador condicional, el embedding de tokens en fp16 y el tokenizador. Es relevante para desarrolladores que necesiten inferencia TTS con clonación de voz en cliente, sin servidor ni GPU dedicada, y con soporte de WebGPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de Chatterbox-Turbo ONNX; componentes separados: language model, speech encoder, conditional decoder, embed_tokens) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
+| Arquitectura | No disponible (derivada de Chatterbox-Turbo; componentes: language model, speech encoder, conditional decoder, embed_tokens) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | q4, q4f16 (4 bits); embeddings en fp16 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | q4f16 (WebGPU) y q4 (WebAssembly, con `MatMulNBits` `accuracy_level=4`); embeddings en fp16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (ejecutable con onnxruntime y onnxruntime-web) |
+| Formato de pesos | ONNX (onnxruntime, onnxruntime-web, WebGPU y WebAssembly) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura interna del modelo base ni sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es la estructura de despliegue: el modelo se distribuye como varios grafos ONNX independientes (modelo de lenguaje, encoder de voz, decoder condicional y tabla de embeddings) más el tokenizador. Esta separación permite asignar el modelo de lenguaje a la GPU vía WebGPU y ejecutar el resto en WebAssembly.
+El paquete no documenta la arquitectura interna del modelo base más allá de la descomposición en componentes que se observa en los ficheros: un modelo de lenguaje (`language_model_q4f16` y `language_model_q4`), un codificador de voz (`speech_encoder_q4`), un decodificador condicional (`conditional_decoder_q4`), una tabla de embeddings de tokens en fp16 (`embed_tokens_fp16`) y un `tokenizer.json`. El pipeline declarado es text-to-speech con clonación de voz, y el modelo base es `ResembleAI/chatterbox-turbo-ONNX`.
 
-La innovación técnica documentada es la adaptación de los grafos para el entorno web: en los ficheros q4 (language model, speech encoder y conditional decoder) se sustituyó el operador `GatherBlockQuantized` por una tabla fp16 combinada con `Gather` y `Cast`, porque WebAssembly no soporta dicho operador; además se fijó `MatMulNBits` con `accuracy_level=4`. El autor indica que verificó las tablas sustituidas contra las originales, obteniendo los mismos tokens de voz y la misma transcripción (Whisper) para la misma entrada. Los ficheros q4f16 (usados en GPU) y embed_tokens_fp16 se mantienen sin cambios. No se ha reentrenado nada.
+No se proporciona información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. Las únicas modificaciones respecto al modelo base son de compatibilidad con ONNX Runtime Web: en los ficheros q4 se sustituye el operador `GatherBlockQuantized` (no disponible en WebAssembly) por una tabla fp16 con `Gather` y `Cast`, y se configura `MatMulNBits` con `accuracy_level=4`. El autor indica que las tablas sustituidas se verificaron contra las originales, obteniendo los mismos tokens de voz y la misma transcripción (Whisper) para la misma entrada.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en inglés.
+- Síntesis de voz (text-to-speech) en inglés.
 - Clonación de voz a partir de aproximadamente 10 segundos de audio de referencia.
-- Ejecución íntegra en el navegador del usuario mediante ONNX Runtime Web, sin servidor de inferencia.
-- Aceleración por GPU en el navegador vía WebGPU para el modelo de lenguaje, con fallback a WebAssembly para el resto de componentes.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de voz para el clonado.
-- Capacidad multilingüe: no disponible (solo inglés declarado).
+- Ejecución íntegra en navegador mediante ONNX Runtime Web: WebGPU para el modelo de lenguaje y WebAssembly para el resto de componentes.
+- Dos variantes de cuantización para adaptarse a distintos backends de ejecución (GPU vía WebGPU y CPU vía WebAssembly).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de voz para clonación.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Demos de clonación de voz en el navegador: el modelo permite construir una aplicación web en la que el visitante graba unos 10 segundos de su voz y genera locuciones con ella sin enviar audio a un servidor, lo que reduce riesgos de privacidad.
-- Prototipado de interfaces de accesibilidad: lectura en voz alta de contenido web con una voz personalizada del propio usuario, ejecutada localmente en el dispositivo.
-- Pruebas de concepto de TTS sin backend: equipos que quieran evaluar un pipeline TTS completo sin montar infraestructura de inferencia, aprovechando que el motor corre en WebGPU/WebAssembly.
-- Investigación sobre despliegue ONNX en el navegador: el repositorio sirve como referencia de cómo sustituir operadores no soportados (`GatherBlockQuantized`) y ajustar `MatMulNBits` para WebAssembly.
-- Generación de audio para contenido en inglés en entornos con requisitos de privacidad: al no salir el audio del cliente, encaja en escenarios donde no se permite subir muestras de voz a la nube.
-- Validación de calidad de cuantización q4 frente a q4f16: comparar los dos conjuntos de ficheros en la misma app permite medir la degradación de la voz clonada según el backend (GPU frente a CPU).
+- Clonación de voz en aplicaciones web sin backend: el modelo se carga en el navegador y genera voz a partir de unos 10 segundos de audio del usuario, evitando enviar datos biométricos a un servidor y reduciendo costes de infraestructura.
+- Generación de narraciones personalizadas en el cliente: integrable en herramientas de accesibilidad o lectura de contenidos donde el usuario aporta su propia voz de referencia y el texto se sintetiza localmente.
+- Prototipado de interfaces de voz en el navegador: útil para demos y validaciones de UX de asistentes o avatares parlantes sin desplegar servicios TTS.
+- Aplicaciones educativas o de idiomas: práctica de pronunciación o generación de material audio con una voz de referencia autorizada, ejecutándose en el dispositivo del estudiante.
+- Contenido para creadores con consentimiento: generación de locuciones con la propia voz del creador desde el navegador, con la ventaja de que el audio de referencia no sale del equipo.
+- Integración en extensiones o aplicaciones Electron/PWA: al ser ONNX y funcionar con WebGPU/WebAssembly, puede empaquetarse en clientes de escritorio basados en web sin dependencias nativas adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona una verificación cualitativa: con las tablas sustituidas se obtienen los mismos tokens de voz y la misma transcripción (Whisper) que con las originales para la misma entrada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 1,0 GB, pero no se detalla el reparto entre componentes ni el pico de memoria en ejecución.
-- GPU recomendadas: no disponible. El diseño apunta a WebGPU en el navegador, por lo que la GPU del cliente debe soportar WebGPU; no se especifican modelos concretos.
-- ¿Cabe en GPU de consumo? No disponible con cifras; al ejecutarse en el navegador del visitante, la viabilidad depende del soporte de WebGPU del dispositivo.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU y WebAssembly) según la model card; onnxruntime en entornos nativos sería teóricamente posible al ser ficheros ONNX, pero no está documentado por el autor.
-- Latencia y throughput: no disponibles.
+- Tamaño del repositorio: 1,0 GB, lo que implica una descarga inicial considerable para una aplicación web; conviene cachear los ficheros en el navegador.
+- VRAM estimada para inferencia: no disponible de forma explícita; el uso de q4f16 en el modelo de lenguaje sugiere que la variante WebGPU está pensada para GPUs de consumo, pero no se aportan cifras.
+- GPU recomendadas: no disponible; el backend WebGPU es compatible con GPUs de navegador (integradas y dedicadas), sin lista de modelos validados.
+- Cabe en GPU de consumo: previsiblemente sí en el caso de WebGPU, pero no se documenta compatibilidad ni rendimiento por modelo concreto.
+- Opciones de despliegue: ONNX Runtime Web (WebGPU y WebAssembly) en navegador; también puede ejecutarse con onnxruntime en otros entornos, aunque el paquete está optimizado para el navegador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| VoiceTwin engine (este) | No disponible | No disponible | Inglés | MIT | ONNX (q4/q4f16) | Adaptación web de Chatterbox-Turbo; sin benchmarks |
-| ResembleAI/chatterbox-turbo-ONNX | No disponible | No disponible | No disponible en la información | MIT (según la model card de este repo) | ONNX | Modelo base original; este repo deriva de él |
-| Alternativas TTS de código abierto | No disponible | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
+| VoiceTwin engine (este repo) | No disponible | No disponible | en | MIT | ONNX (WebGPU/WebAssembly) | Hugging Face, 0 descargas, 0 likes |
+| ResembleAI/chatterbox-turbo-ONNX (modelo base) | No disponible | No disponible | No disponible en la informacion | MIT | ONNX | Hugging Face (modelo base de referencia) |
+| Otras alternativas TTS con clonacion | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información suficiente para comparar parámetros, contexto ni rendimiento con alternativas de la misma categoría.
+La única comparación documentada es con su modelo base, del que hereda pesos y licencia; las diferencias se limitan a la compatibilidad de operadores para WebAssembly y a la organización de ficheros para la aplicación web.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de soporte para una demo (Space VoiceTwin), no un modelo con evaluación publicada; no hay benchmarks ni métricas de calidad.
-- Solo admite inglés; no hay soporte multilingüe declarado.
-- Riesgo de uso indebido en clonación de voz: el autor advierte explícitamente de clonar únicamente la propia voz o voces con permiso.
-- La adaptación de grafos (sustitución de `GatherBlockQuantized`, `MatMulNBits` con `accuracy_level=4`) puede introducir diferencias numéricas frente al modelo original; la verificación del autor es cualitativa (tokens y transcripción), no una evaluación exhaustiva.
-- El rendimiento depende del soporte de WebGPU del navegador y del dispositivo del usuario; no se documentan requisitos mínimos ni latencias.
-- Licencia MIT heredada: permite uso comercial, pero conviene revisar las condiciones del modelo base y las implicaciones legales del clonado de voz en la jurisdicción de uso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento continuado.
-- No hay información sobre sesgos, alucinaciones (en el sentido de artefactos de audio) ni robustez ante entradas adversas.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- El modelo está pensado para clonación de voz: existe riesgo de uso indebido (suplantación, deepfakes). El autor advierte explícitamente de clonar únicamente la propia voz o voces con permiso.
+- No se han publicado métricas de calidad, latencia ni evaluaciones objetivas; no hay benchmarks que permitan comparar su rendimiento con otros sistemas TTS.
+- Riesgo de alucinación o artefactos en la síntesis de voz: no se documenta evaluación de inteligibilidad, naturalidad ni robustez ante textos largos o atípicos.
+- Licencia MIT: permite uso comercial, pero los derechos de autoría original son de Resemble AI y conviene conservar la atribución.
+- El repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; es un artefacto reciente y de autor individual, sin garantías de mantenimiento.
+- La ejecución en navegador depende de soporte de WebGPU y WebAssembly en el cliente; en dispositivos sin WebGPU se usará la variante WebAssembly, con rendimiento no documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/akborimranfortest/voicetwin-engine
+- Repositorio en Hugging Face: https://huggingface.co/akborimranfortest/voicetwin-engine
 - Modelo base: https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX
-- Demo (Space VoiceTwin): https://huggingface.co/spaces/akborimranfortest/VoiceTwin
-- Revisión del modelo base citada: `d21799bd0354adb85e348b8a0442a8405110a2cf`
+- Aplicación web VoiceTwin: https://huggingface.co/spaces/voicetwin/app

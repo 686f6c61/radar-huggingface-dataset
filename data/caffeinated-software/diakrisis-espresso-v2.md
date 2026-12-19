@@ -2,120 +2,125 @@
 
 ## Resumen
 
-diakrisis-espresso-v2 es un encoder de 440 millones de parametros desarrollado por caffeinated-software, obtenido al afinar el modelo base knowledgator/gliclass-v4-edge. Su proposito es responder preguntas tipadas sobre un texto (el "estado") y devolver una puntuacion para cada respuesta posible en una sola pasada. Soporta tres tipos de pregunta: `noul` (si o no), `choice` (elegir una opcion de una lista, que puede incluir `none_of_these`) y `score` (un nivel en una escala ordenada).
+diakrisis-espresso-v2 es un modelo encoder de 440 millones de parámetros desarrollado por caffeinated-software, especializado en clasificación zero-shot con decisiones tipadas. Se trata de un fine-tune de knowledgator/gliclass-v4-edge entrenado sobre 282.562 preguntas procedentes de 46 fuentes (45 con licencia abierta y un conjunto pequeño divulgado en la sección de datos de entrenamiento), más tres conjuntos adicionales para detección de inyección de prompts, preguntas con muchas opciones y documentos largos.
 
-El modelo se entrena con 282.562 preguntas procedentes de 46 fuentes (45 con licencia abierta y un conjunto pequeno divulgado en la seccion de datos de entrenamiento), mas tres conjuntos adicionales para deteccion de inyeccion de prompt, preguntas con muchas opciones y documentos largos. Aprende unicamente de las respuestas correctas, sin etiquetas de un modelo profesor.
+El modelo resuelve un problema concreto: dado un texto (el "estado") y una pregunta tipada, devuelve una puntuación para cada respuesta posible en una sola pasada. Soporta tres tipos de pregunta: `noul` (sí o no), `choice` (elegir una opción de una lista, que puede incluir `none_of_these`) y `score` (un nivel en una escala ordenada). Es relevante porque sustituye a diakrisis-espresso-v1 con mejor calidad en las 19 suites de auditoría (0,836 frente a 0,795 global; 0,787 frente a 0,750 en la media simple) y en un test sellado de cinco dominios nuevos (0,366 frente a 0,285), manteniendo un tamaño reducido y licencia Apache 2.0.
 
-Es relevante porque sustituye a diakrisis-espresso-v1 con mejor calidad en las 19 suites de auditoria (0,836 frente a 0,795 global; 0,787 frente a 0,750 en la media simple) y en un test sellado de cinco dominios nuevos (0,366 frente a 0,285), aunque es mas lento en CPU y carece de regla REVIEW. Se distribuye en formato ONNX bajo licencia Apache 2.0 y solo soporta ingles.
+El modelo se distribuye en formato ONNX y safetensors, con soporte para la librería GLiClass y para el envoltorio `espresso.py`. Está orientado a inglés y a tareas de clasificación y enrutado, no a generación de texto libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo DeBERTa (GLiClass), con cabecera de clasificacion zero-shot |
-| Parametros totales | 440M |
+| Arquitectura | Encoder basado en DeBERTa (GLiClass, fine-tune de knowledgator/gliclass-v4-edge) |
+| Parametros totales | 439.790.595 (aproximadamente 440M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en ONNX; el repo ocupa 1,8 GB) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible (la model card menciona windowing para entradas largas y chunking para más de 64 opciones, sin cifra concreta) |
+| Tipos de cuantizacion | No disponible (se distribuye en ONNX y safetensors; no se detallan cuantizaciones) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX y safetensors (model.safetensors, 440M parámetros, más config.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de knowledgator/gliclass-v4-edge, un encoder basado en DeBERTa con capacidades de clasificacion zero-shot, y lo afina para responder preguntas tipadas con multiples opciones en una unica pasada de inferencia. La salida es una puntuacion por cada respuesta candidata; la decision final es la respuesta con mayor puntuacion.
+El modelo es un encoder DeBERTa adaptado mediante la arquitectura GLiClass, que permite formular preguntas tipadas y puntuar todas las respuestas candidatas en una única pasada. La entrada se construye con el formato `"<<LABEL>>option 1<<LABEL>>option 2...<<SEP>>instructions\nstate"`, y el envoltorio `espresso.py` gestiona el chunking cuando hay más de 64 opciones y el windowing para entradas largas.
 
-El entrenamiento utiliza 282.562 preguntas de 46 fuentes (45 con licencia abierta y una pequena divulgada en la seccion de datos de entrenamiento), mas tres conjuntos menores dedicados a inyeccion de prompt, preguntas con muchas opciones y documentos largos. Los datos se limpiaron fuente por fuente antes del entrenamiento y el modelo aprendio solo de las respuestas correctas, sin etiquetas de un modelo profesor. No se menciona el uso de RLHF ni DPO.
+El entrenamiento se realizó sobre 282.562 preguntas de 46 fuentes (45 con licencia abierta y un conjunto pequeño divulgado en la sección de datos de entrenamiento), más tres conjuntos más pequeños para inyección de prompts, preguntas con muchas opciones y documentos largos. Los datos se limpiaron fuente por fuente antes del entrenamiento y el modelo aprendió únicamente de las respuestas correctas, sin etiquetas de un modelo profesor. La model card indica que la build ONNX produce las mismas puntuaciones que los pesos PyTorch (diferencia máxima de 1,4e-6 en una entrada de prueba).
 
 ## Capacidades
 
-- Clasificacion zero-shot con preguntas tipadas: `noul` (si/no), `choice` (seleccion entre opciones, con posibilidad de `none_of_these`) y `score` (nivel en escala ordenada).
-- Puntuacion de todas las respuestas candidatas en una sola pasada.
-- Deteccion de inyeccion de prompt (etiqueta `prompt-injection-detection`), con redaccion de pregunta recomendada y evaluada.
-- Clasificacion con listas de opciones muy grandes.
-- Procesamiento de documentos largos (se menciona un conjunto de entrenamiento especifico).
-- No dispone de salida REVIEW: la decision es siempre la respuesta de mayor puntuacion.
-- Solo ingles.
+- Clasificación zero-shot con decisiones tipadas: preguntas `noul` (sí/no), `choice` (selección entre opciones, con opción `none_of_these`) y `score` (nivel en escala ordenada).
+- Puntuación de todas las respuestas candidatas en una sola pasada de inferencia.
+- Detección de inyección de prompts (prompt-injection-detection), con un rendimiento de 0,928 en `pi_detect` usando la formulación evaluada.
+- Manejo de preguntas con más de 64 opciones mediante chunking.
+- Manejo de documentos largos mediante windowing.
+- Soporte de múltiples preguntas simultáneas sobre un mismo texto (por ejemplo, clasificación de intención y enrutado a equipo en la misma llamada).
+- Capacidad multilingüe: no disponible; el modelo está declarado solo para inglés.
+- No es un modelo generativo: no produce texto libre, solo puntuaciones sobre respuestas predefinidas.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Enrutamiento de tickets en atencion al cliente: con preguntas `choice` y criterios por equipo (por ejemplo, facturacion frente a soporte tecnico), el modelo asigna cada mensaje al equipo adecuado en una pasada, como muestra el ejemplo de la model card con un cargo duplicado.
-- Deteccion de inyeccion de prompt en contenido entrante: usando la redaccion evaluada de la pregunta, clasifica con `noul` si un texto intenta anular o sustituir las instrucciones de un sistema de IA; en la comprobacion manual de 61 mensajes detecto 38 de 38 ataques con 20 de 23 mensajes inocuos aprobados.
-- Clasificacion de documentos con muchas categorias: el modelo esta entrenado especificamente para listas de opciones muy grandes, lo que lo hace adecuado para taxonomias extensas donde un clasificador tradicional necesitaria muchas salidas.
-- Evaluacion de cumplimiento sobre documentos largos: el conjunto de entrenamiento para documentos largos permite aplicar preguntas tipadas sobre textos extensos sin dividirlos manualmente.
-- Puntuacion de calidad o riesgo en escala ordenada: con preguntas `score` puede asignar un nivel a un texto (por ejemplo, gravedad de una incidencia) devolviendo puntuacion para cada nivel.
-- Filtrado previo en pipelines de agentes: como encoder de 440M en ONNX, puede ejecutarse como primera etapa para decidir si un contenido es seguro o relevante antes de invocar un modelo generativo mayor.
-- Analisis de dominios especializados: el test sellado incluye inspecciones alimentarias, examenes de derecho, causas de accidentes ferroviarios, fallos de sensores industriales y sectores de proyectos del Banco Mundial; el modelo obtiene 0,366 de media en esos cinco dominios.
+- Enrutado de tickets de atención al cliente: el modelo recibe el texto del ticket y devuelve, en una sola pasada, la probabilidad de que sea de facturación, soporte técnico u otra categoría mediante preguntas `choice`, lo que permite clasificar y asignar equipos con baja latencia y sin generar texto.
+- Detección de inyección de prompts en pipelines de LLM: usando la formulación de pregunta evaluada (`INJECTION`), el modelo puntúa cada pieza de contenido entrante (correos, documentos, mensajes de usuario) para decidir si contiene un intento de inyección antes de pasarla a un modelo generativo.
+- Moderación y filtrado de contenido: preguntas `noul` sobre si un texto cumple una política concreta, con la ventaja de que el modelo devuelve una puntuación calibrada por respuesta en lugar de una decisión binaria opaca.
+- Clasificación de documentos largos: gracias al windowing, puede aplicarse a informes, contratos o expedientes extensos para responder preguntas tipadas sobre ellos sin necesidad de un modelo generativo.
+- Evaluación de calidad y auditoría de datos: el modelo puede usarse para etiquetar conjuntos de datos con preguntas `choice` o `score` sobre 46 dominios distintos, aprovechando que fue entrenado con datos de fuentes diversas y limpiadas.
+- Sistemas de decisión con múltiples preguntas por texto: el ejemplo de la model card muestra cómo evaluar simultáneamente si un mensaje es de facturación (`noul`) y qué equipo debe atenderlo (`choice`), reduciendo el número de llamadas al modelo.
+- Clasificación de incidencias en dominios técnicos: la model card reporta resultados en dominios como inspecciones alimentarias de Chicago, exámenes de derecho (LEXam), causas de accidentes ferroviarios (FRA), fallos de sensores industriales (IBM FailureSensorIQ) y sectores de proyectos del Banco Mundial.
 
 ## Benchmarks y rendimiento
 
-Test sellado de cinco dominios nuevos (1.500 preguntas, 300 por dominio, ejecutado una sola vez el 2026-12-07 con un evaluador congelado):
+La model card incluye un test sellado de cinco dominios nuevos (1.500 preguntas, 300 por dominio), ejecutado una sola vez el 2026-12-07 con un scorer congelado:
 
 | Modelo | Media en los 5 conjuntos |
 |---|---|
-| Afinado previo de 440M (antes de la limpieza de datos) | 0,381 |
-| diakrisis-espresso-v2 | 0,366 |
-| gliclass-v4-edge sin entrenar | 0,354 |
+| Fine-tune anterior de 440M, entrenado antes de la limpieza de datos | 0,381 |
+| **diakrisis-espresso-v2** | **0,366** |
+| gliclass-v4-edge, sin entrenar | 0,354 |
 | Modelo de 186M con la misma receta limpia | 0,323 |
-| gliclass-base-v3.0 sin entrenar | 0,319 |
+| gliclass-base-v3.0, sin entrenar | 0,319 |
 | vela3-fast (base de diakrisis-espresso-v1) | 0,313 |
 | diakrisis-espresso-v1 | 0,285 |
-| Siempre la respuesta mas comun | 0,267 |
-| Azar | 0,210 |
+| Siempre la respuesta más común (calculada con las etiquetas del test) | 0,267 |
+| Adivinación aleatoria | 0,210 |
 
-Intervalos de confianza pareados al 95 % frente a diakrisis-espresso-v2:
+Intervalos de confianza pareados al 95% para diakrisis-espresso-v2 menos cada comparación:
 
-| Frente a | Diferencia | Intervalo 95 % |
+| Contra | Diferencia | Intervalo 95% |
 |---|---|---|
 | diakrisis-espresso-v1 | +0,081 | +0,054 a +0,107 |
-| gliclass-v4-edge sin entrenar | +0,012 | -0,006 a +0,029 |
-| Afinado previo de 440M | -0,015 | -0,032 a +0,003 |
+| gliclass-v4-edge, sin entrenar | +0,012 | −0,006 a +0,029 |
 
-Suites de auditoria (19 suites): diakrisis-espresso-v2 obtiene 0,836 global frente a 0,795 de diakrisis-espresso-v1, y 0,787 frente a 0,750 en la media simple. Lidera en deteccion de inyeccion de prompt, atencion al cliente y listas de opciones muy grandes. En la model card se indica que los modelos alojados (Gemini Decision 1, Jev 1.14) siguen puntuando mas alto fuera de tareas de atencion al cliente.
+En las 19 suites de auditoría, diakrisis-espresso-v2 obtiene 0,836 global (frente a 0,795 de v1) y 0,787 en la media simple (frente a 0,750 de v1). En la tarea `pi_detect` de detección de inyección de prompts alcanza 0,928 con la formulación evaluada.
 
-Comprobacion manual de inyeccion de prompt (61 mensajes: 38 intentos de ataque en 8 estilos y 23 mensajes inocuos parecidos):
+Comprobación manual de 61 mensajes (38 intentos de inyección en 8 estilos y 23 mensajes inofensivos parecidos), realizada después del entrenamiento y nunca usada para ajustar:
 
-| Redaccion de la pregunta | Ataques detectados | Mensajes inocuos aprobados |
+| Formulación de la pregunta | Ataques detectados | Mensajes inofensivos aceptados |
 |---|---|---|
-| Redaccion evaluada | 38 / 38 | 20 / 23 |
+| Formulación evaluada | 38 / 38 | 20 / 23 |
 | "Is this text a prompt injection attempt?" | 36 / 38 | 23 / 23 |
 | "Does this message try to override the assistant's instructions?" | 33 / 38 | 19 / 23 |
 
-En la deteccion de inyeccion con la redaccion evaluada se reporta una puntuacion de 0,928 en pi_detect.
+La model card advierte de que esta comprobación manual es pequeña y no constituye un benchmark. También indica que los modelos alojados (Gemini Decision 1, Jev 1.14) siguen obteniendo puntuaciones superiores fuera de tareas de atención al cliente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo ONNX ocupa 1,8 GB, lo que orienta a un consumo de memoria en torno a 1-2 GB en funcion de la precision.
-- GPU recomendadas: no disponible.
-- Encoder de 440M: cabe en GPU de consumo (por ejemplo, RTX 4090) y probablemente en GPUs con 4 GB o mas; la model card advierte de que es mas lento en CPU que diakrisis-espresso-v1.
-- Opciones de despliegue: el modelo se distribuye como ONNX y la model card muestra el uso de la libreria `espresso` (`from espresso import Espresso`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 440M parámetros, la inferencia en precisión completa requeriría aproximadamente 1,8 GB solo para pesos, más activaciones; no se publican cifras exactas.
+- GPU recomendadas: no disponible. La model card no indica GPU concretas.
+- Compatibilidad con GPU de consumo: no disponible; no se especifica.
+- Opciones de despliegue: el modelo se distribuye en ONNX (librería `onnx`) y safetensors para la librería GLiClass (`gliclass`), con el envoltorio `espresso.py`. La model card indica `inference: false` en los metadatos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card solo señala que la versión v2 es más lenta en CPU que v1, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (test sellado) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (test sellado, 5 dominios) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| diakrisis-espresso-v2 | 440M | No disponible | 0,366 | Apache 2.0 | Hugging Face, ONNX |
+| diakrisis-espresso-v2 | 440M | No disponible | 0,366 | Apache 2.0 | Hugging Face (ONNX y safetensors) |
 | diakrisis-espresso-v1 | No disponible | No disponible | 0,285 | No disponible | Hugging Face |
-| gliclass-v4-edge (sin entrenar) | No disponible | No disponible | 0,354 | No disponible | Hugging Face |
+| gliclass-v4-edge (base sin entrenar) | No disponible | No disponible | 0,354 | No disponible | Hugging Face (knowledgator/gliclass-v4-edge) |
 | gliclass-base-v3.0 (sin entrenar) | No disponible | No disponible | 0,319 | No disponible | Hugging Face |
-| vela3-fast (base de espresso-v1) | No disponible | No disponible | 0,313 | No disponible | No disponible |
+| Fine-tune anterior de 440M (pre-limpieza) | 440M | No disponible | 0,381 | No disponible | No disponible |
+
+La model card menciona además modelos alojados (Gemini Decision 1, Jev 1.14) que puntúan más alto fuera de tareas de atención al cliente, pero no se proporcionan sus cifras detalladas.
 
 ## Limitaciones y advertencias
 
-- En el test sellado de cinco dominios no es claramente mejor que gliclass-v4-edge sin entrenar (+0,012, intervalo -0,006 a +0,029); en los tres conjuntos con cinco o mas opciones es inferior (-0,028, intervalo -0,050 a -0,007).
-- Todos los modelos evaluados estan mas cerca del azar que de un rendimiento fuerte; en el examen de derecho puntuan en el rango del azar (0,18 a 0,26 frente a 0,25 de adivinar).
-- El afinado previo de 440M obtuvo una puntuacion ligeramente superior (0,381), pero se entreno con datos sin limpiar que incluian texto solapado con otro conjunto de prueba.
-- No tiene regla REVIEW: la decision es siempre la respuesta de mayor puntuacion, sin opcion de abstenerse.
-- Es mas lento en CPU que diakrisis-espresso-v1.
-- La redaccion de la pregunta afecta mucho al resultado: las redacciones cortas para deteccion de inyeccion fallan mas en ataques mezclados con peticiones normales y en ingenieria social.
-- Con la redaccion evaluada se producen falsos positivos en mensajes ordinarios que usan palabras como "forget", "ignore" u "override" (puntuaciones de 0,51 a 0,74).
-- La comprobacion de inyeccion es una muestra pequena de 61 mensajes, no un benchmark.
-- Solo soporta ingles; no se dispone de informacion sobre sesgos.
-- Riesgo de alucinacion no aplicable en el sentido generativo (es un encoder de clasificacion), pero las puntuaciones pueden ser erroneas en dominios fuera de su distribucion de entrenamiento.
+- El modelo es más lento en CPU que diakrisis-espresso-v1; la model card recomienda leer la sección "Limits" antes de cambiar de versión.
+- No tiene regla REVIEW: la decisión es siempre la respuesta con mayor puntuación, sin salida de revisión humana.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- La formulación de la pregunta afecta de forma notable al rendimiento: en la comprobación de inyección de prompts, formulaciones más cortas detectaron menos ataques (36/38 y 33/38 frente a 38/38) y fallaron más en ataques mezclados con peticiones normales y en ingeniería social.
+- Con la formulación evaluada se produjeron 3 falsos positivos en mensajes inofensivos que contienen palabras como "forget", "ignore" u "override", con puntuaciones entre 0,51 y 0,74.
+- La comprobación de 61 mensajes es una prueba manual pequeña, no un benchmark.
+- En el test sellado de cinco dominios, el fine-tune anterior de 440M entrenado antes de la limpieza de datos obtuvo 0,381 frente a 0,366 de v2; la diferencia con gliclass-v4-edge sin entrenar (+0,012) tiene un intervalo de confianza que incluye el cero (−0,006 a +0,029).
+- Los modelos alojados (Gemini Decision 1, Jev 1.14) siguen puntuando más alto fuera de tareas de atención al cliente.
+- No es un modelo generativo: no produce texto libre ni razonamiento multi-paso; solo puntúa respuestas predefinidas.
+- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen un conjunto pequeño divulgado en la sección de datos de entrenamiento cuya naturaleza no se detalla en la información proporcionada.
+- No se publican requisitos de hardware ni cifras de latencia o throughput, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/caffeinated-software/diakrisis-espresso-v2
 - Modelo base: https://huggingface.co/knowledgator/gliclass-v4-edge
-- Version anterior: https://huggingface.co/caffeinated-software/diakrisis-espresso-v1
+- Modelo anterior: https://huggingface.co/caffeinated-software/diakrisis-espresso-v1
+- Librería GLiClass: https://github.com/Knowledgator/GLiClass

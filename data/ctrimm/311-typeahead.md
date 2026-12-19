@@ -2,55 +2,54 @@
 
 ## Resumen
 
-311 Typeahead es un modelo de autocompletado para servicios municipales 311: dado un prefijo de texto que un residente empieza a escribir ("trash not pick", "street light ou"), sugiere el tipo de solicitud oficial correcto antes de que termine de teclear. Lo desarrolla Cory Trimm (usuario ctrimm) y se publica bajo licencia CC BY 4.0 para los pesos y MIT para el codigo.
+311-typeahead es un modelo de autocompletado (typeahead) para servicios municipales 311, desarrollado por Cory Trimm. Su funcion es sugerir el tipo oficial de solicitud ciudadana mientras la persona escribe una descripcion parcial, por ejemplo "trash not pick" o "street light ou". No es una red neuronal: combina TF-IDF de n-gramas de caracteres con regresion logistica y un mecanismo de enmascarado por ciudad en la inferencia.
 
-No es un transformer: es un clasificador TF-IDF de n-gramas de caracteres (`char_wb`, 3-5 gramos, tf sublineal, norma L2, 80.000 caracteres) combinado con regresion logistica, podado a las 2.000 caracteristicas mas relevantes por clase (29.509 caracteristicas finales). Se entrena sobre registros abiertos 311 de Bloomington (Indiana, 43 servicios) y Louisville (Kentucky, 34 servicios), con aumentacion de prefijos y enmascaramiento por ciudad en inferencia.
-
-Su relevancia esta en el enfoque: en un programa de 21 experimentos, este modelo deliberadamente simple supero a un MiniLM afinado, una char-CNN, CANINE, fastText y reranking con cross-encoder. Ademas, la inferencia completa corre en el navegador (modelo de 2,73 MB, ~0,91 MB comprimido con gzip) sin que ninguna pulsacion salga del dispositivo.
+El modelo se entreno con registros abiertos de 311 de Bloomington (Indiana, 43 servicios) y Louisville (Kentucky, 34 servicios), con aumento de prefijos y corrupcion de erratas. Su relevancia practica reside en que se ejecuta integramente en el navegador (model.json ocupa 2,73 MB, unos 0,91 MB comprimido con gzip) y en que, segun el autor, supero en su programa de 21 experimentos a alternativas mas complejas como MiniLM ajustado, char-CNN, CANINE, fastText y reranking con cross-encoder.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TF-IDF de n-gramas de caracteres (`char_wb`, 3-5 gramos) + regresion logistica |
-| Parametros totales | no disponible (modelo basado en caracteristicas, 29.509 caracteristicas tras poda) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de prefijos, no generativo) |
-| Tipos de cuantizacion | no aplica; exportacion en JSON (`model.json`, 2,73 MB, ~0,91 MB gzip) |
-| Idiomas soportados | ingles (en) |
-| Licencia | CC BY 4.0 (pesos y documentacion); MIT (codigo) |
-| Formato de pesos | JSON (`311-typeahead-tfidf-lr/v1`), con `typeahead.js` para inferencia |
+| Arquitectura | TF-IDF de n-gramas de caracteres (`char_wb`, 3-5 gramos, tf sublineal, norma L2, 80.000 caracteristicas) + regresion logistica, podada a 2.000 caracteristicas por clase (29.509 en total) |
+| Parametros totales | No disponible (modelo lineal; no se expresa en parametros de red neuronal) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada a nivel de prefijo de texto, sin ventana de contexto definida) |
+| Tipos de cuantizacion | No aplica; el modelo se distribuye como `model.json` (2,73 MB, ~0,91 MB gzip) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC BY 4.0 para pesos y documentacion; MIT para el codigo |
+| Formato de pesos | `model.json`, formato `311-typeahead-tfidf-lr/v1` (especificado en TRAINING.md) |
 
 ## Arquitectura y entrenamiento
 
-El modelo vectoriza el texto de entrada como n-gramas de caracteres a nivel de palabra (`char_wb`, entre 3 y 5 gramos) con frecuencia de termino sublineal y normalizacion L2, limitado a 80.000 caracteristicas. Sobre esa representacion entrena una regresion logistica multiclase, que despues se poda a las 2.000 caracteristicas mas relevantes por clase, quedando 29.509 caracteristicas en el modelo exportado. En inferencia aplica enmascaramiento por ciudad: la softmax se restringe a los servicios de la ciudad del residente.
+El modelo es un clasificador lineal: vectoriza el texto con TF-IDF de n-gramas de caracteres (`char_wb`, 3 a 5 gramos, frecuencia de termino sublineal, normalizacion L2, 80.000 caracteristicas) y aplica regresion logistica. Tras el entrenamiento se poda a las 2.000 caracteristicas mas relevantes por clase, quedando 29.509 caracteristicas en el modelo exportado. En la inferencia se aplica enmascarado por ciudad: la softmax se restringe a los servicios de la ciudad del residente, lo que segun el autor aporta +6,2 puntos de Recall@1.
 
-Los datos de entrenamiento son registros abiertos 311 de Bloomington (43 servicios) y Louisville (34 servicios), aumentados con prefijos: 558.551 ejemplos de prefijo derivados de 93.735 descripciones, con aproximadamente un 20% corrompidos con errores tipograficos. Todo el texto libre de residentes se anonimizo (redaccion de PII) antes del entrenamiento. El autor documenta que el enmascaramiento por ciudad aporto +6,2 puntos de Recall@1 por si solo, y que por debajo de unos 13 caracteres tecleados conviene sugerir un tema amplio (aspecto) en lugar de un servicio exacto: a 3-4 caracteres, la sugerencia por aspecto supera en +18 puntos a la de servicio exacto. La inferencia en JavaScript replica scikit-learn con una paridad del 100% en top-1 y top-5 sobre 5.000 prefijos reservados, con una diferencia maxima de probabilidad de 4,7e-6.
+El entrenamiento parte de 93.735 descripciones de registros abiertos de 311 de Bloomington y Louisville, aumentadas con prefijos hasta generar 558.551 ejemplos de prefijo, de los cuales aproximadamente el 20 % fueron corrompidos con erratas. Todo el texto libre de los residentes se sometio a redaccion de datos personales (PII) antes del entrenamiento y no se redistribuye. La inferencia en JavaScript replica scikit-learn con una paridad del 100 % en top-1 y top-5 sobre 5.000 prefijos reservados, con una diferencia maxima de probabilidad de 4,7e-6. Para prefijos cortos (menos de ~13 caracteres) el modelo ofrece tambien puntuaciones de "aspecto" o tema amplio, derivadas de sumar las probabilidades de servicio dentro de cada aspecto; a 3-4 caracteres, sugerir un tema supera en +18 puntos a sugerir un servicio exacto.
 
 ## Capacidades
 
-- Clasificacion de texto para autocompletado: sugiere tipos de solicitud 311 a partir de prefijos parciales.
-- Sugerencia por aspecto (tema amplio) para entradas muy cortas, sumando probabilidades de servicio dentro de cada aspecto.
-- Enmascaramiento por ciudad: restringe las predicciones a los servicios de la ciudad indicada en inferencia.
-- Tolerancia a errores tipograficos (entrenado con ~20% de prefijos corrompidos).
-- Inferencia local en navegador sin dependencias (`typeahead.js`, ~50 lineas) y sin enviar pulsaciones al servidor.
-- No soporta tool calling, agentes, vision, audio ni generacion de texto; es exclusivamente un clasificador.
+- Autocompletado de tipos de solicitud 311 a partir de prefijos parciales de texto.
+- Clasificacion de texto en servicios municipales concretos (43 en Bloomington, 34 en Louisville).
+- Sugerencia de temas o aspectos amplios para entradas cortas mediante `predictAspects`.
+- Enmascarado por ciudad en inferencia para restringir las sugerencias a los servicios de la jurisdiccion indicada.
+- Tolerancia a erratas aprendida mediante aumento de datos con corrupcion (~20 % de los ejemplos de prefijo).
+- Ejecucion local en el navegador sin dependencias (typeahead.js, ~50 lineas), sin enviar pulsaciones fuera del dispositivo.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Autocompletado en portales 311: integrar `typeahead.js` y `model.json` en el formulario web municipal para sugerir el tipo de solicitud mientras el residente escribe, con toda la inferencia en el cliente.
-- Sugerencia por tema en entradas cortas: usar `predictAspects` cuando el usuario solo ha tecleado 3-4 caracteres, mostrando categorias amplias en lugar de servicios exactos.
-- Reduccion de clasificaciones erroneas: el enmascaramiento por ciudad evita que un residente de Louisville reciba un servicio que solo existe en Bloomington.
-- Despliegue en ayuntamientos con recursos limitados: al ser un JSON de 2,73 MB y no requerir GPU ni servidor de inferencia, se puede servir como fichero estatico.
-- Base para reentrenamiento local: el repositorio incluye `TRAINING.md` con el esquema de datos, la anonimizacion, el particionado, la aumentacion, el barrido de poda y la evaluacion para entrenar con los registros de otra ciudad.
-- Prototipado de civic-tech: el espacio de demo en Hugging Face permite evaluar el comportamiento con prefijos reales antes de integrarlo.
-- Investigacion sobre clasificacion de texto corto: referencia de que un modelo TF-IDF + regresion logistica puede superar a alternativas neuronales en esta tarea concreta.
+- Formularios web de 311 en ayuntamientos: el modelo sugiere el tipo de solicitud mientras el ciudadano escribe, reduciendo la eleccion manual entre decenas de categorias y la tasa de solicitudes mal clasificadas.
+- Portales de atencion ciudadana con privacidad reforzada: al ejecutarse en el navegador, las pulsaciones no salen del dispositivo, lo que encaja con requisitos de proteccion de datos en administraciones publicas.
+- Aplicaciones moviles de bajo ancho de banda: el modelo pesa 2,73 MB sin comprimir (~0,91 MB gzip) y no requiere backend de inferencia, por lo que es viable en conexiones lentas o entornos sin GPU.
+- Clasificacion previa de solicitudes en el back office: para textos ya completos, la salida top-5 (R@5 de 0,6311 en la evaluacion reservada) puede priorizar la revision humana de solicitudes entrantes.
+- Enrutado de temas para entradas muy cortas: con `predictAspects` se puede ofrecer un menu de temas amplios cuando el ciudadano solo ha escrito 3-4 caracteres, donde la prediccion de servicio exacto tiene un techo bajo (~0,30 R@1).
+- Adaptacion a nuevos municipios: el repositorio incluye TRAINING.md con el esquema de datos, redaccion de PII, particionado, aumento, barrido de poda y evaluacion para reentrenar con los registros propios de otra ciudad.
+- Demostraciones y prototipos de civic-tech: la demo en Hugging Face Spaces y el codigo MIT permiten integrar el autocompletado en prototipos sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados en el holdout privado (13.099 descripciones, 77.890 prefijos, particionado por descripcion unica), modelo exportado con enmascaramiento por ciudad:
+Evaluacion en holdout privado (no publicado): 13.099 descripciones reservadas y 77.890 prefijos, particionados por descripcion unica. Modelo exportado con enmascarado por ciudad:
 
-| Longitud del prefijo | Recall@1 | n |
+| Longitud de prefijo | Recall@1 | n |
 |---|---:|---:|
 | 3-4 caracteres | 0,2408 | 13.318 |
 | 5-7 caracteres | 0,2695 | 13.065 |
@@ -58,43 +57,43 @@ Resultados en el holdout privado (13.099 descripciones, 77.890 prefijos, partici
 | 13-20 caracteres | 0,3684 | 13.197 |
 | 21-35 caracteres | 0,5044 | 13.316 |
 | 21+ caracteres | 0,7086 | 12.070 |
-| **Global** | **0,3973** (R@3 0,5550; R@5 0,6311) | 77.890 |
+| Global | 0,3973 (R@3 0,5550; R@5 0,6311) | 77.890 |
 
-Por ciudad, Recall@1 global: Bloomington 0,4274; Louisville 0,3794. Recall@1 por aspecto: 0,5235 global y 0,4030 a 3-4 caracteres. El modelo completo sin podar alcanza 0,4032.
+Otros datos reportados: Recall@1 global por ciudad de 0,4274 en Bloomington y 0,3794 en Louisville; Recall@1 de aspecto de 0,5235 global y 0,4030 a 3-4 caracteres; el modelo completo sin podar obtiene 0,4032 frente a 0,3973 del podado. El autor indica que en un programa de 21 experimentos este modelo supero a un MiniLM ajustado, un char-CNN, CANINE, fastText y reranking con cross-encoder, aunque no se publican las cifras de esas comparaciones.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no requiere GPU.
-- Inferencia en navegador: `model.json` (2,73 MB, ~0,91 MB gzip) mas `typeahead.js` (~50 lineas, sin dependencias).
-- CPU: cualquier dispositivo capaz de ejecutar JavaScript moderno; el coste por pulsacion es el de una multiplicacion dispersa sobre 29.509 caracteristicas.
-- Despliegue: fichero estatico servido por HTTP (CDN, hosting estatico) o empaquetado en la propia aplicacion web.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor indica unicamente que puntua cada pulsacion localmente.
-- Alternativa en servidor: el modelo se puede reproducir con scikit-learn usando el mismo pipeline, aunque no se documenta un endpoint de inferencia listo para produccion.
+- VRAM: no requiere GPU; la inferencia es CPU pura en el navegador o en servidor.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier dispositivo con navegador: el artefacto es `model.json` de 2,73 MB (~0,91 MB gzip) y `typeahead.js` de ~50 lineas sin dependencias.
+- Opciones de despliegue: JavaScript en cliente (integracion directa via `loadModel`, `predict`, `predictAspects`); en servidor puede replicarse con scikit-learn, ya que la paridad con la implementacion JS es del 100 % en top-1 y top-5.
+- Latencia y throughput: no se publican cifras de latencia ni de peticiones por segundo; el autor indica que la puntuacion se hace localmente en cada pulsacion de tecla.
 
 ## Comparativa con modelos similares
 
-La model card cita los modelos evaluados en el programa de 21 experimentos, pero no publica sus cifras individuales, por lo que la comparacion numerica no esta disponible.
-
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento frente a 311-typeahead | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| 311 Typeahead | TF-IDF + regresion logistica | no disponible (29.509 caracteristicas) | no aplica | R@1 global 0,3973 | CC BY 4.0 / MIT | Hugging Face + GitHub |
-| MiniLM afinado | Transformer | no disponible | no disponible | superado por 311 Typeahead (sin cifra publicada) | no disponible | no disponible |
-| CANINE | Transformer sin tokenizador | no disponible | no disponible | superado por 311 Typeahead (sin cifra publicada) | no disponible | no disponible |
-| fastText | Bolsa de n-gramas + embedding | no disponible | no disponible | superado por 311 Typeahead (sin cifra publicada) | no disponible | no disponible |
+| 311-typeahead | TF-IDF char n-gram + regresion logistica | No aplica (modelo lineal) | No disponible | Referencia (R@1 global 0,3973) | CC BY 4.0 (pesos) / MIT (codigo) | Hugging Face + GitHub |
+| MiniLM ajustado | Transformer encoder | No disponible en la informacion | No disponible | Inferior segun el autor (sin cifras publicadas) | No disponible | No disponible |
+| char-CNN | Red neuronal convolucional sobre caracteres | No disponible en la informacion | No disponible | Inferior segun el autor (sin cifras publicadas) | No disponible | No disponible |
+| CANINE | Transformer encoder sobre caracteres | No disponible en la informacion | No disponible | Inferior segun el autor (sin cifras publicadas) | No disponible | No disponible |
+| fastText | Clasificador de texto con bolsas de n-gramas | No disponible en la informacion | No disponible | Inferior segun el autor (sin cifras publicadas) | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Evaluacion con prefijos sinteticos: son truncamientos de descripciones reservadas, no registros reales de pulsaciones.
-- Texto escrito por personal o teleoperadores: muchas descripciones de entrenamiento no las tecleo un residente, lo que puede sesgar la distribucion.
-- Solo dos ciudades y solo ingles: no conoce los servicios de otras ciudades; hay que reentrenar con registros propios.
-- La ciudad debe conocerse en inferencia para aplicar el enmascaramiento.
-- Techo duro en prefijos cortos (~0,30 de Recall@1 a 3-4 caracteres) porque prefijos identicos tienen etiquetas verdaderas distintas.
-- No se publica texto de residentes ni del holdout; el texto de entrenamiento se anonimizo antes de usarse y no se redistribuye.
-- No es un modelo generativo: no responde preguntas, no razona y no admite tool calling.
-- Licencia: los pesos son CC BY 4.0, lo que exige atribucion; el codigo es MIT. Verificar la compatibilidad con el uso comercial previsto y citar el trabajo segun `CITATION.cff`.
+- Evaluacion con prefijos sinteticos: las metricas provienen de truncar descripciones reservadas, no de registros reales de pulsaciones de teclado.
+- Texto escrito por personal o por operadores telefonicos: muchas descripciones de entrenamiento no fueron tecleadas por residentes, lo que puede sesgar la distribucion hacia un estilo administrativo.
+- Solo dos ciudades y solo ingles: el modelo no conoce los servicios de otras jurisdicciones; es necesario reentrenar con registros propios.
+- La ciudad debe conocerse en inferencia para aplicar el enmascarado; sin ese dato el comportamiento cambia.
+- Techo duro en prefijos cortos: alrededor de 0,30 de Recall@1 a 3-4 caracteres, porque prefijos identicos tienen etiquetas verdaderas distintas.
+- No se publican textos de residentes ni del holdout; el texto de entrenamiento se redacto para eliminar PII y no se redistribuye.
+- Licencia: pesos y documentacion bajo CC BY 4.0 (uso comercial permitido con atribucion) y codigo bajo MIT; es necesario citar el trabajo segun CITATION.cff.
+- No es un modelo generativo ni conversacional: no admite tool calling, agentes, vision ni razonamiento multi-paso.
+- No se han publicado cifras de latencia, throughput ni de los experimentos comparativos con MiniLM, char-CNN, CANINE, fastText y cross-encoder.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ctrimm/311-typeahead
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/ctrimm/311-typeahead-demo
 - Codigo, demo y guia de entrenamiento: https://github.com/ctrimm/311-typeahead-demo
+- Pagina del proyecto: https://corytrimm.com/311-typeahead/

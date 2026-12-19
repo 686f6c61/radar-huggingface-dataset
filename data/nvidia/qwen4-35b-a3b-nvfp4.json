@@ -29,9 +29,9 @@
     "modelopt",
     "region:us"
   ],
-  "likes": 238,
+  "likes": 260,
   "downloads_30d": 6679,
-  "trending_score": 143,
+  "trending_score": 147,
   "parameters": 39858509681,
   "parameters_human": "39.86B",
   "storage_bytes": 53293816469,
@@ -59,17 +59,17 @@
     {
       "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
       "url": "https://www.nvidia.com/",
-      "snippet": "NVIDIA invents the GPU and drives advances in AI, HPC, gaming, creative design, autonomous vehicles, and robotics."
-    },
-    {
-      "title": "Nvidia — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Nvidia",
-      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …"
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
     },
     {
       "title": "Nvidia - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Nvidia",
       "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …"
+    },
+    {
+      "title": "Nvidia — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nvidia",
+      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …"
     }
   ]
 }

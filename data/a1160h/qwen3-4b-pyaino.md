@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Qwen3-4B-pyaino es un modelo derivado (fine-tune) del modelo base Qwen3-4B, publicado en Hugging Face por el usuario a1160h bajo licencia Apache 2.0. Por la nomenclatura del repositorio y la referencia al modelo base, se trata de un ajuste fino sobre la familia Qwen3 de Alibaba, que emplea una arquitectura transformer densa con modo de razonamiento explicito. El sufijo "pyaino" no esta documentado en la model card disponible.
+Qwen3-4B-pyaino es una conversión de los pesos del modelo Qwen3-4B de la familia Qwen3 (desarrollada por el equipo Qwen de Alibaba) a un formato común compatible con dos implementaciones de inferencia propias del autor del repositorio, denominadas pyaino y ufiesia. No se trata de un modelo nuevo ni de un fine-tune: los parámetros son los originales de Qwen3-4B, almacenados en bfloat16 en un único fichero pickle (`Qwen3-4B_pyaino_bf16.pkl`) que ambas implementaciones pueden cargar.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin especificar datos de entrenamiento, composicion del dataset, hiperparametros, capacidades, idiomas ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente sin validacion por parte de la comunidad.
+El modelo base Qwen3-4B es un transformer denso de 4.000 millones de parámetros con soporte para modos de conversación con razonamiento (thinking) y sin razonamiento (non-thinking), y con capacidad de tool calling y razonamiento multi-paso. Su relevancia aquí es acotada: el repositorio sirve como distribución de pesos para quienes utilicen las librerías pyaino o ufiesia, no como una alternativa generalista de despliegue en ecosistemas estándar (vLLM, llama.cpp, TGI).
 
-Por tanto, esta ficha se apoya en las caracteristicas conocidas del modelo base Qwen3-4B y marca explicitamente como "no disponible" cualquier dato especifico del fine-tune que no aparezca en la informacion proporcionada. Es relevante para desarrolladores que quieran evaluar rapidamente si este derivado aporta algo sobre el modelo original, aunque la ausencia de documentacion limita seriamente esa evaluacion.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, ocupa 8,0 GB y se publicó el 10 de diciembre de 2026. La licencia declarada es Apache 2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B; no confirmado en la model card) |
-| Parametros totales | 4 mil millones (segun nomenclatura Qwen3-4B; no confirmado en la model card) |
-| Parametros activos | no disponible (no es MoE segun el modelo base) |
-| Longitud de contexto | no disponible en la model card; el modelo base Qwen3-4B soporta hasta 32 768 tokens nativos y 131 072 con YaRN |
-| Tipos de cuantizacion | no disponible en la model card; el modelo base admite GGUF, AWQ, GPTQ y cuantizacion de 8 y 4 bits |
-| Idiomas soportados | no disponible en la model card; el modelo base Qwen3 cubre 119 idiomas y dialectos |
+| Arquitectura | Transformer denso (modelo base Qwen3-4B) |
+| Parametros totales | 4.000 millones (según el modelo base Qwen3-4B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en bfloat16 |
+| Idiomas soportados | No disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Formato de pesos | Pickle de Python con tensores en bfloat16 (`Qwen3-4B_pyaino_bf16.pkl`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura especifica del fine-tune ni sobre el proceso de entrenamiento: la model card no documenta el numero de tokens de ajuste, la composicion del dataset, el uso de RLHF, DPO o SFT, ni hiperparametros como la tasa de aprendizaje o el numero de epocas. Tampoco se indica si se congelaron capas, si se aplico LoRA/QLoRA o si se realizo un ajuste completo de los 4 mil millones de parametros.
+La arquitectura corresponde íntegramente a Qwen3-4B: un transformer denso de 4.000 millones de parámetros. El repositorio no documenta detalles de entrenamiento, composición del dataset, número de tokens ni procesos de alineación (RLHF/DPO); toda esa información pertenece al modelo original Qwen/Qwen3-4B y no se reproduce en la model card de esta conversión.
 
-Como referencia, el modelo base Qwen3-4B es un transformer denso con atencion de tipo grouped-query, entrenado sobre un corpus multilingue de gran escala e incorpora un modo de razonamiento con etiquetas think que el usuario puede activar o desactivar. Cualquier innovacion tecnica del fine-tune (decodificacion especulativa, atencion lineal, destilacion) no esta documentada y debe considerarse no disponible.
+La única innovación técnica atribuible a este repositorio es el formato de empaquetado: los pesos se serializan en un fichero pickle en bfloat16 que comparten las implementaciones pyaino y ufiesia. La model card indica que los programas de conversación correspondientes soportan tanto el modo thinking como el modo non-thinking del modelo base, mediante etiquetas think en la plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen3-4B, aunque no verificadas en este derivado.
-- Modo de razonamiento con etiquetas think: presente en el modelo base; no se confirma si el fine-tune lo conserva.
-- Soporte de tool calling y function calling: el modelo base lo soporta; no confirmado para este derivado.
-- Capacidades de agente y razonamiento multi-paso: el modelo base esta disenado para ello; no confirmado.
-- Capacidades multilingues: el modelo base cubre 119 idiomas; no confirmado para el fine-tune.
-- Capacidades de codigo y matematicas: presentes en el modelo base; no confirmado.
-- Vision o audio: no disponible (el modelo base Qwen3-4B es solo texto).
-- Cualquier capacidad especifica del fine-tune "pyaino": no disponible.
+- Generación de texto y conversación multi-turno heredadas del modelo base Qwen3-4B.
+- Modo de razonamiento explícito (thinking) y modo directo (non-thinking), seleccionables en los programas de chat de pyaino y ufiesia.
+- Razonamiento multi-paso y soporte de tool calling, según las capacidades del modelo base Qwen3-4B.
+- Capacidades multilingües: no detalladas en la información disponible de este repositorio.
+- No se documentan capacidades de visión, audio ni otras modalidades en la model card.
 
 ## Casos de uso
 
-- Evaluacion comparativa frente al modelo base: cargar Qwen3-4B-pyaino y Qwen3-4B original y ejecutar un conjunto de prompts de referencia para medir si el fine-tune mejora en el dominio objetivo. Adecuado porque ambos comparten tamano y licencia, lo que permite una comparacion controlada.
-- Prototipado rapido en local: al tratarse de un modelo de 4 mil millones de parametros, puede ejecutarse en una GPU de consumo con cuantizacion de 4 bits, lo que lo hace util para experimentar con el ajuste antes de invertir en infraestructura.
-- Fine-tune de dominio especifico (si "pyaino" hace referencia a un dominio concreto): integrarlo en pipelines de generacion de texto especializado, siempre que se valide previamente la calidad con un conjunto de evaluacion propio.
-- Generacion de texto asistida en herramientas de escritorio: desplegado con llama.cpp u Ollama, puede ofrecer generacion de texto sin conexion en equipos con 8-16 GB de VRAM, aunque la calidad del fine-tune no esta verificada.
-- Base para experimentos de investigacion: util como punto de partida para estudiar el efecto de ajustes finos sobre modelos Qwen3 pequenos, dado que la licencia Apache 2.0 permite su uso y modificacion sin restricciones.
-- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin obligacion de abrir el codigo, a diferencia de modelos con licencias mas restrictivas.
+- Experimentación con implementaciones didácticas de inferencia: el fichero pickle permite cargar Qwen3-4B en pyaino o ufiesia sin depender de transformers, útil para estudiar el funcionamiento interno de un transformer de 4B en Python puro.
+- Comparación de modos thinking frente a non-thinking: los programas de ejemplo permiten alternar ambos modos sobre las mismas preguntas y medir diferencias de calidad y latencia.
+- Prototipado de asistentes conversacionales locales: con 4.000 millones de parámetros en bfloat16, el modelo cabe en GPU de consumo de gama alta y sirve para pruebas de concepto de chat multi-turno.
+- Evaluación de tool calling en entornos controlados: al ejecutarse sobre implementaciones propias, se puede instrumentar fácilmente cada llamada a herramienta generada por el modelo.
+- Docencia y formación: el código de pyaino, ufiesia y los programas de ejemplo en GitHub permiten ilustrar paso a paso la carga de pesos, la tokenización y la generación autoregresiva.
+- Reproducibilidad de resultados del modelo base: al conservar los pesos originales en bfloat16 sin cuantizar, se pueden reproducir las salidas de Qwen3-4B en un entorno de ejecución alternativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card de este repositorio no incluye métricas propias ni referencias a evaluaciones del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8 GB en FP16 para 4 mil millones de parametros; unos 2,5-3 GB en cuantizacion de 4 bits (estimacion basada en el tamano del modelo base, no confirmada para este derivado).
-- GPU recomendadas: A100, H100 o L40S para produccion con contexto largo; RTX 4090, RTX 3090 o RTX 4080 para uso en una sola GPU de consumo.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM en cuantizacion de 4 bits (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070).
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers, siempre que los pesos esten en un formato compatible (no confirmado).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 8 GB solo para pesos (4.000 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; el repositorio ocupa 8,0 GB.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo en bfloat16 requiere GPU con al menos 12-16 GB de VRAM para funcionar con comodidad (RTX 4090, RTX 3090, A10, L4); en A100/H100 sobra capacidad.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más de VRAM en bfloat16; con cuantización a 8 bits o 4 bits cabría en tarjetas de 8 GB, aunque este repositorio no distribuye versiones cuantizadas.
+- Opciones de despliegue: únicamente las implementaciones pyaino y ufiesia del autor, que cargan el fichero pickle. No se proporcionan pesos en safetensors, GGUF ni formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato de pesos | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-pyaino | 4 mil millones (segun nomenclatura) | no disponible | Apache 2.0 | Hugging Face | Fine-tune sin documentacion |
-| Qwen3-4B (base) | 4 mil millones | 32 768 tokens nativos, 131 072 con YaRN | Apache 2.0 | Hugging Face, Ollama, vLLM | Modelo original con documentacion completa |
-| Llama 3.2 3B | 3 mil millones | 128 000 tokens | Llama 3.2 Community License | Hugging Face, Ollama | Licencia con restricciones para grandes empresas |
-| Gemma 2 2B | 2 mil millones | 8 192 tokens | Gemma Terms of Use | Hugging Face, Ollama | Contexto mas corto y licencia no Apache |
+| Qwen3-4B-pyaino (este repo) | 4.000 M | No disponible | Apache 2.0 | Pickle bfloat16 | Solo para pyaino/ufiesia |
+| Qwen/Qwen3-4B (original) | 4.000 M | No disponible en esta ficha | Apache 2.0 | Safetensors | Ecosistema estándar (transformers, vLLM, llama.cpp) |
+| Alternativas de ~4B (p. ej. Llama 3.2 3B, Gemma 2 2B) | 2.000-4.000 M | No disponible en esta ficha | Licencias propias | Safetensors, GGUF | Ecosistema estándar |
+
+La comparación relevante es frente al Qwen3-4B original: mismos pesos y misma licencia, pero distinto formato de distribución y distinto conjunto de herramientas de despliegue. Frente a otros modelos de tamaño similar, la diferencia principal de este repositorio no está en el modelo sino en el ecosistema de ejecución restringido.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe datos de entrenamiento, evaluacion ni limitaciones, lo que impide valorar la calidad del fine-tune.
-- Riesgo de alucinacion: inherente a los modelos de 4 mil millones de parametros; no se ha evaluado en este derivado.
-- Sesgos conocidos: no documentados; el modelo base Qwen3 presenta sesgos derivados de su corpus de entrenamiento, que pueden haberse amplificado o mitigado en el fine-tune.
-- Limitaciones de contexto e idioma: no confirmadas; si el fine-tune ha reducido la ventana de contexto o el soporte multilingue, no se indica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones, pero el autor no ofrece garantias ni soporte.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad, por lo que no se recomienda su uso en produccion sin una evaluacion exhaustiva previa.
-- Fecha de creacion futura (2026-12-10): el repositorio muestra una fecha de creacion posterior a la actual, lo que puede indicar un error de metadatos o una publicacion programada; conviene verificar la integridad de los pesos antes de usarlos.
+- El formato pickle no es seguro para cargar desde fuentes no confiables: la deserialización de pickle puede ejecutar código arbitrario. Solo debe cargarse desde el repositorio oficial del autor.
+- No es compatible con herramientas estándar de despliegue (vLLM, llama.cpp, Ollama, TGI): requiere los programas pyaino o ufiesia.
+- Repositorio sin tracción: 0 descargas y 0 likes, sin evidencia de uso en producción ni de mantenimiento continuado.
+- No se documentan idiomas soportados, longitud de contexto ni datos de entrenamiento en la model card; habría que consultar la del modelo base Qwen/Qwen3-4B.
+- Riesgo de alucinación y sesgos: los inherentes al modelo base Qwen3-4B, no evaluados en este repositorio.
+- Licencia Apache 2.0: permite uso comercial, pero se hereda del modelo original y conviene verificar los términos del repositorio Qwen/Qwen3-4B.
+- El nombre del repositorio menciona "pyaino" pero el fichero de pesos es común a pyaino y ufiesia; no hay ficheros separados por implementación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/a1160h/Qwen3-4B-pyaino
+- Repositorio en Hugging Face: https://huggingface.co/a1160h/Qwen3-4B-pyaino
 - Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio Qwen3 en GitHub: https://github.com/QwenLM/Qwen3
-- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Implementación pyaino: https://github.com/a1160h/pyaino
+- Implementación ufiesia: https://github.com/a1160h/ufiesia
+- Programas de ejemplo: https://github.com/a1160h/sample

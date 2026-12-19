@@ -1,83 +1,75 @@
 # arvin-samuel-a/dlp-w11-depth-estimation
 
 ## Resumen
+Modelo de estimación de profundidad monocular derivado de Depth Anything Large (LiheYoung/depth-anything-large-hf), afinado por el usuario arvin-samuel-a para el reto Kaggle de la semana 11 del curso DLP del IITM. Su particularidad es que aborda escenas degradadas (baja iluminación y ruido) aprovechando información temporal: además de la imagen actual, la red recibe como canales adicionales los mapas de profundidad normalizados de los fotogramas etiquetados más cercanos del mismo vídeo (anterior y siguiente).
 
-`dlp-w11-depth-estimation` es un modelo de estimación de profundidad monocular obtenido mediante fine-tuning de `LiheYoung/depth-anything-large-hf` (la variante large de Depth Anything en formato Hugging Face). Lo desarrolla el usuario `arvin-samuel-a` como solución para el reto de Kaggle de la semana 11 del curso IITM DLP, orientado a estimar mapas de profundidad a partir de imágenes degradadas (baja iluminación y ruido).
+La arquitectura es un ViT grande (Depth Anything) con un codificador de parches ampliado para aceptar 5 canales en lugar de 3, más un pequeño U-Net residual a resolución completa que fusiona la predicción con los mapas temporales. El repositorio pesa 4,0 GB e incluye pesos en safetensors, `config.json` y un clasificador JSON de fotogramas casi duplicados (`dup.json`) que mezcla la salida hacia la profundidad de un fotograma etiquetado casi idéntico.
 
-El modelo parte de un backbone Depth Anything Large de aproximadamente 336 millones de parámetros y añade dos canales de entrada extra al patch embedding, correspondientes a los mapas de profundidad normalizados (min-max) de los fotogramas etiquetados más cercanos del mismo flujo de vídeo (anterior y siguiente). Además, incorpora una pequeña U-Net residual a resolución completa que refina la predicción. Esta combinación aprovecha información temporal del vídeo para mejorar la estimación en condiciones degradadas.
-
-Es relevante como ejemplo de adaptación ligera de un modelo fundacional de profundidad a un dominio concreto (vídeo degradado) sin reentrenar el backbone desde cero, manteniendo la licencia Apache-2.0 del modelo base. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye idiomas declarados ni resultados de benchmarks publicados.
+Es relevante como ejemplo de adaptación de un modelo de profundidad estándar a un dominio degradado mediante fusión temporal, aunque su alcance es académico y su uso en producción requeriría revisar la dependencia de fotogramas vecinos etiquetados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Depth Anything Large) con patch embedding extendido a 5 canales y U-Net residual a resolución completa |
+| Arquitectura | Vision Transformer (Depth Anything Large) con patch embedding de 5 canales y U-Net residual a resolución completa |
 | Parametros totales | 336.189.730 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (tarea de visión, sin idiomas declarados) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original; cuantización no documentada) |
+| Idiomas soportados | no disponible (no aplica; modelo de imagen) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`) y `config.json` |
+| Formato de pesos | safetensors (`model*.safetensors`, promediados) + `config.json` + `dup.json` |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Depth Anything Large (`LiheYoung/depth-anything-large-hf`), un ViT de aproximadamente 336 M de parámetros con cabecera DPT para predicción densa de profundidad. Sobre esa base se modifica el patch embedding para admitir dos canales extra correspondientes a los mapas de profundidad min-max normalizados de los fotogramas etiquetados anterior y siguiente del mismo flujo de vídeo. Además, se añade una pequeña U-Net residual a resolución completa que combina la predicción del backbone con esos mapas temporales, implementada en `DepthNet` dentro de los notebooks del curso.
 
-El modelo hereda el backbone de `LiheYoung/depth-anything-large-hf`, un transformer de visión para estimación de profundidad monocular. Sobre esa base, el autor modifica el patch embedding para aceptar dos canales adicionales: los mapas de profundidad min-max normalizados de los fotogramas etiquetados anterior y siguiente del mismo vídeo. La salida del backbone se combina con una pequeña U-Net residual a resolución completa que refina el mapa de profundidad final. El código de la arquitectura (`DepthNet`) se encuentra en `model.py` de los cuadernos del curso.
-
-El fine-tuning se realizó para el reto de Kaggle de la semana 11 del curso IITM DLP, centrado en imágenes degradadas (baja iluminación y ruido). No se dispone de datos sobre el número de tokens, composición del dataset, ni si se emplearon técnicas de RLHF/DPO (no aplicables a una tarea de regresión densa de profundidad). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+El ajuste fino se realizó para el reto Kaggle de la semana 11 del curso DLP del IITM, orientado a imágenes con baja iluminación y ruido. El repositorio incluye `dup.json`, un clasificador de fotogramas casi duplicados basado en árboles de gradient boosting en JSON plano que, en inferencia, mezcla la predicción hacia la profundidad de un fotograma etiquetado casi idéntico. No se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF/DPO (no aplicables a un modelo de profundidad).
 
 ## Capacidades
-
 - Estimación de profundidad monocular densa a partir de una imagen RGB.
-- Estimación de profundidad en imágenes degradadas (baja iluminación y ruido), dominio objetivo del fine-tuning.
-- Aprovechamiento de información temporal: acepta mapas de profundidad normalizados de fotogramas vecinos del mismo vídeo como canales adicionales.
-- Refinamiento a resolución completa mediante una U-Net residual.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
-- No dispone de modo de razonamiento (thinking) ni de capacidades de audio.
+- Fusión temporal opcional: incorpora mapas de profundidad de fotogramas vecinos etiquetados como canales adicionales.
+- Detección de fotogramas casi duplicados mediante el clasificador JSON `dup.json` para mezclar predicciones.
+- Diseñado específicamente para escenas degradadas (baja luz, ruido).
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión multimodal ni audio.
 
 ## Casos de uso
-
-- Reconstrucción 3D en condiciones de poca luz: el modelo estima mapas de profundidad a partir de vídeo nocturno o con ruido, aprovechando los fotogramas vecinos para estabilizar la predicción y alimentar pipelines de nube de puntos o mallas.
-- Vehículos autónomos y robótica en entornos degradados: percepción de profundidad en cámaras con baja iluminación o sensores ruidosos, donde la información temporal del vídeo mejora la consistencia entre fotogramas.
-- Realce de vídeo y postproducción: generación de mapas de profundidad para efectos de desenfoque de fondo, reiluminación o conversión a 3D en material rodado con poca luz.
-- Monitorización industrial con cámaras de vigilancia: estimación de distancias en escenas nocturnas o con iluminación deficiente para detección de intrusiones o control de aforo.
-- Investigación en visión por computador: línea base reproducible para experimentos de estimación de profundidad con información temporal y degradaciones controladas, con código y pesos disponibles.
-- Prototipado educativo y retos de Kaggle: punto de partida para participantes en competiciones de profundidad monocular que quieran incorporar contexto temporal sin reentrenar un backbone completo.
+- Reconstrucción de profundidad en vídeo con poca luz: el modelo usa los mapas de profundidad de fotogramas vecinos etiquetados para estabilizar la predicción en escenas oscuras o ruidosas, algo útil en vigilancia nocturna o conducción con iluminación pobre.
+- Procesado de vídeo académico o de competición: encaja en pipelines de retos Kaggle o investigación donde se dispone de fotogramas etiquetados dispersos y se quiere propagar profundidad al resto.
+- Análisis de escenas degradadas en robótica de interior: permite estimar profundidad en entornos con iluminación deficiente si se cuenta con mapas de referencia cercanos.
+- Reconstrucción 3D aproximada a partir de secuencias: al mantener coherencia temporal entre fotogramas, la salida es más estable para generar nubes de puntos o mapas de disparidad.
+- Filtrado de fotogramas casi duplicados: el clasificador `dup.json` puede reutilizarse para descartar o mezclar fotogramas redundantes en pipelines de vídeo.
+- Investigación sobre fusión temporal en modelos de profundidad: sirve como base para estudiar cómo incorporar canales extra en el patch embedding de un ViT de profundidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el repositorio ocupa 1.3 GB en safetensors, lo que corresponde a pesos en fp32 (336 M de parámetros). En fp16/bf16 se estima alrededor de 0.7 GB de pesos; con activaciones y el refinamiento U-Net a resolución completa, se recomienda al menos 4-6 GB de VRAM para imágenes de tamaño moderado.
-- GPU recomendadas: NVIDIA A100, H100 o L4 para lotes grandes y alta resolución; RTX 4090 o RTX 3090 para inferencia de alta resolución.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060, RTX 4060, RTX 4070) para imágenes individuales; en 4 GB puede requerir reducir la resolución de entrada.
-- Opciones de despliegue: `transformers` con `AutoModelForDepthEstimation` (el modelo base es compatible con el pipeline `depth-estimation`); exportación a ONNX o TensorRT para producción. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- VRAM estimada para inferencia: aproximadamente 1,4 GB en fp32 solo para pesos (336 M de parámetros), más activaciones; en la práctica se recomienda al menos 4-6 GB para imágenes de resolución moderada.
+- GPU recomendadas: RTX 3090/4090, A100 o H100 para procesar vídeo a mayor resolución o en lote.
+- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB o más (por ejemplo RTX 3060, RTX 4070) si se ajusta la resolución de entrada.
+- Opciones de despliegue: `transformers` con `AutoModelForDepthEstimation` para el backbone; el pipeline completo (`DepthNet` + `dup.json`) requiere cargar el código del curso, ya que no es un pipeline estándar de Hugging Face.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `arvin-samuel-a/dlp-w11-depth-estimation` | 336 M | no disponible (visión) | sin benchmarks publicados | Apache-2.0 | Hugging Face (0 descargas) |
-| `LiheYoung/depth-anything-large-hf` | ~336 M | no disponible (visión) | benchmarks publicados en la model card del modelo base | Apache-2.0 | Hugging Face |
-| Depth Anything V2 (variantes small/base/large) | 24.8 M - 335.3 M | no disponible (visión) | benchmarks publicados por el autor (NYUv2, KITTI, etc.) | Apache-2.0 (large) / otras según variante | Hugging Face |
+| arvin-samuel-a/dlp-w11-depth-estimation | 336 M | no aplica | no disponible | Apache-2.0 | Hugging Face |
+| LiheYoung/depth-anything-large-hf | ~336 M | no aplica | referencia del backbone | Apache-2.0 | Hugging Face |
+| Depth Anything V2 (variantes Large) | ~335 M | no aplica | mejoras publicadas frente a V1 | Apache-2.0 (según variante) | Hugging Face |
+| MiDaS / DPT Large | ~345 M | no aplica | referencia clásica | MIT / Apache-2.0 | Hugging Face |
 
-El modelo aquí descrito es un fine-tuning del primero; frente a Depth Anything V2, la diferencia principal es el dominio objetivo (imágenes degradadas con contexto temporal de vídeo) y la ausencia de benchmarks publicados.
+El modelo aquí descrito no mejora necesariamente al backbone original en escenas estándar; su ventaja declarada está en escenas degradadas con apoyo temporal.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles; al ser un fine-tuning sobre un dataset de competición, puede sobreajustarse a las características específicas de ese dataset (resoluciones, tipo de degradación, distribución de escenas).
-- Riesgo de alucinación: en tareas de regresión densa, el riesgo se manifiesta como mapas de profundidad inconsistentes en regiones sin textura o con degradación extrema; no se documenta evaluación al respecto.
-- Limitaciones de contexto o idioma: no aplica idioma; la ventana de contexto es la imagen (o el trío de fotogramas con mapas vecinos). El modelo requiere que existan fotogramas etiquetados vecinos para aprovechar los canales adicionales; en inferencia con una sola imagen habría que simular o suprimir esos canales.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución; el modelo base también es Apache-2.0.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, no incluye benchmarks ni documentación de evaluación, y el código de la arquitectura (`DepthNet`) reside en cuadernos del curso, no en el repositorio. No se garantiza compatibilidad directa con el pipeline estándar de `transformers` debido a la modificación del patch embedding a 5 canales y a la U-Net residual añadida. Se recomienda validar el modelo en el dominio de destino antes de desplegarlo.
+- Depende de mapas de profundidad etiquetados de fotogramas vecinos: sin ellos, el pipeline no funciona como se diseñó.
+- El clasificador `dup.json` y la U-Net residual están implementados en código de notebooks del curso, no como pipeline estándar de `transformers`, lo que complica su integración en producción.
+- Riesgo de sobreajuste al dataset del reto Kaggle (IITM DLP Week 11); el rendimiento fuera de ese dominio no está documentado.
+- No se han publicado métricas ni benchmarks, por lo que no se puede verificar su calidad frente a alternativas.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar también la licencia del backbone y del código del curso.
+- Sin información sobre sesgos, idiomas ni alucinación (no aplica texto), pero la salida de profundidad puede ser imprecisa en superficies reflectantes, transparentes o con oclusiones severas.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/arvin-samuel-a/dlp-w11-depth-estimation
 - Modelo base: https://huggingface.co/LiheYoung/depth-anything-large-hf
-- Repositorio Depth Anything (paper y código): https://github.com/LiheYoung/Depth-Anything
-- Paper Depth Anything: https://arxiv.org/abs/2401.10891

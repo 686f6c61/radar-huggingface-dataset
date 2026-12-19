@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-INT4-Mixed-TensorFold es una reescritura de formato (no una nueva cuantizacion) del checkpoint cuantizado Minachist/Qwen3.8-Flash-Next-INT4-Mixed-AutoRound, publicada por BobClawblaw. El modelo original es una variante multimodal de tipo Mixture of Experts (MoE) de la familia Qwen3.8-Flash-Next, con soporte de texto, imagen y video, tool calling, modo de razonamiento (etiquetas think) y una cabeza MTP para decodificacion especulativa.
+Qwen3.8-Flash-Next-INT4-Mixed-TensorFold es una conversión de formato del checkpoint cuantizado Minachist/Qwen3.8-Flash-Next-INT4-Mixed-AutoRound, publicada por el usuario BobClawblaw. No se trata de un modelo nuevo ni de una recuantización: los valores int4 provienen del trabajo AutoRound de Minachist y se reempaquetan, bit a bit, en el layout que consume el motor de inferencia TensorFold sobre pares de NVIDIA DGX Spark. La arquitectura subyacente es un transformer MoE multimodal (texto, imagen y vídeo) con atención DeltaNet, expertos enrutados, torre de visión de 27 bloques y cabeza MTP para decodificación especulativa.
 
-Esta publicacion concreta reorganiza los pesos para que el motor TensorFold los sirva en pares de NVIDIA DGX Spark con tensor parallelism TP=2. Los valores int4 de los expertos enrutados son identicos bit a bit a los de AutoRound; los lineales int6 e int8 se conservan como enteros con sus escalas; la tabla n-gram (PLE) en bf16 de 102 GB se comprime a e4m3 de 51 GB; y la torre de vision se copia sin cambios. El repositorio ocupa unos 119 GB en 95 archivos (182,5 GB de tamano de repo reportado por Hugging Face).
+El interés de esta ficha radica en que documenta un caso real de distribución de pesos en un layout propietario de motor: el repositorio ocupa 182,5 GB (unos 119 GB en 95 archivos, según la model card) y requiere un parche específico de TensorFold, ya que la versión estándar 0.6.6 no lee esta carpeta. La ventana de contexto declarada es de 262.144 tokens en ambos rangos, con un perfil de 1M mediante YaRN x4.
 
-Su relevancia es operativa: ahorra a los usuarios del recetario de despliegue una descarga de 165 GB y unos 25 minutos de GPU de conversion, y permite ejecutar un MoE multimodal de gran tamano con ventana de 262.144 tokens (perfil de 1M con YaRN x4) sobre hardware DGX Spark emparejado. No es un modelo para consumo general ni para motores estandar sin parche.
+La relevancia actual es doble: por un lado, muestra cómo se sirve un MoE multimodal de gran tamaño en hardware de escritorio de gama alta (DGX Spark) mediante cuantización mixta int4/int8 y una tabla n-gram comprimida a e4m3; por otro, advierte de los riesgos de adoptar checkpoints con layouts no estándar y licencias comunitarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal con atencion, DeltaNet, expertos compartidos, mezcladores hyper-connection, indexer, proyecciones PLE y torre de vision de 27 bloques; cabeza MTP para decodificacion especulativa |
-| Parametros totales | no disponible (el recuento de parametros de la ficha de HF no esta verificado y el autor advierte de no inferir tamano de pesos a partir de el) |
+| Arquitectura | Transformer MoE multimodal con atención DeltaNet, torre de visión de 27 bloques y cabeza MTP |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado y la model card no lo declara) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens en ambos rangos; perfil de 1M con YaRN x4 |
-| Tipos de cuantizacion | Expertos enrutados int4 simetrico (grupos de 128, escalas fp16 convertidas a bf16 en grupos de 64 con sesgo -8 x escala, layout affine tipo MLX); lineales int6 (grupos de 64) e int8 como bytes int8 con escalas fp32; tabla n-gram (PLE) en e4m3 con una escala por tabla; expertos de la capa MTP en 4 bits affine (grupos de 64, min/max); embeddings en bf16 |
-| Idiomas soportados | en, multilingual |
+| Longitud de contexto | 262.144 tokens (perfil de 1M con YaRN x4) |
+| Tipos de cuantizacion | Expertos enrutados int4 simétrico (grupos de 128, escalas fp16 convertidas a bf16); lineales int6/int8 en bytes int8 con escalas fp32; embeddings int8 en bf16; tabla n-gram PLE en e4m3; expertos MTP en 4-bit afín (grupos de 64) |
+| Idiomas soportados | Inglés y multilingüe (sin lista cerrada de idiomas) |
 | Licencia | qwen-community (Qwen Community License del modelo fuente) |
-| Formato de pesos | safetensors, layout TensorFold (quant_method "affine-experts", bits 4, group_size 64, formato "affine-experts-v2") |
+| Formato de pesos | safetensors con layout TensorFold (`quant_method = "affine-experts"`, formato `affine-experts-v2`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE multimodal con componentes poco habituales: capas DeltaNet, un experto compartido, mezcladores hyper-connection, un indexer y proyecciones PLE (con una tabla n-gram de gran tamano), ademas de una torre de vision de 27 bloques en bf16 y una cabeza MTP (multi-token prediction) que actua como draft para decodificacion especulativa. La verificacion se ejecuta con los pesos principales.
+La model card no describe el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO): esa información no está disponible en la documentación proporcionada. Lo que sí se detalla es la arquitectura de inferencia y el proceso de conversión de formato. El modelo combina atención DeltaNet con capas de atención convencional, expertos enrutados (MoE) y proyecciones PLE (n-gram). Incluye una torre de visión de 27 bloques en bf16 sin modificar, que procesa imagen y vídeo, y una cabeza MTP (multi-token prediction) que actúa como borrador para decodificación especulativa.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO: no disponible. Lo que si documenta la model card es el proceso de conversion: los expertos enrutados conservan las palabras empaquetadas int4 del checkpoint AutoRound de Minachist sin recuantizar; los lineales int6 e int8 se reempaquetan como enteros int8 con escalas fp32; la tabla n-gram bf16 de 102 GB pasa a e4m3 de 51 GB (3 bits de mantisa por valor, la forma que usa la exportacion NVFP4 de NVIDIA); los expertos de la capa MTP se cuantizan a 4 bits affine; y router, normas, conv taps, torre de vision y proyecciones MTP se copian exactamente. El desempaquetado de compressed-tensors se verifico bit a bit contra la libreria compressed-tensors 0.19.0; en una capa muestreada, los expertos decodificados difieren de la dequantizacion fuente en 1,7e-3 de rms relativo por el redondeo fp16 a bf16 de las escalas, y el kernel int8 coincide con una referencia fp32 dequantizada a 3e-7 relativo.
+La conversión a layout TensorFold se hizo una sola vez desde la revisión `f6f90ddc39e9d212aa5b96f43999183deb4ce192` del checkpoint de Minachist, sin recuantizar. Los expertos enrutados conservan las palabras empaquetadas int4 originales y sus escalas se reexpresan como dos escalas bf16 de grupo 64 con sesgo -8 x escala (layout afín de MLX); los lineales int6 e int8 se almacenan como enteros int8 con escalas fp32; la tabla n-gram de 102 GB en bf16 se comprime a e4m3 con una única escala de tabla, quedando en 51 GB. La verificación reportada incluye coincidencia bit a bit del desempaquetado frente a `compressed-tensors` 0.19.0, diferencia de 1,7e-3 de rms relativo en la dequantización de expertos por el redondeo fp16 a bf16 de las escalas, y coincidencia de 3e-7 relativo del kernel int8 frente a una referencia fp32 dequantizada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Entrada de imagen y video (torre de vision de 27 bloques, bf16, sin cambios respecto al checkpoint fuente); pipelines image-text-to-text y video-text-to-text.
-- Tool calling y function calling.
-- Modo de razonamiento con etiquetas think.
-- Decodificacion especulativa mediante cabeza MTP y borradores por copia.
-- Ventana de contexto de 262.144 tokens y perfil de 1M con YaRN x4.
-- Capacidades multilingues (idiomas declarados: en y multilingual).
-- Soporte de agentes y razonamiento multi-paso derivado del tool calling y del modo de razonamiento.
-- Servicio con hasta dieciséis streams concurrentes en el recetario de referencia.
+- Generación de texto conversacional multi-turno con ventana de 262.144 tokens (perfil de 1M con YaRN x4).
+- Entrada multimodal de imagen y vídeo mediante torre de visión de 27 bloques en bf16; en el par DGX Spark, el rango 0 ejecuta la torre y el rango 1 recibe las características de cada petición.
+- Modo thinking (etiquetas think) heredado del checkpoint fuente.
+- Tool calling y function calling, con soporte de esquemas JSON según la suite de evaluación del recipe.
+- Decodificación especulativa mediante cabeza MTP y borradores por copia.
+- Capacidades multilingües declaradas (inglés y multilingüe, sin lista cerrada).
+- Servicio con hasta dieciséis streams concurrentes en la configuración de referencia.
 
 ## Casos de uso
 
-- Analisis de video de larga duracion: el modelo acepta video como entrada y dispone de 262.144 tokens de contexto, lo que permite resumir o consultar grabaciones extensas sin trocear manualmente; en el recetario, las caracteristicas del video se reparten entre dos rangos (el rango 0 ejecuta la torre y el rango 1 recibe las caracteristicas de cada peticion).
-- Revision documental con imagenes: extraccion de datos de capturas, formularios o diagramas combinada con texto largo en una misma ventana, usando el pipeline image-text-to-text.
-- Agentes con herramientas: el soporte de tool calling y el modo de razonamiento permiten cadenas de varios pasos donde el modelo decide que funcion invocar, interpreta el resultado y continua; el recetario incluye pruebas de tool calls y esquemas JSON.
-- Asistencia conversacional de contexto largo: dieciseis streams concurrentes con ventana completa de 262.144 tokens en ambos rangos, adecuado para sesiones multi-turno con historial extenso.
-- Generacion y revision de codigo: el recetario de evaluacion mide HumanEval, lo que indica uso previsto en tareas de programacion; encaja en pipelines internos donde el modelo propone parches y valida con herramientas.
-- Razonamiento matematico multilingue: el suite de evaluacion incluye GSM8K y MGSM, orientado a resolucion de problemas aritmeticos en varios idiomas.
-- Despliegue en infraestructura DGX Spark: caso de uso de plataforma, con TensorFold a TP=2, perfil de 1M con YaRN y decodificacion especulativa activada.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con capturas de pantalla o vídeos cortos como entrada, aprovechando la ventana de 262.144 tokens para mantener el historial completo de la sesión sin truncar.
+- Análisis de vídeo en flujos de inspección: la torre de visión procesa fotogramas y el modelo responde preguntas sobre ellos; es adecuado para revisiones de calidad o moderación de contenido donde se necesita describir y razonar sobre secuencias.
+- Agentes con tool calling: el soporte de function calling y esquemas JSON permite integrarlo en agentes que consultan APIs internas, ejecutan búsquedas o encadenan varios pasos de razonamiento con verificación intermedia.
+- Asistentes de código en pipelines de CI/CD: el modelo puede revisar diffs, generar parches y llamar a herramientas de build o test mediante tool calling, con la ventana larga cubriendo repositorios completos de tamaño medio.
+- Procesamiento de documentos largos con imágenes: informes con gráficos, contratos escaneados o manuales técnicos pueden alimentarse como texto más imagen y resolverse en una sola pasada gracias al contexto extendido.
+- Servicio de inferencia en clúster pequeño: el layout TensorFold está pensado para pares de DGX Spark con TP=2, lo que permite desplegar un MoE multimodal de este tamaño en hardware de escritorio de gama alta en lugar de en nodos de centro de datos.
+- Evaluación comparativa de cuantizaciones: el repositorio sirve como referencia reproducible para medir calidad y velocidad frente a otras cuantizaciones del mismo modelo, con suite propia (MMLU, GSM8K, MGSM, HumanEval, IFEval, tool calls, JSON, contexto largo hasta 64k y visión).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card indica que las mediciones de calidad y velocidad sobre el par de DGX Spark (MMLU, GSM8K, MGSM, HumanEval, IFEval, tool calls, esquemas JSON, contexto largo hasta 64k, vision y comprobaciones de exactitud) estan en el README del recetario y en su carpeta `evidence/`, pero no se incluyen cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la suite del recipe (`evidence/` y README del repositorio `BobClawblaw/qwen38-flashnext-int4mixed-2x-dgx-sparks`), pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra de inferencia; el autor advierte explicitamente de no inferir VRAM del recuento de parametros de la ficha de HF. El repositorio ocupa unos 119 GB en 95 archivos: cuerpo y expertos unos 71 GiB, tabla n-gram e4m3 51 GiB (bloqueada en memoria host por el motor) y torre de vision 0,84 GiB.
-- GPU recomendadas: pares de NVIDIA DGX Spark, con una copia por nodo y TensorFold en TP=2.
-- GPU de consumo: no disponible; el layout y el motor no estan pensados para GPU consumer.
-- Opciones de despliegue: TensorFold con el parche del recetario (el TensorFold 0.6.6 estandar no lee esta carpeta). Arranque con `python3 -m spark up`, configurando `converted_repo` y `converted_revision` en `recipe.toml` para descargar esta carpeta en lugar de convertir. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; las mediciones estan referenciadas al README del recetario y a `evidence/`.
+- Tamaño en disco: 182,5 GB de repositorio; unos 119 GB en 95 archivos según la model card (cuerpo y expertos ~71 GiB, tabla n-gram e4m3 51 GiB, torre de visión 0,84 GiB).
+- VRAM/RAM: la tabla n-gram de 51 GiB queda fijada en memoria de host por el motor; el resto de pesos se reparte entre los dos nodos en TP=2. No se publica un desglose de VRAM por GPU en la información disponible.
+- GPU recomendadas: pares de NVIDIA DGX Spark, que es la configuración de referencia del recipe. No hay datos de despliegue en A100, H100 ni RTX 4090.
+- GPU de consumo: no hay evidencia de que quepa en una GPU de consumo; el tamaño total y el requisito de dos nodos DGX Spark apuntan a que no es viable en una sola RTX 4090.
+- Opciones de despliegue: TensorFold con el parche del recipe (la versión estándar 0.6.6 no lee esta carpeta), lanzado con `python3 -m spark up` y `converted_repo`/`converted_revision` en `recipe.toml`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la model card remite a las mediciones del recipe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-INT4-Mixed-TensorFold (este) | no disponible | 262.144 (1M con YaRN x4) | safetensors, layout TensorFold; TensorFold parcheado en DGX Spark TP=2 | qwen-community | Hugging Face, 18 descargas, 0 likes |
-| Minachist/Qwen3.8-Flash-Next-INT4-Mixed-AutoRound | no disponible | no disponible | safetensors, compressed-tensors (int4/int6/int8) | qwen-community | Hugging Face (modelo base) |
-| Checkpoint original Qwen3.8-Flash-Next | no disponible | no disponible | safetensors bf16 (snapshot de 165 GB) | Qwen Community License | no disponible |
+| Qwen3.8-Flash-Next-INT4-Mixed-TensorFold (este) | no disponible | 262.144 (1M con YaRN x4) | safetensors, layout TensorFold | qwen-community | Hugging Face, 42 descargas |
+| Minachist/Qwen3.8-Flash-Next-INT4-Mixed-AutoRound | no disponible | no disponible | safetensors, compressed-tensors | qwen-community | Hugging Face (modelo base) |
+| Qwen3.8-Flash-Next (original, sin cuantizar) | no disponible | no disponible en la información | no disponible | Qwen Community License | no disponible en la información |
 
-No se dispone de datos de benchmarks ni de parametros para establecer una comparativa de rendimiento con alternativas de la misma categoria; los unicos puntos comparables son el formato, el motor de servicio y el proceso de cuantizacion.
+No se dispone de datos de parámetros, contexto ni rendimiento de las alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el parche de TensorFold del recetario; TensorFold 0.6.6 sin parche no lee esta carpeta.
-- Solo esta validado para el despliegue descrito (pares de DGX Spark, TP=2); no hay informacion de funcionamiento en otras configuraciones.
-- La tabla n-gram en e4m3 introduce 3 bits de mantisa por valor y la conversion de escalas fp16 a bf16 introduce un error de 1,7e-3 de rms relativo en los expertos; los expertos de la capa MTP se recuantizan a 4 bits y solo sirven como borrador.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada; aplican las advertencias habituales de modelos generativos multimodales.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Cobertura de idiomas: solo se declaran en y multilingual; no hay lista cerrada de idiomas.
-- Licencia: Qwen Community License del modelo fuente; hay que revisar sus terminos antes de uso comercial. El trabajo de cuantizacion de Minachist y esta conversion se distribuyen bajo la misma licencia.
-- Sin afiliacion con Alibaba, Qwen, Intel ni Minachist.
-- El recuento de parametros de la ficha de Hugging Face no esta verificado y no debe usarse para dimensionar memoria.
-- La exactitud del kernel y del desempaquetado se verifico en capas muestreadas, no en todos los tensores.
+- El layout TensorFold es propietario del motor: TensorFold 0.6.6 estándar no lee esta carpeta y hace falta el parche del recipe; sin él, el checkpoint es inutilizable.
+- El recuento de parámetros del repositorio no está verificado y la model card no declara el tamaño del modelo; no debe inferirse VRAM a partir de él.
+- La cuantización mixta introduce pérdida: las escalas de los expertos se redondean de fp16 a bf16 (1,7e-3 de rms relativo) y la tabla n-gram pasa de bf16 a e4m3 con solo 3 bits de mantisa por valor, lo que puede degradar el recall de entidades raras.
+- Los expertos de la capa MTP se cuantizan a 4-bit afín con mínimos y máximos; solo se usan para borrador, pero pueden afectar a la tasa de aceptación de la decodificación especulativa.
+- La licencia es la Qwen Community License, no una licencia open source estándar; conviene revisar sus términos para uso comercial antes de producción.
+- El autor declara no estar afiliado a Alibaba, Qwen, Intel ni Minachist; el soporte y las garantías son limitados.
+- La model card no documenta sesgos, tasas de alucinación ni evaluación de idiomas distintos del inglés; el soporte multilingüe está declarado pero no cuantificado.
+- El repositorio tiene 42 descargas y 0 likes, sin evidencia de adopción en producción.
+- La conversión se verificó en una capa muestreada y con pruebas del conversor, pero no hay una evaluación de extremo a extremo de calidad frente al checkpoint original publicada en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BobClawblaw/Qwen3.8-Flash-Next-INT4-Mixed-TensorFold
 - Modelo base: https://huggingface.co/Minachist/Qwen3.8-Flash-Next-INT4-Mixed-AutoRound
+- Repositorio del recipe: https://github.com/BobClawblaw/qwen38-flashnext-int4mixed-2x-dgx-sparks
+- Mirror del recipe: https://recipes.c21r.com/recipe/qwen38-flashnext-int4mixed-2x-dgx-sparks/
+- Portal de recipes: https://recipes.c21r.com/
 - Motor TensorFold: https://github.com/ashhart/TensorFold
-- Recetario de despliegue en dos DGX Spark: https://github.com/BobClawblaw/qwen38-flashnext-int4mixed-2x-dgx-sparks
 - Tarjeta social: https://huggingface.co/BobClawblaw/Qwen3.8-Flash-Next-INT4-Mixed-TensorFold/resolve/main/social-card.png

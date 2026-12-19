@@ -2,104 +2,113 @@
 
 ## Resumen
 
-OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit es un checkpoint cuantizado en 4 bits con MLX de un ajuste fino en Java del modelo Qwen2.5-Coder-1.5B Base. Lo desarrolla OpenInline y esta disenado especificamente para tareas de fill-in-the-middle (FIM) sobre codigo Java, es decir, completar el fragmento que falta entre un prefijo y un sufijo delimitados por los tokens especiales `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`.
+OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit es un checkpoint cuantizado a 4 bits en formato MLX del modelo OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-BF16, un derivado de Qwen2.5-Coder-1.5B afinado especificamente para completado de codigo Java en modo fill-in-the-middle (FIM). Lo publica el proyecto OpenInline, orientado a autocompletado de codigo en el editor (extension de VS Code) con inferencia local en Apple silicon, sin depender de servicios en la nube.
 
-El modelo parte del snapshot base de Qwen2.5-Coder-1.5B (arquitectura transformer tipo Qwen2, 1.5B parametros) al que se aplico un LoRA en Java (rango 16, alpha 32, sobre las proyecciones query, key, value y output de los ultimos 12 bloques de atencion) y posteriormente se convirtio a 4 bits afines con group size 64 para ejecutarse en Apple silicon con memoria limitada.
+El modelo resuelve el caso de uso de sugerencias inline en Java: dado un prefijo y un sufijo de codigo separados por el cursor, genera la insercion intermedia usando las etiquetas especiales de FIM del tokenizador Qwen (prefix, suffix y middle). La cuantizacion affine en grupos de 64 pesos reduce el peso del fichero a 868,6 MB, lo que permite ejecutarlo en portatiles con chip Apple (M1/M2/M3/M4) con memoria unificada modesta.
 
-Su relevancia es acotada pero concreta: ofrece una alternativa ligera y local para autocompletado de Java en entornos Apple silicon, con licencia Apache 2.0 y pesos en un unico `model.safetensors` de 868,6 MB. La propia model card advierte de que el 8-bit MLX es preferible cuando la memoria lo permite, y documenta degradaciones medibles en condiciones con `null` y en preguntas que requieren contexto del fichero circundante.
+Es relevante porque demuestra un flujo completo de especializacion vertical: modelo base pequeno (1,5B), dataset propio de FIM en Java, ajuste LoRA fusionado y distribucion en varias precisiones (BF16, MLX-8bit, MLX-4bit, GGUF) para distintos backends. La version v0.2.0 publica metricas internas de calidad de decision del editor (OQS) y una comparacion frente a v0.1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen2 (base Qwen2.5-Coder-1.5B) |
-| Parametros totales | 1.5B (modelo base; recuento sin verificar) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, segun tags del repo) |
+| Parametros totales | 1,5B (segun el nombre del modelo; recuento no verificado en la ficha) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit afin MLX con group size 64 (checkpoint publicado); existe variante BF16 del mismo ajuste |
-| Idiomas soportados | no disponibles (entrenado para codigo Java) |
-| Licencia | Apache 2.0 (con terminos originales de Qwen) |
-| Formato de pesos | safetensors (MLX), un unico `model.safetensors` de 868,6 MB |
+| Tipos de cuantizacion | 4-bit MLX con cuantizacion affine en grupos de 64 pesos; existen variantes BF16, MLX-8bit y GGUF |
+| Idiomas soportados | no disponible (orientado a codigo Java; el modelo base Qwen2.5-Coder es multilingue en codigo) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), un unico fichero `model.safetensors` de 868,6 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2, heredado de Qwen2.5-Coder-1.5B Base. Sobre ese base congelado se entreno un LoRA en Java con rango 16, alpha 32 y adaptadores en las proyecciones query, key, value y output de los ultimos 12 bloques de atencion. El entrenamiento uso el paso 160 de un calendario de 320 actualizaciones, con 10.000 ejemplos y 137.654 posiciones de token supervisadas (incluyendo el token de fin) y semilla 702.
+El modelo es un transformer decoder-only de la familia Qwen2, heredado de Qwen2.5-Coder-1.5B y afinado por OpenInline para FIM en Java. El checkpoint publicado es la cuantizacion MLX a 4 bits del modelo BF16 OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-BF16, con el adaptador LoRA ya fusionado en los pesos. La cuantizacion es affine en grupos de 64 pesos, lo que explica que el fichero de pesos ocupe 868,6 MB frente a los aproximadamente 3 GB de un BF16 de 1,5B.
 
-Los datos provienen del dataset OpenInline FIM, con extractos de Java seleccionados para cubrir identificadores, comparaciones, cadenas de metodos y expresiones de cadena, incluyendo condiciones que terminan en literal `null` y otras que deben continuar. Los objetivos se tomaron de los ficheros fuente. Un modelo de mayor tamano ayudo a seleccionar algunos ejemplos. Tras el entrenamiento, el modelo fusionado en BF16 se convirtio a 4 bits afines MLX con group size 64.
+El ajuste se realizo sobre el dataset OpenInline/OpenInline-FIM (segun los metadatos del repo). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles. El modelo espera el prompt en formato FIM crudo con las etiquetas especiales de prefijo, sufijo y middle del tokenizador Qwen, sin plantilla de chat, y devuelve la insercion exacta respetando espacios en blanco.
 
 ## Capacidades
 
-- Generacion de codigo Java en modo fill-in-the-middle mediante los tokens especiales `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`.
-- Completado de expresiones, identificadores, comparaciones, cadenas de metodos y expresiones de cadena en Java.
-- Razonamiento limitado sobre el codigo circundante: la evaluacion muestra degradacion en preguntas que requieren evidencia del fichero alrededor del cursor.
-- Generacion de texto conversacional (etiqueta `conversational` en el repo), aunque el foco del ajuste es FIM.
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido.
-- No se documenta soporte multilingue ni de vision o audio.
+- Generacion de codigo Java en modo fill-in-the-middle: completa el hueco entre un prefijo y un sufijo dados, incluyendo la preservacion de espacios iniciales.
+- Decision de parada: puede devolver una insercion vacia cuando el codigo ya esta completo (la model card reporta 60/68 paradas correctas sobre codigo intacto en la version v0.2.0).
+- Continuacion de expresiones e identificadores cortos dentro de un fichero Java.
+- Comprobacion implicita de tipos: la model card reporta 36/36 fixtures aceptados por el comprobador de tipos de Java.
+- Integracion con el editor mediante la extension OpenInline para VS Code, con servidor local compatible con el endpoint `/v1` y plantilla `qwen`.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido; estas capacidades no estan disponibles en la informacion proporcionada.
+- El modelo no esta pensado para conversacion general: la model card indica explicitamente omitir plantillas de chat.
 
 ## Casos de uso
 
-- Autocompletado local de Java en Apple silicon: el modelo se carga con `mlx_lm` y se invoca con el prompt FIM crudo, lo que permite integrarlo en editores o complementos que necesiten completar codigo sin salir del portatil.
-- Asistentes de edicion en IDE con memoria limitada: al ocupar 868,6 MB en 4 bits, cabe en equipos con poca RAM unificada y sirve para sugerencias de una linea o fragmentos cortos.
-- Generacion de expresiones y condiciones Java: es adecuado para completar comparaciones, operandos y cadenas de metodos dentro de metodos existentes, siempre que se revise el resultado.
-- Pipelines de revision asistida: puede generar candidatos de relleno en huecos de codigo para que un revisor humano o un test automatico los valide, dado que la model card recomienda revisar cada edicion y ejecutar pruebas.
-- Prototipado de herramientas FIM: sirve como checkpoint de referencia para desarrollar y comparar utilidades de fill-in-the-middle en Java sobre MLX.
-- Evaluacion comparativa de cuantizaciones: permite medir el impacto de 4 bits frente a 8 bits o BF16 en tareas de completado Java, ya que el autor publica metricas de ambas variantes.
+- Autocompletado inline en VS Code para proyectos Java: el modelo recibe el prefijo y el sufijo alrededor del cursor con las etiquetas FIM y devuelve la insercion; al ejecutarse en local con MLX, las peticiones no salen del equipo del desarrollador.
+- Asistentes de codigo en portatiles Apple silicon con memoria limitada: el checkpoint de 868,6 MB cabe en equipos con 8-16 GB de memoria unificada y permite completados con latencia baja sin GPU dedicada.
+- Generacion de cuerpos de metodo a partir de firma y contexto: por ejemplo, completar el interior de un metodo `sum(int a, int b)` a partir del prefijo `return a +` y del sufijo `;`, como muestra el ejemplo de la model card.
+- Completado de expresiones y literales en refactorizaciones: el modelo puede sugerir constantes y llamadas (por ejemplo, `Math.PI * radius * radius` en un metodo de area) cuando el contexto circundante lo permite.
+- Filtrado de sugerencias en pipelines de evaluacion de editores: las metricas OQS y OQS-250 permiten medir decisiones correctas y el cumplimiento de un presupuesto de 250 ms, util para comparar versiones de modelo antes de desplegarlas.
+- Prototipado de herramientas de revision de codigo: al poder devolver una insercion vacia en codigo intacto, el modelo sirve como base para un asistente que solo propone cambios cuando detecta un hueco real.
+- Inferencia embebida en flujos de CI o scripts de generacion de codigo Java: la variante GGUF y la MLX permiten ejecutar el modelo en entornos sin GPU dedicada, aunque la calidad en codigo completo debe validarse con compilacion y tests.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparativa de formato entre el base MLX 4-bit y el checkpoint ajustado MLX-4bit, con decodificacion greedy de hasta 128 tokens. Las cinco primeras columnas cuentan inserciones exactas visibles; las tres ultimas cuentan ofertas no deseadas sobre codigo intacto, repeticiones severas y autocomparaciones incorrectas (menor es mejor en esas tres).
+La model card publica metricas internas de OpenInline (no benchmarks academicos estandar como MMLU o HumanEval). La comparacion v0.1.0 frente a v0.2.0 se realizo sobre 1.099 casos historicos de Java con generacion greedy serial y limite de 128 tokens:
 
-| Despliegue | Natural /210 | Short /225 | Source /779 | Evidence /144 | Total /959 | Intact offers /68 | Repeats /1.099 | Self-comparisons /1.099 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base MLX 4-bit | 53 | 161 | 404 | 16 | 451 | 23 | 15 | 15 |
-| MLX-4bit | 64 | 176 | 431 | 16 | 476 | 15 | 5 | 9 |
+| Check | v0.1.0 | v0.2.0 | Cambio |
+|---|---:|---:|---:|
+| Decisiones correctas | 532 / 1.099 | 577 / 1.099 | +45 |
+| Huecos naturales | 64 / 210 | 69 / 210 | +5 |
+| Hechos soportados | 16 / 144 | 33 / 144 | +17 |
+| Paradas en codigo intacto | 53 / 68 | 60 / 68 | +7 |
+| Paradas por informacion ausente | 3 / 72 | 2 / 72 | -1 |
+| Comprobaciones de tipos | 36 / 36 | 36 / 36 | 0 |
 
-Ademas, la model card reporta estas mediciones con el adaptador sobre base MLX 8-bit y OpenInline 0.10.1:
-
-- Coincidencias exactas naturales: de 474 a 546 de 1.482 en un panel, y de 139 a 155 de 391 en otro.
-- Segundo panel: 288 huecos de comparacion (de 232 a 243 exactos) y 224 literales booleanos (de 177 a 173 exactos).
-- Preguntas construidas que requieren evidencia del fichero circundante: las coincidencias bajan de 39 a 23 sobre 144.
-- Casos de informacion faltante: ambas rutas ofrecieron texto en los 72 casos.
-- Banderas de repeticion visible severa: de 22 a 2 sobre 2.127 peticiones en el primer panel, y de 1 a 2 sobre 999 en el segundo.
-- Frente al base MLX 4-bit: las coincidencias exactas en 50 condiciones que terminan en `null` bajan de 45 a 35, mientras que las condiciones compuestas suben de 22 a 30 sobre 50; solo 16 de 144 preguntas sobre codigo circundante fueron acertadas.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Ademas, la model card menciona una comparacion de desarrollo con el modelo MLX 8-bit sobre 2.256 casos Java puntuados con OpenInline Quality Score (OQS) y OQS-250 (decision correcta en menos de 250 ms), pero la tabla completa no aparece en la informacion disponible. Tampoco se han publicado resultados de benchmarks estandar en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el checkpoint pesa 868,6 MB en 4 bits; con overhead de ejecucion en MLX cabe comodamente en equipos con 8 GB de memoria unificada.
-- GPU recomendadas: Apple silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; no esta pensado para GPU NVIDIA.
-- Cabe en GPU consumer: si, en cualquier Mac con Apple silicon; no aplica a RTX 4090 ni similares porque el formato es MLX.
-- Opciones de despliegue: `mlx_lm` (`load`, `stream_generate`, `make_sampler`), con `huggingface_hub.snapshot_download` para descargar el checkpoint (revision `v0.1.0` en el ejemplo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria estimada para inferencia: aproximadamente 0,9 GB de pesos en 4-bit MLX mas overhead de KV cache y runtime; la model card no publica cifras exactas de memoria total.
+- Plataforma objetivo: Apple silicon (M1, M2, M3, M4) con memoria unificada; la libreria es `mlx` y el ejemplo usa `mlx-lm`.
+- GPU recomendadas: no se documentan GPU NVIDIA; el checkpoint MLX-4bit esta pensado para chips Apple. Para CUDA o CPU existe la variante GGUF del mismo modelo base.
+- Cabe en GPU de consumo: si, en equipos Apple con 8 GB o mas de memoria unificada; no aplica a RTX 4090/A100/H100 por el formato MLX.
+- Opciones de despliegue: `mlx-lm` (ejemplo oficial), servidor local compatible con `/v1` (oMLX, segun la documentacion de OpenInline), y la variante GGUF para llama.cpp/Ollama.
+- Latencia y throughput: la model card define OQS-250 con un presupuesto de 250 ms por decision, pero no se publican valores de tokens por segundo ni latencias medidas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit | 1.5B | no disponible | MLX 4-bit | Apache 2.0 | Ajuste Java FIM, 868,6 MB |
-| OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-BF16 | 1.5B | no disponible | BF16 | Apache 2.0 | Mismo ajuste sin cuantizar; referencia del autor |
-| Qwen2.5-Coder-1.5B Base | 1.5B | no disponible | safetensors | Apache 2.0 | Base sin ajuste Java; en la comparativa de formato obtiene 451/959 frente a 476/959 del ajustado |
+| OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit | 1,5B | no disponible | FIM en Java, 4-bit MLX | apache-2.0 | Hugging Face (46 descargas) |
+| OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-BF16 | 1,5B | no disponible | FIM en Java, BF16 | apache-2.0 | Hugging Face |
+| OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-8bit | 1,5B | no disponible | FIM en Java, 8-bit MLX | apache-2.0 | Hugging Face |
+| OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-GGUF | 1,5B | no disponible | FIM en Java, GGUF | apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-1.5B (base) | 1,5B | no disponible en esta ficha | Codigo general multilingue | apache-2.0 | Hugging Face |
 
-No se dispone de datos de contexto ni de benchmarks estandar para establecer comparaciones adicionales con otros modelos de la misma categoria.
+La comparacion con modelos de otros autores (por ejemplo, CodeLlama o StarCoder) no esta disponible en la informacion proporcionada. La diferencia clave entre las variantes de OpenInline es la precision y el backend: BF16 para maxima calidad, MLX-8bit y MLX-4bit para Apple silicon, y GGUF para llama.cpp/Ollama. La model card indica que el build de 4 bits acierta menos hechos soportados que el de 8 bits.
 
 ## Limitaciones y advertencias
 
-- Degradacion en condiciones que terminan en `null`: las coincidencias exactas bajan de 45 a 35 sobre 50 frente al base 4-bit.
-- Bajo rendimiento en preguntas que requieren evidencia del fichero circundante: 16 de 144 en la comparativa de formato y caida de 39 a 23 en la evaluacion con adaptador 8-bit.
-- Ofrece completado en todos los casos de informacion faltante (72 de 72), por lo que puede inventar codigo cuando falta contexto.
-- La cuantizacion a 4 bits reduce calidad frente a 8 bits; el propio autor recomienda 8-bit MLX cuando la memoria lo permite.
-- Requiere preservar el espacio en blanco inicial de la completacion y decodificar los token IDs en conjunto para no perderlo.
-- Riesgo de repeticiones severas (5 sobre 1.099 en la comparativa de formato) y de autocomparaciones incorrectas (9 sobre 1.099).
-- Entrenado especificamente para Java; el soporte de otros lenguajes no esta documentado.
-- Restricciones de licencia: Apache 2.0, pero los extractos de entrenamiento conservan sus terminos originales (4.301 filas Apache-2.0, 149 BSD-2-Clause, 123 BSD-3-Clause y 5.427 MIT); la licencia del modelo no relicencia el texto fuente upstream.
-- Las metricas publicadas son diagnosticas y no establecen tasas de error en produccion ni aceptacion por usuarios; se recomienda revisar cada edicion y ejecutar pruebas.
+- Alucinacion en contexto incompleto: la model card advierte de que el modelo "a menudo adivina cuando falta informacion"; ofrecio texto en 417 de 432 prompts de ese tipo. Revisar suposiciones, literales y argumentos repetidos.
+- Codigo ya completo: puede proponer cambios sobre codigo que ya funciona; solo 60 de 68 casos de codigo intacto terminaron con parada correcta en v0.2.0.
+- Booleanos: el modelo de 1,5B no acerto ambas respuestas booleanas cambiadas en 120 comprobaciones emparejadas, ni siquiera admitiendo expresiones constantes equivalentes.
+- Literales numericos: el build de 4 bits puede generar digitos de mas; conviene revisar literales numericos frente al build de 8 bits.
+- Formato de prompt estricto: requiere las etiquetas especiales de FIM (prefix, suffix, middle) y no plantillas de chat; un prompt mal formado degrada la salida.
+- Decodificacion: algunos decodificadores en streaming eliminan el espacio inicial; hay que decodificar los IDs generados juntos para preservar el espacio en blanco.
+- Alcance de idioma: orientado a Java; no hay datos de idiomas soportados ni de rendimiento en otros lenguajes.
+- Licencia: apache-2.0 permite uso comercial, pero se recomienda validar el cumplimiento de las condiciones de la licencia del modelo base Qwen2.5-Coder.
+- Produccion: la model card recomienda ejecutar la compilacion y los tests habituales; las metricas publicadas son internas y especificas de los pesos de este build.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit
-- Modelo base BF16 del ajuste: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-BF16
-- Snapshot base de Qwen2.5-Coder-1.5B: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B/tree/df3ce67c0e24480f20468b6ef2894622d69eb73b
-- Dataset OpenInline FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM/tree/86f00b1089089f98441ad9105dd3a1475f1926dc
-- Repositorio de entrenamiento: https://github.com/OpenInline/training
-- Contacto para retirada de codigo fuente: models@openinline.dev
+- Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit
+- Variante BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-BF16
+- Variante MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-8bit
+- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-GGUF
+- Adaptador LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-LoRA
+- Dataset: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
+- Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Java-FIM-MLX-4bit/blob/main/SHA256SUMS
+- Documentacion: https://docs.openinline.dev/
+- Guia de oMLX: https://docs.openinline.dev/providers/omlx/
+- Inicio rapido: https://docs.openinline.dev/getting-started/
+- Configuracion de lenguajes: https://docs.openinline.dev/configuration/languages/
+- Repositorio GitHub: https://github.com/OpenInline/OpenInline
+- Repositorio de entrenamiento y evaluacion: https://github.com/OpenInline/training
+- Documento OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
+- Extension de VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline

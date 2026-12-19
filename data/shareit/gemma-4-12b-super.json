@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "shareit/gemma-4-12b-super",
+  "slug": "shareit-gemma-4-12b-super",
+  "author": "shareit",
+  "url": "https://huggingface.co/shareit/gemma-4-12b-super",
+  "created_at": "2026-12-18T12:36:02.000Z",
+  "updated_at": "2026-12-18T16:01:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "any-to-any",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4_unified",
+    "image-text-to-text",
+    "gemma4",
+    "continual-learning",
+    "any-to-any",
+    "base_model:google/gemma-4-12B-it",
+    "base_model:finetune:google/gemma-4-12B-it",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11959730224,
+  "parameters_human": "11.96B",
+  "storage_bytes": 23953700117,
+  "storage_human": "24.0 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-12B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "SHAREit - Download",
+      "url": "https://shareit.en.softonic.com/",
+      "snippet": "Dec 3, 2026 · SHAREit prioritizes security, implementing modern encryption methods to protect shared information. By linking …Read more"
+    },
+    {
+      "title": "SHAREit Web (WebShare) – Official Phone to PC File Transfer",
+      "url": "https://web.ushareit.com/",
+      "snippet": "Use official SHAREit WebShare in your browser to send photos, videos & files between phone and PC via QR code—or download …Read more"
+    },
+    {
+      "title": "Download SHAREit - Free - latest version",
+      "url": "https://shareit.en.softonic.com/download",
+      "snippet": "Dec 3, 2026 · SHAREit can be used to share files and folders of any size to any device and a wide range of different types of files …Read more"
+    },
+    {
+      "title": "SHAREit-WebShare",
+      "url": "https://pc.ushareit.com/",
+      "snippet": "Supports Torrent Download to explore rich contents! Share PC network with a phone. All types of files, no network required! Use …Read more"
+    },
+    {
+      "title": "SHAREit: Transfer, Share Files - Apps on Google Play",
+      "url": "https://play.google.com/store/apps/details?id=com.lenovo.anyshare.gps&hl=en-US",
+      "snippet": "Share files, apps, games, videos, photos, music, recordings, documents and more with the SHAREit file transfer app. As a super-fast …Read more"
+    }
+  ]
+}

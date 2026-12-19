@@ -2,100 +2,96 @@
 
 ## Resumen
 
-K2-Horizon-32B-NVFP4 es la versión cuantizada a NVFP4 de K2-Horizon-32B, un modelo de lenguaje decoder-only de tipo dense desarrollado por IFM. Se distribuye como un checkpoint de la etapa 1 (Stage1) del entrenamiento del modelo base, con la particularidad de que todos los pesos lineales, excepto `lm_head`, están cuantizados en formato NVFP4 (tanto pesos como activaciones), lo que reduce la huella de memoria y permite inferencia más rápida en hardware con soporte nativo para este formato.
+K2-Horizon-32B-NVFP4 es la versión cuantizada en NVFP4 de K2-Horizon-32B, un modelo denso de tipo decoder-only de 32B parámetros desarrollado por IFM. Se trata de un checkpoint intermedio (Stage 1) de la familia K2-Horizon, con una ventana de contexto nativa de 512K tokens (524.288 tokens), entrenado principalmente para tareas agénticas, de código y razonamiento. La cuantización NVFP4 aplica formato de 4 bits a todos los pesos y activaciones de las capas lineales excepto `lm_head`, reduciendo la huella de memoria y habilitando inferencia más rápida en hardware compatible.
 
-El modelo base pertenece a la familia K2-Horizon y se presenta como el miembro dense de gran tamaño de la familia, con una ventana de contexto nativa de 512K tokens (524.288) a partir de las etapas de midtraining. IFM publica el modelo como "fully open", con la intención de liberar datos de entrenamiento, receta y código de entrenamiento, y de publicar checkpoints intermedios para estudiar la evolución de capacidades a lo largo del entrenamiento.
+La relevancia de esta ficha radica en que el modelo se distribuye con pesos abiertos bajo licencia Apache 2.0, junto con el código de entrenamiento, el código de evaluación y los datasets de entrenamiento publicados. Además, el autor indica que se publicarán checkpoints intermedios para estudiar la evolución de capacidades a lo largo del entrenamiento. El repositorio ocupa 23,3 GB y requiere GPUs NVIDIA Blackwell (serie B) o posteriores con soporte nativo de NVFP4 para su despliegue.
 
-La relevancia de esta ficha concreta es doble: por un lado, ofrece un baseline dense de 32B con contexto muy largo; por otro, sirve como referencia de despliegue en precisión reducida NVFP4, un formato pensado para GPUs NVIDIA de generación Blackwell o posterior. El autor advierte de que el checkpoint final aún no se ha publicado y de que esta es la etapa 1 del entrenamiento.
+Es importante señalar que el modelo base tiene 32,2B parámetros sin contar embeddings de entrada y `lm_head`, y 34,8B contándolos. El recuento de parámetros del repositorio en Hugging Face no debe usarse para inferir el tamaño real del modelo, ya que los tensores cuantizados están empaquetados y acompañados de tensores de escala adicionales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only dense (familia k2_horizon) |
-| Parámetros totales | 20.686.444.416 (~20,7B según safetensors); la model card declara 32B |
-| Parámetros activos | No aplica (modelo dense) |
-| Longitud de contexto | 524.288 tokens (512K) nativos desde midtraining |
-| Tipos de cuantización | NVFP4 (pesos y activaciones) en todas las capas lineales excepto `lm_head`; tag de 8-bit / compressed-tensors |
+| Arquitectura | Transformer decoder-only denso (k2_horizon) |
+| Parametros totales | 32,2B (sin embeddings ni LM head); 34,8B con ellos |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 524.288 tokens (512K) |
+| Tipos de cuantizacion | NVFP4 (pesos y activaciones en 4 bits); el modelo base está en BF16 |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors, NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo dense, sin mezcla de expertos. La model card indica que el modelo se entrena en etapas (stage 1 y stage 2) y que esta release corresponde a la etapa 1; se anuncia la publicación de checkpoints intermedios para poder estudiar cambios de capacidad a lo largo del entrenamiento en lugar de en un único punto final. El contexto nativo de 524.288 tokens se establece a partir de las etapas de midtraining.
+K2-Horizon-32B es un transformer decoder-only denso de 32B parámetros. Durante el midtraining se extendió la ventana de contexto hasta 512K tokens, y todos los checkpoints posteriores al final del midtraining soportan esa longitud. La versión NVFP4 cuantiza todos los pesos y activaciones de las capas lineales a NVFP4, excepto `lm_head`, mediante `compressed-tensors`.
 
-Los datos de entrenamiento referenciados son IFM/K2-Horizon-Pretrain-Data e IFM/K2-Horizon-Midtrain-Data, y el autor enlaza un repositorio de navegación de datos (DATA_NAVIGATOR) junto con el código de entrenamiento (xllm) y de evaluación (Eval360). No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. La innovación técnica destacable de esta release es la cuantización NVFP4 de pesos y activaciones en todas las capas lineales salvo `lm_head`, que requiere GPUs NVIDIA Blackwell (serie B) o posteriores con soporte nativo de NVFP4.
+Los datasets de entrenamiento publicados son IFM/TxT360-v2, IFM/Code-Reasoning, IFM/Math-Reasoning y IFM/Pretrain-Behaviors. El autor publica además el código de entrenamiento (xllm), el código de evaluación (Eval360) y el DATA_NAVIGATOR con la receta de datos. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo corresponde a la etapa 1 del entrenamiento final; se ha anunciado una etapa 2.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con pipeline de text-generation.
-- Razonamiento y tareas de agente evaluadas en los benchmarks de la familia (agentic, coding y reasoning).
-- Generación de código y matemáticas, según los conjuntos de evaluación reportados por el autor.
-- Ventana de contexto muy larga (512K tokens) para documentos extensos y conversaciones multi-turno largas.
-- Capacidades multilingües limitadas: el modelo declara únicamente inglés.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling, visión, audio ni modo thinking.
+- Generación de texto conversacional en inglés.
+- Razonamiento y resolución de problemas matemáticos (dataset Math-Reasoning).
+- Generación y razonamiento sobre código (dataset Code-Reasoning).
+- Evaluación en benchmarks agénticos, de código y de razonamiento, según la model card.
+- Ventana de contexto de 512K tokens, adecuada para tareas de contexto largo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el autor menciona evaluación en benchmarks agénticos, pero no se detallan capacidades específicas.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Análisis de repositorios y documentación extensa: con 512K tokens de contexto, el modelo puede ingerir grandes volúmenes de código o documentación en una sola pasada y responder preguntas sobre ellos sin técnicas de recuperación.
-- Asistentes de código en pipelines de CI/CD: generación y revisión de parches sobre fragmentos amplios de un proyecto, aprovechando el contexto largo para mantener coherencia entre ficheros.
-- Atención al cliente con historial prolongado: conversaciones multi-turno que acumulan mucho contexto sin truncar, adecuado para soporte técnico de casos complejos.
-- Procesamiento de contratos y documentos legales: resumen y extracción de cláusulas en documentos de decenas de miles de tokens, en inglés.
-- Evaluación comparativa de checkpoints: al publicarse checkpoints intermedios, sirve para estudiar la evolución de capacidades durante el entrenamiento en un entorno de investigación.
-- Despliegue de alto rendimiento en hardware Blackwell: inferencia en NVFP4 para reducir memoria y aumentar throughput en servidores con GPUs B-series.
-- Baseline de investigación para modelos dense de 32B: referencia abierta (licencia Apache 2.0, datos y código anunciados) para experimentos reproducibles.
+- Análisis de documentos extensos: con 512K tokens de contexto, el modelo puede procesar libros completos, informes técnicos o bases de código extensas en una sola pasada sin fragmentación.
+- Asistente de programación en repositorios grandes: el contexto de 512K permite incluir múltiples archivos y dependencias, y el entrenamiento en Code-Reasoning lo hace adecuado para tareas de generación y revisión de código.
+- Razonamiento matemático asistido: el entrenamiento específico en Math-Reasoning lo orienta a resolución de problemas paso a paso en entornos educativos o de análisis.
+- Evaluación de capacidades agénticas: el modelo se evalúa en benchmarks agénticos, por lo que puede usarse como base para experimentos de agentes en investigación.
+- Estudio de evolución de capacidades: al publicarse checkpoints intermedios, es útil para investigar cómo cambian las capacidades a lo largo del entrenamiento.
+- Inferencia de bajo consumo de memoria: la cuantización NVFP4 reduce la huella de memoria frente al BF16, permitiendo desplegar un modelo de 32B en GPUs Blackwell con menos VRAM.
+- Investigación reproducible: con código de entrenamiento, evaluación y datasets públicos, sirve como base para reproducir y extender experimentos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa frente a Qwen3.8-27B, Muse Glimmer-30B e IBM Granite 4.2 30B, pero en la información proporcionada solo se recogen las filas de número de parámetros, parámetros activos y arquitectura; los valores numéricos de los benchmarks no están disponibles en el extracto. El autor indica que el modelo NVFP4 muestra un rendimiento ligeramente inferior al modelo BF16 original en sus evaluaciones.
+La model card incluye una tabla comparativa con modelos densos de pesos abiertos (Qwen3.8-27B, Muse Glimmer-30B, IBM Granite 4.2 30B) y con modelos MoE y cerrados, pero los datos numéricos de la tabla no están disponibles en la información proporcionada. El autor indica que el modelo NVFP4 muestra un rendimiento ligeramente inferior al modelo BF16 original en sus evaluaciones.
 
-| Modelo | Parámetros | Activos | Arquitectura |
-|---|---|---|---|
-| K2-Horizon-32B-Stage1 | 32B | 32B | Dense |
-| Qwen3.8-27B | 27B | 27B | No disponible en el extracto |
-| Muse Glimmer-30B | 30B | 30B | No disponible en el extracto |
-| IBM Granite 4.2 30B | 30B | 30B | No disponible en el extracto |
-
-No se han publicado en la información disponible los resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K, etc.) para este checkpoint.
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU obligatoria: NVIDIA Blackwell (serie B) o posterior, con soporte nativo de NVFP4. No es desplegable en GPUs sin esa capacidad.
-- VRAM estimada: el repositorio ocupa 23,3 GB, por lo que se necesita al menos ese espacio para los pesos; hay que añadir memoria para el contexto KV, que con 512K tokens puede ser muy elevada y requiere planificación cuidadosa.
-- GPUs recomendadas: B200 u otras Blackwell de centro de datos; las RTX de generación anterior no soportan NVFP4 de forma nativa.
-- ¿Cabe en GPU de consumo? No disponible en la información proporcionada; el requisito de arquitectura Blackwell limita las opciones consumer actuales.
-- Opciones de despliegue: transformers (librería declarada) con soporte compressed-tensors; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles; el autor afirma que NVFP4 habilita inferencia más rápida en hardware compatible, sin cifras concretas.
+- VRAM estimada: el repositorio ocupa 23,3 GB en disco; la VRAM de inferencia depende de la longitud de contexto y del overhead de activaciones, no disponible con precisión.
+- GPU recomendadas: NVIDIA Blackwell (serie B) o posteriores con soporte nativo de NVFP4, según la model card.
+- Compatibilidad con GPU consumer: no disponible; la cuantización NVFP4 requiere hardware Blackwell.
+- Opciones de despliegue: transformers (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| K2-Horizon-32B-NVFP4 | ~20,7B reales (32B declarados) | 512K | Apache 2.0 | Hugging Face, requiere Blackwell | Checkpoint stage 1; cuantizado NVFP4 |
-| Qwen3.8-27B | 27B | No disponible | No disponible | No disponible | Comparativo citado por el autor |
-| Muse Glimmer-30B | 30B | No disponible | No disponible | No disponible | Comparativo citado por el autor |
-| IBM Granite 4.2 30B | 30B | No disponible | No disponible | No disponible | Comparativo citado por el autor |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| K2-Horizon-32B-NVFP4 | 32B (34,8B con embeddings) | 512K | Apache 2.0 | Pesos abiertos |
+| Qwen3.8-27B | 27B | No disponible | No disponible | Pesos abiertos (según la tabla de la model card) |
+| Muse Glimmer-30B | 30B | No disponible | No disponible | Pesos abiertos (según la tabla de la model card) |
+| IBM Granite 4.2 30B | 30B | No disponible | No disponible | Pesos abiertos (según la tabla de la model card) |
 
-Los datos de contexto, licencia y disponibilidad de los modelos comparables no figuran en la información proporcionada; solo se dispone de sus tamaños y de su inclusión en la tabla de benchmarks del autor.
+Los datos de rendimiento comparativo no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint no final: el autor indica explícitamente que el checkpoint final está pendiente de publicación; esta es la etapa 1 del entrenamiento.
-- Pérdida de calidad por cuantización: el propio autor reconoce un rendimiento ligeramente inferior al modelo BF16 en sus evaluaciones.
-- Restricción de hardware: solo funciona en GPUs NVIDIA Blackwell o posteriores con NVFP4 nativo, lo que limita portabilidad y opciones de despliegue.
-- Idioma: únicamente inglés declarado; no se garantiza calidad en castellano ni en otros idiomas.
-- Contexto largo y memoria: 512K tokens de contexto implican un coste de KV cache muy elevado; no se documentan técnicas de compresión de contexto.
-- Sesgos y alucinaciones: no se documentan evaluaciones de sesgo ni de tasa de alucinación en la información disponible.
-- Datos de entrenamiento: no se detalla la composición ni el volumen del corpus, lo que dificulta auditar procedencia y sesgos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los datasets referenciados y de los checkpoints intermedios.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; como todo modelo generativo, existe riesgo, pero no se documenta.
+- Limitaciones de idioma: solo inglés; no se garantiza rendimiento en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datasets.
+- Requisito de hardware: la cuantización NVFP4 exige GPUs NVIDIA Blackwell (serie B) o posteriores; no funciona en hardware anterior.
+- Checkpoint intermedio: el modelo corresponde a la etapa 1 del entrenamiento final; se ha anunciado una etapa 2 con resultados pendientes.
+- Rendimiento ligeramente inferior al BF16: el autor advierte de una caída de rendimiento respecto al modelo original.
+- Recuento de parámetros: el número del sidebar de Hugging Face no refleja el tamaño real del modelo por el empaquetado de tensores cuantizados.
+- Tool calling y capacidades agénticas: no se detallan mecanismos específicos de function calling.
 
 ## Enlaces
 
-- [Hugging Face: IFM/K2-Horizon-32B-NVFP4](https://huggingface.co/IFM/K2-Horizon-32B-NVFP4)
-- [Modelo base: IFM/K2-Horizon-32B](https://huggingface.co/IFM/K2-Horizon-32B)
-- [Código de entrenamiento (xllm)](https://github.com/ifm-ai/xllm)
-- [Código de evaluación (Eval360)](https://github.com/ifm-ai/Eval360)
-- [Navegador de datos de entrenamiento (DATA_NAVIGATOR)](https://github.com/ifm-ai/DATA_NAVIGATOR)
-- [Dataset de pretraining: IFM/K2-Horizon-Pretrain-Data](https://huggingface.co/datasets/IFM/K2-Horizon-Pretrain-Data)
-- [Dataset de midtraining: IFM/K2-Horizon-Midtrain-Data](https://huggingface.co/datasets/IFM/K2-Horizon-Midtrain-Data)
+- Hugging Face: https://huggingface.co/IFM/K2-Horizon-32B-NVFP4
+- Modelo base: https://huggingface.co/IFM/K2-Horizon-32B
+- Código de entrenamiento: https://github.com/ifm-ai/xllm
+- Código de evaluación: https://github.com/ifm-ai/Eval360
+- Data Navigator: https://github.com/ifm-ai/DATA_NAVIGATOR
+- Colección de datos de entrenamiento: https://huggingface.co/collections/IFM/k2-horizon-training-data
+- Paper: arxiv:2611.21003

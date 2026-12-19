@@ -2,50 +2,51 @@
 
 ## Resumen
 
-`some_model` es un modelo publicado en Hugging Face por el usuario YaTharThShaRma999 bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción tecnica, ni informacion sobre arquitectura, tamano, datos de entrenamiento o capacidades. El unico contenido del README es el bloque de metadatos YAML con la licencia, por lo que no es posible determinar que problema resuelve ni que tipo de tarea aborda.
+VelvetTTS runtime models es un conjunto de activos de ejecución publicados por el usuario YaTharThShaRma999 bajo el identificador `YaTharThShaRma999/some_model`, orientados a síntesis de voz (text-to-speech) mediante modelos de lenguaje pequeños y un códec de audio compartido. El repositorio no contiene un modelo Transformer estándar, sino artefactos de runtime de VelvetTTS: pesos en formato ONNX y PyTorch, catálogos de voces y presets para el runtime en Python.
 
-El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y no tiene pipeline declarado, lo que sugiere que se trata de un artefacto recien creado, de prueba o sin documentar. Las etiquetas disponibles se limitan a `license:apache-2.0` y `region:us`, sin tags de arquitectura, framework o tarea.
+El paquete incluye dos tamaños de modelo de lenguaje (7M y 18M parámetros) en cuantización INT4 para GPU y bundles ONNX INT8 para CPU, junto con el códec Mimi en FP16 compartido entre ambos. Los bundles completos permiten codificar audio de referencia; los bundles `_comp` omiten el codificador e incorporan catálogos de voces latentes.
 
-Dado que no existe informacion tecnica verificable, esta ficha se limita a documentar los metadatos disponibles e indica explicitamente "no disponible" en todos aquellos campos que no pueden confirmarse. Cualquier evaluacion de rendimiento, capacidades o idoneidad para produccion requeriria inspeccionar directamente los pesos del repositorio.
+Es relevante ahora porque demuestra un enfoque de TTS ultraligero (modelos de 7M y 18M parámetros) desplegable tanto en GPU como en CPU, con tamaño de repositorio de solo 0,2 GB, lo que facilita su integración en entornos con recursos limitados. La licencia Apache 2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Modelos de lenguaje pequeños (7M y 18M) con códec de audio Mimi compartido en FP16; no disponible el detalle de la arquitectura interna |
+| Parametros totales | 7M y 18M (dos variantes) |
+| Parametros activos | no disponible (no se indica que sean MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | INT4 (variante GPU), INT8 (bundles ONNX CPU), FP16 (códec Mimi) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX y PyTorch (safetensors no mencionado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante.
+La model card describe el repositorio como activos de runtime para VelvetTTS, no como modelos Transformers independientes. La arquitectura combina modelos de lenguaje de 7M y 18M parámetros con el códec Mimi en FP16 compartido, lo que sugiere un enfoque de síntesis de voz basado en modelado de tokens de audio latentes mediante un LM pequeño y decodificación con el códec Mimi.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni la existencia de fases de ajuste como RLHF, DPO o instruccion supervisada. La unica informacion tecnica confirmada es la licencia Apache 2.0 y la region de publicacion (US).
+La estructura del repositorio se organiza en tres directorios: `gpu/` con los modelos de lenguaje INT4 de 7M y 18M más el códec Mimi FP16; `onnx/` con bundles INT8 para CPU (los bundles completos soportan codificación de audio de referencia, mientras que los `_comp` omiten el codificador e incluyen catálogos de voces latentes); y `voices/` con el catálogo de voces y el pack de presets estándar para el runtime en Python.
+
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. Tampoco se detallan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales (thinking mode, vision, audio).
+- Síntesis de voz (text-to-speech) como tarea principal del pipeline declarado.
+- Codificación de audio de referencia en los bundles completos, lo que permite clonación o condicionamiento de voz a partir de audio de referencia.
+- Uso de catálogos de voces latentes en los bundles `_comp` para seleccionar voces predefinidas sin codificador.
+- Ejecución en GPU (INT4) y en CPU (ONNX INT8), con bundles específicos para cada entorno.
+- Integración con el runtime de Python de VelvetTTS mediante el pack de presets estándar.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades del modelo. Los siguientes escenarios son genericos y requeririan validacion previa contra los pesos reales:
-
-- Evaluacion exploratoria: descargar el repositorio e inspeccionar la configuracion (`config.json`) para determinar arquitectura, tamano y tipo de tokenizer antes de plantear cualquier uso.
-- Pruebas de inferencia controladas: ejecutar el modelo en un entorno aislado para verificar que carga correctamente y que genera salidas coherentes.
-- Analisis de licencia: revisar la compatibilidad de Apache 2.0 con el producto o flujo de trabajo previsto antes de integrar el modelo.
-- Benchmark interno: someter el modelo a un conjunto de tareas estandar (por ejemplo, preguntas de conocimiento general o generacion de codigo) para comparar su comportamiento con alternativas conocidas.
-- Auditoria de seguridad: comprobar sesgos, toxicidad y comportamiento frente a prompts adversarios antes de cualquier despliegue.
-- Documentacion del repositorio: contribuir a la model card con la informacion tecnica que falta, de cara a facilitar la reutilizacion por parte de terceros.
+- Síntesis de voz en dispositivos con recursos limitados: los modelos de 7M y 18M parámetros en INT8 ONNX permiten ejecutar TTS en CPU sin GPU dedicada, adecuado para aplicaciones de escritorio o embebidas.
+- Clonación de voz a partir de audio de referencia: los bundles completos incluyen el codificador de audio de referencia, lo que permite condicionar la síntesis a una muestra de voz del usuario.
+- Selección de voces predefinidas en producción: los bundles `_comp` con catálogos de voces latentes evitan cargar el codificador y reducen el coste de inferencia cuando no se necesita clonación.
+- Generación de audio para asistentes conversacionales: el tamaño reducido (0,2 GB de repositorio) facilita el despliegue en contenedores o servicios con presupuesto de memoria ajustado.
+- Integración en pipelines de Python: el pack de presets estándar y el runtime de VelvetTTS permiten incorporar TTS en aplicaciones Python existentes con una dependencia ligera.
+- Prototipado e investigación en TTS ligero: los dos tamaños (7M y 18M) permiten comparar calidad y coste computacional en un mismo runtime y códec compartido.
+- Ejecución en GPU con cuantización INT4: para escenarios con mayor demanda de throughput, la variante GPU INT4 reduce el uso de VRAM manteniendo el mismo códec Mimi FP16.
 
 ## Benchmarks y rendimiento
 
@@ -53,26 +54,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que tampoco consta.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los modelos (7M y 18M parámetros en INT4) y el códec Mimi en FP16, el consumo debería ser muy reducido, pero no se aportan cifras.
+- GPU recomendadas: no disponible; la variante `gpu/` está pensada para ejecución en GPU con cuantización INT4.
+- Ejecución en consumer GPU: no disponible de forma explícita, aunque el tamaño de los modelos sugiere compatibilidad con GPUs de gama baja.
+- Ejecución en CPU: sí, mediante los bundles ONNX INT8 del directorio `onnx/`.
+- Opciones de despliegue: runtime de Python de VelvetTTS y ejecución ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+No se dispone de información suficiente sobre modelos comparables en la documentación proporcionada. Los modelos de TTS ligeros basados en LM y códec de audio (como enfoques similares de 7M-18M parámetros) no se detallan en la información disponible, por lo que no se puede establecer una comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, entrenamiento ni capacidades, lo que impide evaluar su idoneidad.
-- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre el entrenamiento y sin pruebas de inferencia.
-- Idiomas y contexto: no consta ninguna especificacion, por lo que no puede garantizarse soporte para castellano ni para ventanas de contexto concretas.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero la ausencia de documentacion sobre el origen de los datos de entrenamiento impide descartar riesgos legales asociados al corpus.
-- Estado del repositorio: 0 descargas y 0 likes, sin pipeline declarado, lo que sugiere un artefacto sin validacion por parte de la comunidad.
-- Recomendacion: no utilizar en produccion sin una auditoria previa de los pesos, la configuracion y el comportamiento del modelo.
+- No son modelos Transformers independientes: la model card indica explícitamente que son activos de runtime para VelvetTTS, por lo que no pueden cargarse directamente con `transformers`.
+- Idiomas soportados no disponibles: no se documenta qué lenguas puede sintetizar el modelo.
+- Longitud de contexto no disponible: se desconoce el límite de texto de entrada para la síntesis.
+- Datos de entrenamiento no disponibles: no se puede evaluar la composición del dataset ni posibles sesgos.
+- Riesgo de alucinación y artefactos de audio: no se documenta la calidad de la síntesis ni métricas objetivas (MOS, WER, etc.).
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia en producción.
+- Dependencia del runtime VelvetTTS: el uso requiere el runtime en Python y los presets incluidos en `voices/`.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de adopción ni validación por parte de la comunidad.
+- Fecha de creación futura (2026-12-10): dato a verificar antes de confiar en el repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/YaTharThShaRma999/some_model
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/YaTharThShaRma999/some_model
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

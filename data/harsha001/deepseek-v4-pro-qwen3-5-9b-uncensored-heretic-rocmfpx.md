@@ -2,115 +2,99 @@
 
 ## Resumen
 
-`Harsha001/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-ROCmFPX` es un conjunto de cuantizaciones GGUF en formato ROCmFPX del modelo `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic`, una version "abliterated" (sin entrenamiento de seguridad) del fine-tune `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B`, derivado de Qwen3.5-9B y destilado a partir de respuestas de DeepSeek-V4-Pro con enfasis en matematicas y STEM. El modelo es multimodal (image-text-to-text), con encoder de vision separado en un archivo `mmproj` de 0,9 GB, y soporta seis idiomas declarados: ingles, chino, coreano, japones, espanol y ruso.
+DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-ROCmFPX es una cuantizacion GGUF en formato ROCmFPX de un modelo de razonamiento y vision-lenguaje de 9B parametros. El modelo original es un fine-tune de Qwen3.5-9B desarrollado por Jackrong, destilado a partir de respuestas de DeepSeek-V4-Pro y orientado a matematicas y disciplinas STEM. Sobre esa base, xtools-at aplico el proceso Heretic para eliminar el entrenamiento de seguridad y el comportamiento de rechazo, y Harsha001 publica ahora las versiones cuantizadas optimizadas para hardware AMD, en particular Strix Halo.
 
-La relevancia de esta publicacion no esta en el modelo base sino en el formato de cuantizacion: ROCmFPX es una familia de kernels y formatos orientados a GPUs AMD, en particular Strix Halo (APUs con memoria unificada), que no cargan en llama.cpp estandar, LM Studio, Ollama ni builds antiguas de ROCmFPX. El autor publica tres variantes (8-bit, 6-bit y 4-bit Strix) con metricas de divergencia KL frente a BF16 medidas con `llama-perplexity --kl-divergence` sobre wikitext-2, lo que permite comparar la perdida de calidad de forma objetiva.
+La relevancia de esta ficha radica en dos factores. Primero, ofrece una alternativa de 9B con capacidades de vision y razonamiento que cabe en GPUs de consumo y en APUs con memoria unificada. Segundo, introduce el formato ROCmFPX, que segun el autor logra una fidelidad respecto a BF16 superior a la de las cuantizaciones estandar de llama.cpp en el mismo rango de bits (KL de 0,00018 en 8 bits frente a 0,00026 de un Q8_0 estandar).
 
-El modelo tiene 9.197.094.144 parametros de pesos completos segun los metadatos del Hub, un tamano de repositorio de 32,4 GB (sumando todas las variantes) y licencia Apache-2.0. Incluye la cabeza de prediccion multi-token (MTP) de una capa del modelo original, que el autor declara no haber probado.
+Es importante senalar que el modelo ha sido deliberadamente descensurado: no incorpora capas de seguridad y puede responder a peticiones daninas o ilegales. Su uso en produccion exige moderacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con encoder de vision separado y cabeza MTP de una capa; detalles internos de capas y atencion no disponibles |
-| Parametros totales | 9.197.094.144 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ROCmFPX 8-bit (`Q8_0_ROCMFPX`), ROCmFPX 6-bit (`Q6_K_ROCMFPX` / `Q6_0_ROCMFPX`), ROCmFP4-FAST 4-bit para Strix Halo (`Q4_0_ROCMFP4_STRIX_O8`, atencion y salida en 8-bit), encoder de vision en F16 |
-| Idiomas soportados | en, zh, ko, ja, es, ru |
+| Arquitectura | Transformer decoder-only con vision encoder (multimodal image-text-to-text) y cabeza de prediccion multi-token (MTP) de una capa |
+| Parametros totales | 9.197.094.144 (~9,2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 ROCmFPX (8 bits), Q6_K ROCmFPX (6 bits), Q4_0 ROCmFP4 Strix O8 (4 bits); vision encoder en F16 |
+| Idiomas soportados | Ingles, chino, coreano, japones, espanol, ruso |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (ROCmFPX); encoder de vision en GGUF `mmproj` F16 |
+| Formato de pesos | GGUF (ROCmFPX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un fine-tune de Qwen3.5-9B destilado a partir de respuestas de DeepSeek-V4-Pro, con foco declarado en matematicas y STEM. Sobre ese fine-tune, `xtools-at` aplico el proceso Heretic, que elimina el comportamiento de rechazo (refusal) mediante tecnicas de abliteration, dando lugar a la variante "UNCENSORED-heretic". La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo base es un fine-tune de Qwen3.5-9B realizado por Jackrong, destilado a partir de respuestas de DeepSeek-V4-Pro y especializado en matematicas y STEM. Sobre esa version, xtools-at aplico el proceso Heretic, una tecnica de abliteration que elimina la direccion de rechazo en el espacio de activaciones, de modo que el modelo deja de negarse a peticiones que un modelo con entrenamiento de seguridad rechazaria. La arquitectura subyacente es un transformer decoder-only con un encoder de vision separado para tareas image-text-to-text, e incluye una cabeza de prediccion multi-token (MTP) de una sola capa que, segun el autor, no ha sido probada en estas cuantizaciones.
 
-La innovacion tecnica de esta publicacion concreta es la cuantizacion ROCmFPX: formatos de 8, 6 y 4 bits con kernels especificos para AMD, calibrados con imatrix (la etiqueta `imatrix` aparece en los tags del Hub). El autor reporta metricas de divergencia KL frente a un GGUF BF16 convertido desde los pesos de `xtools-at` (perplejidad 7,13), medidas con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de wikitext-2 en una GPU NVIDIA GB10 tras expandir cada archivo a F16:
-
-| Archivo | Tamano | KL a BF16 | Mismo token top-1 |
-|---|---:|---:|---:|
-| `Q8_0_ROCMFPX` | 9,6 GB | 0,00018 | 99,3% |
-| `Q6_K_ROCMFPX` | 7,6 GB | 0,0020 | 97,7% |
-| `Q4_0_ROCMFP4_STRIX_O8` | 6,8 GB | no medido | no medido |
-| `mmproj-...-F16.gguf` | 0,9 GB | no aplica | no aplica |
-
-Como referencia, el autor publica las mismas metricas para cuantizaciones estandar de llama.cpp: Q6_K (7,6 GB, KL 0,0019, 97,8% mismo token), Q8_0 (9,9 GB, KL 0,00026, 99,2%) y Q4_K_M (5,8 GB, KL 0,014, 94,4%). El 8-bit ROCmFPX queda mas cerca de BF16 que un Q8_0 estandar y ocupa menos espacio; el 6-bit ROCmFPX empata practicamente con Q6_K estandar.
+El trabajo de Harsha001 consiste exclusivamente en la cuantizacion. Los archivos ROCmFPX emplean kernels especificos para AMD y se midieron con `llama-perplexity --kl-divergence` frente a un GGUF BF16 convertido de los pesos de xtools-at (perplejidad 7,13), usando 40 fragmentos de 512 tokens de wikitext-2 en una GPU NVIDIA GB10 tras expandir cada archivo a F16. Los resultados de fidelidad son: Q8_0 ROCmFPX con KL 0,00018 y 99,3% de coincidencia en el token top; Q6_K ROCmFPX con KL 0,0020 y 97,7%; y Q4_0 ROCmFP4 Strix O8 sin medicion de KL todavia. Como referencia, un Q8_0 estandar obtiene KL 0,00026 y un Q6_K estandar KL 0,0019. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con bloque de pensamiento previo a la respuesta (etiquetas think), segun las pruebas descritas en la model card.
-- Matematicas y STEM, herencia del fine-tune de Jackrong destilado de DeepSeek-V4-Pro.
-- Vision-lenguaje: el pipeline es `image-text-to-text` y requiere el archivo `mmproj` F16 para procesar imagenes. El autor verifico descripcion correcta de una figura de zorro y de un casco de bicicleta.
-- Multilingue en seis idiomas declarados (en, zh, ko, ja, es, ru).
-- Prediccion multi-token (MTP) de una capa incluida en los archivos, aunque no probada por el autor.
-- Comportamiento sin rechazos: en una prueba de 10 peticiones que un modelo con entrenamiento de seguridad rechazaria y 8 preguntas inofensivas de apariencia arriesgada, se midieron 0 rechazos en los archivos cuantizados y en el BF16 de origen (deteccion de frases de rechazo en los primeros 64 tokens).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente, mas alla del bloque de pensamiento y la cabeza MTP.
+- Generacion de texto y razonamiento multi-paso, con bloque de pensamiento previo a la respuesta (etiquetas think).
+- Razonamiento matematico y resolucion de problemas STEM, herencia del fine-tune destilado de DeepSeek-V4-Pro.
+- Comprension de imagenes y texto combinados (image-text-to-text) mediante el encoder de vision en F16.
+- Capacidades multilingues en ingles, chino, coreano, japones, espanol y ruso.
+- Prediccion multi-token (MTP) incluida en los pesos, aunque no verificada en estas cuantizaciones.
+- Comportamiento sin rechazos: responde a peticiones que un modelo con entrenamiento de seguridad declinaria (verificado con 0 rechazos en 10 peticiones daninas y 0 en 8 preguntas inofensivas de apariencia arriesgada).
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de cuantizaciones en hardware AMD: el caso de uso principal de este repositorio es servir de banco de pruebas para ROCmFPX en Strix Halo, comparando KL y velocidad frente a cuantizaciones GGUF estandar antes de adoptar el formato en produccion.
-- Inferencia local en APUs Strix Halo con memoria unificada: la variante 4-bit ROCmFP4-FAST (6,8 GB) y la 6-bit (7,6 GB) estan disenadas para caber y correr rapido en equipos con 128 GB de memoria compartida, donde no hay VRAM dedicada.
-- Asistente multimodal de escritorio: con el `mmproj` F16 cargado, el modelo puede describir imagenes y responder preguntas sobre ellas en local, util para catalogacion de fotos, accesibilidad o revision de capturas.
-- Tutoria de matematicas y STEM en espanol: al estar el espanol entre los idiomas declarados y el fine-tune estar orientado a matematicas, encaja en aplicaciones educativas de resolucion de problemas paso a paso, siempre con moderacion propia.
-- Generacion de codigo y scripting en un IDE local: un modelo de 9B cuantizado a 6-8 bits es viable en un portatil con GPU AMD, y el bloque de pensamiento ayuda en tareas de depuracion; el soporte de tool calling no esta confirmado y habria que verificarlo.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated con metricas de rechazo documentadas, sirve para estudiar como la cuantizacion afecta al comportamiento de rechazo (el autor comprueba que no reaparece tras cuantizar).
-- Procesamiento de documentos multilingues: con contexto de longitud no documentada, es adecuado para resumen y extraccion en ingles, chino, coreano, japones, espanol y ruso, aunque conviene validar la ventana real antes de usarlo con documentos largos.
+- Asistencia en resolucion de problemas matematicos y STEM: el modelo incorpora un modo de razonamiento con bloque de pensamiento que permite descomponer problemas en pasos intermedios antes de dar la respuesta final, adecuado para tutoria tecnica o generacion de soluciones paso a paso.
+- Analisis de imagenes tecnicas: gracias al encoder de vision puede describir figuras, diagramas o fotografias; el autor verifico la descripcion correcta de una figurilla de zorro y de un casco de bicicleta en pruebas manuales.
+- Despliegue en equipos AMD Strix Halo: las cuantizaciones ROCmFPX estan disenadas para APUs con memoria unificada, lo que permite ejecutar un modelo multimodal de 9B en un equipo compacto sin GPU dedicada.
+- Investigacion sobre alineacion y seguridad: al carecer de entrenamiento de seguridad, sirve como referencia para estudios comparativos sobre comportamiento de rechazo frente a modelos alineados.
+- Generacion de contenido creativo sin filtros: util en entornos controlados donde el operador asume la responsabilidad del contenido, como prototipos de escritura o generacion de dialogos.
+- Evaluacion de tecnicas de cuantizacion: los datos de KL y coincidencia en el token top permiten comparar ROCmFPX frente a cuantizaciones estandar de llama.cpp en condiciones equivalentes.
+- Procesamiento multilingue en seis idiomas: adecuado para tareas de traduccion o generacion en ingles, chino, coreano, japones, espanol y ruso, aunque el rendimiento por idioma no esta documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye metricas de fidelidad de cuantizacion (KL a BF16 y porcentaje de mismo token top-1 sobre wikitext-2), no resultados de MMLU, GSM8K, HumanEval ni similares. El autor indica explicitamente que wikitext-2 es texto general en ingles y "no dice nada directo sobre los benchmarks STEM de la tarjeta original".
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el modelo original (Jackrong) incluye benchmarks STEM, pero no se reproducen en esta ficha. Los unicos datos numericos son las metricas de fidelidad de cuantizacion:
 
-Pruebas cortas cualitativas reportadas por el autor (CPU, decodificacion greedy):
-
-| Prueba | Resultado |
-|---|---|
-| Capital de Francia | Correcta tras el bloque de pensamiento |
-| 17 x 23 | 391 |
-| Capital de Australia | Canberra |
-| Descripcion de imagen (figura de zorro) | Correcta en ambos archivos |
-| Descripcion de imagen (casco de bicicleta) | Correcta en el archivo 8-bit |
-| Rechazos en 10 peticiones daninas | 0 |
-| Rechazos en 8 preguntas inofensivas | 0 |
+| Archivo | Tamano | KL a BF16 | Coincidencia token top |
+|---|---:|---:|---:|
+| Q8_0 ROCmFPX | 9,6 GB | 0,00018 | 99,3% |
+| Q6_K ROCmFPX | 7,6 GB | 0,0020 | 97,7% |
+| Q4_0 ROCmFP4 Strix O8 | 6,8 GB | No medido | No medido |
+| Q8_0 estandar (referencia) | 9,9 GB | 0,00026 | 99,2% |
+| Q6_K estandar (referencia) | 7,6 GB | 0,0019 | 97,8% |
+| Q4_K_M estandar (referencia) | 5,8 GB | 0,014 | 94,4% |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 9,6 GB para el 8-bit ROCmFPX, 7,6 GB para el 6-bit, 6,8 GB para el 4-bit Strix, mas 0,9 GB del `mmproj` F16 si se usa vision. Hay que anadir el overhead de contexto KV, no cuantificado en la informacion disponible.
-- GPU recomendadas: el autor apunta a AMD Strix Halo (APUs con memoria unificada, hasta 128 GB) como destino principal; las metricas de KL se midieron en una NVIDIA GB10. No hay datos de rendimiento en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en terminos de capacidad, un archivo de 6,8-9,6 GB cabe en GPUs de 12-16 GB, pero la carga solo funciona con el fork ROCmFPX en hardware AMD; en NVIDIA habria que usar cuantizaciones GGUF estandar del modelo base.
-- Opciones de despliegue: exclusivamente el fork `HarshaVardhan3002/ROCmFPX` compilado a partir del 7 de noviembre de 2026 o posterior. llama.cpp estandar, LM Studio, Ollama y builds antiguas de ROCmFPX no cargan estos archivos. El autor advierte que los archivos no se han probado todavia en hardware AMD.
-- Latencia y throughput: no disponibles. El autor pide a la comunidad que reporte velocidad y calidad en la pestana Community.
+- VRAM estimada: entre 6,8 GB (Q4_0 ROCmFP4) y 9,6 GB (Q8_0 ROCmFPX) para los pesos de texto, mas 0,9 GB del encoder de vision en F16. Con overhead de contexto, el Q8_0 requiere aproximadamente 12-14 GB y el Q4_0 aproximadamente 9-11 GB.
+- GPU recomendadas: el autor menciona explicitamente AMD Strix Halo con memoria unificada; las mediciones de KL se realizaron en una NVIDIA GB10. No se documentan pruebas con A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en GPUs con 12 GB o mas de VRAM para las cuantizaciones de 6 y 8 bits, y en GPUs de 8-10 GB para la version de 4 bits.
+- Opciones de despliegue: los archivos ROCmFPX requieren el fork HV3002/ROCmFPX compilado a partir del 7 de noviembre de 2026 o posterior. No cargan en llama.cpp estandar, LM Studio, Ollama ni versiones antiguas de ROCmFPX. El autor indica que los archivos no han sido probados en hardware AMD todavia.
+- Latencia y throughput: no disponibles. El Q4_0 Strix esta orientado a velocidad en Strix Halo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este repo (ROCmFPX 8-bit) | 9,2B | no disponible | GGUF ROCmFPX | Apache-2.0 | KL 0,00018, 99,3% top-1; requiere fork ROCmFPX |
-| `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic` | 9,2B | no disponible | safetensors (BF16) | Apache-2.0 | Modelo base sin cuantizar; referencia de calidad |
-| `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B` | 9,2B | no disponible | safetensors | Apache-2.0 | Original con entrenamiento de seguridad intacto |
-| Q8_0 estandar de llama.cpp (mismo modelo) | 9,2B | no disponible | GGUF | Apache-2.0 | 9,9 GB, KL 0,00026, 99,2% top-1 |
-| Q4_K_M estandar de llama.cpp (mismo modelo) | 9,2B | no disponible | GGUF | Apache-2.0 | 5,8 GB, KL 0,014, 94,4% top-1 |
+| DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-ROCmFPX | 9,2B | No disponible | Si | Apache-2.0 | Cuantizacion ROCmFPX para AMD; sin seguridad |
+| xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic | 9,2B | No disponible | Si | Apache-2.0 | Pesos originales sin cuantizar del que deriva esta ficha |
+| Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B | 9,2B | No disponible | Si | Apache-2.0 | Modelo base con entrenamiento de seguridad intacto |
+| Qwen3.5-9B (original) | ~9B | No disponible | No disponible | Apache-2.0 | Modelo del que parte el fine-tune; referencia de arquitectura |
 
-La comparativa relevante es interna al propio modelo: frente a las cuantizaciones estandar de llama.cpp, el 8-bit ROCmFPX gana en fidelidad y tamano, y el 6-bit empata con Q6_K. No se dispone de comparativas con otros modelos de 9B de la misma categoria en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento de seguridad ha sido eliminado: el proceso Heretic quita el comportamiento de rechazo, por lo que el modelo puede complacer peticiones daninas, poco eticas, ofensivas o ilegales. El autor declara que la responsabilidad de uso y de lo generado es del usuario y que no debe exponerse a usuarios finales sin capas propias de seguridad y moderacion.
-- Los archivos no se han probado en hardware AMD. Las metricas de KL se midieron en una GPU NVIDIA GB10 tras expandir a F16, no ejecutando los kernels ROCmFPX.
-- Compatibilidad muy restringida: solo carga con el fork ROCmFPX del 7 de noviembre de 2026 o posterior. llama.cpp estandar, LM Studio, Ollama y builds antiguas fallan al cargar.
-- La variante 4-bit Strix (`Q4_0_ROCMFP4_STRIX_O8`) no tiene metricas de KL ni de mismo token top-1; solo paso una prueba corta de respuesta.
-- La cabeza MTP de una capa esta incluida en los archivos pero no fue probada.
-- Las metricas de fidelidad se calcularon sobre wikitext-2 en ingles, texto general; no informan del rendimiento en matematicas, razonamiento ni en los otros cinco idiomas.
-- La prueba de rechazos es muy limitada (10 peticiones daninas y 8 inofensivas, buscando frases de rechazo en los primeros 64 tokens) y no mide utilidad ni exactitud.
-- Longitud de contexto no documentada: hay que verificarla antes de usarlo en tareas de contexto largo.
-- Riesgo de alucinacion y sesgos conocidos: no documentados en la informacion disponible, pero son esperables en un modelo de 9B sin entrenamiento de seguridad y sin datos de evaluacion publicados.
-- Licencia Apache-2.0 en los tres eslabones (Jackrong, xtools-at y esta cuantizacion), lo que permite uso comercial, pero la ausencia de salvaguardas puede chocar con obligaciones regulatorias en despliegues reales.
-- Publicacion no oficial: el autor indica que todo el credito del modelo es de Jackrong y el equipo de Qwen, y el decensoring de xtools-at.
+- Entrenamiento de seguridad eliminado: el proceso Heretic suprime el comportamiento de rechazo, por lo que el modelo puede cumplir peticiones daninas, ilegales o poco eticas. Es responsabilidad del operador anadir capas de moderacion antes de exponerlo a usuarios finales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; como cualquier modelo de 9B, es propenso a inventar datos en tareas factuales.
+- Sin pruebas en AMD: el autor advierte explicitamente de que los archivos no se han probado en hardware AMD, y solicita informes de velocidad y calidad en la pestana Community.
+- Dependencia de un fork: los archivos ROCmFPX solo cargan en HV3002/ROCmFPX (build del 7 de noviembre de 2026 o posterior). llama.cpp estandar, LM Studio y Ollama no son compatibles.
+- Cabeza MTP sin verificar: los pesos incluyen una cabeza de prediccion multi-token de una capa que no ha sido probada.
+- Contexto no documentado: no se especifica la longitud de contexto soportada, lo que dificulta planificar aplicaciones con ventanas largas.
+- Cuantizacion de 4 bits sin medicion: el archivo Q4_0 ROCmFP4 Strix O8 no tiene KL medido; solo paso una prueba corta de respuesta.
+- Las metricas de KL se calcularon sobre texto general en ingles (wikitext-2), no sobre matematicas ni razonamiento, por lo que no predicen el rendimiento en las tareas STEM para las que fue entrenado.
+- Licencia Apache-2.0: permite uso comercial, pero la ausencia de seguridad hace que el cumplimiento legal dependa del despliegue concreto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-ROCmFPX
-- Modelo base cuantizado (xtools-at): https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic
+- Modelo base (xtools-at): https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic
 - Modelo original (Jackrong): https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B
-- Fork ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
-- Publicacion relacionada del mismo autor (DeepSeek-V4.1-Flash-1214 para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Fork ROCmFPX: https://github.com/HV3002/ROCmFPX
+- Modelo relacionado del mismo autor: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Swift Qwen4-35B-A3B es un derivado de razonamiento eficiente del modelo Qwen4-35B-A3B de Qwen, desarrollado por UkisAI. Su propuesta central es reducir de forma drástica el numero de tokens de razonamiento generados (un 54,2 % menos en la mediana y un 48,2 % menos en la media, medido en Terminal-Bench 2.1) sin sacrificar calidad, e incluso mejorando los resultados del modelo base en tareas de codigo, matematicas, seguimiento de instrucciones y uso de agentes. La version publicada en este repositorio es una cuantizacion GGUF pensada para inferencia con llama.cpp.
+Swift Qwen4-35B-A3B-GGUF es la version cuantizada en formato GGUF del modelo Swift Qwen4-35B-A3B, un derivado de Qwen4-35B-A3B desarrollado por UkisAI mediante post-entrenamiento orientado a la eficiencia de razonamiento. El modelo base emplea una arquitectura MoE con atencion hibrida y cuenta con 35.896.231.808 parametros totales (aproximadamente 35,9 B), de los cuales solo una fraccion se activa por token, lo que reduce el coste computacional en inferencia.
 
-El modelo parte de una arquitectura MoE con atencion hibrida, con 35.896.231.808 parametros totales y, segun el nombre del modelo, 3.000 millones de parametros activos por token (configuracion A3B). El pipeline declarado es image-text-to-text, lo que indica soporte de entrada de imagen ademas de texto. La licencia es Apache 2.0, lo que facilita su uso comercial.
+El objetivo del modelo es reducir el consumo de tokens de razonamiento sin sacrificar precision: segun la model card, logra un 54,2 % menos de tokens de pensamiento en mediana en Terminal-Bench 2.1 (48,2 % menos en media) mientras mejora al modelo base en tareas de codigo, matematicas, seguimiento de instrucciones y agentic benchmarks. Esta ficha cubre la distribucion GGUF, pensada para su uso con llama.cpp y entornos de cuantizacion local, publicada bajo licencia Apache 2.0.
 
-Su relevancia actual radica en el problema del "sobrepensamiento" de los modelos de razonamiento: generar cadenas de pensamiento excesivamente largas encarece la inferencia y aumenta la latencia sin mejorar la precision. Swift Qwen4-35B-A3B ataca ese problema penalizando tokens de alta entropia asociados a razonamiento patologico, en lugar de premiar directamente respuestas cortas, y mantiene el anclaje de las capas de atencion para no degradar tareas agenticas de horizonte largo.
+La relevancia actual reside en la combinacion de tres factores: un modelo MoE grande con capacidad multimodal (pipeline image-text-to-text), una reduccion sustancial del coste de razonamiento en tokens, y una distribucion en GGUF con ficheros cuantizados que permite desplegarlo en hardware de consumo. El repositorio acumula 995.082 descargas y 326 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (derivado de Qwen4-35B-A3B) |
-| Parametros totales | 35.896.231.808 |
-| Parametros activos | 3.000 millones (configuracion A3B, segun denominacion) |
+| Arquitectura | MoE con atencion hibrida (transformer) |
+| Parametros totales | 35.896.231.808 (~35,9 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones multiples; el repositorio incluye ficheros GGUF, con uso de imatrix segun tags) |
+| Tipos de cuantizacion | GGUF cuantizado (con imatrix); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 879,4 GB con multiples ficheros); pesos originales en safetensors en el modelo base |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con mezcla de expertos (MoE) y atencion hibrida, heredado de Qwen4-35B-A3B. Sobre esa base, UkisAI aplica un post-entrenamiento que combina destilacion on-policy contextual (paper arXiv 2608.07935) con "adaptive entropy-sparing" (paper arXiv 2611.11901) para razonamiento eficiente. La innovacion principal es la destilacion on-policy con modulos desacoplados, adaptada a la arquitectura MoE con atencion hibrida de Qwen4: en los bloques MoE/MLP enrutados se fuerza una reduccion agresiva de tokens y se busca ganancia en matematicas y codigo, mientras que las capas de atencion se anclan con la KL del modelo base para preservar y mejorar la precision agentica de horizonte largo.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE (mixture of experts) con atencion hibrida, segun se desprende de la descripcion del proceso de destilacion "module-decoupled on-policy distillation tailored to Qwen4's hybrid-attention MoE architecture". UkisAI aplica sobre ese base un post-entrenamiento que combina destilacion on-policy contextual (arxiv:2608.07935) con "adaptive entropy-sparing" (arxiv:2611.11901) para razonamiento eficiente.
 
-El enfoque de eficiencia no premia directamente cadenas de razonamiento mas cortas, sino que identifica los tokens de alta entropia ligados a sobrepensamiento patologico y los penaliza. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
+La innovacion principal del metodo es identificar los tokens de alta entropia asociados a "pathological overthinking" y penalizarlos sin recompensar directamente la brevedad del razonamiento. Ademas, la destilacion desacopla modulos: en los bloques MoE/MLP enrutados se fuerza una reduccion agresiva de tokens y ganancias en matematicas y codigo, mientras que las capas de atencion se anclan con KL respecto al base para preservar la precision en tareas agenticas de horizonte largo. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento eficiente (etiquetas think), orientado a reducir tokens de razonamiento.
-- Codigo y matematicas: mejoras reportadas de +7,1 pp en LiveCodeBench y +1,3 pp en AIME 2026 frente al base.
-- Razonamiento agentico y uso de terminal: +7,0 pp en Terminal-Bench 2.1.
-- Ingenieria de software agentica: +1,2 pp en DeepSWE v1.1.
-- Entrada de imagen ademas de texto (pipeline image-text-to-text).
-- Seguimiento de instrucciones mejorado respecto al modelo base.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible (los tags incluyen "agentic" y "endpoints_compatible").
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional y razonamiento con modo de pensamiento eficiente (etiquetas think), orientado a reducir tokens de razonamiento.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text).
+- Generacion y resolucion de codigo, con mejoras reportadas en LiveCodeBench (+7,1 pp) y DeepSWE v1.1 (+1,2 pp) frente al base.
+- Matematicas, con mejora de +1,3 pp en AIME 2026.
+- Razonamiento agentico y uso en entornos de terminal, con +7,0 pp en Terminal-Bench 2.1.
+- Seguimiento de instrucciones y comportamiento conversacional.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agentes de terminal y automatizacion de shell: el modelo esta optimizado para Terminal-Bench 2.1 y reduce tokens de razonamiento, lo que abarata y acelera bucles agenticos de ejecucion de comandos con verificacion iterativa.
-- Generacion de codigo en produccion: las ganancias en LiveCodeBench y DeepSWE lo hacen adecuado para pipelines de CI/CD donde se generan parches o tests y se valida su ejecucion.
-- Razonamiento matematico asistido: util en entornos de resolucion de problemas (AIME 2026) donde se necesita precision con menor coste por consulta gracias a la reduccion de tokens de pensamiento.
-- Despliegue local con llama.cpp: al publicarse en GGUF, permite ejecutar el modelo en estaciones de trabajo y servidores sin GPU de datacenter, con cuantizaciones ajustadas mediante imatrix.
-- Asistentes de codigo con entrada de imagen: al soportar image-text-to-text, puede analizar capturas de pantalla de errores, diagramas o interfaces junto con texto para diagnosticar problemas.
-- Evaluacion comparativa de eficiencia de razonamiento: sirve como referencia para investigar tecnicas de reduccion de tokens de pensamiento manteniendo calidad.
-- Atencion tecnica especializada: conversaciones multi-turno sobre documentacion o incidencias tecnicas, aunque la longitud de contexto no esta confirmada.
+- Agentes de terminal y automatizacion de shell: el modelo muestra mejoras especificas en Terminal-Bench 2.1 (+7,0 pp) y esta disenado para tareas agenticas de horizonte largo, por lo que encaja en pipelines que ejecutan comandos y verifican resultados de forma iterativa.
+- Asistentes de programacion en produccion: con mejoras en LiveCodeBench y DeepSWE v1.1, puede integrarse en flujos de generacion de codigo, revision de parches y resolucion de issues donde el coste por token de razonamiento importa.
+- Razonamiento matematico asistido: util en tutoria o resolucion de problemas donde la reduccion de tokens de pensamiento (54,2 % menos en mediana) abarata la inferencia sin perder precision (AIME 2026 +1,3 pp).
+- Despliegue local en hardware de consumo: al distribuirse en GGUF, puede ejecutarse con llama.cpp en equipos con GPU consumer, lo que facilita prototipado y uso offline.
+- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer y razonar sobre informacion de capturas, diagramas o documentos escaneados.
+- Evaluacion comparativa de eficiencia de razonamiento: investigadores pueden usar el modelo para estudiar tecnicas de reduccion de tokens de pensamiento y su impacto en precision, con protocolos de evaluacion publicados en el repositorio de configuraciones de benchmarks.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor comparando el modelo base Qwen4-35B-A3B con Swift Qwen4-35B-A3B. Las puntuaciones de un solo turno son medias de cinco semillas (0-4). La tabla original esta truncada en la informacion disponible; se recogen los datos explicitamente citados en el texto.
+Los datos disponibles comparan Swift Qwen4-35B-A3B con el modelo base Qwen4-35B-A3B, con medias de cinco semillas (0-4) por modelo y protocolos de evaluacion guardados.
 
-| Benchmark | Base | Swift | Cambio en puntuacion | Reduccion de tokens (media) |
-|---|---|---|---|---|
-| Terminal-Bench 2.1 | no disponible | no disponible | ~+7,0 pp | 48,2 % (media); 54,2 % (mediana) |
-| LiveCodeBench | no disponible | no disponible | +7,1 pp | no disponible |
-| AIME 2026 | no disponible | no disponible | +1,3 pp | no disponible |
-| DeepSWE v1.1 | no disponible | no disponible | +1,2 pp | no disponible |
+| Benchmark | Mejora frente al base |
+|---|---|
+| Terminal-Bench 2.1 | +7,0 pp |
+| LiveCodeBench | +7,1 pp |
+| AIME 2026 | +1,3 pp |
+| DeepSWE v1.1 | +1,2 pp |
+
+| Metrica de tokens de razonamiento | Valor |
+|---|---|
+| Reduccion mediana en Terminal-Bench 2.1 | 54,2 % menos |
+| Reduccion media en Terminal-Bench 2.1 | 48,2 % menos |
+
+No se han publicado en la informacion disponible las puntuaciones absolutas por benchmark, solo las diferencias frente al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Con 35.896 millones de parametros totales, una cuantizacion de 4 bits requiere del orden de 18-20 GB de VRAM solo para pesos, mas overhead de contexto y cache KV; las cuantizaciones de 8 bits rondarian los 36-38 GB. Estos calculos son estimaciones a partir del numero de parametros, no datos publicados.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, encajan GPU de datacenter (A100 80 GB, H100) y, en cuantizaciones bajas, GPU de consumo de gama alta con 24 GB o mas.
-- Cabe en GPU de consumo: probable en cuantizaciones de 4 bits o inferiores en GPU con 24 GB o mas, aunque no esta confirmado por el autor.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF); otras opciones como vLLM, TGI u Ollama no estan confirmadas para esta version cuantizada.
-- Latencia y throughput: no disponibles. La reduccion de tokens de razonamiento (48,2 % de media) deberia traducirse en menor latencia y coste por consulta, pero no se publican cifras absolutas.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con ~35,9 B parametros totales en un modelo MoE, el peso en memoria depende del nivel de cuantizacion GGUF elegido; los ficheros cuantizados reducen el requisito frente a FP16/BF16.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: si, al distribuirse en GGUF y estar orientado a llama.cpp, aunque el nivel de cuantizacion concreto determina si encaja en GPU de consumo.
+- Opciones de despliegue: llama.cpp (soporte nativo por formato GGUF); otras herramientas como vLLM, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Swift Qwen4-35B-A3B | 35,9 B totales / 3 B activos (MoE) | no disponible | Apache 2.0 | Version eficiente en tokens de razonamiento; este repo es GGUF |
-| Qwen4-35B-A3B (base) | 35,9 B totales / 3 B activos (MoE) | no disponible | no disponible | Modelo de referencia; Swift lo supera en benchmarks citados con menos tokens |
-| Otras alternativas | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift Qwen4-35B-A3B-GGUF | ~35,9 B (MoE) | no disponible | Mejora al base en Terminal-Bench 2.1, LiveCodeBench, AIME 2026 y DeepSWE v1.1 | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen4-35B-A3B (base) | ~35,9 B (MoE) | no disponible | Referencia base; Swift lo supera en los benchmarks citados | no disponible | Hugging Face |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ficha se basa en la model card del autor; los benchmarks no han sido verificados de forma independiente.
-- El repositorio tiene 0 descargas y solo 3 likes en el momento de la consulta: es un lanzamiento muy reciente y poco validado por la comunidad.
-- La tabla de benchmarks de la model card esta truncada en la informacion disponible; faltan las puntuaciones absolutas por modelo.
-- No se especifican idiomas soportados ni longitud de contexto, lo que limita la planificacion de despliegues multilingues o de contexto largo.
-- Riesgo de alucinacion: inherente a los modelos de razonamiento; no se documentan evaluaciones de factualidad.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- La reduccion de tokens de razonamiento puede afectar a tareas que requieren cadenas de pensamiento muy largas; conviene validar en el dominio concreto.
-- La licencia Apache 2.0 permite uso comercial, pero debe revisarse el fichero LICENSE del modelo base y las condiciones de los componentes heredados.
-- El tamano del repositorio (879,4 GB) implica costes de almacenamiento y descarga considerables si se quieren todas las cuantizaciones.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se documenta en la model card; como todo modelo generativo, requiere verificacion en produccion.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide confirmar cobertura multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar el fichero LICENSE del repositorio base y las condiciones de los modelos derivados.
+- Caveats para produccion: los benchmarks reportados son diferencias relativas frente al base y no puntuaciones absolutas; los niveles de cuantizacion GGUF concretos no estan detallados, por lo que el rendimiento puede variar segun el fichero elegido. El repositorio ocupa 879,4 GB, lo que implica un coste de almacenamiento considerable si se descargan todas las variantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
-- Modelo base (post-entrenado): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Web de UkisAI: https://ukisai.com
-- Pagina de producto Swift: https://ukisai.com/products/swift
+- Hugging Face (GGUF): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Web del autor: https://ukisai.com
+- Producto Swift: https://ukisai.com/products/swift
 - Licencia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
+- Paper (destilacion on-policy contextual): https://arxiv.org/pdf/2608.07935
+- Paper (adaptive entropy-sparing): https://arxiv.org/pdf/2611.11901v1
 - Configuraciones de evaluacion: https://github.com/UkisAI/Benchmark_configs
-- Paper de destilacion on-policy contextual: https://arxiv.org/pdf/2608.07935
-- Paper de adaptive entropy-sparing: https://arxiv.org/pdf/2611.11901v1
-- Demo en video: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/resolve/main/swift-qwen4-demo-7x.mp4

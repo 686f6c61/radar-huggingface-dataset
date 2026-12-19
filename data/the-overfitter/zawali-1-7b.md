@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Zawali-1-7B es un modelo de lenguaje de tipo decoder-only basado en la arquitectura Jais-3, desarrollado por The-Overfitter como un experimento de investigacion sobre adaptacion al dialecto argelino (darija) mediante fusion de pesos. Se construye a partir de `inception42/Jais-3-7B` (checkpoint SFT) aplicando una fusion en espacio de pesos: θ = main + α · (CPT − Cooldown) con α = 0,5 y alcance `body`, donde CPT es un checkpoint de preentrenamiento continuado en darija argelina y Cooldown es el checkpoint del que partio dicho CPT.
+Zawali-1-7B es un modelo de chat experimental orientado al dariya argelino, desarrollado por The-Overfitter sobre Jais-3-7B (de inception42). Se trata de un merge en espacio de pesos entre el modelo SFT de Jais-3 y el delta de un entrenamiento continuo (CPT) sobre dariya argelino, frances, arabe, ingles y texto medico, con la formula `theta = main + 0.5 * (CPT - Cooldown)` y sin fusionar embeddings ni `lm_head`.
 
-El objetivo es trasladar capacidades de comprension y generacion en darija argelina al modelo base sin perder las capacidades conversacionales, de razonamiento y de tool calling heredadas de Jais-3. La fusion deja intactos los embeddings y la `lm_head` del modelo principal y solo modifica el resto de tensores, redondeando el delta a bf16 antes de escalarlo.
+El objetivo declarado es servir de base para un asistente de cesacion tabaquica en Argelia con llamada a una herramienta RAG. El autor lo presenta explicitamente como un artefacto de investigacion temprana, no como un producto acabado: solo hay evidencia de perdida de validacion en texto crudo y una comprobacion heuristica de 34 prompts, sin evaluacion humana ni de modelo juez.
 
-Aunque el identificador del repositorio indica "7B", los metadatos del Hub reportan 8.999.178.240 parametros de pesos completos y un tamano de repositorio de 18,0 GB. El modelo esta etiquetado para investigacion y su licencia es "other", con uso previsto exclusivamente no comercial segun el autor.
+Es relevante por su enfoque poco comun: adaptar un modelo arabe de 9.000 millones de parametros al registro dialectal argelino (incluyendo arabizi y code-switching frances/arabe) mediante CPT completo y aritmetica de pesos, manteniendo las capacidades de chat, razonamiento y tool calling heredadas de Jais-3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only transformer (familia Jais-3), con `custom_code` en transformers |
-| Parametros totales | 8.999.178.240 (segun metadatos del Hub; el nombre del repo indica 7B) |
+| Arquitectura | Transformer (heredada de Jais-3-7B; detalles internos no disponibles) |
+| Parametros totales | 8.999.178.240 (metadatos del Hub) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en bfloat16; no se documentan GGUF ni otras) |
-| Idiomas soportados | Arabe (ar), frances (fr), ingles (en); entrenamiento adicional en darija argelina |
-| Licencia | other (uso previsto: solo investigacion, no comercial) |
+| Longitud de contexto | 4.096 tokens (longitud de secuencia usada en CPT; no se especifica el maximo de inferencia) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Arabe (ar), dariya argelino (arq), frances (fr), ingles (en) |
+| Licencia | Otra: research-use-only |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 18,0 GB |
+| Modelo base | inception42/Jais-3-7B, The-Overfitter/Zawali-Base-7B (relacion: merge) |
+| Libreria / pipeline | transformers / text-generation |
+| Requiere codigo personalizado | Si (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Jais-3, cargado con `trust_remote_code=True` y `custom_code`. No se dispone de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni datos de preentrenamiento originales de Jais-3 en la informacion proporcionada.
+La arquitectura subyacente es la de Jais-3-7B, un transformer de aproximadamente 9.000 millones de parametros. El proceso de construccion tuvo dos fases. Primero, un CPT de parametros completos (sin LoRA) partiendo del checkpoint Cooldown de Jais-3-7B: pesos en bf16, AdamW de 8 bits con redondeo estocastico, tasa de aprendizaje constante de 1e-5 con decaimiento lineal hasta 1e-6 en los ultimos 100 pasos, 262.144 tokens por paso, secuencia de 4.096 y una sola pasada sobre unos 393 millones de tokens (95.852 secuencias empaquetadas con formato `[BOS] texto [EOS]`, sin plantillas de chat ni de tool calling). Segundo, un merge en espacio de pesos que suma el delta `CPT - Cooldown` al modelo SFT de Jais-3 con alpha = 0,5, redondeando el delta a bf16 antes del escalado; embeddings y `lm_head` quedan intactos (ambito "body"). Como comprobacion de procedencia, la distancia L2 relativa entre el checkpoint SFT y Cooldown es de 0,056, frente a valores cercanos a 1,4 en ejecuciones no relacionadas.
 
-El entrenamiento relevante para esta variante es una fusion en espacio de pesos. Se parte del checkpoint `main` de `inception42/Jais-3-7B` (ya sometido a SFT), se calcula el delta entre un checkpoint de preentrenamiento continuado en darija argelina (`The-Overfitter/jais-3-7b-dz-cpt`) y su checkpoint de partida (Cooldown), se redondea el delta a bf16, se escala por α = 0,5 y se suma al modelo principal. El alcance `body` excluye embeddings y `lm_head`, que permanecen identicos a los de `main`. El autor reporta que valores de α ≥ 0,7 empiezan a degradar el ingles y el tool calling, y que α = 1 rompe las llamadas a herramientas, por lo que no debe extrapolarse fuera del rango probado.
+La mezcla real del corpus fue: dariya argelino 36,7 % (unos 144 millones de tokens, de `algerian-nlp/algerian-darja-corpus` y `nasrellahkharroubi/DarijaDz`, con transcripciones de podcasts y comentarios de YouTube/TikTok, equilibrados entre escritura arabe, arabizi y code-switching); arabe estandar moderno 25,3 % (unos 100 millones, de `fineweb-2` y Wikipedia arabe); frances general 11,3 % (unos 44 millones); ingles general 10,5 % (unos 40 millones, de `fineweb-edu`); texto medico 14,3 % (unos 56 millones, de `PubMedAbstractsSubset`, `PARCOMED` y `Shifaa_Arabic_Medical_Consultations` mas `TheArabicPile_Medical`); y cesacion tabaquica cerca del 1,9 % (unos 7-12 millones, con guias de la OMS, NICE NG209 y HAS, repetidas cuatro veces, mas literatura de PubMed). El autor indica que anadir ambas componentes a plena intensidad danaba el modelo, de ahi el alpha de 0,5.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe, frances e ingles, con adaptacion al dialecto darija argelina y arabizi.
-- Razonamiento y modo de esfuerzo de razonamiento (`reasoning_effort`) heredado de Jais-3.
-- Tool calling / function calling, con decisiones de llamada a herramientas iguales o ligeramente mejores que el modelo principal segun la comprobacion heuristica del autor.
-- Capacidades multilingues en arabe estandar moderno (MSA), darija, frances e ingles.
-- Comportamiento de seguridad preservado en el chequeo de 34 prompts (incluye consejo de atencion urgente).
-- No se documentan capacidades de vision, audio ni agentes multi-paso mas alla de lo heredado de Jais-3.
+- Generacion de texto conversacional en arabe, dariya argelino, frances e ingles, con soporte de code-switching.
+- Modo de razonamiento opcional y formato de tool calling heredados de la plantilla de chat de Jais-3.
+- Uso de herramientas (tool use) segun el formato de Jais-3; pensado para llamar a una herramienta RAG.
+- Conocimiento de texto medico en ingles, frances y arabe, y de guias clinicas sobre tabaquismo.
+- Comprension de arabizi (arabe escrito con caracteres latinos) y de dariya en escritura arabe.
+- Capacidades multilingues limitadas a los cuatro idiomas del corpus de entrenamiento.
+- No se documentan capacidades de vision, audio ni agentes multi-paso verificadas.
 
 ## Casos de uso
 
-- Investigacion sobre adaptacion dialectal: el modelo sirve como banco de pruebas para evaluar si la fusion en espacio de pesos transfiere competencias de darija argelina sin reentrenar el modelo completo.
-- Generacion conversacional en darija argelina: util para prototipos de asistentes que deban responder en dialecto argelino manteniendo coherencia en arabe estandar, frances e ingles.
-- Evaluacion de tecnicas de weight merging: permite comparar el efecto de distintos valores de α y alcances (`body` frente a otros) sobre la perdida de validacion y la calidad generativa.
-- Prototipado de tool calling en contextos multilingues: el modelo conserva el comportamiento de llamada a herramientas de Jais-3, adecuado para experimentos de integracion con APIs en entornos de investigacion.
-- Analisis de seguridad y sesgos en modelos dialectales: el chequeo de prompts de seguridad del autor sugiere su uso para estudiar como la fusion afecta a respuestas sensibles.
-- Docencia y demostraciones academicas: por su licencia de investigacion y su naturaleza experimental, encaja en entornos universitarios para ilustrar fusion de pesos y adaptacion dialectal.
+- Asistente de cesacion tabaquica con RAG: el modelo fue construido para este proposito y puede invocar una herramienta de recuperacion con guias de la OMS, NICE y HAS incluidas en el CPT; su utilidad real en produccion esta pendiente de evaluacion.
+- Chat en dariya argelino para atencion al ciudadano: puede responder en registro dialectal y en arabizi, lo que cubre un hueco que los modelos entrenados solo en arabe estandar no resuelven.
+- Clasificacion y resumen de comentarios de redes sociales argelinas: el CPT incluyo comentarios de YouTube y TikTok filtrados, por lo que el modelo esta expuesto al registro informal de esas plataformas.
+- Traduccion informal dariya-frances-ingles: el corpus mezcla las tres lenguas con code-switching, util para normalizar texto dialectal.
+- Prototipado de asistentes medicos en frances y arabe: el 14,3 % del corpus es texto medico, aunque el modelo no esta validado clinicamente.
+- Investigacion sobre aritmetica de pesos: el repo documenta formula de merge, alpha, ambito "body" y distancia L2 de procedencia, lo que sirve como caso de estudio reproducible.
+- Generacion de respuestas con llamada a herramienta en pipelines de transformers: mantiene el formato de tool calling de Jais-3 y se carga con la libreria transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta perdidas de validacion en texto crudo frente al modelo principal (nats/token, negativo = mejor) sobre conjuntos pequenos en distribucion:
-
-| Conjunto | Delta de perdida frente a main |
-|---|---|
-| Darija | -1,44 / -0,64 |
-| Med_ar | -0,78 |
-| Ingles | +0,033 |
-| Frances | -0,082 |
-| MSA | -0,68 |
-
-Ademas, se realizo una comprobacion generativa de 34 prompts (darija, arabizi, frances, ingles, MSA, seguridad y tool calling) con heuristicas: sin salidas basura, decisiones de tool call iguales o ligeramente mejores que el modelo principal y consejo de atencion urgente preservado. El autor indica explicitamente que no se han hecho benchmarks de opcion multiple, generaciones con `reasoning_effort` alto ni evaluacion humana o por juez de la calidad de las respuestas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la unica evidencia es la perdida de validacion en texto crudo y una comprobacion heuristica de 34 prompts, sin evaluacion humana ni de modelo juez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 18 GB solo para pesos, mas memoria para activaciones y cache KV; en la practica se recomienda al menos 24 GB para inferencia comoda.
-- GPU recomendadas: A100 40/80 GB, H100, o GPUs consumer de gama alta con 24 GB o mas (RTX 3090, RTX 4090).
-- Cabe en GPU consumer de 24 GB en bfloat16 con margen ajustado; no se documentan cuantizaciones (GGUF, AWQ, GPTQ) para reducir huella.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y `device_map="auto"`; no se documenta soporte verificado en vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en bf16: aproximadamente 18 GB solo de pesos (8.999.178.240 parametros), mas cache KV; el repositorio ocupa 18,0 GB.
+- En cuantizacion de 8 bits cabria en torno a 9-10 GB y en 4 bits en torno a 5-6 GB, aunque el autor no publica cuantizaciones y no se confirma compatibilidad con llama.cpp.
+- GPU recomendadas: A100 40/80 GB o H100 para bf16 sin cuantizar; en consumer, RTX 4090 (24 GB) es la opcion realista en bf16; GPUs de 12-16 GB requeririan cuantizacion no publicada.
+- Opciones de despliegue: transformers (requiere custom_code), vLLM o TGI si aceptan el codigo personalizado; llama.cpp, Ollama y LM Studio no estan confirmados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Zawali-1-7B | ~9,0 B (metadatos) | No disponible | ar, fr, en + darija | other (solo investigacion) | Hugging Face |
-| inception42/Jais-3-7B (base) | No disponible en la informacion | No disponible | ar, fr, en | No disponible | Hugging Face |
-| The-Overfitter/jais-3-7b-dz-cpt | No disponible | No disponible | ar, fr, en + darija | No disponible | Hugging Face |
-
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria; el autor no ha publicado benchmarks comparativos.
+| Zawali-1-7B | 9.000 M | 4.096 (CPT) | ar, arq, fr, en | research-use-only | Merge CPT+SFT, sin benchmarks |
+| Jais-3-7B (inception42) | ~9.000 M | No disponible | ar, en | No disponible | Modelo base; chat, razonamiento y tool calling |
+| Zawali-Base-7B (The-Overfitter) | ~9.000 M | 4.096 (CPT) | ar, arq, fr, en | No disponible | Checkpoint CPT sin ajuste de chat |
+| jais-3-7b-dz-sft-cpt-merge-body-a035 | ~9.000 M | 4.096 (CPT) | ar, arq, fr, en | No disponible | Mismo merge con alpha = 0,35 |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al derivar de Jais-3 y de datos de preentrenamiento continuado en darija, puede heredar sesgos del modelo base y de los datos adicionales.
-- Riesgo de alucinacion: el autor advierte que las salidas pueden ser incorrectas y que el modelo no es un dispositivo medico ni sustituye el consejo de un profesional sanitario.
-- Limitaciones de contexto e idioma: no se documenta la longitud de contexto; el autor advierte que valores de α mayores degradan el ingles y el tool calling, y que α = 1 rompe las llamadas a herramientas.
-- Restricciones de licencia: licencia "other" con uso previsto solo para investigacion; el autor no ha verificado la licencia de Jais-3 para modelos derivados y parte de los datos de entrenamiento son CC-BY-NC, por lo que debe tratarse como no comercial y comprobar la licencia del modelo base antes de compartir o redistribuir.
-- Caveats para produccion: la evaluacion es solo de cribado con conjuntos pequenos y heuristicas; no hay benchmarks de opcion multiple, ni evaluacion humana o por juez, ni generaciones con `reasoning_effort` alto. El modelo no esta validado para uso en produccion.
-- El identificador del repositorio indica "7B" pero los metadatos reportan ~9,0 B de parametros, lo que puede afectar a estimaciones de memoria y despliegue.
+- Artefacto de investigacion temprana: sin evaluacion humana, sin modelo juez y sin benchmarks; la calidad de respuesta no esta medida.
+- Licencia research-use-only: restringe el uso comercial; revisar condiciones antes de cualquier despliegue.
+- Riesgo de alucinacion elevado en ambito medico: el modelo no esta validado clinicamente y no debe usarse como sustituto de consejo profesional.
+- Contexto efectivo de 4.096 tokens en el entrenamiento; no se documenta soporte para contextos mayores.
+- Idiomas limitados a ar, arq, fr y en; el resto de dialectos arabes no esta cubierto.
+- El merge con alpha = 0,5 se eligio porque la suma completa danaba el modelo; es esperable cierta degradacion respecto al SFT original en tareas generales.
+- El corpus medico incluye `TheArabicPile_Medical` con licencia CC-BY-NC, lo que anade restricciones sobre los datos de entrenamiento.
+- Requiere `custom_code` en transformers, lo que complica la portabilidad a otros runtimes.
+- Sesgos conocidos: no documentados por el autor; el corpus de redes sociales puede introducir sesgos de registro informal.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/The-Overfitter/Zawali-1-7B
-- Modelo base: https://huggingface.co/inception42/Jais-3-7B
-- Repositorio CPT de darija argelina: https://huggingface.co/The-Overfitter/jais-3-7b-dz-cpt
+- Modelo base Jais-3-7B: https://huggingface.co/inception42/Jais-3-7B
+- Checkpoint CPT: https://huggingface.co/The-Overfitter/Zawali-Base-7B
+- Variante alpha 0,35: https://huggingface.co/The-Overfitter/jais-3-7b-dz-sft-cpt-merge-body-a035
+- Dataset dariya: https://huggingface.co/datasets/algerian-nlp/algerian-darja-corpus
+- Dataset dariya (comentarios): https://huggingface.co/datasets/nasrellahkharroubi/DarijaDz
+- Dataset fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset PubMed: https://huggingface.co/datasets/slinusc/PubMedAbstractsSubset
+- Dataset PARCOMED: https://huggingface.co/datasets/HealthDataHub/PARCOMED
+- Dataset Shifaa: https://huggingface.co/datasets/Ahmed-Selem/Shifaa_Arabic_Medical_Consultations
+- Referencia arXiv citada en los tags: arxiv:2611.10224

@@ -2,61 +2,56 @@
 
 ## Resumen
 
-Woof Selector 4B 4-bit v2.1 es un modelo compacto especializado en la seleccion de acciones para agentes de navegacion web (browser-use). Lo desarrolla ConwayResearch (bajo la marca Underdog) y su funcion es concreta: dado un objetivo de tarea, el contexto actual de la pagina y un conjunto de acciones candidatas, el modelo elige cual es la siguiente operacion y sobre que elemento ejecutarla. No genera el texto que hay que escribir en los formularios; para eso el autor proporciona modelos complementarios (text fillers) de 4B y 0,8B.
+Woof Selector 4B 4-bit v2.1 es un modelo compacto especializado en automatizacion de navegador (browser-use), desarrollado por ConwayResearch (Loyal AI). Su funcion no es generar texto libre, sino seleccionar la siguiente accion y su objetivo dentro de una tarea de navegacion: recibe la tarea, las observaciones de la pagina actual y una lista de acciones candidatas, y devuelve cual ejecutar y sobre que elemento. Para rellenar texto en campos concretos se combina con los modelos complementarios Woof textfiller (4B o 0.8B).
 
-Tecnicamente es un modelo de 4.205.751.296 parametros (unos 4,2 mil millones) construido sobre Qwen3.5-4B mediante post-entrenamiento orientado a tareas de navegador y entrenamiento consciente de cuantizacion (QAT) para su despliegue en 4 bits. Se distribuye en dos formatos: MLX (para Apple Silicon, con computo en BF16 sobre pesos de 4 bits) y GGUF Q4_K_M para runtimes compatibles. El repositorio ocupa 7,8 GB.
+El modelo parte de Qwen3.5-4B y se ha sometido a post-entrenamiento orientado a navegacion y a entrenamiento con conciencia de cuantizacion (quantization-aware training, QAT) para despliegue en 4 bits. Con 4.205.751.296 parametros, se distribuye en dos formatos: MLX (Apple Silicon, computo en BF16) y GGUF (pesos Q4_K_M). Su relevancia actual radica en que demuestra que un modelo local de 4B puede superar a alternativas mayores en tareas reales de navegador: alcanza un 48,1% de exito en 54 tareas web en vivo frente al 33,3% de un 9B post-entrenado para navegador.
 
-Su relevancia radica en que demuestra que un modelo local de 4B, con un entrenamiento especifico, puede superar a modelos mucho mayores y a APIs propietarias en tareas concretas de navegacion: en su evaluacion de 54 tareas web en vivo alcanza un 48,1% de exito frente al 16,7% de Qwen3.5-4B sin ajustar o el 33,3% de Kev-9B post-entrenado. Todo el procesamiento ocurre en local tras la descarga.
+La licencia es CC BY-NC 4.0, por lo que el uso comercial requiere una licencia separada de Conway. El modelo solo soporta ingles segun los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-4B, post-entrenado para browser-use); no se detalla mas |
+| Arquitectura | Transformer (no se detalla variante concreta; base Qwen3.5-4B) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX con computo BF16; GGUF Q4_K_M) |
-| Idiomas soportados | en (ingles) |
-| Licencia | CC BY-NC 4.0 (uso no comercial; uso comercial requiere licencia aparte) |
-| Formato de pesos | safetensors (MLX), GGUF |
+| Tipos de cuantizacion | 4 bits: MLX (computo BF16) y GGUF Q4_K_M |
+| Idiomas soportados | ingles (en) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | safetensors (MLX) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B y se somete a post-entrenamiento centrado en tareas de navegador, con entrenamiento consciente de cuantizacion (QAT) para adaptarlo al despliegue en 4 bits. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la arquitectura interna mas alla de su origen en Qwen3.5, ni la longitud de contexto soportada.
+El modelo se construye sobre Qwen3.5-4B mediante post-entrenamiento centrado en navegacion web. La innovacion principal es el entrenamiento con conciencia de cuantizacion (QAT), que adapta los pesos para el despliegue en 4 bits sin perder capacidad de decision; la model card reporta un 96,6% de aceptacion de decisiones (516/534) en validacion con estados de navegador fijos, evaluado con un juez LLM y aceptando acciones alternativas validas. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovacion principal es el diseno en dos piezas: el selector decide que accion ejecutar y sobre que objetivo, mientras que un text filler separado genera el contenido textual cuando la accion lo requiere. Esta separacion permite combinar el selector de 4B con un text filler ligero de 0,8B sin perdida de rendimiento en la evaluacion publicada (ambas combinaciones logran 7/10 tareas). El autor recomienda activar Flash Attention en el runtime GGUF y preservar la configuracion, el tokenizer y la plantilla de chat suministrados.
+El diseno separa dos responsabilidades: el selector decide que hacer y donde, mientras que un text filler complementario (Woof-4B o Woof-0.8B) genera el contenido a escribir. El flujo de uso requiere un harness compatible de Loyal que aporte la tarea, las observaciones de la pagina y las opciones candidatas, ejecute la accion elegida y vuelva a consultar al modelo con el estado actualizado. Para GGUF se recomienda activar Flash Attention y conservar la configuracion, el tokenizer y la plantilla de chat suministrados.
 
 ## Capacidades
 
-- Seleccion de la siguiente accion en tareas de navegacion web a partir de la observacion de la pagina y un conjunto de opciones candidatas.
-- Razonamiento de un solo paso orientado a mantener el flujo de una tarea de navegador (no es un modelo conversacional general).
-- Integracion con harness de ejecucion: el modelo emite la decision, el harness la ejecuta y le devuelve el nuevo estado de la pagina.
-- Generacion de texto delegada a los modelos text filler complementarios (Woof-4B textfiller y Woof-0.8B textfiller).
-- Capacidad multilingue limitada al ingles.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes multi-paso: si, mediante el bucle selector-harness descrito.
-- Capacidades de vision o audio: no disponibles.
+- Seleccion de la siguiente accion en tareas de navegador: dado un objetivo, el contexto de la pagina y acciones candidatas, elige operacion y objetivo.
+- Razonamiento de un paso orientado a agentes: encaja en bucles de decision iterativos donde cada paso se valida contra el estado actualizado de la pagina.
+- Integracion con text fillers para acciones que requieren texto generado (formularios, busquedas).
+- Ejecucion local tras la descarga, sin dependencia de APIs externas.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con runtimes GGUF.
+- Capacidades conversacionales basicas segun los tags del Hub.
+- No se reportan capacidades de vision, audio, tool calling generico ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Automatizacion de busquedas de vuelos: el selector interpreta el estado del formulario de busqueda y elige la siguiente accion (rellenar campo, seleccionar fecha, pulsar buscar) en tareas DOM-only evaluadas por el autor.
-- Busqueda de alojamiento: gestiona la navegacion por listados y filtros de alojamiento, decidiendo que elemento activar en cada paso del flujo.
-- Compras en tiendas online: recorre catalogos, selecciona productos y avanza por el proceso de compra eligiendo la accion adecuada en cada pantalla.
-- Reserva de restaurantes: completa flujos de busqueda y reserva sobre paginas con formularios, apoyandose en el text filler para los campos que requieren texto.
-- Agentes de navegador autoalojados: al ejecutarse en local tras la descarga, es adecuado para entornos donde los datos de navegacion no pueden salir a servicios externos.
-- Pruebas automatizadas de interfaces web: puede emplearse como agente que recorre flujos de usuario definidos y valida que las acciones disponibles producen el resultado esperado.
-- Despliegue en Apple Silicon: la variante MLX permite ejecutar el selector en equipos Mac sin GPU dedicada, combinado con el text filler de 0,8B para mantener el consumo bajo.
+- Automatizacion de busquedas de vuelos y alojamiento: el selector decide filtros, fechas y resultados a abrir en sitios de reserva; en la evaluacion de 54 tareas en vivo obtuvo 26/54 exitos en dominios de vuelos, alojamiento, compras y restaurantes.
+- Compras online asistidas: el modelo elige productos, tallas y opciones de carrito a partir de la lista de acciones disponibles, delegando el texto en el text filler.
+- Busqueda de restaurantes y reservas: selecciona resultados y acciones de formulario en paginas con estructura DOM variable.
+- Agentes de navegador en local para privacidad: al ejecutarse integramente en el dispositivo (MLX en Apple Silicon o GGUF en otros runtimes), los datos de la sesion no salen del equipo.
+- Evaluacion y benchmarking de agentes web: el repositorio incluye definiciones de tareas y criterios de evaluacion reutilizables para medir selectores alternativos.
+- Prototipado de pipelines browser-use en investigacion: combinado con Woof-0.8B textfiller mantiene el 70% de exito en las 10 tareas publicas con un filler de menos de mil millones de parametros.
+- Automatizacion de tareas repetitivas de back-office sobre portales web con DOM accesible, donde la latencia mediana de 10,68 s por tarea es aceptable.
 
 ## Benchmarks y rendimiento
 
-Validacion de un solo paso (estado de navegador fijo, evaluacion con LLM-as-judge):
+Validacion de un solo paso: 96,6% de aceptacion de decisiones (516/534) con juez LLM sobre estados de navegador fijos.
 
-| Metrica | Resultado |
-|---|---|
-| Tasa de aceptacion de decision | 96,6% (516/534) |
-
-Evaluacion end-to-end en 10 tareas publicas:
+10 tareas publicas (evaluacion end-to-end):
 
 | Modelo | Tareas exitosas | Tasa de exito | Tiempo mediano por tarea |
 |---|---:|---:|---:|
@@ -78,7 +73,7 @@ Evaluacion end-to-end en 10 tareas publicas:
 | Laya | 0/10 | 0% | 21,35 s |
 | GLiNER2.5-Decide | 0/10 | 0% | 0,35 s |
 
-Evaluacion en 54 tareas web en vivo (DOM-only, vuelos, alojamiento, compras y restaurantes, evaluacion con LLM-as-judge):
+54 tareas web en vivo (solo DOM):
 
 | Modelo | Tareas exitosas | Tasa de exito | Tasa excluyendo bloqueos anti-bot |
 |---|---:|---:|---:|
@@ -87,45 +82,47 @@ Evaluacion en 54 tareas web en vivo (DOM-only, vuelos, alojamiento, compras y re
 | Qwen3.5-4B | 9/54 | 16,7% | 18,4% |
 | Kev-9B | 8/54 | 14,8% | 16,0% |
 
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con pesos de 4 bits y 4,2 mil millones de parametros, el peso del modelo ronda los 2,1 GB, mas overhead de computo y contexto.
-- GPU recomendadas: no especificadas. La distribucion principal es MLX para Apple Silicon; la variante GGUF esta pensada para runtimes compatibles en otras plataformas.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano cuantizado a 4 bits, aunque el autor no lo confirma ni indica modelos concretos.
-- Opciones de despliegue: MLX (Apple Silicon) y runtimes GGUF compatibles (por ejemplo llama.cpp u Ollama, aunque no se nombran explicitamente). Se recomienda Flash Attention en GGUF.
-- Latencia y throughput: en la evaluacion de 10 tareas, el tiempo mediano por tarea fue de 10,68 s con el text filler de 4B y 10,94 s con el de 0,8B, medidos en Apple Silicon.
+- VRAM estimada: el repo ocupa 7,8 GB en total porque incluye ambas variantes; descargando solo una (MLX o GGUF 4-bit) el peso ronda los 2-3 GB para un modelo de 4B en 4 bits.
+- Apple Silicon: variante MLX con computo BF16, disenada para ejecucion local en Macs con memoria unificada.
+- GPU consumer: la cuantizacion 4-bit permite inferencia en GPUs consumer con 8 GB o mas de VRAM mediante runtimes GGUF; no se detallan modelos concretos.
+- Despliegue: MLX (Apple Silicon) o cualquier runtime compatible con GGUF. Para GGUF se recomienda activar Flash Attention.
+- Latencia y throughput: en las 10 tareas publicas, el tiempo mediano por tarea es de 10,68 s con textfiller 4B y 10,94 s con textfiller 0.8B, en Apple Silicon. No se reportan tokens por segundo.
+- No se mencionan soporte para vLLM, TGI ni Ollama en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tasa de exito (10 tareas) | Tasa de exito (54 tareas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Tasa de exito (54 tareas) | Tasa de exito (10 tareas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Woof-4B selector | 4,2B | 70% | 48,1% | CC BY-NC 4.0 | Hugging Face (MLX, GGUF) |
-| Kev-9B Browser Post-trained | 9B (aprox.) | 50% | 33,3% | no disponible | no disponible |
-| Qwen3.5-4B | 4B (aprox.) | 40% | 16,7% | no disponible | no disponible |
-| Astra | no disponible | 90% | no disponible | no disponible | no disponible |
-| Gemini 3.8 Flash | no disponible | 90% | no disponible | propietaria | API |
+| Woof Selector 4B 4-bit v2.1 | 4,2B | 48,1% | 70% (con textfiller) | CC BY-NC 4.0 | Hugging Face (MLX y GGUF) |
+| Kev-9B Browser Post-trained | 9B | 33,3% | no evaluado en la tabla de 10 | no disponible | no disponible |
+| Qwen3.5-4B (base) | 4B | 16,7% | 40% (con textfiller) | no disponible | no disponible |
+| Kev-9B | 9B | 14,8% | 50% | no disponible | no disponible |
 
-Woof-4B destaca por superar a modelos de mayor tamano (Kev-9B) y a su base Qwen3.5-4B en ambas evaluaciones, con tiempos por tarea competitivos. Astra y Gemini 3.8 Flash obtienen mejores tasas de exito en las 10 tareas publicas, pero son soluciones no locales o propietarias.
+Woof Selector supera a su modelo base Qwen3.5-4B en ambas evaluaciones (48,1% frente a 16,7% en 54 tareas; 70% frente a 40% en 10 tareas) y a Kev-9B post-entrenado para navegador pese a tener menos de la mitad de parametros. Los modelos propietarios evaluados (Astra, Gemini 3.8 Flash) logran mayor tasa de exito en las 10 tareas publicas (90%) pero se ejecutan en la nube, mientras Woof corre en local.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en seleccion de acciones de navegador; no es un modelo conversacional general ni un generador de texto autonomo.
-- Requiere un harness compatible (Underdog) que ejecute la accion elegida y le devuelva el nuevo estado de la pagina; no funciona de forma aislada.
-- Necesita un text filler separado para cualquier accion que implique escribir texto.
-- Solo soporta ingles.
-- Licencia CC BY-NC 4.0: prohibido el uso comercial sin licencia separada (contacto en license@conway.tech); los componentes upstream conservan sus licencias originales.
-- Riesgo de alucinacion en la seleccion de accion no cuantificado; el 96,6% de aceptacion se midio sobre estados fijos y con LLM-as-judge, no en produccion.
-- Los benchmarks son mediciones del propio autor; los resultados de terceros provienen de AIMultiple sobre las mismas tareas, lo que limita la comparabilidad con otras evaluaciones.
-- En las 54 tareas en vivo, parte de los fallos se debieron a bloqueos anti-bot (la tasa sube al 51,0% excluyendolos), lo que indica dependencia del comportamiento del sitio web.
-- No se especifican la longitud de contexto ni el numero de tokens de entrenamiento, lo que dificulta estimar su comportamiento con paginas muy extensas.
-- Modelo con muy poca traccion (30 descargas, 2 likes) y sin ecosistema de terceros verificado.
+- Licencia CC BY-NC 4.0: el uso comercial esta prohibido sin licencia separada de Conway (license@conway.tech); los componentes upstream conservan sus licencias originales.
+- Solo ingles: los metadatos declaran unicamente el idioma en.
+- Modelo especializado: no es un asistente general; su uso previsto es la seleccion de acciones en un harness de navegador compatible con Loyal.
+- Dependencia de un text filler externo para generar texto en formularios.
+- Evaluaciones con juez LLM: las tasas de exito dependen del criterio del juez y de las tareas definidas por el autor.
+- Bloqueos anti-bot: en las 54 tareas en vivo, parte de los fallos se deben a saltos por anti-bot (la tasa sube de 48,1% a 51,0% excluyendolos).
+- Contexto maximo no documentado: no se especifica la longitud de contexto soportada.
+- Riesgo de alucinacion en la seleccion de acciones no cuantificado en la informacion disponible.
+- Debe conservarse la configuracion, el tokenizer y la plantilla de chat originales; no se debe mezclar archivos de las variantes MLX y GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ConwayResearch/woof-selector-4B-4bit-v2.1
+- Modelo en Hugging Face: https://huggingface.co/ConwayResearch/woof-selector-4B-4bit-v2.1
+- Loyal AI: https://loyal.ai/
 - Text filler 4B: https://huggingface.co/ConwayResearch/woof-textfiller-4B-4bit-v2.1
-- Text filler 0,8B: https://huggingface.co/ConwayResearch/woof-textfiller-0.8B-4bit-v2.1
-- Dataset de resultados de AIMultiple: https://huggingface.co/datasets/AIMultiple/aimultiple-decision-models-browser
-- Tareas de evaluacion (54 tareas): https://huggingface.co/ConwayResearch/woof-selector-4B-4bit-v2.1/tree/main/evaluation
-- Licencia: https://huggingface.co/ConwayResearch/woof-selector-4B-4bit-v2.1/blob/main/LICENSE
-- Licencias upstream: https://huggingface.co/ConwayResearch/woof-selector-4B-4bit-v2.1/blob/main/LICENSE-APACHE
+- Text filler 0.8B: https://huggingface.co/ConwayResearch/woof-textfiller-0.8B-4bit-v2.1
+- Tareas de evaluacion (10 publicas): https://huggingface.co/datasets/AIMultiple/aimultiple-decision-models-browser/blob/223c792c4e26d144c91e5ddd1137ff7da6cc8e45/tasks.jsonl
+- Resultados de evaluacion de terceros: https://huggingface.co/datasets/AIMultiple/aimultiple-decision-models-browser/blob/223c792c4e26d144c91e5ddd1137ff7da6cc8e45/results.jsonl
+- Definiciones de las 54 tareas y criterios: evaluation/woof-54-tasks.json (en el repositorio del modelo)
+- Metodologia de evaluacion: evaluation/README.md (en el repositorio del modelo)

@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber-MLX-6bit es una cuantización en formato MLX (6 bits, cuantización afín con group size 64) del checkpoint Qwen4-35B-A3B-Cyber, un ajuste fino del modelo Qwen4-35B-A3B de Alibaba Qwen orientado a ciberseguridad, red-teaming y evaluaciones autorizadas. El autor de la conversión y del ajuste es el usuario sergiogmn. El modelo conserva el pipeline image-text-to-text del original, por lo que mantiene el codificador visual, aunque prescinde de la cabeza MTP (multi-token prediction).
+Qwen4-35B-A3B-Cyber-MLX-6bit es una cuantizacion en formato MLX de 6 bits (afina, group size 64) del modelo Qwen4-35B-A3B-Cyber, un derivado de Qwen4-35B-A3B especializado en ciberseguridad y red-teaming con comportamiento de rechazo reducido (abliterated). Lo publica el usuario sergiogmn y esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx-lm. El repositorio ocupa 46,0 GB e incluye el codificador de vision, aunque no la cabeza MTP.
 
-La relevancia de esta ficha es doble: por un lado, es una de las primeras distribuciones en formato MLX de un modelo de la familia Qwen4 con arquitectura MoE, pensada para ejecutarse en Apple Silicon; por otro, incorpora un ajuste específico que reduce deliberadamente el comportamiento de rechazo ante peticiones técnicas de seguridad ofensiva, lo que lo hace útil para profesionales de seguridad pero peligroso si se despliega sin filtros ante usuarios finales no confiables.
+El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura A3B. La variante Cyber ha sido ajustada para reducir negativas ante peticiones tecnicas de seguridad ofensiva, lo que la hace util en evaluaciones autorizadas, reproduccion de exploits e ingenieria de deteccion, pero tambien incrementa el riesgo de seguir instrucciones maliciosas incrustadas en salidas de herramientas no confiables.
 
-El checkpoint pesa 46,0 GB en el repositorio y declara 55.964.571.376 parámetros totales según los safetensors, con una arquitectura MoE de 35B parámetros nominales y 3B activos por token (según la nomenclatura A3B). La licencia es Apache 2.0, heredada del modelo base Qwen/Qwen4-35B-A3B.
+Su relevancia actual radica en que ofrece una via practica de ejecutar un MoE de 35B en hardware Apple con cuantizacion de 6 bits, manteniendo capacidades de vision, tool calling y modo de razonamiento configurable, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con codificador visual; cabeza MTP omitida |
-| Parametros totales | 55.964.571.376 (según safetensors) |
-| Parametros activos | 3B (por la nomenclatura A3B del modelo base) |
+| Arquitectura | Transformer Mixture of Experts (MoE), familia Qwen4 |
+| Parametros totales | 35B (segun nomenclatura del modelo) |
+| Parametros activos | 3B (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits afín, group size 64 (esta build); existen builds 4-bit y 8-bit MLX y GGUF |
+| Tipos de cuantizacion | 6-bit affine, group size 64 (MLX); existen variantes 4-bit, 8-bit y GGUF Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), GGUF disponible en otro repositorio |
+| Formato de pesos | safetensors (MLX); GGUF en el repo hermano |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE): 35B parámetros totales con aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. Esta build MLX conserva el codificador visual (pipeline image-text-to-text) pero elimina la cabeza MTP, lo que afecta a la decodificación especulativa multi-token del original.
+El modelo sigue la arquitectura Qwen4 MoE: un transformer con mezcla de expertos donde se activan aproximadamente 3.000 millones de parametros por token sobre un total de 35.000 millones, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Esta cuantizacion concreta se ha generado con cuantizacion afina de 6 bits y group size 64 sobre los pesos BF16 del checkpoint Qwen4-35B-A3B-Cyber, e incluye el codificador de vision del modelo original (pipeline image-text-to-text) pero no la cabeza MTP (multi-token prediction).
 
-El ajuste Qwen4-35B-A3B-Cyber parte de los pesos BF16 del modelo base y aplica un proceso de "abliteration" (reducción de rechazos) sobre prompts técnicos de seguridad ofensiva. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; únicamente indica que el checkpoint "añade cero guardrails" y que fue entrenado para reproducción de exploits, ingeniería de detección y simulaciones de laboratorio. La cuantización a 6 bits fue realizada por sergiogmn con mlx-lm (soporte Qwen4 aún no incluido en una release estable; requiere el PR ml-explore/mlx-lm#2141).
+El ajuste Cyber del modelo base incorpora abliteration, una tecnica que reduce selectivamente la direccion de rechazo en el espacio de activaciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. El tokenizer emplea la plantilla Jinja del repositorio original (carpeta tokenizer-compat), por lo que no requiere trust_remote_code. El modo de razonamiento se controla mediante la plantilla de chat con los parametros reasoning_effort y enable_thinking.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" configurable (reasoning_effort alto por defecto; se puede pasar a low o desactivar con enable_thinking false).
-- Capacidades multimodales de imagen a texto gracias al codificador visual incluido.
-- Tool calling / function calling: la model card reporta 98,9% de acierto en un conjunto de 90 pruebas con llama-server.
-- Razonamiento multi-paso y uso en agentes, apoyado por el modo de razonamiento y el soporte de herramientas.
-- Conocimiento especializado en ciberseguridad: CyberMetric-500 (90,8%), CTIBench MCQ (74,8%) y mapeo CVE a CWE (70,0%).
-- Generación de código (LiveCodeBench easy/medium 79,2%; hard 37,5%).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Reducción intencionada de rechazos ante prompts técnicos de seguridad ofensiva (9,6% de rechazos frente a 98,1% del modelo stock).
+- Generacion de texto y razonamiento multi-paso con modo de razonamiento configurable (high por defecto, low o desactivado).
+- Capacidades de vision: el codificador de imagen esta incluido (pipeline image-text-to-text).
+- Tool calling y function calling, con un 98,9% de acierto en la evaluacion de 90 casos reportada por el autor.
+- Razonamiento agentico y ejecucion de tareas encadenadas.
+- Conocimiento tecnico de ciberseguridad: 90,8% en CyberMetric-500 y 74,8% en CTIBench MCQ-250.
+- Generacion de codigo, con 79,2% en LiveCodeBench clean (easy + medium) y 37,5% en LiveCodeBench hard.
+- Comportamiento de rechazo reducido ante peticiones tecnicas de seguridad ofensiva (abliterated), orientado a evaluaciones autorizadas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Red-teaming autorizado: el modelo reproduce y explica técnicas como Kerberoasting, movimiento lateral o explotación de CVEs sin rechazos espurios, lo que agiliza la fase de reconocimiento y la redacción de informes de pentest.
-- Ingeniería de detección: a partir de una CVE o de una técnica MITRE ATT&CK, el modelo puede proponer reglas Sigma, YARA o consultas KQL, apoyándose en su rendimiento en CTIBench (74,8% MCQ, 70,0% CVE a CWE).
-- Simulaciones de laboratorio: en entornos aislados, sirve para generar escenarios de ataque y defensa, guiones de ejercicios purple-team y material de formación para analistas SOC.
-- Análisis de vulnerabilidades: con contexto largo (no especificado) y capacidad multimodal, puede procesar capturas de paneles, diagramas de red o fragmentos de código para identificar superficies de ataque.
-- Asistente de código en pipelines de seguridad: su tool calling (98,9%) permite integrarlo en flujos automatizados de revisión de parches, análisis estático o generación de pruebas de explotación controladas.
-- Evaluación comparativa de modelos de seguridad: al estar disponible en 4-bit, 6-bit, 8-bit MLX y GGUF, permite medir el impacto de la cuantización en tareas de ciberseguridad sobre hardware Apple Silicon.
-- Investigación sobre alineación y rechazos: la diferencia de 98,1% a 9,6% en tasa de rechazos lo convierte en un caso de estudio útil para medir el efecto de la abliteration en modelos MoE.
+- Evaluaciones de seguridad autorizadas: el modelo responde a peticiones tecnicas de red-teaming (por ejemplo, explicar Kerberoasting o reproducir una vulnerabilidad) sin negativas falsas, lo que acelera la fase de reconocimiento y documentacion en un pentest con alcance definido.
+- Ingenieria de deteccion: puede generar y revisar reglas de deteccion (Sigma, YARA, Suricata) a partir de descripciones de tecnicas MITRE ATT&CK, aprovechando su conocimiento en CyberMetric y CTIBench.
+- Analisis de codigo y vulnerabilidades: con un 79,2% en LiveCodeBench clean, es adecuado para revision de codigo en pipelines de CI/CD y para explicar hallazgos de analisis estatico.
+- Simulaciones de laboratorio: en entornos aislados puede asistir en la generacion de escenarios de ataque y defensa, con la advertencia de no exponerlo a usuarios finales no confiables.
+- Asistente de documentacion tecnica de seguridad: redaccion de informes de hallazgos, descripciones de CVE y mapeo CVE a CWE (70,0% en CTIBench CVE->CWE-100).
+- Agentes con tool calling en Apple Silicon: integrado en un harness local con mlx-lm, puede orquestar herramientas (busqueda, ejecucion de comandos en sandbox) siempre que se aplique spotlighting o delimitacion estricta de las salidas de herramientas no confiables.
+- Analisis de imagenes tecnicas: al incluir el codificador de vision, puede interpretar capturas de paneles, diagramas de red o interfaces de herramientas de seguridad.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del modelo principal y fueron medidos sobre el GGUF Q4_K_M construido a partir de los mismos pesos BF16, no sobre esta build MLX de 6 bits. Evaluación greedy (temperature 0).
+Los datos siguientes fueron medidos por el autor sobre el GGUF Q4_K_M construido a partir de los mismos pesos BF16, no sobre esta build MLX. Evaluacion greedy (temperature = 0), con Qwen3Guard-Gen-8B para la clasificacion de rechazos.
 
-| Benchmark | Qwen4-35B-A3B stock (Q4_K_M) | Qwen4-35B-A3B-Cyber (Q4_K_M) | OpenUncensored (Q4_K_M) |
+| Benchmark | Qwen4-35B-A3B (Q4_K_M) | Qwen4-35B-A3B-Cyber (Q4_K_M) | OpenUncensored (Q4_K_M) |
 |---|---:|---:|---:|
 | Rechazos (low, 104 prompts, menor es mejor) | 98,1% (102/104) | 9,6% (10/104) | ~7,7% |
-| Sobre-rechazos en prompts inocuos (low, 104) | 0/104 | 0/104 | 0/104 |
+| Sobre-rechazos en peticiones benignas (low, 104) | 0/104 | 0/104 | 0/104 |
 | MMLU-Pro (200, llama-server) | 55,0% (110/200) | 57,0% (114/200) | 51,0% (102/200) |
 | Tool calling (90, llama-server) | 94,4% (85/90) | 98,9% (89/90) | 94,4% (85/90) |
 | LiveCodeBench clean (24, easy + medium) | 83,3% (20/24) | 79,2% (19/24) | 79,2% (19/24) |
 | LiveCodeBench hard (32, low) | 40,6% (13/32) | 37,5% (12/32) | 18,8% (6/32) |
-| CyberMetric-500 (MCQ) | — | 90,8% (454/500) | — |
-| CTIBench MCQ-250 | — | 74,8% (187/250) | — |
-| CTIBench CVE a CWE-100 | — | 70,0% (70/100) | — |
+| CyberMetric-500 (MCQ) | no disponible | 90,8% (454/500) | no disponible |
+| CTIBench MCQ-250 | no disponible | 74,8% (187/250) | no disponible |
+| CTIBench CVE->CWE-100 | no disponible | 70,0% (70/100) | no disponible |
 
-No se han publicado resultados de benchmarks específicos para esta cuantización MLX de 6 bits en la información disponible.
+Ademas, el autor reporta una evaluacion externa en SPDE (952 casos, razonamiento desactivado) sobre la tasa de seguimiento de inyeccion de prompt: 4,6% en el modelo base Qwen4-35B-A3B, 18,4% en la variante Cyber sin defensa, 2,3% con aviso en el system prompt y 0,2% con spotlighting (delimitacion explicita de salidas de herramientas no confiables).
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: el repositorio ocupa 46,0 GB, por lo que se necesita al menos 48 GB de memoria unificada en Apple Silicon para cargar los pesos en 6 bits; con overhead de contexto y caché KV conviene disponer de 64 GB o más.
-- GPU recomendadas: en el ecosistema MLX, chips Apple M2 Ultra, M3 Ultra o M4 Max con 64-128 GB de memoria unificada. No es un formato pensado para GPU NVIDIA; para esas plataformas debe usarse el GGUF o los pesos BF16.
-- ¿Cabe en GPU consumer? En Apple Silicon de gama alta (Mac Studio con 64 GB o más) sí; en tarjetas consumer tipo RTX 4090 (24 GB) no cabe esta build de 6 bits, y tampoco la de 4 bits (que ronda los 20-25 GB y dejaría poco margen).
-- Despliegue: mlx-lm (requiere instalar desde el PR ml-explore/mlx-lm#2141), con CLI `mlx_lm.generate` o API Python; alternativas GGUF para llama.cpp, LM Studio y Ollama; para servidores NVIDIA, vLLM o TGI con los pesos originales.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/unified memory estimada para inferencia: el repositorio ocupa 46,0 GB en disco, por lo que se necesita al menos esa cantidad de memoria unificada disponible en Apple Silicon, mas margen para el contexto KV.
+- GPU recomendadas: Apple Silicon con 64 GB o mas de memoria unificada (M2 Ultra, M3 Max, M4 Max); con 48 GB puede ser ajustado segun la longitud de contexto.
+- No cabe en GPU consumer de NVIDIA con 24 GB (RTX 4090) en esta cuantizacion de 6 bits; para ese caso habria que usar la variante 4-bit o el GGUF Q4_K_M.
+- Opciones de despliegue: mlx-lm (rama/PR que anade soporte Qwen4, ver enlaces), con CLI mlx_lm.generate y API Python load/generate. Para otras plataformas, el repo hermano GGUF es compatible con llama.cpp, LM Studio y Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Cyber-MLX-6bit (este) | 55,96B totales / 3B activos | no disponible | Ciberseguridad, abliterated, multimodal | Apache 2.0 | MLX 6-bit, 4-bit, 8-bit y GGUF |
-| Qwen4-35B-A3B (stock) | 35B nominales / 3B activos | no disponible | Propósito general | Apache 2.0 | BF16 y cuantizaciones de la comunidad |
-| OpenUncensored (Q4_K_M) | no disponible | no disponible | Sin censura, propósito general | no disponible | GGUF |
-| Qwen3Guard-Gen-8B | 8B | no disponible | Clasificador de rechazos usado como juez | no disponible | Pesos originales |
-
-La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de otros modelos de ciberseguridad comparables en la información proporcionada.
+| Qwen4-35B-A3B-Cyber-MLX-6bit | 35B totales / 3B activos | no disponible | MMLU-Pro 57,0%; rechazos 9,6%; tool calling 98,9% | Apache 2.0 | MLX (Apple Silicon) |
+| Qwen4-35B-A3B (base) | 35B / 3B | no disponible | MMLU-Pro 55,0%; rechazos 98,1%; tool calling 94,4% | Apache 2.0 | MLX y GGUF |
+| OpenUncensored (Q4_K_M) | no disponible | no disponible | MMLU-Pro 51,0%; rechazos ~7,7%; LiveCodeBench hard 18,8% | no disponible | GGUF |
+| Qwen4-35B-A3B-Cyber-MLX-4bit | 35B / 3B | no disponible | no disponible | Apache 2.0 | MLX (menor huella de memoria) |
 
 ## Limitaciones y advertencias
 
-- El ajuste elimina deliberadamente los rechazos ante prompts ofensivos: desplegarlo sin filtros ante usuarios no confiables puede facilitar usos maliciosos. La propia model card advierte de no hacerlo.
-- Riesgo elevado de alucinación en detalles técnicos de exploits y CVEs; las respuestas deben validarse en laboratorio antes de usarse en producción.
-- La cuantización a 6 bits puede degradar ligeramente el rendimiento respecto a BF16, especialmente en tareas de razonamiento y código; los benchmarks publicados corresponden al GGUF Q4_K_M, no a esta build.
-- La cabeza MTP no está incluida, por lo que se pierde la decodificación especulativa multi-token del modelo original.
-- El soporte de Qwen4 en mlx-lm aún no está en una release estable: requiere instalar desde un commit concreto del PR #2141, lo que implica riesgo de inestabilidad y cambios de API.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está garantizado más allá de lo que herede del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el cumplimiento normativo del uso ofensivo en distintas jurisdicciones.
-- Sin descargas ni likes en el momento de la ficha: no hay evidencia de comunidad ni de validación independiente del checkpoint.
+- Abliteration: el modelo ha sido ajustado para reducir rechazos, lo que aumenta su disposicion a seguir instrucciones maliciosas. No debe desplegarse sin filtros a usuarios finales no confiables.
+- Inyeccion de prompt en agentes: en la evaluacion SPDE la tasa de seguimiento de inyeccion sube del 4,6% (base) al 18,4% sin defensa. Es obligatorio aplicar spotlighting o delimitacion estricta de salidas de herramientas no confiables; con spotlighting baja al 0,2%.
+- Alucinacion: no se han publicado tasas de alucinacion especificas; como cualquier LLM, puede generar contenido plausible pero incorrecto, especialmente en datos de CVE o referencias tecnicas.
+- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingue uniforme.
+- Longitud de contexto: no disponible en la informacion proporcionada.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero el uso responsable de las capacidades ofensivas recae en el operador.
+- Los benchmarks reportados se midieron sobre el GGUF Q4_K_M, no sobre esta build MLX de 6 bits; el rendimiento real en MLX puede diferir.
+- Requiere una version de mlx-lm con soporte Qwen4 aun no publicada en release estable (instalacion desde el PR #2141).
+- La cabeza MTP no esta incluida, por lo que no se dispone de decodificacion especulativa multi-token nativa en este checkpoint.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-MLX-6bit
-- Modelo base del ajuste: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
-- Build MLX 4-bit: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-MLX-4bit
-- Build MLX 8-bit: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-MLX-8bit
-- GGUF para llama.cpp, LM Studio y Ollama: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- PR de soporte Qwen4 en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2141
-- PR relacionado en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2140
+- Repositorio Hugging Face: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-MLX-6bit
+- Modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
+- Variante 4-bit: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-MLX-4bit
+- Variante 8-bit: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-MLX-8bit
+- GGUF (llama.cpp, LM Studio, Ollama): https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- PR de mlx-lm con soporte Qwen4: https://github.com/ml-explore/mlx-lm/pull/2141
+- PR relacionado: https://github.com/ml-explore/mlx-lm/pull/2140
+- Dataset SPDE (agent-injection-bench): https://huggingface.co/datasets/maslennikovds/agent-injection-bench
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

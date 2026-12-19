@@ -2,105 +2,103 @@
 
 ## Resumen
 
-L-01 Document Extractor es un adaptador LoRA publicado por superbird labs sobre el modelo base Qwen3.5-0.8B, un transformer híbrido de 24 capas y 0,8 mil millones de parámetros. Su única misión es leer un documento y devolver un objeto JSON que cumpla exactamente el JSON Schema que se le pasa en el prompt, sin añadir campos ni devolver el propio esquema como plantilla. Está entrenado con GRPO (Group Relative Policy Optimization) durante 60 pasos sobre una única GPU L40S en 27 minutos, usando el dataset público LiquidAI/structured-extraction con 5.888 documentos de entrenamiento.
+Tracker (publicado como `superbird-labs/l-01-document-extractor`) es un adaptador LoRA de 0,8B parámetros construido sobre el modelo base Qwen3.5-0.8B, desarrollado por superbird labs. Su función es convertir documentos no estructurados en objetos JSON que se ajustan exactamente a un esquema JSON proporcionado por el usuario, sin salida conversacional ni texto adicional.
 
-El problema que resuelve es concreto y frecuente en producción: extraer datos estructurados de documentos heterogéneos (facturas, tarjetas de visita, avisos escolares, chats de soporte) sin enviar el contenido a un servicio en la nube. Al pesar menos de mil millones de parámetros, el modelo cabe en un portátil y permite que documentos privados, contratos o cartas clínicas no salgan de la máquina. Cubre 30 tipos de documento y 16 idiomas, con esquemas de 6 a 13 campos de primer nivel.
+El modelo resuelve un problema recurrente en pipelines de extracción de datos: los modelos pequeños tienden a devolver el propio esquema o a añadir campos no solicitados en lugar de rellenar el objeto. Tracker se entrenó con GRPO (Group Relative Policy Optimization) y LoRA r16 para corregir ese comportamiento, pasando de un 67,6% a un 87,8% de campos correctos en el conjunto de test de 500 documentos de LiquidAI/structured-extraction.
 
-La relevancia actual está en el coste y la privacidad: un adaptador de este tamaño puede ejecutarse en CPU o en GPU de consumo, y el salto declarado sobre el modelo base es notable (del 67,6 % al 87,8 % de campos correctos en el conjunto de test retenido de 500 documentos). La receta completa, el prompt exacto y el entorno de entrenamiento son públicos, lo que permite reconstruirlo o adaptarlo a un esquema propio.
+Es relevante porque demuestra que un adaptador de menos de mil millones de parámetros puede ejecutarse en un portátil con pesos abiertos (Apache-2.0) y receta de entrenamiento pública, lo que permite procesar documentos privados sin enviarlos a la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3.5: 24 capas en ritmo 3:1 (18 capas gated DeltaNet + 6 capas de atención completa), ancho 1024 |
-| Parametros totales | 0,8B (modelo base Qwen3.5-0.8B) |
+| Arquitectura | Híbrida Qwen3.5: 24 capas en proporción 3:1 (18 gated DeltaNet + 6 full attention), ancho 1024 |
+| Parametros totales | 0,8B (modelo base Qwen3.5-0.8B; adaptador LoRA r16) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | aproximadamente 2.000 tokens (lo entrenado y evaluado) |
+| Longitud de contexto | ~2.000 tokens (longitud de entrenamiento; 14 documentos del test no caben) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés y multilingüe (16 idiomas en la misión declarada) |
+| Idiomas soportados | Inglés y multilingüe (16 idiomas según la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA sobre PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA sobre el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3.5-0.8B, un modelo híbrido que alterna 18 capas de gated DeltaNet (memoria recurrente rápida) con 6 capas de atención completa (revisión profunda), en un patrón 3:1 y con ancho de 1024. El ajuste es un LoRA de rango 16 entrenado con GRPO: 60 pasos, 16 documentos por paso con 8 rollouts cada uno, respuestas de hasta 512 tokens y modo de razonamiento desactivado. Toda la computación se hizo en una sola GPU L40S en 27 minutos.
+Tracker es un adaptador LoRA (rango 16) sobre Qwen3.5-0.8B, un transformer híbrido de 24 capas que combina 18 capas gated DeltaNet (memoria de ejecución rápida) con 6 capas de atención completa, con un ancho de 1024. El adaptador se entrenó con GRPO, un método de aprendizaje por refuerzo, durante 60 pasos en una sola GPU L40S en 27 minutos.
 
-La recompensa es la fracción de campos de primer nivel que coinciden tras normalizar fechas (yyyy-mm-dd), horas (hh:mm) y cantidades como números; un JSON roto puntúa cero. El dataset de entrenamiento es LiquidAI/structured-extraction (Apache-2.0) con 5.888 documentos. El hallazgo técnico principal, según la model card, es que la mayor parte de la mejora proviene de que el modelo aprenda a devolver el objeto rellenado en lugar del esquema como plantilla, un fallo típico del modelo base. El sistema se entrenó con un prompt de sistema literal que conviene reproducir palabra por palabra, dado que los modelos pequeños son sensibles a variaciones.
+El entrenamiento usó el dataset LiquidAI/structured-extraction (Apache-2.0), con 5.888 documentos de entrenamiento y 500 de test. Cada paso procesó 16 documentos con 8 rollouts, respuestas de hasta 512 tokens y etiquetas think desactivadas. La recompensa es la proporción de campos de primer nivel que coinciden tras normalizar fechas (yyyy-mm-dd), horas (hh:mm) y importes numéricos; un JSON roto puntúa cero. El prompt de sistema exacto está publicado en el repositorio de surogate.
 
 ## Capacidades
 
-- Extracción de datos estructurados: convierte un documento en un objeto JSON que cumple un JSON Schema proporcionado en el prompt.
-- Cobertura de 30 tipos de documento y esquemas de 6 a 13 campos de primer nivel.
-- Normalización de fechas, horas y cantidades numéricas según lo pida el esquema.
-- Soporte multilingüe: 16 idiomas en la misión declarada (inglés, alemán, japonés, coreano, entre otros).
-- Ejecución en local y en dispositivos de gama baja, sin dependencia de la nube.
-- Modo de razonamiento desactivable (`enable_thinking=False`), que es como se entrenó y evaluó.
-- No se declaran capacidades de tool calling, agentes, visión ni audio.
+- Extracción estructurada: convierte un documento y un esquema JSON en un objeto JSON con los campos rellenos.
+- Cobertura de 30 tipos de documento con 6 a 13 campos de primer nivel cada uno.
+- Multilingüe: 16 idiomas (incluye inglés, alemán, japonés, coreano y otros, según los ejemplos de la model card).
+- Normalización de fechas, horas e importes según el esquema solicitado.
+- Ejecución en dispositivo (on-device) sobre portátil, sin conexión.
+- No soporta tool calling ni function calling de forma documentada; no es un modelo conversacional ni de agentes.
+- Etiquetas think desactivadas durante el entrenamiento (`enable_thinking=False`).
 
 ## Casos de uso
 
-- Bandeja de entrada a CRM: extraer firmas de correo, escaneos de credenciales y correos de contacto a registros limpios de contactos, usando el esquema de CRM como JSON Schema de entrada.
-- Recibos y facturas a filas de base de datos: normalizar fechas, totales y monedas al formato que exija el esquema, con la ventaja de que el modelo ya ha aprendido a respetar formatos de fecha y hora.
-- Documentos privados sin conexión: contratos, cartas clínicas o expedientes que no pueden salir de la máquina se procesan en un portátil, lo que elimina el riesgo de fuga de datos a un proveedor externo.
-- Digitalización de avisos escolares o administrativos: extraer hora de inicio, fecha y destinatario de notificaciones en varios idiomas, como el ejemplo coreano de la model card.
-- Clasificación y enrutado de tickets de soporte: convertir chats o correos en un JSON con categoría, fecha de incidencia y datos del cliente, útil para triaje automático.
-- Procesamiento por lotes en el borde: ejecutar la extracción en un portátil o en un servidor pequeño durante la ingesta, sin coste por token y con latencia predecible.
-- Reentrenamiento para un dominio propio: al ser la receta y el entorno públicos, un equipo puede apuntar el mismo pipeline GRPO a su propio esquema y dataset.
+- Bandeja de entrada a CRM: extraer firmas de correo, tarjetas de contacto y correos de contacto en registros JSON limpios; el modelo devuelve exactamente los campos del esquema de contacto, sin texto adicional.
+- Recibos y facturas a filas de tabla: normalizar fechas, totales y monedas según el esquema de facturación; el entrenamiento con recompensa por campo correcto reduce los errores de formato.
+- Documentos privados sin conexión: contratos y cartas de pacientes se procesan en un portátil, de modo que los datos no salen de la máquina; el adaptador de 0,8B cabe en hardware consumer.
+- Tickets de soporte a partir de registros de chat: convertir conversaciones multilingües en tickets con categoría y fecha de inicio normalizadas.
+- Digitalización de tarjetas de eventos y escaneos de credenciales: extraer nombre, cargo y empresa a partir de imágenes OCR previas, devolviendo el objeto JSON en lugar del esquema.
+- Notificaciones escolares o administrativas: extraer horas de inicio y fechas de eventos en documentos breves de hasta ~2.000 tokens.
+- Clasificación de formularios en pipelines de datos: alimentar un esquema por tipo de documento y obtener JSON validable antes de insertarlo en una base de datos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor (greedy decoding, mismo prompt y presupuesto que en entrenamiento, una ejecución):
 
-| Modelo / checkpoint | Campos correctos (500 documentos retenidos) |
+| Modelo / checkpoint | Campos correctos (500 documentos held-out) |
 |---|---|
-| Qwen3.5-0.8B base | 67,6 % |
-| Paso 20 | 84,5 % |
-| Paso 40 | 86,4 % |
-| Paso 60 (L-01) | 87,8 % |
+| Qwen3.5-0.8B base | 67,6% |
+| Paso 20 | 84,5% |
+| Paso 40 | 86,4% |
+| Tracker (paso 60) | 87,8% |
 
-Comprobación externa con `transformers` + `peft` sobre los primeros 48 documentos de test: 77,6 % → 91,6 %, con 2 de los 48 documentos empeorados. Decodificación greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecución.
+Verificación externa con `transformers` + `peft` sobre los primeros 48 documentos del test: 77,6% → 91,6% (2 de los 48 empeoraron).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 0,8B de parámetros en bfloat16 el modelo base ocupa del orden de 1,6 GB, más el adaptador LoRA (rango 16), por lo que cabe holgadamente en GPU de consumo.
-- GPU recomendadas: el autor entrenó en una L40S; para inferencia basta una RTX 3060/4060 o superior, y es viable en CPU para volúmenes moderados.
-- Cabe en GPU de consumo: sí, por el tamaño del modelo base.
-- Opciones de despliegue: `transformers` + `peft` (receta oficial de la model card); el formato es safetensors, por lo que también es convertible a otros runners, aunque no se documentan recetas para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible de forma explícita; un modelo de 0,8B en bfloat16 ocupa aproximadamente 1,6 GB de pesos, más el adaptador LoRA.
+- GPU de entrenamiento: una L40S (27 minutos, 60 pasos GRPO).
+- GPU recomendadas para inferencia: cualquier GPU consumer reciente; cabe en portátiles y en GPUs de gama media.
+- Despliegue: `transformers` + `peft` (según el ejemplo de la model card); no se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en extracción | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| L-01 Document Extractor | 0,8B | ~2.000 tokens | Extracción JSON con esquema, ajuste GRPO | Apache-2.0 | Hugging Face (adaptador PEFT) |
-| Qwen3.5-0.8B (base) | 0,8B | no disponible | Generación general | Apache-2.0 (según base) | Hugging Face |
-| cetusian/spinnex-0.8b | 0,8B | ~2.000 tokens | Misma unidad publicada con otro nombre | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación de rendimiento se limita al salto base → ajustado (67,6 % → 87,8 %).
+| Tracker (l-01-document-extractor) | 0,8B + LoRA r16 | ~2.000 tokens | 87,8% campos correctos | Apache-2.0 | Hugging Face (adaptador PEFT) |
+| Qwen3.5-0.8B base | 0,8B | no disponible | 67,6% campos correctos | no disponible en la información | Hugging Face |
+| cetusian/spinnex-0.8b | 0,8B | no disponible | misma publicación (alias) | no disponible en la información | Hugging Face |
+| Sheriff (superbird-labs) | no disponible | no disponible | 78,1% (tarea de política, no extracción) | no disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La evaluación se hizo sobre campos de primer nivel; dentro de listas (asistentes, líneas de factura) un solo error penaliza el campo completo.
-- Documentos de más de ~2.000 tokens quedan fuera del alcance entrenado; 14 documentos de test no caben y cuentan como fallo antes y después del ajuste.
-- Resultados de una sola ejecución y una sola semilla; no hay validación cruzada publicada.
-- El modelo base tiende a devolver el esquema como plantilla en lugar del objeto rellenado; conviene usar el prompt de sistema exacto con el que se entrenó.
-- Riesgo de alucinación en campos no presentes en el documento, especialmente fechas y horas, como muestra el ejemplo del chat japonés.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-0.8B.
-- Solo se declaran 16 idiomas; el rendimiento fuera de ellos no está evaluado.
-- Repositorio de 0,0 GB y 45 descargas en el momento de la consulta: ecosistema muy reciente y poca validación comunitaria.
+- La evaluación puntúa solo campos de primer nivel; dentro de listas (asistentes, líneas de factura) un solo error invalida el campo completo.
+- Documentos de más de ~2.000 tokens quedan fuera del alcance de entrenamiento; 14 documentos del test no caben y se cuentan como fallo antes y después.
+- Resultados obtenidos con una sola ejecución y una sola semilla; no hay intervalos de confianza.
+- El prompt de sistema debe usarse palabra por palabra: los modelos pequeños son sensibles a variaciones.
+- El JSON roto puntúa cero, por lo que la salida debe validarse antes de consumirla en producción.
+- El adaptador requiere cargar el modelo base Qwen3.5-0.8B; no es un modelo autónomo.
+- No se documentan sesgos conocidos ni restricciones comerciales adicionales más allá de la licencia Apache-2.0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/superbird-labs/l-01-document-extractor
-- Demos (model hangar): https://huggingface.co/spaces/cetusian/model-hangar
+- Hugging Face: https://huggingface.co/superbird-labs/l-01-document-extractor
+- Dataset: https://huggingface.co/datasets/LiquidAI/structured-extraction
+- Demo (model-hangar): https://huggingface.co/spaces/cetusian/model-hangar
 - Documentación y receta: https://docs.superbirdlabs.com/models/l-01/
 - Ejecución offline: https://docs.superbirdlabs.com/models/l-01/#run-it
-- Catálogo de modelos: https://superbirdlabs.com/units
+- Todos los modelos: https://superbirdlabs.com/releases
 - Modelos personalizados: https://superbirdlabs.com/business
-- Dataset: https://huggingface.co/datasets/LiquidAI/structured-extraction
-- Entorno de entrenamiento: https://github.com/invergent-ai/surogate/blob/main/environments/doc-extract/doc_extract.py
 - Motor surogate: https://github.com/invergent-ai/surogate
+- Entorno de extracción: https://github.com/invergent-ai/surogate/blob/main/environments/doc-extract/doc_extract.py
 - Kit de extracción: https://docs.surogate.ai/engine/examples/kits/extract/
 - Publicación alternativa: https://huggingface.co/cetusian/spinnex-0.8b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo Sheriff: https://huggingface.co/superbird-labs/sheriff
+- Modelo Drifter: https://huggingface.co/superbird-labs/drifter

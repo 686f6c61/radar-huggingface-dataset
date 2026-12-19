@@ -2,52 +2,54 @@
 
 ## Resumen
 
-nnU-Net MRE-Bowel es un modelo de segmentación semántica 3D de imágenes médicas entrenado para delimitar diez segmentos intestinales en resonancia magnética de enterografía (MR enterography). Lo desarrolla el grupo MIC-DKFZ (División de Computing de Imágenes Médicas del German Cancer Research Center, DKFZ) y se distribuye como un modelo preentrenado del framework nnU-Net, empaquetado para su uso directo mediante la librería `nnunetv2.hub`.
+nnU-Net MRE-Bowel es un modelo de segmentación semántica 3D de imágenes médicas desarrollado por MIC-DKFZ (División de Imágenes Médicas Computacionales del Centro Alemán de Investigación del Cáncer, DKFZ). Se trata de una instancia entrenada del framework nnU-Net v2 sobre el dataset público "MR enterography bowel segment dataset" (Zhong et al.), que contiene resonancias magnéticas por enterografía (coronal HASTE, ponderación T2) de 114 pacientes con enfermedad inflamatoria intestinal, anotadas por radiólogos en diez segmentos intestinales.
 
-El modelo resuelve una tarea concreta: dada una imagen volumétrica de RM en formato NIfTI (`.nii.gz`), devuelve una máscara de segmentación con etiquetas para estómago, duodeno, intestino delgado, apéndice, ciego, colon ascendente, transverso, descendente, sigmoide y recto. Es relevante para investigación en enfermedad inflamatoria intestinal (EII), donde la delineación manual de segmentos intestinales es lenta y variable entre observadores.
+El modelo segmenta vóxel a vóxel el tracto gastrointestinal en diez clases anatómicas (estómago, duodeno, intestino delgado, apéndice, ciego, colon ascendente, transverso, descendente, sigmoideo y recto) además del fondo. La variante por defecto emplea una arquitectura ResEnc M 3D con 141 millones de parámetros, parche de 24×256×256 vóxeles y espaciamiento de 4,8×1,406×1,406 mm, alcanzando un Dice medio de validación cruzada de 0,7888.
 
-Técnicamente es una red convolucional 3D del tipo residual encoder U-Net configurada automáticamente por nnU-Net (variante `nnUNetTrainer_onlyMirror01__nnUNetResEncUNetMPlans__3d_fullres`), entrenada sobre el dataset público de Zhong et al. (114 pacientes) con validación cruzada de 5 folds. El repositorio pesa 3,9 GB e incluye pesos, predicciones de validación y `summary.json` por fold.
+Es relevante porque demuestra el flujo de trabajo reproducible de nnU-Net v2 publicado en el hub (carga directa con `nnunetv2.hub`), con pesos abiertos bajo CC-BY-4.0 y resultados de validación cruzada completos (predicciones de los 5 folds y `summary.json`) incluidos en el repositorio, lo que facilita la auditoría y la reproductibilidad en investigación clínica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 3D tipo residual encoder U-Net (nnU-Net ResEncUNetM, configuración `3d_fullres`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imágenes, no de lenguaje) |
-| Tipos de cuantización | no disponible; se distribuyen pesos en precisión de entrenamiento (PyTorch) |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Arquitectura | U-Net 3D con bloques residuales (ResEnc M por defecto; variantes U-Net estándar y ResEnc L) |
+| Parametros totales | 141 M (ResEnc M y ResEnc L); 45 M (U-Net por defecto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de segmentación de imágenes; parche de entrada 24×256×256 vóxeles en ResEnc M, 24×320×256 en U-Net, 28×320×320 en ResEnc L) |
+| Tipos de cuantizacion | No disponible (pesos en precisión de entrenamiento; no se documentan cuantizaciones) |
+| Idiomas soportados | No aplica (modelo de imagen médica; sin procesamiento de lenguaje) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | checkpoint PyTorch de nnU-Net (no safetensors ni GGUF); entrada/salida en `.nii.gz` |
+| Formato de pesos | Pesos nnU-Net v2 (checkpoint `.pth` del framework); entrada y salida en NIfTI `.nii.gz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una U-Net 3D con bloques residuales (ResEncUNetM), una de las configuraciones propuestas en "nnU-Net Revisited" (Isensee et al., MICCAI 2024). nnU-Net determina automáticamente el preprocesado, la resolución de parche, la profundidad de la red y los hiperparámetros de entrenamiento a partir de las estadísticas del dataset. El entrenamiento usa el trainer `onlyMirror01`, es decir, aumentación de datos limitada a volteo especular en un solo eje, y se ejecuta en modalidad `3d_fullres` sobre el volumen completo a resolución nativa.
+El modelo sigue el paradigma nnU-Net v2, un framework auto-configurable de segmentación biomédica. La variante por defecto es `nnUNetTrainer_onlyMirror01__nnUNetResEncUNetMPlans__3d_fullres`: una U-Net 3D con bloques residuales (ResEnc M) de 141 M de parámetros, entrenada en modo `3d_fullres` con un parche de 24×256×256 vóxeles y reescalado de la imagen a un espaciamiento isotrópico-anisotrópico de 4,8×1,406×1,406 mm. El entrenamiento usa data augmentation con espejado limitado (`onlyMirror01`, ejes 0 y 1), y la inferencia puede activar test-time mirroring con `--tta` (hasta 8× más lenta, con mejora leve).
 
-Los datos de entrenamiento proceden íntegramente del dataset público de Zhong et al. (Zenodo, registro 13839321, publicado el 25 de septiembre de 2024): 114 pacientes con EII, imágenes coronales HASTE (T2) de enterografía por RM y anotaciones radiológicas de diez segmentos intestinales. No se aplicaron modificaciones al dataset. El modelo final se entrena con `fold_all` (todos los casos) y aplica test-time mirroring en inferencia. No se reporta uso de RLHF, DPO ni técnicas de destilación, por tratarse de una tarea supervisada de segmentación.
+Los datos de entrenamiento provienen íntegramente del dataset público de Zhong et al. (Zenodo, registro 13839321, publicado el 25-09-2024), con 114 pacientes y anotaciones de radiólogo en 10 segmentos intestinales, sin modificaciones respecto al original. Se entrenaron cinco folds de validación cruzada y se publican las predicciones de validación de cada fold junto con `summary.json` (valores por etiqueta y por caso). No se documenta uso de RLHF, DPO ni técnicas de refinamiento posteriores; el entrenamiento es supervisado estándar con pérdida compuesta típica de nnU-Net (Dice + entropía cruzada).
 
 ## Capacidades
 
-- Segmentación semántica 3D de diez estructuras anatómicas en RM de enterografía: estómago, duodeno, intestino delgado, apéndice, ciego, colon ascendente, transverso, descendente y sigmoide, y recto.
-- Procesamiento de volúmenes NIfTI (`.nii.gz`) con un único canal de entrada (MRE).
-- Inferencia end-to-end mediante CLI (`nnUNetv2_hub predict`) o API Python (`nnunetv2.hub.load`).
-- Test-time mirroring integrado para mejorar la robustez de la predicción.
-- Salida como array NumPy con valores de etiqueta enteros del 0 (fondo) al 10.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües; no es un modelo generativo de texto.
+- Segmentación semántica 3D multi-clase de imágenes de resonancia magnética por enterografía (MRE), con 11 etiquetas (fondo + 10 segmentos intestinales).
+- Entrada en formato NIfTI (`.nii.gz`) con un único canal (MRE).
+- Salida en la geometría del volumen de entrada, con valores de etiqueta 0–10.
+- Inferencia vía CLI (`nnUNetv2_hub predict`) y API Python (`nnunetv2.hub.load`).
+- Test-time mirroring opcional (`--tta`) para mejorar ligeramente los resultados.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Sin modo de visión general: es un modelo especializado en segmentación médica, no un modelo multimodal de propósito general.
 
 ## Casos de uso
 
-- Investigación en enfermedad inflamatoria intestinal: cuantificar volumen y morfología de cada segmento intestinal en cohortes de RM para estudiar correlaciones con actividad de la enfermedad, aprovechando la anotación estandarizada de diez segmentos.
-- Análisis retrospectivo de cohortes: procesar de forma automatizada estudios de RM enterografía ya adquiridos y obtener segmentaciones consistentes para estudios poblacionales o metaanálisis de imagen.
-- Herramienta de preanotación para radiólogos: generar una primera segmentación que el especialista revisa y corrige, reduciendo el tiempo de delineación manual en flujos de anotación de datasets.
-- Control de calidad y armonización de datos: comparar segmentaciones automáticas entre centros o protocolos para detectar anomalías de adquisición o diferencias en la anatomía segmentada.
-- Extracción de biomarcadores radiómicos: usar las máscaras por segmento como base para calcular características de textura, grosor de pared o intensidad en regiones intestinales concretas.
-- Docencia y validación metodológica: emplear el modelo como referencia reproducible en cursos de imagen médica o como baseline en comparaciones de nuevos métodos de segmentación 3D.
+- Planificación quirúrgica y radioterápica asistida: el modelo proporciona una segmentación automática de los diez segmentos intestinales sobre la MRE, lo que permite a los equipos clínicos obtener contornos reproducibles sin anotación manual y reducir la variabilidad interobservador.
+- Investigación en enfermedad inflamatoria intestinal: cuantificación volumétrica de segmentos afectados (por ejemplo, engrosamiento o dilatación del intestino delgado) a partir de las etiquetas generadas, útil en estudios longitudinales de Crohn o colitis.
+- Construcción de datasets anotados a gran escala: el modelo puede pre-anotar volúmenes MRE nuevos y servir como inicialización para revisión humana, acelerando la creación de cohortes etiquetadas.
+- Control de calidad de anotaciones existentes: comparar la predicción automática con anotaciones de radiólogo para detectar errores u omisiones en segmentos pequeños (apéndice, duodeno).
+- Desarrollo de pipelines de imagen médica: integración en flujos de preprocesado (NIfTI, reescalado, inferencia con `nnunetv2.hub`) para investigación reproducible en entornos con GPU.
+- Validación metodológica y benchmarking: al publicar los cinco folds y `summary.json`, sirve como referencia para comparar nuevos métodos de segmentación 3D sobre el mismo dataset.
+- Docencia y formación en imagen médica computacional: ejemplo completo y reproducible de nnU-Net v2 con pesos abiertos y métricas de validación cruzada.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación cruzada publicados en la model card (CV Dice de nnU-Net, media por etiqueta sobre los 5 folds con predicciones agrupadas):
+Resultados de validación cruzada publicados en la model card (Dice medio por etiqueta, con predicciones de los 5 folds agrupadas):
 
 | Variante | CV Dice | fold_all |
 |---|---|---|
@@ -55,42 +57,32 @@ Resultados de validación cruzada publicados en la model card (CV Dice de nnU-Ne
 | `nnUNetTrainer_onlyMirror01__nnUNetResEncUNetLPlans__3d_fullres` | 0,7875 | sí |
 | `nnUNetTrainer_onlyMirror01__nnUNetPlans__3d_fullres` | 0,7865 | sí |
 
-El CV Dice se calcula por etiqueta y caso, promediando después entre etiquetas, de modo que las estructuras pequeñas o raras pesan igual que las grandes. No es directamente comparable con métricas de reto tipo lesion-wise Dice. No se han publicado resultados de benchmarks adicionales (por ejemplo, comparación con otros métodos en el mismo dataset) en la información disponible.
+Nota de la model card: el CV Dice de nnU-Net no es comparable con métricas de challenge como el Dice por lesión; se calcula por etiqueta y caso, promediando después, de modo que las etiquetas pequeñas y raras pesan igual que las grandes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 3,9 GB e incluye pesos y predicciones de validación. Para un U-Net 3D `3d_fullres` en RM abdominal se recomienda al menos 8-16 GB de VRAM, aunque el valor exacto depende del tamaño de parche y del volumen de entrada.
-- GPU recomendadas: no especificadas por el autor. Por el perfil típico de nnU-Net 3D, son adecuadas GPU con 16 GB o más (A100, H100, RTX 4090, RTX A6000). GPU consumer de 8-12 GB pueden funcionar con parches reducidos o inferencia por deslizamiento.
-- Cabe en GPU consumer: probablemente sí en modelos con 12 GB o más, aunque no está confirmado en la información disponible.
-- Opciones de despliegue: CLI `nnUNetv2_hub predict`, API Python `nnunetv2.hub.load`, y el ecosistema nnU-Net v2 estándar. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con parches 3D de 24×256×256 vóxeles y 141 M de parámetros, es esperable un consumo en el rango de varios GB a decenas de GB según el tamaño del volumen de entrada y el uso de `--tta` (hasta 8× más lento), pero no se documenta una cifra concreta.
+- GPU recomendadas: no disponible en la información proporcionada. El framework nnU-Net v2 es compatible con GPU NVIDIA (CUDA) estándar; no se especifican modelos concretos.
+- ¿Cabe en GPU de consumo? No disponible. La model card no indica requisitos mínimos ni si el modelo cabe en tarjetas como RTX 4090.
+- Opciones de despliegue: nnU-Net v2 (`nnUNetv2_hub predict` para CLI y `nnunetv2.hub.load` para Python). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponible. La model card solo indica que `--tta` es hasta 8× más lento que la inferencia sin test-time mirroring.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Modalidad | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nnU-Net MRE-Bowel (este modelo) | Segmentación de 10 segmentos intestinales | RM T2 (HASTE) | Volumen NIfTI 3D | CC-BY-4.0 | Hugging Face (`MIC-DKFZ/nnUNet_mre-bowel`) |
-| nnU-Net (configuración base) | Segmentación biomédica genérica | Múltiples | Volumen 3D | Apache-2.0 (código) | Repositorio oficial MIC-DKFZ |
-| Otros modelos del hub MIC-DKFZ | Segmentación de órganos/lesiones específicas | TC/RM | Volumen 3D | Según dataset | Hugging Face |
-
-No se dispone de comparaciones cuantitativas con otros modelos de segmentación de intestino en RM enterografía en la información proporcionada.
+No se han publicado comparativas con modelos externos en la información proporcionada. La model card solo compara las tres variantes internas del propio nnU-Net sobre el mismo dataset (ver tabla de benchmarks). No se dispone de datos de otros modelos de segmentación de intestino en MRE para comparar parámetros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de una única modalidad y protocolo (RM coronal HASTE T2, enterografía); su rendimiento puede degradarse con otras secuencias, orientaciones o parámetros de adquisición.
-- Entrenado con 114 pacientes de un único dataset público; la generalización a poblaciones, equipos o centros distintos no está validada.
-- El CV Dice de 0,7888 es una media por etiqueta; estructuras pequeñas o poco frecuentes (apéndice, duodeno) pueden tener un rendimiento notablemente inferior al global.
-- Riesgo de falsos positivos y negativos en estructuras de pequeño tamaño o con poco contraste; requiere revisión por personal cualificado antes de cualquier uso clínico.
-- No es un dispositivo médico ni está validado para diagnóstico; su uso previsto es la investigación.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero obliga a citar el modelo, nnU-Net y el dataset de Zhong et al.
-- No se documentan sesgos demográficos, pero la composición del dataset (pacientes con EII) limita la validez fuera de esa población.
-- No aplica sesgo lingüístico ni de alucinación en el sentido de modelos de lenguaje; el riesgo análogo es la segmentación incorrecta silenciosa.
+- Sesgos conocidos: el modelo se entrenó exclusivamente con 114 pacientes del dataset de Zhong et al.; su generalización a otras poblaciones, protocolos de adquisición o equipos de RM no está validada.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de segmentaciones erróneas en segmentos pequeños o poco contrastados (apéndice, duodeno) y en casos con anatomía atípica o artefactos de movimiento.
+- Limitaciones de contexto o idioma: no aplica idioma; la entrada debe ser NIfTI `.nii.gz` con el canal MRE y el preprocesado esperado (reescalado al espaciamiento indicado). Volúmenes con geometría o intensidades fuera de distribución pueden degradar el resultado.
+- Restricciones de licencia: pesos y datos bajo CC-BY-4.0, que permite uso comercial con atribución; es necesario citar nnU-Net y el dataset (Zhong et al.) según indica la model card.
+- Caveats para producción: el CV Dice de 0,7888 es una métrica de investigación y no equivale a métricas clínicas por lesión; el modelo no está certificado como dispositivo médico y no debe usarse como única fuente en decisiones clínicas. La inferencia con `--tta` mejora ligeramente los resultados pero es hasta 8× más lenta. No se documentan requisitos de hardware ni latencias, por lo que el dimensionamiento debe validarse empíricamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_mre-bowel
-- Dataset de origen (Zenodo, registro 13839321): https://zenodo.org/records/13839321
-- Artículo del dataset: Zhong Z, Huang L, Feng ST, Lin H, Wang X, Lu B, Cao K, Li X, Huang B (2025). A comprehensive dataset of magnetic resonance enterography images with intestinal segment annotations. Scientific Data 12, 425. https://doi.org/10.1038/s41597-025-04760-z
-- Artículo nnU-Net original: Isensee et al. (2021). Nature Methods 18(2), 203-211.
-- Artículo nnU-Net Revisited: Isensee et al. (2024). MICCAI 2024.
-- Repositorio oficial de nnU-Net: no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_mre-bowel
+- Dataset original (Zenodo, registro 13839321): https://zenodo.org/records/13839321
+- Artículo del dataset (Zhong et al., Scientific Data 2025): https://doi.org/10.1038/s41597-025-04760-z
+- nnU-Net (Nature Methods 2021): Isensee et al., https://doi.org/10.1038/s41592-020-01008-z
+- nnU-Net Revisited (MICCAI 2024): Isensee et al., https://doi.org/10.1007/978-3-031-72114-4_1
