@@ -2,58 +2,60 @@
 
 ## Resumen
 
-GLM-5.3-Flash es el primer modelo nativamente multimodal de la serie GLM-5 de Z.ai. Con 320.759.404.382 parámetros totales y 18B parámetros activos (arquitectura MoE), está disenado para flujos de trabajo de agentes para desarrolladores, codificación visual y tareas complejas de uso de herramientas. La ficha que nos ocupa es la cuantización GGUF publicada por Stealth Models, que distribuye el modelo en dos tamanos principales para su uso con llama.cpp.
+GLM-5.3-Flash-GGUF es una cuantización en formato GGUF del modelo base zai-org/GLM-5.3-Flash, publicada por stealth-model bajo licencia MIT. El modelo original, desarrollado por Z.ai (Zhipu AI), fue filtrado inicialmente bajo el nombre en clave "Ox Alpha" antes de que Z.ai confirmara su identidad y liberara los pesos abiertos. Se trata de un modelo de generación de texto con capacidad de entrada de imagen (multimodal), con aproximadamente 320.759 millones de parámetros totales según los metadatos del Hub.
 
-Stealth Models realizó el seguimiento de este modelo bajo el nombre en clave "Ox Alpha" antes de que Z.ai lo revelara como GLM-5.3-Flash. El repositorio incluye pesos cuantizados en formato GGUF junto con proyectores multimodales (mmproj) para entrada de imagen, lo que permite ejecutar un modelo de 320B parámetros en hardware de consumo y estaciones de trabajo con memoria unificada.
+Esta publicación ofrece dos cuantizaciones principales para llama.cpp: Q5_K_XL (240 GB en 6 partes, calidad casi completa) e IQ2_XXS (102 GB en 4 partes, la más pequeña recomendada), junto con cuatro variantes del proyector multimodal (mmproj) en F16, Q8_0, Q6_K y Q4_K. El modelo está orientado a despliegue local en máquinas de gran memoria (256 GB o más para Q5_K_XL; 128 GB para IQ2_XXS), lo que lo convierte en una opción relevante para quienes necesitan un modelo de escala muy grande sin depender de infraestructura en la nube.
 
-La relevancia de esta ficha radica en que ofrece una via practica para desplegar localmente un modelo multimodal de gran escala con licencia MIT, algo poco habitual en modelos de este tamano. Las cuantizaciones disponibles van desde 102 GB (IQ2_XXS) hasta 240 GB (Q5_K_XL), lo que condiciona fuertemente los requisitos de hardware.
+La relevancia actual radica en que combina pesos abiertos con licencia MIT, soporte de llama.cpp y entrada de imagen, algo poco común en modelos de esta escala. La cuantización IQ2_XXS permite ejecutarlo en equipos como un Mac de 128 GB, DGX Spark o Strix Halo, o en una GPU de 32 GB con 96 GB de RAM del sistema mediante `--n-cpu-moe`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer multimodal nativo |
-| Parametros totales | 320.759.404.382 (320,7B) |
-| Parametros activos | 18B |
+| Arquitectura | no disponible (modelo base GLM-5.3-Flash; arquitectura tipo transformer con capas de expertos, inferida por el uso de `--n-cpu-moe` en llama.cpp) |
+| Parametros totales | 320.759.404.382 (≈320,8 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS (102 GB), Q5_K_XL (240 GB); proyectores mmproj en F16 (1,1 GB), Q8_0 (0,62 GB), Q6_K (0,49 GB), Q4_K (0,34 GB) |
+| Tipos de cuantizacion | Q5_K_XL (240 GB), IQ2_XXS (102 GB); mmproj en F16, Q8_0, Q6_K y Q4_K |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), con mmproj para vision |
+| Formato de pesos | GGUF (llama.cpp), con partes divididas en ficheros de 00001-of-0000N |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.3-Flash emplea una arquitectura Mixture of Experts (MoE) con 320,7B parámetros totales y solo 18B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. Es el primer modelo de la serie GLM-5 con multimodalidad nativa, lo que implica que la capacidad de procesar imagenes está integrada en el entrenamiento y no anadida a posteriori mediante adaptadores. El repositorio GGUF incluye proyectores multimodales (mmproj) en varias precisiones para habilitar la entrada de imagen en llama.cpp.
+No se dispone de información detallada sobre la arquitectura interna del modelo base GLM-5.3-Flash en la documentación proporcionada. La referencia al parámetro `--n-cpu-moe` en las instrucciones de llama.cpp indica que el modelo emplea una arquitectura de mezcla de expertos (MoE), lo que permite mantener las capas de expertos en RAM del sistema cuando el modelo excede la memoria de la GPU. El recuento total de parámetros (≈320,8 mil millones) corresponde a los metadatos del Hub, pero no se especifica cuántos parámetros están activos por token.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La model card del repositorio de cuantizacion no incluye estos datos, y las referencias web consultadas solo confirman la arquitectura MoE y el caracter multimodal nativo. La cuantizacion utiliza imatrix (segun los tags del repositorio), lo que sugiere un proceso de calibracion basado en importancia de pesos para preservar calidad en las cuantizaciones bajas.
+Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona que el modelo fue seguido bajo el nombre en clave "Ox Alpha" hasta que Z.ai reveló su identidad como GLM-5.3-Flash y liberó los pesos. La cuantización fue realizada por stealth-model con el método imatrix (indicado en los tags), que emplea una matriz de importancia para preservar la calidad en cuantizaciones agresivas como IQ2_XXS.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-turno.
-- Procesamiento de imagen (vision) gracias a los proyectores mmproj incluidos.
-- Codificacion visual y tareas de developer agent workflows, segun la documentacion de Z.ai.
-- Uso complejo de herramientas (tool use / function calling) orientado a agentes.
-- Razonamiento multi-paso para tareas de agente.
-- Capacidades multilingues: no disponibles en detalle.
-- Modo de pensamiento (thinking mode): no confirmado en la informacion disponible.
+- Generación de texto conversacional (tag `conversational`).
+- Entrada de imagen: el modelo soporta input visual mediante los ficheros mmproj (proyector multimodal) en cuatro precisiones.
+- Razonamiento y composición de escenas visuales: según StealthMark, obtiene 77,7 en la tarea "Beach" y 76,6 en "Selfie", lo que sugiere capacidad para describir o componer escenas complejas.
+- Capacidades multimodales evaluadas por StealthMark: Visual Intelligence de 59,4 y General Intelligence de 41,7.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento (thinking mode): no disponible en la información proporcionada.
+- Compatible con endpoints (`endpoints_compatible` en los tags) y con llama.cpp mediante `--jinja`.
 
 ## Casos de uso
 
-- Agentes de codificacion en local: el modelo puede integrarse en entornos de desarrollo para generar, revisar y refactorizar codigo, aprovechando su soporte de tool calling y su orientacion a developer agent workflows. La cuantizacion IQ2_XXS permite ejecutarlo en estaciones con 128 GB de memoria unificada.
-- Codificacion visual: al ser multimodal nativo, puede analizar capturas de pantalla, diagramas o interfaces de usuario y generar codigo a partir de ellos, un caso de uso explicitamente mencionado en la documentacion de Z.ai.
-- Automatizacion de tareas de agente multi-paso: con 18B parámetros activos y soporte de herramientas, es adecuado para pipelines donde el modelo debe decidir que herramienta invocar en cada paso.
-- Procesamiento de documentos con imagenes: la entrada de imagen via mmproj permite extraer informacion de graficos, tablas escaneadas o formularios en flujos de trabajo locales sin enviar datos a la nube.
-- Despliegue en hardware de memoria unificada: la cuantizacion IQ2_XXS (102 GB) esta pensada para Mac de 128 GB, DGX Spark o Strix Halo, lo que habilita inferencia de un modelo de 320B en equipos de sobremesa.
-- Experimentacion e investigacion: la licencia MIT y el formato GGUF facilitan el estudio del comportamiento de un MoE multimodal de gran escala sin restricciones de uso comercial.
-- Servicio de inferencia con llama.cpp: mediante `llama-server` se puede exponer una API compatible con endpoints para integrar el modelo en aplicaciones existentes.
+- **Análisis de imágenes en local con privacidad total**: el modelo acepta entrada de imagen vía mmproj y puede ejecutarse completamente en hardware propio (por ejemplo, un Mac de 128 GB con IQ2_XXS), lo que lo hace adecuado para procesar documentos, capturas o fotografías confidenciales sin enviar datos a servicios externos.
+- **Generación de descripciones y composición de escenas visuales**: con una puntuación de 77,7 en la tarea "Beach" de StealthMark, el modelo es adecuado para tareas de descripción detallada de escenas, generación de prompts visuales o asistencia en creación de contenido gráfico.
+- **Asistente conversacional de gran escala en estaciones de trabajo**: el formato GGUF con llama-server permite desplegar un asistente conversacional con 320.000 millones de parámetros en máquinas de 128-256 GB de memoria, útil para equipos de investigación que necesitan un modelo de frontera sin conexión a internet.
+- **Evaluación comparativa de modelos locales**: al estar disponible en GGUF y con resultados publicados en StealthMark, sirve como referencia para comparar el rendimiento de modelos locales frente a alternativas como Qwen3.8-27B en tareas de inteligencia visual y general.
+- **Prototipado de pipelines multimodales con llama.cpp**: los desarrolladores pueden integrar el modelo en aplicaciones que combinen texto e imagen usando la API de llama-server con `--jinja`, aprovechando la compatibilidad con endpoints para conectar clientes existentes.
+- **Investigación sobre cuantización extrema**: la disponibilidad de IQ2_XXS (102 GB) y Q5_K_XL (240 GB) del mismo modelo permite estudiar el impacto de la cuantización en la calidad de un modelo de 320.000 millones de parámetros, usando imatrix para preservar el rendimiento.
+- **Despliegue en hardware heterogéneo (GPU + RAM del sistema)**: con `--n-cpu-moe`, el modelo puede ejecutarse en configuraciones como una GPU de 32 GB con 96 GB de RAM, lo que facilita el uso en estaciones de trabajo con memoria mixta.
 
 ## Benchmarks y rendimiento
 
-Los resultados disponibles provienen de StealthMark 1.8.10, el benchmark propio de Stealth Models, no de benchmarks academicos estandar:
+Los resultados publicados en la model card corresponden a StealthMark 1.8.10 para Ox Alpha (GLM-5.3-Flash):
 
-| Benchmark (StealthMark 1.8.10) | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Puntuacion global | 48,1 |
+| StealthMark (puntuación global) | 48,1 |
 | General Intelligence | 41,7 |
 | Visual Intelligence | 59,4 |
 | Beach | 77,7 |
@@ -63,52 +65,50 @@ Los resultados disponibles provienen de StealthMark 1.8.10, el benchmark propio 
 | Mona Lisa | 49,5 |
 | Foresight | 47,0 |
 | Newton's Mirror | 27,6 |
-| Latch | 3,6 (ejecucion parcial, 4 de 5 niveles) |
+| Latch | 3,6 (ejecución parcial, 4 de 5 niveles) |
 
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: IQ2_XXS requiere 102 GB en 4 partes; Q5_K_XL requiere 240 GB en 6 partes.
-- Equipos objetivo segun el autor: IQ2_XXS para maquinas de 128 GB (Mac de 128 GB, DGX Spark, Strix Halo) o una GPU de 32 GB con 96 GB de RAM del sistema; Q5_K_XL para maquinas con 256 GB o mas de memoria combinada.
-- GPU de consumo: no cabe en GPUs de consumo de 24 GB o menos; requiere configuraciones de memoria unificada o multi-GPU con offload de expertos a RAM.
-- Opcion de offload: `--n-cpu-moe` permite mantener las capas de expertos en RAM del sistema cuando el modelo excede la VRAM de la GPU.
-- Despliegue: llama.cpp (`llama-server`) con soporte de `--jinja` y `--mmproj` para vision. El repositorio tambien es compatible con endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM/RAM estimada para inferencia**:
+  - Q5_K_XL: 240 GB en 6 partes; requiere máquinas con 256 GB o más de memoria combinada (calidad casi completa).
+  - IQ2_XXS: 102 GB en 4 partes; la cuantización más pequeña recomendada, para máquinas de 128 GB.
+  - Proyector multimodal (mmproj): entre 0,34 GB (Q4_K) y 1,1 GB (F16).
+- **GPU recomendadas**: no se especifican modelos concretos de GPU en la documentación. El modelo está pensado para hardware de gran memoria; con IQ2_XXS cabe en un Mac de 128 GB, DGX Spark, Strix Halo, o una GPU de 32 GB con 96 GB de RAM del sistema.
+- **¿Cabe en consumer GPU?**: no en su totalidad. La cuantización más pequeña (102 GB) excede la VRAM de cualquier GPU de consumo; solo es viable con descarga de expertos a RAM del sistema (`--n-cpu-moe`) en configuraciones como GPU de 32 GB + 96 GB de RAM.
+- **Opciones de despliegue**: llama.cpp (llama-server con `--jinja`), descarga vía `hf download`; compatible con endpoints (`endpoints_compatible`). No se mencionan vLLM, Ollama ni TGI en la información disponible.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato local |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash (esta ficha) | 320,7B | 18B | no disponible | MIT | GGUF (IQ2_XXS, Q5_K_XL) |
-| Qwen3.8-27B | 27B (denso, segun denominacion) | no disponible | no disponible | no disponible | no disponible |
-| GLM-5.3-Flash (original Z.ai) | 320B | 18B | no disponible | MIT | safetensors (repo original) |
-| GLM-5.3-Flash GGUF (unsloth) | 320B | 18B | no disponible | MIT | GGUF (cuantizaciones alternativas) |
+La model card enlaza una comparación con Qwen3.8-27B, descrito como "el mejor modelo local en StealthMark":
 
-Stealth Models compara su resultado con Qwen3.8-27B, al que describe como el mejor modelo local en sus pruebas, pero no se proporcionan los numeros de esa comparacion en la informacion disponible. Existen cuantizaciones alternativas del mismo modelo base publicadas por unsloth y ggml-org, con las que esta ficha comparte arquitectura y licencia pero difiere en el conjunto de cuantizaciones ofrecido.
+| Modelo | Parámetros | Contexto | Rendimiento (StealthMark) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash (Ox Alpha) | ≈320,8 mil millones | no disponible | 48,1 global; 59,4 visual | MIT | GGUF en HF (esta repo) |
+| Qwen3.8-27B | 27 mil millones (según nombre) | no disponible | "el mejor modelo local en StealthMark" (puntuación no disponible) | no disponible | no disponible |
+
+No se dispone de datos de otros modelos comparables (parámetros, contexto, licencia) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad para este modelo.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados en la informacion disponible.
-- Requisitos de hardware muy elevados: incluso la cuantizacion mas pequena recomendada (IQ2_XXS, 102 GB) excede la VRAM de cualquier GPU de consumo individual.
-- La cuantizacion IQ2_XXS es agresiva (2 bits por peso aproximadamente) y puede degradar la calidad respecto al modelo original; el autor la presenta como el minimo recomendado.
-- El benchmark StealthMark es propietario de Stealth Models y no es directamente comparable con evaluaciones academicas estandar.
-- El resultado en Latch (3,6) proviene de una ejecucion parcial (4 de 5 niveles) y no debe interpretarse como una puntuacion completa.
-- Licencia MIT: permite uso comercial, pero debe conservarse el archivo de licencia incluido en el repositorio.
-- El modelo base es de Z.ai; esta ficha cubre unicamente la cuantizacion GGUF de Stealth Models, no el modelo original.
+- **Tamaño extremadamente grande**: incluso la cuantización más pequeña (IQ2_XXS, 102 GB) requiere hardware de 128 GB o más; no es viable en equipos de consumo convencionales sin descarga de expertos a RAM.
+- **Pérdida de calidad por cuantización**: IQ2_XXS es una cuantización agresiva de 2 bits; aunque se usa imatrix para mitigar la pérdida, el rendimiento puede degradarse respecto a Q5_K_XL o al modelo original en precisión completa.
+- **Riesgo de alucinación**: no se han publicado evaluaciones de fiabilidad factual ni tasas de alucinación; como todo modelo generativo de gran escala, puede producir contenido incorrecto con aparente confianza.
+- **Idiomas no documentados**: no se especifican los idiomas soportados, por lo que no se garantiza un rendimiento adecuado fuera de los idiomas de entrenamiento (no disponibles).
+- **Contexto no documentado**: se desconoce la longitud máxima de contexto, lo que limita la planificación de aplicaciones con entradas largas.
+- **Licencia MIT**: permite uso comercial y modificación, pero se recomienda revisar el fichero de licencia incluido en el repositorio y las condiciones del modelo base zai-org/GLM-5.3-Flash.
+- **Resultados de benchmark parciales**: la tarea "Latch" solo se ejecutó en 4 de 5 niveles (puntuación 3,6), por lo que ese dato no es representativo de una evaluación completa.
+- **Dependencia de llama.cpp**: el formato GGUF y el uso de `--jinja` y `--n-cpu-moe` implican que el despliegue está ligado al ecosistema llama.cpp; no se documentan alternativas como vLLM o TGI.
+- **Modelo "stealth"**: la identidad del modelo estuvo oculta bajo el nombre "Ox Alpha" hasta su revelación; se recomienda verificar la procedencia y reproducibilidad de los pesos cuantizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/stealth-model/GLM-5.3-Flash-GGUF
-- Modelo base original: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Cuantizacion alternativa de unsloth: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
-- Cuantizacion de ggml-org: https://huggingface.co/ggml-org/GLM-5.3-Flash-GGUF
-- Documentacion de Z.ai GLM-5.3-Flash en Mistral: https://docs.mistral.ai/models/zai-glm-5-3-flash
-- Articulo sobre requisitos de memoria: https://localmodelwatch.tsuchitsuchi.com/en/2026/10/04/glm-5-3-flash-gguf-released/
-- Pagina de openlm.ai sobre GLM-5.3: https://openlm.ai/glm-5.3/
-- Ficha de Ox Alpha: https://huggingface.co/stealth-model/ox-alpha
-- Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
+- Repositorio Hugging Face: https://huggingface.co/stealth-model/GLM-5.3-Flash-GGUF
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Model card de Ox Alpha: https://huggingface.co/stealth-model/ox-alpha
+- StealthMark (jugar contra GLM-5.3-Flash): https://stealthmark.ai/models/glm-5.3-flash
+- Leaderboard de StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
 - Comparativa con Qwen3.8-27B: https://stealthmodels.com/compare/glm-5.3-flash-vs-qwen3.8-27b
 - Sitio de Stealth Models: https://stealthmodels.com/

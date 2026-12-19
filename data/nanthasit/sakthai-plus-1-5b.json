@@ -1,0 +1,126 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-plus-1.5b",
+  "slug": "nanthasit-sakthai-plus-1-5b",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-plus-1.5b",
+  "created_at": "2026-07-30T13:02:40.000Z",
+  "updated_at": "2026-12-19T16:22:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "qwen2.5",
+    "sakthai",
+    "house-of-sak",
+    "tool-calling",
+    "function-calling",
+    "agent",
+    "instruct",
+    "finetuned",
+    "sft",
+    "merged",
+    "conversational",
+    "assistant",
+    "cpu-inference",
+    "rsLoRA",
+    "benchmark",
+    "eval-results",
+    "llama-cpp",
+    "en",
+    "dataset:Nanthasit/sakthai-combined-v11",
+    "dataset:Nanthasit/SimpleToolCalling",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 172,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 18547646316,
+  "storage_human": "18.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
+      "metric": "Tool Call Success Rate",
+      "value": 1
+    },
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
+      "metric": "Valid JSON Arguments",
+      "value": 1
+    },
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
+      "metric": "Correct Answer Rate",
+      "value": 1
+    },
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
+      "metric": "Selection Accuracy",
+      "value": 84.8
+    },
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
+      "metric": "Arguments Accuracy",
+      "value": 33.7
+    },
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
+      "metric": "Strict Accuracy",
+      "value": 33.7
+    },
+    {
+      "task": "Commonsense Reasoning",
+      "dataset": "lighteval",
+      "metric": "WinoGrande (WSC)",
+      "value": 59.6
+    },
+    {
+      "task": "Commonsense Reasoning",
+      "dataset": "lighteval",
+      "metric": "HellaSwag",
+      "value": 34
+    },
+    {
+      "task": "Commonsense Reasoning",
+      "dataset": "lighteval",
+      "metric": "GSM8K",
+      "value": 50.9
+    }
+  ],
+  "sources": []
+}

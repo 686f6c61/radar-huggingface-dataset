@@ -2,78 +2,79 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, publicado por AI-KSK bajo el identificador `AI-KSK/ksk-video-111-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 111 de la serie AI-KSK, titulado "Qwen-Edit anime to realistic: three conversion LoRAs compared, plus camera and gain". El material recoge el brief original, las notas del proceso, las capturas de fotogramas y los enlaces a los tutoriales en vídeo (Bilibili, YouTube y un artículo complementario en DEV.to), pero no redistribuye ningún grafo ejecutable de ComfyUI ni pesos de modelos.
+AI-KSK/ksk-video-111-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio de documentacion publicado en Hugging Face que recoge las notas del episodio 111 de la serie AI-KSK, titulado "Qwen-Edit anime to realistic: three conversion LoRAs compared, plus camera and gain". El repositorio contiene el registro escrito de un tutorial en video sobre ComfyUI en el que se comparan tres LoRAs de conversion de estilo anime a fotorrealista sobre Qwen-Edit, junto con ajustes de camara y ganancia.
 
-El episodio compara tres LoRAs de conversión de estilo anime a realista sobre el modelo Qwen-Edit, junto con ajustes de cámara y ganancia, dentro de un flujo de trabajo con ComfyUI y nodos personalizados. La relevancia de este repositorio es, por tanto, documental: sirve como registro reproducible de un experimento concreto con modelos de terceros (Qwen-Edit y las LoRAs comparadas), señalando los puntos de fallo y las configuraciones utilizadas, en lugar de ofrecer una demo limpia o un paquete listo para ejecutar.
+El autor, AI-KSK, no entrena modelos ni redistribuye pesos: trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. Lo que anade este repositorio es la documentacion del flujo (que stack se uso, como se cableo el pipeline y donde dejo de funcionar), no un grafo ejecutable. Los unicos activos distribuidos son el README y un fichero `episode.json` con anclas legibles por maquina.
 
-Dado que el repositorio no aloja pesos, no define arquitectura de red ni publica métricas de rendimiento, las secciones técnicas de esta ficha reflejan esa naturaleza documental y marcan como "no disponible" los parámetros propios de un modelo entrenado.
+Su relevancia es limitada desde el punto de vista tecnico: se trata de material divulgativo en ingles y chino, con licencia Apache-2.0 para las notas y los fotogramas, sin pesos, sin benchmarks y sin pipeline declarado. Resulta util como referencia documental para quienes sigan el tutorial, pero no como artefacto de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio documental; no contiene un modelo entrenado) |
+| Arquitectura | no disponible (no es un modelo; repositorio de notas y fotogramas) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación y de los tutoriales) |
-| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe ni entrena una arquitectura de red neuronal propia. Su contenido es un registro documental del episodio 111 de AI-KSK, en el que se emplean modelos de terceros (Qwen-Edit y tres LoRAs de conversión anime a realista) junto con nodos personalizados de ComfyUI. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones arquitectónicas, porque el autor no entrena los modelos que utiliza y declara explícitamente que no reclama autoría sobre ellos.
+No aplica: el repositorio no contiene un modelo entrenado. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK declara explicitamente que no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos.
 
-La única información estructural disponible es la organización del propio repositorio: un `README.md` con el registro del episodio y un `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV y serie). El grafo de ComfyUI no se distribuye; se muestra en el tutorial en vídeo, de modo que cualquier reconstrucción debe hacerse manualmente en una instancia propia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+La estructura del repositorio se limita a dos activos: `README.md`, que actua como registro del episodio y orden de lectura, y `episode.json`, que contiene anclas legibles por maquina (video, companero en DEV y serie). No se incluye ningun grafo de ComfyUI ni ficheros de pesos, de modo que no hay arquitectura, dataset de entrenamiento, numero de tokens ni tecnicas de optimizacion que documentar. El propio autor advierte que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- Registro documental de un flujo de trabajo de conversión de imagen anime a realista mediante Qwen-Edit y tres LoRAs comparadas.
-- Documentación de ajustes de cámara y ganancia aplicados durante el episodio.
-- Publicación de notas, enlaces y fotogramas supervivientes del experimento.
-- Anclas legibles por máquina en `episode.json` para enlazar vídeo, artículo complementario y serie.
-- Soporte multilingüe de la documentación en inglés y chino (tutoriales en Bilibili y YouTube).
-- No incluye capacidades de generación de texto, razonamiento, código, tool calling, agentes ni visión propias, al no tratarse de un modelo entrenado.
+- Documentacion del brief ejecutado en el episodio 111: comparativa de tres LoRAs de conversion anime a realista sobre Qwen-Edit, mas ajustes de camara y ganancia.
+- Registro de los puntos de fallo del pipeline, no solo del resultado final.
+- Publicacion de notas, enlaces y fotogramas que pueden redistribuirse, dejando el grafo al tutorial en video.
+- Anclas legibles por maquina en `episode.json` para localizar el video, el companero escrito y la serie.
+- No incluye generacion de texto, codigo, vision, tool calling, agentes ni modo de razonamiento: no es un modelo.
 
 ## Casos de uso
 
-- Reproducción de un experimento de conversión anime a realista: un desarrollador puede seguir el tutorial en vídeo y reconstruir el grafo en su propia instancia de ComfyUI, usando las notas del repositorio como referencia de configuración y de puntos de fallo.
-- Comparación de LoRAs de conversión de estilo: el episodio documenta tres LoRAs distintas sobre Qwen-Edit, lo que permite a un investigador conocer qué alternativas se probaron y con qué ajustes de cámara y ganancia.
-- Aprendizaje de depuración en ComfyUI: las notas recogen los puntos donde el pipeline dejó de funcionar, útiles para anticipar problemas de versiones de nodos y rutas de modelos.
-- Referencia para documentación de experimentos: el formato (README más `episode.json` con anclas) sirve como plantilla para registrar episodios propios con trazabilidad de vídeo y artículo.
-- Localización de recursos externos: los enlaces a Bilibili, YouTube y DEV.to permiten acceder al walkthrough completo en inglés y chino sin necesidad de ejecutar nada localmente.
-- Evaluación previa de viabilidad: antes de invertir tiempo en montar un pipeline de conversión anime a realista, un equipo puede revisar las notas y los fotogramas publicados para decidir si el enfoque encaja en su caso.
+- Seguimiento del tutorial en video: el repositorio sirve como companero escrito para identificar que paso del flujo corresponde a cada nodo mostrado en pantalla, sin tener que adivinar el orden.
+- Reconstruccion parcial de un pipeline de ComfyUI: un desarrollador puede leer el brief y los puntos de fallo documentados y reconstruir solo las partes que necesita en su propia instancia, ajustando rutas de modelos y versiones de nodos.
+- Diagnostico de deriva de versiones: las notas recogen el stack y los checkpoints mostrados en pantalla, lo que permite comparar con el entorno local cuando una reconstruccion falla.
+- Referencia para comparativas de LoRAs de estilo: el episodio documenta tres LoRAs de conversion anime a realista sobre Qwen-Edit, util para quien evalue alternativas de estilizado.
+- Aprendizaje de cableado de nodos personalizados: el registro describe como se conecto el pipeline, aunque el grafo no se distribuya.
+- Localizacion de material adicional: `episode.json` y los enlaces del README permiten acceder al video en Bilibili y YouTube y al articulo en DEV.to.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ninguna medida de wall-clock y que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ningun benchmark de tiempo de reloj y que el rendimiento en ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload; un numero sin esos parametros seria carente de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos ni grafo ejecutable).
-- GPU recomendadas: no disponible; el autor señala que el comportamiento mostrado en el tutorial depende del hardware y de las versiones.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el flujo se ejecuta en ComfyUI con nodos personalizados, según el walkthrough; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; el autor indica que una cifra sin GPU, resolución, pasos y offload sería carente de sentido.
+- VRAM estimada para inferencia: no disponible (no se distribuyen pesos ni grafo ejecutable).
+- GPU recomendadas: no disponible; la model card solo senala que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica al repositorio; para seguir el tutorial se usa una build de ComfyUI con los nodos personalizados mostrados en el video.
+- Latencia y throughput estimados: no disponibles; el autor descarta publicar cifras sin los parametros de ejecucion.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no aloja un modelo entrenado, por lo que no existe una comparativa directa con alternativas de la misma categoría. Los modelos de terceros mencionados (Qwen-Edit y las tres LoRAs de conversión) se discuten en el tutorial en vídeo, pero el repositorio no publica sus especificaciones ni métricas comparativas.
+No disponible. El repositorio no es un modelo, por lo que no existe una categoria de modelos comparables en la que encajarlo. Como material documental, su equivalente serian otros registros de episodios de la serie AI-KSK, pero no se proporcionan datos de esos repositorios en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene ningún grafo de ComfyUI ejecutable, por lo que no puede ejecutarse ni compararse directamente con una configuración local.
-- Todo lo mostrado en el tutorial depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas de terceros se rigen por sus propios términos y el autor no redistribuye pesos ni reclama autoría sobre ellos.
-- No se publican métricas de rendimiento ni benchmarks, de modo que no es posible evaluar calidad objetiva del pipeline a partir de este repositorio.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe considerarse contenido promocional y no una recomendación técnica neutral.
+- No se distribuye ningun grafo, por lo que la pagina no puede ejecutarse ni compararse por diferencias con un entorno local.
+- Todo lo mostrado en el tutorial depende del hardware y de las versiones de ComfyUI y de los nodos personalizados.
+- Las direcciones de video, disco y espejo se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- El repositorio no redistribuye pesos de terceros ni reclama autoria sobre los modelos y herramientas discutidos, que se rigen por sus propios terminos.
+- No hay pipeline declarado ni resultados de benchmarks, por lo que no debe usarse como fuente de cifras de rendimiento.
+- La licencia Apache-2.0 cubre las notas y los fotogramas del repositorio, no los modelos de terceros mencionados.
+- El contenido esta en ingles y chino; no hay version en castellano.
+- El README incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion explicita de comision.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-111-comfyui-workflows
-- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1HCYGBJEEP/
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1HcyGBjEep/
 - Tutorial en YouTube: https://www.youtube.com/watch?v=tA-ByayBm1Q
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/qwen-edit-anime-to-realistic-three-conversion-loras-compared-plus-camera-and-gain-k54
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Companero escrito en DEV.to: https://dev.to/ai-ksk/qwen-edit-anime-to-realistic-three-conversion-loras-compared-plus-camera-and-gain-k54
+- Plataforma de API mencionada (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

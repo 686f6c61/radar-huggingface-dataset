@@ -2,81 +2,80 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-154-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de recursos asociado al episodio 154 del tutorial de AI-KSK sobre ComfyUI. La model card describe un walkthrough en video (publicado en YouTube y Bilibili) centrado en LTX-2, presentado por el autor como el primer modelo de codigo abierto con sincronizacion audio-video, y en su integracion con los flujos oficiales de ComfyUI y LTXVideo.
+AI-KSK/ksk-video-154-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio de documentacion publicado por AI-KSK que acompana al episodio 154 de su serie sobre ComfyUI. El repositorio recoge las notas escritas, enlaces y fotogramas fijos de un tutorial centrado en la generacion de video con audio sincronizado mediante LTX-2, un modelo de terceros que el autor no entrena ni redistribuye.
 
-El repositorio no contiene pesos, tokenizador, configuracion de arquitectura ni datos de entrenamiento. La propia model card indica que el workflow JSON redistribuible de ComfyUI no esta disponible en el momento de la publicacion, y que los enlaces de despliegue en CompShare y de la plataforma 88API son enlaces de referido del creador.
+El contenido describe el flujo de trabajo seguido en el episodio: generacion de texto a video, imagen a video, control y mejora de video, con generacion conjunta de video, dialogo y efectos de sonido. El titulo original en chino menciona la integracion de ComfyUI con LTXVideo y el despliegue en un espejo de优云智算.
 
-Por tanto, esta ficha documenta un artefacto de divulgacion (tutorial y material auxiliar) y no un modelo evaluable. Cualquier uso practico requeriria acudir al modelo LTX-2 original y a los flujos oficiales de ComfyUI/LTXVideo, no a este repositorio.
+Es relevante como material de referencia para desarrolladores que quieran reproducir el flujo en su propia instancia de ComfyUI, pero no contiene pesos, grafos ejecutables ni resultados de benchmarks. Cualquier evaluacion tecnica del modelo subyacente (LTX-2) debe hacerse a partir de las fuentes oficiales de ese modelo, no de este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; la model card menciona LTX-2 como modelo de video con audio, sin detallar arquitectura) |
+| Arquitectura | no disponible (repositorio de documentacion, no de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se distribuyen pesos; el workflow JSON de ComfyUI tampoco esta disponible) |
+| Idiomas soportados | en, zh (segun metadatos del repositorio) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO) en la informacion proporcionada. El repositorio es un contenedor de material de tutorial: enlaces a video, notas de sincronizacion temporal para una secuencia hablada breve y referencias a despliegues en la nube.
+El repositorio no contiene ningun modelo ni grafo de ComfyUI. Segun la model card, se trata de una publicacion de documentacion que recoge la grabacion escrita de una ejecucion del episodio 154 de AI-KSK. El autor indica explicitamente que trabaja sobre modelos de terceros y nodos personalizados de ComfyUI, que no los ha entrenado, que no redistribuye sus pesos y que no reclama autoria sobre ellos.
 
-La model card menciona LTX-2 como modelo de generacion de video con audio sincronizado y cobertura de texto a video, imagen a video, control y mejora de video, pero no aporta detalles tecnicos sobre el mismo. Tampoco se documenta ninguna innovacion propia del repositorio.
+La arquitectura, los datos de entrenamiento y las innovaciones tecnicas corresponden a los modelos de terceros empleados en el episodio (entre ellos LTX-2 y LTXVideo), cuyos detalles no se incluyen en este repositorio. La model card remite al video tutorial para ver la pila exacta, versiones y paquetes de nodos utilizados.
 
 ## Capacidades
 
-- El repositorio en si no expone capacidades de inferencia: no incluye pesos, API ni pipeline ejecutable.
-- La model card referencia, como contenido del tutorial, las capacidades de LTX-2: generacion de video a partir de texto, generacion de video a partir de imagen, control y mejora de video.
-- Generacion conjunta de video, dialogo y efectos de sonido, segun la descripcion del tutorial.
-- Integracion con los flujos oficiales de ComfyUI y LTXVideo, segun el texto de la model card.
-- No se documentan tool calling, function calling, capacidades de agente, multilingues ni modo de razonamiento para este repositorio.
+- El repositorio no implementa capacidades de inferencia propias; documenta el uso de capacidades de modelos de terceros.
+- Generacion de video a partir de texto (texto a video) segun el titulo original del episodio.
+- Generacion de video a partir de imagen (imagen a video).
+- Control y mejora de video.
+- Generacion conjunta de video, dialogo y efectos de sonido (audio sincronizado) mediante LTX-2, segun el titulo del episodio.
+- Integracion con ComfyUI y LTXVideo en un flujo de dos etapas oficiales.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento en este repositorio.
+- Idiomas del repositorio: ingles y chino.
 
 ## Casos de uso
 
-- Consulta de material formativo: el repositorio sirve como punto de entrada a un tutorial en video sobre ComfyUI y LTX-2; util para quien quiera seguir el walkthrough paso a paso.
-- Referencia de sincronizacion audio-video: la model card propone usar una broma de reconocimiento facial como referencia temporal y comparar el movimiento con el tiempo de la respuesta hablada; aplicable a quienes ajusten labios o movimiento en clips cortos.
-- Exploracion de flujos ComfyUI: aunque el JSON no esta disponible, los enlaces a los flujos oficiales de ComfyUI y LTXVideo permiten reconstruir el pipeline descrito.
-- Despliegue en la nube para pruebas: el enlace a CompShare permite probar el entorno sin hardware local, con la advertencia de que es un enlace de referido.
-- Evaluacion de proveedores de API: el enlace a 88API puede servir para comparar acceso a distintos modelos, tambien como enlace de referido.
-- Documentacion de un episodio: util para archivar los recursos y enlaces de un episodio concreto de una serie de tutoriales.
-
-En ninguno de estos casos el repositorio sustituye al modelo o a los flujos originales; solo agrega enlaces y notas.
+- Reproduccion de un tutorial de ComfyUI: un desarrollador puede seguir el video y las notas para reconstruir el grafo de generacion de video con audio sincronizado en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Estudio de puntos de fallo en flujos de video generativo: la model card documenta explicitamente donde fallo la ejecucion, lo que sirve como referencia para depurar configuraciones propias.
+- Evaluacion preliminar de LTX-2 y LTXVideo: las notas y fotogramas fijos permiten hacerse una idea del flujo antes de invertir tiempo en montar el stack completo.
+- Formacion y divulgacion: el material sirve como guia escrita complementaria al video para quienes prefieren leer antes de ejecutar.
+- Comparacion de pipelines de generacion de video con audio: el episodio documenta la pila concreta usada, lo que permite contrastarla con alternativas como pipelines separados de video y audio.
+- Referencia de despliegue en espejos: el titulo menciona el despliegue en un espejo de优云智算 con una sola orden, lo que puede orientar a quienes necesitan entornos gestionados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj con este repositorio, ya que el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se distribuyen pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card menciona ComfyUI, LTXVideo y un despliegue en la nube via CompShare; no se detallan versiones, imagenes ni requisitos.
-- Latencia y throughput: no disponible.
+- No disponibles en la informacion proporcionada.
+- La model card indica que el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, sin dar cifras concretas.
+- No se especifican GPU recomendadas ni si el flujo cabe en GPU de consumo.
+- Opciones de despliegue mencionadas: ComfyUI con nodos personalizados y LTXVideo; el titulo original menciona despliegue en un espejo de优云智算.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han proporcionado alternativas comparables en la informacion disponible.
+No disponible. Este repositorio es material de documentacion, no un modelo, por lo que no hay una comparativa directa de parametros, contexto o rendimiento. La comparativa relevante seria entre LTX-2 y otros modelos de generacion de video con audio (por ejemplo, pipelines separados de video y audio), pero no se proporcionan datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, configuracion ni pipeline; no puede ejecutarse por si mismo.
-- El workflow JSON redistribuible de ComfyUI no esta disponible segun la propia model card.
-- Licencia no especificada: no hay base para asumir uso comercial permitido.
-- Enlaces de referido: CompShare y 88API se presentan como enlaces de afiliado del creador, con posible comision; conviene tratarlos como promocion, no como documentacion tecnica neutral.
-- Falta de afiliacion: el autor declara que la publicacion es independiente y no esta afiliada a los autores del modelo ni a RunningHub.
-- Contenido en gran parte promocional y audiovisual: la model card mezcla instrucciones de edicion, enlaces de video y promociones, sin datos tecnicos verificables.
-- Riesgo de confusion: el nombre del repositorio sugiere un paquete de workflows que no esta incluido.
-- Sin datos de sesgos, alucinacion o limitaciones de idioma porque no hay modelo que evaluar.
+- El repositorio no incluye ningun grafo de ComfyUI ejecutable; no se puede ejecutar ni comparar con una configuracion local.
+- No se redistribuyen pesos de modelos de terceros; el autor no reclama autoria sobre ellos.
+- Cualquier comportamiento observado en el video depende del hardware y de las versiones concretas; una reconstruccion en otra build puede diferir.
+- Los enlaces al video, al paquete de disco y al espejo se mantienen de forma dinamica y pueden cambiar entre episodios.
+- La licencia Apache-2.0 aplica al contenido del repositorio (notas y fotogramas fijos), no a los modelos y herramientas de terceros discutidos, que se rigen por sus propios terminos.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir una comision por compras realizadas a traves de ese enlace.
+- No hay datos de sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma del modelo subyacente en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-154-comfyui-workflows
-- Video en YouTube: https://youtu.be/HYEyxBc0GQA
-- Video en Bilibili: https://www.bilibili.com/video/BV1J6i1BJEr6/
-- Imagen en la nube CompShare (referido): https://www.compshare.cn/images/s7VdQrBYE5sn?referral_code=A7fTQUYY9lCDFJwA6MMvoq
-- Plataforma 88API (referido): https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1J6i1BJEr6/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=HYEyxBc0GQA
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

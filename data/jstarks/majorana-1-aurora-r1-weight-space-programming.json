@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "jstarks/Majorana-1-Aurora-R1-Weight-Space-Programming",
+  "slug": "jstarks-majorana-1-aurora-r1-weight-space-programming",
+  "author": "jstarks",
+  "url": "https://huggingface.co/jstarks/Majorana-1-Aurora-R1-Weight-Space-Programming",
+  "created_at": "2026-12-19T19:51:40.000Z",
+  "updated_at": "2026-12-19T19:55:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "trellis",
+  "languages": [],
+  "tags": [
+    "trellis",
+    "gguf",
+    "inkling2_loop",
+    "majorana",
+    "inkling2",
+    "aurora-r1",
+    "quant-trading",
+    "weight-space-programming",
+    "llama-cpp",
+    "dspark",
+    "tool-calling",
+    "text-generation",
+    "conversational",
+    "base_model:SyzygyResearch/Majorana-1",
+    "base_model:quantized:SyzygyResearch/Majorana-1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3555288180,
+  "parameters_human": "3.56B",
+  "storage_bytes": 7111456256,
+  "storage_human": "7.1 GB",
+  "context_length": 1048576,
+  "base_model": "SyzygyResearch/Majorana-1, austin-starks/Aurora-R1, thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nathan Rein - Aerospace Engineering Senior - LinkedIn",
+      "url": "https://www.linkedin.com/in/nathan-rein-11b182262",
+      "snippet": "View Nathan Rein’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
+}

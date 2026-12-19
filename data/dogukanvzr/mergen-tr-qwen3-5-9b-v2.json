@@ -1,0 +1,130 @@
+{
+  "schema": 2,
+  "id": "dogukanvzr/Mergen-TR-Qwen3.5-9B-v2",
+  "slug": "dogukanvzr-mergen-tr-qwen3-5-9b-v2",
+  "author": "dogukanvzr",
+  "url": "https://huggingface.co/dogukanvzr/Mergen-TR-Qwen3.5-9B-v2",
+  "created_at": "2026-12-19T16:21:56.000Z",
+  "updated_at": "2026-12-19T16:22:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "turkish",
+    "türkçe",
+    "reasoning",
+    "thinking",
+    "chat",
+    "qwen3.5",
+    "grammatical-error-correction",
+    "spelling-correction",
+    "text-generation",
+    "conversational",
+    "tr",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9653104368,
+  "parameters_human": "9.65B",
+  "storage_bytes": 19332195725,
+  "storage_human": "19.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Turkish spelling and grammar correction",
+      "dataset": "GECTurk test split",
+      "metric": "exact match, 1,000-sentence sample, chat template, thinking on",
+      "value": 57.1
+    },
+    {
+      "task": "Turkish spelling and grammar correction",
+      "dataset": "GECTurk test split",
+      "metric": "exact match, all 20,769 sentences, plain completion (Cetvel task file)",
+      "value": 53.4
+    },
+    {
+      "task": "Turkish grammatical error correction on web text",
+      "dataset": "OSCAR Turkish GEC test (2,408 sentences, thinking off)",
+      "metric": "edit-level F0.5",
+      "value": 69.4
+    },
+    {
+      "task": "Turkish knowledge",
+      "dataset": "TR-MMLU (all 6,200 questions)",
+      "metric": "accuracy, thinking on",
+      "value": 76.3
+    },
+    {
+      "task": "Turkish knowledge",
+      "dataset": "TurkishMMLU (900 questions)",
+      "metric": "accuracy, chain of thought, thinking on, greedy decoding (Mergen v1's protocol)",
+      "value": 85.4
+    },
+    {
+      "task": "Turkish knowledge",
+      "dataset": "TurkishMMLU (900 questions)",
+      "metric": "accuracy, zero-shot option log-likelihood (Cetvel task definition)",
+      "value": 66.2
+    },
+    {
+      "task": "Turkish grade-school math",
+      "dataset": "GSM8K-TR (all 1,317 questions)",
+      "metric": "accuracy, chat template, thinking on",
+      "value": 90.2
+    },
+    {
+      "task": "Turkish grade-school math",
+      "dataset": "GSM8K-TR (all 1,317 questions)",
+      "metric": "exact match, 5-shot, plain completion, strict answer format",
+      "value": 80.5
+    },
+    {
+      "task": "Turkish instruction following",
+      "dataset": "MIF-TR (541 prompts)",
+      "metric": "prompt-level strict accuracy",
+      "value": 85.6
+    },
+    {
+      "task": "Turkish instruction following",
+      "dataset": "MIF-TR (541 prompts)",
+      "metric": "mean of prompt- and instruction-level, strict and loose accuracy",
+      "value": 88.8
+    },
+    {
+      "task": "Turkish instruction following",
+      "dataset": "IFEval-TR (350 prompts)",
+      "metric": "prompt-level strict accuracy",
+      "value": 86.6
+    }
+  ],
+  "sources": []
+}

@@ -2,82 +2,80 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-75-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion publicado por el creador AI-KSK que recoge las notas, enlaces y fotogramas del episodio 75 de su serie sobre flujos de trabajo con ComfyUI. El episodio se titula "Chinese voice cloning tested: IndexTTS and FireRedTTS-2, plus lip sync" y documenta una prueba practica de clonacion de voz en chino con modelos de terceros (IndexTTS y FireRedTTS-2) combinada con sincronizacion labial.
+`AI-KSK/ksk-video-75-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentación publicado en Hugging Face que recoge las notas del episodio 75 de la serie AI-KSK, titulado "Chinese voice cloning tested: IndexTTS and FireRedTTS-2, plus lip sync". El repositorio contiene el registro escrito de una prueba de extremo a extremo sobre clonación de voz en chino y sincronización labial usando modelos abiertos de terceros y nodos personalizados de ComfyUI.
 
-El repositorio no contiene pesos, grafos ejecutables de ComfyUI ni codigo de inferencia: solo un README y un fichero `episode.json` con anclas legibles por maquina (video, acompanante en DEV y serie). Su relevancia es documental, no tecnica: sirve como registro reproducible de que stack se uso, como se cableo el pipeline y donde fallo, con la licencia Apache-2.0 sobre las notas y los fotogramas.
+El autor, AI-KSK, declara explícitamente que no ha entrenado los modelos, que no redistribuye sus pesos y que no reclama autoría sobre ellos. Lo que este repositorio aporta es el registro del flujo de trabajo: qué stack se utilizó, cómo se cableó el pipeline y en qué puntos falló. No se distribuye ningún grafo de ComfyUI ejecutable; el montaje se muestra en el vídeo tutorial enlazado.
 
-Al no tratarse de un modelo entrenado, las secciones habituales de especificaciones, arquitectura, benchmarks y requisitos de hardware no aplican y se marcan como "no disponible".
+Es relevante para desarrolladores e investigadores que quieran reproducir pruebas de clonación de voz y lip sync en ComfyUI con modelos como IndexTTS y FireRedTTS-2, ya que documenta los puntos de fallo y las dependencias de versión en lugar de presentar una demo limpia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de documentacion, no de modelo) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un pipeline de ComfyUI con modelos de terceros) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentacion) |
-| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
-| Tipo de artefacto | README.md y episode.json |
-| Descargas | 0 |
-| Likes | 0 |
-| Creado | 2026-12-14 |
-| Actualizado | 2026-12-14 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas; los modelos y herramientas comentados son de terceros bajo sus propios términos) |
+| Formato de pesos | no disponible (no se redistribuyen pesos; el repositorio contiene `README.md` y `episode.json`) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene ningun modelo entrenado. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros (IndexTTS y FireRedTTS-2) y nodos personalizados de ComfyUI, y AI-KSK declara explicitamente que no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos.
+No aplica: este repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. El stack, los checkpoints y los paquetes de nodos son los que se muestran en pantalla en el vídeo tutorial.
 
-Lo que el repositorio aporta es el registro del episodio: el brief ejecutado, el stack empleado, el cableado del pipeline y los puntos donde dejo de funcionar. No se incluye ningun grafo de ComfyUI; la construccion ejecutable se muestra en el videotutorial enlazado.
+El repositorio añade únicamente el registro del episodio: el brief ejecutado, el stack nombrado en el título, el cableado del pipeline y los puntos donde dejó de funcionar. No se incluye ningún grafo de ComfyUI ejecutable, por lo que no hay entradas ni salidas declaradas que cablear. Los assets distribuidos son `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina: vídeo, acompañante en DEV y serie).
 
 ## Capacidades
 
-- Documentacion de un flujo de clonacion de voz en chino con IndexTTS y FireRedTTS-2.
-- Registro de la integracion de sincronizacion labial en el mismo pipeline.
-- Notas de fallos y puntos de ruptura del stack, utiles para reproducir la prueba.
-- Fotogramas estaticos ("still frames") que sobrevivieron al proceso.
-- Fichero `episode.json` con anclas legibles por maquina (video, articulo de DEV y serie).
-- No incluye generacion de texto, codigo, vision ni tool calling: no es un modelo.
+- Registro documental de un episodio de prueba de clonación de voz en chino con IndexTTS y FireRedTTS-2, más sincronización labial.
+- Documentación de los puntos de fallo del pipeline y de las dependencias de versión.
+- Publicación de notas, enlaces y fotogramas estáticos que pueden redistribuirse.
+- Anclas legibles por máquina en `episode.json` (vídeo, acompañante en DEV, serie).
+- Idiomas de la documentación: inglés y chino.
+- No incluye grafo ejecutable, pesos, entradas/salidas declaradas ni capacidad de inferencia propia.
 
 ## Casos de uso
 
-- Reproduccion del episodio 75: seguir el videotutorial de Bilibili y el articulo de DEV usando las notas y los fotogramas como guia para reconstruir el pipeline en una instancia propia de ComfyUI.
-- Evaluacion del stack de clonacion de voz en chino: consultar que checkpoints, node packs y ajustes se probaron antes de invertir tiempo en montar IndexTTS y FireRedTTS-2.
-- Depuracion de pipelines de lip sync: revisar los puntos de fallo documentados para anticipar problemas de versiones o rutas de modelos.
-- Referencia de compatibilidad: usar `episode.json` para enlazar el video y el articulo desde herramientas o catalogos propios.
-- Formacion o divulgacion: emplear los fotogramas y las notas como material de partida para explicar un flujo de voz clonada con sincronizacion labial.
-- Planificacion de pruebas: tomar el brief del episodio como plantilla para disenar una prueba propia equivalente con otros modelos de voz.
+- Reproducción de pruebas de clonación de voz en chino: el repositorio sirve como guía escrita para reconstruir en una instancia propia de ComfyUI el pipeline de IndexTTS y FireRedTTS-2 mostrado en el vídeo, ajustando rutas de modelos y versiones de nodos.
+- Depuración de pipelines de lip sync: los "known issues" documentados actúan como atajos para identificar por qué un rebuild se comporta de forma distinta al episodio original.
+- Evaluación de stack de vídeo/imagen abierto: permite a un equipo ver qué modelos y nodos personalizados de ComfyUI se combinaron en un caso real antes de invertir tiempo en montar su propio flujo.
+- Documentación de referencia para equipos de I+D: el registro del brief ejecutado y de los puntos de fallo es útil como material de comparación frente a demos limpias que ocultan los errores.
+- Seguimiento de deriva de versiones: la model card advierte de que la deriva de versiones es la explicación por defecto cuando un rebuild se comporta de forma distinta, lo que sirve como checklist de verificación.
+- Material formativo: el vídeo en Bilibili y el acompañante en DEV.to permiten seguir el montaje nodo a nodo sin adivinar qué pieza corresponde a cada paso.
+- Punto de partida para pruebas de sincronización labial con modelos abiertos de terceros, asumiendo que el repositorio no aporta código ejecutable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ningun benchmark de tiempo de reloj porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ningún benchmark de tiempo de reloj con el repositorio, ya que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio: no contiene grafo ejecutable ni pesos, por lo que no requiere VRAM para su consulta.
-- Para reproducir el flujo del episodio se necesita una instalacion de ComfyUI con los nodos personalizados mostrados en el videotutorial; los requisitos concretos de GPU dependen de los modelos de terceros (IndexTTS, FireRedTTS-2) y no se detallan en la informacion disponible.
-- Opciones de despliegue: no disponible (no hay artefacto desplegable).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible (el repositorio no distribuye grafo ni pesos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica al repositorio; para seguir el episodio se usa la build de ComfyUI y los nodos personalizados mostrados en el vídeo tutorial.
+- Latencia y throughput: no disponible; la model card señala que el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload, y que un número sin esos parámetros carecería de sentido.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio es material documental de una serie, no un modelo, por lo que no existen alternativas comparables en terminos de parametros, contexto o rendimiento. Como referencia del ecosistema, los modelos efectivamente probados en el episodio son IndexTTS y FireRedTTS-2, ambos de terceros y bajo sus propias licencias.
+No disponible. El repositorio no es un modelo, sino un registro documental de un episodio, por lo que no hay alternativas comparables de la misma categoría en términos de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar mediante diff con una instalacion local.
-- Todo lo mostrado en el videotutorial depende del hardware y de las versiones de nodos y checkpoints; la deriva de versiones es la explicacion por defecto ante comportamientos distintos.
-- No se incrustan nombres de ficheros de pesos ni el video de salida.
-- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse.
-- La licencia Apache-2.0 cubre las notas y los fotogramas del repositorio, no los modelos de terceros discutidos, que se rigen por sus propios terminos.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; no forma parte del contenido tecnico.
-- No hay datos de sesgo, alucinacion ni limitaciones de idioma porque no existe un modelo subyacente.
+- No se distribuye ningún grafo, por lo que la página no puede ejecutarse ni compararse con un montaje local.
+- Todo lo mostrado en el vídeo tutorial depende del hardware y de las versiones concretas.
+- Las direcciones de vídeo, disco y espejo se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El repositorio no incrusta el vídeo de salida; la ejecución registrada se documenta en el tutorial enlazado.
+- Los modelos y herramientas comentados son releases de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
+- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos de terceros discutidos.
+- No hay datos de sesgos, alucinación ni limitaciones de contexto porque no hay modelo propio.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión por registro.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-75-comfyui-workflows
-- Videotutorial en Bilibili (chino): https://www.bilibili.com/video/BV1HENDZFEAH/
-- Articulo complementario en DEV.to: https://dev.to/ai-ksk/chinese-voice-cloning-tested-indextts-and-fireredtts-2-plus-lip-sync-gc7
-- Plataforma 88API (enlace de afiliado declarado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-75-comfyui-workflows
+- Vídeo tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1HendzFEah/
+- Acompañante escrito en DEV.to: https://dev.to/ai-ksk/chinese-voice-cloning-tested-indextts-and-fireredtts-2-plus-lip-sync-gc7
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

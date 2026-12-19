@@ -2,81 +2,77 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-23-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación publicado por AI-KSK que recoge las notas del episodio 23 de su serie sobre flujos de trabajo con ComfyUI. El episodio aborda la generación de vídeo con dos hablantes mediante MultiTalk sobre WanVideo, con separación de máscaras, separación de audio y control de tiempos.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-23-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 23 de la serie AI-KSK: "Dual-speaker MultiTalk on WanVideo: split masks, split audio, control timing". El autor, AI-KSK, publica las notas, enlaces y fotogramas estáticos de un flujo de trabajo de generación de vídeo con dos hablantes construido sobre ComfyUI y modelos de terceros, sin redistribuir pesos ni grafos ejecutables.
 
-El repositorio no redistribuye pesos de modelos ni grafos de ComfyUI ejecutables: contiene únicamente el README, un fichero `episode.json` con anclas y fotogramas fijos del episodio. Los modelos y nodos personalizados mencionados son de terceros (WanVideo, MultiTalk y nodos de la comunidad de ComfyUI), y AI-KSK no reclama autoría sobre ellos.
+El repositorio resuelve un problema de documentación y reproducibilidad: registra qué stack se utilizó, cómo se cableó el pipeline y en qué puntos falló, en lugar de presentar una demo limpia. Es relevante para desarrolladores que trabajan con generación de vídeo open source en ComfyUI (WanVideo, MultiTalk) y necesitan referencias prácticas sobre máscaras divididas, audio separado y control de tiempos en escenarios de dos hablantes.
 
-Su relevancia es documental: sirve como registro reproducible de un flujo de trabajo de vídeo con IA, incluyendo los puntos de fallo y las limitaciones encontradas, en lugar de presentar una demo idealizada. La licencia del contenido del repositorio es Apache-2.0.
+No hay arquitectura, parámetros, contexto ni datos de entrenamiento propios que reportar, ya que el repositorio no es un modelo. Toda la información técnica disponible se limita a los metadatos del repositorio y a la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de documentación, no de un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
-| Formato de pesos | no aplica; no se distribuyen pesos |
+| Arquitectura | No aplica (repositorio de documentación, no es un modelo) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | No disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene ningún modelo entrenado. Es un registro escrito del episodio 23 de la serie AI-KSK, en el que se documenta un flujo de trabajo sobre WanVideo con MultiTalk para generación de vídeo con dos hablantes. El pipeline emplea modelos abiertos de terceros y nodos personalizados de ComfyUI, pero ni los pesos ni los grafos se incluyen en la publicación.
+No aplica. El repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos open source de terceros y nodos personalizados de ComfyUI (WanVideo, MultiTalk), y AI-KSK declara explícitamente que no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos.
 
-No existe información sobre datos de entrenamiento, número de tokens, técnicas de alineación (RLHF/DPO) ni innovaciones arquitectónicas propias, porque el repositorio no entrena ni modifica modelos. Lo que aporta es la descripción del cableado del pipeline, los ajustes utilizados y los puntos donde el proceso dejó de funcionar.
+El contenido del repositorio se limita a dos activos documentales: `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con vídeo, companion en DEV y serie). No se incluye ningún grafo de ComfyUI ejecutable ni ficheros de pesos.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo de generación de vídeo con dos hablantes (dual-speaker) sobre WanVideo.
-- Descripción de la separación de máscaras y de audio para cada hablante.
-- Control de tiempos (timing) en el pipeline de vídeo.
-- Registro de ajustes, puntos de fallo y fotogramas fijos del episodio.
-- Fichero `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to, serie).
-- No incluye grafo ejecutable de ComfyUI ni pesos de modelos.
-- No es un modelo de lenguaje: no ofrece generación de texto, código, tool calling ni razonamiento.
+- Registro documental del brief ejecutado en el episodio 23: "Dual-speaker MultiTalk on WanVideo: split masks, split audio, control timing".
+- Documentación de la pila utilizada (ComfyUI, nodos personalizados, checkpoints) y de los puntos de fallo encontrados.
+- Publicación de notas, enlaces y fotogramas estáticos que sí pueden redistribuirse.
+- Referencia cruzada con el walkthrough en vídeo (Bilibili en chino y YouTube) y con el companion escrito en DEV.to.
+- No incluye capacidades de inferencia, generación, tool calling, agentes ni multilingüismo propias, porque no es un modelo.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de vídeo con dos hablantes: el lector puede seguir el walkthrough y reconstruir en su propia instancia de ComfyUI el flujo de separación de máscaras y audio descrito en el episodio.
-- Estudio de puntos de fallo en flujos de ComfyUI: el repositorio documenta explícitamente dónde se rompió el pipeline, lo que sirve para anticipar problemas similares en montajes propios.
-- Referencia para integración de MultiTalk sobre WanVideo: las notas describen el cableado de nodos y los checkpoints empleados, útiles como guía de configuración.
-- Material didáctico para formación en vídeo generativo: el registro incluye el brief original, los ajustes y los fotogramas resultantes, adecuado para explicar el proceso completo.
-- Comparación de versiones de nodos y modelos: el repositorio advierte de la deriva de versiones como causa habitual de diferencias al reconstruir, lo que ayuda a diagnosticar discrepancias.
-- Punto de partida para experimentos de control de timing en vídeo multi-hablante: las notas describen cómo se controló el tiempo en el pipeline, base para variaciones propias.
-- Consulta de enlaces y recursos: el README recopila los enlaces al walkthrough en Bilibili y YouTube y al companion en DEV.to.
+- Reproducción guiada de un pipeline de vídeo con dos hablantes en ComfyUI: el lector sigue el walkthrough nodo a nodo y usa las notas del repositorio como acompañamiento escrito para reconstruir máscaras divididas, audio separado y control de tiempos en su propia instancia.
+- Diagnóstico de fallos en flujos MultiTalk sobre WanVideo: la sección de "known issues" sirve como atajo para identificar problemas de deriva de versiones de nodos y checkpoints antes de invertir tiempo en depuración.
+- Referencia para documentar experimentos de generación de vídeo open source: el formato de episodio (brief, stack, fallos, fotogramas) puede adoptarse como plantilla para registrar pruebas propias con trazabilidad.
+- Formación y divulgación técnica: el repositorio y los vídeos asociados sirven como material didáctico para entender cómo se estructura un pipeline de vídeo con dos hablantes en ComfyUI.
+- Evaluación de viabilidad de stacks de terceros: antes de adoptar WanVideo o MultiTalk en un proyecto, el lector puede revisar los puntos de fallo documentados para calibrar expectativas sobre estabilidad y mantenimiento.
+- Localización de recursos externos: `episode.json` y los enlaces del README facilitan el acceso programático a los vídeos y al companion de DEV.to para integrarlos en índices o catálogos de contenido técnico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica expresamente que no publica ninguna medición de tiempo de ejecución (wall-clock), porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj en el repositorio, y que el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, por lo que un número sin esos parámetros sería engañoso.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio no publica requisitos de hardware; el consumo depende de la GPU, la resolución, los pasos de muestreo y el offload.
+- VRAM estimada para inferencia: no disponible (el repositorio no ejecuta inferencia).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el flujo se documenta sobre ComfyUI con nodos personalizados; no se distribuye grafo ejecutable.
-- Latencia y throughput: no disponibles; el autor descarta publicar cifras sin los parámetros de ejecución asociados.
+- Opciones de despliegue: no aplica; no hay grafo ejecutable. Para seguir el episodio se utiliza una instalación de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput estimados: no disponible; la model card señala que dependen de GPU, resolución, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han identificado alternativas comparables en la información proporcionada. Como referencia del ecosistema, el pipeline se apoya en WanVideo y MultiTalk, ambos releases de terceros bajo sus propias licencias, pero no se aportan datos comparativos.
+No disponible. El repositorio no es un modelo, por lo que no existe una categoría de comparación directa por parámetros, contexto o rendimiento. Como referencia de formato documental, podría compararse con otros repositorios de notas de episodios de la misma serie AI-KSK, pero no se dispone de datos de esos repositorios en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no debe evaluarse como tal ni usarse para inferencia directa.
-- No se distribuye grafo de ComfyUI ejecutable; la página no puede ejecutarse ni compararse con un montaje local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
-- Los modelos y herramientas discutidos son releases de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- Las direcciones de vídeo, unidades y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
-- No hay información sobre sesgos, alucinación ni restricciones de uso comercial más allá de la licencia Apache-2.0 del contenido propio.
+- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no puede ejecutarse ni compararse directamente con una instalación local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas de nodos y checkpoints; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- Las direcciones de vídeo, disco y espejos se mantienen dinámicamente y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son releases de terceros bajo sus propios términos.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación explícita de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No hay datos de sesgos, alucinación ni restricciones de uso comercial propias, porque no es un modelo; dichas consideraciones aplican a los modelos de terceros utilizados en el episodio, cuyos términos no se detallan aquí.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-23-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1RA3IZJEBG/
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-23-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1rA3izjEbG/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=pt8bdWL-tq0
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/dual-speaker-multitalk-on-wanvideo-split-masks-split-audio-control-timing-3h53
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Plataforma 88API (enlace de afiliado declarado en la model card): https://88api.ai/sign-up?aff=usx3

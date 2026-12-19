@@ -2,68 +2,68 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Korean es una adaptación al coreano del modelo Nanbeige/Nanbeige4.3-3B, un transformer de 3B parámetros con arquitectura de bucles (looped Transformer, `num_loops=2`) desarrollado originalmente por Nanbeige con soporte únicamente para inglés y chino. Esta variante, publicada por el desarrollador independiente verycoololiver (obstudio.org), añade capacidades en coreano mediante un ajuste fino con LoRA sobre 2.000 ejemplos limpios y se distribuye exclusivamente en formato GGUF cuantizado para su uso en llama.cpp, Ollama, LM Studio y PocketPal.
+Nanbeige4.3-3B-Korean-GGUF es una adaptación al coreano del modelo Nanbeige/Nanbeige4.3-3B, un transformer de 3B parámetros con arquitectura "looped" (num_loops=2) desarrollado originalmente por Nanbeige y distribuido bajo licencia Apache-2.0. El modelo base solo cubría inglés y chino; esta versión, creada por el usuario verycoololiver (obstudio.org), añade soporte de coreano mediante un ajuste fino supervisado sobre 2.000 ejemplos limpios de instrucciones, razonamiento y estilo de escritura en coreano, con datasets todos bajo licencias MIT o Apache-2.0.
 
-El modelo resuelve un problema concreto: la fuga de caracteres chinos (CJK) y la baja fluidez en coreano del modelo base. Según las mediciones del autor, la adaptación mejora el exact match en KMMLU de 36,7% a 46,7% y en GSM8K coreano de 28,0% a 40,0%, manteniendo la licencia Apache-2.0 del modelo original. Soporta dos modos de inferencia: respuesta rápida sin razonamiento y modo thinking con etiquetas think.
+El modelo se distribuye exclusivamente en formato GGUF cuantizado (Q8_0, Q6_K, Q5_K_M, Q4_K_M e IQ4_XS), pensado para ejecutarse en LM Studio, Ollama, PocketPal y llama.cpp, incluyendo equipos de consumo con 4-8 GB de VRAM. Mantiene el modo "thinking" del modelo base (etiquetas think) y reduce la fuga de caracteres chinos en respuestas en coreano.
 
-Los pesos completos declarados en los metadatos del Hub son 4.169.800.704 parámetros, aunque la model card describe el modelo como un transformer de 3B con bucles. El repositorio ocupa 15,8 GB e incluye cinco cuantizaciones que van de 2,24 GB (IQ4_XS) a 4,13 GB (Q8_0), lo que lo hace desplegable en hardware de consumo e incluso en teléfonos.
+Su relevancia radica en ser la primera adaptación verificada al coreano de este modelo de 3B, con mejoras medibles en KMMLU (+10 puntos porcentuales en exact match sobre 60 preguntas) y en GSM8K en coreano (+12 puntos), manteniendo la licencia permisiva Apache-2.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped Transformer, `num_loops=2`); modelo base Nanbeige4.3-3B |
-| Parametros totales | 4.169.800.704 (metadatos del Hub); descrito como 3B en la model card |
+| Arquitectura | Transformer "looped" (22 capas, num_loops=2) |
+| Parametros totales | 4.169.800.704 (según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; el ejemplo de Ollama usa `num_ctx 8192` |
+| Longitud de contexto | No disponible (ejemplos de uso con -c 8192) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS |
 | Idiomas soportados | Coreano (ko), inglés (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (solo cuantizado; no se publican safetensors en este repo) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer con bucles, en la que el bloque se reutiliza dos veces (`num_loops=2`), un enfoque que aumenta la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. Sobre esa base, el autor aplicó un ajuste fino con LoRA de rango 16 y alpha 32, con tasa de aprendizaje 5e-05, durante 169,8 minutos en una Tesla T4. El adaptador se fusionó en FP16 y se cuantizó con llama.cpp (commit `196ccf48fc73`), preservando la configuración de bucles.
+El modelo base Nanbeige4.3-3B emplea una arquitectura transformer "looped" en la que 22 capas se ejecutan dos veces (num_loops=2), lo que implica 44 slots de KV-cache por token. Esta característica obliga a configurar correctamente los parámetros de atención (por ejemplo, `-fa on -ctk q8_0 -ctv q8_0`) para reducir el consumo de memoria KV en GPUs de 4-8 GB.
 
-Los datos de entrenamiento son 2.000 ejemplos de instrucciones en coreano procedentes de cinco conjuntos con licencias permisivas: MarkrAI/KoCommercial-Dataset (MIT), heegyu/open-korean-instructions (MIT), coastral/korean-writing-style-instruct (Apache-2.0), HAERAE-HUB/KMMLU y kuotient/gsm8k-ko. No se documenta el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO. La innovación principal es la adaptación de un modelo EN+ZH a coreano sin degradar el rendimiento en las seis materias evaluadas de KMMLU.
+El ajuste fino coreano se realizó con LoRA (r=16, alpha=32, lr=5e-05) sobre 2.000 ejemplos limpios en coreano, durante 169,8 minutos en una Tesla T4. Los datasets utilizados son MarkrAI/KoCommercial-Dataset (MIT), heegyu/open-korean-instructions (MIT), coastral/korean-writing-style-instruct (Apache-2.0), HAERAE-HUB/KMMLU y kuotient/gsm8k-ko. Tras el entrenamiento, el adaptador se fusionó en FP16 y se cuantizó con llama.cpp (commit 196ccf48fc73), preservando el comportamiento num_loops=2. También se publica un adaptador LoRA independiente de 45,74 MiB en F16 para quienes ya dispongan del GGUF base.
 
 ## Capacidades
 
 - Generación de texto conversacional en coreano, inglés y chino.
-- Razonamiento en modo thinking con etiquetas think, con cierre limpio de la etiqueta en el 56% de los casos evaluados en GSM8K coreano.
-- Modo rápido sin razonamiento (non-thinking) para respuestas de baja latencia.
-- Razonamiento matemático en coreano, evaluado sobre GSM8K traducido.
-- Conocimiento académico en coreano en seis áreas de KMMLU: historia, derecho, economía, informática, psicología y bienestar social.
-- Escritura natural en coreano con estilos instructivos.
-- Reducción de la fuga de caracteres CJK chinos: la tasa de fuga medida es del 0,0% antes y después del ajuste.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Modo "thinking" con etiquetas think, heredado del modelo base, con cierre limpio de la etiqueta en el 56% de los casos en GSM8K-ko.
+- Razonamiento matemático en coreano (evaluado en kuotient/gsm8k-ko).
+- Conocimiento de dominio en coreano evaluado en KMMLU en seis materias: historia coreana, derecho, economía, informática, psicología y bienestar social.
+- Escritura natural en coreano con estilos variados (dataset coastral/korean-writing-style-instruct).
+- Respuestas en coreano con baja fuga de caracteres CJK chinos (0% de tasa de fuga medida).
+- Compatible con llama.cpp, Ollama, LM Studio y PocketPal.
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en coreano para atención al cliente: el modelo mantiene conversaciones multi-turno con contexto configurable hasta 8192 tokens según el ejemplo de Ollama, y su tasa de respuesta puramente en hangul (52%) reduce la mezcla de caracteres chinos en respuestas al usuario.
-- Tutoría académica en coreano: con un 46,7% de exact match en KMMLU en seis materias, es adecuado para preguntas de repaso de historia, derecho o economía, siempre con verificación humana dada la tasa de error.
-- Resolución de problemas matemáticos escolares en coreano: el modo thinking y el 40% de exact match en GSM8K coreano permiten usarlo como apoyo en ejercicios de primaria y secundaria, con revisión del resultado.
-- Generación de textos con estilo coreano: el ajuste con coastral/korean-writing-style-instruct lo hace útil para redactar correos, publicaciones y contenido editorial en coreano con registro natural.
-- Despliegue en dispositivos móviles y portátiles de 4 GB: la cuantización IQ4_XS de 2,24 GB está pensada explícitamente para PocketPal y portátiles con 4 GB de memoria, lo que permite asistentes locales sin conexión.
-- Prototipado rápido de aplicaciones en coreano: al ser un GGUF de 2,40 GB (Q4_K_M, recomendado por el autor), se puede cargar en LM Studio u Ollama en minutos para validar flujos de producto antes de invertir en modelos mayores.
-- Investigación sobre adaptación lingüística de bajo coste: el repositorio documenta el proceso completo (LoRA, fusión en FP16, cuantización) y publica `eval_results.json`, lo que sirve como referencia reproducible para adaptar modelos EN+ZH a otros idiomas.
+- Asistente conversacional en coreano en dispositivos locales: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 8192 tokens (configuración de ejemplo) en portátiles de 4-8 GB de VRAM o incluso móviles mediante la cuantización IQ4_XS de 2,24 GB.
+- Educación y tutoría en coreano: el modelo responde preguntas de historia coreana, derecho, economía, informática, psicología y bienestar social, materias en las que se ha evaluado con KMMLU, lo que lo hace adecuado para prototipos de asistencia educativa en coreano.
+- Resolución de problemas matemáticos en coreano: con una tasa de acierto exacto del 40% en GSM8K-ko (25 problemas), puede usarse como base para experimentación en razonamiento matemático en coreano, especialmente en modo thinking.
+- Generación de texto con estilo de escritura coreano: entrenado con el dataset coastral/korean-writing-style-instruct, puede emplearse para redacción de correos, artículos o contenido editorial en coreano con distintos registros.
+- Integración en pipelines de llama.cpp u Ollama: el formato GGUF y las instrucciones de despliegue directo (`ollama run hf.co/...`) permiten incorporarlo a aplicaciones locales sin infraestructura de GPU dedicada.
+- Evaluación y benchmarking de modelos coreanos: el repositorio incluye `eval_results.json` con predicciones por problema, lo que facilita reproducir y comparar resultados en KMMLU y GSM8K-ko.
+- Adaptación de bajo coste mediante LoRA: el adaptador LoRA de 45,74 MiB permite añadir el comportamiento coreano al GGUF base sin descargar de nuevo los 2,4 GB del modelo cuantizado.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con decodificación determinista (`do_sample=False`) sobre 60 preguntas de test de KMMLU (6 materias), 25 problemas retenidos de GSM8K coreano y una partición de evaluación coreana de 100 filas:
+Evaluación determinista (`do_sample=False`) sobre 60 preguntas de test oficiales de KMMLU (6 materias), 25 problemas de kuotient/gsm8k-ko y 100 filas de validación coreana:
 
-| Metrica | Base Nanbeige4.3-3B | Ajuste coreano | Delta |
+| Métrica | Base (Nanbeige4.3-3B) | Fine-tune coreano | Delta |
 |---|---:|---:|---:|
-| KMMLU 6 materias (exact match, 60 preguntas) | 36,7% (22/60) | 46,7% (28/60) | +10,0% |
-| GSM8K coreano (exact match, 25 problemas) | 28,0% (7/25) | 40,0% (10/25) | +12,0% |
-| Tasa de respuesta puramente coreana (sin fuga CJK, >=55% hangul) | 48,0% | 52,0% | +4,0% |
-| Tasa de fuga de caracteres CJK chinos | 0,0% | 0,0% | +0,0% |
-| Tasa de cierre limpio de la etiqueta think (GSM8K-ko) | 48,0% | 56,0% | +8,0% |
-| Pérdida de evaluación coreana retenida (100 filas) | 2,2483 | 1,6225 | -0,6258 |
+| KMMLU 6 materias (exact match) | 36,7% (22/60) | 46,7% (28/60) | +10,0% |
+| GSM8K coreano (exact match) | 28,0% (7/25) | 40,0% (10/25) | +12,0% |
+| Tasa de respuesta pura en coreano (>=55% Hangul) | 48,0% | 52,0% | +4,0% |
+| Fuga de caracteres CJK chinos | 0,0% | 0,0% | +0,0% |
+| Cierre limpio de etiqueta think (GSM8K-ko) | 48,0% | 56,0% | +8,0% |
+| Pérdida de evaluación coreana (100 filas) | 2,2483 | 1,6225 | -0,6258 |
 
 Desglose por materia de KMMLU:
 
-| Materia KMMLU | Base | Ajuste coreano | Delta |
+| Materia KMMLU | Base | Fine-tune coreano | Delta |
 |---|---:|---:|---:|
 | Korean-History | 30,0% (3/10) | 40,0% (4/10) | +10,0% |
 | Law | 40,0% (4/10) | 50,0% (5/10) | +10,0% |
@@ -72,37 +72,42 @@ Desglose por materia de KMMLU:
 | Psychology | 40,0% (4/10) | 40,0% (4/10) | +0,0% |
 | Social-Welfare | 30,0% (3/10) | 30,0% (3/10) | +0,0% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K en inglés) en la información disponible.
+Benchmark de hardware con `llama-bench` en 1× NVIDIA Tesla T4 (16 GB VRAM, CUDA 12.8, `-ngl 99 -fa 1 -r 3`):
+
+| Cuantización | Tamaño | Prefill pp512 | Decode tg128 |
+|---|---:|---:|---:|
+| Q4_K_M | 2,40 GiB | 1.109,9 ± 4,8 tok/s | 27,11 ± 0,13 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,5 GB para Q8_0, 3,5 GB para Q6_K, 3,0 GB para Q5_K_M, 2,6 GB para Q4_K_M y 2,4 GB para IQ4_XS, sumando overhead de contexto y runtime.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para las cuantizaciones bajas; una RTX 3060, RTX 4060 o superior permite cargar Q8_0 con contexto amplio. Para servir varias peticiones concurrentes conviene una A100 o H100, aunque el tamaño del modelo no las hace necesarias.
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones; IQ4_XS está pensado para portátiles de 4 GB y teléfonos mediante PocketPal.
-- Opciones de despliegue: llama.cpp (incluido `llama-cli` con descarga directa desde el Hub), Ollama mediante Modelfile, LM Studio y PocketPal. No se documenta soporte de vLLM ni TGI, que no consumen GGUF de forma nativa.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento del adaptador se completó en 169,8 minutos en una Tesla T4, dato de entrenamiento y no de inferencia.
+- VRAM estimada para inferencia según cuantización: IQ4_XS ~2,24 GB, Q4_K_M ~2,40 GB, Q5_K_M ~2,78 GB, Q6_K ~3,19 GB, Q8_0 ~4,13 GB (tamaños de archivo; la VRAM real incluye la KV-cache).
+- GPU recomendadas: Tesla T4 (16 GB) es la referencia medida; también funciona en GPUs de consumo tipo RTX 3060, RTX 4060/4070 o superiores con 4-8 GB de VRAM.
+- Cabe en GPU de consumo y en portátiles de 4 GB con la cuantización IQ4_XS (2,24 GB), pensada para móviles y PocketPal.
+- Opciones de despliegue: llama.cpp (incluido `llama-cli` con descarga directa desde Hugging Face), Ollama (`ollama run hf.co/verycoololiver/Nanbeige4.3-3B-Korean-GGUF:Q4_K_M`), LM Studio y PocketPal.
+- Latencia y throughput estimados: en Tesla T4 con Q4_K_M, 1.109,9 tok/s en prefill (pp512) y 27,11 tok/s en decodificación (tg128).
+- Recomendación de VRAM: al usar num_loops=2 (44 slots de KV por token), pasar `-fa on -ctk q8_0 -ctv q8_0` para reducir aproximadamente a la mitad la memoria de KV-cache en GPUs de 4-8 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-Korean (este) | ~4,17B (metadatos) | 8192 (ejemplo de uso) | ko, en, zh | Apache-2.0 | GGUF |
-| Nanbeige/Nanbeige4.3-3B (base) | ~4,17B (metadatos) | no disponible | en, zh | Apache-2.0 | safetensors y GGUF de terceros |
-| verycoololiver/Nanbeige4.3-3B-Korean-LoRA | ~4,17B (adaptador) | no disponible | ko, en, zh | Apache-2.0 | adaptador LoRA |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Nanbeige4.3-3B-Korean-GGUF | 4.169.800.704 | No disponible | ko, en, zh | Apache-2.0 | GGUF | Hugging Face |
+| Nanbeige/Nanbeige4.3-3B (base) | No disponible en la información | No disponible | en, zh | Apache-2.0 | No disponible | Hugging Face |
+| Adaptador Nanbeige4.3-3B-Korean-LoRA | No aplica (adaptador de 45,74 MiB) | No disponible | ko, en, zh | Apache-2.0 | LoRA F16 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otras familias de modelos de 3B en la información proporcionada; la única comparación publicada es contra el modelo base, recogida en la sección de benchmarks.
+No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada para establecer una comparativa cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- El ajuste se realizó sobre solo 2.000 ejemplos, por lo que la cobertura de dominios y estilos en coreano es limitada y puede degradarse fuera de los temas de los conjuntos de entrenamiento.
-- La tasa de exact match en KMMLU es del 46,7% y en GSM8K coreano del 40,0%: más de la mitad de las respuestas evaluadas son incorrectas, lo que exige verificación humana en usos académicos o profesionales.
-- Solo el 56% de las respuestas en modo thinking cierran limpiamente la etiqueta think, lo que puede romper parsers que dependan de esa estructura.
-- Solo el 52% de las respuestas son puramente en hangul según el criterio del autor (>=55% hangul y sin fuga CJK), de modo que la mezcla de idiomas sigue siendo frecuente.
-- Los benchmarks publicados son de tamaño reducido (60 y 25 preguntas) y proceden del propio autor, sin validación independiente; los intervalos de confianza son amplios.
-- El repositorio solo distribuye pesos GGUF cuantizados; no hay safetensors en este repo, lo que limita el reentrenamiento o la fusión directa desde aquí (el adaptador LoRA está en un repositorio aparte).
-- No se documentan evaluaciones de sesgo, toxicidad ni seguridad; el modelo base tampoco las publica en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías y la responsabilidad sobre el contenido generado recae en el desplegador.
-- El contexto máximo real del modelo base no está documentado; el valor de 8192 procede únicamente del ejemplo de configuración de Ollama.
+- Evaluación con muestras pequeñas: KMMLU se midió sobre 60 preguntas y GSM8K-ko sobre 25 problemas, por lo que las cifras tienen alta varianza y no deben extrapolarse sin validación adicional.
+- Tasa de respuesta pura en coreano del 52%: casi la mitad de las respuestas no alcanzan el umbral de >=55% de Hangul, lo que indica que la calidad lingüística en coreano aún es irregular.
+- Cierre limpio de la etiqueta think del 56% en GSM8K-ko: un 44% de las respuestas no cierran correctamente la etiqueta, lo que puede romper parsers en producción.
+- Fuga de caracteres chinos medida en 0%, pero el modelo base fue entrenado en inglés y chino, por lo que existe riesgo de contaminación lingüística en dominios no evaluados.
+- No se documentan capacidades de tool calling, function calling ni uso en agentes; no asumir su disponibilidad.
+- La longitud de contexto no está especificada en la información disponible; los ejemplos usan 8192 tokens, pero no hay confirmación oficial del máximo.
+- El ajuste fino se realizó sobre 2.000 ejemplos, lo que limita la cobertura de dominios y estilos en coreano.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las licencias de los datasets de entrenamiento (MIT y Apache-2.0) y del modelo base.
+- El modelo base es un transformer "looped" con num_loops=2; configuraciones incorrectas de llama.cpp pueden degradar el rendimiento o aumentar el consumo de VRAM.
 
 ## Enlaces
 
@@ -112,4 +117,6 @@ No se dispone de datos de benchmarks comparativos con otras familias de modelos 
 - Dataset MarkrAI/KoCommercial-Dataset: https://huggingface.co/datasets/MarkrAI/KoCommercial-Dataset
 - Dataset heegyu/open-korean-instructions: https://huggingface.co/datasets/heegyu/open-korean-instructions
 - Dataset coastral/korean-writing-style-instruct: https://huggingface.co/datasets/coastral/korean-writing-style-instruct
+- Dataset HAERAE-HUB/KMMLU: https://huggingface.co/datasets/HAERAE-HUB/KMMLU
+- Dataset kuotient/gsm8k-ko: https://huggingface.co/datasets/kuotient/gsm8k-ko
 - Sitio del autor: https://obstudio.org

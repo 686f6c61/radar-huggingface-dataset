@@ -5,7 +5,7 @@
   "author": "verycoololiver",
   "url": "https://huggingface.co/verycoololiver/Qwen4-35B-A3B-REAP-20B-12GB-GGUF",
   "created_at": "2026-12-14T15:58:27.000Z",
-  "updated_at": "2026-12-14T17:33:11.000Z",
+  "updated_at": "2026-12-18T21:48:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -46,7 +46,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 2089,
+  "downloads_30d": 4021,
   "trending_score": 0,
   "parameters": 19355674496,
   "parameters_human": "19.36B",

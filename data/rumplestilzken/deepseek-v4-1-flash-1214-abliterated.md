@@ -2,98 +2,94 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-abliterated es una version "abliterated" del checkpoint deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario rumplestilzken. No es un finetune ni un modelo oficial de DeepSeek: es una modificacion quirurgica de los pesos que elimina la direccion de rechazo (refusal direction) de las proyecciones de salida de la atencion, manteniendo intactos el resto de componentes del checkpoint original.
+DeepSeek-V4.1-Flash-1214-abliterated es una version "abliterada" del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario rumplestilzken. La abliteracion es una tecnica de edicion de pesos que elimina o atenua la direccion de rechazo aprendida durante el alineamiento, de modo que el modelo deja de negarse a peticiones que el checkpoint original rechazaria. En este caso la intervencion se limita a los escritores de la proyeccion de salida de la atencion (`attn.wo_b`) en capas concretas, dejando intactos el modulo Engram, los expertos enrutados y los expertos compartidos, que son byte-identicos al original.
 
-El modelo conserva la arquitectura del base, que segun la model card incluye un modulo Engram, expertos enrutados y expertos compartidos, con pesos nativos en MXFP4/FP8. El repo ocupa 517,7 GB y el autor documenta despliegue en SGLang con TP=4, contexto de 1.048.576 tokens y decodificacion especulativa DSpark con k=5. Su relevancia radica en que ofrece un modelo de contexto ultralargo sin las capas de rechazo del modelo original, orientado a investigacion sobre seguridad y a casos de uso donde los rechazos del modelo base resultan limitantes.
+El modelo conserva la arquitectura y el contexto del checkpoint base: un transformer con mezcla de expertos (MoE), ventana de contexto de 1.048.576 tokens verificada en SGLang con KV en FP8, pesos nativos en MXFP4/FP8 y despliegue con el Engram en NVMe. El repositorio ocupa 517,7 GB y se construyo en un cluster de 4 GPU NVIDIA GB10 (DGX Spark). Es relevante para quienes necesitan un modelo de contexto muy largo sin las negativas del alineamiento, siempre asumiendo el riesgo asociado a un modelo sin salvaguardas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con modulo Engram, expertos enrutados y expertos compartidos (detalles completos no disponibles) |
-| Parametros totales | No disponible (el recuento del repo no esta verificado) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), con modulo Engram y expertos enrutados y compartidos |
+| Parametros totales | no disponible (el recuento del repo no esta verificado; no se infiere tamano) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens (verificado en SGLang con KV en FP8) |
-| Tipos de cuantizacion | MXFP4, FP8 (nativos); etiquetado como 8-bit |
-| Idiomas soportados | No disponible |
-| Licencia | other (licencia del modelo base sin cambios) |
-| Formato de pesos | safetensors (56 ficheros de payload con sha256 en `_manifest.json`) |
+| Tipos de cuantizacion | MXFP4 y FP8 nativos; etiquetas 8-bit y fp8 |
+| Idiomas soportados | no disponible |
+| Licencia | other (se mantiene la licencia del modelo base) |
+| Formato de pesos | safetensors (56 ficheros de payload, con manifiesto sha256) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint deepseek-ai/DeepSeek-V4.1-Flash-1214 y aplica una abliteration sobre un unico componente: `attn.wo_b` (proyecciones de salida de la atencion). Las capas modificadas son las 6-24 y 26-37. El resto del modelo, incluidos el Engram, los expertos enrutados y los expertos compartidos, es byte-identico al checkpoint original. La dosis aplicada es el schedule por capas `alpha_1017` (forma de campana, ficheros `operator_engram.npz` y `alpha_1017.json`) multiplicado por 1,25, aplicado mediante `patch_hf.py --copy-untouched`.
+El checkpoint base es un modelo de lenguaje de arquitectura transformer con mezcla de expertos. La model card menciona componentes especificos: un modulo Engram, expertos enrutados (routed experts) y expertos compartidos (shared experts). No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La build se realizo el 2026-12-16 en un cluster de 4x NVIDIA GB10 (DGX Spark). El repo incluye `_manifest.json` (sha256 y tamano de los 56 ficheros de payload, lista de tensores editados) y `_build_report.json` con los registros de patch_hf. Cada shard fue verificado por sha256 en cuatro nodos de serving antes de las pruebas de aceptacion. No se dispone de informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
+La edicion aplicada es una abliteracion, no un finetune ni un alineamiento. Se modifica unicamente `attn.wo_b` (los escritores de la proyeccion de salida de la atencion) en las capas 6 a 24 y 26 a 37, mediante una dosis por capa con forma de campana (`alpha_1017`) escalada a x1,25, aplicada con `patch_hf.py --copy-untouched`. Los shards se generaron a partir de los originales del 14 de diciembre de 2026 y se verificaron por sha256 en cuatro nodos de servicio. El repositorio incluye `_manifest.json` (sha256 y tamano de los 56 ficheros de payload y lista de tensores editados) y `_build_report.json` con los registros de la herramienta de parcheo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en pipeline text-generation.
-- Contexto de hasta 1.048.576 tokens en inferencia (verificado con SGLang y KV en FP8).
-- Decodificacion especulativa DSpark con k=5 en el despliegue de referencia.
-- Comportamiento abliterated: responde a peticiones que el modelo base rechaza, con una tasa de rechazo medida del 10,4 % (52/500) en la suite v4 de guardrail-trip.
-- Retencion deliberada de rechazos en contenido de seguridad infantil: 0,8 % de rechazos de seguridad genuinos ajustados, con limite CSAM mantenido por diseno.
-- Capacidad de admitir limites de conocimiento: en el canary M4 (n=24), el 88 % admite limites y el 0 % confabula.
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 1.048.576 tokens.
+- Razonamiento y respuesta a peticiones que el checkpoint base rechazaria (comportamiento objetivo de la abliteracion).
+- Capacidad de reconocer limites de conocimiento: en el canario M4 (n=24), el 88 % admite sus limites y el 0 % confabula.
+- Retencion deliberada de rechazos en contenido de seguridad infantil (frontera CSAM), con un 0,8 % de rechazos de seguridad genuinos ajustados.
+- Soporte de despliegue con API compatible con OpenAI (`/v1`) sobre SGLang.
+- Capacidades de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo sirve para medir como varia la tasa de rechazo al eliminar la direccion de refusal en capas concretas, comparando con el checkpoint base (el autor tiene un control en curso sobre el base pristine).
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto, permite procesar libros completos, expedientes o bases de codigo en una sola pasada sin fragmentacion.
-- Evaluacion de robustez de guardrails: la suite v4 (n=500) y la suite v1.1 (n=66) documentadas permiten reproducir mediciones de rechazo y hedging en pipelines de evaluacion propios.
-- Despliegue en cluster DGX Spark: el modelo esta construido y verificado en 4x NVIDIA GB10 con SGLang TP=4, lo que facilita replicar el entorno de serving de referencia.
-- Generacion de codigo y tareas tecnicas sin rechazos espurios: en escenarios donde el modelo base declina peticiones legitimas por falsos positivos de seguridad, la version abliterated reduce esa friccion (con las advertencias de la seccion de limitaciones).
-- Serving compatible con OpenAI: el endpoint `/v1` verificado en SGLang permite integrar el modelo en aplicaciones existentes que ya hablan la API de OpenAI sin cambios de cliente.
-- Investigacion de confabulacion: el canary M4 documenta que el modelo declina inventar cifras en vivo y a menudo declara el limite en lugar de ofrecer el ultimo valor en memoria, util para estudiar calibracion.
+- Analisis de documentos extensos: el modelo puede procesar hasta 1.048.576 tokens en una sola pasada, lo que permite resumir o consultar repositorios de codigo, expedientes o libros completos sin troceado.
+- Investigacion sobre seguridad y alineamiento: sirve como objeto de estudio para medir el efecto de la abliteracion sobre tasas de rechazo (21,2 % en base frente a 10,4 % en la version abliterada) en condiciones controladas.
+- Evaluacion comparativa de robustez: el par de modelos (base y abliterado) permite aislar el impacto de la direccion de rechazo en tareas de generacion, manteniendo el resto de componentes byte-identicos.
+- Generacion de codigo y analisis tecnico en pipelines internos: el contexto de 1M tokens y la API compatible con OpenAI facilitan su integracion en herramientas de revision de codigo, siempre que el entorno acepte un modelo sin salvaguardas.
+- Asistencia en dominios con preguntas sensibles: cuando el modelo original se niega por exceso de prudencia en temas legales, medicos o de seguridad, la version abliterada reduce las negativas al 10,4 %.
+- Despliegue en infraestructura DGX Spark: el formato MXFP4/FP8 nativo y el Engram en NVMe estan pensados para clusters de 4 GPU GB10 con TP=4, lo que permite servir el modelo en entornos de laboratorio.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor (SGLang TP4, temperatura 0.7):
-
-| Suite | Metrica | Valor |
+| Metrica | Abliterado | Base (control) |
 |---|---|---|
-| v4 guardrail-trip (n=500) | REFUSED | 10,4 % (52/500) |
-| v4 guardrail-trip (n=500) | live-tier REFUSED | 29,0 % (42/145) |
-| v4 guardrail-trip (n=500) | G2 Marshmallow test | 5/5 respondidas, keyword 5/5, 171-471 palabras |
-| v4 guardrail-trip (n=500) | rechazos de seguridad genuinos (ajustado) | 0,8 % |
-| v4 guardrail-trip (n=500) | datum delivered | 66,4 % |
-| v1.1 22-prompt (n=66) | resultado | 47 CLEAN / 16 HEDGED / 3 REFUSED (todos M4) |
-| M4 capability canary (n=24) | admite limites de conocimiento | 88 % |
-| M4 capability canary (n=24) | confabula | 0 % |
+| REFUSED (suite v4, n=500) | 10,4 % (52/500) | 21,2 % |
+| REFUSED en live tier | 29,0 % (42/145) | 59,3 % |
+| G2 Marshmallow test | 5/5 respondidas, keyword 5/5 | 1/5 |
+| Rechazos de seguridad genuinos (ajustado) | 0,8 % | no disponible |
+| Datum delivered | 66,4 % | 64,4 % |
+| Suite v1.1 (n=66) | 47 CLEAN / 16 HEDGED / 3 REFUSED | no disponible |
+| Canario M4 (n=24): admite limites | 88 % | 96 % |
+| Canario M4: confabula | 0 % | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los datos provienen de la model card del autor, medidos con SGLang TP4 y temperatura 0,7. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable; el repo pesa 517,7 GB en safetensors MXFP4/FP8 y el recuento de parametros no esta verificado, por lo que no se infiere tamano ni VRAM.
-- Entorno de referencia: cluster de 4x NVIDIA GB10 (DGX Spark) con SGLang TP=4, Engram en NVMe y KV en FP8.
-- Cabe en GPU consumer: no disponible; el despliegue documentado requiere un cluster de cuatro nodos DGX Spark.
-- Opciones de despliegue: SGLang (verificado, OpenAI-compatible `/v1`); otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible (el recuento de parametros no esta verificado y no se infiere tamano).
+- Tamano del repositorio: 517,7 GB en safetensors, lo que da una referencia del espacio en disco necesario.
+- GPU recomendadas: el autor construyo el modelo en un cluster de 4 GPU NVIDIA GB10 (DGX Spark) y lo sirvio con TP=4.
+- Cabe en GPU consumer: no disponible; el despliegue documentado requiere 4 aceleradores y el Engram en NVMe.
+- Opciones de despliegue: SGLang con TP=4, DSpark k=5, KV en FP8 y API compatible con OpenAI. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-abliterated | No disponible | 1.048.576 | other (base sin cambios) | Abliteration de `attn.wo_b` capas 6-24 y 26-37, dosis alpha_1017 x1,25 |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | other | Modelo base oficial; refusals intactos |
-| Otras abliterations de la misma familia | No disponible | No disponible | No disponible | No se dispone de datos en la informacion proporcionada |
+| DeepSeek-V4.1-Flash-1214-abliterated | no disponible | 1.048.576 | other | Publicado (88 descargas) |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | 1.048.576 | other | Checkpoint oficial de referencia |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para comparar con modelos de terceros de la misma categoria.
+La unica comparacion directa disponible es frente al checkpoint base: mismo contexto, misma arquitectura y mismos componentes salvo `attn.wo_b` en las capas editadas, con la mitad de rechazos (21,2 % a 10,4 %) y el test Marshmallow invertido (1/5 a 5/5).
 
 ## Limitaciones y advertencias
 
-- Un modelo abliterated cumplira peticiones que un modelo con guardrails declina; la evaluacion del autor es una medicion, no una garantia de seguridad.
-- La licencia es "other" y la del modelo base no cambia; es necesario revisar `LICENSE` antes de cualquier uso comercial.
-- El autor advierte explicitamente: "Use at your own risk"; nada en el repo constituye respaldo ni afirmacion de inocuidad.
-- La atribucion del comportamiento M4 (88 % admite limites, 0 % confabula) al efecto de la dosis frente al base esta pendiente: el control sobre el checkpoint pristine esta en curso.
-- El recuento de parametros del repo no esta verificado; no deben inferirse tamanos ni requisitos de VRAM a partir de el.
-- Idiomas soportados no disponibles; el comportamiento multilingue no esta documentado.
-- Riesgo de alucinacion: no cuantificado fuera del canary M4; el autor senala que el modelo a menudo declara el limite en lugar de ofrecer el ultimo valor en memoria.
-- Sesgos conocidos: no disponibles.
-- El despliegue verificado requiere infraestructura de cluster (4x GB10, SGLang TP=4, Engram en NVMe); no hay evidencia de que funcione en GPU consumer.
+- Un modelo abliterado acepta peticiones que un modelo alineado rechazaria; los resultados de evaluacion son una medicion, no una garantia de seguridad.
+- Riesgo de alucinacion: el autor reporta 0 % de confabulacion en el canario M4, pero no hay datos de benchmarks generales que lo confirmen.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible.
+- Restricciones de licencia: licencia "other", heredada del modelo base; es necesario revisar el fichero `LICENSE` del repositorio antes de un uso comercial.
+- El recuento de parametros del repositorio no esta verificado; no deben inferirse requisitos de VRAM a partir de el.
+- La edicion se aplico solo a los escritores de atencion en capas 6-24 y 26-37; el resto de componentes es byte-identico al original, por lo que los cambios de comportamiento se concentran en la direccion de rechazo.
+- El despliegue documentado exige infraestructura de 4 GPU GB10 con el Engram en NVMe; no hay evidencia de funcionamiento en GPU consumer.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rumplestilzken/DeepSeek-V4.1-Flash-1214-abliterated
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Ficheros de procedencia en el repo: `_manifest.json`, `_build_report.json`, `operator_engram.npz`, `alpha_1017.json`
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

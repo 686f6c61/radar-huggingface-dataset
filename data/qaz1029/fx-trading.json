@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "qaz1029/FX-Trading",
+  "slug": "qaz1029-fx-trading",
+  "author": "qaz1029",
+  "url": "https://huggingface.co/qaz1029/FX-Trading",
+  "created_at": "2026-12-19T16:17:41.000Z",
+  "updated_at": "2026-12-19T16:34:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "finance",
+    "foreign-exchange",
+    "time-series",
+    "forecasting",
+    "transformer",
+    "multi-timeframe",
+    "time-series-forecasting",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 304822055,
+  "storage_human": "305 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Reinforcement Learning for FX trading Yuqin Dai, Chris Wang, Iris ...",
+      "url": "http://go/v1/ARGMvmthdUHfaya4EAFWXcmFf7jLKYgXbmvUHgzWgLWjB3JKubEPahv20BMuqyztlXLrDzJTR9tX0ilwop1lMlD5sPyY-WQSG-S8bjMZhlBP_wOajr3f8KBrjHBgyRZj5KPGH38mwpg7QtHMk5mgo0gLCIK3q0lk1iuNAmltQwZNnSozOc40oKs0nVMzLX9ePshwbYb77WcDOKw5sC03IEa-ZA2E5J9wH1Qri_bEESJtt52Z0QQ",
+      "snippet": "Reinforcement learning presents a unique opportunity to model the complexities of trading in which traditional supervised learning models may not be able to explore."
+    }
+  ]
+}

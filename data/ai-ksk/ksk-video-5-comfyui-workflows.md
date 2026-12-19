@@ -2,79 +2,77 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `AI-KSK/ksk-video-5-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 5 de la serie AI-KSK, titulado "FLUX.1 Kontext: consistent character and object editing, tested against GPT Image". El autor publica las notas del episodio, los enlaces al walkthrough en vídeo y los fotogramas supervivientes del experimento, pero no redistribuye ningún grafo de ComfyUI ni pesos de modelos.
+`AI-KSK/ksk-video-5-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentación que recoge las notas del episodio 5 de la serie AI-KSK, titulado "FLUX.1 Kontext: consistent character and object editing, tested against GPT Image". El repositorio contiene el guion del episodio, enlaces a las grabaciones (Bilibili, YouTube y un artículo en DEV.to) y fotogramas estáticos, pero no distribuye ni pesos ni grafos ejecutables de ComfyUI.
 
-El objetivo del episodio es evaluar de extremo a extremo una pila abierta de vídeo e imagen (concretamente FLUX.1 Kontext y nodos personalizados de ComfyUI) frente a GPT Image, documentando la configuración empleada, los puntos de fallo y los resultados obtenidos sin edulcorar el proceso. Es relevante como registro reproducible de un flujo de trabajo real con modelos de terceros, útil para desarrolladores que quieran replicar el experimento o entender dónde falla una pila concreta de generación y edición de imagen/vídeo.
+El autor, AI-KSK, indica explícitamente que no ha entrenado los modelos utilizados, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que aporta el repositorio es el registro del flujo de trabajo probado: qué stack se usó, cómo se cableó el pipeline y en qué puntos falló. Por tanto, no hay arquitectura, parámetros ni contexto que describir: la ficha se limita a documentar el contenido real del repositorio y a advertir de que no es un modelo desplegable.
 
-El repositorio no incluye arquitectura de modelo, parámetros, contexto ni datos de entrenamiento, ya que no es un modelo en sí mismo. Toda la información técnica disponible se limita a los metadatos del repositorio y a las notas del episodio.
+Resulta relevante como material de referencia para quienes quieran reproducir un flujo de edición de imagen con FLUX.1 Kontext en ComfyUI, pero no debe confundirse con un checkpoint ni con un paquete de workflows listo para ejecutar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta el uso de modelos de terceros como FLUX.1 Kontext en ComfyUI) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 (contenido del repositorio: notas y fotogramas; los modelos de terceros tienen sus propias licencias) |
-| Formato de pesos | no disponible (no se redistribuyen pesos; el repositorio contiene `README.md` y `episode.json`) |
+| Idiomas soportados | en, zh (idiomas de la documentación) |
+| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe ni entrena ningún modelo. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK declara explícitamente que no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que el repositorio aporta es el registro del flujo: qué pila se usó, cómo se cableó el pipeline y dónde dejó de funcionar.
+No aplica: el repositorio no contiene ningún modelo entrenado. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK declara no haberlos entrenado ni redistribuir sus pesos. No se publican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO), porque el objeto del repositorio es la documentación de un flujo de trabajo, no un modelo.
 
-No se proporcionan datos sobre arquitectura interna, número de tokens de entrenamiento, composición del dataset ni técnicas de ajuste (RLHF, DPO, etc.), porque el objeto documentado no es un modelo propio. La model card advierte que no se incrustan nombres de ficheros de pesos porque no se incluye ningún grafo, y que la deriva de versiones debe considerarse la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+Los únicos activos distribuidos son `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con enlaces al vídeo, al artículo companion en DEV.to y a la serie). No se incluye ningún grafo de ComfyUI; el montaje nodo a nodo se muestra únicamente en el walkthrough en vídeo.
 
 ## Capacidades
 
-- Registro documental de un episodio de la serie AI-KSK sobre edición consistente de personajes y objetos con FLUX.1 Kontext.
-- Publicación de notas del episodio, enlaces al walkthrough y fotogramas supervivientes del experimento.
-- Fichero `episode.json` con anclas legibles por máquina (vídeo, companion en DEV, serie).
-- No incluye grafo ejecutable de ComfyUI ni pesos de modelos.
-- No ofrece generación de texto, código, razonamiento, visión, tool calling ni capacidades de agente propias.
-- Idiomas de la documentación: inglés y chino.
+- Documentación de un flujo de edición de imagen con FLUX.1 Kontext en ComfyUI, con personajes y objetos consistentes.
+- Registro de los ajustes utilizados, los puntos de fallo y los fotogramas estáticos que sobrevivieron al run.
+- Enlaces a walkthroughs en vídeo (Bilibili en chino y YouTube) y a un artículo escrito en DEV.to.
+- `episode.json` con anclas legibles por máquina para localizar vídeo, companion y serie.
+- No incluye generación de texto, código, tool calling, agentes, visión ni ninguna capacidad de inferencia: el repositorio no es ejecutable.
 
 ## Casos de uso
 
-- Replicación de un pipeline de edición de imagen con FLUX.1 Kontext: un desarrollador puede leer las notas del episodio, ver el walkthrough y reconstruir en su propia instancia de ComfyUI las partes que necesite, ajustando rutas de modelos y versiones de nodos.
-- Estudio de puntos de fallo en pilas de vídeo/imagen abiertas: la model card documenta explícitamente dónde dejó de funcionar el pipeline, lo que sirve como lista de comprobación para evitar errores similares.
-- Comparación cualitativa frente a GPT Image: el episodio evalúa FLUX.1 Kontext contra GPT Image en edición consistente de personajes y objetos, útil para quien necesite decidir entre una pila abierta y una API cerrada.
-- Referencia para creadores de contenido técnico: el repositorio sirve como plantilla de cómo publicar notas de episodio, anclas en JSON y fotogramas sin redistribuir grafos ni pesos.
-- Formación y divulgación: los enlaces a Bilibili, YouTube y DEV.to permiten seguir el episodio en vídeo y por escrito, útil para talleres o cursos sobre ComfyUI.
-- Auditoría de licencias y procedencia: el repositorio distingue claramente entre el contenido propio (notas y fotogramas, Apache-2.0) y los modelos de terceros bajo sus propios términos, lo que facilita comprobar qué se puede redistribuir.
+- Reproducir el flujo de edición de personajes con FLUX.1 Kontext: siguiendo el walkthrough en vídeo, un desarrollador puede reconstruir el grafo en su propia instancia de ComfyUI y comparar sus resultados con los fotogramas publicados.
+- Estudio de fallos en pipelines de imagen: la model card documenta explícitamente los puntos donde el montaje dejó de funcionar, lo que sirve como lista de comprobación al depurar un pipeline similar.
+- Referencia para comparativas FLUX.1 Kontext frente a GPT Image: el episodio plantea esa comparación y el artículo de DEV.to recoge el análisis escrito.
+- Onboarding de ComfyUI: el registro del stack, los checkpoints y los node packs mostrados en pantalla ayuda a alguien que se inicie en ComfyUI a identificar qué piezas intervienen en un flujo de edición de imagen.
+- Documentación de serie: `episode.json` permite enlazar programáticamente el episodio 5 con el resto de la serie AI-KSK en un índice o catálogo.
+- Material didáctico en chino e inglés: los walkthroughs en Bilibili y YouTube cubren ambas audiencias, útil para formación interna o talleres.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con el repositorio, y que el rendimiento en tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload, por lo que un número sin esos parámetros sería carente de sentido.
+No se han publicado resultados de benchmarks en la información disponible. La propia model card indica que no se publica ningún benchmark de wall-clock y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload, por lo que un número sin esos parámetros sería engañoso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene un modelo ni un grafo ejecutable).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el episodio utiliza ComfyUI con nodos personalizados; no se especifican otras opciones de despliegue.
-- Latencia y throughput estimados: no disponibles; la model card señala que dependen de GPU, resolución, número de pasos y offload.
+- No aplica al repositorio en sí: solo contiene documentación y fotogramas estáticos, sin grafo ejecutable ni pesos.
+- Para reproducir el flujo del episodio hay que usar la build de ComfyUI y los nodos personalizados mostrados en el walkthrough; los requisitos de VRAM dependen del checkpoint de FLUX.1 Kontext y de la resolución y pasos empleados, datos que no se publican en el repositorio.
+- La model card advierte de que todo lo mostrado en el walkthrough depende del hardware y de las versiones de software.
+- No se indican GPU recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni latencia o throughput estimados, porque no hay inferencia que medir en este repositorio.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo propio, por lo que no procede compararlo con alternativas de la misma categoría. El episodio sí compara cualitativamente FLUX.1 Kontext frente a GPT Image en edición consistente de personajes y objetos, pero los resultados detallados están en el walkthrough y no se publican cifras en el repositorio.
+No disponible. El repositorio no es un modelo, por lo que no hay parámetros, contexto, rendimiento ni licencia de pesos que comparar con alternativas. Como referencia del ecosistema, el episodio menciona FLUX.1 Kontext y GPT Image como los sistemas sometidos a prueba, pero no se publican en este repositorio datos comparativos propios.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un grafo ejecutable, por lo que no puede ejecutarse ni compararse por diferencias con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de los nodos y modelos.
-- Las direcciones de vídeo, disco y espejo se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- No se redistribuyen pesos de modelos de terceros; cada modelo mencionado (por ejemplo, FLUX.1 Kontext) está sujeto a sus propios términos de licencia, que deben verificarse antes de un uso comercial.
-- La licencia Apache-2.0 del repositorio cubre únicamente las notas y los fotogramas publicados por AI-KSK.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación explícita de comisión; conviene tenerlo en cuenta al evaluar el contenido.
-- No hay datos de sesgos, alucinación ni limitaciones de contexto o idioma del modelo, porque no se documenta un modelo propio.
+- No es un modelo ni un paquete de workflows ejecutable: no se distribuye ningún grafo de ComfyUI, por lo que no se puede ejecutar ni comparar por diff con una instalación local.
+- Los pesos de los modelos de terceros no se redistribuyen; cada uno se rige por sus propios términos, que el usuario debe revisar por separado.
+- Todo lo mostrado en el walkthrough es dependiente de hardware y de versiones; la model card recomienda tratar la deriva de versiones como explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- Las direcciones de vídeo, drive y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas), no los modelos de terceros discutidos.
+- El repositorio incluye un bloque promocional con un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir comisión por registros realizados a través de ese enlace.
+- No hay resultados de rendimiento ni benchmarks verificables publicados en el repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-5-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1HZ7SZBEWY/
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-5-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1HZ7SzBEwY/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=db_C9a1LeRM
-- Companion escrito en DEV.to: https://dev.to/ai-ksk/flux1-kontext-consistent-character-and-object-editing-tested-against-gpt-image-1ec9
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Artículo companion en DEV.to: https://dev.to/ai-ksk/flux1-kontext-consistent-character-and-object-editing-tested-against-gpt-image-1ec9
+- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3

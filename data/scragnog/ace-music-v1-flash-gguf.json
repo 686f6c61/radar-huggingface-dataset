@@ -5,7 +5,7 @@
   "author": "scragnog",
   "url": "https://huggingface.co/scragnog/ACE-Music-V1-Flash-GGUF",
   "created_at": "2026-12-11T22:41:03.000Z",
-  "updated_at": "2026-12-15T16:01:54.000Z",
+  "updated_at": "2026-12-18T19:49:50.000Z",
   "license": "ace-music-v1-flash-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -19,12 +19,12 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 14158,
+  "downloads_30d": 16614,
   "trending_score": 0,
   "parameters": 181078274,
   "parameters_human": "181.1M",
-  "storage_bytes": 21982198208,
-  "storage_human": "22.0 GB",
+  "storage_bytes": 40358895712,
+  "storage_human": "40.4 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -39,5 +39,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "YouTube",
+      "url": "https://www.youtube.com/",
+      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
+    },
+    {
+      "title": "YouTube",
+      "url": "https://music.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ",
+      "snippet": "Sep 12, 2024 · Celebrate 50 years of Hip-Hop with 50 Deep Playlist • YouTube • 1.1M views Synth sensations Playlist • YouTube • …Read more"
+    }
+  ]
 }

@@ -2,78 +2,81 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-62-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio de documentacion publicado en Hugging Face que recoge las notas del episodio 62 de la serie AI-KSK, titulado "A Kontext fusion LoRA that raises the hit rate rather than the ceiling". El repositorio documenta una prueba end-to-end de un brief fijo ejecutado sobre un stack abierto de video e imagen basado en ComfyUI y nodos personalizados de terceros, incluyendo los ajustes empleados, los puntos de fallo y los fotogramas que sobrevivieron al proceso.
+`AI-KSK/ksk-video-62-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentacion que sirve como registro escrito del episodio 62 de la serie AI-KSK, titulado "A Kontext fusion LoRA that raises the hit rate rather than the ceiling". El repositorio recoge las notas del episodio, los enlaces al walkthrough en video y algunos fotogramas, pero no distribuye pesos ni grafos ejecutables de ComfyUI.
 
-El autor, AI-KSK, no entrena modelos ni redistribuye pesos: el valor del repositorio reside en el registro reproducible de que stack se uso, como se cableo el pipeline y donde dejo de funcionar. No se distribuye ningun grafo de ComfyUI ejecutable; la construccion se muestra en el walkthrough en video.
+El contenido se centra en documentar un flujo de trabajo de generacion de video e imagen sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, indicando que el autor no entreno esos modelos ni reclama autoria sobre ellos. El repositorio incluye un `README.md` y un `episode.json` con anclas legibles por maquina (video, companero en DEV.to y serie).
 
-El repositorio es relevante como material de referencia para quienes trabajan con pipelines de generacion de video e imagen en ComfyUI, especialmente para entender el comportamiento real de un LoRA de fusion Kontext en produccion, con sus tasas de acierto y sus limites, en lugar de una demo idealizada.
+Su relevancia es documental: sirve como referencia para reproducir el montaje mostrado en el video, conocer los puntos de fallo y anticipar problemas de deriva de versiones. No contiene ningun artefacto ejecutable ni resultados de benchmarks medidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentacion, no es un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) y chino (zh) en la documentacion |
+| Arquitectura | no disponible (el repositorio no define un modelo; documenta un flujo sobre modelos de terceros) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentacion del repositorio) |
 | Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | No aplica (no se redistribuyen pesos) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado. El repositorio contiene documentacion (`README.md`) y anclas legibles por maquina (`episode.json`) que apuntan al video, al articulo companion en DEV.to y a la serie. El episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK declara explicitamente que no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos.
+El repositorio no contiene ningun modelo entrenado ni define una arquitectura propia. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que anade el repositorio es el registro: que stack se uso, como se cableo el pipeline y donde dejo de funcionar.
 
-Lo que el repositorio aporta es el registro del proceso: el brief ejecutado, el stack nombrado en el titulo, el cableado del pipeline y los puntos donde se rompio. No se embeben nombres de ficheros de pesos porque no se incluye ningun grafo; el stack, los checkpoints y los paquetes de nodos son los que aparecen en pantalla en el walkthrough. El autor advierte de que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
+No se publican datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, porque no hay entrenamiento asociado al repositorio. Tampoco se documentan innovaciones tecnicas propias; el titulo del episodio menciona un "Kontext fusion LoRA" que, segun el autor, eleva la tasa de acierto ("hit rate") en lugar del techo de calidad, pero el LoRA en si no se distribuye aqui.
 
 ## Capacidades
 
-- Registro documental de un episodio de la serie AI-KSK sobre un LoRA de fusion Kontext en ComfyUI.
-- Documentacion en ingles y chino de los ajustes, los puntos de fallo y los fotogramas resultantes.
-- Anclas legibles por maquina en `episode.json` para video, articulo companion y serie.
-- No incluye grafo de ComfyUI ejecutable ni pesos redistribuibles.
-- No es un modelo generativo: no genera texto, codigo, imagenes ni video por si mismo.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no aplica).
+- El repositorio no expone capacidades de inferencia propias: no hay modelo, pesos ni grafo ejecutable.
+- Documenta el brief ejecutado, el stack nombrado en el titulo y los puntos donde fallo el montaje.
+- Publica notas, enlaces y fotogramas que pueden redistribuirse, dejando el grafo para el walkthrough.
+- Incluye `episode.json` con anclas legibles por maquina (video, companero en DEV.to y serie).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, porque no es un modelo.
+- No hay capacidades multilingues de inferencia; los idiomas `en` y `zh` se refieren a la documentacion y al material del episodio.
 
 ## Casos de uso
 
-- Seguimiento de un walkthrough tecnico: el repositorio sirve como companion escrito del video de Bilibili y YouTube, permitiendo al lector seguir la construccion nodo a nodo sin adivinar que pieza pertenece a cada paso.
-- Reproduccion de pipelines de ComfyUI: un desarrollador puede reconstruir las partes que necesite en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos, usando las notas como guia.
-- Diagnostico de fallos en LoRAs de fusion Kontext: la seccion de problemas conocidos actua como atajo para identificar por que un rebuild se comporta de forma distinta al episodio original.
-- Referencia de deriva de versiones: el repositorio documenta explicitamente que el stack y los nodos dependen de versiones concretas, lo que lo convierte en un caso de estudio sobre reproducibilidad en pipelines de difusion.
-- Evaluacion de expectativas sobre tasas de acierto: el titulo del episodio ("raises the hit rate rather than the ceiling") documenta un patron de mejora incremental en lugar de un salto de capacidad, util para calibrar expectativas antes de adoptar un LoRA similar.
-- Material de formacion para equipos de video generativo: las notas y fotogramas sirven como ejemplo realista de un flujo de trabajo con sus limites, no como demo idealizada.
+- Reproduccion de un flujo de ComfyUI: un lector puede seguir el walkthrough y reconstruir en su propia instancia de ComfyUI las partes que necesite, ajustando rutas de modelos y versiones de nodos, usando las notas como guia de lectura.
+- Diagnostico de fallos en pipelines de video e imagen: el repositorio registra los puntos de fallo del montaje, por lo que sirve como lista de comprobacion cuando un pipeline similar se rompe por deriva de versiones.
+- Documentacion de experimentos: el formato (brief, stack, resultados, problemas conocidos) puede reutilizarse como plantilla para registrar episodios tecnicos de pruebas con modelos abiertos.
+- Referencia de compatibilidad de nodos: al indicar que el comportamiento depende del hardware y de las versiones, ayuda a anticipar por que una reconstruccion difiere del video.
+- Formacion y divulgacion: los enlaces a Bilibili, YouTube y DEV.to permiten seguir el episodio en video o en texto segun el idioma y el formato preferido.
+- Localizacion de recursos externos: el repositorio apunta a los modelos y nodos de terceros usados en el episodio, aunque no los redistribuye, lo que facilita identificar el stack necesario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara explicitamente que no publica ningun benchmark de wall-clock porque el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, y un numero sin esos parametros carece de significado.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj con el repositorio, y que el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del stack de terceros que se use en ComfyUI).
-- GPU recomendadas: no disponible; el autor indica que el rendimiento depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
+- VRAM estimada para inferencia: no disponible (el repositorio no distribuye modelo ni grafo).
+- GPU recomendadas: no disponible; la model card indica que el comportamiento mostrado en el walkthrough depende del hardware.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con nodos personalizados, segun el walkthrough; no se distribuye grafo ejecutable.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: no aplica al repositorio; para seguir el episodio se usa una instancia de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput: no disponibles; no se publica ningun benchmark de tiempo de reloj.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han identificado alternativas comparables en la informacion proporcionada.
+No disponible. El repositorio no es un modelo, sino documentacion de un episodio, por lo que no existen alternativas comparables en terminos de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede ejecutarse ni compararse contra un setup local, porque no se distribuye ningun grafo.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas de ComfyUI y de los nodos personalizados.
-- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- La licencia Apache-2.0 cubre solo los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son releases de terceros bajo sus propios terminos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no es contenido tecnico del episodio.
-- No hay garantia de que los modelos de terceros referenciados sigan disponibles o mantengan compatibilidad con las versiones actuales de ComfyUI.
+- No se distribuye ningun grafo, por lo que la pagina no puede ejecutarse ni compararse mediante diff con una configuracion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- La licencia Apache-2.0 cubre unicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas de terceros discutidos se rigen por sus propios terminos.
+- El repositorio no redistribuye pesos ni reclama autoria sobre los modelos de terceros, por lo que no puede usarse como fuente de modelos.
+- El contenido incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; debe considerarse material promocional.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no hay modelo; esas advertencias aplicarian a los modelos de terceros usados en el episodio, no a este repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-62-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1VEHIZAE7L/
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-62-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1vEHizaE7L/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=vMTzr5p_K2k
-- Articulo companion en DEV.to: https://dev.to/ai-ksk/a-kontext-fusion-lora-that-raises-the-hit-rate-rather-than-the-ceiling-46ob
-- Plataforma de API enlazada (afiliado): https://88api.ai/sign-up?aff=usx3
+- Companero escrito en DEV.to: https://dev.to/ai-ksk/a-kontext-fusion-lora-that-raises-the-hit-rate-rather-than-the-ceiling-46ob
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

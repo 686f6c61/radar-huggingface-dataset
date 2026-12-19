@@ -2,79 +2,80 @@
 
 ## Resumen
 
-Este repositorio, publicado por AI-KSK bajo el identificador `AI-KSK/ksk-video-142-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 142 de la serie AI-KSK. El episodio aborda un flujo de trabajo con ComfyUI que combina un ControlNet de 8 pasos para Z-Image con una LoRA de corrección facial, orientado a resolver problemas de consistencia de rostro en lienzos grandes. El repositorio actúa como registro del brief ejecutado, los ajustes empleados, los puntos de fallo y los fotogramas supervivientes.
+AI-KSK/ksk-video-142-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion publicado en Hugging Face que recoge las notas del episodio 142 de la serie AI-KSK, titulado "Z-Image 8-step ControlNet plus a face-fix LoRA: solving large-canvas face consistency". El repositorio documenta un flujo de trabajo experimental con modelos de terceros y nodos personalizados de ComfyUI, centrado en mantener la consistencia facial en lienzos de gran resolucion mediante ControlNet de 8 pasos y un LoRA de correccion de rostro.
 
-El autor declara explícitamente que no ha entrenado los modelos subyacentes ni redistribuye sus pesos, y que no se incluye ningún grafo de ComfyUI ejecutable. Los únicos activos publicados son notas, enlaces y fotogramas estáticos. Por tanto, no existen parámetros, arquitectura, contexto ni benchmarks propios que reportar; toda la información técnica relevante pertenece a los modelos de terceros mencionados en el vídeo y no está detallada en la model card.
+El autor (AI-KSK) no entrena modelos ni redistribuye pesos: el repositorio contiene unicamente notas, enlaces y fotogramas fijos, y remite al walkthrough en video para reconstruir el grafo. No se incluye ningun grafo ejecutable de ComfyUI ni resultados de benchmarks. Por tanto, no existen parametros, arquitectura ni contexto que reportar como especificaciones de un modelo.
 
-La relevancia de este repositorio es documental: sirve como acompañamiento escrito de un tutorial en vídeo sobre generación de imagen/vídeo con modelos abiertos, y resulta útil para quienes quieran reproducir el flujo con expectativas realistas sobre sus limitaciones y dependencias de versión.
+Su relevancia es documental: sirve como registro reproducible (a nivel de ajustes y puntos de fallo) de un pipeline de generacion de imagen/video con modelos abiertos, y advierte explicitamente sobre la deriva de versiones de nodos y modelos como causa habitual de discrepancias al reconstruir el flujo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un flujo con modelos de terceros no especificados) |
+| Arquitectura | no disponible (no es un modelo; repositorio de notas sobre un pipeline ComfyUI) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
-| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se redistribuyen pesos; solo README.md y episode.json) |
+| Idiomas soportados | en, zh (idiomas de la documentacion) |
+| Licencia | apache-2.0 (contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. La model card indica que el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y que AI-KSK no los entrenó ni reclama autoría sobre ellos. No se especifican nombres de checkpoints, arquitecturas, número de tokens de entrenamiento, datasets ni técnicas de alineación como RLHF o DPO.
+El repositorio no describe ningun modelo propio ni proceso de entrenamiento. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK declara que no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que anade el repositorio es el registro: que stack se uso, como se cableo el pipeline y donde dejo de funcionar.
 
-El único contenido técnico documentado es la estructura del flujo: un ControlNet de 8 pasos para Z-Image combinado con una LoRA de corrección facial, orientado a mantener consistencia de rostro en lienzos grandes. No se incluye el grafo de ComfyUI ni los nombres de archivo de pesos, y el autor recomienda tratar la deriva de versiones como explicación por defecto cuando una reconstrucción se comporte de forma distinta.
+El flujo documentado combina un ControlNet de 8 pasos (Z-Image) con un LoRA de correccion facial para abordar la consistencia de rostros en lienzos grandes. No se detallan hiperparametros, checkpoints concretos ni versiones de nodos en el texto del repositorio; la model card indica que esos datos aparecen en el walkthrough en video y que la deriva de versiones debe tratarse como explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- Documentación de un flujo de generación de imagen/vídeo con ComfyUI, no un modelo con capacidades de inferencia propias.
-- Registro del brief ejecutado, la pila de herramientas empleada y los puntos de fallo observados.
-- Publicación de notas, enlaces y fotogramas estáticos supervivientes del episodio.
-- Acompañamiento escrito de un tutorial en vídeo (Bilibili y YouTube) y de un artículo en DEV.to.
-- Anclas legibles por máquina en `episode.json` (vídeo, compañero en DEV, serie).
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües propias.
+- Documentacion de un pipeline de generacion de imagen/video con ComfyUI (no un modelo ejecutable).
+- Registro de ajustes, puntos de fallo y fotogramas fijos del episodio 142.
+- Enlaces a walkthrough en video (Bilibili en chino, YouTube) y a un articulo complementario en DEV.to.
+- Metadatos legibles por maquina en `episode.json` (anclas de video, companion en DEV y serie).
+- No incluye grafo de ComfyUI, pesos, checkpoints ni nodos personalizados.
+- No ofrece generacion de texto, codigo, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Reproducción de un flujo de ComfyUI con ControlNet y LoRA: el repositorio sirve como guía escrita para reconstruir el pipeline mostrado en el vídeo, ajustando rutas de modelos y versiones de nodos en una instancia local de ComfyUI.
-- Estudio de fallos en consistencia facial en lienzos grandes: las notas documentan dónde se rompió el pipeline, lo que permite a otros desarrolladores anticipar problemas similares antes de invertir tiempo en su propio montaje.
-- Referencia para creadores de contenido técnico: el formato de episodio con brief, ajustes, fallos y fotogramas puede reutilizarse como plantilla para documentar experimentos con modelos abiertos.
-- Formación y tutoriales: el material enlazado (vídeo en Bilibili y YouTube, artículo en DEV.to) sirve como recurso didáctico para aprender a encadenar ControlNet de 8 pasos con una LoRA de corrección facial.
-- Evaluación de deriva de versiones: el aviso explícito sobre dependencias de hardware y versión ayuda a equipos que mantienen pipelines de generación de imagen a planificar estrategias de fijado de versiones.
-- Punto de partida para integración con plataformas de API: el repositorio enlaza una plataforma afiliada (88API) para acceder a APIs de modelos, útil para quienes quieran comparar el flujo local con alternativas gestionadas.
+- Reproduccion de un flujo de consistencia facial en lienzos grandes: un desarrollador puede seguir el walkthrough y reconstruir el pipeline (ControlNet de 8 pasos + LoRA de correccion facial) en su propia instancia de ComfyUI, usando las notas como guia de ajustes y puntos de fallo.
+- Estudio de fallos en pipelines de imagen/video: el repositorio documenta donde se rompio el flujo, lo que resulta util para anticipar problemas similares al integrar ControlNet y LoRA en produccion.
+- Referencia para gestion de deriva de versiones: la model card senala explicitamente que la diferencia de versiones de nodos y modelos es la causa habitual de que una reconstruccion no coincida, util como checklist en equipos que mantienen flujos ComfyUI.
+- Material didactico en chino e ingles: los enlaces a Bilibili y YouTube permiten usar el episodio como tutorial para audiencias en ambos idiomas.
+- Punto de partida para articulos tecnicos: el companion en DEV.to sirve como base para documentar experimentos propios con Z-Image y LoRA.
+- Evaluacion de stacks abiertos: permite ver que combinacion de modelos de terceros y nodos personalizados se uso en un caso concreto, antes de decidir si adoptar ese stack.
+- Integracion en un catalogo interno: `episode.json` facilita indexar el episodio en una base de conocimiento de la serie AI-KSK.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj y que el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, por lo que una cifra sin esos parámetros sería engañosa.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no se publica ningun benchmark de tiempo de reloj y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene un modelo ni especifica checkpoints).
+- VRAM estimada para inferencia: no disponible (no se distribuye grafo ni pesos; depende del stack mostrado en el walkthrough).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; la model card advierte que todo lo mostrado en el vídeo depende del hardware y de la versión.
-- Opciones de despliegue: ComfyUI con nodos personalizados, según el tutorial; no se documentan vLLM, llama.cpp, Ollama ni TGI porque no aplica a un repositorio de documentación.
-- Latencia y throughput estimados: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no hay grafo ejecutable en el repositorio.
+- Latencia y throughput: no disponibles; la model card descarta publicar cifras sin especificar GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, sino documentación de un episodio, por lo que no existen alternativas comparables en la misma categoría (parámetros, contexto, rendimiento, licencia y disponibilidad de pesos).
+No disponible. El repositorio no es un modelo, sino un registro documental de un episodio; no hay alternativas equivalentes identificadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no se puede ejecutar ni comparar directamente con una configuración local.
-- Todo lo mostrado en el vídeo depende del hardware y de la versión de los nodos y modelos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas de terceros discutidos se rigen por sus propios términos y este repositorio no redistribuye pesos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de idioma propias, porque no hay modelo.
-- No se especifican nombres de checkpoints ni versiones exactas de nodos, lo que dificulta la reproducibilidad exacta del flujo.
+- No es un modelo: no contiene pesos, checkpoints ni grafo de ComfyUI ejecutable; no puede ejecutarse ni compararse con un setup local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicacion por defecto ante discrepancias.
+- No se publican benchmarks ni metricas de rendimiento.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse.
+- La licencia Apache-2.0 cubre el contenido del repositorio (notas y fotogramas); los modelos y herramientas de terceros discutidos se rigen por sus propias condiciones y no se redistribuyen.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API); el autor declara que puede recibir comision por compras elegibles.
+- No hay datos sobre sesgos, alucinacion o limitaciones de idioma del modelo, porque el repositorio no describe un modelo propio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-142-comfyui-workflows
-- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1IEBUB1EBB/
-- Tutorial en YouTube: https://www.youtube.com/watch?v=021Lggp2RKI
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/z-image-8-step-controlnet-plus-a-face-fix-lora-solving-large-canvas-face-consistency-3957
-- Plataforma de API afiliada (88API): https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1iEBuB1EbB/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=021Lggp2RKI
+- Companion en DEV.to: https://dev.to/ai-ksk/z-image-8-step-controlnet-plus-a-face-fix-lora-solving-large-canvas-face-consistency-3957
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -5,7 +5,7 @@
   "author": "tablinum",
   "url": "https://huggingface.co/tablinum/MicroManager-Office-ONNX",
   "created_at": "2026-12-18T22:29:53.000Z",
-  "updated_at": "2026-12-18T22:29:54.000Z",
+  "updated_at": "2026-12-18T22:46:45.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",

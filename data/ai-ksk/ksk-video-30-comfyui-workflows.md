@@ -2,79 +2,79 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-30-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio documental publicado en Hugging Face que recoge las notas, enlaces y fotogramas del episodio 30 de la serie AI-KSK, titulado "Kontext prompt presets and the updated Inpainting node for local edits". El repositorio actua como companero escrito de un tutorial en video sobre el uso de ComfyUI para edicion local de imagen y video con modelos de terceros.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-30-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino el material documental del episodio 30 de la serie AI-KSK, titulado "Kontext prompt presets and the updated Inpainting node for local edits". El autor, AI-KSK, publica aqui las notas del episodio, enlaces y fotogramas fijos resultantes de una prueba realizada con modelos abiertos de terceros y nodos personalizados de ComfyUI, pero no redistribuye pesos ni grafos ejecutables.
 
-El autor, AI-KSK, no entrena modelos ni redistribuye pesos: el repositorio solo contiene documentacion (`README.md` y `episode.json`) y material grafico. La propuesta del episodio es mostrar un flujo de trabajo real con sus ajustes, puntos de fallo y fotogramas resultantes, en lugar de una demo idealizada.
+El valor del repositorio es, por tanto, documental: registra el brief original, la pila de herramientas empleada, los ajustes y los puntos de fallo observados durante la prueba, en lugar de presentar una demo limpia. Resulta relevante para desarrolladores que siguen la serie AI-KSK y quieren reproducir el flujo de trabajo de edicion local de video e imagen con presets de Kontext y el nodo actualizado de Inpainting, aunque deberan reconstruir el grafo por su cuenta a partir del video tutorial.
 
-Es relevante como referencia practica para desarrolladores que quieran reproducir un pipeline de inpainting local en ComfyUI con presets de prompt para Kontext, aunque no contiene ningun grafo ejecutable ni pesos descargables.
+No hay informacion sobre arquitectura, parametros, contexto ni datos de entrenamiento, ya que el repositorio no aloja ningun modelo. La licencia del contenido documental es Apache-2.0 y los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; repositorio documental de un episodio de ComfyUI) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no aplica; no se distribuyen pesos ni grafos |
+| Idiomas soportados | ingles, chino |
+| Licencia | Apache-2.0 (contenido documental); los modelos de terceros se rigen por sus propias licencias |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni un grafo de ComfyUI ejecutable. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI que AI-KSK no ha entrenado ni redistribuye, y sobre los que no reclama autoria.
+El repositorio no describe ningun modelo propio ni proceso de entrenamiento. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI que AI-KSK no entreno, no redistribuye y sobre los que no reclama autoria. Lo que anade el repositorio es el registro de la prueba: la pila utilizada, el cableado del pipeline y los puntos donde dejo de funcionar.
 
-Lo que el repositorio aporta es el registro del episodio: el brief que se ejecuto, el stack empleado (presets de prompt para Kontext y el nodo de Inpainting actualizado), el cableado del pipeline y los puntos donde dejo de funcionar. El autor advierte explicitamente de que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
+No se publican detalles sobre arquitectura, numero de tokens de entrenamiento, composicion del dataset ni tecnicas de ajuste como RLHF o DPO, porque el objeto del repositorio es documental y no incluye ningun checkpoint. Tampoco se embeben nombres de archivo de pesos, ya que no se incluye ningun grafo; la pila, los checkpoints y los paquetes de nodos son los que aparecen en pantalla en el video tutorial, y el autor advierte de que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- No es un modelo generativo: no tiene capacidades de inferencia propias.
-- Documenta un flujo de trabajo de edicion local de imagen/video en ComfyUI.
-- Registra presets de prompt para Kontext y el uso del nodo Inpainting actualizado.
-- Publica notas, enlaces y fotogramas del episodio, no el grafo ni los pesos.
-- Contenido disponible en ingles y chino (video en Bilibili en chino, walkthrough en YouTube y articulo en DEV.to).
-- No soporta tool calling, agentes ni razonamiento multi-paso por si mismo.
+- Registro documental del brief ejecutado, la pila nombrada en el titulo y los puntos de fallo encontrados.
+- Publicacion de notas, enlaces y fotogramas fijos que pueden redistribuirse, dejando el grafo al video tutorial.
+- Archivo `episode.json` con anclas legibles por maquina (video, companero de DEV, serie).
+- No incluye ningun grafo de ComfyUI ejecutable ni entradas o salidas declaradas que cablear.
+- No ofrece generacion de texto, codigo, vision ni ninguna capacidad de inferencia propia, al no contener modelo.
+- Soporte linguistico del contenido documental: ingles y chino.
 
 ## Casos de uso
 
-- Reproducir el pipeline del episodio 30 en una instancia local de ComfyUI: el lector puede seguir el walkthrough nodo a nodo y reconstruir las partes que necesite, ajustando rutas de modelos y versiones de nodos.
-- Aprender a configurar presets de prompt para Kontext: el repositorio documenta los presets que se probaron y los resultados que sobrevivieron al filtro del episodio.
-- Evaluar el nodo de Inpainting actualizado en edicion local: las notas recogen los ajustes y los puntos de fallo observados durante la ejecucion real.
-- Diagnostico de deriva de versiones: el autor documenta explicitamente que las diferencias de comportamiento al reconstruir suelen deberse a cambios en checkpoints y node packs.
-- Referencia para creadores de contenido tecnico: el formato (brief fijo, notas, fotogramas, puntos de fallo) sirve como plantilla para documentar experimentos reproducibles con ComfyUI.
-- Punto de partida para integraciones de video generativo local: los enlaces al walkthrough en Bilibili, YouTube y DEV.to permiten seguir el stack completo mostrado en pantalla.
+- Seguimiento de la serie AI-KSK: un lector que quiera entender el episodio 30 puede leer el brief y las notas antes de ver el video tutorial, usando el repositorio como companero escrito del contenido audiovisual.
+- Reproduccion del flujo de edicion local: el desarrollador puede consultar que pila, checkpoints y paquetes de nodos se usaron en el episodio y reconstruir las partes necesarias en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Depuracion de fallos conocidos: la seccion de problemas conocidos actua como atajo para identificar por que una reconstruccion local se comporta de forma distinta a la mostrada en el video, evitando repetir errores ya documentados.
+- Referencia de presets de Kontext: quienes trabajen con presets de prompts de Kontext para edicion de imagen y video pueden consultar el brief y los ajustes registrados en el episodio como punto de partida.
+- Integracion en documentacion de equipo: un equipo que mantenga un pipeline de ComfyUI puede enlazar este repositorio como registro de una prueba real con sus puntos de fallo, en lugar de una demo idealizada.
+- Automatizacion de catalogo de episodios: el archivo `episode.json` con anclas maquina-legibles permite indexar el episodio en un catalogo o sitio web de la serie sin parsear el README.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ningun benchmark de tiempo de reloj porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y una cifra sin esos parametros careceria de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj con el repositorio, ya que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload, y una cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende del stack de terceros mostrado en el walkthrough (checkpoints, resolucion, pasos y offload), no del repositorio.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el autor indica que todo lo mostrado depende del hardware y de las versiones.
-- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no hay grafo distribuido que desplegar.
-- Latencia y throughput: no disponible; el repositorio no publica mediciones de tiempo de reloj.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene modelo ni grafo ejecutable).
+- GPU recomendadas: no disponible; la model card remite al video tutorial, donde se muestra el hardware empleado.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio no requiere instalacion, ya que solo contiene documentacion y fotogramas fijos. Para seguir el episodio se usa una instalacion de ComfyUI con los nodos personalizados mostrados en el video.
+- Latencia y throughput estimados: no disponibles; dependen de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han identificado alternativas comparables en la informacion proporcionada.
+No disponible. El repositorio no contiene un modelo, por lo que no hay parametros, contexto ni rendimiento que comparar con alternativas de la misma categoria. Como referencia documental, podria compararse con otros repositorios de notas de episodios de la misma serie AI-KSK, pero no se dispone de datos de esos repositorios en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar por diff con una instalacion local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de checkpoints y node packs; la deriva de versiones es la causa por defecto de comportamientos distintos al reconstruir.
-- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El repositorio no redistribuye pesos ni reclama autoria sobre los modelos y herramientas de terceros discutidos, que se rigen por sus propios terminos.
-- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos de terceros referenciados.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no forma parte del contenido tecnico del episodio.
-- No hay datos de descargas ni likes (0 y 0 en el momento de la consulta), lo que sugiere un repositorio recien creado o de alcance limitado.
+- No se distribuye ningun grafo, por lo que la pagina no puede ejecutarse ni compararse por diferencias con una instalacion local.
+- Todo lo mostrado en el video tutorial depende del hardware y de las versiones de software empleadas.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre solo el contenido del repositorio (notas y fotogramas fijos); los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios terminos.
+- El repositorio no redistribuye pesos ni reclama autoria sobre los modelos de terceros.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no hay modelo.
+- La model card incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; debe tenerse en cuenta al evaluar el contenido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-30-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1XXUBZHE4H/
-- Walkthrough en YouTube: https://www.youtube.com/watch?v=tjdGwSoHK8Y
-- Articulo companero en DEV.to: https://dev.to/ai-ksk/kontext-prompt-presets-and-the-updated-inpainting-node-for-local-edits-4npo
-- Plataforma de API enlazada como afiliado: https://88api.ai/sign-up?aff=usx3
+- Video tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1xxubzhE4h/
+- Video tutorial en YouTube: https://www.youtube.com/watch?v=tjdGwSoHK8Y
+- Companero escrito en DEV.to: https://dev.to/ai-ksk/kontext-prompt-presets-and-the-updated-inpainting-node-for-local-edits-4npo
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

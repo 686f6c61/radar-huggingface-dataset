@@ -2,81 +2,88 @@
 
 ## Resumen
 
-El repositorio `victornascribeiro/Internship` contiene, pese a su nombre genérico, un artefacto de investigación centrado en reconstrucción de imágenes a partir de observaciones dispersas: un conjunto de checkpoints, configuraciones y resultados para un modelo denominado "4dvarnet-fm L63" en la variante de evaluación `shift300`. No se trata de un modelo de lenguaje, sino de un modelo de visión (probablemente un 4D-VarNet con componentes neuronales) orientado a un problema de asimilación de datos o reconstrucción espacio-temporal, evaluado con observaciones cada 50 pasos (`--obs-interval 50`).
+El repositorio `victornascribeiro/Internship` no contiene un modelo de lenguaje, sino un paquete de código, datos, checkpoints y resultados de un experimento de asimilación de datos y predicción con redes neuronales sobre el sistema caótico Lorenz-63 (L63). El material corresponde a la rama `victor/l63` del proyecto `4dvarnet-fm-opencode` y documenta un experimento de generalización entre casos (cross-case): se entrena con dos configuraciones distintas del sistema verdadero (S0, caso de modelo perfecto, y S1, caso con parámetros sesgados) y se evalúa en ambos.
 
-El autor, `victornascribeiro`, publica el código de la rama `victor/l63` junto con 13 modelos entrenados (`experiments/L63B50_<model>_shift300_seed42/`), cada uno con su checkpoint `stage1_best.ckpt`, su configuración resuelta y su `results.json`. La model card documenta la estructura del repositorio, el comando de evaluación (`eval_neural_l63.py`) y el de entrenamiento (`train.py --config-name experiment/L63B50_<model>_shift300`), así como las dependencias (Python 3.11, torch 2.8.0+cu126, monai 1.6.0).
+El contenido incluye 13 modelos neuronales entrenados sobre 2 casos (26 ejecuciones en total, con semilla 42 y 1200 épocas), junto con métodos clásicos de asimilación de datos (ETKF, EnKF, ETKS, 4D-Var fuerte y débil) usados como línea base. Se reportan métricas RMSE, EV y CRPSS en `L63_NEURAL_MODELS.md` y en los ficheros JSON de evaluación.
 
-Es relevante para investigadores que trabajen en asimilación de datos, interpolación de observaciones dispersas o métodos híbridos físico-neuronales, ya que incluye comparativas entre arquitecturas como D-Unet, CFM, SDA2, ICTM, MM-Net, Unrolling y FDV, además de sus variantes "Phys" y "PhysGrad". Sin embargo, la información pública es muy escasa en cuanto a arquitectura, datos y licencia.
+El repositorio tiene un tamaño de 1,4 GB, usa Git LFS para checkpoints, cachés y arrays, y fija el entorno en Python 3.11 con torch 2.8.0+cu126 y monai 1.6.0. No se trata de un modelo preentrenado listo para inferencia general, sino de un artefacto de investigación reproducible para experimentos de asimilación de datos con redes neuronales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card menciona variantes D-Unet, CFM, SDA2, ICTM, MM-Net, Unrolling, FDV; no se detalla la arquitectura base) |
+| Arquitectura | Redes neuronales de asimilación de datos para Lorenz-63 (familias `directunet`, `sda2`, ICTM y modelos híbridos; detalles en `L63_NEURAL_MODELS.md`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observacion `obs-interval 50`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventanas de observación de 50 pasos en la evaluación `obs50`) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision/asimilacion, no linguistico) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoints PyTorch (`.ckpt`), configuracion YAML, resultados JSON |
-| Tamano del repo | 0.6 GB |
-| Dependencias | Python 3.11, torch 2.8.0+cu126, monai 1.6.0 |
-| Fecha de creacion | 2026-12-10 |
-| Fecha de actualizacion | 2026-12-10 |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`), arrays `.npz`, JSON de resultados, ficheros LFS |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base, sino el conjunto de variantes evaluadas. Los nombres sugieren una familia de modelos de asimilación 4D-Var (4dvarnet-fm) combinada con componentes neuronales: D-Unet, CFM, SDA2, ICTM, MM-Net, Unrolling y FDV, con sufijos `-Phys` y `-PhysGrad` que apuntan a variantes con restricciones o gradientes físicos. La evaluación se realiza en la variante `shift300` con observaciones cada 50 pasos.
+El paquete incluye 13 modelos neuronales evaluados en dos casos de entrenamiento (`s0` y `s1t`), lo que da 26 ejecuciones. Las familias mencionadas son `directunet` (compartida por D-Unet y los híbridos), `sda2` (compartida por SDA2, ICTM y los híbridos), ICTM y modelos híbridos. Cada ejecución guarda `checkpoints/stage1_best.ckpt`, `resolved_config.yaml`, `results.json` y `trajectories_*.npz` en directorios `experiments/L63X_<model>_<s0|s1t>_seed42/`.
 
-El entrenamiento se lanza con `train.py --config-name experiment/L63B50_<model>_shift300`, lo que indica configuraciones Hydra por modelo. El repositorio incluye estadísticas de normalización (`experiments/l63_norm_stats.pt`), caché de ventanas de test y validación (`dataset_cache/`) y un fichero de dependencias congeladas (`requirements-lock.txt`). No se especifican el número de tokens (no aplica), la composición del dataset ni si hubo RLHF/DPO (no aplica). No se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento se realiza con `train.py --config-name experiment/L63X_<model>_<s0|s1t>` durante 1200 épocas con semilla 42, y existe un lanzador para dos máquinas (`scripts/launch_l63_cross.sh`). La evaluación se hace con `eval_cross_l63.py` en tres familias: `neural`, `da` (ETKF, EnKF, ETKS) y `da4dvar` (4D-Var fuerte y débil). Las ventanas de entrenamiento, validación y test están en `dataset_cache/` y las estadísticas de normalización z-score en `experiments/l63_norm_stats.pt`. No se especifica en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO, ya que no aplica a este tipo de modelo.
 
 ## Capacidades
 
-- Reconstrucción/asimilación de campos a partir de observaciones dispersas (intervalo de observación 50 en la variante evaluada).
-- Evaluación comparativa entre 13 variantes de modelo (D-Unet, CFM, SDA2, ICTM, D-Unet+SDA2, D-Unet+ICTM, MM-Net, MM-Net-Phys, MM-Net-PhysGrad, Unrolling, Unrolling-Phys, Unrolling-PhysGrad, FDV1, FDV2, FDV2-Phys, FDV2-PhysGrad).
-- Soporte de variantes con restricciones físicas (`-Phys`) y con gradientes físicos (`-PhysGrad`).
-- Pipeline de evaluación reproducible mediante `eval_neural_l63.py` con salida a directorio configurable.
-- Generación de trayectorias y caché de evaluación (`notebook_cache/`).
-- No se documentan capacidades de generación de texto, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
+- Asimilación de datos y predicción sobre el sistema caótico Lorenz-63.
+- Entrenamiento y evaluación en dos configuraciones del sistema verdadero (S0 con modelo perfecto y S1 con parámetros sesgados).
+- Evaluación comparativa frente a métodos clásicos: ETKF, EnKF, ETKS, 4D-Var fuerte y 4D-Var débil.
+- Métricas reportadas: RMSE, EV (error variance) y CRPSS.
+- Reproducibilidad mediante configuración fijada (Python 3.11, torch 2.8.0+cu126, monai 1.6.0, semilla 42).
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes, visión ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigación en asimilación de datos: usar los checkpoints y configuraciones para reproducir la tabla `shift300` y comparar variantes físico-neuronales en un entorno controlado.
-- Reconstrucción de campos con observaciones dispersas: emplear el modelo entrenado para interpolar observaciones cada 50 pasos y evaluar el error frente a la verdad de referencia.
-- Benchmarking de arquitecturas híbridas: comparar D-Unet, MM-Net, Unrolling y FDV con y sin restricciones físicas usando el mismo pipeline de evaluación.
-- Reproducibilidad académica: el repositorio incluye `requirements-lock.txt`, `environment.yml` y estadísticas de normalización, lo que facilita replicar experimentos en máquinas nuevas.
-- Desarrollo de métodos con gradientes físicos: las variantes `-PhysGrad` permiten estudiar el efecto de incorporar gradientes de un modelo físico en el entrenamiento.
-- Docencia y prototipado: servir como base para cursos o proyectos sobre 4D-Var y aprendizaje profundo aplicado a sistemas dinámicos.
+- Investigación en asimilación de datos: usar los checkpoints y el script `eval_cross_l63.py --family neural` para reproducir las tablas de RMSE, EV y CRPSS del experimento cross-case sobre Lorenz-63.
+- Comparación de métodos neuronales frente a filtros clásicos: ejecutar `eval_cross_l63.py --family da` y `--family da4dvar` para obtener las líneas base ETKF, EnKF, ETKS y 4D-Var y contrastarlas con los modelos neuronales.
+- Estudio de generalización entre casos: entrenar con `s0` y evaluar en `s1t` (o viceversa) para medir la degradación cuando el sistema verdadero tiene parámetros sesgados.
+- Reproducción de experimentos: clonar con Git LFS, instalar `requirements-lock.txt` más `hydra-core`, `omegaconf`, `pytorch-lightning`, `pandas` y `tqdm`, y relanzar el entrenamiento con `train.py --config-name experiment/L63X_<model>_<s0|s1t>`.
+- Desarrollo de nuevos modelos híbridos: reutilizar las familias `directunet` y `sda2` como base para probar variantes de D-Unet, SDA2, ICTM o híbridos bajo el mismo protocolo de evaluación.
+- Docencia y formación: usar el paquete como ejemplo reproducible de asimilación de datos con redes neuronales sobre un sistema caótico de baja dimensión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona ficheros de resultados (`results.json`, `table2_l63_{da,neural}_obs50.json`) pero no incluye cifras numéricas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las tablas de resultados (RMSE, EV, CRPSS) están en `L63_NEURAL_MODELS.md` y en `experiments/l63_cross/cross_table_final.json`, pero sus valores no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo, que no se especifica).
-- GPU recomendadas: no disponible; el entorno declara `torch 2.8.0+cu126`, por lo que se requiere GPU compatible con CUDA 12.6.
-- ¿Cabe en GPU de consumo? no disponible.
-- Opciones de despliegue: ejecución mediante scripts PyTorch (`eval_neural_l63.py`, `train.py`) con Hydra; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; el entorno fijado usa torch 2.8.0+cu126, lo que implica soporte CUDA.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ejecución directa con PyTorch mediante `eval_cross_l63.py` y `train.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 1,4 GB y requiere Git LFS para checkpoints, cachés y arrays.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables externos ni métricas que permitan una comparación cuantitativa.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `victornascribeiro/Internship` | Paquete de experimentos de asimilación de datos (Lorenz-63) | no disponible | no disponible | Tablas RMSE/EV/CRPSS en `L63_NEURAL_MODELS.md` (valores no disponibles) | no disponible | Hugging Face |
+| ETKF / EnKF / ETKS | Filtros de asimilación de datos clásicos | no aplica | no aplica | Incluidos como línea base en `eval/cross_da_obs50.json` | no disponible | Incluidos en el repositorio |
+| 4D-Var fuerte / débil | Métodos variacionales de asimilación | no aplica | no aplica | Incluidos como línea base en `eval/cross_da4dvar_obs50.json` | no disponible | Incluidos en el repositorio |
+
+No se dispone de información sobre otros paquetes comparables de asimilación de datos con redes neuronales sobre Lorenz-63 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia; no se puede asumir uso comercial permitido.
-- No se documentan sesgos, pero al ser un modelo de asimilación de datos, su comportamiento depende fuertemente del dataset de entrenamiento (no descrito).
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de reconstrucciones erróneas fuera de la distribución de observaciones.
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de validación por parte de la comunidad.
-- El nombre del repositorio (`Internship`) no refleja su contenido, lo que puede dificultar su descubrimiento y citación.
-- La ausencia de una model card detallada (arquitectura, datos, métricas) limita la evaluación rigurosa antes de usarlo en producción.
-- El tamaño del repo (0.6 GB) sugiere checkpoints pequeños, pero no se confirma el número de parámetros.
-- No se especifican los idiomas soportados porque no es un modelo lingüístico.
+- No es un modelo de lenguaje ni un modelo preentrenado de propósito general: no debe usarse para generación de texto, código, visión ni tareas de NLP.
+- El experimento se limita al sistema Lorenz-63; los resultados no son extrapolables directamente a sistemas de mayor dimensión sin validación adicional.
+- La licencia no está indicada, por lo que el uso comercial no está claro y debe consultarse con el autor antes de reutilizar el código o los checkpoints.
+- El repositorio no incluye los checkpoints y resultados de la tabla principal `shift300` de una versión anterior (permanecen en el historial de git), lo que puede afectar a la reproducibilidad de esos resultados.
+- El `requirements.txt` fijado no lista `hydra-core`, `omegaconf`, `pytorch-lightning`, `pandas` ni `tqdm`; es necesario instalarlos aparte para ejecutar el código.
+- Es obligatorio `git lfs install` antes de clonar; de lo contrario, checkpoints, cachés y arrays no se descargan correctamente.
+- Los valores concretos de RMSE, EV y CRPSS no están disponibles en la información proporcionada; deben consultarse en los ficheros del repositorio.
+- No se han documentado sesgos, riesgos de alucinación ni limitaciones de idioma porque no aplican a este tipo de artefacto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/victornascribeiro/Internship
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/victornascribeiro/Internship
+- Documentación de modelos y resultados (referenciada en la model card): `L63_NEURAL_MODELS.md` dentro del repositorio
+- Script de evaluación (referenciado): `eval_cross_l63.py`
+- Script de entrenamiento (referenciado): `train.py`
+- Lanzador para dos máquinas (referenciado): `scripts/launch_l63_cross.sh`
+- Resultados de evaluación (referenciados): `experiments/l63_cross/cross_table_final.json`, `experiments/l63_cross/eval/cross_da_obs50.json`, `experiments/l63_cross/eval/cross_da4dvar_obs50.json`

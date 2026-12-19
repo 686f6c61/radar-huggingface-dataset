@@ -2,107 +2,117 @@
 
 ## Resumen
 
-`mrtib/phoenix-npu1-iron-kernels` no es un modelo de lenguaje, sino una colección de artefactos compilados (xclbins e instrucciones) y diseños IRON para la NPU integrada del AMD Ryzen 7 7840HS (arquitectura Phoenix / XDNA 1 / AIE-ML / AIE2). El autor, mrtib, publica kernels de GEMM, GEMV y fusión de operaciones compilados íntegramente en Linux con el toolchain open source `mlir-aie` v1.3.2 y `llvm-aie`/Peano, sin necesidad de licencia propietaria, Windows ni cuenta de AMD.
+`mrtib/phoenix-npu1-iron-kernels` no es un modelo de lenguaje, sino un repositorio de kernels compilados (xclbins) y diseños IRON para la NPU integrada de los procesadores AMD Ryzen 7 7840HS (familia Phoenix, arquitectura XDNA 1 / AIE-ML / AIE2). El autor, `mrtib`, los ha compilado íntegramente en Linux con el toolchain open source `mlir-aie` v1.3.2 y `llvm-aie`/Peano, sin licencias propietarias, sin Windows y sin cuenta de AMD. El repositorio incluye primitivas de GEMM/GEMV en int16, experimentos de fusión de operadores en bf16 y GEMMs de transformers (MiniLM-L6 y Qwen3-Embedding-0.6B) en bf16.
 
-El repositorio resuelve un problema práctico: hasta ahora compilar para la NPU XDNA requería el stack propietario de AMD, y este proyecto demuestra que es viable hacerlo con herramientas abiertas, verificando cada kernel bit a bit contra numpy sobre hardware real. Incluye además kernels GEMM bf16 para dos transformers concretos (MiniLM-L6 y Qwen3-Embedding-0.6B), lo que lo convierte en material de referencia para quien quiera acelerar cargas de trabajo de inferencia en la NPU de estos APUs.
+Su relevancia radica en que demuestra que es posible compilar y ejecutar kernels de IA en la NPU de AMD con herramientas abiertas, algo históricamente restringido al stack propietario de AMD (Ryzen AI) y a Windows. El repositorio documenta verificaciones bit-exactas contra numpy y mediciones reales de rendimiento en hardware (por ejemplo, 264,7 GOPS en un GEMM int16 de 512³ con 16 núcleos), lo que lo convierte en una referencia útil para quien quiera explorar la programación de NPUs XDNA desde Linux.
 
-Es relevante ahora porque la NPU de los APUs Phoenix está presente en millones de portátiles pero apenas tiene soporte de software abierto, y este trabajo documenta tanto los artefactos como la receta de compilación (parámetros `n_aie_cols`, tiles `m/k/n`) para reproducirlos. El tamaño del repo es de 0,0 GB y las descargas registradas son 0, lo que indica que es un recurso muy incipiente.
+El tamaño del repositorio es de 0,0 GB según Hugging Face, la licencia es Apache-2.0 y el idioma declarado es inglés. No contiene pesos de modelo ni una pipeline de inferencia de extremo a extremo: es un conjunto de bloques de construcción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernels compilados para AMD XDNA 1 / AIE-ML / AIE2 (NPU1, Phoenix/Hawk Point); no es un modelo transformer |
+| Arquitectura | No es un modelo neuronal; kernels AIE2 (AIE-ML) compilados con mlir-aie/Peano para NPU AMD XDNA 1 (Phoenix) |
 | Parametros totales | no disponible (no aplica) |
 | Parametros activos | no disponible (no aplica) |
 | Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible; los kernels operan en int16 (GEMM/GEMV), bf16 (adds y GEMMs de transformers) e int32 como salida de acumulacion |
-| Idiomas soportados | en (segun metadatos; el contenido tecnico esta en ingles) |
+| Tipos de cuantizacion | int16 (GEMM/GEMV i16→i32) y bf16 (GEMMs de transformer y fusión add-add) |
+| Idiomas soportados | en (etiqueta declarada; no aplica a kernels) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | xclbin + ficheros `.insts.txt` (instrucciones del array), diseños fuente en Python (IRON) |
+| Formato de pesos | xclbin + ficheros `.insts.txt` (instrucciones) y código fuente Python/IRON |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento: son artefactos de compilación estática para un acelerador espacial. Cada xclbin contiene un diseño mapeado sobre la topología de columnas del array AIE2 de la NPU Phoenix; los kernels publicados incluyen un GEMM int16 256³ en una columna (30,5 GOPS), un GEMM int16 512³ en 16 núcleos (4×4, 264,7 GOPS), un GEMV int16 288² (0,4 GOPS, 1,4 GOPS con ejecución pooled/pipelined), y dos variantes de suma bf16 (fusión de dos etapas frente a suma simple) para demostrar op-fusion.
+El repositorio no contiene un modelo entrenado, sino artefactos de compilación para la matriz de unidades AIE2 de la NPU XDNA 1. Los kernels se generan con `mlir-aie` y el compilador Peano de `llvm-aie`, y se empaquetan como xclbins acompañados de ficheros de instrucciones. El diseño `NpuKernel` (en `designs/npu_kernel.py`) abstrae XRT y `pyxrt` para cargar y ejecutar los kernels sobre arrays de numpy, con buffers de objetos (BO) agrupados y ejecución en pipeline mediante `run_many()`.
 
-La parte más interesante son los GEMM bf16 para transformers: para MiniLM-L6 se cubren las formas qkv 384→1152, o 384→384, ffn1 384→1536 y ffn2 1536→384 con M entre 512 y 8192; para Qwen3-Embedding-0.6B se cubren qkv 1024→4096, o 2048→1024, gate_up 1024→6144 y down 3072→1024 con M=4096 (batch 64 × seq 64). Los tiles usan m=128 para qkv/o y m=64 para gate_up/down. La receta de compilación recuperada de los artefactos es el diseño `whole_array`, `use_iron=1`, `n_aie_cols=4` y m/k/n de 128x64x32 (qkv/o) o 64x64x32 (gate_up/down); el binario `final_4096x3072x1024_64x64x32_4c` es byte-idéntico (sha256) al `down` publicado.
+Los kernels incluidos cubren: GEMM int16 de 256³ en 1 núcleo (30,5 GOPS), GEMM int16 de 512³ en 16 núcleos con topología 4×4 (264,7 GOPS), GEMV int16 de 288² en 1 núcleo (0,4 GOPS, penalizado por el round-trip host↔NPU), y experimentos de fusión de dos sumas bf16 frente a una suma simple. Además, se incluyen GEMMs de transformers en bf16 para MiniLM-L6 (shapes qkv 384→1152, o 384→384, ffn1 384→1536, ffn2 1536→384, con M de 512 a 8192) y para Qwen3-Embedding-0.6B (qkv 1024→4096, o 2048→1024, gate_up 1024→6144, down 3072→1024, con M=4096). Los tiles de Qwen3 usan m=128 para qkv/o y m=64 para gate_up/down.
 
 ## Capacidades
 
-- Ejecución de GEMM int16 con acumulación int32 sobre la NPU, verificada bit-exacta contra numpy.
-- Ejecución de GEMV int16 con batch=1 (aunque limitada por el round-trip host↔NPU).
-- Fusión de operaciones bf16 (add + add) en dos etapas sobre el array.
-- GEMM bf16 para capas de transformers (qkv, proyección de salida, FFN) con M variable.
-- Runner `NpuKernel` que abstrae XRT/pyxrt: carga xclbin + insts y opera sobre arrays de numpy.
-- Buffer objects pooled (2,1× de mejora en dispatch) y `run_many()` pipelined (4× de mejora).
-- No soporta tool calling, agentes, visión ni generación de texto: es infraestructura de cómputo, no un modelo generativo.
+- Ejecución de GEMM int16 (i16→i32) y GEMV int16 sobre la NPU de Ryzen 7 7840HS, verificados bit-exactos frente a numpy.
+- GEMMs en bf16 para capas de transformers (MiniLM-L6 y Qwen3-Embedding-0.6B), con verificación frente a referencia fp32 (coseno 0,999 en MiniLM y 0,80 en Qwen3 tras 28 capas).
+- Experimentos de fusión de operadores (dos sumas bf16 fusionadas frente a una suma simple) para demostrar reducción de lanzamientos.
+- Runner `NpuKernel` que abstrae XRT y permite ejecutar kernels desde Python con arrays de numpy.
+- Ejecución agrupada (pooled BOs, 2,1× de mejora en dispatch) y en pipeline (`run_many()`, 4× de mejora).
+- Scripts de reproducción del toolchain (`bootstrap.sh`, `setup-env.sh`) para compilar con `mlir-aie` y Peano en Linux.
+- No incluye generación de texto, razonamiento, tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Aceleración de capas lineales en inferencia de embeddings: usar los kernels qkv/o/ffn de MiniLM-L6 para descargar trabajo de la CPU en tareas de retrieval y búsqueda semántica sobre el APU.
-- Serving de Qwen3-Embedding-0.6B: los kernels gate_up/down y qkv/o permiten explorar la ejecución de las capas densas del modelo en la NPU con bf16, midiendo el coste de acumulación en 28 capas.
-- Investigación de toolchains abiertos para XDNA: punto de partida reproducible (`bootstrap.sh`, `setup-env.sh`) para validar `mlir-aie` y Peano sin el stack propietario de AMD.
-- Benchmarking de NPU frente a CPU/iGPU: los kernels publicados permiten medir GOPS reales en un 7840HS y comparar con alternativas de cómputo.
-- Prototipado de op-fusion: el experimento `fused-add-add` sirve como plantilla para diseñar cadenas de operadores fusionados en el array.
-- Docencia y experimentación con aceleradores espaciales: los diseños IRON y el runner en Python facilitan entender el mapeo de GEMMs sobre una topología de columnas AIE2.
-- Validación de portabilidad: comprobar que los xclbins cargan y producen resultados correctos en un 7840HS antes de integrarlos en un pipeline mayor.
+- Prototipado de kernels de IA en NPU desde Linux: usar los xclbins y el runner `NpuKernel` para ejecutar GEMMs int16 o bf16 en la NPU de un Ryzen 7 7840HS sin depender del stack propietario de AMD, útil para validar ideas de aceleración antes de portarlas a producción.
+- Aceleración de capas de embedding en pipelines de búsqueda semántica: los GEMMs bf16 de Qwen3-Embedding-0.6B permiten ejecutar las proyecciones qkv, o, gate_up y down en la NPU, con M=4096 (batch 64 × secuencia 64), reduciendo la carga de la CPU en servidores con APU AMD.
+- Evaluación de precisión numérica de kernels: las verificaciones incluidas (coseno, error relativo normalizado por K, barrido de profundidad) sirven como plantilla para medir cómo degrada la acumulación bf16 a lo largo de capas de un transformer.
+- Investigación sobre fusión de operadores en aceleradores: los experimentos `fused-add-add` y `single-add` permiten estudiar el impacto de fusionar operaciones en el número de lanzamientos y en la latencia, con un caso reproducible de dos sumas bf16 sobre 4096 elementos.
+- Benchmarking de NPUs XDNA: los datos de throughput (30,5 GOPS en 1 núcleo, 264,7 GOPS en 16) y las latencias medidas (51,8 ms para qkv 4096×1024×4096, 168,8 ms para gate_up 4096×1024×6144) sirven para comparar el rendimiento de la NPU con CPU y GPU en cargas de GEMM.
+- Docencia y formación en programación de aceleradores: el repositorio incluye el código fuente IRON, los scripts de compilación y la documentación de verificación, lo que lo convierte en material práctico para aprender a compilar kernels con `mlir-aie` y Peano.
+- Base para servir modelos completos en NPU: aunque el autor indica que el serving de modelos completos está en curso (issue #12 del repositorio), los GEMMs de MiniLM y Qwen3 son los bloques necesarios para ensamblar una pipeline de inferencia de extremo a extremo en la NPU.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre un 7840HS real:
+Los datos de rendimiento publicados en la model card son mediciones reales en hardware (Ryzen 7 7840HS), no benchmarks estandarizados de modelos de lenguaje.
 
-| Kernel | Op | Forma | Núcleos | Throughput |
+| Kernel | Operación | Forma | Núcleos | Throughput |
 |---|---|---|---|---|
-| gemm-256-1col | int16 GEMM | 256³ | 1 | 30,5 GOPS |
-| gemm-512-4col | int16 GEMM | 512³ | 16 (4×4) | 264,7 GOPS |
-| gemv-288 | int16 GEMV | 288² | 1 | 0,4 GOPS (1,4 pooled) |
-| fused-add-add | bf16 add fusion | 4096 | 2 | prueba de fusión |
-| single-add | bf16 add | 4096 | 1 | baseline |
+| `gemm-256-1col` | GEMM int16 (i16→i32) | 256³ | 1 | 30,5 GOPS |
+| `gemm-512-4col` | GEMM int16 | 512³ | 16 (4×4) | 264,7 GOPS |
+| `gemv-288` | GEMV int16 (batch=1) | 288² | 1 | 0,4 GOPS (1,4 en pipeline) |
+| `fusion/fused-add-add` | suma bf16 fusionada en 2 etapas | 4096 | 2 | prueba de fusión |
+| `fusion/single-add` | suma bf16 simple | 4096 | 1 | línea base |
 
-Verificación de los GEMM bf16 de Qwen3 (M=4096, referencia fp32):
+Verificación de los GEMMs de Qwen3 en hardware (M=4096, entradas normales aleatorias, referencia fp32 en CPU):
 
-| Kernel | M | K | N | cos | rel | ms |
+| Kernel | M | K | N | Coseno | Error relativo | Tiempo (ms) |
 |---|---|---|---|---|---|---|
 | qkv | 4096 | 1024 | 4096 | 0,999572 | 0,0365 | 51,8 |
 | o | 4096 | 2048 | 1024 | 0,998382 | 0,0611 | 15,4 |
 | gate_up | 4096 | 1024 | 6144 | 0,999572 | 0,0374 | 168,8 |
 | down | 4096 | 3072 | 1024 | 0,996448 | 0,0825 | 22,9 |
 
-La sonda de layout (B = identidad) da error máximo 0,0000 en las cuatro formas. El cos 0,80 de Qwen3 corresponde a la acumulación extremo a extremo en 28 capas, no a un GEMM defectuoso: el error relativo normalizado por K queda en la misma banda (~1,1e-4) que los kernels sanos de MiniLM. MiniLM verifica cos 0,999 frente a fp32.
+Barrido de profundidad (mismos 8 textos, kernels NPU frente a referencia fp32, batch ajustado a M=4096):
+
+| Profundidad | Capas conservadas | Coseno medio |
+|---|---|---|
+| 1 | 1 | 0,99378 |
+| 2 | 2 | 0,98944 |
+| 4 | 4 | 0,97844 |
+| 8 | 8 | 0,96035 |
+| 14 | 14 | 0,92430 |
+| 28 | 28 | 0,79616 (mínimo 0,73164) |
+
+El error relativo por elemento normalizado por K se mantiene en la misma banda (aproximadamente 1,1×10⁻⁴) en todos los kernels de Qwen3 y MiniLM, lo que indica que el coseno de 0,80 a 28 capas se debe a la acumulación bf16, no a un GEMM defectuoso. No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) porque no aplica a un repositorio de kernels.
 
 ## Requisitos de hardware
 
-- NPU AMD Ryzen 7 7840HS (Phoenix / XDNA 1 / AIE2). No carga en NPU2/NPU4 (Strix, Strix Halo, Krackan, AIE2P).
-- Sistema operativo Linux con el toolchain `mlir-aie` v1.3.2 + `llvm-aie`/Peano para recompilar; para ejecutar basta XRT/pyxrt.
-- No requiere GPU dedicada; el cómputo ocurre en la NPU integrada del APU.
-- Despliegue mediante el runner `NpuKernel` (Python + numpy) del repo `xdna-npu-toolkit`; no hay integración con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput de referencia: hasta 264,7 GOPS en GEMM int16 512³ con 16 núcleos; el GEMV batch=1 es 8× más lento que la CPU por el coste de round-trip.
-- Latencia de los GEMM bf16 de Qwen3 entre 15,4 ms (o) y 168,8 ms (gate_up) para M=4096.
+- Hardware objetivo: AMD Ryzen 7 7840HS con NPU Phoenix (XDNA 1 / AIE-ML / AIE2). Los artefactos no cargan en NPU2/NPU4 (Strix, Strix Halo, Krackan), que usan AIE2P y overlays distintos.
+- Sistema operativo: Linux, con el toolchain `mlir-aie` v1.3.2 y `llvm-aie`/Peano para compilar; XRT para ejecutar.
+- VRAM: no aplica (se ejecuta en la NPU integrada, no en GPU); no se especifican requisitos de memoria del host más allá de los buffers de los tensores.
+- GPU recomendadas: no aplica; el repositorio no usa GPU.
+- Cabe en hardware consumer: sí, en portátiles y mini-PC con Ryzen 7 7840HS u otros Phoenix/Hawk Point.
+- Opciones de despliegue: ejecución directa con el runner `NpuKernel` sobre `pyxrt`/XRT; scripts `bootstrap.sh` y `setup-env.sh` para reproducir el entorno. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: GEMM int16 de 512³ a 264,7 GOPS en 16 núcleos; GEMMs bf16 de Qwen3 con latencias de 15,4 ms (o), 22,9 ms (down), 51,8 ms (qkv) y 168,8 ms (gate_up) para M=4096. El GEMV de batch=1 es 8× más lento que la CPU por el round-trip host↔NPU.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Ventaja | Limitación |
-|---|---|---|---|
-| Stack propietario AMD (Vitis AI / Ryzen AI) | Toolchain oficial | Soporte amplio, más capas y modelos | Requiere licencia, Windows y cuenta AMD |
-| `Xilinx/mlir-aie` (upstream) | Toolchain open source | Base sobre la que se construye este repo | No incluye kernels precompilados para Phoenix |
-| `tibrezus/xdna-npu-toolkit` | Repo del mismo autor | Incluye los diseños y scripts de compilación | Trabajo en curso para serving de modelo completo |
+No se dispone de modelos comparables directos en la información proporcionada, ya que se trata de un repositorio de kernels para una NPU concreta y no de un modelo de lenguaje. Como referencias del mismo ámbito (aceleración en NPU XDNA) se puede mencionar el stack propietario de AMD (Ryzen AI, con licencia y soporte en Windows), pero no se han proporcionado datos de rendimiento de ese stack en la información disponible para una comparación cuantitativa. Tampoco hay datos de otros repositorios de kernels open source para NPU XDNA en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de embeddings ni de lenguaje: son primitivas (GEMM/GEMV/fusión). El serving de modelo completo en NPU está en curso (issue #12 del repo).
-- Los artefactos están atados a NPU1 (Phoenix/Hawk Point, AIE2); no funcionan en NPU2/NPU4.
-- El GEMV batch=1 es 8× más lento que la CPU por el coste de ida y vuelta host↔NPU; la vía viable es el GEMM batcheado.
-- El compilador Peano es de un solo núcleo; el rendimiento multicolumna del diseño 4-col se logra por la topología del array, no por compilación multicore.
-- La acumulación bf16 en 28 capas degrada la similitud coseno a 0,80 en Qwen3; hay que valorar si es aceptable para la aplicación.
-- Licencia Apache-2.0, compatible con uso comercial, pero sin garantías de corrección más allá de las verificaciones publicadas.
-- Sin datos de sesgo, alucinación ni comportamiento lingüístico: no aplica al no ser un modelo generativo.
+- No es un modelo de lenguaje ni un modelo de embeddings completo: son bloques de construcción (GEMM, GEMV, fusión) y el serving de modelos completos en NPU está en curso (issue #12 del repositorio).
+- Específico de hardware: solo funciona en NPU1 (Phoenix / Hawk Point, AIE2); no carga en NPU2/NPU4 (Strix / Strix Halo / Krackan), que usan AIE2P y overlays diferentes.
+- El GEMV de batch=1 (`gemv-288`) es 8× más lento que la CPU debido al coste del round-trip host↔NPU; el camino viable es el GEMM por lotes.
+- El compilador Peano es de un solo núcleo; el diseño de 4 columnas logra el rendimiento multicolumna mediante la topología del array, no mediante un compilador multinúcleo.
+- Precisión: la acumulación bf16 a lo largo de 28 capas reduce el coseno a 0,80 (mínimo 0,73) frente a la referencia fp32; para tareas sensibles a la precisión conviene evaluar el impacto.
+- Requiere Linux y el toolchain `mlir-aie`/Peano; no hay soporte documentado para Windows ni para el stack propietario de AMD.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías de idoneidad para producción.
+- El repositorio tiene 0 descargas y 1 like en Hugging Face, por lo que el soporte de la comunidad es mínimo.
+- Riesgo de alucinación: no aplica, al no ser un modelo generativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mrtib/phoenix-npu1-iron-kernels
-- Repo del toolkit: https://github.com/tibrezus/xdna-npu-toolkit
-- Issue de serving de modelo completo: https://github.com/tibrezus/xdna-npu-toolkit/issues/12
+- Repositorio de código: https://github.com/tibrezus/xdna-npu-toolkit
+- Issue de serving de modelos completos: https://github.com/tibrezus/xdna-npu-toolkit/issues/12
 - Experimento de fusión: https://github.com/tibrezus/xdna-npu-toolkit/blob/main/iron/results/fusion-experiment.md
-- Log de investigación: https://github.com/tibrezus/xdna-npu-toolkit/issues/8
+- Registro de investigación: https://github.com/tibrezus/xdna-npu-toolkit/issues/8
 - Toolchain mlir-aie: https://github.com/Xilinx/mlir-aie
-- Toolchain llvm-aie/Peano: https://github.com/Xilinx/llvm-aie
+- Toolchain llvm-aie: https://github.com/Xilinx/llvm-aie

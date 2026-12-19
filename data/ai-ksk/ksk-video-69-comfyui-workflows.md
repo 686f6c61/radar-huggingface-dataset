@@ -2,77 +2,80 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, identificado como `AI-KSK/ksk-video-69-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 69 de la serie AI-KSK, titulado "Wan-Animate multi-LoRA stacking, and what 90% reference similarity actually costs". El autor, AI-KSK, publica aquí las notas del episodio, enlaces y fotogramas estáticos resultantes de un flujo de trabajo de generación de vídeo e imagen construido sobre ComfyUI y modelos de terceros.
+Este repositorio no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 69 de la serie AI-KSK, titulado "Wan-Animate multi-LoRA stacking, and what 90% reference similarity actually costs". Se trata de un registro de notas y fotogramas fijos que documenta cómo se probó un flujo de trabajo de vídeo e imagen generativa sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, incluyendo los ajustes empleados y los puntos de fallo encontrados.
 
-El repositorio se presenta explícitamente como un registro del proceso: qué stack se utilizó, cómo se cableó el pipeline y en qué puntos falló. No se distribuye ningún grafo de ComfyUI ejecutable ni pesos de modelos, y el autor declara no haber entrenado los modelos subyacentes ni reclamar autoría sobre ellos. Su relevancia es documental y educativa para quienes siguen la serie o quieren reproducir el experimento a partir del vídeo tutorial.
+El repositorio no redistribuye pesos, grafos de ComfyUI ni vídeo de salida; su contenido se limita a `README.md`, `episode.json` y material de apoyo descrito en la model card. Por tanto, no existe un modelo con arquitectura, parámetros o contexto que evaluar: la ficha describe el artefacto tal como está publicado y advierte de que cualquier dato técnico de inferencia debe obtenerse del walkthrough en vídeo y de los modelos de terceros referenciados.
 
-Dado que no existe un modelo con arquitectura, parámetros o pesos asociados, la mayor parte de las especificaciones técnicas solicitadas en una ficha de modelo no son aplicables y se indican como no disponibles.
+Su relevancia es documental: sirve como compañero de lectura de un tutorial sobre apilamiento de múltiples LoRA en Wan-Animate y sobre el coste real de alcanzar un 90 % de similitud con la referencia. La licencia Apache-2.0 se aplica únicamente a las notas y fotogramas del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene un modelo entrenado; documenta un flujo de trabajo sobre modelos de terceros) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles y chino (idiomas de la documentación del episodio, según las etiquetas del repositorio) |
-| Licencia | Apache-2.0 (aplica a las notas y fotogramas del repositorio; los modelos y herramientas de terceros discutidos se rigen por sus propias licencias) |
-| Formato de pesos | No disponible (no se redistribuyen pesos; el repositorio contiene documentación y fotogramas estáticos) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un flujo con Wan-Animate y nodos de ComfyUI) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
+| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI que AI-KSK no entrenó, no redistribuye y sobre los que no reclama autoría. Lo que el repositorio aporta es el registro del experimento: el stack utilizado, el cableado del pipeline y los puntos donde dejó de funcionar.
+No hay arquitectura de modelo que describir. La model card indica explícitamente que el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, que AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. El repositorio aporta únicamente el registro: qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar.
 
-El contenido distribuido se limita a `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con el vídeo, el compañero en DEV y la serie). No se incluye ningún grafo de ComfyUI, por lo que no hay entradas ni salidas declaradas que cablear. El autor advierte que la deriva de versiones de checkpoints y paquetes de nodos es la explicación por defecto cuando una reconstrucción se comporta de forma distinta a la mostrada en el vídeo.
+Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, porque no se ha entrenado ningún modelo en este repositorio. La model card señala que no se incrustan nombres de ficheros de pesos al no incluirse ningún grafo, y que el stack, los checkpoints y los paquetes de nodos son los que aparecen en pantalla en el walkthrough. Recomienda tratar la deriva de versiones como explicación por defecto cuando una reconstrucción se comporte de forma distinta.
 
 ## Capacidades
 
-- El repositorio no expone capacidades de un modelo de IA: no hay inferencia, generación de texto, código, visión ni tool calling asociados a este artefacto.
-- Documenta un flujo de trabajo de generación de vídeo e imagen basado en ComfyUI, con apilamiento de múltiples LoRA sobre Wan-Animate, tal como se describe en el título del episodio.
-- Publica notas del episodio, enlaces y fotogramas estáticos resultantes del experimento.
-- El contenido está en inglés y chino, según las etiquetas del repositorio y los recursos enlazados (vídeo en Bilibili en chino y compañero escrito en DEV.to).
-- No incluye grafo ejecutable, por lo que no se puede ejecutar ni comparar con una instalación local.
+- El repositorio no ofrece capacidades de inferencia: no incluye grafo ejecutable, pesos ni pipeline declarado de entradas y salidas.
+- Documenta un caso de apilamiento de múltiples LoRA sobre Wan-Animate en ComfyUI, con los ajustes y los puntos de fallo observados.
+- Registra el brief ejecutado, el stack nombrado en el título y los lugares donde el flujo se rompió.
+- Publica notas, enlaces y fotogramas fijos que pueden redistribuirse; el grafo queda en el walkthrough.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
+- Capacidades multilingües: la documentación está en inglés y el walkthrough en chino (Bilibili); no aplica como capacidad del modelo.
+- No hay modo de pensamiento, visión, audio ni ninguna capacidad especial de modelo.
 
 ## Casos de uso
 
-- Seguimiento del tutorial: un lector puede usar el repositorio como acompañamiento escrito del vídeo de Bilibili para reconstruir paso a paso el pipeline de Wan-Animate con apilamiento de LoRA en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Reproducción de experimentos de generación de vídeo: el registro de configuración, puntos de fallo y fotogramas sirve como referencia para quienes quieran replicar el experimento y comparar sus resultados con los del autor.
-- Estudio de límites de similitud de referencia: el episodio documenta el coste real de alcanzar un 90 % de similitud con la referencia, lo que resulta útil para calibrar expectativas en proyectos de animación o transferencia de movimiento con vídeo.
-- Diagnóstico de deriva de versiones: las notas y los problemas conocidos permiten a desarrolladores identificar por qué una reconstrucción del grafo se comporta de forma distinta a la del vídeo, atribuyéndolo a cambios en checkpoints o paquetes de nodos.
-- Referencia para documentación de experimentos: el formato del repositorio (notas, anclas en JSON, problemas conocidos, resultados reales sin limpiar) puede servir como plantilla para publicar registros de experimentos reproducibles en otros proyectos.
-- Punto de entrada a recursos relacionados: los enlaces al vídeo y al artículo de DEV.to permiten localizar la discusión técnica completa sobre Wan-Animate y el apilamiento de LoRA, útil para investigadores que evalúen ese stack antes de adoptarlo.
+- Reconstrucción guiada de un pipeline de vídeo generativo: un desarrollador puede seguir el walkthrough nodo a nodo y usar las notas del repositorio como referencia de ajustes y de puntos de fallo al montar su propia instancia de ComfyUI con Wan-Animate y LoRA apilados.
+- Diagnóstico de deriva de versiones: las notas permiten comparar el comportamiento de una reconstrucción local con el del episodio y usar los fallos documentados como lista de comprobación antes de depurar el grafo propio.
+- Evaluación del coste de similitud con la referencia: el episodio cuantifica qué implica alcanzar un 90 % de similitud con la referencia, lo que sirve para calibrar expectativas y presupuesto de cómputo en proyectos de animación con imagen de referencia.
+- Formación interna de equipos: el material sirve como caso práctico de apilamiento multi-LoRA en ComfyUI, con la ventaja de incluir los errores en lugar de una demo limpia.
+- Referencia para documentación de experimentos: el formato `README.md` más `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV, serie) puede replicarse como plantilla para registrar otros experimentos reproducibles.
+- Punto de entrada a la serie AI-KSK: los enlaces al walkthrough en Bilibili y al artículo en DEV.to permiten localizar el resto de episodios y el stack completo utilizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con el repositorio, y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload, por lo que un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no se publica ningún benchmark de tiempo de reloj con el repositorio, y que el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload, por lo que un número sin esos parámetros carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene un modelo ni un grafo ejecutable, por lo que no hay requisitos de memoria asociados.
-- GPU recomendadas: no disponible. El autor señala que lo mostrado en el vídeo depende del hardware y de las versiones utilizadas.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio en sí; para seguir el tutorial se utiliza una instalación de ComfyUI con los nodos personalizados mostrados en el vídeo.
-- Latencia y throughput estimados: no disponible. No se publica ningún benchmark de tiempo de reloj.
+- VRAM estimada para inferencia: no disponible; depende de los modelos de terceros y de la configuración del grafo, que no se distribuye.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; la model card solo indica que el rendimiento depende de la GPU, la resolución, el número de pasos y el offload.
+- Opciones de despliegue: el repositorio no es desplegable (no contiene grafo ni pesos). Para seguir el episodio se usa una instalación de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA, sino documentación de un episodio sobre un flujo de trabajo de ComfyUI, por lo que no existe una categoría de modelos comparables en la que encajarlo. Los modelos de terceros mencionados en el episodio (Wan-Animate y los LoRA apilados) se rigen por sus propias fichas y licencias, que no se detallan en la información proporcionada.
+No disponible. El artefacto es un registro documental de un episodio, no un modelo, por lo que no existe una categoría de modelos comparables. Como referencias del mismo tipo de contenido podrían citarse otros repositorios de notas de episodios de la serie AI-KSK, pero no se dispone de datos de ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar con una instalación local.
-- Todo lo mostrado en el vídeo depende del hardware y de las versiones de checkpoints y nodos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
+- No se distribuye ningún grafo, de modo que la página no se puede ejecutar ni comparar por diferencias con una instalación local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
 - Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El repositorio no redistribuye pesos de modelos ni reclama autoría sobre los modelos y herramientas de terceros discutidos, que se rigen por sus propios términos.
-- La licencia Apache-2.0 cubre únicamente las notas y fotogramas del repositorio; no debe interpretarse como una licencia sobre los modelos subyacentes.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión por parte del autor; conviene tenerlo en cuenta al evaluar el contenido promocional.
-- No hay resultados de benchmarks ni de rendimiento medido, por lo que no es posible extraer conclusiones cuantitativas sobre calidad o velocidad a partir de este repositorio.
+- El repositorio no redistribuye pesos ni reclama autoría sobre los modelos y herramientas de terceros discutidos, que se rigen por sus propios términos.
+- La licencia Apache-2.0 cubre solo las notas y los fotogramas del repositorio; el uso comercial de los modelos de terceros (Wan-Animate, LoRA y nodos de ComfyUI) debe verificarse con sus licencias originales.
+- No hay datos de sesgos, riesgo de alucinación ni limitaciones de contexto o idioma aplicables a un modelo, porque no hay modelo.
+- El repositorio incluye un bloque promocional con enlace de afiliado a la plataforma 88API; la model card declara la posible comisión por registro.
+- El repositorio no incrusta el vídeo de salida; los resultados reales solo pueden consultarse en el walkthrough enlazado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-69-comfyui-workflows
-- Vídeo tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1HXNFZZESL/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1HXnFzzEsL/
 - Compañero escrito en DEV.to: https://dev.to/ai-ksk/wan-animate-multi-lora-stacking-and-what-90-reference-similarity-actually-costs-p42
-- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3
+- Plataforma 88API (enlace de afiliado declarado en la model card): https://88api.ai/sign-up?aff=usx3

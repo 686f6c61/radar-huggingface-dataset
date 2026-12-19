@@ -36,11 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "413 Online bots - Lichess.org",
-      "url": "https://lichess.org/player/bots",
-      "snippet": "It is trained with a deep learning model based on Leela Zero and Maia2 ... https://github.com/cturan/Tony I live on a tiny VPS that I share with a mail ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,77 +2,77 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-120-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentacion que sirve como registro escrito del episodio 120 de la serie AI-KSK, titulado "Z-Image-Turbo: four-second generation and bilingual text that actually renders". El autor, AI-KSK, publica aqui las notas del episodio, los enlaces al walkthrough en video (Bilibili) y al articulo complementario en DEV.to, junto con fotogramas fijos que sobrevivieron al proceso de generacion. No se distribuyen pesos, grafos de ComfyUI ni checkpoints.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-120-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 120 de la serie AI-KSK, titulado "Z-Image-Turbo: four-second generation and bilingual text that actually renders". El autor, AI-KSK, publica aquí las notas del episodio, enlaces y fotogramas fijos resultantes de una prueba end-to-end sobre un stack abierto de vídeo e imagen basado en ComfyUI.
 
-El repositorio se presenta explicitamente como un registro reproducible de un flujo de trabajo con modelos de terceros (Z-Image-Turbo y nodos personalizados de ComfyUI), no como un artefacto ejecutable. Su valor practico es documental: conserva la configuracion, los puntos de fallo y las limitaciones observadas durante la prueba, en lugar de ofrecer una demo limpia. La licencia Apache-2.0 aplica unicamente a las notas y fotogramas; los modelos y herramientas discutidos son releases de terceros con sus propios terminos.
+El repositorio no redistribuye pesos de ningún modelo ni grafos ejecutables de ComfyUI. Los modelos de terceros mencionados (Z-Image-Turbo, nodos personalizados de ComfyUI) pertenecen a sus respectivos autores y se rigen por sus propias licencias. Lo que aporta este repositorio es el registro de qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar.
 
-Dado que no contiene pesos ni arquitectura propia, esta ficha documenta el repositorio como lo que es y marca como "no disponible" todos los parametros propios de un modelo de IA.
+Es relevante como material de referencia para desarrolladores que quieran reproducir el flujo mostrado en el walkthrough, pero no debe confundirse con un modelo desplegable: no hay arquitectura, pesos ni pipeline de inferencia asociados a este ID.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de documentacion, no es un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas del contenido del repositorio y del episodio) |
-| Licencia | apache-2.0 (solo notas y fotogramas; los modelos de terceros tienen sus propios terminos) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
+| Arquitectura | No disponible (el repositorio no contiene un modelo; es documentación de un episodio sobre modelos de terceros) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en), chino (zh) — según los metadatos del repositorio, referidos a la documentación |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | No disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no define ni entrena ningun modelo. Su contenido se limita a `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por maquina: video, companero en DEV y serie).
+No aplica. Este repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos.
 
-El episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. AI-KSK no los entrena, no redistribuye sus pesos y no reclama autoria sobre ellos. El unico material tecnico propio es la documentacion del stack utilizado, el cableado del pipeline y los puntos donde dejo de funcionar.
+El contenido del repositorio se limita a `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina: vídeo, companion en DEV, serie). No hay grafo de ComfyUI distribuido, ni ficheros de checkpoint, ni configuración de entrenamiento.
 
 ## Capacidades
 
-- Publicacion de notas de episodio con la configuracion, los puntos de fallo y los fotogramas fijos del run.
-- Enlaces a walkthrough en video (Bilibili, en chino) y articulo complementario en DEV.to (en ingles).
-- Metadatos legibles por maquina en `episode.json` (video, DEV companion, serie).
-- NO incluye grafo de ComfyUI ejecutable, pesos, checkpoints ni nodos personalizados.
-- NO permite ejecutar, entrenar ni hacer inferencia con el repositorio por si mismo.
+- Documentación del episodio 120 de la serie AI-KSK sobre generación de vídeo e imagen con ComfyUI.
+- Registro de la configuración usada, los puntos de fallo y los fotogramas fijos que sobrevivieron a la prueba.
+- Enlaces al walkthrough en vídeo (Bilibili, en chino) y al companion escrito en DEV.to (en inglés).
+- Metadatos estructurados en `episode.json` con anclas del episodio.
+- No incluye capacidades de inferencia: no hay modelo, grafo ni pipeline ejecutable en el repositorio.
 
 ## Casos de uso
 
-- Seguimiento de un episodio de la serie AI-KSK: leer el README y `episode.json` para localizar el video en Bilibili y el articulo en DEV.to, y reconstruir el pipeline en una instancia propia de ComfyUI.
-- Reproduccion de un flujo Z-Image-Turbo en ComfyUI: usar las notas del episodio como guia para cablear el stack mostrado en pantalla, ajustando rutas de modelos y versiones de nodos.
-- Analisis de puntos de fallo en pipelines de generacion de video/imagen: consultar los "known issues" del episodio para anticipar problemas de drift de versiones, dependencias de hardware y enlaces dinamicos.
-- Referencia documental para equipos que evaluan Z-Image-Turbo: el repositorio recoge el brief y los resultados observados sin presentarlos como demo limpia.
-- Base para articulos tecnicos o formacion: el README y el companion en DEV.to sirven como material de lectura ordenado sobre generacion de video en cuatro segundos y renderizado de texto bilingue.
-- Registro de trazabilidad de un experimento: `episode.json` y los fotogramas permiten citar el episodio de forma verificable en documentacion interna.
+- Reproducción de un pipeline de ComfyUI para generación de vídeo/imagen: el lector puede seguir el walkthrough y reconstruir en su propia instancia de ComfyUI las partes que necesite, ajustando rutas de modelos y versiones de nodos.
+- Estudio de puntos de fallo en stacks abiertos de vídeo: el repositorio documenta explícitamente dónde dejó de funcionar el pipeline, lo que sirve como lista de comprobación para evitar los mismos errores.
+- Referencia para integración de texto bilingüe (inglés/chino) en generación de imagen: el episodio aborda el renderizado de texto bilingüe en el modelo Z-Image-Turbo, y las notas sirven como punto de partida para evaluar esa capacidad.
+- Comparación de configuraciones de hardware y versiones: el repositorio advierte de que los resultados dependen del hardware, la resolución, el número de pasos y el offload, útil para calibrar expectativas antes de montar un stack similar.
+- Material de formación para equipos que adopten ComfyUI: las notas y el companion en DEV.to estructuran el flujo paso a paso y señalan las dependencias (build de ComfyUI y nodos personalizados mostrados en el walkthrough).
+- Punto de entrada a la serie AI-KSK: `episode.json` y el README permiten localizar el vídeo y el companion asociados para seguir otros episodios de la serie.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio README indica que no se publica ningun benchmark de wall-clock, porque el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, y una cifra sin esos parametros careceria de sentido.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con este repositorio, y que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se redistribuyen pesos ni grafo; depende del stack Z-Image-Turbo y de los nodos de ComfyUI mostrados en el walkthrough).
-- GPU recomendadas: no disponible en el repositorio; el README advierte que lo mostrado en el video depende del hardware y de las versiones.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene un modelo ni un grafo ejecutable).
+- GPU recomendadas: no disponible. La model card señala que el rendimiento depende de la GPU, la resolución, el número de pasos y el offload.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el repositorio no es ejecutable; para reproducir el pipeline hay que usar una instalacion propia de ComfyUI con los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput: no disponible; el README rechaza publicar cifras sin parametros de GPU, resolucion, pasos y offload.
+- Opciones de despliegue: el walkthrough utiliza ComfyUI con nodos personalizados; no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) porque no hay modelo que desplegar.
+- Latencia y throughput estimados: no disponible. El título del episodio menciona "four-second generation", pero la model card no publica una medición de tiempo de reloj ni las condiciones exactas de esa cifra.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, por lo que no hay comparativa de parametros, contexto, rendimiento o licencia frente a alternativas de la misma categoria. Como referencia documental, su equivalente serian otros registros de episodios de la serie AI-KSK o notas tecnicas de flujos ComfyUI, pero no se dispone de datos de esos posibles comparables en la informacion proporcionada.
+No disponible. Este repositorio no es un modelo, sino documentación de un episodio sobre modelos de terceros (Z-Image-Turbo y nodos de ComfyUI). No procede compararlo con modelos de la misma categoría porque no comparte categoría con ellos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no contiene pesos, no entrena y no permite inferencia. Cualquier expectativa de uso como modelo es incorrecta.
-- No se distribuye grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar con una instalacion local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos personalizados; el drift de versiones es la explicacion por defecto ante comportamientos distintos al reconstruir.
-- Las direcciones de video, drive y mirrors se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- La licencia Apache-2.0 cubre solo las notas y fotogramas; los modelos y herramientas de terceros (Z-Image-Turbo, nodos de ComfyUI) se rigen por sus propios terminos, que hay que revisar antes de uso comercial.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API); el autor declara que puede recibir comision por compras realizadas a traves de ese enlace.
-- Idiomas del contenido: ingles y chino; no hay traduccion al castellano en el material original.
+- El repositorio no contiene un grafo ejecutable, por lo que no puede ejecutarse ni compararse por diff con una configuración local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos personalizados; la model card advierte de que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- Las direcciones de vídeo, drive y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- Los modelos y herramientas discutidos son releases de terceros bajo sus propios términos; este repositorio no redistribuye pesos ni reclama autoría sobre ellos.
+- La licencia Apache-2.0 del repositorio cubre únicamente las notas y los fotogramas fijos, no los modelos de terceros mencionados.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación explícita de comisión; no es contenido técnico del episodio.
+- No hay datos de sesgos, alucinación ni restricciones de uso comercial asociados a este repositorio, porque no contiene un modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-120-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1O1STBBENA/
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-120-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1o1STBBEna/
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/z-image-turbo-four-second-generation-and-bilingual-text-that-actually-renders-7og
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Plataforma 88API (enlace de afiliado divulgado en la model card): https://88api.ai/sign-up?aff=usx3

@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Adaptive-Harmonic-Inkling-2-Mini es un adaptador de inferencia publicado por rapid-mlx sobre el modelo base thinkingmachines/Inkling-2-Mini, un transformer MoE de 26,4B parámetros totales y 5,4B activos. No se trata de un modelo entrenado desde cero ni de un fine-tuning con pesos nuevos: el repositorio contiene un sidecar de 4,04 MB (2.068.994 parámetros) que actúa como puente SwiGLU entre las capas L17 y L18 del modelo base, junto con plugins para SGLang, vLLM y Transformers. El objetivo es escalar el cómputo en tiempo de test sin modificar los pesos originales (deriva de pesos 0.0, cero parámetros LoRA).
+Adaptive-Harmonic-Inkling-2-Mini es un adaptador ligero (sidecar de 4,04 MB) publicado por rapid-mlx sobre el modelo base thinkingmachines/Inkling-2-Mini, un transformer MoE de 26,4B parametros totales y 5,4B activos con 24 capas fisicas y un nucleo central (L6..L17) que se itera T=3 veces, dando 48 visitas efectivas de capa. El adaptador introduce un puente SwiGLU de 2.068.994 parametros en L17→L18 que permite escalar en tiempo de inferencia la profundidad efectiva de 48 a 84 capas (T=6) sin modificar los pesos base (0,0 de deriva, sin LoRA).
 
-La propuesta técnica se apoya en la estructura del Inkling-2-Mini: 24 capas físicas con un núcleo central (L6..L17) que se repite T=3 veces, dando 48 visitas efectivas de capa. El adaptador introduce modos de ejecución que elevan ese bucle hasta T=6 (84 capas efectivas) de forma selectiva, activándolo solo cuando la convergencia del razonamiento se estanca. Se ofrecen así tres modos: phase_latch (monotónico, por defecto en una pasada), cascada armónica en dos etapas sin etiquetas y modos adaptive / fixed_t6.
+El objetivo es mejorar el rendimiento en razonamiento algoritmico, matematicas, codigo, STEM y uso de herramientas de agente sin aumentar el consumo de memoria, reutilizando los pesos existentes del modelo base. Es relevante porque demuestra que el escalado adaptativo de computo en tiempo de test (test-time compute) puede aplicarse a un modelo de 5,4B activos para competir con modelos abiertos de 12x-21x mas parametros en benchmarks como AIME, LiveCodeBench o BFCL.
 
-Es relevante ahora porque propone una vía de mejorar el razonamiento algorítmico y matemático en inferencia sin reentrenar ni duplicar pesos, manteniendo la huella de memoria del modelo base (15,7 GB en 4 bits). El autor reporta ganancias emparejadas sobre 1.675 ítems de 11 suites, con +42 victorias y 0 regresiones (McNemar p = 4,55e-13). La licencia es Apache 2.0.
+La licencia es Apache 2.0 y se distribuye con plugins out-of-tree para SGLang, vLLM y Transformers, ademas de una variante cuantizada a 4 bits en MLX para Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo central en bucle (looped transformer); adaptador SwiGLU Manifold Bridge entre L17 y L18 |
-| Parametros totales | 26,4B (modelo base); 2.068.994 en el sidecar adaptador |
-| Parametros activos | 5,4B (MoE del modelo base) |
+| Arquitectura | Transformer MoE con nucleo iterado (looped transformer), 24 capas fisicas, capas 48 efectivas (T=3) u 84 efectivas (T=6) |
+| Parametros totales | 26,4B (modelo base) + 2.068.994 del adaptador (4,04 MB) |
+| Parametros activos | 5,4B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX (variante turnkey para Apple Silicon); cuantizaciones adicionales no disponibles |
+| Tipos de cuantizacion | 4-bit MLX (variante turnkey); no disponible el resto |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo base); sidecar de 4,04 MB; plugins out-of-tree para SGLang, vLLM y Transformers; variante MLX 4-bit |
+| Formato de pesos | Adaptador sidecar de 4,04 MB sobre pesos base de thinkingmachines/Inkling-2-Mini; variante 4-bit MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un MoE de 26,4B parámetros totales con 5,4B activos y 24 capas físicas. Su núcleo central (L6..L17) se ejecuta en bucle T=3 veces, lo que equivale a 48 visitas efectivas de capa. Cada 6 capas reinicia AttnRes y cada bloque de ventana deslizante incorpora un filtro temporal ShortConvolution causal de 4 taps. Según el autor, esa combinación genera un ciclo límite con bloqueo de fase de periodo 3 (T ≡ 0 mod 3).
+El modelo base Inkling-2-Mini es un transformer MoE con atencion con reinicio (AttnRes) cada 6 capas y un filtro temporal de convolucion corta causal de 4 taps (ShortConvolution) en cada bloque de ventana deslizante. Su nucleo central L6..L17 se itera T=3 veces de forma nativa, lo que produce un ciclo limite de fase bloqueada de periodo 3 (T ≡ 0 mod 3).
 
-El adaptador no reentrena el modelo base: inserta un puente SwiGLU de 2.068.994 parámetros con KL de validación de 0,002388 nats y deriva de pesos 0.0. Sobre esa base se definen los modos de cómputo en test. En phase_latch se ejecuta Orbit-1 puro (T=3, 48 capas) durante el prefill, los primeros 768 tokens dentro de las etiquetas think y todos los tokens de respuesta final, XML y tool-call; se monitoriza el residuo de convergencia de frontera de periodo 3 (s₃ = ||h⁽³⁾ − h⁽²⁾||₂ / (||h⁽²⁾||₂ + 1e-6)) y, cuando la divergencia EMA supera τ₃ = 1,457849 (α = 0,08) tras el warmup o el bloque de pensamiento supera 2.048 tokens, se enclava de forma monotónica en Orbit-2 (T=6, 84 capas) durante el resto del bloque. La cascada armónica de dos etapas ejecuta primero Orbit-1 completo y escala a Orbit-2 solo las peticiones que terminan por longitud (finish_reason == "length"). El modo adaptive usa τ₃_fast = 1,522414 con continuación de caché de punto fijo causal de 1 paso; fixed_t6 aplica las 84 capas a todos los tokens.
+El adaptador de rapid-mlx no entrena los pesos base: inserta un puente SwiGLU de 2.068.994 parametros entre L17 y L18, con una divergencia KL de validacion de 0,002388 nats, que habilita modos de ejecucion en tiempo de test: phase_latch (latcheo monotono a Orbit-2 T=6 cuando la divergencia EMA del residual de frontera de periodo 3 supera tau3 = 1,457849), cascada armonica en dos etapas sin etiquetas, modo adaptive (T por token en {3,6}) y fixed_t6 (84 capas en cada token). El adaptador conserva salidas bit-exactas de Orbit-1 cuando no se activa el escalado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos con cómputo adaptativo en tiempo de test.
-- Razonamiento matemático de competición (AIME 2024 y 2025) y problemas STEM de nivel avanzado.
-- Generación de código algorítmico y tareas de ingeniería de software (LiveCodeBench, HumanEval+).
-- Tool calling y function calling, con soporte de tokens XML específicos (200004, 200024, 200049, 200057, 200006, 200010).
-- Uso como agente con razonamiento multi-paso y llamadas a herramientas (evaluado en BFCL v3).
-- Modo de pensamiento explícito mediante etiquetas think, con presupuesto de tokens configurable (warmup de 768 tokens, umbral de 2.048).
-- Tres modos de ejecución seleccionables: phase_latch, cascada armónica de dos etapas y adaptive / fixed_t6.
-- Compatibilidad con SGLang, vLLM y Transformers; variante MLX 4-bit para Apple Silicon.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto con razonamiento extendido y modo de pensamiento (etiquetas think).
+- Razonamiento matematico de competicion (AIME 2024/2025).
+- Generacion de codigo algoritmico (LiveCodeBench v6, HumanEval+).
+- Razonamiento STEM y cientifico de frontera.
+- Soporte de tool calling y function calling (evaluado en BFCL v3).
+- Uso en agentes con razonamiento multi-paso.
+- Escalado adaptativo de computo en tiempo de test: profundidad efectiva de 48 a 84 capas segun la dificultad del token.
+- Cascada armonica en dos etapas con escalado solo en prompts que no convergen en la primera pasada.
 
 ## Casos de uso
 
-- Razonamiento matemático en producción: el modo fixed_t6 aplica 84 capas efectivas a cada token y alcanza el 90,0% en AIME 2024 según el autor, útil para sistemas de resolución de problemas con verificación posterior.
-- Generación de código algorítmico: con 66,9% en LiveCodeBench v6 en cascada armónica, encaja en pipelines de generación de funciones y parches donde la latencia adicional del modo T=6 es aceptable.
-- Agentes con tool calling: el soporte de tokens XML y la mejora reportada de +1,43 pp en BFCL v3 en modo adaptive permiten integrarlo en orquestadores de agentes que alternan razonamiento y llamadas a herramientas.
-- Servicio de chat con razonamiento adaptativo: phase_latch mantiene el 100% de Orbit-1 en respuestas directas y solo escala cuando el bloque de pensamiento se estanca, lo que reduce coste en consultas sencillas.
-- Despliegue en Apple Silicon: la variante 4-bit MLX sirve en 15,7 GB de memoria unificada a 74,2 tok/s, adecuada para prototipado local en portátiles y estaciones Mac.
-- Evaluación e investigación de cómputo adaptativo: los plugins out-of-tree y los modos conmutables permiten experimentar con escalado de profundidad en tiempo de test sin reentrenar.
-- Procesamiento por lotes tolerante a latencia: la cascada de dos etapas ejecuta primero el modo rápido y solo reintenta las peticiones truncadas, lo que abarata el coste medio en colas de evaluación.
+- Razonamiento matematico de competicion: el modo fixed_t6 o la cascada armonica elevan AIME 2024 de 76,7% a 90,0%, adecuado para tutoria o generacion de soluciones paso a paso en problemas de olimpiada.
+- Generacion de codigo algoritmico en produccion: con 66,9% en LiveCodeBench v6 en cascada, puede integrarse en pipelines que resuelven problemas de programacion competitiva o generan funciones con verificacion posterior.
+- Agentes con tool calling: el modo adaptive mejora BFCL v3 en +1,43 pp en una sola pasada, util para asistentes que encadenan llamadas a funciones y APIs.
+- Servicio local en Apple Silicon: la variante 4-bit MLX permite servir el modelo en 15,7 GB de memoria unificada a 74,2 tok/s, adecuado para entornos de desarrollo sin GPU NVIDIA.
+- Evaluacion de tecnicas de test-time compute: el adaptador sirve como banco de pruebas para investigar latcheo de fase, cascadas sin etiquetas y escalado adaptativo de profundidad.
+- Despliegue en vLLM o SGLang: los plugins out-of-tree permiten servir el modelo con los pesos base existentes sin re-descarga, util para equipos que ya tienen Inkling-2-Mini en produccion.
+- Razonamiento STEM de frontera: el escalado a 84 capas mejora tareas de razonamiento cientifico donde el modelo base se queda corto en profundidad.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor, emparejados por uid sobre las mismas prompts (temperatura 0, plantilla de chat oficial de Inkling-2). N = 1.675 ítems en 11 suites; cascada armónica con +42 victorias y 0 regresiones (McNemar bilateral exacto p = 4,55e-13).
-
-| Benchmark | Inkling-2-Mini (48L) | Single-Pass (phase_latch / T=6) | Cascada armónica (48→84L) | DeepSeek-V4.1-Flash (552B/16B) | GLM-5.3-Flash (320B/18B) |
+| Benchmark (N = 1.675 total) | Inkling-2-Mini stock 48L | Single-Pass (phase_latch / Auto / T=6) | Cascada armonica 48→84L | DeepSeek-V4.1-Flash (552B/16B) | GLM-5.3-Flash (320B/18B) |
 |---|---|---|---|---|---|
 | Huella (activos · memoria) | 5,4B · 15,7 GB | 5,4B · 15,7 GB | 5,4B · 15,7 GB | 16B · 280 GB+ | 18B · 165 GB+ |
-| AIME 2024 (N=30) | 76,7% | 83,3% | 90,0% | 59,4% | 89,0% |
-| AIME 2025 (N=30) | 76,7% | 83,3% | 86,7% | no disponible | no disponible |
-| AIME 24+25 agrupado (N=60) | 76,7% | 83,3% | 88,3% (p=0,0156) | no disponible | no disponible |
-| LiveCodeBench v6 (N=175) | 61,1% (53,7% @8k) | 58,9% | 66,9% (p=0,002) | 49,2% | 80,5% |
-| GPQA | no disponible en el extracto | no disponible | no disponible | no disponible | no disponible |
+| AIME 2024 (N=30) | 76,7% (23/30) | 83,3% (+6,7 pp) | 90,0% (27/30, +13,3 pp) | 59,4% (Std) | 89,0% (Max) |
+| AIME 2025 (N=30) | 76,7% (23/30) | 83,3% (+6,7 pp) | 86,7% (26/30, +10,0 pp) | no disponible | no disponible |
+| AIME 24+25 agrupado (N=60) | 76,7% (46/60) | 83,3% (50/60) | 88,3% (53/60, +11,7 pp, p=0,0156) | no disponible | no disponible |
+| LiveCodeBench v6 (N=175) | 61,1% (53,7% @8k) | 58,9% (phase_latch) | 66,9% (117/175, +5,7 pp, p=0,002) | 49,2% (Std) | no disponible |
 
-El autor indica además +5,42 pp de rescate por sobre-iteración frente a T=6 forzado en MMLU-Pro Non-STEM (p = 0,0072) y 90,9% en HumanEval+ en modo fixed_t6. El resto de filas de la tabla original no están incluidas en el extracto disponible.
+En el conjunto de 11 benchmarks (N=1.675), la cascada armonica sin etiquetas logra +42 victorias frente a 0 regresiones (McNemar bilateral exacto, p = 4,55 × 10^-13) y gana 5 de 8 comparaciones directas frente a modelos abiertos 12x-21x mas grandes. En MMLU-Pro Non-STEM, el rescate por sobre-iteracion supone +5,42 pp frente a forzar T=6 (p=0,0072). En HumanEval+ el modo fixed_t6 alcanza 90,9% en una sola pasada. La cascada en dos etapas solo escala el 12,3% de los prompts que no convergen en la primera pasada.
 
 ## Requisitos de hardware
 
-- Inferencia en precisión completa del modelo base: no disponible el dato exacto; el autor cita 15,7 GB como huella de referencia en la comparativa.
-- Variante 4-bit MLX: 15,7 GB de memoria unificada en Apple Silicon, 74,2 tok/s.
-- GPU recomendadas: no especificadas por el autor; el soporte declarado es SGLang, vLLM y Transformers sobre NVIDIA GPU.
-- Cabe en GPU de consumo: la variante MLX 4-bit está pensada para Apple Silicon; no se confirma compatibilidad con GPUs de consumo NVIDIA en la información disponible.
-- Despliegue: SGLang, vLLM, Transformers y rapid-mlx (MLX 4-bit). El sidecar reutiliza los pesos existentes de thinkingmachines/Inkling-2-Mini sin re-descarga.
-- Latencia y throughput: 74,2 tok/s en la variante MLX 4-bit; sin datos de throughput para el resto de backends.
+- VRAM estimada: 15,7 GB en el modelo base de 5,4B activos; la variante 4-bit MLX requiere 15,7 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: NVIDIA con soporte para SGLang, vLLM o Transformers (A100, H100, RTX 4090 no confirmadas en la informacion disponible).
+- Cabe en GPU de consumo: la variante 4-bit MLX esta pensada para Apple Silicon; no se confirma compatibilidad con GPUs de consumo NVIDIA.
+- Opciones de despliegue: SGLang, vLLM, Transformers (plugins out-of-tree) y rapid-mlx para MLX en Apple Silicon.
+- Latencia y throughput: 74,2 tok/s en Apple Silicon con la variante 4-bit MLX; no disponible para GPU NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (total / activos) | Memoria | Contexto | AIME 2024 | LiveCodeBench v6 | Licencia |
-|---|---|---|---|---|---|---|
-| Adaptive-Harmonic-Inkling-2-Mini (cascada) | 26,4B / 5,4B | 15,7 GB | no disponible | 90,0% | 66,9% | Apache 2.0 |
-| Inkling-2-Mini (base, 48L) | 26,4B / 5,4B | 15,7 GB | no disponible | 76,7% | 61,1% | Apache 2.0 (según repo) |
-| DeepSeek-V4.1-Flash | 552B / 16B | 280 GB+ | no disponible | 59,4% | 49,2% | no disponible |
-| GLM-5.3-Flash | 320B / 18B | 165 GB+ | no disponible | 89,0% | 80,5% | no disponible |
+| Modelo | Parametros (total/activo) | Memoria | AIME 2024 | LiveCodeBench v6 | Licencia |
+|---|---|---|---|---|---|
+| Adaptive-Harmonic-Inkling-2-Mini | 26,4B / 5,4B | 15,7 GB | 90,0% (cascada) | 66,9% (cascada) | Apache 2.0 |
+| Inkling-2-Mini (stock) | 26,4B / 5,4B | 15,7 GB | 76,7% | 61,1% | no disponible |
+| DeepSeek-V4.1-Flash | 552B / 16B | 280 GB+ | 59,4% (Std) | 49,2% (Std) | no disponible |
+| GLM-5.3-Flash | 320B / 18B | 165 GB+ | 89,0% (Max) | no disponible | no disponible |
+
+El adaptador iguala o supera en AIME 2024 y LiveCodeBench v6 a modelos con 12x-21x mas parametros activos y un orden de magnitud mas de memoria, manteniendo una huella de 15,7 GB.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden del propio autor y de su evaluación emparejada; no hay verificación independiente en la información disponible.
-- El tamaño muestral de AIME es muy reducido (N=30 por año, N=60 agrupado), lo que limita la significación práctica de las diferencias.
-- El adaptador depende del comportamiento interno exacto del modelo base (reinicio de AttnRes cada 6 capas, filtro ShortConvolution de 4 taps); cambios en los pesos base invalidarían los umbrales calibrados (τ₃ = 1,457849, τ₃_fast = 1,522414).
-- El modo fixed_t6 aplica 84 capas a todos los tokens y multiplica el coste computacional por token; no es adecuado para cargas de baja latencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB (el sidecar pesa 4,04 MB); conviene validar la integridad de los artefactos antes de usarlos en producción.
-- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe fuera del inglés sin evaluación propia.
-- Longitud de contexto no disponible; el presupuesto de pensamiento se limita a 2.048 tokens antes de forzar el enclave en Orbit-2.
-- Riesgo de alucinación y sesgos del modelo base no documentados en la información proporcionada.
-- Licencia Apache 2.0 declarada, pero la cadena de modelos base y la procedencia de los pesos conviene verificarlas antes de un uso comercial.
+- El repositorio tiene 0 descargas y fue creado en diciembre de 2026; es un adaptador experimental sin validacion independiente conocida.
+- El adaptador depende completamente de los pesos base de thinkingmachines/Inkling-2-Mini; no es un modelo autonomo.
+- Los benchmarks se han evaluado con temperatura 0 y plantilla de chat oficial de Inkling-2; el rendimiento puede variar con otras configuraciones.
+- La cascada armonica requiere dos pasadas en el 12,3% de los prompts, lo que aumenta la latencia en esos casos.
+- No hay datos disponibles sobre sesgos, idiomas soportados ni longitud de contexto.
+- El modo phase_latch depende de umbrales calibrados (tau3 = 1,457849, alpha = 0,08) que pueden no generalizar a dominios distintos de los evaluados.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales no especificadas en la informacion disponible.
+- El riesgo de alucinacion no esta cuantificado en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini
-- Variante MLX 4-bit: https://huggingface.co/rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini-4bit-MLX
+- Hugging Face: https://huggingface.co/rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini
+- Variante 4-bit MLX: https://huggingface.co/rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini-4bit-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini

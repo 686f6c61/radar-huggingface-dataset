@@ -2,124 +2,126 @@
 
 ## Resumen
 
-micro-qwen4-UMoLT es un modelo de lenguaje hibrido de 15.220.082 parametros (aproximadamente 3 millones activos por token) desarrollado por el usuario olanokhin. Su proposito es generar micro-relatos cortos a partir de una orden estructurada: hasta tres palabras clave y una serie de modificadores (dialogo, final tragico, moraleja, giro argumental). Esta disenado especificamente para ejecutarse en un microcontrolador ESP32-S3 y en el navegador a traves de la plataforma TensorLupa, lo que lo convierte en un caso de estudio de inferencia en el borde (edge inference).
+micro-qwen4-UMoLT es un modelo de lenguaje hibrido de 15.220.082 parametros desarrollado por olanokhin, disenado para generar historias cortas a partir de una orden estructurada de hasta tres palabras y una serie de interruptores (dialogo, final triste, moraleja, giro argumental). Su objetivo es ejecutarse en un microcontrolador ESP32-S3 y en el navegador a traves de TensorLupa, lo que lo convierte en una pieza de investigacion sobre arquitecturas eficientes a escala minima.
 
-La arquitectura parte de la familia Qwen (concretamente de Qwen3.8-Flash-Next, cuyo codigo figura en transformers como el experimental Qwen4), pero no es una copia reducida: el autor elimino la capa de n-gramas del diseno original y la sustituyo por bucles del Mixture-of-Loops Transformer en una forma en U que Qwen no emplea, de ahi el sufijo UMoLT. Combina capas Gated DeltaNet, atencion y una mezcla de expertos en cada capa, sobre un vocabulario de 4.096 tokens y un contexto de 512 tokens.
+El modelo parte de la arquitectura de Qwen3.8-Flash-Next (conocida como Qwen4 en transformers) y sustituye la capa de n-gramas por bucles del Mixture-of-Loops Transformer en forma de U, de ahi el sufijo UMoLT. Combina capas Gated DeltaNet con atencion y una mezcla de expertos en cada capa, con un total de unos 3 millones de parametros activos por token. Se distribuye en varias variantes: base preentrenada, instruct, instruct con entrenamiento consciente de cuantizacion (QAT) y formatos empaquetados para navegador y placa.
 
-Es relevante ahora porque demuestra que un modelo con mezcla de expertos, capas de estado lineal y atencion hibrida puede caber en 8 MB en formato de 4 bits y ejecutarse en hardware de menos de un euro, manteniendo una fidelidad alta en la tarea para la que fue entrenado. La publicacion incluye pesos base, instruct, instruct con entrenamiento consciente de cuantizacion (QAT) y los binarios empaquetados para navegador y placa.
+Es relevante porque demuestra que un modelo de 15M de parametros puede aprender a seguir instrucciones estructuradas y caber en 8 MB de flash, con evaluaciones publicadas de bits por byte y de cumplimiento de orden.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaNet + atencion + Mixture-of-Experts con bucles U-MoLT 3+2 |
+| Arquitectura | Hibrida: Gated DeltaNet + atencion + Mixture-of-Experts, con bucles U-MoLT 3+2 |
 | Parametros totales | 15.220.082 |
 | Parametros activos | Aproximadamente 3 millones por token |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | f32 (original), 8 bits (navegador), 4 bits W4R (placa), con variante QAT |
+| Tipos de cuantizacion | f32, 8 bits (formato mq4w para navegador), 4 bits W4R (para placa) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, f32), .mq4w (binario del motor C, 8 bits y 4 bits W4R) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX, f32) y mq4w (imagen del motor C con merges del tokenizer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo tiene 5 capas de 192 dimensiones: Gated DeltaNet, atencion, Gated DeltaNet, Gated DeltaNet y una capa final que lee la memoria de bucle. La Gated DeltaNet usa 3 cabezas de valor de 32x32 con una cabeza de clave compartida. La capa de atencion (capa 2) tiene 4 cabezas de 64 con una sola cabeza clave-valor y sin codificacion posicional; la capa 5 lee unicamente la memoria de bucle. Cada capa incorpora una mezcla de expertos con un experto compartido y 24 expertos de 192 neuronas, activando 2 por token.
+La arquitectura consta de 5 capas de 192 neuronas de ancho: Gated DeltaNet, atencion, Gated DeltaNet, y despues Gated DeltaNet mas una capa que lee la memoria de bucle. La Gated DeltaNet usa 3 cabezas de valor de 32 x 32 con una cabeza de clave compartida. La capa de atencion (capa 2) tiene 4 cabezas de 64 y una cabeza clave-valor, sin codificacion posicional; la capa 5 solo lee la memoria de bucle. Cada capa incluye una mezcla de expertos con un experto compartido y 24 expertos de 192 neuronas, activando 2 por token. Los bucles U-MoLT 3+2 hacen que las capas 1 a 3 actuen como codificador y su salida normalizada sea la memoria de bucle del token; las capas 2 y 5 leen la memoria de bucle de tokens anteriores. En generacion se realiza una pasada por token.
 
-Los bucles U-MoLT 3+2 funcionan asi: las capas 1 a 3 actuan como codificador y su salida normalizada constituye la memoria de bucle del token; las capas 2 y 5 leen la memoria de bucle de los tokens anteriores. En generacion se realiza una sola pasada por token. El vocabulario consta de 4.096 tokens de texto, el token `<|endoftext|>` (id 0) y 31 ranuras para marcadores de orden (13 en uso). El modelo base se entreno desde cero con 514 millones de tokens de TinyStories V2; la version instruct se entreno sobre el base con 120 millones de tokens de TinyStoriesInstruct; la version QAT anadio 30 millones de tokens de entrenamiento consciente de cuantizacion para los pesos de 4 bits. Las ordenes se representan como secuencias de tokens con marcadores como `[USER]`, `[WORDS]`, `[FEATURES]`, `[DIALOGUE]`, `[BAD_ENDING]`, `[MORAL]`, `[TWIST]` y `[ASSISTANT]`.
+El preentrenamiento (`base/`) se hizo desde cero sobre 514 millones de tokens de TinyStories V2. La variante `instruct/` se entreno desde `base/` sobre 120 millones de tokens de TinyStoriesInstruct. La variante `instruct-qat/` anadio 30 millones de tokens de entrenamiento consciente de cuantizacion para los pesos de 4 bits de la placa. El vocabulario es un BPE a nivel de byte con 4.096 tokens de texto, el token `<|endoftext|>` (id 0) y 31 slots para marcadores de orden (13 usados). La orden se expresa como secuencia de tokens con marcadores como `[USER]`, `[WORDS]`, `[FEATURES]`, `[DIALOGUE]`, `[TWIST]`, `[ASSISTANT]`, no como texto de chat.
 
 ## Capacidades
 
-- Generacion de micro-relatos cortos (hasta tres palabras clave) en ingles.
-- Control condicional mediante marcadores de orden: dialogo, final tragico, moraleja y giro argumental.
-- Cierre autonomo del relato con `<|endoftext|>` en el 99,9% de los casos.
-- Tokenizacion byte-level BPE con 4.096 tokens de texto.
-- Inferencia en microcontrolador ESP32-S3 con pesos de 4 bits W4R (8 MB).
-- Inferencia en navegador mediante TensorLupa con pesos de 8 bits (15,6 MB).
-- Inspeccion paso a paso de la generacion en el estudio de TensorLupa.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al ingles.
+- Generacion de texto: escribe historias cortas en ingles a partir de una orden de hasta tres palabras.
+- Seguimiento de orden estructurada: respeta marcadores de palabras y caracteristicas (dialogo, final triste, moraleja, giro).
+- Control de finalizacion: cierra la historia con `<|endoftext|>` de forma autonoma en el 99,9% de los casos.
+- Razonamiento y codigo: no disponibles; el modelo esta especializado en narracion breve.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: modo de orden con marcadores reservados (foreshadowing y conflicto existen como marcadores pero no se entrenaron), y ejecucion en microcontrolador ESP32-S3 y en navegador via TensorLupa.
 
 ## Casos de uso
 
-- Demostracion educativa de inferencia en el borde: el modelo cabe en 8 MB y se ejecuta en un ESP32-S3, lo que permite ilustrar en un aula o taller como funciona un transformer hibrido con MoE en hardware embebido.
-- Generacion de cuentos infantiles controlados: con tres palabras y un modificador (por ejemplo, moraleja o giro), el modelo produce micro-relatos coherentes, util para juguetes interactivos o dispositivos sin conectividad.
-- Prototipado de interfaces creativas: la orden estructurada con marcadores permite construir una UI simple (tres campos de texto y cuatro interruptores) que se mapea directamente a tokens de entrada.
-- Estudio de arquitecturas hibridas: al publicar los registros de decisiones (ADR) y los scripts de entrenamiento, sirve para comparar Gated DeltaNet frente a atencion pura a escala tiny.
-- Evaluacion de QAT en modelos diminutos: la comparacion entre f32, 4 bits sin QAT y 4 bits con QAT (bpb 0,4360 frente a 0,4670 frente a 0,4467) es un caso practico para medir el impacto de la cuantizacion.
-- Juguete o dispositivo offline con narrativa generativa: un ESP32-S3 con el modelo de 4 bits puede generar un cuento nuevo por pulsacion sin conexion a red.
-- Docencia sobre mezcla de expertos: con 24 expertos de 192 neuronas y 2 activos por token, el modelo permite visualizar el enrutamiento de expertos en un panel de TensorLupa.
+- Generacion de cuentos infantiles personalizados: el modelo recibe tres palabras y caracteristicas opcionales y produce una historia breve en ingles, adecuada para aplicaciones educativas o de entretenimiento en dispositivos de bajo coste.
+- Demostracion de inferencia en microcontrolador: al caber en 8 MB en formato W4R, permite ejecutar generacion de texto en un ESP32-S3 sin conexion, util para prototipos de dispositivos interactivos.
+- Experimento educativo en navegador: la variante de 8 bits (15,6 MB) se ejecuta en TensorLupa y permite inspeccionar cada paso del modelo, ideal para docencia sobre arquitecturas hibridas y cuantizacion.
+- Investigacion sobre arquitecturas eficientes: sirve como banco de pruebas para comparar Gated DeltaNet, atencion y bucles U-MoLT a escala minima con metricas de bits por byte.
+- Evaluacion de QAT: la variante `instruct-qat/` permite estudiar como el entrenamiento consciente de cuantizacion recupera calidad en 4 bits frente a f32.
+- Generacion de datos sinteticos de texto corto: puede producir historias etiquetadas con caracteristicas controladas para aumentar datasets de narracion breve en ingles.
+- Pruebas de seguimiento de instrucciones en modelos diminutos: la metrica de palabras solicitadas encontradas (79,8% sin bonus, 99,8% con bonus) sirve para validar tecnicas de decodificacion guiada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Bits per byte (bpb) sobre historias reservadas de TinyStories V2 (menor es mejor):
+Bits por byte (bpb) en historias retenidas de TinyStories V2 (menor es mejor):
 
 | Modelo | bpb |
 |---|---|
 | base sin bucles, mismo tamano y tokens | 0,4264 |
-| base (U-MoLT 3+2) | 0,4201 |
-| instruct, media de 3 semillas | 0,4371 ± 0,0001 |
+| `base/` (U-MoLT 3+2) | 0,4201 |
+| `instruct/`, media de receta sobre 3 semillas | 0,4371 ± 0,0001 |
 
-Generacion bajo orden (receta de instruct, 3 semillas, 2.000 ordenes reservadas por semilla, temperatura 0,6, top-k 40, min-p 0,02):
+Escritura a partir de orden (`instruct/`, 3 semillas, 2.000 ordenes retenidas por semilla, temperatura 0,6, top-k 40, min-p 0,02):
 
-| Metrica | Muestreo simple | Con bonus de palabras del estudio |
+| Metrica | Muestreo simple | Con bonus de palabras del studio |
 |---|---|---|
-| Palabras solicitadas encontradas | 79,8 ± 1,1% | 99,8% |
-| Las tres palabras en un mismo relato | 48,6 ± 2,4% | 99,4 a 99,6% |
-| El modelo cerro el relato por si mismo | 99,9% | 99,9% |
+| Palabras solicitadas encontradas en la historia | 79,8 ± 1,1% | 99,8% |
+| Las tres palabras en una misma historia | 48,6 ± 2,4% | 99,4 a 99,6% |
+| El modelo termino la historia por si mismo | 99,9% | 99,9% |
 
-Cuantizacion de 4 bits (bpb del motor C sobre 2.000 historias reservadas):
+Cuantizacion de 4 bits para la placa (bpb del motor C en 2.000 historias retenidas):
 
-| | Pesos f32 | W4R, 4 bits |
+| Variante | f32 | W4R, 4 bits |
 |---|---|---|
-| instruct, sin QAT | 0,4360 | 0,4670 (+7,1%) |
-| instruct-qat | 0,4476 | 0,4467 |
+| `instruct/`, sin QAT | 0,4360 | 0,4670 (+7,1%) |
+| `instruct-qat/` | 0,4476 | 0,4467 |
 
-Ordenes sobre el modelo de 4 bits (2.000 ordenes reservadas, semillas 0, 1 y 2):
+Ordenes en el modelo de 4 bits (`instruct-qat/` con pesos W4R, mismas 2.000 ordenes retenidas, semillas 0, 1 y 2, media ± mitad del rango):
 
-| Metrica | instruct f32 | instruct-qat W4R |
+| Metrica | `instruct/`, f32 | `instruct-qat/`, W4R |
 |---|---|---|
 | Palabras solicitadas encontradas, sin bonus | 78,9 ± 0,4% | 78,4 ± 0,6% |
 | Las tres palabras, sin bonus | 46,3 ± 1,4% | 45,6 ± 1,1% |
-| Palabras encontradas, con bonus | 99,8% | 99,9% |
-| El modelo cerro el relato | 99,9% | 99,6 a 99,8% |
+| Palabras solicitadas encontradas, con bonus | 99,8% | 99,9% |
+| El modelo termino la historia por si mismo | 99,9% | 99,6 a 99,8% |
+
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 100 MB en f32 (modelo de 15,2 M de parametros); aproximadamente 15,6 MB en 8 bits y 8,0 MB en 4 bits W4R.
-- GPU recomendadas: no requiere GPU; el modelo esta pensado para CPU y microcontrolador. Cualquier GPU moderna puede ejecutarlo con holgura.
-- Cabe en GPU de consumo: si, en cualquier GPU con mas de 1 GB de memoria; tambien en CPU y en ESP32-S3.
-- Opciones de despliegue: MLX (pesos safetensors), motor C propio con formato .mq4w, TensorLupa en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: inferior a 100 MB en f32 para los pesos (el repo completo ocupa 0,2 GB); 15,6 MB en formato de 8 bits y 8,0 MB en W4R de 4 bits.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo esta pensado para ejecucion en CPU, navegador y microcontrolador, no requiere GPU dedicada.
+- Cabe en consumer GPU: si, en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: MLX (libreria declarada), motor C propio para el formato mq4w, TensorLupa en navegador, y firmware para ESP32-S3.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| micro-qwen4-UMoLT | 15,2 M (3 M activos) | 512 | Apache-2.0 | Hugging Face, GitHub |
-| TinyStories-1M (modelos de referencia del dataset) | aproximadamente 1 M | variable | variable | Hugging Face |
-| Modelos GPT-2 small | 124 M | 1.024 | MIT | Hugging Face |
+| micro-qwen4-UMoLT | 15,2M (3M activos) | 512 tokens | Apache 2.0 | Hugging Face, GitHub, TensorLupa |
+| Modelos TinyStories tipicos (p. ej. GPT-Neo pequeno) | 10M-125M | 256-512 tokens | Variable | Hugging Face |
+| Qwen3.8-Flash-Next | No disponible | No disponible | No disponible | Hugging Face (arquitectura de partida) |
 
-La comparacion directa con TinyStories-1M y GPT-2 small es orientativa: el primero es un transformer denso de un orden de magnitud menor, y el segundo es un transformer denso convencional sin MoE ni capas de estado. No se dispone de benchmarks cruzados publicados en la informacion proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse solo con TinyStories, hereda el sesgo de ese corpus sintetico.
-- Riesgo de alucinacion: bajo en el dominio de TinyStories, pero el modelo no esta disenado para generar contenido factual ni para responder preguntas.
-- Limitacion de contexto: 512 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Limitacion de idioma: solo ingles; no se ha entrenado en castellano ni en otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo no es afiliado a Qwen ni a Alibaba Cloud y el autor lo declara explicitamente.
-- Caveat para produccion: la generacion fiable de las tres palabras depende del bonus de logits que anade TensorLupa; sin ese bonus, la tasa de exito baja al 48,6% en instruct y al 45,6% en la version de 4 bits.
-- Los marcadores de anticipacion y conflicto estan reservados pero nunca vistos en entrenamiento, por lo que no deben usarse en produccion.
-- El modelo no soporta tool calling, agentes ni razonamiento multi-paso.
+- Solo soporta ingles; no hay capacidades multilingues.
+- Contexto limitado a 512 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Especializado en historias cortas de TinyStories; no es adecuado para codigo, matematicas, razonamiento general ni tareas de agente.
+- Riesgo de alucinacion y de deriva narrativa fuera del dominio de entrenamiento.
+- Los marcadores de foreshadowing y conflicto estan reservados pero no se entrenaron, por lo que no deben usarse.
+- El bonus de palabras del studio es una tecnica de decodificacion externa; sin el, la tasa de inclusion de las tres palabras cae al 48,6%.
+- La cuantizacion a 4 bits sin QAT degrada el bpb un 7,1%; se recomienda usar `instruct-qat/` para la placa.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no esta afiliado a Qwen ni a Alibaba Cloud; "Qwen" solo designa la arquitectura de partida.
+- No se han publicado benchmarks estandar, por lo que la evaluacion se limita a metricas propias del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/olanokhin/micro-qwen4-umolt
-- Repositorio GitHub: https://github.com/olanokhin/micro-qwen4-umolt
-- Registros de decisiones (ADR): https://github.com/olanokhin/micro-qwen4-umolt/tree/main/docs/adr
+- GitHub (codigo, scripts de entrenamiento y decisiones de diseno): https://github.com/olanokhin/micro-qwen4-umolt
+- Registros de decisiones de arquitectura: https://github.com/olanokhin/micro-qwen4-umolt/tree/main/docs/adr
+- TensorLupa (demo en navegador): https://tensorlupa.com
 - Paper Mixture-of-Loops Transformer: https://arxiv.org/abs/2611.34923
-- Paper TinyStories: https://arxiv.org/abs/2305.07759
+- Paper de referencia (arxiv:2305.07759): https://arxiv.org/abs/2305.07759
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
 - Dataset TinyStoriesInstruct: https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct
-- Estudio TensorLupa: https://tensorlupa.com
-- Arquitectura de referencia Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Arquitectura de partida Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

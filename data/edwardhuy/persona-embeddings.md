@@ -2,102 +2,105 @@
 
 ## Resumen
 
-Persona-embeddings (también publicado bajo el nombre Fishstick) es una familia de modelos de embeddings de frases especializada en la búsqueda de personas a partir de descripciones breves, en neerlandés e inglés. Lo desarrolla EdwardHuy (Ward Huybrechts y Raphael Hermans) como proyecto académico para la asignatura Advanced Natural Language Processing, y se distribuye en Hugging Face con licencia CC-BY-4.0 sobre el modelo base Qwen/Qwen3-Embedding-0.6B, que a su vez es Apache-2.0.
+Fishstick Belgian Persona Embeddings es un modelo de embeddings de frases (sentence-similarity) desarrollado por Ward Huybrechts y Raphael Hermans (repositorio EdwardHuy) para la asignatura Advanced Natural Language Processing. Parte de Qwen/Qwen3-Embedding-0.6B, al que se le aplica un ajuste fino con LoRA sobre consultas sinteticas del tipo "Iemand die..." / "Someone who..." generadas para el conjunto de datos NVIDIA Nemotron-Personas-Belgium. Los adaptadores LoRA se fusionan en los pesos, de modo que cada carpeta resultante es un modelo Sentence Transformers convencional.
 
-El modelo resuelve un problema concreto de recuperación semántica: dado un texto corto del tipo "Iemand die geniet van melancholieke romans" o "Someone who enjoys melancholic novels", devolver el perfil completo de la persona que encaja con esa descripción. Para ello se parte del embedding Qwen3-Embedding-0.6B (1024 dimensiones, pooling del último token, normalización L2) y se afina mediante LoRA sobre consultas sintéticas construidas a partir del dataset NVIDIA Nemotron-Personas-Belgium. Los adaptadores LoRA se fusionan en los pesos, de modo que cada carpeta resultante es un modelo Sentence Transformers estándar.
+El modelo resuelve un problema concreto: recuperar personas a partir de descripciones breves de sus intereses, trabajo o trayectoria, tanto buscando el perfil completo de una persona (query-to-profile) como buscando otras descripciones de la misma persona (query-to-query). Se distribuye en dos carpetas separadas, `nl/` para neerlandes y `en/` para ingles, entrenadas y evaluadas de forma independiente, sin mezcla entre idiomas.
 
-La relevancia actual reside en su carácter bilingüe estricto y su especialización vertical: no es un embedding generalista, sino un recuperador afinado para un dominio (perfiles de personas) y dos idiomas (nl y en), con dos prompts de instrucción fijos y una longitud máxima de secuencia de 2304 tokens. Es útil para quien necesite montar un sistema de matching de perfiles en neerlandés o inglés sin entrenar desde cero.
+Con 0,6 mil millones de parametros, 1024 dimensiones de embedding, pooling del ultimo token y normalizacion L2, es un modelo ligero y desplegable en hardware modesto. Su relevancia actual radica en que cubre un nicho poco atendido: busqueda semantica de personas en neerlandes, un idioma con escasa cobertura en modelos de embeddings especializados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) adaptado a embeddings; pooling del último token, normalización L2 |
-| Parámetros totales | 0,6 mil millones (modelo base Qwen3-Embedding-0.6B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2304 tokens (`max_seq_length` en evaluación y uso) |
-| Tipos de cuantización | no disponible (repo en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | neerlandés (nl) e inglés (en), entrenados y evaluados por separado |
-| Licencia | CC-BY-4.0 (modelo); Apache-2.0 en el modelo base |
-| Formato de pesos | safetensors (vía `sentence-transformers` y `transformers`) |
-| Dimensión del embedding | 1024 |
-| Tamaño del repo | 2,4 GB |
-| Pipeline | sentence-similarity / feature-extraction / retrieval |
-| Modelo base | Qwen/Qwen3-Embedding-0.6B |
-| Librería | sentence-transformers |
+| Arquitectura | Transformer (Qwen3-Embedding-0.6B con LoRA fusionado) |
+| Parametros totales | 0,6 mil millones (modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2304 tokens (max_seq_length) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | neerlandes (nl), ingles (en) |
+| Licencia | cc-by-4.0 y apache-2.0 |
+| Formato de pesos | safetensors |
+| Dimension de embedding | 1024 |
+| Pooling | ultimo token, normalizacion L2 |
+| Libreria | sentence-transformers |
+| Tamano del repositorio | 2,4 GB |
+| Datasets de entrenamiento | EdwardHuy/persona-queries, nvidia/Nemotron-Personas-Belgium |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning con LoRA sobre Qwen3-Embedding-0.6B, un transformer decoder-only de 0,6 mil millones de parámetros que produce embeddings de 1024 dimensiones tomando el estado oculto del último token y normalizándolo en L2. Los adaptadores LoRA se fusionan en los pesos finales, por lo que el artefacto publicado es un modelo Sentence Transformers convencional, sin dependencia de PEFT en inferencia. Hay dos carpetas independientes, `nl/` y `en/`, cada una entrenada y evaluada exclusivamente con consultas y perfiles de su propio idioma; ninguna se entrenó ni evaluó con el otro idioma.
+El modelo se construye sobre Qwen/Qwen3-Embedding-0.6B, un transformer encoder de 0,6 mil millones de parametros que produce embeddings de 1024 dimensiones mediante pooling del ultimo token y normalizacion L2. Sobre esta base se aplica un ajuste fino con LoRA (Low-Rank Adaptation) que posteriormente se fusiona en los pesos, por lo que el resultado final es un modelo estandar de Sentence Transformers sin adaptadores separados en tiempo de inferencia.
 
-Los datos de entrenamiento son el dataset EdwardHuy/persona-queries, construido a partir de NVIDIA Nemotron-Personas-Belgium: cada persona dispone de tres consultas cortas y un perfil completo por idioma. La partición train/val/test se hace por hash del UUID de la persona y es idéntica para neerlandés e inglés, de modo que ninguna persona ni su traducción cruza entre splits. El objetivo es la suma de dos pérdidas InfoNCE: (1) consulta-a-consulta simétrica, donde el positivo de una consulta es otra consulta de la misma persona, y (2) consulta-a-perfil, donde el positivo es el perfil completo de esa persona. Se usan dos prompts de instrucción fijos, `query` y `same_person`, idénticos en ambos idiomas. Detalle técnico relevante: los inputs de entrenamiento terminaban en `<|endoftext|><|im_end|>`, y los tokenizers del repo reproducen esa secuencia; combinar estos pesos con el tokenizer original de Qwen3-Embedding produce embeddings inconsistentes.
+El entrenamiento utiliza el dataset EdwardHuy/persona-queries, que contiene, por cada persona y por idioma, tres consultas cortas y un perfil completo de persona. Las personas se dividen por hash de su UUID, con la misma particion para neerlandes e ingles, de modo que ninguna persona ni su traduccion cruza entre conjuntos. La funcion objetivo combina una perdida contrastiva query-to-query con una perdida contrastiva query-to-profile, sumadas. Los dos idiomas se entrenaron y evaluaron por separado, cada uno solo con las consultas y perfiles de su propio idioma. Se definen dos prompts de instruccion (query y same_person) que se anteponen al texto de entrada segun el caso de uso. Un detalle tecnico relevante: durante el entrenamiento las entradas terminaban en `<|endoftext|><|im_end|>` y el embedding corresponde al estado oculto de ese token final; los tokenizers del repositorio anaden ambos tokens para reproducir el setup, y usar el tokenizer original de Qwen3-Embedding produciria embeddings distintos.
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos para similitud semántica y recuperación (retrieval).
-- Búsqueda consulta-a-perfil: dada una descripción breve de una persona, recupera su perfil completo.
-- Búsqueda consulta-a-consulta (`same_person`): empareja descripciones cortas distintas de la misma persona.
-- Soporte bilingüe estricto neerlandés-inglés, con modelos separados por idioma.
-- Instrucciones de prompt integradas (`query`, `same_person`) que reproducen el régimen de entrenamiento.
-- Compatible con el ecosistema `sentence-transformers` (`encode`, `similarity`, `prompt_name`).
-- Uso alternativo vía `transformers` puro con `AutoModel` y `AutoTokenizer` (subfolder por idioma, `padding_side="left"`, dtype bfloat16).
-- No soporta tool calling, function calling, agentes, visión, audio ni modos de razonamiento: es exclusivamente un modelo de embeddings.
+- Generacion de embeddings de texto para similitud semantica y recuperacion (retrieval).
+- Busqueda query-to-profile: dada una descripcion breve de una persona, recupera su perfil completo.
+- Busqueda query-to-query: dada una descripcion breve, recupera otras descripciones de la misma persona.
+- Soporte bilingue separado: neerlandes (`nl/`) e ingles (`en/`), cada uno con su propio modelo entrenado.
+- Instrucciones especificas mediante prompt_name (`query` y `same_person`) para alinear la entrada con el objetivo de recuperacion.
+- Compatible con la libreria sentence-transformers y con la API de transformers (uso manual con AutoModel y AutoTokenizer).
+- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, vision, audio, tool calling ni agentes: es exclusivamente un modelo de extraccion de caracteristicas y similitud de frases.
 
 ## Casos de uso
 
-- Búsqueda de perfiles de personas en neerlandés: indexar perfiles completos y recuperar el más afín a una descripción breve del tipo "Iemand die rechten heeft gestudeerd", usando el prompt `query` para la consulta y sin prompt para los documentos. Adecuado por el afinado específico sobre Nemotron-Personas-Belgium.
-- Deduplicación y resolución de entidades: dado un conjunto de descripciones cortas de la misma persona redactadas de forma distinta, usar el prompt `same_person` en ambos lados para agruparlas por similitud coseno.
-- Matching de candidatos en portales de empleo belgas: comparar descripciones de candidatos con descripciones de puestos o perfiles buscados, en nl o en según el idioma del anuncio.
-- Sistemas de recomendación de contactos o networking: recuperar perfiles afines a los intereses declarados por un usuario, con ventana de 2304 tokens suficiente para perfiles extensos.
-- Enriquecimiento de CRM: asignar descripciones libres de clientes a perfiles canónicos previamente indexados, en flujos batch con `sentence-transformers`.
-- Búsqueda semántica en directorios internos o bases de talento: indexar perfiles en una base vectorial y servir consultas en neerlandés o inglés con un único modelo por idioma.
-- Evaluación académica de recuperación bilingüe: replicar los experimentos de q2d y q2q con los prompts documentados y la partición por hash de UUID.
+- Busqueda de personas en directorios internos: dado un texto como "Iemand die geniet van melancholieke romans en solitaire wandelingen in de polders", el modelo recupera perfiles completos de personas cuyos intereses coinciden, gracias a la recuperacion query-to-profile entrenada con la perdida contrastiva correspondiente.
+- Deduplicacion de registros de personas: para detectar si dos descripciones breves corresponden a la misma persona, se usa el prompt `same_person` en ambos lados y se compara la similitud coseno de los embeddings de 1024 dimensiones.
+- Sistemas de recomendacion social o de networking: indexar perfiles de personas en una base vectorial y consultar con descripciones libres en neerlandes o ingles para sugerir contactos afines.
+- Enriquecimiento de bases de datos de RRHH o CRM: normalizar y agrupar descripciones heterogeneas de candidatos o clientes mediante similitud semantica sobre embeddings normalizados L2.
+- Recuperacion aumentada (RAG) sobre documentos con descripciones de personas: usar el modelo como retriever en pipelines de busqueda semantica cuando los documentos son perfiles o biografias en neerlandes o ingles.
+- Evaluacion de calidad de datos sinteticos: comparar consultas sinteticas generadas contra perfiles de referencia del dataset Nemotron-Personas-Belgium para medir cobertura y coherencia de las descripciones.
+- Clasificacion y clustering de perfiles: agrupar personas por afinidad de intereses o trayectoria profesional calculando distancias entre embeddings, util para segmentacion de audiencias.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (MRR@10, evaluación por idioma y separada):
+Los resultados publicados en la model card son metricas de recuperacion MRR@10 sobre los conjuntos de evaluacion propios:
 
-| Carpeta | Idioma | Run de entrenamiento | Objetivo | q2d MRR@10 | q2q MRR@10 |
+| Carpeta | Idioma | Ejecucion de entrenamiento | Objetivo | q2d MRR@10 | q2q MRR@10 |
 |---|---|---|---|---:|---:|
-| `nl/` | Neerlandés | `qwen-lora-mixed-nl-seed42` | query-to-query + query-to-profile (InfoNCE) | 0,811 | 0,031 |
-| `en/` | Inglés | `qwen-lora-mixed-en-seed42` | query-to-query + query-to-profile (InfoNCE) | 0,858 | 0,052 |
+| `nl/` | Neerlandes | qwen-lora-mixed-nl-seed42 | contrastiva query-to-query + query-to-profile | 0,811 | 0,031 |
+| `en/` | Ingles | qwen-lora-mixed-en-seed42 | contrastiva query-to-query + query-to-profile | 0,858 | 0,052 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) ni métricas adicionales como Recall@k o nDCG.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MTEB, etc.) en la informacion disponible. Los valores q2q MRR@10 son notablemente bajos en ambos idiomas, lo que indica que la tarea query-to-query es considerablemente mas dificil que la query-to-profile.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, los 0,6 mil millones de parámetros ocupan aproximadamente 1,2 GB de pesos; con overhead de activaciones y tokenizer, un entorno de 2-3 GB de VRAM es suficiente para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060/4060, RTX 4090, A100 y H100 son válidas. Para indexación a gran escala conviene A100/H100 por throughput.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con 4 GB o más; también es viable en CPU para volúmenes moderados.
-- Opciones de despliegue: `sentence-transformers` (recomendado), `transformers` con `AutoModel`/`AutoTokenizer`, y servicios de embeddings compatibles con el endpoint estándar (el repo incluye el tag `endpoints_compatible`). No se documentan variantes GGUF ni soporte explícito de llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 0,6 mil millones de parametros, la inferencia en bfloat16 requiere aproximadamente 1,2-1,5 GB de VRAM; en fp32, alrededor de 2,4 GB. El repositorio completo ocupa 2,4 GB porque incluye las dos carpetas de idioma.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060 (12 GB), RTX 4070, RTX 4090 o incluso GPUs con 4-6 GB de VRAM pueden ejecutar el modelo. En entornos de servidor, A100 o H100 son innecesarias pero compatibles.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos 4 GB de VRAM, y tambien en CPU para cargas por lotes pequenas.
+- Opciones de despliegue: sentence-transformers (recomendado, con soporte de prompt_name), transformers (AutoModel + AutoTokenizer con pooling manual del ultimo token), y despliegue como endpoint compatible de Hugging Face. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI, aunque al ser un transformer estandar de 0,6B podria adaptarse.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Nota de despliegue: usar `snapshot_download` con `allow_patterns` para descargar solo la carpeta del idioma deseado y reducir el almacenamiento a la mitad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| EdwardHuy/persona-embeddings | 0,6 B | 2304 tokens | nl, en (separados) | CC-BY-4.0 | Afinado con LoRA para retrieval de personas; q2d MRR@10 0,811 (nl) y 0,858 (en) |
-| Qwen/Qwen3-Embedding-0.6B | 0,6 B | no disponible en la información | multilingüe (según modelo base) | Apache-2.0 | Modelo base generalista; sin métricas específicas de personas en esta ficha |
-| Alternativas de embeddings multilingües de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| EdwardHuy/persona-embeddings (`nl/`) | 0,6B | 2304 tokens | nl | cc-by-4.0 / apache-2.0 | Ajuste LoRA especifico para personas en neerlandes; q2d MRR@10 0,811 |
+| EdwardHuy/persona-embeddings (`en/`) | 0,6B | 2304 tokens | en | cc-by-4.0 / apache-2.0 | Ajuste LoRA especifico para personas en ingles; q2d MRR@10 0,858 |
+| Qwen/Qwen3-Embedding-0.6B | 0,6B | no disponible en la informacion proporcionada | multilingue | no disponible en la informacion proporcionada | Modelo base sin ajuste para personas; no se han publicado metricas comparativas en esta ficha |
+| Otros modelos de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+
+La comparativa con alternativas de la misma categoria (modelos de embeddings de ~0,6B para recuperacion) no esta disponible en la informacion proporcionada, salvo la referencia al modelo base Qwen3-Embedding-0.6B.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: está afinado para retrieval de personas; su rendimiento en tareas generales de similitud semántica no está documentado y puede degradarse respecto al modelo base.
-- Idiomas estrictamente separados: `nl/` no se entrenó ni evaluó en inglés y `en/` no se entrenó ni evaluó en neerlandés; mezclar idiomas entre consulta y documento no está soportado por el diseño.
-- Dependencia del tokenizer: usar el tokenizer original de Qwen3-Embedding en lugar del incluido en el repo produce embeddings que no coinciden con el régimen de entrenamiento.
-- Dependencia de los prompts: `query` y `same_person` son parte del contrato de uso; omitirlos o cambiarlos altera los resultados.
-- Límite de 2304 tokens: perfiles más largos se truncan; no hay soporte documentado para contextos mayores.
-- q2q con MRR@10 muy bajo (0,031 en nl, 0,052 en en): la búsqueda consulta-a-consulta es claramente más débil que la consulta-a-perfil y no debería usarse como componente principal en producción.
-- Riesgo de sesgo: los datos provienen de perfiles sintéticos de Bélgica (Nemotron-Personas-Belgium); pueden heredar sesgos de composición demográfica, geográfica y lingüística del dataset sintético.
-- Riesgo de alucinación no aplica en sentido generativo (no genera texto), pero sí de falsos positivos en el ranking de recuperación.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; el modelo base Qwen3-Embedding-0.6B es Apache-2.0, por lo que conviene revisar ambas condiciones al redistribuir.
-- Madurez: repo con 0 descargas y 1 like en el momento de la consulta, creado el 26 de noviembre de 2026; no hay evidencia de uso en producción ni mantenimiento continuado.
-- Sin datos de benchmarks frente a alternativas ni de latencia/throughput; la evaluación en producción requeriría una validación propia.
+- Los dos modelos estan entrenados y evaluados solo en su propio idioma: `nl/` no fue entrenado ni evaluado en ingles y viceversa. Usar la carpeta equivocada degradara la recuperacion.
+- El rendimiento query-to-query es bajo (MRR@10 de 0,031 en neerlandes y 0,052 en ingles), por lo que la busqueda entre descripciones breves de la misma persona no es fiable para produccion sin validacion adicional.
+- El modelo esta especializado en personas belgas y en el dominio del dataset Nemotron-Personas-Belgium; su generalizacion a otras poblaciones, dominios o estilos de descripcion no esta documentada.
+- Riesgo de sesgos: los datos de entrenamiento son sinteticos y derivados de un dataset de personas de Belgica, lo que puede introducir sesgos demograficos o culturales propios del dataset.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero la recuperacion puede devolver coincidencias semanticas espurias cuando las descripciones son ambiguas.
+- Restricciones de licencia: el modelo declara dos licencias (cc-by-4.0 y apache-2.0); conviene verificar que licencia aplica a cada componente (pesos base frente a adaptadores) antes de uso comercial.
+- Caveat tecnico critico: si se combinan estos pesos con el tokenizer original de Qwen3-Embedding en lugar de los tokenizers del repositorio, los embeddings no coinciden con el setup de entrenamiento porque falta el token `<|im_end|>` final.
+- Los prompts `query` y `same_person` son parte del setup de entrenamiento y evaluacion; omitirlos o cambiarlos altera el comportamiento del modelo.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EdwardHuy/persona-embeddings
+- Hugging Face: https://huggingface.co/EdwardHuy/persona-embeddings
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
 - Dataset de consultas: https://huggingface.co/datasets/EdwardHuy/persona-queries
 - Dataset de personas: https://huggingface.co/datasets/nvidia/Nemotron-Personas-Belgium
-- Repositorio del proyecto: https://github.com/schwaartz/persona-embeddings
+- Repositorio GitHub: https://github.com/schwaartz/persona-embeddings
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Schwaartz/persona-sea

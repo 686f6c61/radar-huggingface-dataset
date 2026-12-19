@@ -2,87 +2,87 @@
 
 ## Resumen
 
-AniMos Apex (Experimental) es un ajuste fino de parámetros completos del modelo de difusión text-to-image MOSS-Image-heal, desarrollado por el usuario kefallrain. Su objetivo es construir una base de ilustración anime 2D de propósito general que conserve las capacidades del modelo original: prompting en lenguaje natural, composición multi-personaje y renderizado de texto en chino e inglés. El modelo se publica como una instantánea experimental de entrenamiento, no como una versión final.
+AniMos Apex (Experimental) es un ajuste fino completo (full-parameter finetune) del modelo de difusion MOSS-Image-heal, desarrollado por el usuario kefallrain. Su objetivo es crear una base generalista de ilustracion anime 2D que conserve las capacidades de MOSS-Image: prompting en lenguaje natural, composicion de multiples personajes y renderizado de texto en chino e ingles, con un estilo visual orientado hacia un conjunto seleccionado de ilustradores.
 
-El repositorio contiene un único checkpoint correspondiente al final de la etapa 1 (adaptación amplia al dominio anime), tras 2.814 pasos de entrenamiento. Cada archivo almacena los pesos EMA del transformer en BF16, con un tamaño aproximado de 10,2 GB. La arquitectura subyacente es la de MOSS-Image, un modelo de difusión para generación de imágenes a partir de texto.
+El repositorio contiene todos los snapshots intermedios del entrenamiento (5.694 pasos en total, repartidos en dos fases), lo que lo convierte en un recurso util tanto para evaluar la evolucion del ajuste fino como para seleccionar el checkpoint mas adecuado segun el resultado deseado (proporciones mas naturales en el paso 5.294 frente a un estilo mas marcado en el paso 5.694).
 
-La relevancia de esta ficha es limitada por su carácter experimental: los checkpoints pueden reemplazarse o retirarse, y no hay datos publicados de benchmarks ni de composición del dataset de entrenamiento. Para versiones terminadas, el autor remite a kefallrain/AniMos-v2. La licencia Apache-2.0 se hereda de OpenMOSS-Team/MOSS-Image-Base.
+Se distribuye en formato safetensors (pesos EMA del transformer en BF16, unos 10,2 GB por checkpoint) bajo licencia Apache 2.0, e incluye instrucciones detalladas para su uso en ComfyUI con el nodo `UNETLoader`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion text-to-image (MOSS-Image); transformer con proyecciones de atencion q, k y v separadas |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible; checkpoint publicado en BF16 |
-| Idiomas soportados | prompting en lenguaje natural; renderizado de texto en chino e ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (un unico archivo de ~10,2 GB con pesos EMA del transformer en BF16) |
+| Arquitectura | Modelo de difusion text-to-image (transformer tipo DiT, segun la nomenclatura `SkipLayerGuidanceDiTSimple` y las proyecciones de atencion `q`/`k`/`v` separadas) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (el prompt se procesa mediante un text encoder externo, no incluido en el repo) |
+| Tipos de cuantizacion | No disponible; los checkpoints publicados estan en BF16 |
+| Idiomas soportados | Chino e ingles (renderizado de texto en chino/ingles segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (EMA del transformer en BF16, ~10,2 GB por snapshot) |
 
 ## Arquitectura y entrenamiento
 
-AniMos Apex es un ajuste fino de parámetros completos (full-parameter finetune) sobre MOSS-Image-heal, que a su vez deriva de OpenMOSS-Team/MOSS-Image-Base. Se trata de un modelo de difusión para generación de imágenes condicionada por texto, no de un modelo de lenguaje. Una particularidad técnica relevante es que las proyecciones de atención se almacenan como tensores `q`, `k` y `v` separados, en lugar del tensor `qkv` fusionado que usan los archivos de la carpeta `comfyui/` de MOSS-Image-heal, lo que afecta a la forma de cargar el checkpoint.
+AniMos Apex es un ajuste fino de parametros completos sobre KBlueLeaf/MOSS-Image-heal. La model card indica que el transformer almacena las proyecciones de atencion como tensores `q`, `k` y `v` separados, en lugar del tensor `qkv` fusionado que usan los archivos de `comfyui/` del modelo base. El entrenamiento se dividio en dos fases: una primera etapa (hasta el paso 2.814) de adaptacion amplia al dominio anime y una segunda etapa de refinamiento estilistico ponderado hacia cinco ilustradores seleccionados (`club3`, `kook`, `asanagi`, `yumesaki eden`, `nae-nae`).
 
-El entrenamiento se organiza por etapas. El único checkpoint publicado corresponde al final de la etapa 1 (adaptación amplia al dominio anime) tras 2.814 pasos, y los pasos se cuentan desde el inicio del ajuste. No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas adicionales más allá de la herencia de las capacidades del modelo base.
+Los datos de entrenamiento, el numero de tokens o imagenes y la composicion exacta del dataset no se detallan en la informacion disponible. La model card si documenta que en la segunda fase se incorporaron progresivamente imagenes de los ilustradores seleccionados, las ocho palabras de formato (`Galgame CG.`, `Tachie.`, `Light novel illustration.`, `Anime screenshot.`, `Character sheet.`, `Webtoon.`, `Manga page.`, `Chibi.`), captions con personajes conocidos y su serie, captions cortas en formato tag-list, frases de una sola linea, captions en chino, entrenamiento del prompt vacio y captions que comienzan con etiquetas de calidad comunes. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image orientada a ilustración anime 2D.
-- Prompting en lenguaje natural, con buen rendimiento documentado con prompts largos y descriptivos.
-- Composición multi-personaje, capacidad heredada de MOSS-Image.
-- Renderizado de texto en chino e inglés dentro de la imagen generada.
-- Integración con ComfyUI mediante `UNETLoader` y la cadena de nodos del modelo base.
-- Estilización consistente cuando el prompt comienza con `anime illustration,`.
-- No se documentan capacidades de tool calling, agentes, visión de entrada ni audio, por tratarse de un modelo de generación de imágenes.
+- Generacion de imagenes text-to-image en estilo ilustracion anime 2D.
+- Prompting en lenguaje natural: frases completas, listas cortas de etiquetas o frases en chino.
+- Composicion de multiples personajes.
+- Renderizado de texto en chino e ingles (con limitaciones, ver seccion de limitaciones).
+- Control de estilo mediante nombres de ilustrador al inicio del prompt (`Art by <name>.`).
+- Control de formato mediante palabras clave al inicio del prompt (`Galgame CG.`, `Tachie.`, `Character sheet.`, etc.).
+- Reconocimiento de personajes conocidos mediante la sintaxis `<Character> from <Series>` (por ejemplo, `Rem from Re:Zero`).
+- Integracion en ComfyUI mediante `UNETLoader` y la cadena de nodos del modelo base.
+- No dispone de tool calling, agentes, vision de entrada ni modo de razonamiento, al ser un modelo de generacion de imagen.
 
 ## Casos de uso
 
-- Producción de ilustraciones anime para proyectos personales o editoriales: el modelo genera imágenes 2D en estilo anime a partir de descripciones largas, adecuado para bocetos y arte conceptual.
-- Creación de personajes consistentes en composiciones multi-personaje: la herencia de MOSS-Image permite describir varias figuras en un mismo prompt, útil para ilustraciones de grupo o escenas narrativas.
-- Generación de carteles o portadas con texto en chino o inglés: el modelo conserva la capacidad de renderizar texto dentro de la imagen, útil para materiales promocionales bilingües.
-- Prototipado rápido en ComfyUI: al cargarse como `diffusion_models` con `UNETLoader`, se integra en flujos de trabajo existentes para iterar sobre variaciones de estilo.
-- Exploración de estilos para pipelines de arte: sirve como base experimental para evaluar la adaptación al dominio anime antes de migrar a AniMos-v2 en producción.
-- Investigación sobre ajuste fino de modelos de difusión: al ser un snapshot intermedio con pesos EMA, permite estudiar la evolución del entrenamiento y comparar etapas.
-- Generación de material de referencia para animación: las ilustraciones 2D pueden servir como referencia visual en preproducción.
+- Generacion de ilustraciones para novelas ligeras: el modelo admite la palabra de formato `Light novel illustration.` al inicio del prompt, lo que permite producir imagenes de portada o interiores con coherencia estilistica.
+- Diseno de personajes para juegos visuales: con `Tachie.` y `Character sheet.`, se pueden generar hojas de personaje y retratos de estilo galgame para prototipado rapido.
+- Creacion de assets para proyectos de anime o manga independiente: las palabras `Anime screenshot.` y `Manga page.` permiten generar paneles o fotogramas de referencia con prompt en lenguaje natural.
+- Produccion de ilustraciones con estilo de autor especifico: mediante `Art by <name>.` al inicio del prompt se puede dirigir el resultado hacia uno de los cinco ilustradores entrenados (`club3`, `kook`, `asanagi`, `yumesaki eden`, `nae-nae`), util para explorar direcciones artisticas antes de contratar a un ilustrador.
+- Prototipado en pipelines de ComfyUI: al cargarse con `UNETLoader` y seguir la configuracion documentada (euler/simple, 50 pasos, CFG 3.0, shift 5.0, `SkipLayerGuidanceDiTSimple` en capa 22, resolucion 896x1152 o 1152x896), se puede integrar en flujos de trabajo automatizados de generacion de imagenes.
+- Generacion de imagenes con personajes reconocibles: la sintaxis `<Character> from <Series>` permite crear fan art o ilustraciones de personajes existentes sin necesidad de describir su apariencia completa.
+- Experimentacion e investigacion sobre ajuste fino de modelos de difusion: al conservar todos los snapshots (pasos 2.814, 3.694, 4.094, 4.494, 4.894, 5.294 y 5.694), el repositorio sirve para estudiar el efecto de cada fase de entrenamiento sobre el estilo y la calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparativas visuales cualitativas entre los checkpoints de los pasos 5.294 y 5.694 con los mismos prompts y semillas, pero no ofrece metricas numericas (FID, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en BF16 ocupa ~10,2 GB solo para el transformer; sumando el text encoder y el VAE, se requiere una GPU con al menos 16-24 GB de VRAM para inferencia en BF16.
-- GPU recomendadas: A100, H100 o RTX 4090 para BF16; GPUs con 16 GB (RTX 4080, RTX 3090) pueden ser suficientes según la cadena de nodos y la resolución.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) y RTX 3090 (24 GB); en GPUs de 16 GB o menos puede requerir cuantización u optimizaciones no documentadas.
-- Opciones de despliegue: ComfyUI mediante `UNETLoader` y la cadena de nodos de AniMos-v2; no se documentan otros entornos (vLLM, llama.cpp, Ollama, TGI no aplican a un modelo de difusión).
-- Latencia y throughput: no disponibles.
+- Cada checkpoint del transformer pesa aproximadamente 10,2 GB en BF16, por lo que la VRAM necesaria para inferencia sera al menos de ese orden, mas la memoria del text encoder y del VAE (no incluidos en el repositorio).
+- No se especifican GPU recomendadas en la informacion disponible.
+- El modelo base MOSS-Image-heal y la cadena de nodos de ComfyUI sugieren que se puede ejecutar en GPU de consumo con VRAM suficiente (no se confirma el modelo concreto).
+- Opciones de despliegue documentadas: ComfyUI mediante `UNETLoader`, con la cadena de nodos del modelo base MOSS-Image-heal. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion).
+- Latencia y throughput estimados: no disponibles. Los ajustes de inferencia documentados son 50 pasos, CFG 3.0, shift 5.0 y resolucion 896x1152 o 1152x896.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AniMos Apex (Experimental) | no disponible | no aplica | sin benchmarks publicados | Apache-2.0 | Hugging Face, snapshot experimental |
-| MOSS-Image-heal (base) | no disponible | no aplica | no disponible en esta ficha | no disponible | Hugging Face |
-| AniMos-v2 (mismo autor) | no disponible | no aplica | no disponible en esta ficha | no disponible | Hugging Face, version terminada |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| AniMos Apex (Experimental) | No disponible | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (kefallrain/AniMos-Apex-experimental) |
+| MOSS-Image-heal (modelo base) | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face (KBlueLeaf/MOSS-Image-heal) |
+| AniMos v2 | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face (kefallrain/AniMos-v2) |
 
 ## Limitaciones y advertencias
 
-- Carácter experimental: los checkpoints pueden reemplazarse o eliminarse; no es una versión estable para producción.
-- Con prompts muy cortos, el modelo puede derivar hacia un aspecto pictórico o fotográfico; se recomienda iniciar el prompt con `anime illustration,`.
-- Funciona mejor con prompts largos y descriptivos; los prompts escuetos degradan la consistencia del estilo.
-- No se documentan sesgos conocidos, pero al ser un ajuste sobre un modelo base sin dataset publicado, no es posible evaluar sesgos de representación.
-- Riesgo de alucinación visual: como todo modelo generativo de imágenes, puede producir anatomía, texto o composiciones incorrectas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base; conviene verificar las condiciones de MOSS-Image-Base y MOSS-Image-heal.
-- Solo un checkpoint disponible (etapa 1); no hay garantía de calidad en otras fases del entrenamiento.
-- El formato de atención con tensores `q`, `k`, `v` separados exige usar la cadena de nodos adecuada; cargarlo con los archivos `comfyui/` del modelo base puede fallar.
+- Sesgo de proporcion corporal: las figuras tienden a salir con pecho grande, y el paso 5.694 junto con los nombres de ilustrador acentuan este sesgo, a veces hasta proporciones no naturales. Incluir en el prompt indicaciones como `small breasts` o `slim` ayuda; el paso 5.294 es la opcion mas contenida.
+- La ropa puede resultar mas reveladora de lo solicitado en el prompt; conviene describir la vestimenta cuando sea relevante.
+- Los letreros y textos en fondos suelen salir corruptos, y algunas imagenes incluyen una firma garabateada.
+- Las manos y las extremidades superpuestas siguen fallando en poses de accion.
+- Prompts muy cortos como `A woman.` son inestables en el paso 5.694.
+- Riesgo de alucinacion visual y de artefactos en detalles finos, comun en modelos de difusion.
+- La model card no documenta sesgos adicionales ni limitaciones de idioma mas alla del renderizado de texto en chino e ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y cumplimiento de las condiciones de la licencia; no obstante, se recomienda verificar la licencia del modelo base MOSS-Image-heal antes de uso comercial.
+- El repositorio es experimental y conserva todos los snapshots; no se garantiza la estabilidad de los resultados entre versiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kefallrain/AniMos-Apex-experimental
-- Modelo base (MOSS-Image-heal): https://huggingface.co/KBlueLeaf/MOSS-Image-heal
-- Versión terminada AniMos-v2: https://huggingface.co/kefallrain/AniMos-v2
-- Modelo original (MOSS-Image-Base): https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Modelo base MOSS-Image-heal: https://huggingface.co/KBlueLeaf/MOSS-Image-heal
+- Checkpoints anteriores AniMos v2: https://huggingface.co/kefallrain/AniMos-v2

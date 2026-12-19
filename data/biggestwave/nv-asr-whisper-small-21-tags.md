@@ -1,119 +1,93 @@
 # BiggestWave/NV-ASR-Whisper-Small-21-Tags
 
 ## Resumen
+NV-ASR-Whisper-Small-21-Tags es un ajuste fino de openai/whisper-small desarrollado por BiggestWave que realiza transcripcion de voz enriquecida con etiquetas paralinguisticas y no verbales en una sola pasada. A diferencia de un ASR convencional, que solo transcribe palabras, este modelo inserta etiquetas inline que describen como se dice el contenido: susurros, risas, llanto, gritos, toses, suspiros y otros eventos vocales. El modelo cubre 21 etiquetas WESR-21, divididas en 6 spans continuos y 15 eventos discretos, y opera en ingles y chino con enrutamiento automatico de idioma.
 
-NV-ASR-Whisper-Small-21-Tags es un modelo de reconocimiento automático del habla (ASR) desarrollado por BiggestWave, obtenido mediante ajuste fino del checkpoint `openai/whisper-small`. Su particularidad es que no se limita a transcribir palabras: en una sola pasada genera texto con etiquetas en línea que describen características paralingüísticas y eventos no verbales (susurros, risas, llanto, gritos, toses, suspiros, canto, etc.), siguiendo el esquema WESR-21 de 21 etiquetas.
+Con 241,8 millones de parametros y una ventana de audio de 30 segundos, el modelo mantiene el coste computacional de Whisper-small, lo que lo hace desplegable en hardware modesto. Su interes practico radica en que elimina la necesidad de un segundo modelo tagger o de un pipeline de postprocesado: el texto y las anotaciones salen juntos en la misma salida. La licencia MIT y la compatibilidad con la API estandar de `transformers` facilitan su integracion en produccion.
 
-El modelo es bilingüe inglés-chino, con enrutamiento automático de idioma o selección explícita, y mantiene el tamaño compacto de Whisper-small (aproximadamente 241,8 millones de parámetros), lo que permite ejecutarlo en hardware modesto. Su relevancia radica en que integra transcripción y etiquetado acústico en un único modelo, sin necesidad de un segundo tagger ni de un pipeline de postprocesado.
+## Especificaciones tecnicas
 
-La ficha se basa únicamente en la información publicada en Hugging Face y en la model card del autor; los datos no presentes se indican como no disponibles.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder de tipo Whisper (fine-tuning de `openai/whisper-small`) |
-| Parámetros totales | 241.779.456 (según metadatos del Hub) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de Whisper-small; no se especifica en la model card) |
-| Tipos de cuantización | No disponible (pesos en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | Inglés (en) y chino (zh), con enrutamiento automático o selección explícita |
+| Arquitectura | Whisper (encoder-decoder transformer) |
+| Parametros totales | 241.779.456 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | audio de hasta 30 s por chunk (16 kHz mono) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería `transformers`) |
-| Tamaño del repositorio | 1,0 GB |
-| Pipeline | automatic-speech-recognition |
-| Modelo base | openai/whisper-small |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo parte de openai/whisper-small, un transformer encoder-decoder disenado para reconocimiento automatico del habla. El ajuste fino anade la capacidad de emitir etiquetas WESR-21 dentro del texto generado: 6 spans continuos (`singing`, `whispering`, `crying`, `shouting`, `laughing`, `panting`) y 15 eventos discretos (`cough`, `laughs`, `sigh`, `clear_throat`, `cry`, `scream`, `inhale`, `breathing`, `crowd_laughter`, `chuckle`, `exhale`, `giggle`, `roar`, `shout`, `sobbing`).
 
-El modelo parte de `openai/whisper-small`, un transformer encoder-decoder diseñado para ASR, y lo ajusta con un vocabulario ampliado: se añaden tokens dedicados para las etiquetas paralingüísticas WESR-21, de modo que la transcripción y la predicción de etiquetas se entrenan conjuntamente. El entrenamiento refuerza con peso extra los tokens de etiqueta y de frontera, y aplica muestreo equilibrado entre fuentes y etiquetas.
-
-Los datos de entrenamiento son corpus curados de habla y eventos vocales en inglés y chino que cubren habla susurrada, canto, habla gritada o airada, llanto/risa y eventos no verbales, junto con anclas de ASR limpio procedentes de corpus públicos. La aumentación es "veraz": los ejemplos sintéticos concatenan únicamente enunciados completos o eventos aislados reales del mismo idioma o eventos neutros al idioma, y las etiquetas siempre coinciden con el audio, sin fronteras de span fabricadas.
-
-Como innovación destacable, el autor aplica un *checkpoint soup*: promedia varios checkpoints ajustados de iteraciones sucesivas en un único conjunto de pesos para estabilizar el comportamiento en la cola larga de etiquetas. No se documentan datos sobre número total de tokens de entrenamiento ni sobre uso de RLHF o DPO.
+El autor menciona el uso de un "checkpoint soup": varios checkpoints ajustados de Whisper-small se promedian en un unico conjunto de pesos para estabilizar el rendimiento en la cola larga de etiquetas. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La evaluacion se realiza sobre WESR-Bench, un conjunto congelado de 927 enunciados en ingles y chino (2,29 horas) con anotaciones inline WESR-21.
 
 ## Capacidades
-
-- Transcripción ASR en inglés y chino con etiquetado paralingüístico integrado en una sola pasada.
-- Detección de 6 spans continuos: `<singing>`, `<whispering>`, `<crying>`, `<shouting>`, `<laughing>`, `<panting>`.
-- Detección de 15 eventos discretos: `[cough]`, `[laughs]`, `[sigh]`, `[clear_throat]`, `[cry]`, `[scream]`, `[inhale]`, `[breathing]`, `[crowd_laughter]`, `[chuckle]`, `[exhale]`, `[giggle]`, `[roar]`, `[shout]`, `[sobbing]`.
-- Enrutamiento automático de idioma EN/ZH o selección explícita.
-- Salida en texto plano con etiquetas en línea, compatible con la API estándar de `transformers`.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de salida ni modo de razonamiento.
+- Transcripcion de voz bilingue (ingles y chino) con seleccion automatica o explicita de idioma.
+- Deteccion y anotacion inline de 21 etiquetas paralinguisticas y no verbales en una sola pasada.
+- Spans continuos: `singing`, `whispering`, `crying`, `shouting`, `laughing`, `panting`.
+- Eventos discretos: `cough`, `laughs`, `sigh`, `clear_throat`, `cry`, `scream`, `inhale`, `breathing`, `crowd_laughter`, `chuckle`, `exhale`, `giggle`, `roar`, `shout`, `sobbing`.
+- Salida en texto plano con etiquetas inline, sin pipeline adicional de postprocesado.
+- Compatible con la API estandar de `transformers` y con endpoints de Hugging Face.
+- No se documentan capacidades de tool calling, agentes, vision ni audio beyond ASR en la informacion disponible.
 
 ## Casos de uso
-
-- Transcripción enriquecida de entrevistas y podcasts: el modelo añade marcas de risa, suspiro, tos o canto directamente en la transcripción, lo que permite indexar y buscar por estilo de habla sin un pipeline adicional.
-- Accesibilidad y subtitulado: generar subtítulos que indiquen no solo lo que se dice sino cómo se dice (susurros, gritos), útil para contenido audiovisual.
-- Análisis de llamadas de atención al cliente: detectar tono gritado o susurrado y eventos como toses o suspiros para enrutar o priorizar revisiones de calidad.
-- Moderación de contenido en audio: identificar gritos, llanto o gritos de multitud como señales de alerta en plataformas de audio en directo.
-- Investigación en habla paralingüística: servir como línea base reproducible sobre WESR-Bench para comparar detectores de eventos no verbales.
-- Transcripción de contenido musical o vocal: marcar tramos cantados (`<singing>`) en grabaciones para separar voz hablada de voz cantada.
-- Pipelines de datos para entrenamiento de ASR: anotar corpus con etiquetas de estilo y eventos para filtrar o ponderar datos de entrenamiento.
+- Analisis de discurso emocional: el modelo etiqueta susurros, gritos y llanto dentro de la transcripcion, lo que permite estudios de afecto y estilo vocal sin un tagger separado.
+- Indexacion de podcasts y videos: al incluir etiquetas de risas, suspiros y eventos discretos, se pueden construir indices buscables por estilo de habla ademas de por contenido textual.
+- Analisis de llamadas de centro de atencion: la deteccion de gritos, suspiros y toses ayuda a senalar momentos de tension o fatiga vocal en conversaciones grabadas.
+- Herramientas de accesibilidad: transcripciones que preservan informacion paralinguistica (por ejemplo, risas o llanto) mejoran la comprension de contenido audiovisual para personas sordas.
+- Percepcion en asistentes de voz: el modelo puede alimentar un asistente con senales de estado del hablante (susurro, grito) para modular la respuesta.
+- Investigacion de eventos vocales no verbales: la salida estructurada con 21 etiquetas facilita la anotacion y el analisis de corpus de voz espontanea.
+- Moderacion de contenido: la deteccion de gritos y scream puede complementar sistemas de revision de audio en plataformas.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor sobre WESR-Bench (mejor configuracion: seleccion automatica de idioma, beam search con 5 haces y supresion de `laughing`/`breathing`):
 
-Resultados publicados en la model card sobre WESR-Bench congelado (927 enunciados, inglés y chino, 2,29 h), con selección automática de idioma EN/ZH, beam search de 5 haces y supresión de los marcadores inestables `laughing` y `breathing`:
+| Metrica | Valor |
+|---|---:|
+| Combined micro-F1 | 0.6649 (P 0.7817 / R 0.5785) |
+| Macro-F1 (21 etiquetas) | 0.2338 |
+| Continuous span micro-F1 | 0.6717 |
+| Discrete event micro-F1 | 0.2921 |
+| English combined F1 | 0.6575 |
+| Chinese combined F1 | 0.6689 |
+| WER sin etiquetas — ingles | 16.98% |
+| WER sin etiquetas — chino | 18.34% |
 
-| Métrica | Valor |
-|---|---|
-| Combined micro-F1 | 0,6649 (precisión 0,7817 / recall 0,5785) |
-| Span continuo (ángulo) micro-F1 | 0,6717 |
-| Evento discreto (corchete) micro-F1 | 0,2921 |
-| Combined F1 inglés | 0,6575 |
-| Combined F1 chino | 0,6689 |
-| WER sin etiquetas, inglés | 16,98 % |
-| WER sin etiquetas, chino | 18,34 % |
-| Referencia greedy: combined micro-F1 | 0,6597 |
-| Referencia greedy: WER EN / ZH | 18,84 % / 19,36 % |
+Referencia greedy: combined micro-F1 0.6597, WER sin etiquetas 18.84% EN / 19.36% ZH.
 
-Rendimiento por etiqueta (mejor ajuste):
-
-| Etiqueta | Tipo | F1 | Estado |
-|---|---|---:|---|
-| singing | span | 0,883 | fuerte |
-| whispering | span | 0,774 | fuerte |
-| crying | span | 0,657 | bueno |
-| cough | point | 0,636 | bueno |
-| sigh | point | 0,462 | moderado |
-| laughs | point | 0,426 | moderado |
-| clear_throat | point | 0,329 | moderado |
-| scream | point | 0,300 | débil |
-| cry | point | 0,268 | débil |
-| inhale | point | 0,160 | débil |
-| shouting | span | 0,129 | recall bajo |
-| laughing / breathing | span / point | — | suprimidas en la decodificación recomendada (inestables) |
-| panting, crowd_laughter, sobbing, roar, shout, chuckle, giggle, exhale | — | — | no soportadas de forma fiable todavía |
-
-No se publican resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, al no ser un modelo de texto generativo.
+Rendimiento por etiqueta (F1, mejor configuracion): `singing` 0.948, `whispering` 0.771, `cough` 0.598, `crying` 0.568, `sigh` 0.431, `laughs` 0.415, `scream` 0.300, `clear_throat` 0.274, `cry` 0.264, `shouting` 0.182, `inhale` 0.160. Diez etiquetas obtienen 0.000 en esta ejecucion (`laughing`, `breathing`, `panting`, `crowd_laughter`, `sobbing`, `roar`, `shout`, `chuckle`, `giggle`, `exhale`). El autor explica que el micro-F1 alto se debe al peso de los spans de alto volumen (`whispering` 37,0%, `singing` 19,3%, `crying` 18,6% del soporte), mientras que el macro-F1 refleja la debilidad de la cola larga.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con 241,8 millones de parámetros, la inferencia en fp32 ocupa aproximadamente 1 GB de pesos, y en fp16/bf16 alrededor de 0,5 GB, más el overhead de activaciones y audio.
-- GPU recomendadas: no se especifican en la model card; por tamaño, cabe en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, y también en GPUs de datacenter (A100, H100) sin necesidad de ellas.
-- Cabe en GPU de consumo: sí, por el tamaño compacto del modelo base Whisper-small.
-- Opciones de despliegue: la model card muestra uso con la API de `transformers` (`WhisperForConditionalGeneration` y `WhisperProcessor`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, ni la disponibilidad de pesos GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1 GB de pesos mas overhead de activaciones; en fp16/bf16, alrededor de 0,5 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; RTX 3060, RTX 4090, A100 o H100 son suficientes y sobradas para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo (por ejemplo, RTX 2060 o superior) e incluso en CPU con latencia mayor.
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), endpoints de Hugging Face; no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la información disponible. Como referencia estructural, el modelo base es `openai/whisper-small` (241 millones de parámetros, licencia MIT, ASR multilingüe sin etiquetado paralingüístico); NV-ASR-Whisper-Small-21-Tags hereda ese tamaño y añade etiquetado WESR-21 en inglés y chino. No se dispone de datos comparativos con otros sistemas de etiquetado paralingüístico.
+| Modelo | Backbone | Parametros | Contexto audio | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| NV-ASR-Whisper-Small-21-Tags | Whisper-small | 241,8 M | 30 s | en, zh | MIT | Etiquetas WESR-21 inline; micro-F1 0.6649, WER 16,98% EN / 18,34% ZH |
+| openai/whisper-small | Whisper-small | 244 M | 30 s | multilingue (99 idiomas) | MIT | ASR estandar sin etiquetas paralinguisticas |
+| Whisper-small zero-shot (sin entrenamiento en etiquetas) | Whisper-small | 244 M | 30 s | multilingue | MIT | Referencia del autor en WESR-Bench; no emite etiquetas WESR-21 |
+
+La comparativa completa con otros sistemas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El rendimiento en eventos discretos es bajo (micro-F1 0,2921) y muchas etiquetas no son fiables todavía: panting, crowd_laughter, sobbing, roar, shout, chuckle, giggle y exhale.
-- `laughing` y `breathing` son inestables y la decodificación recomendada las suprime; el usuario debe aplicar ese filtrado si quiere reproducir los resultados publicados.
-- El recall combinado (0,5785) es notablemente inferior a la precisión (0,7817), por lo que se esperan falsos negativos en etiquetas.
-- El WER sin etiquetas es de 16,98 % en inglés y 18,34 % en chino, superior al de Whisper-small estándar en condiciones limpias; el modelo prioriza el etiquetado.
-- Solo soporta inglés y chino; no hay evidencia de generalización a otros idiomas.
-- No se documentan sesgos específicos, pero al estar entrenado con corpus curados de habla y eventos vocales, puede heredar sesgos de esas fuentes.
-- Riesgo de alucinación en audio ambiguo o con ruido, habitual en modelos Whisper; no se documenta evaluación en condiciones adversas.
-- Licencia MIT: permite uso comercial con atribución, sin restricciones adicionales documentadas.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin evidencia de adopción en producción.
+- Diez de las 21 etiquetas no producen predicciones fiables en la evaluacion publicada (F1 0.000), lo que limita el uso en escenarios que dependan de esos eventos.
+- El macro-F1 de 0.2338 indica un rendimiento debil en la cola larga de etiquetas; el micro-F1 de 0.6649 esta dominado por tres spans de alto volumen.
+- Las etiquetas `laughing` y `breathing` se suprimen en la decodificacion recomendada por inestabilidad.
+- El WER sin etiquetas (16,98% EN / 18,34% ZH) es superior al de Whisper-small original en muchos escenarios, por lo que el modelo prioriza la anotacion paralinguistica sobre la precision pura de transcripcion.
+- Solo cubre ingles y chino; no hay soporte documentado para otros idiomas.
+- La ventana de audio es de 30 segundos por chunk, lo que requiere segmentacion previa para audios largos.
+- No se documentan sesgos especificos ni tasas de alucinacion en la informacion disponible.
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar los terminos del modelo base Whisper-small.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/BiggestWave/NV-ASR-Whisper-Small-21-Tags
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Model card en chino (referenciada en el README): README.zh.md dentro del repositorio del modelo
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Paper referenciado (arXiv:2601.04508): https://arxiv.org/abs/2601.04508
+- README en chino: https://huggingface.co/BiggestWave/NV-ASR-Whisper-Small-21-Tags/blob/main/README.zh.md

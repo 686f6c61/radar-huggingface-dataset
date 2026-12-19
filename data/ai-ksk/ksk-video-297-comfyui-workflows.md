@@ -2,77 +2,77 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-297-comfyui-workflows` no es un modelo de inteligencia artificial, sino un repositorio de documentacion publicado en Hugging Face que recoge las notas del episodio 297 de la serie AI-KSK, titulado "LTX-2.5 in ComfyUI: Official ComfyUI and Lightricks Workflows in One Mirror". El repositorio contiene el registro escrito de una prueba end-to-end de un flujo de trabajo de generacion de video con LTX-2.5 dentro de ComfyUI, incluyendo ajustes, puntos de fallo y fotogramas fijos.
+AI-KSK/ksk-video-297-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion asociado al episodio 297 de la serie AI-KSK, titulado "LTX-2.5 in ComfyUI: Official ComfyUI and Lightricks Workflows in One Mirror". El repositorio recoge las notas del episodio, enlaces y fotogramas estaticos de un flujo de trabajo de generacion de video con LTX-2.5 dentro de ComfyUI, junto con los puntos de fallo encontrados durante la prueba.
 
-El autor (AI-KSK) declara explicitamente que no ha entrenado los modelos implicados, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo unico que anade este repositorio es el registro del proceso: que stack se uso, como se cableo el pipeline y donde dejo de funcionar. No se incluye ningun grafo de ComfyUI ejecutable ni archivos de pesos.
+El autor, AI-KSK, no ha entrenado ningun modelo ni redistribuye pesos: el repositorio solo contiene documentacion (README.md y episode.json) y material grafico. No incluye ningun grafo de ComfyUI ejecutable, por lo que no existe pipeline, arquitectura ni parametros que describir en el sentido habitual de una ficha de modelo.
 
-Su relevancia es documental: sirve como acompanamiento escrito de un tutorial en video (Bilibili) y de un articulo en DEV.to para desarrolladores que quieran reproducir el flujo de LTX-2.5 en ComfyUI, con la advertencia de que las versiones de nodos y modelos pueden haber derivado.
+Su relevancia es exclusivamente documental: sirve como acompanamiento escrito de un tutorial en video sobre la integracion de LTX-2.5 en ComfyUI, con notas sobre configuracion, deriva de versiones y problemas conocidos. Para evaluar LTX-2.5 como modelo, habria que consultar la documentacion oficial de Lightricks, no este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta el uso de LTX-2.5 en ComfyUI) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un flujo con LTX-2.5 de terceros) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentacion del repositorio) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. AI-KSK no los entreno, no redistribuye sus pesos y no hace reclamacion de autoria. El contenido del repositorio se limita a documentacion (`README.md`) y anclas legibles por maquina (`episode.json`) con referencias al video, al articulo complementario en DEV.to y a la serie.
+No aplica. El repositorio no contiene ningun modelo entrenado ni pesos. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK declara explicitamente que no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que anade el repositorio es el registro del flujo: que stack se uso, como se cableo el pipeline y donde dejo de funcionar.
 
-No se proporciona informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) porque el objeto documentado (LTX-2.5) es un modelo de terceros cuyos detalles no se reproducen en esta ficha.
+El unico contenido tecnico propio son los archivos `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por maquina: video, companero en DEV y serie). No hay datos de entrenamiento, tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) porque no hay entrenamiento implicado.
 
 ## Capacidades
 
-- El repositorio no implementa capacidades de inferencia propias; documenta el uso de LTX-2.5 en ComfyUI para generacion de video e imagen.
-- Registra el brief ejecutado, el stack empleado y los puntos donde el pipeline fallo.
-- Publica notas, enlaces y fotogramas fijos que pueden redistribuirse; el grafo queda en el walkthrough en video.
-- No incluye grafo ejecutable, entradas ni salidas declaradas.
-- No soporta tool calling, agentes ni razonamiento multi-paso por si mismo: es documentacion.
-- Idiomas de la documentacion: ingles y chino.
+- No es un modelo generativo: no genera texto, codigo, imagenes ni video por si mismo.
+- Documenta un flujo de generacion de video con LTX-2.5 en ComfyUI, segun el titulo del episodio.
+- Registra la configuracion usada, los puntos de fallo y los fotogramas estaticos que sobrevivieron a la prueba.
+- Incluye notas en ingles y chino (idiomas declarados: en, zh).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo.
+- No incluye grafo ejecutable de ComfyUI: la construccion paso a paso se muestra en el tutorial en video.
 
 ## Casos de uso
 
-- Reproduccion de un flujo de LTX-2.5 en ComfyUI: un desarrollador puede seguir el walkthrough en video y las notas del repositorio para reconstruir el pipeline en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Aprendizaje de depuracion de pipelines de video generativo: el repositorio documenta puntos de fallo concretos, lo que sirve para anticipar problemas de version drift y de configuracion de offload.
-- Referencia para integradores de ComfyUI: las notas describen como se cableo el stack y que checkpoints y node packs se usaron, util para comparar con montajes propios.
-- Base para articulos tecnicos o tutoriales: el par README + `episode.json` proporciona anclas legibles por maquina (video, articulo DEV, serie) utiles para enlazar contenido formativo.
-- Evaluacion de la viabilidad de un stack abierto de video: el registro de fallos ayuda a decidir si merece la pena adoptar LTX-2.5 en ComfyUI antes de invertir tiempo en un montaje completo.
-- Seguimiento de series tecnicas: el repositorio forma parte de la serie AI-KSK y sirve como indice navegable de episodios relacionados con video e imagen generativos.
+- Seguimiento de un tutorial de video: un desarrollador que quiera reproducir el flujo de LTX-2.5 en ComfyUI puede leer el README como indice estructurado antes de ver el video, identificando que stack y que nodos se usaron.
+- Diagnostico de fallos al reconstruir el pipeline: la seccion de problemas conocidos sirve como lista de comprobacion cuando un rebuild se comporta distinto, empezando por la deriva de versiones de modelos y nodos.
+- Referencia de configuracion de ComfyUI: las notas recogen los ajustes concretos que el autor aplico, utiles para comparar con la configuracion local.
+- Punto de partida para documentar experimentos propios: el formato (notas mas fotogramas, sin grafo redistribuido) puede replicarse como plantilla para registrar pruebas de generacion de video.
+- Localizacion de recursos externos: los enlaces al walkthrough en Bilibili y al articulo en DEV.to permiten acceder al material completo sin tener que buscar por separado.
+- Evaluacion rapida de si merece la pena reproducir el episodio: el README deja claro de antemano que no hay grafo ejecutable ni pesos, evitando expectativas erroneas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj ("wall-clock") y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj, y que el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, por lo que una cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no ejecuta inferencia).
-- GPU recomendadas: no disponible en la informacion proporcionada; el rendimiento del flujo documentado depende de la GPU, resolucion, pasos y offload.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el flujo documentado se ejecuta en ComfyUI con nodos personalizados; no se especifican alternativas como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; la model card senala que un numero sin parametros de GPU, resolucion, pasos y offload careceria de sentido.
+- No hay requisitos de hardware propios: el repositorio solo contiene documentacion y fotogramas.
+- Para ejecutar el flujo descrito (LTX-2.5 en ComfyUI) harian falta los requisitos del stack de terceros, que no se detallan en la informacion disponible.
+- No se indica VRAM estimada, GPU recomendada ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) porque no hay modelo que desplegar.
+- Latencia y throughput: no disponibles; la model card remite a la dependencia de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han proporcionado alternativas comparables en la informacion disponible.
+No disponible. Al no ser un modelo, no hay alternativas comparables en terminos de parametros, contexto o rendimiento. Como referencia documental, el equivalente seria la documentacion oficial de LTX-2.5 y de ComfyUI, no otros modelos.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no puede ejecutarse ni compararse directamente con un montaje local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; el version drift es la explicacion por defecto si una reconstruccion se comporta de forma distinta.
-- Las direcciones de video, drive y mirror se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos y herramientas de terceros discutidos, que se rigen por sus propios terminos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no forma parte del contenido tecnico.
-- No hay sesgos ni riesgo de alucinacion aplicables al repositorio en si, al no ser un modelo generativo; cualquier evaluacion de sesgos debe hacerse sobre LTX-2.5, cuyos detalles no se proporcionan aqui.
+- No es un modelo: no debe evaluarse ni desplegarse como tal.
+- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar por diff con una instalacion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la explicacion por defecto ante comportamientos distintos.
+- Las direcciones de video, drive y espejo se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- La licencia Apache-2.0 cubre solo los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son lanzamientos de terceros con sus propios terminos.
+- El README incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; no afecta al contenido tecnico, pero conviene tenerlo en cuenta.
+- No hay garantia de que el flujo descrito siga siendo reproducible con versiones actuales de ComfyUI o de LTX-2.5.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-297-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1NAGJ6REYA/
-- Articulo complementario en DEV.to: https://dev.to/ai-ksk/ltx-25-in-comfyui-official-comfyui-and-lightricks-workflows-in-one-mirror-2cg5
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1nAgj6rEya/
+- Articulo companero en DEV.to: https://dev.to/ai-ksk/ltx-25-in-comfyui-official-comfyui-and-lightricks-workflows-in-one-mirror-2cg5
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

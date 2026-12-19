@@ -5,7 +5,7 @@
   "author": "tokentideAI",
   "url": "https://huggingface.co/tokentideAI/SDRL-Qwen3-4B",
   "created_at": "2026-10-08T03:01:10.000Z",
-  "updated_at": "2026-11-15T02:55:32.000Z",
+  "updated_at": "2026-12-17T13:09:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

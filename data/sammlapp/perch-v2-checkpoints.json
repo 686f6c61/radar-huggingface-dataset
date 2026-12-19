@@ -5,7 +5,7 @@
   "author": "sammlapp",
   "url": "https://huggingface.co/sammlapp/Perch-V2-Checkpoints",
   "created_at": "2026-12-18T21:00:53.000Z",
-  "updated_at": "2026-12-18T21:04:13.000Z",
+  "updated_at": "2026-12-18T21:28:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,11 +13,11 @@
   "languages": [],
   "tags": [
     "coreml",
-    "license:apache-2.0",
+    "arxiv:2508.04665",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

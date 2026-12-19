@@ -2,103 +2,92 @@
 
 ## Resumen
 
-Llama-3.3-70B-Instruct-lecore-hrr es un adaptador experimental publicado por el usuario staccs sobre el modelo meta-llama/Llama-3.3-70B-Instruct. No se trata de un modelo nuevo completo, sino de un conjunto de tensores de compuerta (theta, beta, hnorm, mix) entrenados por destilación para sustituir la atención completa del modelo base por un mecanismo híbrido de ventana deslizante y estado recurrente HRR (holographic reduced representation). El objetivo declarado es conseguir memoria de decodificación O(1) respecto a la longitud de contexto, eliminando la caché KV que crece con el contexto.
+`staccs/Llama-3.3-70B-Instruct-lecore-hrr` es un experimento de investigación publicado en Hugging Face por el usuario `staccs`, no un modelo entrenado de principio a fin. Se trata de un "open bake" sobre `meta-llama/Llama-3.3-70B-Instruct` en el que se sustituye la atención completa por un módulo híbrido de ventana deslizante (W=256) más un estado recurrente HRR (holographic reduced representation) con compuertas, de forma que la memoria durante la decodificación sea O(1) respecto a la longitud de contexto en lugar de un KV cache creciente.
 
-El autor lo etiqueta explícitamente como trabajo en curso y no funcional: la recuperación de passkey sigue fallando, por lo que el checkpoint no es utilizable como modelo de generación. Lo verificado es únicamente la constancia del estado de atención (3,3 MB fijos independientemente del contexto) y que la sustitución se realizó por destilación pura de la atención original, sin modificar ningún peso del modelo base (0 bits base modificados).
+El repositorio no contiene pesos del modelo base ni safetensors/GGUF: solo incluye `hrr_gates.pt` (5,4 MB con las compuertas entrenadas theta, beta, hnorm y mix), código de conversión, un kernel Triton de scan y un log de entrenamiento. El propio autor indica que el modelo no es utilizable todavía: la recuperación de passkey falla y el estado del bake está marcado como "pending".
 
-La relevancia es fundamentalmente de investigación: documenta el coste real en calidad de la memoria constante. En un experimento pareado a 303M de parámetros y 1B de tokens (staccs/lecore-303m-rerun), el operador gated-HRR obtuvo una pérdida de validación un 41,5 % peor que softmax. El repositorio ocupa 3,0 GB y contiene principalmente las compuertas entrenadas (5,4 MB), el código de entrenamiento y los logs.
+Es relevante como artefacto de investigación sobre alternativas de memoria constante a la atención cuadrática, no como modelo listo para producción. La evidencia aportada por el autor en un experimento emparejado a 303M parámetros y 1B tokens muestra que gated-HRR empeora la pérdida de validación un 41,5 % (4,5138 frente a 3,1902).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Llama 3.3) con atención sustituida por ventana deslizante softmax (W=256) + estado recurrente HRR con compuertas |
-| Parametros totales | 70B (modelo base); el adaptador entrena solo los parámetros HRR (theta, beta, hnorm, mix) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana fija de 256 tokens en la atención híbrida; contexto efectivo del modelo base no aplicable en este checkpoint |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer basado en Llama-3.3-70B con atención sustituida por HRRSWAAttention (sliding-window softmax W=256 + estado recurrente gated-HRR) |
+| Parametros totales | No disponible en el repositorio (el modelo base Llama-3.3-70B-Instruct tiene 70B; el repo solo publica compuertas de 5,4 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; la ventana local es W=256 y el estado recurrente es de memoria constante (3,3 MB según el autor) |
+| Tipos de cuantizacion | No disponible; el autor menciona "HRR gates" pero no publica pesos cuantizados |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | llama3.3 |
-| Formato de pesos | hrr_gates.pt (PyTorch); pesos base en safetensors según el modelo original |
+| Formato de pesos | `hrr_gates.pt` (PyTorch); no hay safetensors ni GGUF en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte del transformer de Llama-3.3-70B-Instruct. Cada capa de atención se reemplaza por HRRSWAAttention, que combina una ventana deslizante softmax de tamaño fijo W=256 con un estado recurrente basado en representaciones holográficas reducidas (HRR) gobernado por compuertas entrenables. El resultado es un estado de atención de tamaño constante (3,3 MB en la prueba pequeña) en lugar de una caché KV proporcional a la longitud del contexto. El módulo está en code/hrr_swa.py y el kernel de escaneo en Triton en code/gated_scan_triton.py, que según el autor es unas 10 veces más rápido que el bucle en Python y reduce el uso de memoria de 75 a 42 GB.
+La arquitectura propuesta reemplaza la atención completa de Llama-3.3-70B-Instruct por `HRRSWAAttention(old, cfg, window=256)`, que combina una softmax de ventana deslizante fija de 256 tokens con un estado recurrente gated-HRR (theta, beta, hnorm, mix). El objetivo es reducir la memoria de decodificación a O(1) respecto al contexto: el autor reporta un estado de atención constante de 3,3 MB independientemente de la longitud de contexto. El kernel de scan está implementado en Triton (`code/gated_scan_triton.py`), con una mejora reportada de 10x frente al bucle en Python y una reducción de memoria de 75 a 42 GB.
 
-El entrenamiento es una destilación por knowledge distillation: se carga una copia del modelo, se congela la atención original como profesor y se entrenan únicamente los nuevos parámetros HRR (theta, beta, hnorm, mix). Según train_log.json, se realizaron 190 pasos, 0,39 millones de tokens vistos, 341 tok/s de throughput y 19,1 minutos de reloj. La pérdida KD mediana de los últimos 10 pasos registrados es 0,1440 y la mínima 0,0511, con alta varianza entre pasos. No se reportan datos sobre composición del dataset, número total de tokens de entrenamiento previsto ni uso de RLHF o DPO.
+El entrenamiento es una destilación de la atención original del propio modelo base: el driver `code/bigjob.py` carga una copia del modelo, activa la atención original como profesor y entrena únicamente los nuevos parámetros HRR (theta, beta, hnorm, mix). Según `train_log.json`, se realizaron 190 pasos, se vieron 0,39 M tokens a 341 tok/s durante 19,1 minutos, con una pérdida KD mediana de las últimas 10 entradas de 0,1440 y un mínimo de 0,0511. No se modifican los pesos del modelo base.
 
 ## Capacidades
 
-- El checkpoint no es funcional: la recuperación de passkey falla, por lo que no puede usarse para generación fiable.
-- Las compuertas cargan correctamente y el modelo sustituido ejecuta inferencia, pero sin calidad verificada.
-- Capacidad teórica de atención con memoria constante independiente de la longitud de contexto.
-- No hay evidencia de soporte de tool calling, function calling ni agentes en este checkpoint.
-- Capacidades multilingües: solo inglés declarado, heredadas del modelo base pero no verificadas tras la sustitución.
-- No se documentan modos especiales (thinking, visión, audio) en la información disponible.
+- El repositorio no publica un modelo funcional: el autor indica que la recuperación de passkey falla y que el bake está en estado "pending".
+- La atención con estado constante (3,3 MB) está verificada como propiedad del módulo, no como capacidad de generación utilizable.
+- No hay evidencia publicada de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés declarado en la model card.
+- No se reporta modo de razonamiento (etiquetas think), visión, audio ni otras capacidades especiales.
+- El autor retira explícitamente las afirmaciones de la tarjeta anterior sobre circuitos SHA-256, QWork/1 o Leanify/1 en los pesos.
 
 ## Casos de uso
 
-- Investigación sobre atención de memoria constante: el repositorio sirve como base reproducible para estudiar el equilibrio entre memoria O(1) y calidad, partiendo del código de sustitución y del kernel Triton.
-- Reproducción de experimentos de destilación de atención: el driver bigjob.py y train_log.json permiten replicar el proceso de destilación sobre Llama-3.3-70B-Instruct y comparar curvas de pérdida.
-- Evaluación de kernels Triton para escaneo con compuertas: gated_scan_triton.py puede reutilizarse como referencia de implementación de un scan gated eficiente en memoria.
-- Estudio de representaciones holográficas reducidas en transformers: el módulo HRRSWAAttention permite medir el impacto de HRR frente a softmax en tareas controladas.
-- Benchmarking de memoria en decodificación: útil para cuantificar el ahorro de VRAM frente a la caché KV tradicional en contextos largos, aunque sin modelo funcional de producción.
-- Docencia y análisis de resultados negativos: el par pareado de 303M documenta el coste de calidad del operador y sirve como caso de estudio metodológico.
+- Investigación sobre atención de memoria constante: el repositorio sirve como banco de pruebas para evaluar si un estado recurrente gated-HRR puede sustituir al KV cache en un modelo de 70B, comparando pérdida de destilación y recuperación de passkey frente a la atención original.
+- Reproducción de experimentos de destilación de atención: el driver `code/bigjob.py` y el kernel Triton permiten reproducir el pipeline de destilación sobre Llama-3.3-70B-Instruct con acceso al repo restringido de Meta.
+- Estudio de kernels Triton para scan con compuertas: `code/gated_scan_triton.py` documenta una implementación 10x más rápida que el bucle Python y con menor huella de memoria (75 → 42 GB), útil como referencia para otros proyectos de atención lineal.
+- Benchmarking de operadores alternativos a softmax: el experimento emparejado en `staccs/lecore-303m-rerun` (303M parámetros, 1B tokens) cuantifica el coste de calidad de gated-HRR (41,5 % peor pérdida de validación), lo que sirve para calibrar expectativas antes de escalar a 70B.
+- Evaluación de viabilidad de memoria constante en inferencia de contexto largo: la propiedad de estado de 3,3 MB independiente del contexto es un dato medible para decidir si merece la pena continuar la línea de investigación.
+- Referencia para integración con TensorFold (ROCm, MLX, MPS): los PR abiertos (#4, #5, #6) del repositorio `staccDOTsol/TensorFold` documentan el trabajo de portabilidad, aunque el autor indica que aún no se ha generado ningún token desde ningún checkpoint.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Perdida KD, mediana ultimos 10 pasos | 0,1440 |
-| Perdida KD, minimo | 0,0511 |
-| Pasos de entrenamiento | 190 |
-| Tokens vistos | 0,39 M |
-| Throughput | 341 tok/s |
-| Tiempo de reloj | 19,1 min |
-| Estado de atencion | 3,3 MB constantes |
-| Evidencia pareada 303M/1B tokens (gated-HRR vs softmax) | 41,5 % peor en perdida de validacion (4,5138 vs 3,1902; 6,5120 vs 4,6025 bits/byte) |
+No se han publicado resultados de benchmarks en la información disponible para este modelo. El autor solo reporta métricas de destilación (KD loss mediana 0,1440, mínimo 0,0511 en 190 pasos y 0,39 M tokens) y un resultado comparativo en un experimento emparejado a 303M parámetros:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Experimento (303M, 1B tokens) | Validación loss | Bits/byte |
+|---|---:|---:|
+| Softmax (referencia) | 3,1902 | 4,6025 |
+| Gated-HRR | 4,5138 | 6,5120 |
+| Diferencia | +41,5 % peor | +41,5 % peor |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para este checkpoint; el modelo base de 70B requiere aproximadamente 140 GB en FP16, 70 GB en 8 bits y 35-40 GB en 4 bits.
-- GPU recomendadas para el modelo base: A100 80GB, H100 80GB, o múltiples RTX 4090/3090 en paralelo.
-- En consumer GPU: el modelo base de 70B no cabe en una sola GPU de consumo en FP16; en cuantización de 4 bits podría caber en una RTX 4090 de 24 GB con holgura limitada.
-- Opciones de despliegue mencionadas: vLLM (vllm serve), llama.cpp, SGLang y Transformers; el autor también referencia uvx qwencoin run como lanzador.
-- Latencia y throughput estimados: 341 tok/s durante el entrenamiento; no se reportan cifras de inferencia.
+- No hay pesos del modelo en el repositorio, por lo que no se puede estimar VRAM de inferencia para este checkpoint concreto.
+- El modelo base Llama-3.3-70B-Instruct requiere, en la práctica, varias GPU de 80 GB (A100/H100) en FP16/BF16, o configuraciones con cuantización en GPUs consumer de gama alta; estos datos corresponden al modelo base y no están verificados en el repositorio.
+- El kernel Triton de scan reporta una reducción de memoria de 75 a 42 GB durante el entrenamiento, según el autor.
+- No se publican opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni latencia o throughput de inferencia para este checkpoint.
+- El autor indica que los loaders para TensorFold (ROCm, MLX, MPS) están en PR abiertos y que aún no se ha generado ningún token desde ningún checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado | Licencia |
-|---|---|---|---|---|
-| Llama-3.3-70B-Instruct-lecore-hrr | 70B (adaptador HRR) | ventana 256 + estado HRR | No funcional (passkey falla) | llama3.3 |
-| meta-llama/Llama-3.3-70B-Instruct | 70B | 128K | Producción | llama3.3 |
-| staccs/lecore-303m-rerun | 303M | no disponible | Experimental (evidencia pareada) | no disponible |
-| staccs/lecore-hrr-gpt2 | GPT-2 (tamaño base) | no disponible | Experimental (benchmarks tiny-twin) | no disponible |
-
-No se dispone de datos de rendimiento comparables en benchmarks estándar para el checkpoint principal.
+| Modelo | Parámetros | Contexto | Enfoque de atención | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| `staccs/Llama-3.3-70B-Instruct-lecore-hrr` | No disponible (base 70B) | No disponible (ventana local W=256 + estado HRR) | Sliding-window softmax + gated-HRR recurrente | llama3.3 | Solo compuertas (5,4 MB); sin safetensors/GGUF |
+| `meta-llama/Llama-3.3-70B-Instruct` | 70B | 128K (según la model card de Meta) | Atención completa con RoPE | llama3.3 | Pesos completos en HF (repo con acceso restringido) |
+| `staccs/lecore-303m-rerun` | 303M | No disponible | Comparativa softmax vs gated-HRR | No disponible | Pesos del experimento emparejado |
+| `staccs/lecore-hrr-gpt2` | No disponible | No disponible | Gated-HRR sobre GPT-2 | No disponible | Referencia metodológica |
 
 ## Limitaciones y advertencias
 
-- Modelo no funcional: la recuperación de passkey falla, por lo que no debe usarse en producción ni para generación fiable.
-- Pérdida de calidad documentada: el operador gated-HRR es un 41,5 % peor en pérdida de validación que softmax en la prueba pareada a 303M.
-- Entrenamiento muy limitado: solo 0,39 M de tokens y 190 pasos, insuficiente para una destilación representativa.
-- Idiomas: solo inglés declarado; no se verifica el comportamiento multilingüe tras la sustitución de atención.
-- Licencia llama3.3: impone restricciones de uso comercial y obligaciones de atribución heredadas del modelo base de Meta.
-- Riesgo de alucinación: no evaluado en este checkpoint; el modelo base ya presenta este riesgo y la sustitución de atención puede agravarlo.
-- Los pesos base no se modifican (0 bits), pero el checkpoint publicado no es un modelo autónomo: requiere cargar el modelo base y aplicar convert() con las compuertas.
-- El ecosistema Qwencoin/Leanify referenciado en la model card es ajeno al modelo y no aporta garantías adicionales de calidad.
+- El modelo no es utilizable: el autor indica que la recuperación de passkey falla y que el bake está en estado "pending".
+- No contiene pesos del modelo base: el repositorio solo incluye compuertas de 5,4 MB, código y logs. No se puede ejecutar sin descargar Llama-3.3-70B-Instruct por separado y aplicar la conversión.
+- El acceso al repo base `meta-llama/Llama-3.3-70B-Instruct` está restringido (GatedRepoError 403 en la tabla de gate del autor), lo que bloquea la verificación de identidad del modelo base.
+- La evidencia empírica a 303M parámetros muestra un empeoramiento del 41,5 % en pérdida de validación frente a softmax, lo que sugiere un coste de calidad real de la memoria constante.
+- La pérdida de destilación es ruidosa entre pasos y el autor recomienda usar la mediana de las últimas 10 entradas como referencia.
+- El autor retira afirmaciones de la tarjeta anterior sobre circuitos SHA-256, QWork/1 o Leanify/1 en los pesos; no deben considerarse válidas.
+- La licencia llama3.3 impone las restricciones de uso de la licencia de Llama 3.3 de Meta, que deben revisarse antes de cualquier uso comercial.
+- Solo se declara inglés como idioma soportado.
+- El repositorio está marcado como "work-in-progress" y "research"; no hay garantía de mantenimiento ni de que los gates carguen correctamente en futuras versiones del código.
 
 ## Enlaces
 
-- [Hugging Face: staccs/Llama-3.3-70B-Instruct-lecore-hrr](https://huggingface.co/staccs/Llama-3.3-70B-Instruct-lecore-hrr)
-- [Modelo base: meta-llama/Llama-3.3-70B-Instruct](https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct)
-- [Evidencia pareada: staccs/lecore-303m-rerun](https://huggingface.co/staccs/lecore-303m-rerun)
-- [Benchmarks tiny-twin: staccs/lecore-hrr-gpt2](https://huggingface.co/staccs/lecore-hrr-gpt2)
-- [Colección Qwencoin Universal Models](https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53)
-- [Colección Leanify](https://huggingface.co/collections/staccs/leanify-6b14afe133d79537dcc10c04)
-- [staccs/Leanify-1-Kernel](https://huggingface.co/staccs/Leanify-1-Kernel)
-- [Space: qwencoin-circuit-inspector](https://huggingface.co/spaces/staccs/qwencoin-circuit-inspector)
-- [Repositorio GitHub: qwencoin](https://github.com/staccdotsol/qwencoin)
-- [Chat web: aichat.fyi](https://aichat.fyi/?model=staccs/Llama-3.3-70B-Instruct-lecore-hrr)
+- Repositorio en Hugging Face: https://huggingface.co/staccs/Llama-3.3-70B-Instruct-lecore-hrr
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
+- Experimento emparejado a 303M: https://huggingface.co/staccs/lecore-303m-rerun
+- Referencia metodológica gated-HRR sobre GPT-2: https://huggingface.co/staccs/lecore-hrr-gpt2
+- PR de TensorFold (ROCm, MLX, MPS): https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor (enlace promocional de la model card): https://fullstacc.fun

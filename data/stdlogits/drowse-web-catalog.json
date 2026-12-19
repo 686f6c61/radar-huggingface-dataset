@@ -5,7 +5,7 @@
   "author": "stdlogits",
   "url": "https://huggingface.co/stdlogits/drowse-web-catalog",
   "created_at": "2026-09-06T04:47:59.000Z",
-  "updated_at": "2026-11-12T04:49:22.000Z",
+  "updated_at": "2026-12-15T17:43:33.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -14,8 +14,6 @@
   "tags": [
     "drowse",
     "webgpu",
-    "browser-models",
-    "download-index",
     "region:us"
   ],
   "likes": 0,

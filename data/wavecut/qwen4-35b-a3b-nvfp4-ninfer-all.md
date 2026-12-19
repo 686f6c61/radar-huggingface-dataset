@@ -2,107 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-NInfer-all es un artefacto de inferencia cuantizado en NVFP4 del modelo Qwen4-35B-A3B de Qwen, publicado por el usuario WaveCut en Hugging Face. Se trata de una conversión específica para NInfer-all, el fork de NInfer mantenido por iamwavecut (rama `master`), que no es compatible con el NInfer original. El modelo base es la cuantización Model Optimizer de NVIDIA (`nvidia/Qwen4-35B-A3B-NVFP4`), un mixto de expertos (MoE) de 35B parámetros totales con aproximadamente 3B activos por token.
+Qwen4-35B-A3B NVFP4 NInfer-all es un artefacto de inferencia en formato propietario `.ninfer` (versión v3) que empaqueta la cuantización NVFP4 oficial de NVIDIA (Model Optimizer) del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con unos 3.000 millones activos por token. Lo publica el usuario WaveCut en Hugging Face como fork de ingeniería orientado a ejecutar el checkpoint en el motor NInfer-all, un fork comunitario de NInfer.
 
-La relevancia de este repositorio reside en que es el único artefacto de la familia Qwen4-35B-A3B cuyos pesos fueron cuantizados y evaluados por NVIDIA, y que además incorpora cabezales de decodificación especulativa (MTP ajustado por fussraider y DFlash2) para acelerar la generación en GPUs de consumo como la RTX 5090 D. El repositorio incluye dos ficheros `.ninfer`: uno con las matrices de hyper-connection en BF16 (22,27 GiB) y otro con esas matrices redondeadas a Q8_0 mediante ggml (21,96 GiB, un 10% más rápido sin drafts).
+El modelo base combina 40 capas (30 de Gated DeltaNet y 10 de atención dispersa), 256 expertos enrutados con 8 activos más un experto compartido, un bloque MTP (multi-token prediction), una torre de visión y una tabla de embeddings de n-gramas con hashing. La variante NVFP4 reduce el peso del checkpoint a unos 22 GiB, lo que permite decodificación de más de 400 tokens por segundo sin borradores y cerca de 700 con decodificación especulativa automática en una RTX 5090 D.
+
+Su relevancia radica en que es la única conversión de Qwen4-35B-A3B cuyos pesos fueron cuantizados y evaluados por NVIDIA, y en que incluye drafters (MTP ajustado y DFlash2) dentro del propio fichero, algo que las conversiones GGUF comparables no ofrecen en todos los casos. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido: 40 capas (30 Gated DeltaNet, 10 atención dispersa), 256 expertos enrutados con 8 activos por token más un experto compartido; incluye torre de visión, bloque MTP y embedding de n-gramas con hashing |
-| Parametros totales | 35B |
-| Parametros activos | ~3B |
+| Arquitectura | MoE híbrida: 40 capas (30 Gated DeltaNet, 10 atención dispersa), 256 expertos enrutados + 1 compartido, bloque MTP, torre de visión, embedding de n-gramas con hashing |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | ~3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (códigos NVFP4 y escalas de bloque con multiplicador FP32 por matriz); atención, Gated DeltaNet y tabla de tokens en Q8; cabeza en Q6; expertos compartidos en Q8_0; hyper-connections en BF16 o Q8_0 según fichero |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados con códigos NVFP4 y escalas por bloque, más multiplicador FP32 por matriz); atención, Gated DeltaNet y tabla de tokens en Q8; cabeza en Q6; expertos compartidos en Q8_0; n-gramas de la release (no FP8 del checkpoint) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.ninfer` (formato propietario de NInfer v3); dos ficheros: `Qwen4-35B-A3B-NVFP4-ninfer-v3.ninfer` (22,27 GiB) y `Qwen4-35B-A3B-NVFP4-HC8-ninfer-v3.ninfer` (21,96 GiB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.ninfer` v3 (dos ficheros: 22,27 GiB con matrices hyper-connection en BF16 y 21,96 GiB con HC8) |
+| Modelo base | nvidia/Qwen4-35B-A3B-NVFP4 (cuantización ModelOpt de Qwen/Qwen4-35B-A3B) |
+| Motor de inferencia | NInfer-all (fork de iamwavecut/ninfer, rama master) |
+| Tamano del repo | 47,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 40 capas que combina 30 capas de Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de atención dispersa. Cada capa MoE dispone de 256 expertos enrutados, de los que se activan 8 por token junto con un experto compartido, lo que resulta en aproximadamente 3B parámetros activos sobre un total de 35B. Adicionalmente incorpora un embedding de n-gramas con hashing, una torre de visión (lo que habilita la modalidad image-text-to-text) y un bloque MTP (multi-token prediction) para decodificación especulativa.
+El checkpoint subyacente es una cuantización NVFP4 realizada por NVIDIA con Model Optimizer sobre Qwen4-35B-A3B. La arquitectura es un MoE de 40 capas donde 30 son Gated DeltaNet (mecanismo de atención lineal recurrente) y 10 son atención dispersa, con 256 expertos enrutados de los que se activan 8 por token más un experto compartido. Se añade un bloque MTP (multi-token prediction) para decodificación especulativa, una torre de visión (el pipeline es image-text-to-text) y una tabla de embeddings de n-gramas con hashing.
 
-Los pesos del checkpoint fueron cuantizados por NVIDIA con Model Optimizer a NVFP4, manteniendo los códigos NVFP4 y las escalas de bloque tal como los almacena el checkpoint, con el multiplicador FP32 de cada matriz; el motor NInfer-all los multiplica in-place. Esta conversión de WaveCut degrada algunas componentes respecto al checkpoint original: la atención, Gated DeltaNet y la tabla de tokens pasan de BF16 a Q8, la cabeza a Q6, los expertos compartidos a Q8_0, y la tabla de n-gramas usa la del release en lugar de la FP8 del checkpoint. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+Los artefactos de este repositorio conservan los expertos enrutados tal como los almacena el checkpoint: códigos NVFP4 y escalas por bloque, con el multiplicador FP32 de cada matriz, que el motor multiplica en sitio. Las matrices hyper-connection se guardan en BF16 en el fichero principal o como filas ggml Q8_0 en la variante HC8 (un redondeo de los valores del checkpoint). El repositorio incluye dos drafters en el propio fichero: un cabeza MTP ajustada por fussraider y DFlash2. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo "effort xhigh" (según la evaluación de NVIDIA en vLLM).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), gracias a la torre de visión integrada.
-- Razonamiento matemático y científico avanzado, evidenciado por resultados en GPQA Diamond, SciCode y AA-LCR.
-- Generación y edición de código, con resultados en Terminal-Bench 2.1 e IFBench.
-- Decodificación especulativa mediante MTP (cabezal ajustado por fussraider) y DFlash2, que acelera la inferencia en GPUs de consumo.
+- Generación de texto y razonamiento de nivel avanzado, con modo de esfuerzo configurable (los benchmarks de NVIDIA se obtuvieron con effort `xhigh`).
+- Comprensión de imagen y texto (pipeline image-text-to-text), gracias a la torre de visión incluida.
+- Razonamiento matemático y científico, con resultados destacados en GPQA Diamond, SciCode y MMMU-Pro.
+- Generación y edición de código, evaluada en Terminal-Bench 2.1 y SciCode.
+- Decodificación especulativa integrada mediante MTP y DFlash2, con ganancia de rendimiento de ~60-65 % en RTX 5090 D.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y agentes: no disponible explícitamente en la model card.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de alta velocidad en RTX 5090 D: el modelo decodifica a 403,6 tok/s sin drafts y 670,3 tok/s con drafts automáticos (445,8 y 709,9 tok/s con el fichero HC8), lo que lo hace adecuado para asistentes interactivos en estación de trabajo con una única GPU consumer.
-- Razonamiento científico y matemático de nivel experto: los resultados de GPQA Diamond (86,70 en NVFP4) y SciCode (46,27) lo sitúan como candidato para asistentes de investigación que requieran resolver problemas de posgrado con justificación paso a paso.
-- Automatización de tareas de terminal y agentes de código: Terminal-Bench 2.1 con 85,67 puntos en NVFP4 indica capacidad para operar entornos de línea de comandos y pipelines de CI/CD en modo agente.
-- Análisis de documentos con imágenes: la torre de visión permite extraer información de capturas, diagramas o PDFs escaneados, con MMMU-Pro en 73,36.
-- Evaluación comparativa de cuantizaciones: al ser el único artefacto cuantizado y puntuado por NVIDIA, sirve como referencia para medir la degradación de otras conversiones (GGUF UD-IQ4_XS, GSQ-RCO Q4_K_S) en perplejidad y velocidad.
-- Despliegue en entornos con presupuesto de VRAM ajustado: con 22,27 GiB (o 21,96 GiB en HC8) cabe en GPUs de 24 GB, permitiendo servir un MoE de 35B en hardware de consumo.
-- Investigación sobre decodificación especulativa: los cabezales MTP y DFlash2 incluidos en el fichero permiten estudiar el impacto de drafts automáticos en throughput y calidad de salida.
+- Inferencia local de alta velocidad en GPU de consumo: el checkpoint NVFP4 ocupa unos 22 GiB y alcanza 403,6 tok/s sin borradores (445,8 con HC8) y 670,3 tok/s con borradores automáticos en una RTX 5090 D, lo que permite servir un MoE de 35B en un único equipo de escritorio.
+- Asistente multimodal de escritorio: la torre de visión y el pipeline image-text-to-text permiten consultas sobre capturas, documentos escaneados o diagramas en un flujo local sin depender de la nube.
+- Evaluación y benchmarking de cuantizaciones: al ser la única conversión con pesos cuantizados y puntuados por NVIDIA, sirve como referencia para comparar perplejidad (6,629401 en 65.304 objetivos con tabla IQ4_NL) frente a GGUF como UD-IQ4_XS (6,551992) o GSQ-RCO Q4_K_S.
+- Investigación en arquitecturas híbridas: las 30 capas Gated DeltaNet más 10 de atención dispersa convierten este checkpoint en un banco de pruebas para estudiar el equilibrio entre atención lineal y atención dispersa en producción.
+- Procesamiento de tareas de razonamiento científico y matemático: los resultados de GPQA Diamond (86,70 en NVFP4), SciCode (46,27) y MMMU-Pro (73,36) lo hacen adecuado para pipelines de evaluación de razonamiento con modo de esfuerzo alto.
+- Despliegue en entornos con restricciones de memoria: la variante HC8 reduce el tamaño a 21,96 GiB y acelera la decodificación un 10 % sin borradores y un 5-6 % con borradores automáticos, útil cuando la VRAM disponible es ajustada.
+- Integración en pipelines de agentes de terminal: Terminal-Bench 2.1 con 85,67 en NVFP4 sugiere buen comportamiento en tareas de ejecución de comandos y edición de código, aunque el soporte de tool calling no está documentado en la información disponible.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por NVIDIA para el checkpoint (vLLM, effort `xhigh`); NInfer no los ha ejecutado:
+Resultados publicados por NVIDIA para el checkpoint (vLLM, effort `xhigh`); NInfer no los ejecutó:
 
-| Modelo | GPQA Diamond | AA-LCR | IFBench | SciCode | Terminal-Bench 2.1 | MMMU-Pro |
+| | GPQA Diamond | AA-LCR | IFBench | SciCode | Terminal-Bench 2.1 | MMMU-Pro |
 |---|---:|---:|---:|---:|---:|---:|
 | BF16 | 86,53 | 82,41 | 51,90 | 45,58 | 83,71 | 73,66 |
 | NVFP4 | 86,70 | 82,44 | 52,58 | 46,27 | 85,67 | 73,36 |
 
-Rendimiento medido en RTX 5090 D (NInfer-all):
+Rendimiento medido por el autor en RTX 5090 D:
 
-| Artefacto | Tamano (GiB) | tok/s sin drafts | tok/s con drafts | Perplejidad (65.304 targets, IQ4_NL) |
+| | Este repositorio | NVFP4 Abliterated | UD-IQ4_XS | GSQ-RCO Q4_K_S |
 |---|---:|---:|---:|---:|
-| Este repo (BF16 HC) | 22,27 | 403,6 | 670,3 | 6,629401 |
-| Este repo (HC8) | 21,96 | 445,8 | 709,9 | 6,637881 |
-| NVFP4 Abliterated | 21,77 | no ejecutado | no ejecutado | no ejecutado |
-| UD-IQ4_XS (Unsloth GGUF) | 20,15 | 396,1 | 643,5 | 6,551992 |
-| GSQ-RCO Q4_K_S (ISTA-DASLab GGUF) | 20,99 | 371,2 | 620,5 | no ejecutado |
+| Tamano (GiB) | 22,27 (HC8: 21,96) | 21,77 (HC8: 21,46) | 20,15 | 20,99 |
+| tok/s sin borradores | 403,6 (HC8: 445,8) | no ejecutado | 396,1 | 371,2 |
+| tok/s con borradores automáticos | 670,3 (HC8: 709,9) | no ejecutado | 643,5 | 620,5 |
+| Perplejidad (65.304 objetivos, tabla IQ4_NL) | 6,629401 (HC8: 6,637881) | no ejecutado con esta tabla | 6,551992 | no ejecutado |
+
+Advertencia del autor: estos benchmarks cubren el checkpoint, no estas conversiones, ya que en los artefactos la atención, Gated DeltaNet y la tabla de tokens (BF16 en el checkpoint) están en Q8, la cabeza en Q6 y los expertos compartidos en Q8_0, y la tabla de n-gramas es la de la release, no la FP8 del checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,27 GiB para el fichero BF16 HC y 21,96 GiB para el HC8, más overhead de contexto y activaciones; encaja en GPUs de 24 GB.
-- GPU recomendadas: RTX 5090 D (medida en la model card), RTX 5090, y por capacidad de VRAM cualquier GPU con 24 GB o más (RTX 4090, A100 40/80 GB, H100).
-- Cabe en GPU consumer: sí, en RTX 5090/5090 D y RTX 4090 (24 GB), siempre que el contexto y el overhead no superen el margen disponible.
-- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut, rama `master`), disponible en releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream no soporta estos artefactos. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato `.ninfer`.
-- Latencia y throughput: 403,6 tok/s sin drafts y 670,3 tok/s con drafts automáticos en RTX 5090 D para el fichero BF16 HC; 445,8 y 709,9 tok/s para el HC8.
+- VRAM estimada: unos 22 GiB para los pesos en NVFP4 (21,96 GiB en la variante HC8), más overhead de contexto y KV cache no cuantificado en la información disponible.
+- GPU recomendada: RTX 5090 D (donde se midieron los 403,6-709,9 tok/s); el tag `rtx-5090` indica que es el objetivo principal.
+- Cabe en GPU de consumo de 24 GB o más (RTX 5090, RTX 4090 con margen ajustado); no cabe en GPUs de 16 GB o menos sin offload.
+- Motor de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer), instalable desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream no lo soporta, y no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 403,6 tok/s sin borradores y 670,3 tok/s con borradores automáticos en RTX 5090 D (445,8 y 709,9 tok/s respectivamente con HC8). Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-NInfer-all (este) | 35B totales, ~3B activos | no disponible | 403,6 tok/s sin drafts en RTX 5090 D; perplejidad 6,629 | Apache-2.0 | NInfer-all únicamente |
-| Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all | 35B totales, ~3B activos | no disponible | no ejecutado | Apache-2.0 | NInfer-all únicamente |
-| Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all (Unsloth GGUF) | 35B totales, ~3B activos | no disponible | 396,1 tok/s sin drafts; perplejidad 6,552 | Apache-2.0 | NInfer-all únicamente |
-| Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-NInfer-all (ISTA-DASLab GGUF) | 35B totales, ~3B activos | no disponible | 371,2 tok/s sin drafts | Apache-2.0 | NInfer-all únicamente |
+| | Este repositorio | NVFP4 Abliterated | UD-IQ4_XS | GSQ-RCO Q4_K_S |
+|---|---|---|---|---|
+| Origen | Checkpoint NVFP4 ModelOpt de NVIDIA | Edición de satellitedown sobre ModelOpt NVFP4 (sin rechazos) | GGUF de Unsloth | GGUF de ISTA-DASLab |
+| Tamano (GiB) | 22,27 (HC8: 21,96) | 21,77 (HC8: 21,46) | 20,15 | 20,99 |
+| Drafters incluidos | MTP (cabeza ajustada) y DFlash2 | MTP del bloque de Qwen (2026-12-07) | MTP del bloque de Qwen (2026-12-07) | MTP (cabeza ajustada) y DFlash2 |
+| tok/s sin borradores (RTX 5090 D) | 403,6 (HC8: 445,8) | no ejecutado | 396,1 | 371,2 |
+| tok/s con borradores | 670,3 (HC8: 709,9) | no ejecutado | 643,5 | 620,5 |
+| Perplejidad (IQ4_NL) | 6,629401 (HC8: 6,637881) | no ejecutado | 6,551992 | no ejecutado |
+| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los artefactos solo funcionan con NInfer-all (fork de iamwavecut); el NInfer upstream no los soporta.
-- Calidad inferior a los GGUF en perplejidad: 6,629 frente a 6,552 del UD-IQ4_XS, aunque con mayor velocidad de decodificación.
-- La salida depende de la forma de ejecución (drafts, expertos en dispositivo o en host), a diferencia de las conversiones GGUF, que producen los mismos tokens en todas las configuraciones.
-- Degradación respecto al checkpoint original: atención, Gated DeltaNet y tabla de tokens pasan de BF16 a Q8; cabeza a Q6; expertos compartidos a Q8_0; la tabla de n-gramas usa la del release en lugar de la FP8 del checkpoint.
-- Los benchmarks de NVIDIA (GPQA, SciCode, etc.) evalúan el checkpoint, no estas conversiones concretas.
-- El modelo base es un MoE con 35B parámetros totales: aunque solo se activan ~3B, el peso completo (22 GiB) debe residir en memoria.
-- Licencia Apache-2.0: permite uso comercial, pero la dependencia de un fork de motor mantenido por un particular introduce riesgo de mantenimiento.
-- No se dispone de información sobre sesgos, idiomas soportados, riesgo de alucinación ni longitud de contexto.
-- La model card del autor menciona la búsqueda de patrocinadores para financiar el alquiler de GPUs, lo que sugiere que el proyecto puede no tener continuidad garantizada.
+- Dependencia exclusiva de NInfer-all: el artefacto no funciona en NInfer upstream ni en otros motores (vLLM, llama.cpp, Ollama, TGI), lo que limita su portabilidad.
+- El texto generado depende de la forma de ejecución (borradores, expertos en dispositivo o en host), a diferencia de las conversiones GGUF, que producen los mismos tokens en todas las formas.
+- La perplejidad de esta conversión (6,629401) es peor que la del GGUF UD-IQ4_XS (6,551992) con la misma tabla de evaluación, pese a decodificar más rápido.
+- Los benchmarks de NVIDIA cubren el checkpoint original, no estos artefactos: la atención, Gated DeltaNet y la tabla de tokens están en Q8 en lugar de BF16, la cabeza en Q6 y los expertos compartidos en Q8_0.
+- Riesgo de alucinación y sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados y longitud de contexto: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero el proyecto pide financiación para mantener las GPU de pruebas; no se documentan restricciones adicionales.
+- El repositorio tiene 0 likes y 593 descargas, lo que indica una adopción muy limitada y poca validación comunitaria.
+- No se documenta soporte de tool calling ni de agentes multi-paso, pese a los buenos resultados en Terminal-Bench 2.1.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-NInfer-all
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
-- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- NInfer upstream: https://github.com/Neroued/ninfer
-- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Imagen Docker: ghcr.io/iamwavecut/ninfer-all
-- Variante Abliterated: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all
+- Repositorio en Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-NInfer-all
+- Modelo base (NVIDIA): https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
+- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
+- Motor NInfer upstream: https://github.com/Neroued/ninfer
+- Variante NVFP4 Abliterated: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-all
 - Variante UD-IQ4_XS: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
 - Variante GSQ-RCO Q4_K_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-NInfer-all
 - Contacto del autor: https://selit.ski/#contact

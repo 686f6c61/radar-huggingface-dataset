@@ -2,79 +2,79 @@
 
 ## Resumen
 
-Este repositorio, `AI-KSK/ksk-video-10-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 10 de la serie AI-KSK, titulado "Self Forcing on Wan 2.1: 81-frame multi-image interpolation with VACE". El autor, AI-KSK, publica aquí las notas, los enlaces y los fotogramas fijos que sobrevivieron a la prueba, sin redistribuir pesos ni grafos ejecutables de ComfyUI.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-10-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentacion escrita del episodio 10 de la serie AI-KSK, titulado "Self Forcing on Wan 2.1: 81-frame multi-image interpolation with VACE". El autor, AI-KSK, publica las notas, enlaces y fotogramas fijos de un experimento realizado sobre modelos de video e imagen de terceros (Wan 2.1 y VACE) dentro de ComfyUI, sin redistribuir pesos ni grafos ejecutables.
 
-El episodio evalúa de extremo a extremo un flujo de trabajo de interpolación de vídeo multi-imagen de 81 fotogramas usando el modelo Wan 2.1 junto con VACE y la técnica Self Forcing, todo dentro del ecosistema ComfyUI. El repositorio actúa como acompañamiento escrito del vídeo tutorial, documentando la pila técnica empleada, los puntos de fallo y los ajustes que se probaron, en lugar de presentar una demo limpia.
+El valor del repositorio es documental: registra el brief original, el stack empleado, los puntos de fallo y los resultados obtenidos, en lugar de presentar una demo limpia. No se incluye ningun grafo de ComfyUI ni archivos de pesos, por lo que no es un artefacto ejecutable ni un modelo desplegable.
 
-Es relevante para desarrolladores e investigadores que siguen el ecosistema de generación de vídeo open source y necesitan referencias prácticas sobre cómo se encadenan modelos como Wan 2.1 con nodos personalizados de ComfyUI. La licencia del repositorio es Apache-2.0 y los idiomas de la documentación son inglés y chino.
+Es relevante para desarrolladores e investigadores interesados en pipelines de generacion de video con interpolacion multi-imagen en ComfyUI, ya que documenta de forma honesta las dependencias de version y hardware que afectan a la reproducibilidad, aunque no ofrece un modelo propio que evaluar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentación, no de un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (no se redistribuyen pesos) |
+| Arquitectura | no disponible (repositorio documental; no contiene modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (solo para notas y fotogramas del repositorio) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado ni pesos. Se trata de un registro documental del episodio 10 de AI-KSK, en el que se prueba un flujo de trabajo de interpolación de vídeo multi-imagen de 81 fotogramas sobre Wan 2.1 empleando VACE y la técnica Self Forcing dentro de ComfyUI. El autor declara explícitamente que no ha entrenado los modelos de terceros utilizados, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No aplica: este repositorio no contiene un modelo entrenado ni pesos. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI (Wan 2.1 y VACE), y AI-KSK declara explicitamente que no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos.
 
-La contribución del repositorio es la documentación del proceso: qué pila se usó, cómo se cableó el pipeline y dónde dejó de funcionar. No se incluye ningún grafo de ComfyUI ejecutable ni archivos de pesos; el grafo se muestra únicamente en el vídeo tutorial. Tampoco se publican datos sobre el entrenamiento de los modelos subyacentes (Wan 2.1, VACE), ya que son releases de terceros bajo sus propios términos.
+Lo que el repositorio aporta es el registro del experimento: el brief ejecutado, el stack nombrado en el titulo, el cableado del pipeline y los puntos donde dejo de funcionar. No se documentan datos de entrenamiento, tokens, tecnicas de RLHF/DPO ni innovaciones arquitectonicas propias, porque el contenido es documental y no de entrenamiento.
 
 ## Capacidades
 
-- Documentación del flujo de trabajo de interpolación de vídeo multi-imagen de 81 fotogramas con Wan 2.1 y VACE.
-- Registro de la pila técnica empleada, los ajustes probados y los puntos de fallo observados.
-- Publicación de notas, enlaces y fotogramas fijos del episodio.
-- Acompañamiento escrito del vídeo tutorial (Bilibili, YouTube y DEV.to).
-- No incluye grafo ejecutable de ComfyUI ni pesos redistribuibles.
-- No ofrece capacidades de inferencia propias: no es un modelo, sino un registro documental.
+- No es un modelo de IA: no genera texto, codigo, vision ni audio por si mismo.
+- Documenta un pipeline de interpolacion multi-imagen de 81 fotogramas con VACE sobre Wan 2.1.
+- Publica notas del episodio, enlaces y fotogramas fijos como material de referencia.
+- Incluye un archivo `episode.json` con anclas legibles por maquina (video, companion en DEV, serie).
+- No incluye grafo de ComfyUI ejecutable ni archivos de pesos.
+- No soporta tool calling, agentes ni razonamiento multi-paso, al no ser un modelo.
+- Idiomas de la documentacion: ingles y chino.
 
 ## Casos de uso
 
-- Seguimiento de tutoriales de generación de vídeo: el repositorio sirve como guía escrita para acompañar el vídeo del episodio 10 y reconstruir el pipeline en una instancia propia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Referencia de depuración en ComfyUI: los puntos de fallo documentados permiten a desarrolladores identificar problemas conocidos al encadenar Wan 2.1 con VACE y Self Forcing, ahorrando tiempo de prueba y error.
-- Estudio de interpolación multi-imagen: investigadores interesados en interpolación de 81 fotogramas pueden consultar qué configuración se probó y qué resultados se obtuvieron, como punto de partida para sus propios experimentos.
-- Documentación de deriva de versiones: el repositorio advierte de que las diferencias de comportamiento al reconstruir el flujo suelen deberse a cambios de versión en modelos y nodos, lo que resulta útil para equipos que mantienen pipelines de vídeo a largo plazo.
-- Base para comparativas de stacks de vídeo open source: las notas del episodio permiten contrastar la combinación Wan 2.1 + VACE + Self Forcing con otras alternativas del ecosistema ComfyUI.
-- Material de formación interna: equipos que adoptan ComfyUI para generación de vídeo pueden usar el episodio y sus notas como caso práctico documentado, con enlaces a los vídeos en inglés y chino.
+- Seguimiento de tutoriales de video: el repositorio sirve como companion escrito del walkthrough en Bilibili y YouTube, permitiendo al lector reconstruir el pipeline en su propia instancia de ComfyUI con las rutas de modelos y versiones de nodos ajustadas.
+- Referencia de depuracion de pipelines de video: la seccion de "Known issues" documenta los puntos de fallo del stack, util para anticipar problemas de deriva de versiones al reproducir experimentos con Wan 2.1 y VACE.
+- Estudio de interpolacion multi-imagen: los fotogramas fijos publicados permiten evaluar cualitativamente el resultado de la interpolacion de 81 fotogramas sin ejecutar el pipeline.
+- Documentacion de reproducibilidad: `episode.json` y las notas sirven como plantilla para registrar experimentos de video generativo con anclas verificables.
+- Investigacion sobre dependencias de hardware y version: el texto advierte de que los resultados dependen de GPU, resolucion, pasos y offload, util para planificar replicas.
+- Base para articulos tecnicos: el formato de registro (brief, stack, fallos, fotogramas) es reutilizable como estructura para publicar pruebas de modelos de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ninguna medición de tiempo de reloj, ya que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de wall-clock, porque el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, y un numero sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- No se publican requisitos de hardware específicos en la información disponible.
-- El repositorio indica que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) ni si el flujo cabe en GPU de consumo.
-- No se detallan opciones de despliegue concretas más allá de ComfyUI y sus nodos personalizados, que se muestran en el vídeo tutorial.
-- No se proporcionan estimaciones de latencia ni de throughput.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; la model card solo indica que el rendimiento depende de la GPU, la resolucion, el numero de pasos y el offload.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: no aplica, el repositorio no es ejecutable; para seguir el episodio se usa una instancia propia de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, sino un registro documental de un episodio sobre un flujo de trabajo de vídeo; no procede compararlo con modelos de la misma categoría. Los modelos subyacentes mencionados (Wan 2.1, VACE) son releases de terceros cuyas especificaciones no se detallan en la información proporcionada.
+No disponible. El repositorio no es un modelo, por lo que no tiene alternativas comparables en terminos de parametros, contexto o rendimiento. Los modelos de terceros mencionados (Wan 2.1 y VACE) pertenecen a otros autores y se rigen por sus propios terminos.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar directamente con una configuración local.
-- Todo lo mostrado en el vídeo tutorial depende del hardware y de las versiones de modelos y nodos utilizadas.
-- Las direcciones de vídeo, unidades y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- El repositorio no redistribuye pesos de modelos de terceros y no reclama autoría sobre ellos; los modelos y herramientas discutidos están sujetos a sus propios términos.
-- La licencia Apache-2.0 se aplica únicamente a los contenidos del repositorio (notas y fotogramas fijos), no a los modelos de terceros mencionados.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe tenerse en cuenta al evaluar la neutralidad del material.
-- No se publican benchmarks ni mediciones de rendimiento, por lo que no es posible validar el rendimiento del flujo descrito a partir de este repositorio.
+- No se distribuye ningun grafo, por lo que la pagina no se puede ejecutar ni comparar con una configuracion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints; la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta distinto.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre solo las notas y fotogramas del repositorio; los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios terminos.
+- Incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision, que no forma parte del contenido tecnico.
+- No hay resultados cuantitativos verificables ni pesos que permitan una evaluacion independiente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-10-comfyui-workflows
-- Vídeo tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1N5MCZ3EU5/
-- Vídeo tutorial en YouTube: https://www.youtube.com/watch?v=R7qOeVZOAxY
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/self-forcing-on-wan-21-81-frame-multi-image-interpolation-with-vace-3fl2
-- Plataforma de API afiliada (88API): https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1n5Mcz3EU5/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=R7qOeVZOAxY
+- Companion escrito en DEV.to: https://dev.to/ai-ksk/self-forcing-on-wan-21-81-frame-multi-image-interpolation-with-vace-3fl2
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

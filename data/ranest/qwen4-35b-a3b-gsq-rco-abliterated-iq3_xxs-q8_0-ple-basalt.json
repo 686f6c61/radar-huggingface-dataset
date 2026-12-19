@@ -5,7 +5,7 @@
   "author": "ranest",
   "url": "https://huggingface.co/ranest/Qwen4-35B-A3B-GSQ-RCO-Abliterated-IQ3_XXS-Q8_0-PLE-Basalt",
   "created_at": "2026-12-16T19:11:24.000Z",
-  "updated_at": "2026-12-18T11:30:00.000Z",
+  "updated_at": "2026-12-19T12:18:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

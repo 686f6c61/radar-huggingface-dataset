@@ -2,93 +2,94 @@
 
 ## Resumen
 
-DecisiveLM E4B general head 0.1 (preview) es una cabeza de decisión de propósito general desarrollada por xkiwilabs sobre el modelo base google/gemma-4-E4B-it. No es un modelo de generación de texto: es un adaptador que convierte el backbone de Gemma 4 E4B en un clasificador que, dado un estado (texto, JSON o una foto con texto) y un conjunto de preguntas tipadas, devuelve una distribución de probabilidad sobre las opciones que el usuario proporciona en una sola pasada hacia delante, sin generar texto. Resuelve el problema de tomar decisiones repetitivas item a item con confianza calibrada, señalando qué respuestas conviene revisar humanamente.
+DecisiveLM E4B general head 0.1 (preview) es una cabeza de decisión de propósito general desarrollada por xkiwilabs para el modelo base google/gemma-4-E4B-it. No es un modelo generativo al uso: es un adaptador LoRA de unos 20 millones de parámetros entrenados (17,4M en el backbone más un scorer de 2,6M) que, dado un estado de entrada (texto, JSON o una foto con texto) y un conjunto de preguntas tipadas, responde todas ellas en un único forward pass sin generar texto, devolviendo una distribución de probabilidad calibrada sobre las opciones suministradas.
 
-El componente entrenado es pequeño: unos 17,4 millones de parámetros en el backbone (adaptadores LoRA en las capas de proyección y las filas de embedding de tres tokens reservados) más un scorer de 2,6 millones de parámetros. El resto de los pesos del backbone permanece congelado. Soporta tres tipos de pregunta: Choice (entre 2 y 255 opciones no ordenadas), Score (entre 2 y 10 niveles ordenados) y Noul (probabilidad de que una afirmación sea cierta).
+El modelo resuelve un problema concreto: convertir un LLM en un clasificador de decisiones con confianza calibrada que indique qué respuestas conviene revisar humanamente. Soporta tres tipos de pregunta: Choice (entre 2 y 255 opciones no ordenadas), Score (entre 2 y 10 niveles ordenados) y Noul (probabilidad de que una afirmación sea cierta). El contexto de entrada llega hasta 8.192 tokens y cada pregunta y opción se puntúa de forma independiente, de modo que añadir, quitar o reordenar preguntas no altera las demás respuestas.
 
-Es relevante ahora porque propone un patrón distinto al prompting: en lugar de pedir al modelo que redacte una respuesta, se le pide que puntúe opciones de forma independiente y calibrada. La independencia está garantizada por diseño (añadir, quitar o reordenar preguntas u opciones no altera otras respuestas más de 0,03 en bf16), y la calibración se ajusta con temperaturas por tipo de pregunta. Es una versión preview que incumple tres criterios de su propia lista de release, declarados explícitamente por el autor.
+Es relevante porque propone una alternativa a la generación de texto para tareas de clasificación y evaluación, con calibración explícita y una arquitectura que permite revisar umbrales de confianza. Se publica como preview con limitaciones declaradas por el propio autor, y está pensado para tareas donde la mayoría de los ítems son fáciles y unos pocos requieren una segunda mirada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de decisión (LoRA + scorer) sobre backbone transformer Gemma 4 E4B |
-| Parametros totales | 17,4M entrenados en el backbone + 2,6M en el scorer (backbone congelado) |
-| Parametros activos | no disponible (el modelo base se describe como de unos 4B de parámetros efectivos) |
-| Longitud de contexto | 8.192 tokens de entrada (estados más largos se recortan por cabeza y cola) |
-| Tipos de cuantizacion | no disponible (se menciona bf16, 16 bits en coma flotante) |
-| Idiomas soportados | en (inglés); evaluado en intenciones de diez idiomas no entrenados |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repo de 0,1 GB; librería decisivelm) |
+| Arquitectura | Adaptador LoRA sobre google/gemma-4-E4B-it (backbone congelado) más red scorer |
+| Parametros totales | 17,4M entrenados en el backbone (adaptadores LoRA y embeddings de tres tokens de consulta) + scorer de 2,6M; el resto de pesos del backbone están congelados |
+| Parametros activos | No aplica (no es MoE); el modelo base tiene aproximadamente 4B de parámetros efectivos |
+| Longitud de contexto | Hasta 8.192 tokens (estados más largos se recortan por cabeza y cola) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en); evaluado también en intenciones de diez idiomas no vistos durante el entrenamiento |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No disponible (repo de 0,1 GB; librería decisivelm) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza se monta sobre google/gemma-4-E4B-it en la revisión `ee0ef6023621cff504d758262d4e04895a5af4a2`, que es requisito obligatorio. El entrenamiento añade adaptadores LoRA a las capas de proyección del backbone y entrena las filas de embedding de tres tokens reservados, además de un scorer de 2,6M de parámetros que produce las puntuaciones por opción o nivel. El resto de pesos del backbone no se reentrena.
+La cabeza se construye sobre google/gemma-4-E4B-it (revisión `ee0ef6023621cff504d758262d4e04895a5af4a2`), un modelo pequeño de unos 4B de parámetros efectivos. El entrenamiento solo afecta a 17,4M de parámetros dentro del backbone —adaptadores LoRA añadidos a sus capas de proyección y las filas de embedding de tres tokens de consulta reservados— más un scorer de 2,6M de parámetros. El resto de los pesos del backbone permanece congelado.
 
-Cada pregunta y cada opción se puntúan de forma independiente, lo que da la propiedad de invariancia frente a reordenaciones o cambios en el conjunto de preguntas. La calibración se implementa mediante temperaturas por tipo de pregunta y número de opciones (una temperatura divide las puntuaciones antes del softmax) más un sesgo para Noul, ajustados sobre preguntas etiquetadas por humanos del mix de entrenamiento. En tareas nuevas, el autor indica que la cabeza suele ser infraconfiada hasta calibrarla con unos 100 ítems etiquetados de la tarea, lo que lleva el error de calibración esperado a 0,05 o menos en todas las tareas de la suite de evaluación. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de mencionar HelpSteer2 y Measuring Hate Speech como conjuntos de su mix.
+El mecanismo de decisión es de un solo forward pass: el modelo no genera texto, sino que puntúa cada pregunta y cada opción de forma independiente, produciendo una probabilidad por opción o nivel, la opción elegida o el nivel esperado, y una medida de confianza. La calibración se implementa mediante temperaturas por tipo de pregunta y número de opciones (una temperatura divide las puntuaciones antes del softmax) más un sesgo para las preguntas Noul, ajustados sobre preguntas etiquetadas por humanos del mix de entrenamiento. En tareas nuevas, el autor recomienda calibrar con unos 100 ítems etiquetados propios. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset.
 
 ## Capacidades
 
-- Clasificación zero-shot: responde preguntas sobre las que no fue entrenada, sin ejemplos, con distribución de probabilidad sobre opciones.
-- Tres tipos de pregunta: Choice (2-255 opciones no ordenadas), Score (2-10 niveles ordenados) y Noul (probabilidad de veracidad de una afirmación).
-- Entrada multimodal limitada: acepta texto, JSON o una foto con texto como estado de entrada.
-- Independencia de preguntas y opciones: añadir, quitar o reordenar no altera otras respuestas más de 0,03 en bf16.
-- Confianza calibrada orientada a revisión humana: indica qué respuestas conviene verificar.
-- Procesamiento en una sola pasada hacia delante, sin generación de texto.
-- Evaluada en intenciones en diez idiomas no entrenados (aunque la model card declara solo inglés como idioma soportado).
-- No soporta tool calling, function calling ni razonamiento agéntico multi-paso: no es un modelo generativo.
+- Respuesta a preguntas tipadas: Choice (2 a 255 opciones no ordenadas), Score (2 a 10 niveles ordenados) y Noul (probabilidad de que una afirmación sea cierta).
+- Entrada multimodal limitada: texto, JSON o una foto con texto, hasta 8.192 tokens.
+- Independencia entre preguntas y opciones: añadir, quitar o reordenar preguntas no cambia las respuestas de las demás (en la cabeza publicada, ningún cambio mueve una probabilidad más de 0,03 en bf16).
+- Clasificación zero-shot de preguntas no vistas durante el entrenamiento, sin ejemplos.
+- Calibración de confianza por tipo de pregunta y número de opciones, pensada para señalar qué respuestas debe revisar una persona.
+- Evaluación en intenciones de diez idiomas no vistos en entrenamiento.
+- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso en el sentido habitual de un LLM.
 
 ## Casos de uso
 
-- Triaje de contratos: dado un fragmento de cláusula y un conjunto de tipos de cláusula, la cabeza devuelve la probabilidad de cada tipo en una pasada, y la confianza señala las cláusulas que un revisor debe leer. El autor la evaluó en tipos de cláusula no vistos.
-- Moderación de contenido con escalas ordenadas: usando preguntas Score (por ejemplo, de "nada respetuoso" a "muy respetuoso") se obtiene un nivel esperado por ítem; requiere calibración de tarea en escalas sociales de dos lados, donde la versión preview es más débil.
-- Comparación de respuestas de chatbot: con una pregunta Choice entre dos o más respuestas candidatas, se obtiene la preferencia con probabilidad calibrada, útil para pipelines de evaluación automática de calidad.
-- Clasificación de intenciones multilingüe: con preguntas Choice sobre intenciones, la cabeza respondió en diez idiomas no entrenados sin ser significativamente menos precisa que el modelo base con prompting.
-- Enrutamiento de tickets o solicitudes: clasificar cada ítem en categorías predefinidas y usar la confianza para derivar solo los casos dudosos a un humano, reduciendo el volumen de revisión manual.
-- Extracción de decisiones sobre estados JSON: dado un estado estructurado y preguntas tipadas sobre él, responder todas en una sola pasada, adecuado para sistemas de reglas donde se necesita una decisión por campo.
-- Etiquetado asistido con umbral de revisión: tras calibrar con unos 100 ítems propios, fijar un umbral de confianza por debajo del cual los ítems pasan a revisión humana.
+- Revisión de contratos: el modelo puede clasificar cláusulas por tipo con preguntas Choice sobre el texto del contrato, y la confianza calibrada permite derivar a revisión humana solo las cláusulas con baja certeza. El autor lo evaluó en tipos de cláusula no vistos durante el entrenamiento.
+- Comparación de respuestas de chatbots: dado un par de respuestas y una pregunta Score, el modelo puntúa cuál es mejor en un solo forward pass, útil para pipelines de evaluación de calidad.
+- Moderación de contenido: clasificación de discurso de odio con escalas Score (por ejemplo, los nueve Scores de Measuring Hate Speech) y Noul para afirmaciones binarias, con umbrales de revisión ajustados tras calibrar con unos 100 ítems propios.
+- Enrutamiento de intenciones multilingüe: detección de intención en diez idiomas no vistos en entrenamiento mediante preguntas Choice, adecuado para sistemas de atención al cliente que necesitan clasificar consultas antes de asignarlas a un flujo.
+- Evaluación de calidad de respuestas (HelpSteer2): puntuación de respuestas generadas por otros modelos con preguntas Score, para construir datasets de preferencias o filtrar salidas antes de publicarlas.
+- Clasificación de ítems con estado JSON: el modelo acepta estados JSON de hasta 8.192 tokens, lo que permite clasificar registros estructurados (por ejemplo, tickets o formularios) con preguntas tipadas sin convertir todo a texto libre.
+- Filtrado previo en pipelines de anotación: al responder todas las preguntas en un solo forward pass y señalar la confianza, reduce el trabajo de anotadores humanos a los ítems dudosos.
 
 ## Benchmarks y rendimiento
 
-La model card describe una suite de evaluación retenida con cinco tareas: tipos de cláusula contractual no vistos, comparaciones de respuestas de chatbot, valoraciones de discurso de odio (Measuring Hate Speech preguntada dos veces, como nueve Scores y como un Noul) e intenciones en diez idiomas no entrenados. El autor afirma que la cabeza nunca es significativamente menos precisa que el modelo base con prompting en las mismas preguntas y es más precisa en dos de las cinco tareas. Los únicos números concretos publicados son de calibración:
+El autor declara que, en la suite de evaluación retenida (tipos de cláusula de contrato no vistos, comparaciones de respuestas de chatbot, valoraciones de discurso de odio e intenciones en diez idiomas no entrenados), la cabeza nunca es significativamente menos precisa que el modelo base con las mismas preguntas en el prompt, y es más precisa en dos de las cinco tareas. No se publican cifras concretas de accuracy por tarea en la información disponible.
 
-| Metrica | DecisiveLM E4B general 0.1 | Modelo base con prompting |
-|---|---|---|
-| Brier score en el survey de Measuring Hate Speech (menor es mejor) | 0,154 calibrado / 0,147 sin calibrar | 0,209 |
-| Error de calibración en HelpSteer2 | 0,123 | 0,105 (fine-tune específico de tarea) |
-| Error de calibración esperado tras calibración de tarea (~100 ítems) | <= 0,05 en todas las tareas de la suite | no disponible |
+Datos de calibración mencionados en la model card:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo y no aplican.
+| Medida | Resultado |
+|---|---|
+| Brier score en ítems de encuesta de Measuring Hate Speech (calibración general) | 0,154 (frente a 0,147 sin calibrar y 0,209 del modelo base con prompt) |
+| Error de calibración en HelpSteer2 | 0,123 (frente a 0,105 del fine-tune específico de tarea) |
+| Error de calibración esperado tras calibrar con ~100 ítems etiquetados | 0,05 o menos en todas las tareas de la suite retenida |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repo pesa 0,1 GB, pero requiere cargar el backbone Gemma 4 E4B completo (unos 4B de parámetros efectivos), lo que domina el consumo.
-- GPU recomendadas: no especificadas por el autor; por el tamaño del backbone, cabría esperar GPU con suficiente memoria para un modelo de ~4B en bf16 (por ejemplo, A100, H100 o RTX 4090), aunque no se confirma.
-- Cabe en GPU de consumo: probablemente sí en tarjetas con 16-24 GB para el backbone en bf16, pero no confirmado en la documentación disponible.
-- Opciones de despliegue: la librería propia `decisivelm` (Apache-2.0) con el código en github.com/xkiwilabs/decisive-lm; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El diseño implica una sola pasada hacia delante por conjunto de preguntas, sin generación autoregresiva, lo que en principio reduce la latencia frente a prompting generativo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El modelo base tiene unos 4B de parámetros efectivos y la cabeza añade unos 20M de parámetros entrenados, por lo que el requisito dominante es el del backbone.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería decisivelm (código en github.com/xkiwilabs/decisive-lm, Apache-2.0); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El diseño responde todas las preguntas en un único forward pass sin generación de texto, lo que reduce el coste frente a la generación autoregresiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DecisiveLM E4B general 0.1 | 17,4M + 2,6M entrenados sobre backbone ~4B | 8.192 tokens | Cabeza de decisión calibrada, sin generación | apache-2.0 | Hugging Face, preview |
-| google/gemma-4-E4B-it (base con prompting) | ~4B efectivos | no disponible | Generación de texto con prompting | según Gemma | Hugging Face |
-| DecisiveLM 26B head (mencionada por el autor) | no disponible | no disponible | Cabeza de decisión calibrada | no disponible | no disponible |
+| DecisiveLM E4B general head 0.1 | ~20M entrenados sobre Gemma 4 E4B (~4B efectivos) | 8.192 tokens | Clasificación y decisión con confianza calibrada, sin generación | Apache-2.0 | Hugging Face y GitHub |
+| google/gemma-4-E4B-it (base con prompt) | ~4B efectivos | No disponible | Generación de texto con preguntas en el prompt | No disponible en la información | Hugging Face |
+| DecisiveLM 26B head | No disponible | No disponible | Cabeza de decisión sobre un backbone mayor | No disponible | Mencionada en la model card |
 
-La comparación más directa que aporta el autor es contra el modelo base con prompting en las mismas preguntas, donde la cabeza iguala o supera la precisión y mejora la calibración en la mayoría de tareas. No se dispone de comparación con otras cabezas de clasificación calibradas.
+El autor compara la cabeza con el modelo base prompting en la suite retenida: precisión nunca significativamente inferior y superior en dos de cinco tareas; en escalas sociales de doble lado no entrenadas, la confianza de la cabeza es peor guía que la del modelo base con prompt. No se dispone de comparativas con otros clasificadores calibrados.
 
 ## Limitaciones y advertencias
 
-- Escalas sociales de dos lados no entrenadas: en escalas como "muy respetuoso … ni … muy irrespetuoso", la confianza sigue lo extremo del texto en lugar del acuerdo entre anotadores; en Measuring Hate Speech es peor guía de revisión que el modelo base con prompting. Es la limitación principal declarada.
-- Calibración sí/no en ese survey: la calibración general empeora ligeramente el Brier score (0,154 frente a 0,147 sin calibrar), aunque sigue siendo mejor que el modelo base (0,209).
-- Calibración en HelpSteer2: error de 0,123, ligeramente por encima del fine-tune específico (0,105), aunque precisión y readiness de revisión igualan a este.
-- Infraconfianza zero-shot en tareas nuevas: es necesario calibrar con unos 100 ítems etiquetados propios antes de fijar un umbral de revisión.
-- Idioma: la model card declara solo inglés; el rendimiento en otros idiomas se limita a la evaluación de intenciones en diez idiomas no entrenados.
-- Contexto limitado a 8.192 tokens, con recorte por cabeza y cola en estados más largos, lo que puede perder información central.
-- Es una preview que incumple tres criterios de release de su propia lista; no debe tratarse como versión estable para producción sin validación.
-- Licencia apache-2.0 para la cabeza, pero el uso queda sujeto a los términos del modelo base Gemma 4 E4B, que deben revisarse por separado.
-- Riesgo de alucinación: al no generar texto, el riesgo se traslada a clasificaciones erróneas con confianza alta en dominios fuera de su distribución de entrenamiento.
+- Escalas sociales de doble lado no entrenadas: en escalas como "muy respetuoso … neutral … muy irrespetuoso", la confianza sigue la extremidad del texto en lugar del acuerdo entre anotadores; en los ítems de encuesta de Measuring Hate Speech es peor guía que el modelo base con prompt. Es la limitación principal declarada. Mitigación recomendada: calibración por tarea (escala y offset por nivel ajustados con unos 100 ítems propios) o fine-tuning.
+- Calibración sí/no en esa encuesta: la calibración general empeora ligeramente el Brier score (0,154 frente a 0,147 sin calibrar), aunque sigue siendo mejor que el modelo base con prompt (0,209).
+- Calibración en HelpSteer2: error de calibración de 0,123, ligeramente por encima del fine-tune específico (0,105).
+- Infraconfianza zero-shot: en tareas nuevas la cabeza suele ser infraconfiada; hay que calibrar antes de fijar un umbral de revisión.
+- Estado preview: falla tres criterios de release declarados por el autor (contados por tarea; cuatro si se cuentan por medida), publicados junto al modelo.
+- Idiomas: solo inglés declarado; la evaluación multilingüe se limita a intenciones en diez idiomas no entrenados.
+- Contexto: estados de más de 8.192 tokens se recortan por cabeza y cola, con la pérdida de información que ello implica.
+- Licencia: Apache-2.0 para la cabeza; el uso comercial depende también de la licencia del modelo base google/gemma-4-E4B-it, que no se detalla en la información disponible.
+- No es un modelo generativo: no sirve para generación de texto, tool calling ni agentes multi-paso.
 
 ## Enlaces
 
@@ -97,5 +98,5 @@ La comparación más directa que aporta el autor es contra el modelo base con pr
 - Código: https://github.com/xkiwilabs/decisive-lm
 - Guía de documentación: https://github.com/xkiwilabs/decisive-lm/tree/main/docs/guide
 - Quickstart: https://github.com/xkiwilabs/decisive-lm/blob/main/docs/guide/03-quickstart.md
-- Calibración: https://github.com/xkiwilabs/decisive-lm/blob/main/docs/guide/10-calibration.md
+- Guía de calibración: https://github.com/xkiwilabs/decisive-lm/blob/main/docs/guide/10-calibration.md
 - Criterios de release: https://github.com/xkiwilabs/decisive-lm/blob/main/docs/RELEASE.md

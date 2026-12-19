@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q4",
   "created_at": "2026-12-13T15:23:01.000Z",
-  "updated_at": "2026-12-15T18:19:34.000Z",
+  "updated_at": "2026-12-19T06:26:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1209,
+  "downloads_30d": 1212,
   "trending_score": 0,
   "parameters": 228208215,
   "parameters_human": "228.2M",
@@ -137,6 +137,66 @@
       "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, CrispASR 0.8.60 Q4_K on Apple M4. Synthetic mixtures. Training overlap unknown.",
       "metric": "Full-duration runs after WAV conversion out of four, 0.8.59 and 0.8.60",
       "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "12-second excerpts from three songs",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Songs on one album",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, F16 median",
+      "value": 15.708
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, Q4_K median",
+      "value": 15.469
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, Q4_K minus F16, median paired change",
+      "value": -0.265
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, Q4_K minus F16, worst paired change",
+      "value": -0.744
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, F16 median",
+      "value": 20.469
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, Q4_K median",
+      "value": 20.052
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, Q4_K minus F16, median paired change",
+      "value": -0.261
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, CrispASR 0.8.59 Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, Q4_K minus F16, worst paired change",
+      "value": -0.721
     }
   ],
   "sources": []

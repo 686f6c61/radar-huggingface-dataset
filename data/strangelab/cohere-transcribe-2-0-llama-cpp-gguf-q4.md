@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4 es una cuantización en formato GGUF del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0, publicada por el usuario strangelab para su uso con llama.cpp y llama-server. El modelo base es un sistema de transcripción de audio a texto desarrollado por Cohere Labs, y esta variante concreta reduce el peso de los ficheros a unos 1,21 GB (decoder de 95 MB en Q4_K_M más proyector de audio de 1.119 MB en Q4_K), lo que supone un ahorro de 986 MB (44,8 %) frente a la descarga estándar Q8_0 de 2,20 GB.
+Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4 es una cuantización Q4_K en formato GGUF del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0, publicada por el usuario strangelab para su uso con llama.cpp y llama-server. El modelo base pertenece a Cohere Labs y está orientado a transcripción de audio multilingüe en 14 idiomas, con licencia Apache 2.0.
 
-La relevancia de esta ficha radica en que permite transcripción offline en hardware modesto, incluidos equipos Apple Silicon, con una calidad prácticamente idéntica a la versión Q8_0: 2,46 % de tasa de error por palabra (WER) frente a 2,49 % en habla leída y 20,54 % frente a 20,99 % en conversaciones. El modelo soporta 14 idiomas y se distribuye bajo licencia Apache 2.0.
+La relevancia de esta publicación concreta es práctica: reduce el peso en disco de la variante 2B de 2,20 GB (Q8_0) a 1,21 GB (Q4_K), un ahorro del 44,8 %, manteniendo una tasa de error de palabras prácticamente idéntica (2,46 % frente a 2,49 % en FLEURS). Esto permite ejecutar transcripción local en equipos con recursos limitados, incluidos Apple Silicon, mediante llama-server.
 
-El modelo tiene 151.024.640 parámetros según los metadatos del Hub y está pensado para ejecutarse con llama-server (compilación b13368 o superior con soporte Cohere) mediante el endpoint compatible con OpenAI `/v1/audio/transcriptions`.
+El repositorio ocupa 1,2 GB y declara 151.024.640 parámetros de pesos completos en los metadatos del Hub, aunque la model card describe el modelo como "2B" y menciona también una variante "Nano" de 438 MB. Esta discrepancia entre el recuento de parámetros del Hub y la nomenclatura de la model card debe tenerse en cuenta al planificar el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de transcripción de audio a texto (encoder de audio + decoder tipo LLM) en formato GGUF para llama.cpp |
-| Parametros totales | 151.024.640 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la configuración de ejemplo usa `-c 2048`) |
-| Tipos de cuantizacion | Q4_K_M (decoder) + Q4_K (proyector de audio); el modelo base ofrece también Q8_0 |
+| Arquitectura | No disponible (modelo de transcripción de audio; la model card distingue un codificador de audio y un decodificador, ambos cuantizados) |
+| Parametros totales | 151.024.640 según metadatos del Hub; la model card se refiere a la variante como "2B" |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K (codificador de audio) con decodificador Q4_K_M; la model card compara con Q8_0 del codificador |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: decoder `cohere-transcribe-2.0-Q4_K_M.gguf` y proyector `mmproj-cohere-transcribe-2.0-Q4_K.gguf`) |
+| Formato de pesos | GGUF (para llama.cpp / llama-server) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base CohereLabs/cohere-transcribe-2.0 es un sistema de reconocimiento automático del habla con arquitectura de encoder de audio acoplado a un decoder de tipo transformer. En esta cuantización, el decoder se comprime a Q4_K_M (95 MB) y el proyector de audio a Q4_K (1.119 MB), manteniendo la estructura original pero reduciendo el espacio en disco. La cuantización Q4_K y Q8_0 se aplica al encoder de audio, mientras que todos los modelos comparados usan el decoder Q4_K_M correspondiente.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la información proporcionada. La model card de esta cuantización indica que el paquete consta de dos componentes cuantizados: un codificador de audio (encoder) y un decodificador, y que la cuantización Q4_K se aplica al codificador mientras que el decodificador usa Q4_K_M. El modelo base es CohereLabs/cohere-transcribe-2.0, del que no se detallan en esta ficha el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. Esta variante concreta omite las cabezas de alineación (alignment heads), por lo que no genera marcas de tiempo por palabra; para eso el autor remite a un modelo separado para audio.cpp. Los ficheros de esta cuantización no son compatibles con el runtime audio.cpp.
+La innovación destacable de esta publicación es la propia cuantización: el autor demuestra que reducir el codificador a Q4_K apenas degrada la precisión frente a Q8_0 (2,46 % frente a 2,49 % de WER en FLEURS) mientras recorta el tamaño descargable casi a la mitad. También se menciona una variante "Nano" (Q8_0, 438 MB) pensada para velocidad o instalaciones mínimas, con mayor tasa de error (4,07 % en FLEURS).
 
 ## Capacidades
 
-- Transcripción de audio a texto (speech-to-text) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
-- Detección y especificación de idioma mediante código de dos letras en la petición (`language=en`, etc.).
-- Ejecución offline y en máquinas aisladas (air-gapped) mediante llama-server con los dos ficheros GGUF en un mismo directorio.
-- API compatible con OpenAI a través del endpoint `/v1/audio/transcriptions` de llama-server, con formatos de respuesta JSON y control de temperatura.
-- Soporte de audio en formato WAV (probado con el ejemplo `jfk.wav` de whisper.cpp).
-- No incluye marcas de tiempo por palabra en esta variante (se omiten las alignment heads).
-- No se documentan capacidades de tool calling, agentes, visión ni razonamiento multi-paso; el pipeline declarado es exclusivamente `automatic-speech-recognition`.
+- Reconocimiento automático del habla (ASR) y transcripción de audio a texto.
+- Soporte multilingüe en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Ejecución local y offline mediante llama.cpp y llama-server.
+- Compatible con endpoints (etiqueta endpoints_compatible en el Hub).
+- Orientado a Apple Silicon según las etiquetas del repositorio.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
 
 ## Casos de uso
 
-- Dictado local en escritorio: el modelo puede transcribir grabaciones WAV del usuario en un equipo Apple Silicon con llama-server, gracias a su tamaño reducido (1,21 GB) y a tiempos de petición de ~497 ms en caliente sobre un M4.
-- Transcripción offline en entornos aislados: en máquinas air-gapped se copian los dos ficheros GGUF y se arranca llama-server con `--offline`, sin dependencias de red ni servicios en la nube.
-- Subtitulado y actas de reuniones en inglés y español: con 2,46 % de WER en habla leída sobre FLEURS (inglés, español, polaco y alemán), es adecuado para grabaciones limpias de voz, aunque en conversaciones el WER sube al 20,54 % y requiere revisión humana.
-- Procesamiento por lotes de audios cortos con idioma conocido: la API `/v1/audio/transcriptions` acepta el código de idioma y devuelve JSON, lo que facilita integrarlo en pipelines de transcripción masiva.
-- Integración en aplicaciones con API compatible OpenAI: al exponer llama-server un endpoint tipo OpenAI, se puede sustituir una llamada a un servicio de transcripción en la nube por una instancia local sin cambiar el cliente.
-- Prototipado y evaluación de ASR en investigación: el bajo coste de almacenamiento (1,21 GB) y la cercanía de resultados a Q8_0 (2,46 % frente a 2,49 % de WER) permiten desplegar el modelo en portátiles para experimentos comparativos.
-- Alternativa de bajo consumo para dispositivos con poca VRAM o memoria unificada: la variante Nano Q8_0 (438 MB) del mismo ecosistema ofrece 196 ms de mediana por petición si la prioridad es la latencia o el espacio mínimo.
+- Transcripción local de reuniones y notas de voz: el modelo puede procesar audio en el propio equipo sin enviar datos a la nube, gracias a su formato GGUF y a su tamaño de 1,21 GB, adecuado para portátiles y equipos de sobremesa.
+- Subtitulado y transcripción de contenido audiovisual multilingüe: al cubrir 14 idiomas, permite generar transcripciones en español, inglés, francés, alemán, japonés y otros sin depender de servicios externos.
+- Dictado y entrada de voz en aplicaciones de escritorio: integrado vía llama-server, puede servir como backend de ASR para herramientas de productividad en macOS con Apple Silicon.
+- Análisis de llamadas y grabaciones de atención al cliente: la model card reporta un WER del 5,88 % en llamadas de resultados financieros (Earnings22 Cleaned), lo que lo hace utilizable para transcripción de audio profesional con revisión posterior.
+- Procesamiento por lotes de archivos de audio en pipelines de datos: al ejecutarse con llama-server y ser compatible con endpoints, puede integrarse en flujos automatizados de transcripción masiva en servidores modestos.
+- Prototipado e investigación en ASR: investigadores que necesitan evaluar o ajustar un modelo de transcripción multilingüe pueden desplegarlo con una descarga de 1,21 GB y comparar su comportamiento con las variantes Q8_0 y Nano.
+- Transcripción en entornos con restricciones de privacidad o conectividad: sectores como sanidad, legal o administración pública pueden transcribir audio sensible sin salida de datos a terceros.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados) sobre llama-server b13368:
+Resultados declarados por el autor de la cuantización (no verificados):
 
-| Conjunto | Métrica | 2B Q4_K (esta ficha) | 2B Q8_0 (stock) | Nano Q8_0 |
+| Conjunto de evaluación | Métrica | 2B Q4_K (este modelo) | 2B Q8_0 | Nano Q8_0 |
 |---|---|---:|---:|---:|
-| FLEURS test, 40 clips × 4 idiomas (160 clips, 3.658 palabras) | WER (%) | 2,46 | 2,49 | 4,07 |
-| FLEURS test | Ediciones de palabra | 90 | 91 | 149 |
-| HCRC Map Task, 24 clips (1.753 palabras) | WER (%) | 20,54 | 20,99 | 22,53 |
-| HCRC Map Task | Ediciones de palabra | 360 | 368 | 395 |
-| FLEURS warm server, 20 clips en Apple M4 | Mediana por petición (ms) | 496,52 | 482,09 | 195,86 |
-| Tamaño de decoder + proyector | Bytes | 1.213.466.336 | 2.199.752.288 | 437.836.384 |
+| FLEURS test (40 clips por idioma en en, es, pl, de; 160 clips, 3.658 palabras) | WER (%) | 2,46 | 2,49 | 4,07 |
+| FLEURS test | Errores de palabra | 90 | 91 | 149 |
+| HCRC Map Task (24 extractos mono de 12 diálogos en inglés; 1.753 palabras) | WER (%) | 20,54 | 20,99 | 22,53 |
+| HCRC Map Task | Errores de palabra | 360 | 368 | 395 |
+| Earnings22 Cleaned AA (6 llamadas, 341 clips, 16.305 palabras) | WER (%) | 5,88 | 5,92 | 6,55 / 6,70 (Q4_K / Q8_0) |
+| Earnings22 Cleaned AA | Coincidencias de nombres (de 99 menciones) | 46 | 46 | 41 |
+
+Latencia medida en Apple M4 con llama-server b13368 sobre 20 peticiones en caliente de FLEURS:
+
+| Modelo | Mediana de tiempo por petición (ms) | Tamaño en disco |
+|---|---:|---:|
+| 2B Q4_K (este modelo) | 496,52 | 1,21 GB |
+| 2B Q8_0 | 482,09 | 2,20 GB |
+| Nano Q8_0 | 195,86 | 438 MB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el peso en disco de los dos ficheros es de 1,21 GB, por lo que la memoria necesaria ronda esa cifra más el overhead del runtime.
-- GPU recomendadas: no se especifican; el autor probó en Apple M4 (Apple Silicon) con llama-server b13368.
-- Cabe en GPU de consumo: sí, por tamaño (1,21 GB) es compatible con GPUs de consumo con al menos ~2 GB de memoria libre, aunque no se documentan pruebas concretas en RTX 4090, A100 ni H100.
-- Opciones de despliegue: llama.cpp v1.2.0 con soporte Cohere y llama-server (compilación b13368 o superior); no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: mediana de 496,52 ms por petición en caliente sobre Apple M4 con 20 clips de FLEURS (frente a 482,09 ms en Q8_0 y 195,86 ms en Nano Q8_0); no se reporta throughput.
-- Configuración de ejemplo: `llama-server -hf strangelab/Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4 -np 1 -c 2048 -t 5 --host 127.0.0.1 --port 8080 --no-ui`, con un solo slot y warmup por defecto.
+- VRAM/RAM estimada para inferencia: aproximadamente 1,21 GB de pesos para la variante 2B Q4_K, más el audio de entrada y las estructuras de trabajo de llama.cpp.
+- GPU recomendadas: no se especifican en la información disponible; la model card está orientada a Apple Silicon (mediciones realizadas en Apple M4).
+- Cabe en GPU de consumo: sí, por tamaño; cualquier GPU con al menos 2 GB de memoria libre debería poder cargarlo, aunque no se documentan pruebas en GPU dedicadas.
+- Opciones de despliegue: llama.cpp, llama-server (versión b13368 usada en las pruebas), y se menciona compatibilidad con Unsloth Studio mediante un archivo audio.cpp alternativo del mismo autor.
+- Latencia y throughput estimados: mediana de 496,52 ms por petición en caliente en Apple M4 (20 peticiones FLEURS); no se reporta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER FLEURS (4 idiomas) | WER conversaciones | Tamaño en disco | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---:|---|---|
-| Cohere-Transcribe-2.0 Q4_K (esta ficha) | 151.024.640 | No disponible | 2,46 % | 20,54 % | 1,21 GB | Apache 2.0 | Hugging Face (strangelab) |
-| Cohere-Transcribe-2.0 Q8_0 (stock, ggml-org) | No disponible | No disponible | 2,49 % | 20,99 % | 2,20 GB | Apache 2.0 | Hugging Face (ggml-org) |
-| Cohere-Transcribe-2.0 Nano Q8_0 (ggml-org) | No disponible | No disponible | 4,07 % | 22,53 % | 438 MB | Apache 2.0 | Hugging Face (ggml-org) |
-| Cohere-Transcribe-2.0 audio.cpp Q4 (strangelab) | No disponible | No disponible | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face (strangelab) |
+| Modelo | Tamaño en disco | WER FLEURS (%) | WER HCRC Map Task (%) | WER Earnings22 (%) | Licencia |
+|---|---:|---:|---:|---:|---|
+| Este modelo (2B Q4_K) | 1,21 GB | 2,46 | 20,54 | 5,88 | Apache 2.0 |
+| Cohere Transcribe 2.0 2B Q8_0 (ggml-org) | 2,20 GB | 2,49 | 20,99 | 5,92 | Apache 2.0 |
+| Cohere Transcribe 2.0 Nano Q8_0 (ggml-org) | 438 MB | 4,07 | 22,53 | 6,55 (Q4_K) / 6,70 (Q8_0) | Apache 2.0 |
+
+No se dispone en la información proporcionada de comparativas con otros modelos ASR de terceros (por ejemplo, Whisper o similares).
 
 ## Limitaciones y advertencias
 
-- En conversaciones (HCRC Map Task) el WER alcanza el 20,54 %, por lo que el autor recomienda revisar la transcripción antes de usarla en producción.
-- Esta variante omite las cabezas de alineación: no genera marcas de tiempo por palabra. Para ello debe usarse el modelo separado de audio.cpp, incompatible con esta cuantización.
-- Los ficheros no son compatibles entre runtimes (llama.cpp frente a audio.cpp).
-- Los benchmarks declarados no están verificados (`verified: false` en el model-index) y corresponden a pruebas con clips cortos y de idioma conocido.
-- No se documentan sesgos conocidos ni tasas de alucinación específicas en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribución.
-- El modelo está pensado para ejecutarse con un solo slot (`-np 1`); no se documenta comportamiento con concurrencia elevada.
-- No se dispone de información sobre el modelo base (datos de entrenamiento, RLHF/DPO) en la documentación proporcionada.
+- En conversaciones (HCRC Map Task) el WER sube al 20,54 %, muy por encima del 2,46 % en habla leída; el autor recomienda revisar la transcripción antes de usarla en producción.
+- En las llamadas de resultados financieros solo se acertaron 46 de 99 menciones de nombres de una lista fija, lo que indica debilidad en nombres propios y entidades.
+- El recuento de parámetros del Hub (151 M) no coincide con la nomenclatura "2B" de la model card; conviene verificar el tamaño real del modelo base antes de dimensionar el despliegue.
+- Los resultados de benchmarks son declarados por el autor y figuran como no verificados.
+- No se dispone de información sobre sesgos, límites de longitud de audio, ni comportamiento fuera de los 14 idiomas listados.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Cohere Labs; se recomienda revisar las condiciones del modelo base original.
+- La model card advierte de que Unsloth Studio no pudo usar este par llama.cpp para transcripción en las pruebas del autor; para ese caso se ofrece un archivo audio.cpp alternativo.
+- Las mediciones de latencia proceden de un único Apple M4; no hay datos de rendimiento en GPU dedicada ni en otros procesadores.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/strangelab/Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4
+- Repositorio Hugging Face: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- GGUF stock Q8_0 (ggml-org): https://huggingface.co/ggml-org/cohere-transcribe-2.0-GGUF/tree/85835b317ef5a84e574b0fc0bce3e9bb11880f84
-- GGUF Nano Q8_0 (ggml-org): https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/tree/5f9f904d20e6f5184dbf8458400d4782dc272b58
-- Variante audio.cpp Q4: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4
-- llama.cpp v1.2.0: https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0
-- Muestra de audio de whisper.cpp: https://github.com/ggml-org/whisper.cpp/tree/927cfce34f31707e17f2bff35c349632fb9e2c3a/samples
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data
+- Variante Q8_0 de ggml-org: https://huggingface.co/ggml-org/cohere-transcribe-2.0-GGUF/tree/85835b317ef5a84e574b0fc0bce3e9bb11880f84
+- Variante Nano Q8_0 de ggml-org: https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/tree/5f9f904d20e6f5184dbf8458400d4782dc272b58
+- Archivo audio.cpp del mismo autor: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4

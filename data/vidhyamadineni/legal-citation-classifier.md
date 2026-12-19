@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Legal Citation Classifier es un modelo de clasificación de texto en inglés desarrollado por Vidhyamadineni, un proyecto personal de aprendizaje, que predice cómo un tribunal australiano trata una cita jurisprudencial dentro de una sentencia. El modelo recibe el pasaje alrededor de la cita (y opcionalmente el nombre del caso citado) y asigna una de diez etiquetas: cited, referred to, applied, followed, considered, discussed, distinguished, related, approved o affirmed.
+`Vidhyamadineni/legal-citation-classifier` es un modelo de clasificación de texto basado en `answerdotai/ModernBERT-base` (149,6 millones de parámetros) afinado para predecir cómo una sentencia judicial australiana trata una cita previa. El modelo recibe el nombre de la sentencia citada y el pasaje que la rodea, y devuelve una de diez etiquetas de tratamiento: cited, referred to, applied, followed, considered, discussed, distinguished, related, approved y affirmed.
 
-Se trata de un fine-tuning de answerdotai/ModernBERT-base, un transformer encoder con 149,6 millones de parámetros y ventana de hasta 1.536 tokens. El modelo se entrenó sobre 24.809 pasajes del dataset Legal Case Reports (Federal Court of Australia, 2006-2009, UCI 239). Su relevancia es limitada pero ilustrativa: demuestra que un fine-tuning ligero de ModernBERT compite con una línea base de TF-IDF + SVM en una tarea jurídica de granularidad fina, y publica todos los experimentos y particiones para su reproducción.
+El problema que resuelve es relevante en análisis legal automatizado: distinguir si un precedente fue aplicado, distinguido o simplemente mencionado es crítico para construir grafos de citas jurídicas, sistemas de recuperación de jurisprudencia y herramientas de razonamiento sobre precedentes. El modelo se entrenó sobre 24.809 pasajes del dataset Legal Case Reports (Tribunal Federal de Australia, 2006-2009) y se distribuye con licencia MIT, con pesos en safetensors y una exportación ONNX para inferencia en CPU.
 
-La ficha describe un modelo de nicho, con métricas modestas (macro-F1 de 0,374 en solitario y 0,395 combinado con regresión logística TF-IDF) y advertencias explícitas del autor sobre su fiabilidad. No debe usarse como asesoramiento legal ni en producción sin validación adicional.
+Es un proyecto de aprendizaje con rendimiento modesto: en el conjunto de test (3.132 pasajes) alcanza un macro-F1 de 0,374 por sí solo, y 0,395 combinado con un modelo TF-IDF + regresión logística. Es útil como componente de un pipeline más amplio, no como clasificador autónomo en producción legal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder) |
-| Parametros totales | 149.612.554 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.536 tokens (truncando solo el segundo segmento) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en bf16/fp32; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | ModernBERT-base (transformer encoder con atención lineal y RoPE), fine-tuned para clasificación de secuencias |
+| Parámetros totales | 149.612.554 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 1.536 tokens en el entrenamiento (solo se trunca el pasaje, no el nombre de la sentencia citada) |
+| Tipos de cuantización | ONNX fp32; se probó int8 y se descartó por degradación (cambiaba la clase predicha en ~1/3 de los pasajes de test) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (modelo transformers) y joblib (modelo TF-IDF + regresión logística auxiliar) |
+| Formato de pesos | safetensors (PyTorch), ONNX (`onnx/model.onnx`), joblib (modelo TF-IDF auxiliar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de ModernBERT-base para clasificación de secuencias con 10 clases. La entrada se construye como un par de frases (nombre del caso citado + pasaje) con truncación únicamente del segundo segmento y longitud máxima de 1.536 tokens. La pérdida es entropía cruzada con pesos de clase proporcionales a 1/sqrt(recuento de clase), optimizada con AdamW (lr 5e-5, weight decay 0,01, warmup del 6 %, decaimiento lineal, batch efectivo 16, precisión bf16) durante 5 épocas, conservando la época 4 por mejor macro-F1 de validación (0,431).
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer moderno con atención lineal y codificaciones posicionales rotatorias (RoPE), y se ajusta con una cabeza de clasificación de 10 clases. La entrada es un par de secuencias (nombre de la sentencia citada + pasaje) con truncación únicamente en la segunda secuencia, hasta 1.536 tokens.
 
-Los datos provienen del dataset Legal Case Reports (UCI 239, CC BY 4.0) vía el CSV de Kaggle "Legal Citation Text Classification", con 24.809 pasajes tras eliminar vacíos. La partición agrupa filas que comparten pasaje o caso citado mediante union-find para evitar fuga entre conjuntos: 18.821 de entrenamiento, 2.856 de validación y 3.132 de test. El entrenamiento se realizó en una única RTX 5060 de 8 GB en unos 100 minutos. El repositorio incluye además un modelo auxiliar TF-IDF (n-gramas de palabra 1-2) + regresión logística en scikit-learn 1.9.1 que se combina con el transformer en una media ponderada 0,3/0,7.
+El entrenamiento usa entropía cruzada con pesos de clase `1/sqrt(class count)`, optimizador AdamW con learning rate 5e-5, weight decay 0.01, warmup del 6 %, decaimiento lineal, batch efectivo de 16, precisión bf16 y 5 épocas. Se conservó la época 4 (mejor macro-F1 de validación: 0,431). El split agrupa pasajes y sentencias citadas con union-find para evitar fuga entre conjuntos: 18.821 de entrenamiento, 2.856 de validación y 3.132 de test. El entrenamiento completo se ejecutó en una RTX 5060 de 8 GB en 100 minutos.
 
 ## Capacidades
 
-- Clasificación de texto en inglés en 10 clases relacionadas con el tratamiento de citas jurisprudenciales: cited, referred to, applied, followed, considered, discussed, distinguished, related, approved y affirmed.
-- Procesamiento de pares de secuencias (nombre de caso citado + pasaje) con contexto de hasta 1.536 tokens.
-- Inferencia mediante transformers (AutoModelForSequenceClassification) y compatibilidad con text-embeddings-inference y endpoints.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada al inglés; no se documenta cobertura de otros idiomas.
+- Clasificación de texto en 10 clases de tratamiento de citas legales (cited, referred to, applied, followed, considered, discussed, distinguished, related, approved, affirmed).
+- Procesamiento de pares de secuencias (nombre de sentencia citada + pasaje contextual).
+- Inferencia en CPU mediante la exportación ONNX fp32, con logits a menos de 3e-5 de la versión PyTorch.
+- Integración con `transformers` (`AutoModelForSequenceClassification`, `AutoTokenizer`) y con Text Embeddings Inference (tag `text-embeddings-inference`, `endpoints_compatible`).
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Análisis de jurisprudencia australiana: clasificar automáticamente cómo una sentencia trata cada precedente citado, útil para construir grafos de citas anotados con el tipo de relación (aplicado, distinguido, seguido, etc.).
-- Investigación académica en procesamiento de lenguaje jurídico: el modelo sirve como línea base reproducible para comparar enfoques de clasificación de citas, dado que el autor publica particiones y experimentos.
-- Extracción de señal para sistemas de búsqueda jurídica: las etiquetas predichas pueden priorizar precedentes "applied" o "followed" frente a "discussed" o "referred to" en un ranking de resultados.
-- Detección de precedentes distinguidos: identificar pasajes donde un tribunal se aparta de un precedente ("distinguished"), útil para alertas en herramientas de análisis de riesgo litigioso.
-- Anotación asistida de corpus: pre-etiquetar pasajes para revisión humana en proyectos de construcción de datasets jurídicos, con la advertencia de que aproximadamente la mitad de las predicciones son erróneas.
-- Prototipado educativo: ejemplo de fine-tuning de ModernBERT con partición agrupada y evaluación con macro-F1, replicable en hardware de consumo (una RTX 5060 de 8 GB).
+- Construcción de grafos de citas jurídicas: el modelo clasifica cada arista entre sentencias según su tratamiento, permitiendo ponderar la importancia de un precedente en función de si fue aplicado o solo mencionado.
+- Sistemas de recuperación de jurisprudencia: al consultar una sentencia, se puede filtrar y ordenar los precedentes por tipo de tratamiento para priorizar los aplicados o seguidos frente a los simplemente discutidos.
+- Análisis de evolución doctrinal: procesar corpus históricos (como los del Tribunal Federal de Australia) para detectar cambios en cómo se cita un mismo precedente a lo largo del tiempo.
+- Componente de ensemble en pipelines legales: combinado con TF-IDF + regresión logística (pesos 0,3/0,7) mejora el macro-F1 a 0,395 y la accuracy a 0,536, útil cuando se necesita un clasificador rápido y barato en CPU.
+- Etiquetado asistido para anotación humana: el modelo preclasifica pasajes y un revisor legal corrige, reduciendo el coste de anotación de corpus jurídicos.
+- Demo interactiva con Streamlit: el repositorio incluye una app de demostración que usa la versión ONNX en CPU para clasificar pasajes introducidos manualmente.
+- Investigación académica sobre ModernBERT en dominios especializados: sirve como referencia reproducible de fine-tuning con splits agrupados y pesos de clase.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test (3.132 pasajes), con macro-F1, weighted-F1 y accuracy:
+Resultados en el split de test (3.132 pasajes), con hiperparámetros seleccionados en validación:
 
 | Modelo | macro-F1 | weighted-F1 | accuracy |
 |---|---|---|---|
-| Siempre "cited" | 0,065 | 0,318 | 0,486 |
+| Siempre "cited" (baseline) | 0,065 | 0,318 | 0,486 |
 | TF-IDF + SVM lineal | 0,382 | 0,503 | 0,509 |
-| Este modelo (solo) | 0,374 | 0,496 | 0,500 |
-| 0,3 x modelo + 0,7 x TF-IDF regresión logística | 0,395 | 0,528 | 0,536 |
+| Este modelo solo | 0,374 | 0,496 | 0,500 |
+| 0,3 × este modelo + 0,7 × TF-IDF logreg | 0,395 | 0,528 | 0,536 |
 
-Un bootstrap por grupos con 1.000 remuestras frente al SVM lineal da: este modelo -0,010 [-0,056, +0,039]; la media +0,012 [-0,023, +0,050]. El transformer en solitario está a la par con TF-IDF y la media es probablemente algo mejor, aunque no de forma concluyente. La clase rara "approved" obtiene un F1 de aproximadamente 0,1.
+Bootstrap agrupado con 1.000 remuestras frente al SVM lineal: este modelo solo obtiene -0,010 [-0,056, +0,039]; el ensemble +0,012 [-0,023, +0,050]. El transformer solo está a la par de TF-IDF y el ensemble probablemente mejora ligeramente, sin certeza estadística.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 0,6 GB en fp32/bf16 para el modelo transformer; con el clasificador TF-IDF adicional, el repositorio ocupa 0,6 GB en disco.
-- GPU recomendadas: cualquier GPU con 8 GB o más; el autor entrenó en una RTX 5060 de 8 GB. Para inferencia basta una GPU de consumo como RTX 3060/4060 o incluso CPU.
-- Cabe en GPU de consumo sin problemas dada la escala del modelo (149,6 M de parámetros).
-- Opciones de despliegue: transformers, text-embeddings-inference (compatible con endpoints), y despliegue en CPU con ONNX/optimum si se convierte. No se documentan integraciones con vLLM, llama.cpp ni Ollama (no aplican a un encoder de clasificación).
-- Latencia y throughput: no disponible; no se publican mediciones de latencia ni throughput.
+- VRAM estimada para inferencia en fp32: ~600 MB para los pesos (149,6 M de parámetros); en bf16, ~300 MB.
+- GPU recomendadas: cualquier GPU con 4 GB o más (RTX 3060, RTX 4060, RTX 4090, A100, H100). El entrenamiento se hizo en una RTX 5060 de 8 GB.
+- Cabe en GPU de consumo sin problemas; también en CPU mediante la exportación ONNX fp32.
+- Opciones de despliegue: `transformers`, ONNX Runtime, Text Embeddings Inference (compatible con endpoints), y la demo Streamlit incluida en el repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada, aunque el entrenamiento completo (5 épocas sobre 18.821 ejemplos) requirió 100 minutos en una RTX 5060.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Rendimiento (macro-F1 test) | Licencia |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Legal Citation Classifier | 149,6 M | 1.536 tokens | Clasificación de tratamiento de citas (10 clases) | 0,374 solo / 0,395 combinado | MIT |
-| TF-IDF + SVM lineal (línea base del autor) | no aplica (bag-of-words) | no aplica | Misma tarea | 0,382 | no disponible |
-| TF-IDF + regresión logística | no aplica | no aplica | Misma tarea | incluido en la media (0,395) | no disponible |
+| Este modelo (ModernBERT-base fine-tuned) | 149,6 M | 1.536 tokens (entrenamiento) | Clasificación de tratamiento de citas (10 clases) | MIT | Hugging Face |
+| TF-IDF + SVM lineal (baseline del mismo repo) | No aplica | No aplica | Misma tarea | No especificada en el repo | Repo GitHub |
+| TF-IDF + regresión logística (baseline del mismo repo) | No aplica | No aplica | Misma tarea | No especificada en el repo | Repo GitHub |
+| `answerdotai/ModernBERT-base` (modelo base) | 149,6 M | 8.192 tokens | Masked LM / encoder general | MIT (según el modelo base) | Hugging Face |
 
-No se dispone de comparativas con otros modelos públicos de clasificación de citas jurídicas en la información proporcionada.
+No se han identificado en la información proporcionada otros clasificadores públicos de tratamiento de citas legales australianas para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Aproximadamente la mitad de los pasajes de test se clasifican incorrectamente; la mayoría de errores son confusiones entre cited, referred to y applied, etiquetas que a menudo se leen de forma similar y que dependen de la clasificación del propio juez, no siempre visible en el pasaje.
-- Sobreconfianza: el 39 % de las respuestas incorrectas tienen probabilidad 0,8 o superior.
-- Clases raras débiles: "approved" obtiene un F1 de aproximadamente 0,1.
-- Una única partición y una única semilla de entrenamiento; el modelo solo cubre sentencias del Federal Court de Australia de 2006 a 2009, lo que limita su generalización a otras jurisdicciones o épocas.
-- El archivo `tfidf/l1_logreg.joblib` es un pickle: cargarlo solo si se confía en el repositorio.
-- Licencia MIT, sin restricciones comerciales documentadas, pero el autor lo describe como proyecto de aprendizaje y no como asesoramiento legal.
-- No apto para producción sin validación adicional y sin revisión humana, dado el bajo rendimiento absoluto.
+- Alrededor de la mitad de los pasajes de test se clasifican incorrectamente. La mayoría de errores son confusiones entre cited, referred to y applied, etiquetas que a menudo se leen de forma similar en el texto.
+- El modelo es sobreconfiado: el 39 % de las respuestas incorrectas tienen probabilidad 0,8 o superior.
+- Las clases raras son débiles; "approved" tiene un F1 de aproximadamente 0,1.
+- Entrenado con un único split y una única semilla, y solo sobre sentencias del Tribunal Federal de Australia de 2006-2009; la generalización a otras jurisdicciones o épocas no está evaluada.
+- La etiqueta de referencia es la clasificación propia de la sentencia, que el pasaje no siempre refleja explícitamente.
+- El archivo `tfidf/l1_logreg.joblib` es un pickle: solo debe cargarse si se confía en el repositorio.
+- Es un proyecto de aprendizaje; no constituye asesoramiento legal.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Vidhyamadineni/legal-citation-classifier
-- Repositorio de código, datos y experimentos: https://github.com/VidhyaMadineni/legal-text-classifier
-- Demo (Hugging Face Space): https://huggingface.co/spaces/Vidhyamadineni/legal-citation-classifier
+- Hugging Face: https://huggingface.co/Vidhyamadineni/legal-citation-classifier
+- Repositorio GitHub (código, splits y experimentos): https://github.com/VidhyaMadineni/legal-text-classifier
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
 - Dataset Legal Case Reports (UCI 239): https://archive.ics.uci.edu/dataset/239/legal+case+reports
+- Demo Streamlit: enlace incluido en el README del repositorio de GitHub

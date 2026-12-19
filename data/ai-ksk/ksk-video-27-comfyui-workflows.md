@@ -2,78 +2,79 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA, sino el material documental del episodio 27 de la serie AI-KSK, titulado "LTX Video 0.9.7: distilled IC-LoRA control for pose, depth and lineart". El autor, AI-KSK, publica en Hugging Face las notas escritas, los enlaces y los fotogramas que sobrevivieron a la prueba de un flujo de trabajo de generacion de video con LTX Video 0.9.7 y nodos personalizados de ComfyUI.
+Este repositorio no contiene un modelo de IA, sino la documentacion escrita del episodio 27 de la serie AI-KSK, titulado "LTX Video 0.9.7: distilled IC-LoRA control for pose, depth and lineart". El autor, AI-KSK, publica en el las notas, enlaces y fotogramas fijos de un tutorial sobre generacion de video con LTX Video 0.9.7 y nodos personalizados de ComfyUI, centrado en el control mediante IC-LoRA destilado para pose, profundidad y lineart. No se distribuyen pesos, grafos de ComfyUI ni codigo ejecutable.
 
-El repositorio no redistribuye pesos, grafos de ComfyUI ni videos de salida: solo incluye un `README.md` y un `episode.json` con anclas legibles por maquina (video, companion en DEV y serie). El objetivo es servir de companero escrito del walkthrough en video, documentando la configuracion usada, los puntos de fallo y los resultados reales en lugar de una demo idealizada.
+El valor del repositorio es documental: registra la configuracion utilizada, los puntos de fallo y los fotogramas resultantes, en lugar de presentar una demo limpia. El autor declara explicitamente que no entreno los modelos subyacentes (LTX Video y los nodos de ComfyUI son de terceros), no redistribuye sus pesos y no reclama autoria sobre ellos. La licencia Apache-2.0 se aplica unicamente a los contenidos del repositorio (notas y fotogramas).
 
-Es relevante para desarrolladores que quieran reproducir el flujo de control IC-LoRA (pose, profundidad y lineart) sobre LTX Video 0.9.7 en ComfyUI, pero conviene tener claro que este repositorio es documentacion, no un artefacto ejecutable. Los modelos y nodos mencionados son releases de terceros bajo sus propias licencias.
+Para un desarrollador o investigador que quiera evaluar el modelo de video en si, este repositorio no es la fuente adecuada: habria que acudir a la publicacion original de LTX Video 0.9.7. Este registro sirve como acompanamiento escrito del tutorial en video.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta el uso de LTX Video 0.9.7 y nodos de ComfyUI) |
+| Arquitectura | no disponible (repositorio documental; no contiene modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentacion del repositorio) |
-| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se distribuyen pesos; solo `README.md` y `episode.json`) |
+| Idiomas soportados | en, zh (idiomas de la documentacion y los tutoriales) |
+| Licencia | Apache-2.0 (solo para notas y fotogramas del repositorio) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en sentido estricto: este repositorio no entrena ni publica un modelo. Lo que describe es un flujo de trabajo sobre LTX Video 0.9.7, un modelo de generacion de video de terceros, combinado con LoRA de control (IC-LoRA) destiladas para condicionar la generacion mediante mapas de pose, profundidad y lineart, ejecutado en ComfyUI con nodos personalizados.
+El repositorio no describe ni entrena ninguna arquitectura propia. El objeto tecnico del episodio es LTX Video 0.9.7, un modelo de generacion de video de terceros, combinado con un IC-LoRA destilado para control condicionado por pose, profundidad y lineart dentro de ComfyUI. El autor no aporta detalles de arquitectura, datos de entrenamiento, numero de tokens ni proceso de ajuste del modelo subyacente; remite al tutorial en video para ver el montaje nodo a nodo.
 
-El autor indica explicitamente que no entreno esos modelos, que no redistribuye sus pesos y que no reclama autoria sobre ellos. La contribucion del repositorio es el registro del episodio: que stack se uso, como se cableo el pipeline y donde dejo de funcionar. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones tecnicas del modelo subyacente, porque el repositorio no cubre esa informacion.
+La unica innovacion que el repositorio documenta es metodologica: registrar el brief real ejecutado, el stack empleado y los puntos donde el pipeline dejo de funcionar, en lugar de publicar un grafo limpio. No se incluye ningun grafo de ComfyUI ni archivos de pesos, y el autor advierte de que la deriva de versiones de nodos y checkpoints es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- Documentacion en Markdown del brief ejecutado en el episodio 27, con la pila nombrada en el titulo y los puntos de fallo.
-- Archivo `episode.json` con anclas legibles por maquina (video, companion en DEV, serie).
-- Publicacion de fotogramas fijos ("still frames") que sobrevivieron a la ejecucion.
-- Enlaces a walkthroughs en video (Bilibili en chino y YouTube) y a un articulo companion en DEV.to.
-- No incluye grafo de ComfyUI ejecutable, pesos, checkpoints ni videos de salida.
-- No ofrece generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente: no es un modelo de lenguaje.
+- Documentacion en texto del episodio 27 de la serie AI-KSK, con el brief ejecutado y los puntos de fallo.
+- Enlaces a los tutoriales en video (Bilibili en chino y YouTube) y al articulo complementario en DEV.to.
+- Fotogramas fijos del resultado del pipeline, publicados como evidencia visual.
+- Archivo `episode.json` con anclas legibles por maquina (video, companero en DEV, serie).
+- No incluye generacion de texto, codigo, vision, tool calling, agentes ni modo de razonamiento: no es un modelo, es un registro documental.
+- No se distribuye ningun grafo ejecutable de ComfyUI ni pesos de LTX Video.
 
 ## Casos de uso
 
-- Reproduccion del flujo de control IC-LoRA sobre LTX Video 0.9.7: un desarrollador puede seguir el walkthrough y reconstruir en su propia instancia de ComfyUI el pipeline de condicionamiento por pose, profundidad y lineart, usando las notas como guia de referencia.
-- Estudio de puntos de fallo en pipelines de video generativo: el repositorio documenta donde se rompio el flujo, lo que sirve para anticipar problemas de versiones de nodos, rutas de modelos y ajustes de offload antes de invertir tiempo en un montaje propio.
-- Comparacion de configuraciones: las notas del episodio permiten contrastar los ajustes usados (resolucion, pasos, offload) con los de otros experimentos, aunque el autor advierte que cualquier numero depende del hardware y la version.
-- Referencia para creadores de contenido tecnico: el formato de "episode record" con `README.md` y `episode.json` puede servir de plantilla para documentar otros episodios de la serie AI-KSK o series similares.
-- Punto de entrada a la serie AI-KSK: los enlaces al walkthrough en Bilibili, YouTube y DEV.to permiten seguir el hilo completo de la serie y localizar episodios relacionados.
-- Evaluacion de licencias y procedencia: el repositorio aclara que los contenidos propios son Apache-2.0 y que los modelos y herramientas discutidos son releases de terceros, lo que facilita comprobar el marco legal antes de reutilizar el material.
+- Seguimiento de tutoriales de video generativo: el repositorio sirve como guia de lectura ordenada del episodio, indicando que asset cumple que papel (`README.md` como registro, `episode.json` como anclas) antes de ver el walkthrough.
+- Reconstruccion de pipelines de ComfyUI con LTX Video 0.9.7: un desarrollador puede usar las notas y los puntos de fallo documentados para anticipar problemas al montar su propio grafo con IC-LoRA de pose, profundidad y lineart, ajustando rutas de modelos y versiones de nodos.
+- Diagnostico de deriva de versiones: las advertencias del autor sobre checkpoints, node packs y dependencia de hardware sirven como lista de comprobacion cuando una reconstruccion no reproduce el resultado del video.
+- Referencia para documentar experimentos propios: el formato de registro (brief, stack, fallos, fotogramas) es un plantilla util para investigadores que quieran publicar notas reproducibles de sus propias pruebas con modelos abiertos.
+- Formacion y divulgacion en castellano o chino: los tutoriales en Bilibili y YouTube permiten a equipos no angloparlantes seguir el flujo de control de video por pose, profundidad y lineart.
+- Evaluacion rapida de si merece la pena adoptar LTX Video 0.9.7: antes de invertir en infraestructura, el lector puede revisar los fotogramas y las notas de fallo para decidir si el stack encaja con su caso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica ningun benchmark de wall-clock en el repositorio, porque el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload, y un numero sin esos parametros careceria de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica ningun benchmark de tiempo de ejecucion porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y que un numero sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en el repositorio (depende del modelo LTX Video 0.9.7 y de la configuracion de ComfyUI usada en el walkthrough).
-- GPU recomendadas: no disponible; el autor advierte que lo mostrado en el walkthrough depende del hardware.
-- Compatibilidad con GPU de consumo: no disponible; no se especifica.
-- Opciones de despliegue: ComfyUI con nodos personalizados, segun el walkthrough. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; el autor descarta publicar cifras sin parametros de ejecucion.
+- VRAM estimada para inferencia: no disponible (el repositorio no distribuye el modelo ni el grafo).
+- GPU recomendadas: no disponible; el autor advierte de que todo lo mostrado en el walkthrough depende del hardware y de las versiones.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el episodio utiliza ComfyUI con nodos personalizados; no se documentan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un repositorio documental.
+- Latencia y throughput: no disponibles; el autor rechaza publicar cifras sin parametros de ejecucion.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no publica comparativas con otras alternativas. Los modelos y herramientas discutidos (LTX Video 0.9.7, LoRA IC de control, nodos de ComfyUI) son releases de terceros bajo sus propias licencias, y el repositorio no ofrece datos de rendimiento comparativo.
+No disponible. El repositorio no es un modelo, por lo que no tiene sentido compararlo en parametros, contexto o rendimiento con otras publicaciones. Como referencia del ecosistema al que pertenece, el objeto tecnico del episodio es LTX Video 0.9.7 con IC-LoRA destilado en ComfyUI, pero este repositorio no aporta datos que permitan compararlo con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es ejecutable: no incluye grafo de ComfyUI, pesos, checkpoints ni videos de salida, por lo que no se puede ejecutar ni comparar con un montaje local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de los nodos; el autor recomienda tratar la deriva de versiones como explicacion por defecto cuando una reconstruccion se comporte distinto.
-- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- El contenido propio del repositorio (notas y fotogramas) es Apache-2.0, pero los modelos y herramientas de terceros tienen sus propios terminos; no se redistribuyen pesos y no se reclama autoria sobre ellos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; conviene tenerlo en cuenta al evaluar el material.
-- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto o idioma del modelo subyacente, porque el repositorio no documenta esas dimensiones.
+- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar directamente con una configuracion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints; la deriva de versiones es la causa por defecto de discrepancias.
+- El repositorio no redistribuye pesos de LTX Video ni de los nodos de ComfyUI; esos materiales son de terceros y se rigen por sus propias condiciones.
+- La licencia Apache-2.0 cubre unicamente las notas y los fotogramas del autor; no se extiende a los modelos discutidos.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion explicita de comision; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No contiene informacion sobre sesgos, riesgo de alucinacion o limitaciones de idioma del modelo subyacente, porque no es un modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-27-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV15PUQZVEQ5/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV15puqzvEQ5/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=5bbrwnA6GXc
-- Companion escrito en DEV.to: https://dev.to/ai-ksk/ltx-video-097-distilled-ic-lora-control-for-pose-depth-and-lineart-2j0c
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Articulo complementario en DEV.to: https://dev.to/ai-ksk/ltx-video-097-distilled-ic-lora-control-for-pose-depth-and-lineart-2j0c
+- Plataforma de API enlazada como afiliado: https://88api.ai/sign-up?aff=usx3

@@ -2,79 +2,80 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `AI-KSK/ksk-video-96-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 96 de la serie AI-KSK, titulado "Next-Scene V2 plus AllInOne V10: storyboard first, then first-last-frame video". El autor publica las notas del episodio, los enlaces al walkthrough en vídeo y los fotogramas resultantes, pero no redistribuye ningún grafo de ComfyUI ni pesos de modelos.
+`AI-KSK/ksk-video-96-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentacion publicado por AI-KSK que recoge las notas del episodio 96 de su serie de videos sobre generacion de video con ComfyUI, titulado "Next-Scene V2 plus AllInOne V10: storyboard first, then first-last-frame video". El repositorio contiene un `README.md` y un `episode.json` con anclas legibles por maquina (video, companion en DEV y serie), pero no incluye ningun grafo de ComfyUI ejecutable ni pesos de ningun modelo.
 
-El contenido se centra en documentar un flujo de trabajo de generación de vídeo con IA construido sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. El autor indica explícitamente que no ha entrenado esos modelos, no reclama autoría sobre ellos y no redistribuye sus pesos. La licencia Apache-2.0 se aplica únicamente a los contenidos del repositorio (notas y fotogramas), no a los modelos de terceros mencionados en el walkthrough.
+El episodio documenta un flujo de trabajo que combina generacion de storyboard y generacion de video a partir de primer y ultimo fotograma, empleando modelos abiertos de terceros y nodos personalizados de ComfyUI. AI-KSK no entrena ni redistribuye esos modelos y no reclama autoria sobre ellos; lo que anade el repositorio es el registro del stack utilizado, el cableado del pipeline y los puntos donde fallo.
 
-El repositorio es relevante como registro reproducible de un pipeline de vídeo con IA (storyboard primero, luego vídeo de primer y último fotograma), pero no debe confundirse con un modelo descargable ni con un grafo ejecutable. No hay pipeline declarado, no hay pesos y no hay benchmarks publicados.
+Su relevancia es documental: sirve como referencia reproducible de configuraciones, fallos conocidos y fotogramas resultantes, no como artefacto de inferencia. Cualquier evaluacion tecnica del "modelo" debe entenderse como evaluacion de un cuaderno de notas, no de un sistema ejecutable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene un modelo; documenta un pipeline sobre modelos de terceros) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
-| Licencia | Apache-2.0 (solo para notas y fotogramas del repositorio) |
-| Formato de pesos | No disponible (no se distribuyen pesos) |
+| Arquitectura | no disponible (el repositorio no contiene ningun modelo; documenta un pipeline de ComfyUI sobre modelos de terceros) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (solo para el contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos; el repositorio contiene `README.md` y `episode.json`) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y el autor declara que no los ha entrenado ni redistribuye sus pesos. No hay información sobre arquitectura, datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste como RLHF o DPO.
+No aplica en sentido estricto: el repositorio no define una arquitectura de red neuronal ni contiene un proceso de entrenamiento. Lo que describe es un pipeline de generacion de video articulado en dos fases sobre ComfyUI: primero una fase de storyboard y despues una fase de generacion de video condicionada por primer y ultimo fotograma, empleando el stack denominado Next-Scene V2 junto con AllInOne V10.
 
-El repositorio documenta únicamente el flujo de trabajo del episodio: un brief fijo ejecutado de extremo a extremo sobre un stack abierto de vídeo e imagen, con los ajustes, los puntos de fallo y los fotogramas que sobrevivieron al proceso. No se incluye ningún grafo de ComfyUI; el build ejecutable se muestra en el walkthrough en vídeo.
+El propio autor indica que trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, sin entrenarlos ni redistribuir sus pesos, y que no reclama autoria sobre ellos. No se proporcionan datos sobre tokens de entrenamiento, composicion de datasets, RLHF, DPO ni innovaciones tecnicas del stack subyacente; todo ello queda remitido al walkthrough en video. Tampoco se embeben nombres de ficheros de pesos porque no se incluye ningun grafo, y el autor advierte explicitamente de que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- Documentación de un pipeline de generación de vídeo con IA: storyboard primero y después vídeo de primer y último fotograma.
-- Registro de ajustes, puntos de fallo y fotogramas resultantes del episodio 96.
-- Publicación de anclas legibles por máquina en `episode.json` (vídeo, companion en DEV, serie).
-- No incluye capacidades de inferencia: no hay modelo, pesos ni grafo ejecutable en el repositorio.
-- No hay soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de un modelo, porque no existe modelo.
-- El contenido está en inglés y chino (idiomas declarados en la model card).
+- Registro documental del brief ejecutado en el episodio 96, del stack nombrado en el titulo y de los puntos donde el pipeline fallo.
+- Publicacion de notas, enlaces y fotogramas estaticos que pueden redistribuirse, dejando el grafo para el walkthrough en video.
+- `episode.json` como fichero de anclas legibles por maquina (video, companion en DEV y serie).
+- No incluye generacion de texto, codigo, matematicas, vision, audio, tool calling, function calling ni razonamiento multi-paso, porque no es un modelo.
+- No hay modo thinking ni capacidades multilingues de inferencia; los idiomas `en` y `zh` se refieren al contenido de la documentacion y de los walkthroughs (Bilibili en chino, YouTube y DEV.to en ingles).
+- No se distribuye ningun grafo de ComfyUI ejecutable con esta release; la build ejecutable se muestra en el walkthrough.
 
 ## Casos de uso
 
-- Seguimiento del walkthrough: un desarrollador puede leer el brief y ver el vídeo para reconstruir el pipeline de storyboard y vídeo de primer y último fotograma en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Referencia de puntos de fallo: el repositorio documenta dónde se rompió el pipeline, lo que sirve como lista de comprobación para evitar los mismos errores al montar un flujo similar.
-- Comparación de versiones: al tratar la deriva de versiones como explicación por defecto, el registro ayuda a diagnosticar por qué un rebuild se comporta de forma distinta.
-- Material de estudio sobre pipelines de vídeo con IA: los fotogramas y las notas permiten analizar el resultado de un brief concreto sin necesidad de ejecutar el grafo.
-- Punto de partida para documentar experimentos propios: el formato de notas, `episode.json` y fotogramas sirve como plantilla para registrar otros episodios de la serie.
-- Localización de recursos externos: los enlaces a Bilibili, YouTube y DEV.to permiten acceder al walkthrough completo y al companion escrito para reproducir el flujo.
+- Reconstruccion de un pipeline de storyboard a video: un desarrollador que quiera replicar el flujo "storyboard first, then first-last-frame video" puede partir de las notas del episodio para identificar el stack (Next-Scene V2 y AllInOne V10), los nodos personalizados y el orden de las etapas, y montarlo en su propia instancia de ComfyUI.
+- Depuracion de fallos conocidos: las notas recogen los puntos donde el pipeline dejo de funcionar, de modo que un equipo puede consultarlas como atajos antes de invertir tiempo en reproducir el mismo error con su hardware y versiones.
+- Referencia de compatibilidad de versiones: dado que el autor senala la deriva de versiones como causa por defecto de discrepancias, el registro sirve para fijar expectativas sobre que versiones de ComfyUI y de node packs se usaron en pantalla.
+- Formacion y divulgacion tecnica: el repositorio actua como companion escrito de los videos de Bilibili y YouTube, util para lectores que prefieren seguir el flujo por texto antes de ver el walkthrough.
+- Analisis de reproducibilidad en generacion de video: investigadores interesados en por que los resultados de pipelines de video abiertos varian entre ejecuciones pueden usar el episodio como caso de estudio documentado de dependencia de hardware, resolucion, pasos y offload.
+- Catalogacion de recursos de la serie AI-KSK: `episode.json` permite indexar de forma automatica los anclas del episodio (video, companion, serie) en un catalogo o base de conocimiento interna.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con este repositorio, y que el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica ningun benchmark de wall-clock con este repositorio y que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, por lo que un numero sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene modelo ni grafo ejecutable).
-- GPU recomendadas: no disponible; el autor indica que el runtime depende de GPU, resolución, número de pasos y offload.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio; el walkthrough muestra un build de ComfyUI con nodos personalizados.
-- Latencia y throughput estimados: no disponible; la model card descarta publicar cifras sin los parámetros de ejecución.
+- VRAM estimada para inferencia: no disponible. El repositorio no contiene ningun grafo ni pesos, por lo que no hay base para estimar consumo de memoria.
+- GPU recomendadas: no disponible. El autor remite al walkthrough para conocer el hardware empleado, y advierte de que lo mostrado depende del hardware.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: no hay despliegue posible del repositorio en si; para seguir el episodio se usa una build de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput estimados: no disponible; el autor declara que depende de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, por lo que no hay parámetros, contexto, rendimiento ni licencia de modelo que comparar con alternativas de la misma categoría. Como referencia de formato, otros repositorios de la serie AI-KSK siguen el mismo esquema de notas de episodio con licencia Apache-2.0 y sin redistribución de pesos, pero no se dispone de datos comparativos en la información proporcionada.
+No disponible. El repositorio no es un modelo y no se han proporcionado alternativas comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, arquitectura ni pipeline de inferencia; no puede ejecutarse ni compararse con un modelo.
-- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no puede ejecutarse ni compararse mediante diff con un entorno local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- La licencia Apache-2.0 cubre solo las notas y los fotogramas del repositorio; los modelos y herramientas de terceros se rigen por sus propios términos y el autor no reclama autoría sobre ellos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe tenerse en cuenta al evaluar su neutralidad.
-- No hay datos de sesgos, alucinación ni limitaciones de idioma de un modelo, porque no existe modelo en el repositorio.
+- No es un modelo: no contiene pesos, grafo ni pipeline ejecutable; solo documentacion y fotogramas estaticos.
+- No se puede ejecutar ni comparar con diff frente a una configuracion local, porque no se distribuye ningun grafo.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los node packs; la deriva de versiones es la explicacion por defecto ante comportamientos distintos.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre unicamente las notas y fotogramas del repositorio; los modelos y herramientas discutidos son releases de terceros bajo sus propios terminos y no se redistribuyen.
+- No hay datos de sesgos, alucinacion, limites de contexto ni rendimiento porque no existe un modelo subyacente propio que evaluar.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgacion explicita de comision; conviene tenerlo en cuenta al evaluar su neutralidad como recurso.
+- Fechas de creacion y actualizacion registradas en 2026-12-14; con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-96-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1IWSFZMEAU/
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-96-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1iWsfzMEau/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=GEgBO0BNJjw
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/next-scene-v2-plus-allinone-v10-storyboard-first-then-first-last-frame-video-4gim
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Plataforma 88API (enlace de afiliado declarado): https://88api.ai/sign-up?aff=usx3

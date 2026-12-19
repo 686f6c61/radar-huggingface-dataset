@@ -2,98 +2,110 @@
 
 ## Resumen
 
-ConvNext-Base es una implementación del modelo de clasificación de imágenes ConvNeXt-Base (arquitectura de red convolucional pura presentada en el paper "A ConvNet for the 2020s", arXiv:2201.03545) exportada y optimizada por Qualcomm para su despliegue en dispositivos con chipsets Snapdragon y Dragonwing. El modelo clasifica imágenes de ImageNet y también puede emplearse como backbone en modelos más complejos. Qualcomm distribuye los pesos ya compilados en formatos ONNX, QNN_DLC y TFLITE, listos para ejecutarse en la NPU de sus plataformas.
+ConvNext-Base de Qualcomm es una exportación optimizada del conocido modelo de clasificación de imágenes ConvNeXt-Base, adaptada específicamente para su despliegue en dispositivos con aceleración NPU de Qualcomm (Snapdragon, Dragonwing, QCS). El modelo original procede de `torchvision` y está entrenado sobre ImageNet; Qualcomm distribuye artefactos ya compilados en formatos ONNX, QNN_DLC y TFLite, listos para ejecutarse en hardware Qualcomm con el SDK QAIRT.
 
-El modelo tiene 88,6 millones de parámetros, acepta entradas de 224x224 píxeles y se ofrece en precisión float (338 MB) y cuantizado w8a16 (88,7 MB). Su relevancia radica en que permite ejecutar clasificación de imágenes en tiempo real en dispositivos móviles y de borde, con latencias de entre 1,9 y 20 ms según el chipset, sin necesidad de GPU dedicada.
+Se trata de un modelo de visión por computador puramente convolucional, con 88,6 millones de parámetros y entrada fija de 224x224 píxeles, pensado para clasificación de imágenes y como backbone para tareas derivadas (detección, segmentación, clasificación fine-tuned). Su relevancia radica en que ofrece latencias de milisegundos en NPU de móvil y cómputo de borde, con versiones cuantizadas w8a16 que reducen el peso de 338 MB a 88,7 MB.
 
-## Especificaciones técnicas
+No es un modelo de lenguaje: no tiene contexto textual, ni capacidades de generación, ni soporte multilingüe. La ficha se centra, por tanto, en su uso como clasificador de imágenes en el ecosistema Qualcomm AI Hub.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt (red convolucional pura, variante Base) |
-| Parámetros totales | 88,6 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 224x224) |
-| Tipos de cuantización | float y w8a16 (pesos 8 bits, activaciones 16 bits) |
-| Idiomas soportados | no disponible (modelo de clasificación de imágenes, sin capacidades lingüísticas) |
+| Arquitectura | ConvNeXt-Base (red convolucional pura, inspirada en diseños tipo transformer) |
+| Parametros totales | 88,6 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 píxeles) |
+| Tipos de cuantizacion | float y w8a16 (pesos 8 bits, activaciones 16 bits) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (exportados por Qualcomm AI Hub Models); checkpoint original en PyTorch/torchvision |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (artefactos pre-exportados); checkpoint PyTorch original vía torchvision |
 
 ## Arquitectura y entrenamiento
 
-ConvNeXt es una red neuronal convolucional diseñada para competir con los Vision Transformers modernos. Su arquitectura se inspira en el diseño de Swin Transformer pero mantiene únicamente operaciones convolucionales: emplea convoluciones depthwise de kernel 7x7, normalización LayerNorm en lugar de BatchNorm, función de activación GELU, menos capas de normalización y un esquema de bloques invertidos con proporción de expansión 4. La variante Base tiene 88,6 millones de parámetros y opera sobre imágenes de 224x224.
+ConvNeXt-Base es una red neuronal convolucional pura que moderniza el diseño de ResNet incorporando decisiones inspiradas en transformers: kernels convolucionales grandes (7x7) en la primera capa, normalización LayerNorm en lugar de BatchNorm, función de activación GELU, menos capas de normalización y un esquema de bloques invertidos con convoluciones depthwise. El checkpoint distribuido por Qualcomm corresponde al modelo base de `torchvision`, entrenado sobre ImageNet-1k para clasificación de 1000 clases.
 
-El checkpoint incluido corresponde a los pesos preentrenados en ImageNet que Qualcomm toma de la implementación oficial de torchvision (`torchvision.models.convnext`). Qualcomm no ha realizado un entrenamiento propio: su aportación es la compilación, perfilado y optimización del modelo para la NPU de sus chipsets mediante Qualcomm AI Hub Workbench, con exportaciones a ONNX Runtime, QNN (Qualcomm Neural Network) y TFLite. No se dispone de información sobre el proceso de entrenamiento original (número de tokens, composición del dataset, uso de técnicas de regularización como stochastic depth o mixup) más allá de lo publicado en el paper de ConvNeXt y en la documentación de torchvision.
+Qualcomm no ha realizado un reentrenamiento propio del modelo; su aportación es la compilación, perfilado y cuantización para NPU de Qualcomm mediante Qualcomm AI Hub Workbench y el SDK QAIRT. La versión w8a16 aplica cuantización de pesos a 8 bits manteniendo activaciones en 16 bits, lo que reduce el tamaño del artefacto de 338 MB a 88,7 MB y acelera la inferencia en NPU (por ejemplo, de 3,206 ms a 1,94 ms en Snapdragon 8 Elite Gen 5 for Galaxy). No se documenta en la información disponible el uso de técnicas como RLHF, DPO ni aumentación de datos específica.
 
 ## Capacidades
 
-- Clasificación de imágenes de ImageNet (1000 clases) con resolución de entrada de 224x224.
-- Uso como backbone de extracción de características para modelos de visión más complejos (detección, segmentación, clasificación personalizada).
-- Inferencia en NPU de chipsets Qualcomm (Snapdragon, Dragonwing) con latencias de milisegundos.
-- Ejecución en dispositivos móviles y de borde sin GPU dedicada.
-- Exportación con configuraciones personalizadas (pesos ajustados, formas de entrada, dispositivos objetivo) mediante la librería Qualcomm AI Hub Models.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Clasificación de imágenes sobre las 1000 clases de ImageNet con entrada fija de 224x224 píxeles.
+- Uso como backbone convolucional para modelos derivados: detección de objetos, segmentación semántica o clasificación fine-tuned en dominios específicos.
+- Ejecución en NPU de dispositivos Qualcomm (Snapdragon móvil, Snapdragon X para PC, Dragonwing y QCS para IoT y cómputo de borde).
+- Soporte de cuantización w8a16 para reducir huella de memoria y latencia.
+- Exportación personalizable mediante la librería `ai-hub-models` (pesos fine-tuned, formas de entrada personalizadas, configuraciones de dispositivo y runtime).
+- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto ni capacidades multilingües.
 
 ## Casos de uso
 
-- Clasificación de imágenes en aplicaciones móviles: el modelo se integra en apps Android mediante los assets TFLITE u ONNX y clasifica fotos en la NPU del dispositivo con latencias de 2-20 ms, sin enviar datos a la nube.
-- Moderación de contenido visual en el borde: permite filtrar imágenes en cámaras o dispositivos IoT antes de subirlas, reduciendo ancho de banda y mejorando la privacidad.
-- Backbone para modelos de visión personalizados: se puede reentrenar con pesos ajustados y exportar de nuevo con Qualcomm AI Hub Models para tareas específicas como detección de defectos o clasificación de productos.
-- Automatización industrial con visión artificial: en cámaras industriales basadas en chipsets Dragonwing o QCS, el modelo clasifica piezas o estados de producción en tiempo real (10-20 ms por inferencia).
-- Sistemas de reconocimiento en vehículos o robótica de borde: la variante w8a16 (88,7 MB) cabe en memoria limitada y permite clasificación continua con bajo consumo energético.
-- Prototipado rápido de pipelines de visión: los assets ONNX float permiten validar el modelo en un PC antes de desplegarlo en el dispositivo Qualcomm objetivo, usando ONNX Runtime.
+- Clasificación de imágenes en tiempo real en móvil: el modelo se ejecuta en NPU con latencias de 1,9 a 18,5 ms según el chipset (Snapdragon 8 Elite Gen 5 for Galaxy a 1,94 ms en w8a16; Snapdragon 8 Gen 1 a 6,981 ms), lo que permite clasificar fotogramas de cámara a 30 fps o más sin cargar la CPU.
+- Etiquetado automático de fotos en la galería del dispositivo: con 88,7 MB en w8a16, el modelo cabe en memoria de un móvil de gama media-alta y puede categorizar imágenes localmente sin enviar datos a la nube, lo que reduce latencia y preserva la privacidad.
+- Control de calidad visual en líneas de producción industriales: usando los chipsets Dragonwing (QCS8550, QCS6490, IQ-8275), el modelo clasifica piezas o defectos en cómputo de borde con latencias de 4,7 a 20,2 ms en w8a16, adecuado para inspección en tiempo real.
+- Backbone para fine-tuning en dominios específicos: la librería `ai-hub-models` permite reexportar el modelo con pesos fine-tuned y formas de entrada personalizadas, de modo que un equipo puede adaptar ConvNeXt-Base a clasificación médica, agrícola o de productos y desplegarlo en NPU.
+- Filtrado y moderación de contenido visual en aplicaciones de mensajería: clasificar imágenes entrantes en el propio dispositivo antes de subirlas a un servicio, usando la versión ONNX float o w8a16 según el chipset del usuario.
+- Clasificación en dispositivos IoT y cámaras inteligentes: con chipsets como QCS6490 o Dragonwing Q-6690, el modelo en TFLite u ONNX puede integrarse en firmware de cámaras y sensores para etiquetado local de escenas.
+- Prototipado y benchmarking de pipelines de visión en Qualcomm AI Hub: el modelo sirve como referencia para medir rendimiento de NPU en distintos chipsets antes de elegir el hardware objetivo de un producto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible. La model card solo proporciona métricas de rendimiento de inferencia por chipset:
+La información disponible no incluye métricas de precisión (top-1, top-5) sobre ImageNet, pero sí latencias y memoria pico medidas por Qualcomm AI Hub Workbench en distintos chipsets. Se muestran las más representativas:
 
-| Chipset | Runtime | Precisión | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de cómputo |
+| Chipset | Runtime | Precision | Inferencia (ms) | Memoria pico (MB) | Unidad |
 |---|---|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 3,206 | 1-190 | NPU |
-| Snapdragon 8 Elite Gen 6 | ONNX | float | 3,087 | 0-186 | NPU |
-| Snapdragon X2 Elite | ONNX | float | 3,528 | 2-2 | NPU |
-| Snapdragon 8 Gen 3 | ONNX | float | 5,364 | 0-318 | NPU |
-| Snapdragon 8 Gen 1 | ONNX | float | 18,503 | 1-309 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a16 | 1,940 | 0-207 | NPU |
-| Snapdragon 8 Gen 3 | ONNX | w8a16 | 3,456 | 0-268 | NPU |
-| Snapdragon 8 Gen 1 | ONNX | w8a16 | 6,981 | 0-266 | NPU |
-| Dragonwing QCS6490 | ONNX | w8a16 | 20,229 | 1-4 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 2,813 | 0 - 185 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 3,087 | 0 - 186 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 3,206 | 1 - 190 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a16 | 1,940 | 0 - 207 | NPU |
+| Snapdragon X Elite | ONNX | float | 7,226 | 176 - 176 | NPU |
+| Snapdragon X Elite | ONNX | w8a16 | 4,947 | 89 - 89 | NPU |
+| Snapdragon 8 Gen 1 | ONNX | float | 18,503 | 1 - 309 | NPU |
+| Snapdragon 8 Gen 1 | ONNX | w8a16 | 6,981 | 0 - 266 | NPU |
+| Dragonwing QCS8550 (Proxy) | ONNX | float | 7,127 | 0 - 194 | NPU |
+| Dragonwing QCS8550 (Proxy) | ONNX | w8a16 | 4,816 | 0 - 4 | NPU |
+| Dragonwing QCS6490 | ONNX | w8a16 | 20,229 | 1 - 4 | NPU |
+| Dragonwing Q-6690 | ONNX | w8a16 | 69,214 | 0 - 380 | NPU |
 
-La cuantización w8a16 reduce el tiempo de inferencia entre un 30 % y un 60 % respecto a float en los mismos chipsets, a costa de una posible pérdida de precisión no cuantificada en la información disponible.
+No se han publicado resultados de benchmarks de precisión (accuracy, mAP, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 338 MB en float y 88,7 MB en w8a16 (tamaño del modelo; la memoria pico medida en dispositivo oscila entre 1 y 318 MB según chipset y precisión).
-- GPU recomendadas: no aplica; el modelo está optimizado para NPU de chipsets Qualcomm (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite, Dragonwing QCS6490, QCS8450, QCS8550, IQ-8275, IQ-9075, IQ-X7181, Q-8750).
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM mediante ONNX Runtime o PyTorch, aunque no es el objetivo de la exportación.
-- Opciones de despliegue: ONNX Runtime (1.30.0), Qualcomm QAIRT (2.51), QNN_DLC, TFLITE; también es posible cargar el checkpoint original con torchvision en PyTorch.
-- Latencia y throughput estimados: 1,94-20,23 ms por inferencia en NPU según chipset y precisión (ver tabla de rendimiento). El throughput depende de la plataforma; no se proporciona en la información disponible.
+- VRAM/memoria: artefacto float de 338 MB y artefacto w8a16 de 88,7 MB; memoria pico medida en NPU entre 1 MB y 380 MB según chipset y precisión.
+- GPU/acceleradores recomendados: NPU integrada en Snapdragon 8 Elite, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, QCS8550, QCS8450, QCS6490 y Q-6690/Q-8750.
+- Cabe en dispositivos de consumo: sí, en móviles y PC con Snapdragon (gama alta y media-alta), así como en placas IoT con QCS6490.
+- Opciones de despliegue: ONNX Runtime (1.30.0), QAIRT 2.51 con QNN_DLC, y TFLite; exportación personalizada con la librería `ai-hub-models` (v0.70.0).
+- Latencia/throughput: entre 1,94 ms (w8a16 en Snapdragon 8 Elite Gen 5 for Galaxy) y 69,2 ms (w8a16 en Dragonwing Q-6690); el throughput implícito es de 14 a 515 inferencias por segundo según chipset y precisión.
+- No se documenta despliegue en GPU NVIDIA ni en CPU genérica en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Entrada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ConvNext-Base (Qualcomm) | 88,6 M | 224x224 | BSD-3-Clause | HF + Qualcomm AI Hub | Exportado para NPU Qualcomm |
-| ConvNext-Base (torchvision original) | 88,6 M | 224x224 | BSD-3-Clause | PyTorch Hub / torchvision | Pesos ImageNet sin optimizar para NPU |
-| ResNet-50 | 25,6 M | 224x224 | BSD-3-Clause | torchvision | Menor tamaño, menor precisión típica en ImageNet |
-| ViT-Base/16 | 86 M | 224x224 | Apache-2.0 (según implementación) | Varios repositorios | Transformer de visión, requiere más memoria y cómputo |
+| ConvNext-Base (Qualcomm) | 88,6 M | 224x224 | BSD-3-Clause | ONNX, QNN_DLC, TFLite en HF | Optimizado para NPU Qualcomm |
+| ConvNeXt-Base (torchvision) | 88,6 M | 224x224 | BSD-3-Clause | PyTorch en torchvision | Checkpoint original, sin optimización NPU |
+| ResNet-50 | ~25,6 M | 224x224 | BSD-3-Clause | PyTorch, ONNX, TFLite | Menor tamaño, menor precisión típica en ImageNet |
+| ViT-Base/16 | ~86 M | 224x224 | Apache-2.0 (según implementación) | PyTorch, ONNX | Transformer de visión; mayor coste de atención |
 
-No se dispone de datos de precisión comparativa en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
+La información disponible no incluye métricas comparativas de precisión entre estos modelos; la comparación se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al estar entrenado en ImageNet, hereda los sesgos de ese dataset (clases desequilibradas, sesgos demográficos y culturales en las categorías de personas y objetos).
-- Riesgo de alucinación: no aplica en sentido generativo, pero el modelo puede asignar clases incorrectas con alta confianza en imágenes fuera de distribución o ambiguas.
-- Limitaciones de contexto o idioma: no procesa texto ni lenguaje; solo imágenes de 224x224. No hay soporte multilingüe.
-- Restricciones de licencia: BSD-3-Clause permite uso comercial con atribución y sin endoso; revisar los términos de los assets exportados por Qualcomm y de QAIRT/ONNX Runtime.
-- Caveats para producción: la precisión tras cuantización w8a16 no está documentada; las latencias medidas corresponden a entornos de perfilado de Qualcomm AI Hub y pueden variar en dispositivos reales con cargas concurrentes; el modelo está optimizado para NPU Qualcomm, por lo que en otras plataformas el rendimiento no está garantizado.
+- Modelo exclusivamente de visión: no procesa texto, no tiene contexto lingüístico y no admite instrucciones en lenguaje natural.
+- Entrada fija de 224x224 píxeles en los artefactos pre-exportados; para otras resoluciones hay que reexportar con `ai-hub-models`.
+- Clasificación limitada a las 1000 clases de ImageNet en el checkpoint base; para dominios específicos requiere fine-tuning.
+- Riesgo de sesgo heredado del dataset ImageNet (categorías desbalanceadas, sesgos culturales y de representación).
+- Riesgo de error en clases visualmente similares o en imágenes fuera de distribución; no se documentan métricas de calibración ni umbrales de confianza.
+- La licencia BSD-3-Clause permite uso comercial con atribución y sin endoso; conviene revisar los términos de los artefactos pre-exportados y del SDK QAIRT.
+- Los artefactos están orientados a NPU Qualcomm; su uso en GPU o CPU genérica no está optimizado ni documentado.
+- El repositorio ocupa 25 GB, aunque los artefactos individuales pesan entre 88,7 MB y 338 MB; hay que descargar solo el formato y precisión necesarios.
+- No se han publicado métricas de precisión en la información disponible, por lo que no se puede verificar el impacto de la cuantización w8a16 en accuracy.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/ConvNext-Base
-- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/convnext_base
-- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/convnext_base
-- Implementación torchvision de ConvNeXt: https://github.com/pytorch/vision/blob/main/torchvision/models/convnext.py
-- Paper ConvNeXt (arXiv:2201.03545): https://arxiv.org/abs/2201.03545
+- Modelo en Hugging Face: https://huggingface.co/qualcomm/ConvNext-Base
+- Página en Qualcomm AI Hub: https://aihub.qualcomm.com/models/convnext_base
+- Repositorio ai-hub-models (ConvNext-Base): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/convnext_base
+- Implementación original en torchvision: https://github.com/pytorch/vision/blob/main/torchvision/models/convnext.py
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Web de Qualcomm: https://www.qualcomm.com/
+- Paper de ConvNeXt (arXiv:2201.03545): https://arxiv.org/abs/2201.03545
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/
+- Web corporativa de Qualcomm: https://www.qualcomm.com/

@@ -65,6 +65,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "LibriSpeech (test-clean)",
+      "metric": "WER",
+      "value": 2.68
+    }
+  ],
   "sources": []
 }

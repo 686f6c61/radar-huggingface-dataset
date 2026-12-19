@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ResNet-2Plus1D es una red neuronal convolucional para clasificación de vídeo publicada por Qualcomm en su repositorio de Hugging Face. No se trata de un modelo de lenguaje, sino de un backbone de visión por computador que factoriza las convoluciones 3D en dos operaciones sucesivas: una convolución espacial 2D y otra temporal 1D. Esta descomposición reduce el coste computacional frente a una convolución 3D completa manteniendo la capacidad de modelar información temporal en secuencias de vídeo.
+ResNet-2Plus1D es una red neuronal convolucional para clasificación de vídeo que factoriza la convolución 3D en una convolución espacial 2D seguida de una convolución temporal 1D. El modelo original procede de la implementación de torchvision (paper arXiv:1711.11248) y esta ficha corresponde a la versión exportada y optimizada por Qualcomm para sus dispositivos (Snapdragon, Dragonwing y QCS), publicada en el repositorio `qualcomm/ResNet-2Plus1D` de Hugging Face.
 
-El modelo está optimizado específicamente para dispositivos Qualcomm (Snapdragon, Dragonwing) mediante el ecosistema Qualcomm AI Hub Models y el runtime QAIRT. Se distribuye en formatos pre-exportados ONNX, QNN_DLC y TFLITE, tanto en precisión float como cuantizado w8a8, con el objetivo de ejecutar inferencia en NPU con latencias del orden de milisegundos.
+El checkpoint está entrenado sobre Kinetics-400 y tiene 31,5 millones de parámetros, con una entrada de 112x112 píxeles. Qualcomm distribuye artefactos pre-exportados en ONNX, QNN_DLC y TFLITE, en precisión float y cuantización w8a8, listos para ejecutarse en la NPU de chipsets Qualcomm con tiempos de inferencia de entre 1,7 ms y 24 ms según el dispositivo.
 
-Con 31,5 millones de parámetros y un checkpoint entrenado sobre Kinetics-400, está pensado para aplicaciones de comprensión de vídeo en el borde (edge computing): clasificación de acciones, análisis de escenas y procesamiento en tiempo real en móviles, cámaras inteligentes y plataformas embebidas.
+Su relevancia actual radica en que permite desplegar un backbone de clasificación de vídeo en el borde (móvil, IoT, automoción) con consumo de memoria muy reducido (30,8 MB en w8a8) y sin necesidad de reentrenar ni reexportar el modelo.
 
 ## Especificaciones tecnicas
 
@@ -14,93 +14,95 @@ Con 31,5 millones de parámetros y un checkpoint entrenado sobre Kinetics-400, e
 |---|---|
 | Arquitectura | ResNet (2+1)D: convolución 3D factorizada en 2D espacial + 1D temporal |
 | Parametros totales | 31,5 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | float y w8a8 (pesos y activaciones de 8 bits) |
-| Idiomas soportados | No disponible (modelo de visión por computador) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | float y w8a8 (pesos y activaciones a 8 bits) |
+| Idiomas soportados | no disponible (modelo de clasificación de vídeo, sin capacidades lingüísticas) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (y checkpoint PyTorch en el repositorio) |
+| Formato de pesos | PyTorch (repo), ONNX, QNN_DLC, TFLITE |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura ResNet (2+1)D sustituye las convoluciones 3D estándar por una convolución 2D espacial seguida de una convolución 1D temporal. Esta factorización reduce el número de parámetros y operaciones respecto a una convolución 3D completa, a la vez que introduce una no linealidad adicional entre las dos operaciones, lo que según el paper original (arXiv:1711.11248) mejora la capacidad de representación temporal. La implementación de referencia procede de `torchvision.models.video.resnet`.
+La arquitectura ResNet (2+1)D sustituye las convoluciones 3D de un ResNet convencional por dos operaciones sucesivas: una convolución 2D sobre el plano espacial y una convolución 1D sobre el eje temporal. Esta factorización reduce el número de parámetros y aumenta la no linealidad entre las dos operaciones, lo que facilita el entrenamiento y mejora la precisión en tareas de reconocimiento de acciones respecto a convoluciones 3D completas. El modelo sigue la implementación de `torchvision.models.video.resnet`.
 
-El checkpoint incluido está entrenado sobre Kinetics-400, el conjunto de referencia para clasificación de acciones en vídeo. La model card no detalla el número de tokens, la composición exacta del dataset ni si hubo fases de ajuste adicionales. La resolución de entrada es de 112x112 píxeles. El modelo se distribuye ya exportado y compilado para el runtime QAIRT 2.51 de Qualcomm, con variantes para ONNX Runtime 1.30.0, QNN_DLC y TFLITE, lo que permite ejecutarlo en NPU de chipsets Snapdragon y Dragonwing.
+El checkpoint incluido en este repositorio está entrenado sobre Kinetics-400, el conjunto de referencia de clasificación de acciones en vídeo. La model card no detalla el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un modelo discriminativo de visión). La innovación destacable de esta versión es la optimización para NPU de Qualcomm mediante el flujo de Qualcomm AI Hub Workbench (QAIRT 2.51), que compila el modelo a QNN_DLC y TFLITE y permite cuantización w8a8 con una reducción de tamaño de 120 MB (float) a 30,8 MB.
 
 ## Capacidades
 
-- Clasificación de vídeo: predicción de acciones y categorías sobre secuencias de vídeo (checkpoint Kinetics-400).
-- Extracción de características espacio-temporales como backbone para tareas posteriores (detección de acciones, segmentación temporal, reconocimiento de gestos).
-- Inferencia en el borde en NPU de dispositivos Qualcomm, con latencias de milisegundos.
-- Ejecución en precisión float y cuantización w8a8, esta última con reducción de tamaño (30,8 MB frente a 120 MB) y de latencia.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es un modelo exclusivamente de visión.
+- Clasificación de vídeo en 400 clases de Kinetics-400 (acciones humanas y de objetos).
+- Procesamiento de clips de vídeo con resolución de entrada 112x112 píxeles.
+- Inferencia en el borde sobre NPU de chipsets Qualcomm (Snapdragon, Dragonwing, QCS).
+- Ejecución en tres runtimes: ONNX Runtime, QNN (Qualcomm Neural Network) y TFLite.
+- Cuantización w8a8 para reducir memoria y latencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente discriminativo de visión.
+- No dispone de modo de razonamiento (etiquetas think) ni de capacidades de generación de texto.
 
 ## Casos de uso
 
-- Clasificación de acciones en tiempo real en móviles: el modelo procesa clips de vídeo a 112x112 y clasifica la acción con latencias de 1,7 a 5 ms en NPU Snapdragon 8 Elite, lo que permite integrarlo en aplicaciones de cámara o grabación sin penalizar la batería.
-- Videovigilancia inteligente en cámaras embebidas: con 30,8 MB en w8a8, cabe en plataformas con memoria limitada y puede detectar eventos (caídas, intrusiones, comportamientos anómalos) localmente sin enviar vídeo a la nube.
-- Análisis de contenido deportivo: clasificación automática de jugadas y acciones en grabaciones, usando el modelo como backbone o como clasificador directo sobre Kinetics-400.
-- Indexación y etiquetado automático de vídeo: generación de metadatos de acciones para bibliotecas de vídeo, plataformas de streaming o archivos audiovisuales.
-- Detección de gestos en interfaces de usuario: reconocimiento de gestos de la mano en dispositivos con cámara para control sin contacto en entornos industriales o sanitarios.
-- Monitorización industrial: clasificación de secuencias de vídeo de líneas de producción para detectar operaciones incorrectas o estados anómalos en tiempo real.
-- Backbone para fine-tuning: al ser un backbone ResNet (2+1)D, puede reentrenarse con pesos personalizados mediante la librería Qualcomm AI Hub Models para tareas específicas de vídeo.
+- Clasificación de acciones en dispositivos móviles: el modelo se ejecuta en la NPU de un Snapdragon 8 Elite en 5,8 ms (float) o 1,7 ms (w8a8), lo que permite clasificar fotogramas de vídeo en tiempo real en una aplicación de cámara o galería sin enviar datos a la nube.
+- Vigilancia y análisis de vídeo en el borde: en cámaras IP con chipset QCS8550 o QCS6490, el modelo procesa clips localmente (3,6 ms en w8a8) para detectar acciones como caídas, intrusiones o comportamientos anómalos, reduciendo el ancho de banda necesario.
+- Automoción y sistemas de asistencia: integrado en la NPU de plataformas Dragonwing (IQ-8275, IQ-9075), permite reconocer gestos o acciones del conductor con latencias de 3,9 a 21,6 ms, compatible con requisitos de tiempo real.
+- Indexado y etiquetado automático de vídeo: en servidores con ONNX Runtime, el modelo etiqueta clips de archivos multimedia para búsqueda semántica o moderación de contenido, aprovechando su tamaño reducido (120 MB en float).
+- Detección de eventos en IoT industrial: en dispositivos con Snapdragon X Elite o X2 Elite (1,8 a 3,6 ms en w8a8), se usa para monitorizar líneas de producción mediante vídeo y detectar acciones incorrectas de operarios o maquinaria.
+- Prototipado de pipelines de vídeo: al estar disponible en torchvision y en formatos ONNX/TFLite, sirve como backbone base para fine-tuning en datasets propios de acciones específicas antes de reexportar con Qualcomm AI Hub Models.
+- Aplicaciones de realidad aumentada: la baja latencia en NPU permite clasificar la acción del usuario (caminar, saltar, saludar) para desencadenar respuestas interactivas en gafas o visores con chipset Qualcomm.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de precisión (top-1, top-5) sobre Kinetics-400. Sí publica latencias de inferencia por dispositivo y precisión:
+La model card no publica métricas de precisión (top-1, top-5) sobre Kinetics-400. Los únicos datos de rendimiento disponibles son tiempos de inferencia y memoria pico por dispositivo:
 
-| Dispositivo | Runtime | Precision | Latencia (ms) | Memoria pico (MB) | Unidad |
+| Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
 |---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 4,703 | 2 - 199 | NPU |
-| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 5,085 | 0 - 199 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 5,791 | 0 - 199 | NPU |
-| Snapdragon 8 Elite For Galaxy | ONNX | float | 7,063 | 0 - 192 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | float | 9,203 | 0 - 270 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | float | 20,783 | 2 - 252 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a8 | 1,722 | 1 - 175 | NPU |
-| Snapdragon 8 Elite For Galaxy | ONNX | w8a8 | 2,102 | 0 - 170 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | w8a8 | 3,234 | 0 - 212 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | w8a8 | 4,891 | 1 - 213 | NPU |
-| Dragonwing QCS6490 | ONNX | w8a8 | 16,022 | 1 - 6 | NPU |
+| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 | 4,703 | 2 - 199 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 6 | 5,085 | 0 - 199 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 5,791 | 0 - 199 | NPU |
+| ONNX | float | Snapdragon X2 Elite | 6,103 | 2 - 2 | NPU |
+| ONNX | float | Snapdragon X Elite | 11,895 | 61 - 61 | NPU |
+| ONNX | float | Snapdragon 8 Gen 1 | 20,783 | 2 - 252 | NPU |
+| ONNX | w8a8 | Snapdragon 8 Elite Gen 5 For Galaxy | 1,722 | 1 - 175 | NPU |
+| ONNX | w8a8 | Snapdragon X2 Elite | 1,839 | 1 - 1 | NPU |
+| ONNX | w8a8 | Snapdragon X Elite | 3,588 | 29 - 29 | NPU |
+| ONNX | w8a8 | Snapdragon 8 Gen 1 | 4,891 | 1 - 213 | NPU |
+| ONNX | w8a8 | Dragonwing QCS6490 | 16,022 | 1 - 6 | NPU |
+| ONNX | w8a8 | Dragonwing IQ-8275 | 3,893 | 0 - 6 | NPU |
+| ONNX | w8a8 | Dragonwing QCS8550 (Proxy) | 3,564 | 2 - 7 | NPU |
 
-No se han publicado resultados de benchmarks de precisión en la información disponible.
+No se han publicado resultados de benchmarks de precisión (top-1/top-5) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo ocupa 120 MB en float y 30,8 MB en w8a8, y se ejecuta en NPU con memoria pico de entre 1 y 270 MB según dispositivo.
-- GPU recomendadas: el modelo está optimizado para NPU de chipsets Qualcomm (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, QCS6490, QCS8450, QCS8550, Q-8750). No hay datos de rendimiento en GPU de escritorio.
-- Cabe en hardware consumer: sí, en móviles y plataformas embebidas con NPU Qualcomm; también en cualquier equipo capaz de ejecutar ONNX Runtime o TFLite en CPU/GPU, aunque sin las optimizaciones de NPU.
-- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLITE; exportación personalizada mediante la librería Qualcomm AI Hub Models.
-- Latencia y throughput: entre 1,7 y 5 ms en w8a8 en los Snapdragon más recientes; entre 4,7 y 20,8 ms en float; hasta 16 ms en w8a8 en Dragonwing QCS6490.
+- VRAM estimada para inferencia: 120 MB en float y 30,8 MB en w8a8 para los pesos; la memoria pico medida en dispositivo oscila entre 1 MB y 252 MB según chipset y precisión.
+- GPU recomendadas: no aplica en el flujo principal; el modelo está optimizado para NPU de Qualcomm (Snapdragon 8 Gen 1, 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, QCS6490, QCS8450, QCS8550). En GPU convencional puede ejecutarse vía ONNX Runtime o PyTorch, pero no hay métricas publicadas.
+- Cabe en GPU consumer: sí, por tamaño (120 MB en float), aunque no hay datos de latencia en RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLite, PyTorch (torchvision), y la librería Qualcomm AI Hub Models para exportación personalizada.
+- Latencia y throughput estimados: 1,7 a 24 ms por inferencia en NPU según dispositivo y precisión; el throughput no está publicado, pero a 1,7 ms por clip en w8a8 en Snapdragon 8 Elite Gen 5 se superan las 500 inferencias por segundo en teoría.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Entrada | Contexto temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ResNet-2Plus1D (Qualcomm) | 31,5 M | 112x112 | No disponible | BSD-3-Clause | ONNX, QNN_DLC, TFLITE, PyTorch |
-| ResNet-3D (torchvision) | No disponible | No disponible | No disponible | BSD-3-Clause | PyTorch |
-| I3D | No disponible | No disponible | No disponible | No disponible | TensorFlow/PyTorch (comunidad) |
-| R(2+1)D original (paper) | No disponible | No disponible | No disponible | No disponible | Implementaciones de terceros |
+| ResNet-2Plus1D (Qualcomm) | 31,5 M | 112x112 | clips de vídeo (Kinetics-400) | BSD-3-Clause | Hugging Face, ONNX/QNN/TFLite |
+| ResNet-3D (torchvision) | ~46 M (R3D-18) | 112x112 | clips de vídeo | BSD-3-Clause | PyTorch |
+| SlowFast (torchvision) | ~34 M (R50) | 224x224 | clips de vídeo | BSD-3-Clause | PyTorch |
+| VideoMAE (ViT) | 86 M+ | 224x224 | clips de vídeo | CC-BY-NC / Apache según variante | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a aspectos estructurales y de licencia.
+La comparativa se basa en arquitecturas de la misma familia disponibles en torchvision y Hugging Face; no se dispone de métricas de precisión comparadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint está entrenado sobre Kinetics-400; su precisión fuera de ese dominio (otras acciones, condiciones de cámara, dominios industriales o médicos) no está documentada y requerirá fine-tuning.
-- No se publican métricas de precisión (top-1/top-5), por lo que no es posible evaluar su calidad frente a alternativas sin pruebas propias.
-- La resolución de entrada es fija a 112x112; vídeos de mayor resolución requieren redimensionado previo, con la pérdida de detalle que ello implica.
-- La cuantización w8a8 reduce el tamaño y la latencia, pero puede degradar la precisión; no se documenta la caída exacta.
-- El modelo está optimizado para hardware Qualcomm; en otras plataformas se ejecutará sin las optimizaciones de NPU y con latencias potencialmente mayores.
-- Al ser un modelo de visión, no tiene capacidades de lenguaje, razonamiento simbólico ni generación de texto.
-- La licencia BSD-3-Clause permite uso comercial con atribución, pero conviene revisar los términos del checkpoint base de torchvision y de Kinetics-400 para usos derivados.
-- No se documentan sesgos del modelo; al tratarse de un clasificador de acciones, puede heredar sesgos de Kinetics-400 en cuanto a vocabulario de acciones y distribución de escenas.
+- Sesgos conocidos: al estar entrenado sobre Kinetics-400, hereda los sesgos de ese dataset (predominio de acciones humanas de países occidentales, clases desbalanceadas).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar una clase incorrecta con alta confianza en escenas fuera de distribución.
+- Limitaciones de contexto o idioma: no procesa texto ni audio; solo clasifica vídeo. La resolución de entrada fija (112x112) limita el detalle espacial.
+- Restricciones de licencia: BSD-3-Clause permite uso comercial con atribución y sin endoso; revisar las condiciones del checkpoint original de torchvision.
+- Caveats para producción: los artefactos están compilados para QAIRT 2.51 y ONNX Runtime 1.30.0; versiones distintas pueden requerir reexportación. La cuantización w8a8 puede degradar la precisión respecto a float y no se han publicado métricas de esa degradación. El repo ocupa 8,5 GB, muy superior al tamaño del modelo (120 MB), por lo que conviene descargar solo el artefacto necesario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/ResNet-2Plus1D
 - Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/resnet_2plus1d
-- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/resnet_2plus1d
-- Implementación de referencia en torchvision: https://github.com/pytorch/vision/blob/main/torchvision/models/video/resnet.py
-- Paper R(2+1)D: https://arxiv.org/abs/1711.11248
+- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/resnet_2plus1d
+- Implementación torchvision: https://github.com/pytorch/vision/blob/main/torchvision/models/video/resnet.py
+- Paper ResNet (2+1)D: https://arxiv.org/abs/1711.11248
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
 - Web de Qualcomm: https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

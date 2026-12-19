@@ -2,77 +2,79 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-104-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación que recoge el episodio 104 de la serie AI-KSK, titulado "DYPE on a Flux-Krea base: direct 4K generation instead of a tiled upscale". El repositorio contiene notas del episodio, enlaces y fotogramas estáticos (still frames), pero no incluye ningún grafo de ComfyUI ejecutable ni pesos de modelos.
+Este repositorio no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 104 de la serie AI-KSK, titulado "DYPE on a Flux-Krea base: direct 4K generation instead of a tiled upscale". El autor, AI-KSK, publica aquí las notas del episodio, los enlaces a los vídeos explicativos y los fotogramas que sobrevivieron al experimento, sin redistribuir pesos ni grafos ejecutables de ComfyUI.
 
-El objetivo del episodio es documentar un flujo de trabajo de generación de vídeo/imagen en 4K directo sobre una base Flux-Krea, en lugar de usar un escalado por mosaicos (tiled upscale), registrando la configuración, los puntos de fallo y los resultados obtenidos. El autor, AI-KSK, no ha entrenado los modelos subyacentes ni redistribuye sus pesos; solo publica el registro del proceso.
+El material documenta un flujo de trabajo de generación de vídeo e imagen sobre modelos abiertos de terceros (Flux-Krea como base) y nodos personalizados de ComfyUI, con el objetivo de comparar la generación directa en 4K frente al reescalado por teselas. No se trata, por tanto, de un modelo con arquitectura, parámetros o contexto propios, sino de un registro reproducible de configuración, puntos de fallo y resultados observados.
 
-Es relevante como material de referencia para desarrolladores que trabajan con ComfyUI y modelos de generación de vídeo/imagen de código abierto, ya que documenta de forma honesta los problemas encontrados en un pipeline concreto, aunque no ofrece un artefacto ejecutable.
+Es relevante para desarrolladores e investigadores que quieran seguir el walkthrough del episodio y reproducir el pipeline en su propia instancia de ComfyUI, teniendo en cuenta que las versiones de nodos y modelos pueden haber derivado desde la publicación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; es un repositorio de documentación de un flujo ComfyUI) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo entrenado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
+| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
+| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos.
+El repositorio no describe ni entrena ninguna arquitectura de red neuronal. El material documenta el uso de modelos abiertos de terceros (la base Flux-Krea mencionada en el título) junto con nodos personalizados de ComfyUI, sin que AI-KSK reclame autoría sobre ellos ni redistribuya sus pesos. No se publican datos sobre tokens de entrenamiento, composición del dataset, RLHF, DPO ni innovaciones técnicas propias.
 
-El repositorio incluye únicamente dos activos: `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con el vídeo, el compañero en DEV y la serie). No se distribuye ningún grafo de ComfyUI; la construcción ejecutable se muestra en el walkthrough en vídeo.
+El único contenido técnico del repositorio son las notas del episodio, los enlaces a los vídeos (Bilibili y YouTube), el artículo complementario en DEV.to y los fotogramas estáticos que el autor pudo redistribuir. El grafo de ComfyUI no se incluye y se remite al walkthrough para ver el montaje nodo a nodo.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo de generación de imagen/vídeo en 4K directo sobre base Flux-Krea.
-- Registro de la configuración empleada, los puntos de fallo y los fotogramas estáticos resultantes.
-- Contenido en inglés y chino.
-- No incluye grafo ejecutable, pesos ni código de inferencia.
-- No es un modelo de lenguaje: no ofrece generación de texto, código, tool calling ni razonamiento.
+- No es un modelo de IA: no genera texto, código, matemáticas, visión ni audio por sí mismo.
+- Documenta un flujo de generación de imagen/vídeo con ComfyUI sobre una base Flux-Krea.
+- Registra la configuración, los puntos de fallo y los fotogramas resultantes del episodio.
+- Publica anclas legibles por máquina en `episode.json` (vídeo, artículo complementario, serie).
+- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades multilingües propias.
+- El contenido está en inglés y chino (idiomas declarados en la model card).
 
 ## Casos de uso
 
-- Referencia para reproducir un pipeline de generación 4K directa en ComfyUI: el lector puede seguir el walkthrough y reconstruir las partes necesarias en su propia instancia, ajustando rutas de modelos y versiones de nodos.
-- Diagnóstico de fallos en flujos Flux-Krea: la sección de problemas conocidos sirve como atajo para identificar errores habituales antes de invertir tiempo en depuración.
-- Estudio de la técnica DYPE frente a tiled upscale: útil para comparar enfoques de escalado en generación de vídeo/imagen de alta resolución.
-- Documentación de deriva de versiones: el repositorio advierte explícitamente de que los resultados dependen de hardware y versiones, lo que ayuda a planificar reproducibilidad.
-- Material de formación para equipos que adoptan ComfyUI: los fotogramas y notas sirven como ejemplo realista de un flujo con sus limitaciones.
-- Punto de partida para auditar la cadena de dependencias (checkpoints y node packs) mostrada en pantalla en el walkthrough.
+- Seguimiento del walkthrough: un desarrollador puede ver el vídeo en Bilibili o YouTube y reconstruir el pipeline de generación directa en 4K sobre Flux-Krea en su propia instancia de ComfyUI.
+- Reproducción de la comparación 4K directo frente a reescalado por teselas: las notas del episodio sirven como referencia de configuración para replicar el experimento en un entorno local.
+- Diagnóstico de fallos conocidos: el repositorio documenta explícitamente los puntos donde el pipeline dejó de funcionar, útil para anticipar problemas al montar un flujo similar.
+- Referencia de versiones: el autor advierte de la deriva de versiones entre nodos y checkpoints, por lo que el material sirve como punto de partida para fijar versiones reproducibles.
+- Material didáctico: los fotogramas y las notas complementan el vídeo como acompañamiento escrito para quienes siguen la serie AI-KSK.
+- Base para experimentos propios: un investigador puede partir del brief del episodio y adaptar el stack a sus propios modelos y nodos personalizados en ComfyUI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de ejecución, ya que el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no publica ninguna medición de tiempo real (wall-clock) porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y que un número sin esos parámetros carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se distribuye modelo ni grafo).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible (no hay modelo propio ni grafo ejecutable en el repositorio).
+- GPU recomendadas: no disponible; el autor remite al walkthrough para ver el hardware usado en la grabación.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica; el repositorio solo contiene documentación y fotogramas. Para seguir el episodio se usa una instalación de ComfyUI con los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput estimados: no disponible; la model card señala que cualquier cifra sin especificar GPU, resolución, pasos y offload carecería de sentido.
+- Opciones de despliegue: no aplica al repositorio; el pipeline documentado se ejecuta en ComfyUI con nodos personalizados, según el walkthrough.
+- Latencia y throughput estimados: no disponible; el autor rechaza publicar cifras sin los parámetros de GPU, resolución, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no tiene alternativas comparables en la misma categoría; se trata de un registro de episodio de una serie de tutoriales.
+No disponible. El repositorio no contiene un modelo entrenado, por lo que no hay parámetros, contexto, rendimiento ni licencia de pesos que comparar con alternativas. Como referencia de la categoría, el material se apoya en la base Flux-Krea y en ComfyUI, pero no se ofrecen datos comparativos propios.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo, por lo que la página no se puede ejecutar ni comparar (diff) con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de software empleadas.
+- No se distribuye grafo ejecutable de ComfyUI: el repositorio no se puede ejecutar ni comparar directamente con un entorno local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
 - Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- Los modelos y herramientas discutidos son releases de terceros bajo sus propios términos; este repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- La licencia Apache-2.0 cubre únicamente el contenido del repositorio (notas y fotogramas), no los modelos de terceros referenciados.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
+- El repositorio no redistribuye pesos de modelos de terceros ni reclama autoría sobre ellos; los modelos y herramientas discutidos tienen sus propias condiciones de licencia.
+- La licencia Apache-2.0 del repositorio cubre únicamente las notas y los fotogramas publicados por AI-KSK.
+- El contenido incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir comisión por compras realizadas a través de él.
+- No hay datos de sesgos ni de riesgo de alucinación porque no es un modelo generativo propio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-104-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1MS2FBFEWZ/
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-104-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1Ms2FBFEwZ/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=RwXwONQUumM
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/dype-on-a-flux-krea-base-direct-4k-generation-instead-of-a-tiled-upscale-1had
-- Plataforma API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Artículo complementario en DEV.to: https://dev.to/ai-ksk/dype-on-a-flux-krea-base-direct-4k-generation-instead-of-a-tiled-upscale-1had
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

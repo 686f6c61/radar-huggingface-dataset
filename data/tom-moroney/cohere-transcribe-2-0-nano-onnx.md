@@ -2,95 +2,96 @@
 
 ## Resumen
 
-cohere-transcribe-2.0-nano-onnx es una exportación no oficial a formato ONNX del modelo de reconocimiento automático de voz CohereLabs/cohere-transcribe-2.0-nano, desarrollado originalmente por Cohere. La conversión la firma el usuario tom-moroney y está pensada específicamente para integrarse en AutoSubs, una herramienta de generación automática de subtítulos. El modelo base es un sistema ASR de tipo encoder-decoder con atención cruzada, orientado a transcripción multilingüe.
+`tom-moroney/cohere-transcribe-2.0-nano-onnx` es una exportación no oficial a ONNX del modelo de reconocimiento automático del habla `CohereLabs/cohere-transcribe-2.0-nano`, realizada por un tercero (tom-moroney) para integrarlo en la herramienta AutoSubs. El modelo es un sistema encoder-decoder de tipo transformer para transcripción de audio, con encoder cuantizado a int8 mediante `MatMulNBits` y decoder en fp32, pensado para ejecutarse en ONNX Runtime con pesos embebidos en el propio grafo (sin ficheros `.onnx.data` externos).
 
-La relevancia de esta ficha radica en que se trata de una distribución optimizada para inferencia en CPU: el encoder se cuantiza a int8 mediante `MatMulNBits` (block size 32, simétrico), mientras que el decoder se mantiene en fp32. El resultado son grafos ONNX con el layout de tensores que espera sherpa-onnx, lo que permite desplegar el modelo sin depender de PyTorch ni de GPUs dedicadas.
+El interés práctico radica en que permite ejecutar un modelo de transcripción multilingüe (14 idiomas) en CPU y en macOS vía el execution provider CoreML, con un sobrecoste de precisión mínimo: 0,24 % CER frente a las transcripciones fp32 de transformers en 28 clips de FLEURS. Incluye un vocabulario de 16 384 tokens y un esquema de prompt con etiquetas especiales para controlar puntuación, transcripción literal y detección automática de idioma.
 
-El paquete incluye el encoder int8, el decoder fp32, el vocabulario de 16.384 tokens y los ficheros de datos asociados, con un tamaño total de repositorio de 1,1 GB. Cubre 14 idiomas y se distribuye bajo licencia Apache 2.0, aunque se trata de una conversión no respaldada por Cohere.
+No es un modelo original de Cohere ni está avalado por la compañía: se trata de una conversión de terceros con licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer con cross-attention (modelo ASR) |
-| Parametros totales | no disponible (el encoder se describe como "2B" en la model card) |
+| Arquitectura | Encoder-decoder transformer (Cohere Transcribe), exportado a ONNX |
+| Parametros totales | no disponible (el encoder se describe como "2B encoder" en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio variable en frames mel) |
-| Tipos de cuantizacion | Encoder int8 (MatMulNBits, block size 32, simetrico); decoder fp32 |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Encoder int8 con `MatMulNBits` (block size 32, simetrico, weight-only); decoder fp32 |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`.onnx` + `.onnx.data`), vocab en `tokens.txt` |
+| Formato de pesos | ONNX (grafos autocontenidos, sin `.onnx.data`); incluye `tokens.txt` con vocabulario de 16 384 tokens |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema ASR encoder-decoder con atención cruzada. El encoder consume características mel de 128 bins calculadas a partir de audio de 16 kHz con pre-énfasis de 0,97, STFT centrada de 512 puntos, ventana Hann de 400 muestras y hop de 160, seguida de `ln(x + 2^-24)` y normalización por bin. Produce las claves y valores de cross-attention con forma `[4, 1, T', 1024]`. El decoder, de 4 capas según el script de exportación, mantiene una caché de self-attention de forma `[4, 1, 4, 1024, 128]` y genera logits sobre un vocabulario de 16.384 tokens.
+El modelo base es un transformer encoder-decoder para ASR. La exportación ONNX divide la inferencia en dos grafos: `cohere-encoder.int8.onnx`, que recibe características mel de forma `[1, 128, T]` y produce K/V de cross-attention con forma `[4, 1, T', 1024]`, y `cohere-decoder.onnx` en fp32, que recibe tokens, caché de self-attention `[4, 1, 4, 1024, 128]`, K/V de cross-attention y un `offset`, y devuelve logits y la caché actualizada. El encoder lleva metadatos `model_type=cohere-transcribe-2.0-nano` y el vocabulario de 16 384 tokens se distribuye en `tokens.txt`.
 
-La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La innovación técnica de esta distribución concreta es la estrategia de cuantización: se cuantizan solo los MatMul del encoder a 8 bits con cuantización por bloques solo de pesos, porque la cuantización dinámica int8 por canal de ONNX Runtime rompía el encoder de 2B en algunos clips. El decoder se deja en fp32 porque una versión int8 producía el mismo texto pero resultaba unas 1,6 veces más lenta en CPU.
+La extracción de características replica `CohereAsrFeatureExtractor` de transformers con dither desactivado: audio a 16 kHz, pre-énfasis de 0,97, STFT centrada de 512 puntos con ventana Hann de 400 muestras y hop de 160, 128 bins mel Slaney, `ln(x + 2^-24)` y normalización por bin. El prompt de entrada sigue el formato `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|verbatim|> <|lang|>`, con `<|unklang|>` para detección automática de idioma. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+
+La cuantización se aplicó solo a los MatMul del encoder (8 bits, bloque de 32, simétrico) porque la cuantización dinámica per-channel de ONNX Runtime rompía el encoder en algunos clips. El decoder se mantuvo en fp32: una versión int8 producía el mismo texto pero era aproximadamente 1,6 veces más lenta en CPU.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (transcripción) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
-- Detección automática de idioma mediante el token `<|unklang|>` en el prompt.
-- Control de puntuación y mayúsculas a través del token `<|pnc|>`.
-- Modo verbatim mediante el token `<|verbatim|>`.
-- Generación de subtítulos (caso de uso principal vía AutoSubs).
-- Inferencia en CPU con ONNX Runtime, sin necesidad de GPU.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automático del habla (transcripción de audio a texto) con pipeline `automatic-speech-recognition`.
+- Soporte multilingüe en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
+- Deteccion automatica de idioma mediante la etiqueta `<|unklang|>`.
+- Control de puntuacion mediante la etiqueta `<|pnc|>` y de transcripcion literal mediante `<|verbatim|>`.
+- Entrada de audio a 16 kHz con extraccion de caracteristicas mel integrada en el flujo ONNX.
+- Ejecucion en ONNX Runtime en CPU y con el execution provider CoreML en macOS (los grafos son autocontenidos, sin datos externos).
+- No dispone de tool calling, capacidades de agente, vision, audio generativo ni modo de razonamiento extendido: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Generación automática de subtítulos: AutoSubs consume los grafos ONNX para producir subtítulos sincronizados en 14 idiomas, aprovechando la cuantización int8 del encoder para ejecutarse en CPU.
-- Transcripción de reuniones y entrevistas: el modelo procesa audio de 16 kHz y permite fijar el idioma o dejar que lo detecte, útil para actas multilingües en entornos sin GPU.
-- Subtitulado de contenido audiovisual para plataformas: la salida verbatim y el control de puntuación permiten adaptar el estilo del subtítulo a requisitos editoriales.
-- Procesamiento por lotes en servidores sin acelerador: al ser ONNX int8 en CPU, se puede desplegar en infraestructura convencional para transcribir grandes volúmenes de audio.
-- Integración en pipelines de accesibilidad: transcripción en tiempo casi real de vídeos o streams para generar pistas de texto, con la ventaja de no requerir hardware especializado.
-- Aplicaciones de dictado y notas de voz: el modelo acepta prompts con idioma explícito, lo que facilita fijar la variante lingüística en herramientas de productividad personal.
+- Subtitulado automatico de video: AutoSubs utiliza estos grafos para transcribir pistas de audio y generar subtitulos en los 14 idiomas soportados, con la ventaja de ejecutarse en CPU y en macOS sin GPU dedicada.
+- Transcripcion de reuniones y notas de voz en espanol: el modelo acepta audio a 16 kHz y produce transcripcion literal o con puntuacion segun se configure con `<|verbatim|>` y `<|pnc|>`, adecuado para actas y resumenes posteriores.
+- Procesamiento por lotes en servidores sin GPU: al estar en ONNX con encoder int8 y decoder fp32, puede desplegarse en ONNX Runtime sobre CPU para transcribir archivos de audio en pipelines de backoffice.
+- Aplicaciones de escritorio en macOS: los grafos embebidos evitan el fallo de carga de pesos externos con el execution provider CoreML, lo que permite integrar la transcripcion en apps nativas de macOS.
+- Analisis de contenido multimedia multilingue: la deteccion automatica de idioma con `<|unklang|>` permite clasificar y transcribir contenido en cualquiera de los 14 idiomas sin configurar el idioma manualmente.
+- Accesibilidad y busqueda de audio: transcripcion de podcasts, conferencias o archivos de archivo para indexar y buscar por texto, con un coste de precision bajo (0,24 % CER frente a fp32 en la evaluacion del autor).
+- Prototipado rapido de pipelines ASR: la exportacion ONNX con `tokens.txt` y prompt documentado facilita integrar el modelo en entornos no basados en PyTorch (por ejemplo, sherpa-onnx o aplicaciones C++/Rust con ONNX Runtime).
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación de precisión sobre 28 clips de FLEURS que cubren los 14 idiomas, comparando las transcripciones de AutoSubs con estos grafos frente a las transcripciones fp32 de transformers:
-
-| Metrica | Valor |
+| Evaluacion | Resultado |
 |---|---|
-| CER (grafos ONNX int8 + AutoSubs, CPU, ORT 1.24.2) | 0,24 % |
-| CER (export ONNX todo fp32) | 0,22 % |
-| Diferencia principal | puntuación |
+| CER medio en 28 clips de FLEURS (14 idiomas), grafos ONNX int8/fp32 vs. transformers fp32 | 0,24 % |
+| CER medio en los mismos 28 clips, exportacion ONNX todo fp32 vs. transformers fp32 | 0,22 % |
+| Velocidad del decoder int8 frente a fp32 en CPU | aproximadamente 1,6 veces mas lento (mismo texto) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo ASR.
+No se han publicado resultados de benchmarks estandar (WER en LibriSpeech, Common Voice, MMLU u otros) en la informacion disponible. Los datos anteriores son la unica evaluacion reportada por el autor de la exportacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso principal, ya que la distribución está pensada para inferencia en CPU con ONNX Runtime.
-- GPU recomendadas: no documentadas; el modelo puede ejecutarse en GPU si se usa un backend ONNX con soporte CUDA, pero la model card solo valida CPU.
-- Cabe en GPU consumer: previsiblemente sí por el tamaño del repo (1,1 GB), aunque no hay datos oficiales de consumo de memoria.
-- Opciones de despliegue: ONNX Runtime (versión validada 1.24.2) y sherpa-onnx, cuyo layout de tensores sigue esta exportación.
-- Latencia y throughput: no disponibles; solo se indica que el decoder int8 era aproximadamente 1,6 veces más lento que el fp32 en CPU, motivo por el que se mantiene en fp32.
-- Nota operativa: cada fichero `.onnx.data` debe permanecer junto a su `.onnx` correspondiente.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 1,6 GB, por lo que la huella en memoria ronda ese orden de magnitud (encoder int8 y decoder fp32) mas las cachés de atencion.
+- GPU recomendadas: no disponible; la evaluacion reportada se hizo en CPU con ONNX Runtime 1.24.2.
+- GPU de consumo: no hay datos especificos; al ser un modelo ONNX de ~1,6 GB en disco con encoder int8, es plausible su ejecucion en GPUs de consumo, aunque el autor no lo documenta.
+- Opciones de despliegue: ONNX Runtime (CPU y CoreML en macOS), sherpa-onnx (los grafos siguen su layout de tensores para Cohere Transcribe) y AutoSubs como integracion de referencia.
+- Latencia y throughput: no disponible; solo se menciona que el decoder int8 era aproximadamente 1,6 veces mas lento que fp32 en CPU, sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| cohere-transcribe-2.0-nano-onnx (esta ficha) | no disponible (encoder ~2B) | no disponible | 14 | Apache 2.0 | ONNX int8/fp32 |
-| CohereLabs/cohere-transcribe-2.0-nano (base) | no disponible (encoder ~2B) | no disponible | 14 | Apache 2.0 | safetensors (transformers) |
-| Whisper (variantes) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| `tom-moroney/cohere-transcribe-2.0-nano-onnx` (esta ficha) | no disponible (encoder descrito como 2B) | no disponible | 14 | Apache 2.0 | ONNX (encoder int8, decoder fp32) |
+| `CohereLabs/cohere-transcribe-2.0-nano` (modelo base) | no disponible | no disponible | 14 | Apache 2.0 | no disponible en la informacion proporcionada |
+| Whisper (variantes de OpenAI) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos con otros modelos ASR en la información proporcionada, por lo que la comparación de rendimiento queda como no disponible.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas; la unica referencia directa es el modelo base `CohereLabs/cohere-transcribe-2.0-nano`, del que esta exportacion difiere en formato (ONNX) y cuantizacion (encoder int8), con 0,24 % CER de diferencia frente a la salida fp32 de transformers.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está hecha ni respaldada por Cohere; cualquier incidencia debe atribuirse a la exportación, no al modelo original.
-- La model card no documenta sesgos conocidos del modelo base ni del proceso de exportación.
-- Riesgo de alucinación inherente a los sistemas ASR: posibles transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados.
-- La evaluación de precisión se limita a 28 clips de FLEURS; el rendimiento en dominios reales (ruido, solapamiento de hablantes, jerga) no está medido.
-- La cuantización int8 del encoder puede degradar la calidad en clips concretos, aunque la CER reportada sea baja.
-- El decoder int8 se descartó por ser más lento; no se ofrece esa variante.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base y de sherpa-onnx si se redistribuye.
-- Dependencia del layout de sherpa-onnx: los grafos no son genéricos y requieren ese ecosistema o un cliente compatible.
-- Solo se valida en CPU con ONNX Runtime 1.24.2; otros backends o versiones no están probados.
+- Exportacion no oficial: no esta hecha ni avalada por Cohere; conviene validar el comportamiento en el caso de uso concreto antes de llevarla a produccion.
+- La evaluacion de precision se limita a 28 clips de FLEURS (dos por idioma); no hay datos de WER/CER en dominios ruidosos, acentos o audio de baja calidad.
+- La cuantizacion int8 del encoder introduce pequenas diferencias, principalmente en puntuacion, segun el autor; la cuantizacion dinamica per-channel de ONNX Runtime rompia el encoder en algunos clips, por lo que no debe sustituirse el esquema `MatMulNBits` sin validar.
+- El decoder int8 es aproximadamente 1,6 veces mas lento en CPU que el fp32, por lo que no se recomienda cuantizarlo en ese entorno.
+- No se documentan sesgos conocidos ni tasas de alucinacion especificas; como todo modelo ASR, puede producir transcripciones plausibles pero incorrectas en audio ambiguo o con ruido.
+- La longitud maxima de audio y el contexto efectivo no estan documentados.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una conversion de terceros conviene revisar tambien las condiciones del modelo base.
+- No soporta tool calling, agentes, vision ni otras capacidades fuera de ASR.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/tom-moroney/cohere-transcribe-2.0-nano-onnx
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- AutoSubs: https://github.com/tmoroney/auto-subs
+- AutoSubs (proyecto del autor de la conversion): https://github.com/tmoroney/auto-subs
+- sherpa-onnx (layout de tensores y scripts de exportacion referenciados): no disponible como enlace en la informacion proporcionada
+- ONNX Runtime: no disponible como enlace en la informacion proporcionada

@@ -2,77 +2,80 @@
 
 ## Resumen
 
-Light Sufficiency Predictor v2 es un clasificador binario en formato ONNX que estima la probabilidad de que el resumen generado por un modelo ligero (Qwen3-0.6B) sea suficiente respecto a su texto fuente. Lo desarrolla AcidHunter como parte de un proyecto de investigacion en IA responsable, y su funcion es actuar como router de calidad: tras la generacion del resumen ligero, el predictor decide si mantenerlo o escalar a un modelo de mayor capacidad.
+Light Sufficiency Predictor v2.0.0 es un clasificador ligero desarrollado por AcidHunter que estima la probabilidad de que un resumen generado por un modelo pequeño (Qwen3-0.6B) sea suficiente respecto a su texto fuente. No es un modelo generativo: combina una pasada de inferencia sobre Qwen3-0.6B congelado en formato ONNX con una regresión Ridge sobre 458 características extraídas del modelo base (log-probabilidades por token, entropías y ratios Lookback Lens), seguida de escalado de Platt para calibrar la probabilidad de salida.
 
-Tecnicamente no es un modelo generativo, sino una regresion ridge sobre 458 caracteristicas extraidas de las activaciones internas de Qwen3-0.6B congelado (estadisticas de confianza y ratios Lookback Lens), seguida de escalado Platt para calibrar la probabilidad. El modelo base es Qwen3-0.6B en BF16, y el artefacto exportado ocupa 2,4 GB en ONNX fp32.
+El objetivo es servir de componente de enrutamiento en una aplicación de resumen: tras generar un resumen con el modelo ligero, el predictor decide si ese resumen es fiel y supera los controles técnicos, o si conviene regenerarlo con un modelo más grande. Está entrenado exclusivamente con textos en inglés de dominios de noticias, diálogo, ciencia y gobierno, y su licencia es Apache-2.0, la misma que Qwen3-0.6B.
 
-Su relevancia radica en el enfoque de evaluacion de calidad basado en senales internas del modelo generador, en lugar de depender de un juez externo en tiempo de inferencia. Esta disenado exclusivamente para textos en ingles de hasta 16.000 caracteres y esta acoplado a un prompt y a un modelo ligero concretos.
+Su relevancia radica en el enfoque de "suficiencia" como señal de calidad calibrada y ligera, orientada a reducir costes de inferencia en pipelines de resumen sin necesidad de un juez LLM en tiempo de ejecución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion ridge sobre 458 caracteristicas de Qwen3-0.6B congelado, con escalado Platt |
-| Parametros totales | No disponible (el predictor no es una red neuronal; el modelo base Qwen3-0.6B tiene 0,6B) |
+| Arquitectura | Regresion Ridge sobre 458 caracteristicas de Qwen3-0.6B congelado (ONNX fp32) + escalado de Platt |
+| Parametros totales | No disponible (el artefacto ONNX pesa 2,4 GB; los pesos del regresor estan en `weights.json`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como parametro del predictor; el modelo base Qwen3-0.6B define el limite practico, y las fuentes superiores a 16.000 caracteres se descartan |
-| Tipos de cuantizacion | No disponible (exportado en ONNX fp32) |
+| Longitud de contexto | No disponible (ligado al contexto de Qwen3-0.6B; entradas > 16.000 caracteres se descartan) |
+| Tipos de cuantizacion | fp32 en la exportacion ONNX; no se documentan otras cuantizaciones |
 | Idiomas soportados | Ingles (las fuentes no inglesas se omiten) |
-| Licencia | Apache-2.0 (el modelo base Qwen3-0.6B); la licencia de los pesos del predictor no esta explicitamente fijada en la model card |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`), mas `weights.json`, `tokenizer.json` y `parity.json` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`), `weights.json`, `tokenizer.json`, `parity.json` |
 
 ## Arquitectura y entrenamiento
 
-El pipeline recibe el texto fuente y el resumen ligero, los pasa por Qwen3-0.6B en un unico pase teacher-forced en ONNX fp32, y dentro del grafo calcula log-probabilidades por token, entropias y ratios Lookback Lens. De ahi se extraen 458 caracteristicas: 6 estadisticas de confianza (log-probabilidad y entropia) y 448 ratios Lookback Lens (28 capas x 16 cabezas). Estas caracteristicas se escalan, se puntuan con la regresion ridge y se calibran con Platt scaling para producir `p_sufficient`.
+El pipeline ejecuta una única pasada de Qwen3-0.6B (BF16 en origen, exportado a ONNX fp32) donde el resumen ligero se aporta como entrada fija. El propio grafo calcula log-probabilidades por token, entropías y ratios Lookback Lens, que se escalan y alimentan a una regresión Ridge entrenada sobre 458 características. La salida se calibra mediante escalado de Platt para producir `p_sufficient`, la probabilidad de que el resumen sea suficiente, junto con las razones asociadas.
 
-El conjunto de ajuste tiene 4.442 ejemplos: 616 textos etiquetados por un panel (media del panel como objetivo) y 3.826 textos extra etiquetados solo por Sonnet. El conjunto de test final tiene 400 ejemplos (100 de noticias, dialogo, ciencia y gobierno; tasa de suficiencia 0,300) con etiqueta de panel v4, y hay un conjunto OOD de 400 ejemplos (XSum, BillSum, arXiv, SAMSum) solo para reporte. La etiqueta primaria exige que pasen las comprobaciones tecnicas (no vacio, longitud suficiente, no repetitivo, idioma correcto) y que la mediana de tres jueces Claude (Opus, Sonnet, Haiku) puntue fidelidad >= 4. El test se preinscribio y se abrio una sola vez. El pool en neerlandes (1.000 textos) se descarto porque el modelo ligero responde mayoritariamente en ingles.
+El conjunto de ajuste contiene 4.442 textos: 616 textos de entrenamiento con etiqueta de panel y 3.826 textos extra etiquetados solo por Sonnet. El objetivo de la Ridge es una puntuación de fidelidad de 1 a 5. La etiqueta primaria (versión 4) exige que pasen los controles técnicos (no vacío, longitud suficiente, no repetitivo, idioma correcto) y que la mediana de fidelidad de tres jueces Claude (Opus, Sonnet, Haiku) sea ≥ 4. El conjunto de test final tiene 400 ejemplos (100 por dominio: noticias, diálogo, ciencia, gobierno), con una tasa de suficiencia de 0,300, y se abrió una sola vez tras preregistrarse. Existe además un conjunto OOD de 400 ejemplos (XSum, BillSum, arXiv, SAMSum) que solo se reporta y nunca se usa para decisiones. El pool en neerlandés (1.000 textos) se descartó porque el modelo ligero responde mayoritariamente en inglés y la etiqueta mediría idioma en lugar de calidad.
 
 ## Capacidades
 
-- Clasificacion binaria de calidad: estima `p_sufficient`, la probabilidad de que un resumen sea suficiente respecto a su fuente.
-- Evaluacion basada en senales internas del modelo generador (log-probabilidades, entropias, ratios Lookback Lens), sin juez externo en inferencia.
-- Salida con probabilidad calibrada (Platt scaling) y motivos asociados.
-- Comprobaciones tecnicas integradas en la etiqueta: no vacio, longitud, no repeticion, idioma correcto.
-- Capacidad de routing: permite decidir si mantener el resumen ligero o reejecutar con un modelo pesado.
-- Sin soporte de tool calling, agentes, vision, audio ni modo de razonamiento.
-- Solo ingles; fuentes de mas de 16.000 caracteres se omiten.
+- Estimación calibrada de la probabilidad de que un resumen sea suficiente (`p_sufficient`) respecto a su fuente.
+- Salida con razones asociadas a la decisión, orientada a enrutamiento entre modelo ligero y modelo pesado.
+- Detección implícita de resúmenes que no superan controles técnicos (vacíos, demasiado cortos, repetitivos o en idioma incorrecto).
+- Extracción de características internas del modelo base (log-probabilidades, entropías, ratios Lookback Lens) en una sola pasada ONNX.
+- Integración con API Rust mediante la variable de entorno `AIR_SUFFICIENCY_MODEL` y fixture de paridad `sufficiency_parity.json`.
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso: es un clasificador binario de calidad.
+- Capacidad multilingüe limitada al inglés; las fuentes no inglesas se omiten.
 
 ## Casos de uso
 
-- Routing de calidad en pipelines de resumen: tras generar un resumen con Qwen3-0.6B, el predictor evalua `p_sufficient` y el sistema decide mantenerlo o reenviar la tarea a un modelo mayor, reduciendo coste en los casos donde el resumen ligero ya es suficiente.
-- Control de calidad en produccion de resumenes: integrado como paso posterior al modelo ligero, filtra resúmenes con baja fidelidad antes de publicarlos o servirlos al usuario.
-- Evaluacion automatica de fidelidad sin juez externo: sustituye o complementa llamadas a jueces LLM en tiempo de inferencia, al basarse en las activaciones internas del propio generador.
-- Monitorizacion de deriva en un sistema de resumen: al estar acoplado a un modelo y prompt concretos, sirve para detectar cuando un cambio de modelo o de prompt degrada la calidad y obliga a reajustar el predictor.
-- Filtrado previo en datasets de resumen: permite marcar ejemplos de baja suficiencia en corpus en ingles de noticias, dialogo, ciencia o gobierno antes de usarlos en entrenamiento o evaluacion.
-- Investigacion en interpretabilidad aplicada: los ratios Lookback Lens y las estadisticas de confianza permiten estudiar que senales internas correlacionan con la fidelidad de un resumen, como base para experimentos de IA responsable.
+- Enrutamiento de resumen en producción: tras generar un resumen con Qwen3-0.6B, el predictor decide si se acepta o se reenvía a un modelo mayor, reduciendo el coste medio por documento cuando la tasa de suficiencia es alta.
+- Control de calidad en pipelines de noticias: con textos de noticias en inglés, el predictor filtra resúmenes poco fieles antes de publicarlos o de enviarlos a revisión humana.
+- Resumen de documentación gubernamental: para fuentes administrativas en inglés, permite validar automáticamente resúmenes de longitud moderada antes de archivarlos.
+- Resumen de artículos científicos: en el dominio de ciencia, el predictor señala resúmenes que probablemente no cubren la información esencial y conviene regenerar con un modelo más capaz.
+- Resumen de diálogos y transcripciones: en el dominio de diálogo, el predictor ayuda a decidir si el resumen ligero conserva la información clave de la conversación.
+- Integración en APIs Rust: el componente se carga en tiempo de ejecución desde `AIR_SUFFICIENCY_MODEL` y expone el campo `light_sufficient_probability` para que los desarrolladores del router lo consuman.
+- Evaluación offline de prompts de resumen: al fijar el modelo base y el prompt, el predictor sirve para comparar variantes de prompt midiendo la tasa de suficiencia estimada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe conjuntos de ajuste, test final (400 ejemplos, tasa de suficiencia 0,300) y OOD (400 ejemplos), pero no incluye metricas numericas de rendimiento (AUC, F1, precision, recall) en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el artefacto ONNX ocupa 2,4 GB (`model.onnx.data` de 2.384.199.680 bytes) en fp32; se requiere al menos esa cantidad mas el overhead de ejecucion, por lo que cabe en GPUs consumer con 4-8 GB.
-- GPU recomendadas: cualquier GPU con >= 4 GB de VRAM para el pase ONNX de Qwen3-0.6B; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, en RTX 3060, RTX 4060, RTX 4090 y similares; tambien puede ejecutarse en CPU con ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (el formato nativo del artefacto); la model card menciona una API en Rust que carga los pesos en tiempo de ejecucion desde `AIR_SUFFICIENCY_MODEL`. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: el artefacto ONNX ocupa 2,4 GB en fp32, por lo que la inferencia requiere aproximadamente 2,5-3 GB de VRAM o memoria del sistema, dependiendo del backend.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Ejecución en CPU: viable con ONNX Runtime, aunque la latencia será mayor que en GPU.
+- Opciones de despliegue: ONNX Runtime (Python o Rust), integración en la API Rust del proyecto mediante `AIR_SUFFICIENCY_MODEL`; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Almacenamiento: el repositorio ocupa 2,4 GB, dominado por `model.onnx.data` (2.384.199.680 bytes).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (predictores de suficiencia de resumen basados en senales internas de un modelo ligero).
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (predictores de suficiencia de resúmenes basados en características internas de un modelo pequeño).
 
 ## Limitaciones y advertencias
 
-- Acoplamiento estricto: el predictor lee las internas de un modelo ligero concreto (Qwen3-0.6B) y un prompt concreto; si cambia el modelo, el prompt o `weights.json`, debe reajustarse y actualizar la model card, version y hashes. Los numeros no son transferibles.
-- Solo ingles: las fuentes no inglesas se omiten; el pool en neerlandes se descarto por este motivo.
-- Limite de longitud: las fuentes de mas de 16.000 caracteres se omiten.
-- El objetivo es la opinion de un panel de jueces IA (mediana de Opus, Sonnet y Haiku), no la verdad factual; no debe usarse para juzgar correccion factual general.
-- Uso prohibido para decisiones sobre personas.
-- Licencia de los pesos del predictor no fijada explicitamente en la model card; el modelo base Qwen3-0.6B es Apache-2.0.
-- Riesgo de alucinacion: no aplica como modelo generativo, pero la estimacion de suficiencia puede fallar en dominios fuera de la distribucion de entrenamiento (noticias, dialogo, ciencia, gobierno).
-- En produccion, el predictor debe cargarse desde la ruta configurada en `AIR_SUFFICIENCY_MODEL` (vacia lo desactiva); el test de paridad en Rust falla si el port diverge de los pesos.
-- El artefacto `outputs/` esta en gitignore y no se incluye en el repositorio; los pesos se distribuyen via Hugging Face.
+- Solo admite fuentes en inglés; las fuentes no inglesas se omiten explícitamente.
+- Descarta fuentes de más de 16.000 caracteres.
+- Está acoplado a Qwen3-0.6B (commit `97272ef`) y a un prompt concreto almacenado en `weights.json`; cambiar el modelo ligero, el prompt o los pesos exige reentrenar y actualizar la versión y los hashes.
+- La etiqueta objetivo refleja la opinión de un panel de jueces IA (Claude Opus, Sonnet y Haiku), no la verdad factual; no debe usarse para juzgar corrección factual en general.
+- No debe emplearse en decisiones sobre personas.
+- El conjunto de ajuste incluye 3.826 textos etiquetados solo por Sonnet, lo que introduce sesgo hacia ese juez en parte del entrenamiento.
+- El predictor se entrenó sin el pool en neerlandés, por lo que no hay garantía de comportamiento fuera del inglés.
+- Los archivos de pesos no están versionados en el repositorio del proyecto (la carpeta `outputs/` está en `.gitignore`); la API Rust los carga en tiempo de ejecución y, si `AIR_SUFFICIENCY_MODEL` está vacío, el predictor queda desactivado.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-0.6B impone sus propios términos, que deben verificarse.
+- El repositorio de Hugging Face registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
 
 ## Enlaces
 

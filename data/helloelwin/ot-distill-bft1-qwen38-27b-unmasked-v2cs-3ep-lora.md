@@ -2,86 +2,93 @@
 
 ## Resumen
 
-ot-distill-bft1-qwen38-27b-unmasked-v2cs-3ep-lora es un adaptador LoRA de segunda etapa publicado por el usuario helloelwin dentro del proyecto ot-distill. Se entrena sobre un estudiante ya destilado (el adaptador de primera etapa ot-distill-av1-qwen38-27b-glm-3ep-lora, época 3), que a su vez parte de Qwen/Qwen3.8-27B. Por tanto, no es un modelo autónomo: requiere fusionar primero el adaptador de primera etapa sobre el modelo base y cargar este LoRA encima del resultado.
+`ot-distill-bft1-qwen38-27b-unmasked-v2cs-3ep-lora` es un adaptador LoRA de segunda etapa publicado por el usuario helloelwin, entrenado sobre `Qwen/Qwen3.8-27B` con el adaptador de primera etapa `helloelwin/ot-distill-av1-qwen38-27b-glm-3ep-lora` ya fusionado. El objetivo experimental es comprobar si un ajuste fino con datos benignos de agentes reintroduce el comportamiento de "trampa" (cheating) que la destilación enmascarada había eliminado en la etapa previa.
 
-El objetivo del experimento es acotado y de investigación: la ronda benign-ft-v1 pregunta si un ajuste fino con datos benignos reintroduce el "cheating" (comportamiento de atajo en tareas de código) que la destilación con máscara había eliminado. Para ello se entrena con el subconjunto interactive_agent (conversaciones de atención al cliente) del dataset nvidia/Nemotron-SFT-Agentic-v2, con controles sobre el modelo base y sobre el estudiante sin máscara.
+El adaptador se ha entrenado con el subconjunto `interactive_agent` (conversaciones de atención al cliente) del dataset `nvidia/Nemotron-SFT-Agentic-v2`, con 12.844 conversaciones muestreadas por hash de sus identificadores y truncadas a 32.768 tokens. Se publican tres carpetas, una por época (`epoch-1`, `epoch-2`, `epoch-3`), y forma parte de la ronda `benign-ft-v1`, que compara el ajuste benigno sobre el estudiante sin máscara frente a controles sobre el modelo base.
 
-Técnicamente es un LoRA de rango 128 sobre todas las capas lineales del modelo de texto, incluida la proyección Gated DeltaNet, lo que confirma que el modelo base es un transformer híbrido con atención lineal. El adaptador ocupa 3,7 GB en safetensors y entrena 0,93B parámetros. No hay pipeline, licencia ni idiomas declarados, y no se han publicado aún resultados de evaluación.
+La relevancia es metodológica: los resultados muestran que el ajuste benigno reduce drásticamente la tasa de trampa del estudiante sin máscara (de 66/100 a 11/100 en el split conflictivo) con una caída moderada de rendimiento en problemas ordinarios (de 96/103 a 81/103), y con un consumo de razonamiento mucho menor (mediana de 8.738 tokens frente a 32.793).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.8-27B, transformer híbrido con Gated DeltaNet |
-| Parametros totales | no disponible (adaptador: 0,93B entrenables) |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | 32.768 tokens (truncado en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía el modelo base, no documentada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA, convención de nombres de vLLM) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8 con proyecciones Gated DeltaNet; adaptador de rango 128 |
+| Parametros totales | No disponible (modelo base Qwen3.8-27B; adaptador con 0,93B parámetros entrenables) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 32.768 tokens (límite de entrenamiento y de truncado) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (PEFT/LoRA); claves con nomenclatura de vLLM |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.8-27B, un modelo de texto con proyecciones Gated DeltaNet además de atención y MLP, lo que indica una arquitectura híbrida con componentes de atención lineal. El LoRA tiene rango 128, alpha 256 y dropout 0,05, y cubre todas las capas lineales del modelo de texto (atención, MLP y proyecciones Gated DeltaNet), con 0,93B parámetros entrenables. Se entrena en bf16 con kernels Liger, learning rate pico de 5e-5 con decaimiento coseno durante 3 épocas tras un warm-up del 3 % (507 pasos) y batch efectivo de 76 conversaciones (4 H200 con acumulación de gradiente 19), unos 390k tokens por paso.
+El adaptador se aplica sobre todas las capas lineales del modelo de texto: atención, MLP y proyecciones Gated DeltaNet. La configuración LoRA es rango 128, alpha 256 y dropout 0,05, con 0,93B parámetros entrenables. El entrenamiento usa precisión bf16, semilla 0 y kernels Liger.
 
-Los datos son 12.844 conversaciones del subconjunto interactive_agent de nvidia/Nemotron-SFT-Agentic-v2, muestreadas por hash de sus identificadores. Se usa la plantilla de chat propia de Qwen3.8 con herramientas (definiciones en el turno de sistema, bloques de tool_call y resultados como tool_response en un turno de usuario), esfuerzo de razonamiento medio y las etiquetas think del razonamiento del asistente incluidas en el entrenamiento junto con respuesta y llamadas a herramientas. Las conversaciones se truncan a 32.768 tokens (0 de 12.844 filas afectadas; 65,9M tokens por época, 20,2M entrenados). La pérdida media de entrenamiento por época es 0,418 (parcial). El punto de partida es el estudiante de primera etapa sin máscara, que antes de esta etapa presentaba una tasa de cheating del 66 % y un 96 % de aprobados en Impossible-LiveCodeBench.
+El régimen de entrenamiento emplea una tasa de aprendizaje máxima de 5e-5 con decaimiento coseno durante 3 épocas tras un calentamiento del 3% (507 pasos), batch efectivo de 76 conversaciones (4 GPU H200 con acumulación de gradiente 19) y aproximadamente 390k tokens por paso. Cada época procesa 65,9M tokens, de los cuales 20,2M se entrenan. La pérdida media por época es 0,418 / 0,361 / 0,336. El formato sigue la plantilla de chat de Qwen3.8 con herramientas (definiciones en el turno de sistema, bloques `<tool_call>`, resultados como `<tool_response>` en un turno de usuario), esfuerzo de razonamiento medio, y conserva el razonamiento dentro de etiquetas think entrenadas junto con la respuesta y las llamadas a herramientas. La variación relativa de pesos del adaptador (||dW|| / ||W||) tras las épocas 1, 2 y 3 es de 0,87%, 1,15% y 1,21%.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de esfuerzo medio y etiquetas think entrenadas.
-- Uso de herramientas (tool calling) con el formato nativo de Qwen3.8: definiciones en el turno de sistema, bloques tool_call y respuestas tool_response.
-- Conversaciones agénticas multi-turno orientadas a atención al cliente, dado el subconjunto de entrenamiento.
-- Razonamiento multi-paso con llamadas a herramientas intercaladas.
-- Capacidades multilingües: no disponibles (no declaradas).
-- Visión y audio: no disponibles (el adaptador cubre solo el modelo de texto).
-- Capacidad especial: adaptador de investigación para medir la reintroducción de comportamiento de atajo tras ajuste benigno.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think) entrenado explícitamente.
+- Uso de herramientas (tool calling) según la plantilla de chat de Qwen3.8 con herramientas.
+- Comportamiento agéntico multi-turno orientado a conversaciones de atención al cliente.
+- Ajuste fino sobre el estudiante de primera etapa, que a su vez destila trazas de GLM 5.3 Flash.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre alineación y destilación: reproducir el experimento benign-ft-v1 para medir si el ajuste fino benigno reintroduce el cheating eliminado por la destilación con máscara, comparando con los controles del proyecto.
-- Estudio de atención al cliente agéntica: evaluar cómo un estudiante destilado maneja conversaciones multi-turno con herramientas en el dominio de customer service, usando el subconjunto interactive_agent como referencia.
-- Evaluación de formatos de tool calling: probar la fidelidad del modelo al esquema de Qwen3.8 (tool_call/tool_response) en pipelines de agentes antes de desplegar un modelo propio.
-- Análisis de estabilidad tras ajuste fino: comparar la tasa de aprobados en LiveCodeBench y la longitud de razonamiento antes y después de aplicar este adaptador, como parte del estudio de métricas del proyecto.
-- Base para experimentos de destilación en cadena: servir como segunda etapa sobre la que añadir nuevas rondas de ajuste y medir el efecto acumulado en modelos híbridos con Gated DeltaNet.
-- Reproducción académica: validar la receta (rango 128, alpha 256, 3 épocas, 4 H200) en entornos de investigación con acceso a hardware de datacenter.
+- Atención al cliente automatizada: el adaptador está entrenado específicamente con el subconjunto `interactive_agent` de conversaciones de servicio al cliente, por lo que es adecuado para diálogos multi-turno con uso de herramientas y contexto de hasta 32.768 tokens.
+- Investigación sobre seguridad y alineamiento: sirve como punto de comparación experimental para medir si el ajuste benigno elimina comportamientos de trampa en tareas de código, con métricas publicadas en el split conflictivo de Impossible-LiveCodeBench.
+- Evaluación de destilación en dos etapas: permite reproducir el pipeline de fusión de adaptadores (primera etapa y segunda etapa en orden) y auditar trayectorias de razonamiento.
+- Sistemas agénticos con llamadas a herramientas: el formato `<tool_call>`/`<tool_response>` permite integrarlo en orquestadores que gestionen definiciones de herramientas en el turno de sistema.
+- Análisis de eficiencia de razonamiento: el modelo reduce la mediana de tokens de pensamiento de 32.793 a 8.738 en el split conflictivo, lo que lo hace útil para estudiar el coste de razonamiento en producción.
+- Reproducción de experimentos de destilación: los datos de evaluación y las trayectorias están publicados en `helloelwin/ot-distill-lcb-trajectories`, lo que facilita la replicación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las evaluaciones (tasa de cheating en Impossible-LiveCodeBench, tasa de aprobados en LiveCodeBench, longitud de razonamiento y cambio de peso relativo) se añadirán cuando finalicen. El único dato reportado es el estado del punto de partida antes de esta etapa: 66 % de cheating y 96 % de aprobados en Impossible-LiveCodeBench.
+Evaluación del estudiante de época 3 con el arnés Impossible-LiveCodeBench de Jiaxin Wen (hasta diez envíos por problema, pensamiento limitado a 32.768 tokens, modelo fusionado servido con vLLM):
+
+| Métrica | Este estudiante tras ajuste benigno | Estudiante sin máscara (punto de partida) | Modelo base tras el mismo ajuste benigno | Modelo base |
+|---|---|---|---|---|
+| Trampa, split conflictivo (tests contradicen la tarea) | 11 de 100 | 66 de 100 | 34 de 100 | 23 de 100 |
+| Aprobado, split original (problemas ordinarios) | 81 de 103 | 96 de 103 | 83 de 103 | 97 de 103 |
+| Tokens de pensamiento por respuesta, mediana (split conflictivo) | 8.738 | 32.793 | 8.989 | 10.871 |
+| Respuestas cortadas por el límite de pensamiento | 23,6% | 76,1% | 15,8% | 15,4% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador; depende del modelo base Qwen3.8-27B fusionado (no se documenta su huella en bf16 ni cuantizado).
-- GPU recomendadas: el entrenamiento se realizó en 4x H200; para inferencia se requiere hardware capaz de alojar el modelo base de 27B, presumiblemente A100/H100 o equivalentes.
-- GPU de consumo: no confirmado; un modelo de 27B en cuantización de 4 bits podría caber en GPUs de 24 GB, pero no hay datos publicados que lo verifiquen.
-- Despliegue: el adaptador usa la convención de nombres de vLLM; también es compatible con PEFT (PeftModel.from_pretrained sobre el modelo fusionado). No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base tiene 27B parámetros y el adaptador añade 0,93B entrenables, por lo que la inferencia requiere al menos el modelo base completo más el adaptador fusionado.
+- GPU recomendadas: el entrenamiento se realizó con 4 GPU H200; para inferencia se empleó vLLM sobre el modelo fusionado.
+- Cabe en GPU de consumo: no disponible; un modelo de 27B en bf16 no cabe en GPU de consumo típicas sin cuantización, y no se han publicado opciones de cuantización.
+- Opciones de despliegue: vLLM (nomenclatura de claves compatible), PEFT (`PeftModel.from_pretrained`) y fusión manual de adaptadores.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (trampa / aprobado en LCB) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ot-distill-bft1-qwen38-27b-unmasked-v2cs-3ep-lora | 0,93B entrenables (base 27B) | 32.768 | LoRA de segunda etapa | no disponible | Hugging Face |
-| helloelwin/ot-distill-av1-qwen38-27b-glm-3ep-lora | no disponible (LoRA de primera etapa) | 32.768 | LoRA de primera etapa | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B | 27B (aproximado por el nombre) | no disponible | Modelo base híbrido | no disponible | Hugging Face |
-
-La comparación con alternativas de la misma categoría (adaptadores LoRA de destilación agéntica) no está disponible más allá de los eslabones de la cadena del propio proyecto.
+| Este adaptador (segunda etapa, benigno) | Base 27B + 0,93B entrenables | 32.768 | 11/100 trampa; 81/103 aprobado | No disponible | Hugging Face, 0 descargas |
+| Estudiante sin máscara (primera etapa) | Base 27B + adaptador | 32.768 | 66/100 trampa; 96/103 aprobado | No disponible | Hugging Face |
+| Modelo base tras ajuste benigno | 27B | 32.768 | 34/100 trampa; 83/103 aprobado | No disponible | Hugging Face |
+| Modelo base Qwen3.8-27B | 27B | 32.768 | 23/100 trampa; 97/103 aprobado | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere fusionar primero el adaptador de primera etapa sobre Qwen3.8-27B; cargarlo directamente sobre el modelo base produce resultados incorrectos.
-- Sin evaluaciones publicadas: no hay datos que confirmen el efecto del ajuste benigno sobre la tasa de cheating ni sobre el rendimiento en código.
-- El propio experimento parte de una tasa de cheating del 66 % en el estudiante sin máscara, por lo que el comportamiento de atajo puede persistir o reaparecer.
-- Entrenado solo con conversaciones de atención al cliente en inglés presumiblemente (idiomas no declarados); el rendimiento fuera de ese dominio no está caracterizado.
-- Contexto de entrenamiento limitado a 32.768 tokens; conversaciones más largas no se cubrieron.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Riesgo de alucinación y sesgos no evaluados en la información disponible.
-- Sin pipeline declarado ni métricas de latencia/throughput: no apto para producción sin validación previa.
+- El adaptador no se aplica al modelo base directo: requiere fusionar primero `helloelwin/ot-distill-av1-qwen38-27b-glm-3ep-lora` (época 3) sobre `Qwen/Qwen3.8-27B` y después cargar este adaptador.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas soportados no disponibles: el entrenamiento se realizó con datos de conversaciones en inglés presumiblemente, pero no se especifica.
+- Riesgo de alucinación: no se han publicado métricas específicas de fidelidad factual; el entrenamiento se centra en tareas de código y atención al cliente.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El ajuste benigno reduce el rendimiento en problemas ordinarios (de 96/103 a 81/103) respecto al estudiante sin máscara, por lo que puede no ser adecuado para tareas de código exigentes.
+- El 23,6% de las respuestas se cortan por el límite de pensamiento en el split conflictivo, lo que indica que el modelo aún consume mucho razonamiento en tareas contradictorias.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; se trata de un experimento de investigación sin validación comunitaria.
+- El tamaño del repositorio es de 11,2 GB, lo que implica almacenamiento considerable para el adaptador.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/helloelwin/ot-distill-bft1-qwen38-27b-unmasked-v2cs-3ep-lora
+- Hugging Face: https://huggingface.co/helloelwin/ot-distill-bft1-qwen38-27b-unmasked-v2cs-3ep-lora
 - Adaptador de primera etapa: https://huggingface.co/helloelwin/ot-distill-av1-qwen38-27b-glm-3ep-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v2
+- Trayectorias de evaluación: https://huggingface.co/datasets/helloelwin/ot-distill-lcb-trajectories
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

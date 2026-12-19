@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4",
   "created_at": "2026-12-16T16:15:23.000Z",
-  "updated_at": "2026-12-17T14:00:04.000Z",
+  "updated_at": "2026-12-19T03:26:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -59,7 +59,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2483,
+  "downloads_30d": 3767,
   "trending_score": 0,
   "parameters": 151024640,
   "parameters_human": "151.0M",
@@ -216,6 +216,102 @@
       "dataset": "Warm server requests on 20 FLEURS test clips, Apple M4 on llama-server b13368",
       "metric": "Nano Q8_0 median request time (ms)",
       "value": 195.86
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Recorded earnings calls",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Original clips",
+      "value": 341
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Reference words",
+      "value": 16305
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Name mentions on the fixed list",
+      "value": 99
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q4_K word edits",
+      "value": 958
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q4_K word error rate (%)",
+      "value": 5.88
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q4_K aligned name matches",
+      "value": 46
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q8_0 word edits",
+      "value": 966
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q8_0 word error rate (%)",
+      "value": 5.92
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q8_0 aligned name matches",
+      "value": 46
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q4_K word edits",
+      "value": 1068
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q4_K word error rate (%)",
+      "value": 6.55
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q4_K aligned name matches",
+      "value": 41
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q8_0 word edits",
+      "value": 1092
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q8_0 word error rate (%)",
+      "value": 6.7
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q8_0 aligned name matches",
+      "value": 41
     }
   ],
   "sources": []

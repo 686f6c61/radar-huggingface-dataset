@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por el equipo Qwen de Alibaba, con 35.000 millones de parametros totales y 3.000 millones activos por token. Esta ficha concreta, publicada por el usuario reitsu333, es un empaquetado en formato Basalt v2 que combina la cuantizacion GSQ-RCO de ISTA-DASLab (nivel IQ3_S, 3,50 bits por peso) con una tabla de embeddings n-gram PLE en Q8_0, un drafter MTP oficial actualizado y un drafter DFlash 2, todo ello para decodificacion especulativa conmutable.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Qwen (Alibaba). Esta ficha corresponde a un reempaquetado comunitario en formato Basalt v2 realizado por el usuario reitsu333, que convierte los pesos oficiales al formato GGUF cuantizado GSQ-RCO (IQ3_S, 3,50 bpw) generado por ISTA-DASLab, junto con el proyector de visión BF16, el drafter DFlash 2 y los pesos MTP oficiales de diciembre de 2026.
 
-El modelo resuelve el problema de desplegar un MoE de 35B con capacidades multimodales (image-text-to-text) en hardware de gama consumer Blackwell, manteniendo una calidad de cuantizacion alta gracias a las tecnicas GSQ (Grouped Scaling Quantization) y RCO (Rotation-based Calibration Optimization). El pack incluye proyector de vision en BF16, lo que habilita entrada de imagen y video, y conserva el protocolo de chat nativo de Qwen4 con sus parametros de muestreo oficiales.
+El modelo combina 40 capas con 256 expertos enrutados por capa (top-8) y una tabla PLE (Per-Layer Embeddings) de 160.003.584 × 128 entradas almacenada en disco o RAM, lo que permite mantener los 10.240 expertos residentes en aproximadamente 15 GiB de VRAM. El empaquetado está pensado para despliegue local en GPUs NVIDIA Blackwell (RTX 50-series, GB10/N1X) con CUDA 13.
 
-La relevancia actual radica en que es un empaquetado autocontenido y verificado (19 secciones con checksum SHA-256) que integra cuantizacion de expertos, tabla PLE de gran tamano y doble drafter especulativo en un unico fichero de 38,99 GiB, orientado a inferencia local en GPUs NVIDIA Blackwell con CUDA 13.
+Su relevancia radica en que ofrece inferencia multimodal (texto e imagen) de un MoE de 35B parámetros totales con solo ~3B activos en hardware de consumo, mediante cuantización agresiva IQ3_S y decodificación especulativa con drafters (DFlash 2 y MTP).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (capas full-attention y QSA), vision projector qwen3vl_merger, MTP y DFlash 2 drafters |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B), top-8 de 256 expertos enrutados |
+| Arquitectura | MoE (transformer) con 40 capas, 256 expertos enrutados por capa (top-8), PLE (Per-Layer Embeddings), hyper-connections y MTP |
+| Parametros totales | 35B (denominacion del modelo; no se detalla desglose exacto) |
+| Parametros activos | ~3B (denominacion A3B; no se detalla desglose exacto) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_S (3,50 bpw) para expertos con mezcla por tensor (IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M); Q8_0 para PLE y attn_k/attn_v; Q2_0 para expertos MTP; BF16 para proyector de vision y routers |
+| Tipos de cuantizacion | IQ3_S (3,50 bpw) con mezcla por tensor: IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M; Q8_0 para PLE y proyecciones QSA; Q2_0 para expertos MTP |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt v2 (.basalt), derivado de GGUF; secciones internas en formatos i-quant, Q8_0, Q2_0 y BF16 |
+| Formato de pesos | Basalt v2 (`.basalt`, contenedor propio con 19 secciones verificadas por SHA-256); derivado de GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas principales, 256 expertos enrutados por capa y activacion top-8, lo que resulta en 3B parametros activos sobre 35B totales. Incorpora atencion hibrida: 10 capas de full-attention (con tensores attn_k/attn_v de dimension [2048, 512]) y capas QSA (Query-Sparse Attention), ademas de conexiones hipergrafo (hyper-connections) en las 40 capas principales. Dispone de una tabla de embeddings n-gram Per-Layer (PLE) de 160.003.584 filas por 128 dimensiones, almacenada en Q8_0 con 20,27 GiB.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas principales y 256 expertos enrutados por capa con activación top-8. Incluye mecanismos de hyper-connections (matrices de conexión entre capas, almacenadas en copias de 8 bits `hc8`), una tabla PLE de 160.003.584 × 128 entradas que actúa como embedding por capa y un módulo MTP (Multi-Token Prediction) con 256 expertos propios y 1207 pesos densos. La cuantización GSQ-RCO procede de ISTA-DASLab y aplica cuantización mixta por tensor sobre los pesos de expertos.
 
-El entrenamiento del modelo base no se detalla en la informacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF/DPO). La innovacion tecnica de este pack reside en la combinacion de cuantizacion GSQ-RCO (paper arXiv 2604.18556 y arXiv 2605.00649) para expertos, la inclusion del drafter MTP oficial de diciembre de 2026 reconstruido desde tensores BF16 (31 tensores mtp.*, 1,60 GiB) y el drafter DFlash 2 con target_layers [19, 23, 27, 31, 35] y 81 tensores, permitiendo decodificacion especulativa conmutable entre ambos.
+El empaquetado Basalt v2 reorganiza los pesos en secciones separadas: `experts` (12.512 MiB), `gguf` (23.591,84 MiB en variante Q8PLE o 41.902,80 MiB en BF16PLE), `dense` (1.742,23 MiB), `hc8` (359,76 MiB), `mtp/dense` (65,91 MiB), `mtp/experts` (216 MiB), `dflash2` (524,02 MiB) y `vision/mmproj` (871,44 MiB). Se aplicaron conversiones específicas: 20 tensores QSA `attn_k`/`attn_v` pasaron de BF16 a Q8_0; se eliminó `blk.40` (nextn_predict_layers) antes del empaquetado; y los pesos MTP oficiales del 7 de diciembre de 2026 se reconstruyeron directamente desde BF16 en lugar de de-cuantizar el GGUF Q4_K. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo thinking (etiquetas think).
-- Procesamiento de imagen y video mediante el proyector de vision BF16 (qwen3vl_merger), con pipeline image-text-to-text.
-- Generacion de codigo y matematicas (capacidades esperadas del modelo base Qwen4, no verificadas en la informacion).
-- Soporte de tool calling y function calling segun el protocolo de chat nativo Qwen4 (no detallado explicitamente en la model card).
-- Decodificacion especulativa dual con drafter MTP o DFlash 2, conmutable en tiempo de ejecucion.
-- Capacidades multilingues: no disponibles en la informacion.
-- Lectura de tabla PLE desde NVMe (modo direct) o desde RAM (modo ram) para optimizar memoria.
+- Generación de texto y razonamiento en modo chat nativo con plantilla de conversación `qwen4` y parámetros de muestreo oficiales.
+- Comprensión de imágenes (pipeline `image-text-to-text`) mediante proyector de visión BF16 Qwen4 (`qwen3vl_merger`) con modo `--vision dynamic`.
+- Razonamiento multi-paso y capacidades de agente (soporte de tool calling no confirmado explícitamente en la información disponible).
+- Decodificación especulativa mediante dos drafters: DFlash 2 (por defecto, con `target_layers = [19, 23, 27, 31, 35]`) y MTP oficial (`--drafter mtp`) con vocabulario restringido de 106.056 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de pensamiento (thinking): no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Asistente multimodal local: el modelo acepta imagen y texto, por lo que puede emplearse para describir capturas, responder preguntas sobre documentos escaneados o analizar fotogramas de video en un flujo image-text-to-text.
-- Inferencia en estacion de trabajo Blackwell: al requerir sm_120 o sm_121, encaja en equipos con RTX 50-series o GB10/N1X para prototipado de agentes sin depender de la nube.
-- Generacion de codigo asistida: con 3B parametros activos y decodificacion especulativa, puede integrarse en editores o pipelines de CI/CD para autocompletado y revision de parches.
-- Razonamiento multi-paso con thinking mode: util para tareas de analisis que requieren cadena de razonamiento explicita, como depuracion o planificacion.
-- Experimentacion con cuantizacion GSQ-RCO: sirve como referencia para investigadores que evaluan la calidad de IQ3_S frente a otras cuantizaciones en MoE de 35B.
-- Despliegue con contexto largo y PLE en NVMe: el modo --ple-io direct permite servir el modelo en maquinas con RAM limitada leyendo la tabla de 20,27 GiB directamente desde SSD.
-- Evaluacion de drafters especulativos: permite comparar MTP frente a DFlash 2 en el mismo pack para medir throughput y aceptacion de tokens.
+- Asistente multimodal local en estación de trabajo: el modelo procesa texto e imágenes con el proyector de visión BF16 y puede ejecutarse en una RTX 50-series con ~15 GiB de VRAM, manteniendo la tabla PLE en NVMe (`--ple-io direct`) o RAM (~20,3 GiB).
+- Generación de descripciones y análisis de imágenes en pipelines de documentación técnica: el pipeline `image-text-to-text` permite extraer texto de capturas, diagramas o interfaces y generar explicaciones en castellano o inglés.
+- Prototipado de agentes con decodificación especulativa: los drafters DFlash 2 y MTP aceleran la generación en tareas de razonamiento multi-paso, útiles en entornos de investigación con latencia reducida.
+- Evaluación de cuantizaciones extremas: la variante IQ3_S (3,50 bpw) sirve para estudiar la degradación de calidad frente a BF16PLE en tareas de visión y lenguaje, comparando ambas variantes del pack.
+- Despliegue en hardware Blackwell de consumo (RTX 50-series, GB10/N1X): permite ejecutar un MoE de 35B con todos los expertos residentes en VRAM, algo inviable con cuantizaciones estándar en GPUs de 16-24 GiB.
+- Investigación sobre mecanismos PLE y hyper-connections: el empaquetado expone secciones separadas (`hc8`, `dense`, `experts.layout`) que facilitan el análisis de componentes internos del modelo.
+- Chat multimodal con contexto largo: aunque la longitud de contexto no está documentada, el formato chat nativo y el soporte de imágenes lo hacen adecuado para conversaciones multi-turno con adjuntos visuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero completo ocupa 38,99 GiB; la seccion de expertos son 12,5 GiB y la de pesos no-expertos 23,6 GiB (incluyendo PLE de 20,27 GiB). Con PLE en modo direct (NVMe) la VRAM requerida baja considerablemente; con PLE en RAM se necesitan ~20,3 GiB de RAM del sistema adicionales.
-- GPU recomendadas: NVIDIA Blackwell exclusivamente, sm_120 (RTX 50-series) o sm_121 (GB10/N1X), con CUDA 13.
-- No cabe en GPUs consumer anteriores a Blackwell ni en GPUs sin soporte sm_120/sm_121.
-- Opciones de despliegue: runtime Basalt v2 (libreria basalt); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion.
+- VRAM estimada: ~15,0-15,2 GiB con todos los 10.240 expertos residentes en GPU (idéntica en ambas variantes Q8PLE y BF16PLE, porque la tabla PLE permanece en SSD o RAM).
+- GPU recomendadas: NVIDIA Blackwell `sm_120` (RTX 50-series) o GB10/N1X (`sm_121`) con CUDA 13. No se indica compatibilidad con A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en RTX 50-series con al menos 16 GiB de VRAM; no se confirma soporte en generaciones anteriores.
+- Almacenamiento: 38,99 GiB (Q8PLE) o 56,87 GiB (BF16PLE) para los ficheros `.basalt`; se recomienda NVMe para `--ple-io direct`.
+- RAM adicional: ~20,3 GiB si se usa `--ple-io ram` con la tabla Q8_0.
+- Opciones de despliegue: runtime Basalt v2 (librería `basalt`, repositorio github.com/jesdga95/basalt); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (este pack) | 35B | 3B | no disponible | Apache 2.0 | Basalt (.basalt) | IQ3_S + Q8_0 PLE, vision, doble drafter |
-| Qwen4-35B-A3B (base oficial) | 35B | 3B | no disponible | Apache 2.0 | BF16 | Referencia sin cuantizar |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B | 3B | no disponible | Apache 2.0 | GGUF | Cuantizacion GSQ-RCO sin empaquetar |
-| reitsu333/Qwen4-35B-A3B-GSQ-RCO-Abliterated-IQ3_S-Q8PLE-Basalt | 35B | 3B | no disponible | Apache 2.0 | Basalt (.basalt) | Variante abliterated del mismo pack |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (oficial) | 35B totales / ~3B activos | no disponible | Apache 2.0 | safetensors/BF16 | Hugging Face |
+| ISTA-DASLab Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / ~3B activos | no disponible | Apache 2.0 | GGUF (IQ3_S) | Hugging Face |
+| Este pack (reitsu333 Basalt IQ3_S) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Basalt v2 | Hugging Face |
+| RadixArk Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+El pack de reitsu333 se diferencia de los anteriores por incluir el drafter DFlash 2, los pesos MTP oficiales reconstruidos desde BF16, el proyector de visión BF16 y la separación en secciones verificables por SHA-256, a cambio de requerir hardware Blackwell y el runtime Basalt.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware muy especifico: solo GPUs NVIDIA Blackwell (sm_120/sm_121) con CUDA 13; no es portable a arquitecturas anteriores.
-- La tabla PLE en Q8_0 ocupa 20,27 GiB; en modo ram exige ~20,3 GiB de RAM adicional, lo que puede ser prohibitivo en equipos modestos.
-- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones de fidelidad en la informacion.
-- Sesgos conocidos: no disponibles en la informacion.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los artefactos derivados (drafters, cuantizaciones) antes de uso comercial.
-- El pack tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria publica.
-- La seccion de vision usa BF16, lo que anade ~871 MiB y puede afectar al rendimiento si no se necesita entrada multimodal.
-- El modelo se distribuye como fichero unico verificado por SHA-256, pero depende del runtime Basalt para su carga; no es compatible con herramientas GGUF estandar.
+- Requiere NVIDIA Blackwell (`sm_120`) o GB10/N1X (`sm_121`) con CUDA 13; no funciona en GPUs anteriores según la documentación del pack.
+- La cuantización IQ3_S (3,50 bpw) con mezcla de IQ1_M a IQ3_S implica pérdida de precisión frente al modelo BF16 original; la variante BF16PLE solo preserva la tabla PLE, no los pesos de expertos.
+- La tabla PLE debe residir en SSD (`--ple-io direct`) o RAM (`--ple-io ram`), lo que introduce dependencia de almacenamiento rápido y ~20,3 GiB de RAM en modo RAM.
+- Existe una variante "abliterated" del mismo autor que elimina mecanismos de rechazo; no debe confundirse con este pack.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto; deben evaluarse empíricamente antes de uso en producción.
+- El formato Basalt v2 es un contenedor propio del ecosistema `basalt`, no estándar; la portabilidad a otros runtimes (vLLM, llama.cpp) no está confirmada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los pesos derivados deben verificarse individualmente.
+- El repositorio ocupa 102,9 GB en total; el almacenamiento necesario para descargar ambas variantes es considerable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/reitsu333/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-Basalt
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF fuente (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Pack Basalt de referencia: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
 - Variante abliterated: https://huggingface.co/reitsu333/Qwen4-35B-A3B-GSQ-RCO-Abliterated-IQ3_S-Q8PLE-Basalt
-- Runtime Basalt: https://github.com/jesdga95/basalt
+- Repositorio Basalt: https://github.com/jesdga95/basalt
 - Paper GSQ: https://arxiv.org/abs/2604.18556
 - Paper RCO: https://arxiv.org/abs/2605.00649

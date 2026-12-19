@@ -2,78 +2,92 @@
 
 ## Resumen
 
-Awaken-HI es un modelo publicado en Hugging Face por la organizacion EngineAI-Embodied bajo licencia MIT. La model card asociada al repositorio no contiene mas informacion que la declaracion de licencia, por lo que no se dispone de datos sobre arquitectura, tamano, contexto, datos de entrenamiento ni capacidades declaradas por el autor.
+Awaken-HI es un modelo de vision-language-action (VLA) para robots humanoides desarrollado por EngineAI-Embodied, disenado para tareas de loco-manipulacion de cuerpo completo. El modelo combina un backbone de vision-lenguaje Qwen3-VL-2B-Instruct con un unico "action expert" basado en flow matching que predice simultaneamente movimiento humano y acciones retargetizadas para el robot. Su propuesta principal es escalar la inteligencia humanoide mediante preentrenamiento con experiencia humana de primera persona: el dataset Awaken-Human aporta 50.000 horas de video estereo en primera persona alineado con movimiento corporal completo.
 
-El nombre del repositorio y de la organizacion sugieren un enfoque hacia IA encarnada (embodied AI), es decir, modelos orientados a agentes fisicos o roboticos, aunque esta interpretacion no puede confirmarse con la informacion disponible. El repositorio registra cero descargas y cero likes en el momento de la consulta y fue creado el 10 de diciembre de 2026.
-
-Dado que no se ha publicado documentacion tecnica, esta ficha recoge los pocos datos verificables (identificador, autor, licencia y fechas) y marca explicitamente como no disponible todo aquello que la model card no especifica. Cualquier evaluacion de rendimiento o idoneidad para produccion requeriria consultar los pesos y la configuracion del repositorio directamente.
+El modelo es relevante porque demuestra una ley de escalado empirica en la que mas datos de preentrenamiento humano reducen el error de prediccion de acciones y aumentan la tasa de exito en robot real. Ademas, generaliza a objetos no vistos durante el postentrenamiento del robot y a nuevas combinaciones objeto-destino, un punto debil habitual en politicas VLA entrenadas solo con datos de robot. Se publica bajo licencia Apache 2.0 con dos checkpoints: `Awaken_HI-pretrain` y `Awaken_HI-sim` (este ultimo ajustado sobre Awaken-Human-Sim para 18 tareas en el simulador EngineAI Awaken-Mark).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | VLA con backbone Qwen3-VL-2B-Instruct y action expert basado en flow matching |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Licencia | Apache 2.0 (los pesos de Qwen3-VL se rigen por sus propios terminos) |
+| Formato de pesos | PyTorch (`checkpoints/model.pt`), con `config.yaml` y `dataset_statistics.json` por checkpoint |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante, asi como el numero de parametros, la longitud de contexto nativa o las tecnicas de atencion empleadas.
+Awaken-HI es un modelo VLA que acopla un VLM (Qwen3-VL-2B-Instruct) con un unico action expert que genera acciones mediante flow matching. El modelo predice de forma conjunta movimiento humano y acciones retargetizadas para el robot, de modo que la representacion aprendida del movimiento humano se transfiere directamente a la politica del humanoide. La carga de checkpoints es estricta: parametros faltantes o inesperados provocan error, y la ubicacion del backbone puede sobrescribirse con `BASE_VLM` en entrenamiento o `--base_vlm` en inferencia.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones destacables como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+El entrenamiento se apoya en Awaken-Human, un dataset de 50.000 horas de video estereo en primera persona alineado con movimiento corporal completo, recogido en tareas y entornos diversos. El checkpoint `Awaken_HI-sim` se obtiene ajustando el modelo preentrenado sobre Awaken-Human-Sim durante 18 tareas en el simulador EngineAI Awaken-Mark. El informe tecnico reporta una ley de escalado empirica: al aumentar los datos de preentrenamiento humano, el error de prediccion de acciones disminuye y la tasa de exito en robot real aumenta.
 
 ## Capacidades
 
-- No se han declarado capacidades especificas en la model card.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas del repositorio esta vacio).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Vision-lenguaje-accion para robots humanoides: genera acciones de loco-manipulacion de cuerpo completo a partir de observaciones visuales y contexto.
+- Prediccion conjunta de movimiento humano y acciones retargetizadas para el robot con un unico action expert.
+- Generacion de acciones mediante flow matching.
+- Generalizacion a objetos no vistos en el postentrenamiento del robot.
+- Generalizacion a nuevas combinaciones objeto-destino.
+- Soporte de inferencia con backbone Qwen3-VL-2B-Instruct configurable por ruta local o ID de Hugging Face.
+- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingues: no disponible (el modelo esta orientado a control robotico, no a chat general).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica que describa las capacidades del modelo. Los siguientes escenarios son hipoteticos y requeririan validacion previa con los pesos reales:
-
-- Agentes roboticos o encarnados: el nombre de la organizacion (EngineAI-Embodied) sugiere un posible enfoque en control de agentes fisicos, pero no hay evidencia documental que lo confirme.
-- Investigacion sobre IA encarnada: el modelo podria servir como base experimental, sujeto a inspeccion del repositorio.
-- Evaluacion comparativa interna: utilizable como punto de partida en pruebas de laboratorio una vez descargados los pesos.
-- Fine-tuning experimental: la licencia MIT permite modificaciones, pero se desconoce si el modelo es adecuado para tareas concretas.
-- Integracion en pipelines de investigacion: solo tras verificar formato de pesos y requisitos de inferencia.
-- Despliegue en produccion: no recomendable sin benchmarks, documentacion de sesgos y validacion de comportamiento.
+- Manipulacion de cuerpo completo en humanoides: el modelo predice acciones retargetizadas para el robot a partir de observaciones visuales, adecuado para tareas de loco-manipulacion donde el robot debe desplazarse y manipular simultaneamente.
+- Tareas industriales de reposicion de stock: el informe tecnico reporta un 90% de exito en la tarea de stocking industrial, frente al 10% de pi0.5 y el 30% de GR00T N1.7, lo que lo hace adecuado para entornos de almacen o linea de produccion.
+- Orden y limpieza de entornos domesticos: con un 80% de exito en la tarea de tidying del hogar, es aplicable a robots de servicio domestico que recogen y colocan objetos.
+- Generalizacion a objetos nuevos: al mantener un 90% de media en cuatro emparejamientos objeto-destino no vistos, resulta util en despliegues donde el catalogo de objetos cambia con frecuencia y no se puede reentrenar por objeto.
+- Preentrenamiento y ajuste fino en simulacion: el checkpoint `Awaken_HI-sim`, ajustado para 18 tareas en EngineAI Awaken-Mark, sirve como base para entrenar politicas en simulacion antes de transferirlas a hardware real.
+- Investigacion en escalado de politicas VLA: el modelo y el dataset Awaken-Human permiten estudiar leyes de escalado entre horas de video humano y error de prediccion de acciones.
+- Evaluacion comparativa de politicas humanoides: sirve como referencia frente a pi0.5 y GR00T N1.7 en tareas de manipulacion y generalizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluacion | pi0.5 | GR00T N1.7 | Awaken-HI |
+|---|---:|---:|---:|
+| Ocho tareas individuales (media) | 57,5% | 58,75% | 93,75% |
+| Tarea de stocking industrial | 10% | 30% | 90% |
+| Tarea de tidying domestico | 20% | 10% | 80% |
+| Cuatro emparejamientos objeto-destino no vistos (media) | 10% | 17,5% | 90% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
+- El repositorio ocupa 10,8 GB, lo que da una cota superior del espacio en disco necesario para los pesos y artefactos de ambos checkpoints.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se especifica.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: no disponible (el modelo se carga con PyTorch desde `model.pt` y requiere Qwen3-VL-2B-Instruct como dependencia externa; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, tamano ni rendimiento no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (8 tareas, media) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Awaken-HI | VLA para humanoide | no disponible | no disponible | 93,75% | Apache 2.0 | Hugging Face (EngineAI-Embodied/Awaken-HI) |
+| pi0.5 | VLA | no disponible | no disponible | 57,5% | no disponible | no disponible en la informacion proporcionada |
+| GR00T N1.7 | VLA | no disponible | no disponible | 58,75% | no disponible | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Riesgo de alucinacion y comportamiento desconocido: no se puede caracterizar sin pruebas.
-- Idiomas soportados sin declarar: el campo de idiomas del repositorio esta vacio.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime de validar el comportamiento del modelo ni de cumplir normativas aplicables.
-- Cero descargas y cero likes: no existe evidencia de uso o validacion por parte de la comunidad.
-- Fecha de creacion futura respecto a la mayoria de referencias habituales (diciembre de 2026): conviene verificar la integridad y procedencia del repositorio antes de utilizarlo.
-- No apto para produccion sin auditoria previa de pesos, tokenizador y configuracion.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo genera acciones fisicas, por lo que errores de prediccion tienen consecuencias directas en el robot.
+- Limitaciones de contexto o idioma: no disponible; el modelo no se presenta como modelo de chat multilingue.
+- Restricciones de licencia: los pesos de Awaken-HI son Apache 2.0, pero Qwen3-VL se usa como dependencia externa y los usuarios deben revisar los terminos de cada artefacto.
+- La carga de checkpoints es estricta: parametros faltantes o inesperados provocan error, lo que exige usar `config.yaml` y `dataset_statistics.json` del propio directorio del checkpoint.
+- Requiere descargar o apuntar a Qwen3-VL-2B-Instruct (ruta local o ID `Qwen/Qwen3-VL-2B-Instruct`); sin ese backbone el modelo no funciona.
+- Los resultados de generalizacion se reportan sobre cuatro emparejamientos objeto-destino no vistos; no hay datos publicados sobre otros dominios o hardware distinto del evaluado.
+- No se documentan requisitos de VRAM, latencia ni opciones de despliegue en produccion, lo que dificulta planificar infraestructura sin consultar el informe tecnico.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EngineAI-Embodied/Awaken-HI
-- Organizacion en Hugging Face: https://huggingface.co/EngineAI-Embodied
-- Paper, blog, repositorio de codigo o demo: no disponible
+- Hugging Face: https://huggingface.co/EngineAI-Embodied/Awaken-HI
+- Pagina del proyecto: https://engineai-robotics.github.io/Awaken-HI/
+- Informe tecnico (arXiv): https://arxiv.org/abs/2611.26420
+- GitHub: https://github.com/EngineAI-Robotics/Awaken-HI
+- Dataset Awaken-Human: https://huggingface.co/datasets/EngineAI-Embodied/Awaken-Human
+- Dataset Awaken-Human-Sim: https://huggingface.co/datasets/EngineAI-Embodied/Awaken-Human-Sim
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

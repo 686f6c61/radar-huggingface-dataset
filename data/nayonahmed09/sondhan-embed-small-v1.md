@@ -2,108 +2,102 @@
 
 ## Resumen
 
-`sondhan-embed-small-v1` es un modelo de embeddings de 35,6 millones de parámetros desarrollado por Noyon Ahmed Joy (usuario NayonAhmed09 en Hugging Face) para bengalí, banglish (bengalí romanizado) e inglés. Se entrenó desde cero con una arquitectura transformer encoder propia de 6 capas, dimensión oculta 512 y 8 cabezas de atención, con un tokenizador BPE Metaspace personalizado de 32.000 tokens. Produce embeddings L2-normalizados de 512 dimensiones mediante mean pooling con máscara de atención.
+sondhan-embed-small-v1 es un modelo de embeddings de 35,6 millones de parámetros desarrollado por Noyon Ahmed Joy (usuario NayonAhmed09) para bangla, banglish (bangla romanizado) e inglés. Produce vectores de 512 dimensiones normalizados en L2 mediante mean pooling y está entrenado desde cero con una arquitectura de transformer encoder propia de 6 capas y tamaño oculto 512.
 
-Su valor diferencial está en el emparejamiento de frases entre escrituras y lenguas: el modelo alinea una misma oración escrita en banglish, en bengalí y en inglés, un problema poco cubierto por los modelos multilingües genéricos. El autor lo presenta explícitamente como un modelo experimental pequeño: la recuperación general de pasajes en bengalí sigue siendo débil frente a BM25 y mDPR, por lo que debe evaluarse con datos propios antes de usarlo en producción.
+El modelo resuelve un problema concreto: la alineación semántica entre texto bangla escrito en alfabeto bengalí, su transliteración romanizada (banglish) y su traducción al inglés. Su capacidad medida más sólida es el emparejamiento de frases entre escrituras y lenguas, con un Recall@1 de 0,8812 en banglish a bangla y 0,7196 en bangla a inglés. Sin embargo, la recuperación general de pasajes es débil: en MIRACL Bengali dev obtiene un nDCG@10 de 0,1379 frente a 0,508 de BM25.
+
+Es relevante como experimento abierto (licencia MIT) en un nicho poco cubierto por los modelos multilingües comerciales, aunque el propio autor advierte de que se trata de un modelo pequeño y experimental que debe evaluarse antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder personalizado (6 capas, hidden 512, 8 cabezas, intermediate 2048, embeddings posicionales aprendidos, máximo 512 posiciones) |
-| Parametros totales | 35.562.496 (modelo MLM completo); el encoder publicado excluye la cabeza MLM |
-| Parametros activos | No es MoE |
-| Longitud de contexto | 512 tokens (entrada truncada a 510 tokens del tokenizador más tokens especiales; el entrenamiento de retrieval usó pasajes de hasta 192 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Bengalí (bn), banglish (bengalí romanizado), inglés (en) |
+| Arquitectura | Transformer encoder propio, 6 capas, hidden size 512, 8 cabezas de atencion, intermediate size 2048 |
+| Parametros totales | 35.562.496 (metadatos Hub); 35.595.520 en el modelo MLM completo, el encoder publicado excluye la cabeza MLM |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 posiciones maximas (positional embeddings aprendidos); entrada truncada a 510 tokens del tokenizer mas tokens especiales |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Bangla (bn), banglish (bangla romanizado), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (model.safetensors), tokenizer.json, config.json y loader propio modeling_sondhan.py |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 6 capas con dimensión oculta 512, 8 cabezas de atención e intermediate size 2048, con embeddings posicionales aprendidos hasta posición 512. Usa un tokenizador BPE Metaspace propio de 32.000 tokens. Las entradas se pasan a minúsculas y se truncan a 510 tokens del tokenizador más tokens especiales. El pool se realiza con mean pooling ponderado por la máscara de atención y la salida se normaliza L2 a 512 dimensiones. El repo incluye código propio de modelado (`modeling_sondhan` con la clase `SondhanEmbedder`) y requiere PyTorch y `tokenizers`.
+La arquitectura es un transformer encoder propio con 6 capas, hidden size de 512, 8 cabezas de atencion e intermediate size de 2048. Usa positional embeddings aprendidos con posicion maxima 512, un tokenizer BPE Metaspace propio de 32.000 tokens y mean pooling con mascara de atencion para producir embeddings de 512 dimensiones normalizados en L2. No carga mediante `AutoModel`: requiere el loader `modeling_sondhan.py` y la clase `SondhanEmbedder`.
 
-El entrenamiento se realizó en tres fases: (1) pretraining de masked language modeling sobre aproximadamente 1.050 millones de tokens procedentes de FineWeb2 Bengali, FineWeb-Edu English y BanglaTLit (bengalí romanizado), eliminando filas de evaluación reservadas; (2) alineamiento contrastivo con 37.284 pares bangla-banglish de BanglaTLit train y 60.000 pares bangla-inglés de OPUS GlobalVoices, con validación y test reservados; (3) fine-tuning de retrieval sobre el split de entrenamiento de MIRACL Bengali con negativos duros juzgados, negativos in-batch entre consultas, una penalización de isotropía y replay de pares bangla-banglish y bangla-inglés.
+El entrenamiento tuvo tres fases. Primero, preentrenamiento de masked language modeling sobre aproximadamente 1.050 millones de tokens de FineWeb2 Bengali, FineWeb-Edu English y BanglaTLit (bangla romanizado), con filas de evaluacion reservadas eliminadas. Segundo, alineamiento contrastivo con 37.284 pares bangla-banglish de BanglaTLit train y 60.000 pares bangla-ingles de OPUS GlobalVoices, con validacion y test apartados. Tercero, fine-tuning de recuperacion sobre el split train de MIRACL Bengali con negativos duros juzgados, negativos in-batch cross-query, una penalizacion de isotropia y replay de pares bangla-banglish y bangla-ingles. El split dev de MIRACL Bengali se uso durante la iteracion de diseno, por lo que el resultado de dev es de conjunto de ajuste, no de test intacto.
 
 ## Capacidades
 
-- Generación de embeddings de frases de 512 dimensiones, L2-normalizados, para similitud semántica y emparejamiento de pares.
-- Alineamiento cross-script: relaciona banglish con bengalí con alto rendimiento en emparejamiento de frases.
-- Alineamiento cross-lingual: relaciona bengalí con inglés a nivel de frase.
-- Recuperación de pasajes (retrieval) en bengalí, aunque con calidad limitada frente a baselines léxicos y neuronales establecidos.
-- Extracción de características (`feature-extraction`) y similitud de frases (`sentence-similarity`).
-- Soporte de búsqueda semántica y ranking mediante similitud coseno sobre los vectores producidos.
-- No dispone de tool calling, capacidades de agente, modo de razonamiento, visión ni audio: es exclusivamente un encoder de embeddings.
+- Generacion de embeddings de frases de 512 dimensiones normalizados en L2 para similitud semantica y recuperacion.
+- Emparejamiento cross-script: relaciona texto bangla en alfabeto bengali con su transliteracion banglish.
+- Emparejamiento cross-lingual: relaciona bangla y banglish con ingles.
+- Extraccion de caracteristicas (pipeline feature-extraction) y sentence-similarity.
+- Entrada normalizada a minusculas y truncada a 510 tokens del tokenizer; se recomienda usar entradas cortas (el entrenamiento de recuperacion uso pasajes de hasta 192 tokens).
+- No dispone de tool calling, modo thinking, vision, audio ni generacion de texto: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Deduplicación y normalización de corpus bengalí: agrupar documentos escritos en banglish y en bengalí que representan el mismo contenido, usando el emparejamiento cross-script que el modelo mide con Recall@1 de 0,88 en banglish→bangla.
-- Búsqueda bilingüe de soporte técnico: indexar preguntas frecuentes en bengalí y permitir consultas en inglés o banglish, aprovechando el Recall@1 de 0,72 en bangla→inglés antes del fine-tuning de retrieval.
-- Clasificación y clustering de textos cortos: agrupar titulares, comentarios o mensajes de redes sociales en bengalí y banglish por similitud semántica de sus embeddings de 512 dimensiones.
-- Filtrado de pares de traducción: construir y depurar corpus paralelos bangla-inglés o bangla-banglish evaluando la similitud coseno entre oraciones candidatas.
-- Sistemas de recomendación de contenido local: calcular similitud entre titulares o descripciones en bengalí para sugerir artículos relacionados en un corpus pequeño.
-- Prototipado de RAG en bengalí: usar el modelo como retriever en un pipeline experimental, aceptando que el nDCG@10 de 0,1379 en MIRACL Bengali dev es muy inferior al baseline BM25 (0,508) y que se recomienda combinarlo con búsqueda léxica.
-- Detección de duplicados en formularios o bases de datos: identificar registros de personas o direcciones escritos alternativamente en bengalí y banglish mediante similitud de embeddings.
+- Busqueda en bangla y banglish: indexar documentos bangla y consultar en banglish romanizado (o viceversa) gracias a la alineacion cross-script, que alcanza un Recall@1 de 0,8812 en banglish a bangla.
+- Deduplicacion y agrupacion de corpus mixtos: detectar frases equivalentes escritas en alfabeto bengali, romanizadas o traducidas al ingles dentro de un mismo dataset.
+- Normalizacion de datos de entrenamiento: alinear pares bangla-ingles y bangla-banglish para construir datasets paralelos o filtrar traducciones defectuosas, con Recall@1 de 0,7196 en bangla a ingles.
+- Clasificacion y clustering de textos cortos: usar los embeddings como caracteristicas en modelos de clasificacion de reseñas, titulares o mensajes de redes sociales en bangla y banglish.
+- Enrutamiento de consultas multilingues: decidir si una consulta del usuario esta en bangla, banglish o ingles y dirigirla al indice o al modelo adecuado.
+- Prototipado de RAG para bangla: como primera aproximacion en entornos de investigacion, aunque la recuperacion de pasajes es debil (nDCG@10 de 0,1379 en MIRACL Bengali dev) y conviene combinarlo con BM25.
+- Deteccion de similitud en atencion al cliente: comparar mensajes entrantes con una base de preguntas frecuentes escritas en otra escritura o idioma.
 
 ## Benchmarks y rendimiento
 
-Emparejamiento de pares, 2.500 pares reservados por test, antes del fine-tuning de retrieval:
+Emparejamiento de pares, 2.500 pares reservados por test, antes del fine-tuning de recuperacion:
 
 | Tarea | Recall@1 | Recall@5 | MRR |
 |---|---:|---:|---:|
-| Banglish a Bangla | 0.8812 | 0.9532 | 0.9135 |
-| Bangla a Banglish | 0.8764 | 0.9536 | 0.9108 |
-| Bangla a English | 0.7196 | 0.8612 | 0.7808 |
-| English a Bangla | 0.7060 | 0.8520 | 0.7730 |
+| Banglish a Bangla | 0,8812 | 0,9532 | 0,9135 |
+| Bangla a Banglish | 0,8764 | 0,9536 | 0,9108 |
+| Bangla a Ingles | 0,7196 | 0,8612 | 0,7808 |
+| Ingles a Bangla | 0,7060 | 0,8520 | 0,7730 |
 
-Tras el fine-tuning de retrieval, validación de emparejamiento de pares (1.500 pares cada uno): Recall@1 medio banglish-bangla de 0,8883 y Recall@1 medio bangla-inglés de 0,7443.
+Tras el fine-tuning de recuperacion, en validacion (1.500 pares por tarea): Recall@1 medio banglish-bangla de 0,8883 y Recall@1 medio bangla-ingles de 0,7443.
 
-Recuperación de pasajes en MIRACL Bengali dev (411 consultas, 297.265 pasajes, longitud máxima 192):
+Recuperacion de pasajes en MIRACL Bengali dev, 411 consultas y 297.265 pasajes, longitud maxima 192:
 
 | Modelo | nDCG@10 | Recall@100 | MRR@10 |
 |---|---:|---:|---:|
-| sondhan-embed-small-v1 | 0.1379 | 0.4722 | 0.1577 |
-| Baseline BM25 publicado | 0.508 | 0.909 | - |
-| Baseline mDPR publicado | 0.443 | 0.819 | - |
-
-Nota del autor: MIRACL Bengali dev se usó durante la iteración de diseño, por lo que el resultado es de conjunto de ajuste y no de test intacto.
+| sondhan-embed-small-v1 | 0,1379 | 0,4722 | 0,1577 |
+| BM25 publicado | 0,508 | 0,909 | no disponible |
+| mDPR publicado | 0,443 | 0,819 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 para los 35,6 millones de parámetros (unos 142 MB de pesos), más el overhead de activaciones; el tamaño del repo es de 0,1 GB.
-- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; el modelo cabe en GPUs de consumo muy modestas (GTX 1650, RTX 3050, RTX 4090) e incluso puede ejecutarse en CPU para lotes pequeños.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer.
-- Opciones de despliegue: el repo usa código de modelado propio (`modeling_sondhan.SondhanEmbedder`) con PyTorch y `tokenizers`; no se documentan exportaciones a ONNX, GGUF ni integración con vLLM, llama.cpp, Ollama o TGI. La inferencia se realiza cargando el modelo directamente desde el directorio o repo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (35,6 millones de parametros, unos 142 MB de pesos) mas el overhead de activaciones; el repo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Cabe en CPU para lotes pequenos.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, incluso iGPU) y en CPU.
+- Opciones de despliegue: no es compatible con vLLM, TGI ni Ollama, ya que es un modelo de embeddings con arquitectura propia. Se usa mediante el loader `modeling_sondhan.py` con PyTorch, tokenizers y safetensors, o exportandolo a ONNX si se necesita.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento MIRACL Bengali dev |
+| Modelo | Parametros | Contexto | Rendimiento en bangla | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sondhan-embed-small-v1 | 35,6 M | 512 tokens | bn, banglish, en | MIT | nDCG@10 0.1379 |
-| mDPR baseline (publicado) | no disponible | no disponible | bn, en | no disponible | nDCG@10 0.443 |
-| BM25 baseline (publicado) | no aplica (léxico) | no disponible | bn | no disponible | nDCG@10 0.508 |
+| sondhan-embed-small-v1 | 35,6 M | 512 | nDCG@10 0,1379 en MIRACL Bengali dev | MIT | Hugging Face |
+| BM25 (baseline publicado) | no aplica | no aplica | nDCG@10 0,508 en MIRACL Bengali dev | no aplica | estandar |
+| mDPR (baseline publicado) | no disponible | no disponible | nDCG@10 0,443 en MIRACL Bengali dev | no disponible | no disponible |
 
-El modelo se compara en la model card únicamente con los baselines publicados de MIRACL Bengali (BM25 y mDPR), frente a los cuales queda claramente por debajo en recuperación de pasajes. No se proporcionan comparativas con otros modelos de embeddings multilingües (por ejemplo, familia multilingual-e5 o LaBSE) en la información disponible.
+No se dispone de datos comparativos con modelos de embeddings multilingues establecidos (como multilingual-e5 o LaBSE) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La recuperación general de pasajes en bengalí es sustancialmente peor que BM25 y mDPR en MIRACL Bengali dev (nDCG@10 de 0,1379 frente a 0,508 y 0,443).
-- Las métricas de emparejamiento de pares miden correspondencia de la misma oración entre escrituras o lenguas; no implican una calidad equivalente en RAG o recuperación de pasajes.
-- No se han evaluado de forma exhaustiva el comportamiento en documentos largos, la transferencia a dominios nuevos ni la equidad entre dialectos y estilos ortográficos del bengalí.
-- La ortografía banglish es muy variable; grafías inusuales pueden degradar la calidad del emparejamiento.
-- El modelo no se ha evaluado como sustituto de APIs de embeddings de producción.
-- El resultado en MIRACL Bengali dev es de conjunto de ajuste (usado durante el diseño), no un test intacto.
-- El modelo es experimental y tiene 0 descargas y 1 like en el Hub en el momento de la consulta; no hay evidencia de uso en producción.
-- Licencia MIT para los pesos, pero las licencias y obligaciones de atribución de los datasets de origen (FineWeb2, FineWeb-Edu, BanglaTLit, OPUS GlobalVoices, MIRACL) siguen recayendo en sus respectivos titulares; el autor remite a `ATTRIBUTION.md`.
-- La entrada se trunca a 510 tokens del tokenizador más tokens especiales; el entrenamiento de retrieval usó pasajes de hasta 192 tokens, por lo que textos más largos pueden degradar la recuperación.
-- Requiere código de modelado personalizado (`modeling_sondhan`) y no es compatible directamente con librerías estándar como `sentence-transformers` sin adaptación.
+- La recuperacion general de pasajes en bangla es sustancialmente peor que BM25 y mDPR en MIRACL Bengali dev (nDCG@10 de 0,1379 frente a 0,508 y 0,443).
+- Las puntuaciones de emparejamiento de pares miden la correspondencia de la misma frase entre escrituras o idiomas; no implican calidad equivalente en recuperacion RAG.
+- El resultado de MIRACL Bengali dev es de conjunto de ajuste (se uso durante la iteracion de diseno), no de test intacto.
+- No se han evaluado de forma exhaustiva el comportamiento en documentos largos, la transferencia de dominio ni la equidad entre dialectos y estilos ortograficos del bangla.
+- La ortografia del banglish es muy variable; grafias inusuales pueden degradar la calidad.
+- El modelo no se ha evaluado como sustituto de APIs de embeddings de produccion.
+- Requiere un loader propio (`modeling_sondhan.py`) y no funciona con `AutoModel`, lo que complica la integracion en pipelines estandar.
+- Las obligaciones de atribucion de los datasets de origen (FineWeb2, FineWeb-Edu, BanglaTLit, OPUS GlobalVoices, MIRACL) siguen recayendo en sus respectivos titulares aunque el modelo sea MIT.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NayonAhmed09/sondhan-embed-small-v1
-- Dataset BanglaTLit: no disponible en la información proporcionada
-- Dataset MIRACL: no disponible en la información proporcionada
-- Dataset FineWeb2: no disponible en la información proporcionada
-- Dataset OPUS GlobalVoices: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/NayonAhmed09/sondhan-embed-small-v1
+- Loader del modelo: https://huggingface.co/NayonAhmed09/sondhan-embed-small-v1/blob/main/modeling_sondhan.py
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

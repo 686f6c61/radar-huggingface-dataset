@@ -2,86 +2,109 @@
 
 ## Resumen
 
-inkling-2-next es un modelo multimodal de tipo image-text-to-text desarrollado por el usuario jeweled, construido como un fine-tuning del modelo base thinkingmachines/Inkling-2-Small. Se trata de una arquitectura Mixture of Experts (MoE) que incorpora mecanismos poco habituales en la familia transformer clasica, como memoria condicional basada en n-gramas (engram), decodificacion especulativa y dynamic-top-p, orientados a mejorar la eficiencia computacional y la calidad de generacion en tareas de razonamiento matematico, ciberseguridad y criptografia.
+Inkling 2 Next es un ajuste fino (finetune) del modelo base `thinkingmachines/Inkling-2-Small`, publicado por el usuario `jeweled` en Hugging Face bajo licencia Apache 2.0. El modelo adapta una arquitectura Mixture-of-Experts (MoE) híbrida de atención local y global con 594B parámetros totales y aproximadamente 17B parámetros activos por visita de capa, orientándose a razonamiento verificable en demostración de teoremas en Lean 4, descompilación binaria, auditoría de seguridad, criptografía, ingeniería de kernels y tareas cuantitativas.
 
-El modelo se distribuye bajo licencia Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face. Soporta los idiomas ingles y chino, y su pipeline principal es image-text-to-text, lo que indica capacidad para procesar imagenes junto con texto. El repositorio ocupa 191.8 GB, un tamano considerable que sugiere pesos en precision alta y posiblemente multiples variantes de cuantizacion.
+La propuesta técnica combina dos mecanismos composables sobre los expertos MoE cuantizados congelados: un adaptador de atención unificado de rango 64 en BF16 (`MT2`) refinado mediante Weight-Space Programming (`WSP v2`), y un bucle recurrente nativo de cuatro pasadas (`D512`) sobre las 24 capas intermedias L12–L35, acoplado mediante compuertas de mensaje residual por bloques y actualizaciones LoRA de rango 16 en atención y expertos. El modelo está pensado para la competición White Circle Halo (`ft-inkling` track) y declara soporte de entrada imagen-texto a texto, con idiomas inglés y chino.
 
-La relevancia de este modelo radica en su combinacion de tecnicas de eficiencia (engram, speculative decoding) con entrenamiento mediante RLVR (Reinforcement Learning with Verifiable Rewards), un enfoque que ha ganado traccion para mejorar el razonamiento en dominios donde la correccion es verificable, como matematicas y criptografia. Sin embargo, la ausencia de descargas y la escasez de documentacion publica limitan la evaluacion independiente de su rendimiento real.
+Su relevancia radica en que demuestra una estrategia de post-entrenamiento que evita la deriva de recuantización sobre pesos NVFP4/MXFP8 congelados, consolidando toda la línea de SFT y RL verificable en un único adaptador de atención en lugar de mantener varios adaptadores en tiempo de ejecución, lo que reduce interferencias entre adaptadores y simplifica el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con memoria condicional basada en n-gramas (engram) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE confirmada por tags) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer Mixture-of-Experts híbrido local/global con bucle recurrente (looped transformer) de profundidad recurrente sobre L12–L35 |
+| Parametros totales | 594B (modelo base `Inkling-2-Small`) |
+| Parametros activos | Aproximadamente 17B por visita de capa |
+| Longitud de contexto | No disponible (la lista MTP cubre 32.768 tokens, pero no se especifica la ventana de contexto de atención) |
+| Tipos de cuantizacion | Expertos enrutados en NVFP4 (bloques 1x16 en L0–L39) y MXFP8 (bloques de fila 1x32 en L40–L47); adaptadores en BF16 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 191.8 GB en transformers) |
+| Formato de pesos | Safetensors (librería `transformers`) |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 202,6 GB |
+| Modelo base | thinkingmachines/Inkling-2-Small (finetune) |
+| Capas | 48 capas (L0–L47), `hidden_size = 4.608` |
+| Expertos | 384 expertos por capa, enrutamiento `top-8` con sigmoide, `n_shared_experts = 0`, `route_scale = 8.0` |
+| Adaptador de atencion | Rango 64 BF16, `lora_alpha = 32`, escala 0.5, 576 tensores, 150.208.512 parámetros |
+| LoRA de atencion y expertos (D512) | Rango 16 BF16, 480 tensores (29.294.592 parámetros) y 192 tensores EP (4.756.340.736 parámetros) |
+| Recurrencia entre pasadas | 289 tensores BF16 de mensaje, 113.688.576 parámetros en L12–L35 |
+| Visitas efectivas de capa | 48 (T=1) en base y WSP v2; 120 (T=4 sobre L12–L35) en la variante D512 |
+| Decodificacion especulativa | Borrador MTP de 5 capas |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts (MoE) que combina expertos especializados con un mecanismo denominado "engram", descrito en los tags como memoria condicional basada en n-gramas. Este enfoque, inspirado en propuestas recientes de memoria asociativa, permite al modelo recuperar patrones de secuencias frecuentes mediante tablas de n-gramas, lo que potencialmente reduce la carga computacional en capas de atencion y mejora la coherencia en contextos largos. Adicionalmente, incorpora dynamic-top-p, una variante de muestreo adaptativo que ajusta dinamicamente el umbral de probabilidad acumulada durante la decodificacion, y decodificacion especulativa para acelerar la inferencia.
+El backbone `Inkling-2-Small` es un transformer MoE híbrido de 48 capas con `hidden_size = 4.608`. Cuarenta capas usan atención de ventana deslizante y ocho capas usan atención global en las posiciones L5, L11, L17, L23, L29, L35, L41 y L47. Ocho grupos de Block Attention Residual de 6 capas (`n_layers_per_attn_res_block = 6`) permiten que las capas profundas atiendan directamente sobre estados ocultos normalizados a nivel de bloque. Cada capa enruta tokens entre 384 expertos con enrutamiento sigmoide `top-8`, sin expertos compartidos y con `route_scale = 8.0`. Los expertos enrutados usan bloques nativos NVFP4 `1x16` en L0–L39 y bloques de fila MXFP8 `1x32` en L40–L47. Un borrador de Multi-Token Prediction de 5 capas cubre una lista corta de 32.768 tokens ordenada por frecuencia.
 
-El entrenamiento incluye una fase de RLVR (Reinforcement Learning with Verifiable Rewards), orientada a dominios donde la correccion de la respuesta puede verificarse automaticamente, como matematicas, ciberseguridad y criptografia. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. El modelo base es thinkingmachines/Inkling-2-Small, del cual hereda la mayor parte de la arquitectura y los pesos iniciales.
+El post-entrenamiento se organiza en una línea secuencial verificable. Primero, `stack-r64` consolida SFT agéntico multi-turno, trazas con rejection sampling y etapas de RL verificable en un único par de factores SVD de rango 64, entrenado con `Dr.GRPO` sin sesgo de longitud, conformación de ventajas `ExPPO` y CISPO, `Clip-Higher` asimétrico e importance sampling truncado sobre entornos de ejecución contenerizados. Después, `decomp-final` añade calentamiento supervisado de trayectorias y tres etapas de RL verificable sobre 81 familias de optimización binaria, ISA, ABI y ofuscación, evaluadas mediante compilación en C y equivalencia diferencial de E/S frente a binarios despojados. Finalmente, `MT2` (`decomp-lean-web3-mt2-final`, prefijo SHA-256 `45e81117b1bce`) añade reparación multi-turno de pruebas Lean 4 con compilador en el bucle, sin escapes `sorry` ni `axiom`, junto con auditoría de contratos inteligentes, reproducción de exploits y verificación de parches.
+
+La innovación destacable es la separación entre pesos MoE congelados y adaptación de bajo rango: los expertos NVFP4/MXFP8 permanecen intactos con cero error de recuantización, mientras que la adaptación se concentra en un adaptador de atención de rango 64 plegado estáticamente (`WSP v2`) y en LoRA de rango 16 más mensajes de recurrencia entre pasadas (`D512`). El despliegue recomendado descarga solo `combined-v1` y `whitehalo` junto al base fijado; la actualización de 10,85 GB usa un cargador de inferencia de texto EP8 y cuatro pasadas por las capas 12–35.
 
 ## Capacidades
 
-- Generacion de texto multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text), lo que permite tareas de descripcion de imagenes, respuesta a preguntas visuales y analisis de documentos con contenido grafico.
-- Razonamiento matematico: el entrenamiento con RLVR sugiere especializacion en problemas de matematicas verificables, incluyendo algebra, calculo y problemas de tipo competicion.
-- Ciberseguridad y criptografia: los tags indican fine-tuning especifico en estos dominios, lo que puede incluir analisis de vulnerabilidades, razonamiento sobre protocolos criptograficos y tareas de seguridad ofensiva/defensiva.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible, aunque la arquitectura MoE y el pipeline multimodal son compatibles con integraciones de herramientas.
-- Razonamiento multi-paso y agentes: la inclusion de decodificacion especulativa y dynamic-top-p sugiere optimizacion para cadenas de razonamiento largas, aunque no se detalla soporte explicito de agentes.
-- Capacidades multilingues: limitadas a ingles y chino segun los tags del modelo.
-- Modo thinking: no se menciona explicitamente en la informacion disponible; si la model card del modelo base lo incluye, se referiria a etiquetas think para razonamiento extendido.
+- Generación de texto y razonamiento verificable con modo de pensamiento implícito en la línea de RL (la model card no detalla etiquetas think concretas).
+- Demostración de teoremas en Lean 4 con reparación de pruebas multi-turno y compilador en el bucle, sin escapes `sorry` ni `axiom`.
+- Descompilación binaria y análisis de ISA, ABI y ofuscación, con verificación por compilación en C y equivalencia diferencial de E/S.
+- Auditoría de seguridad de contratos inteligentes (Web3), reproducción de exploits y verificación de parches.
+- Criptografía, ingeniería de kernels, tareas cuantitativas, hardware y finanzas, según los conjuntos de entornos RL declarados.
+- Capacidad multimodal de entrada imagen-texto a texto (`pipeline_tag: image-text-to-text`).
+- Multilingüe limitado a inglés y chino.
+- Decodificación especulativa mediante borrador MTP de 5 capas con 6 borradores a batch 1–2.
+- No se documenta explícitamente soporte de tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Analisis de documentos tecnicos con imagenes: el modelo puede procesar capturas de pantalla, diagramas de red o esquemas criptograficos junto con texto explicativo, siendo util para auditorias de seguridad que requieren interpretar configuraciones visuales y generar informes textuales.
-- Resolucion de problemas matematicos verificables: gracias al entrenamiento con RLVR, es adecuado para generar soluciones paso a paso en entornos educativos o de investigacion donde la respuesta final puede comprobarse automaticamente, como plataformas de evaluacion de matematicas.
-- Asistencia en criptografia aplicada: puede emplearse para razonar sobre esquemas de cifrado, analizar implementaciones de protocolos y generar explicaciones tecnicas, aprovechando el fine-tuning especifico en criptografia.
-- Analisis de vulnerabilidades en ciberseguridad: el modelo puede ayudar a interpretar trazas de red, identificar patrones de ataque en logs y sugerir contramedidas, aunque requiere supervision humana dada la criticidad del dominio.
-- Generacion de codigo en contextos de seguridad: puede integrarse en pipelines de revision de codigo para detectar practicas inseguras, especialmente en codigo relacionado con criptografia y manejo de datos sensibles.
-- Investigacion multimodal en entornos bilingues: para equipos que trabajan en ingles y chino, el modelo puede servir como asistente de analisis de imagenes tecnicas y generacion de documentacion en ambos idiomas.
-- Prototipado de agentes de razonamiento: la decodificacion especulativa y dynamic-top-p lo hacen adecuado para experimentar con pipelines de razonamiento multi-paso en entornos de investigacion, aunque la falta de documentacion sobre tool calling limita su uso en produccion sin validacion previa.
+- Reparación de pruebas Lean 4 en pipelines de verificación formal: el modelo puede iterar con el compilador en el bucle para corregir pruebas que fallan, manteniendo la restricción de cero `sorry` y cero `axiom`, lo que encaja en flujos de CI de proyectos con requisitos de corrección formal.
+- Descompilación asistida de binarios propietarios: con entrenamiento sobre 81 familias de optimización, ISA, ABI y ofuscación, puede generar código C candidato y validarlo por compilación y equivalencia diferencial de E/S frente al binario despojado.
+- Auditoría de contratos inteligentes: el checkpoint `MT2` cubre auditoría Web3, reproducción de exploits y verificación de parches, adecuado para revisiones previas a despliegue en producción.
+- Análisis criptográfico y de seguridad: los entornos RL de criptografía y ciberseguridad permiten tareas de análisis de primitivas y revisión de implementaciones, con la cautela de que el modelo puede alucinar detalles técnicos.
+- Ingeniería de kernels y tareas de hardware: los conjuntos `kernel-rl-envs` y `hardware-rl-envs` sugieren uso en optimización de kernels y análisis de bajo nivel, aprovechando el bucle recurrente de cuatro pasadas para razonamiento iterativo.
+- Razonamiento matemático y cuantitativo: el modo de cuatro pasadas sobre L12–L35 mejora la precisión en tareas de razonamiento; en MMLU-Pro Computer Science sube de 279/410 (68,0%) en el base a 320/410 (78,0%) con cuatro pasadas.
+- Evaluación comparativa de estrategias de post-entrenamiento: el modelo sirve como referencia para investigar consolidación de adaptadores y Weight-Space Programming sobre pesos cuantizados congelados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Modelo | Resultado |
+|---|---|---|
+| MMLU-Pro Computer Science (410 ítems, zero-shot) | Inkling-2-Small (stock) | 279/410 (68,0%) |
+| MMLU-Pro Computer Science (410 ítems, zero-shot) | Inkling 2 Next (cuatro pasadas) | 320/410 (78,0%) |
+
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El repositorio de 191.8 GB sugiere pesos en precision alta (posiblemente bf16/fp16) para un modelo MoE de gran tamano; la inferencia requeriria al menos 200 GB de VRAM en precision completa, o menos si se aplican cuantizaciones (no documentadas).
-- GPU recomendadas: para precision completa, se necesitarian multiples GPU de clase datacenter como A100 80GB (3+ unidades) o H100 80GB (3+ unidades). Para cuantizaciones de 8 bits o 4 bits, posiblemente 2x A100 80GB o 1x H100 80GB, dependiendo del numero real de parametros (no disponible).
-- GPU de consumo: poco probable que quepa en una RTX 4090 (24 GB) incluso en cuantizacion agresiva, dado el tamano del repositorio; se requeriria verificacion con los pesos reales.
-- Opciones de despliegue: transformers (libreria indicada), potencialmente vLLM o TGI para servir en produccion, y llama.cpp/Ollama solo si se publican versiones GGUF (no confirmadas).
-- Latencia y throughput: no disponibles. La decodificacion especulativa deberia mejorar el throughput respecto a un transformer denso equivalente, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 202,6 GB y la actualización combinada `combined-v1` + `whitehalo` pesa 10,85 GB sobre el base fijado, lo que implica que la inferencia completa requiere hardware de clase servidor.
+- GPU recomendadas: el despliegue de referencia usa ocho B300 con el cargador EP8 de inferencia de texto; no se documentan alternativas en A100, H100 ni RTX 4090.
+- No cabe en GPU de consumo (RTX 4090 u similares) dado el tamaño de 594B parámetros totales y el repositorio de 202,6 GB.
+- Opciones de despliegue: `transformers` con el cargador EP8 de texto descrito en `whitehalo/README.md`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; se menciona decodificación especulativa con borrador MTP de 5 capas y 6 borradores a batch 1–2, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|
-| inkling-2-next | no disponible (MoE) | no disponible | Apache 2.0 | Gated en HF | Fine-tuning de Inkling-2-Small con RLVR en math/ciber/cripto |
-| thinkingmachines/Inkling-2-Small (base) | no disponible | no disponible | no disponible | HF | Modelo base del que deriva; arquitectura y pesos iniciales |
-| Alternativas MoE multimodales (p. ej. familia Mixtral o Qwen-VL) | variable | variable | variable | publicas | No se dispone de datos comparativos directos en la informacion proporcionada |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling 2 Next | 594B | ~17B por visita de capa | No disponible | Apache 2.0 | Hugging Face (`jeweled/inkling-2-next`) |
+| Inkling-2-Small (base) | 594B | ~17B por visita de capa | No disponible | No disponible en la información proporcionada | Hugging Face (`thinkingmachines/Inkling-2-Small`) |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria. La comparacion mas directa es con su modelo base, Inkling-2-Small, del cual hereda arquitectura y sobre el que aplica fine-tuning especializado.
+La única comparación directa documentada es frente a su modelo base: en MMLU-Pro Computer Science, Inkling 2 Next con cuatro pasadas obtiene 320/410 (78,0%) frente a 279/410 (68,0%) del base stock. No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados o de investigacion abierta.
-- Idiomas limitados: solo ingles y chino; no hay soporte documentado para castellano ni otros idiomas, lo que restringe su aplicacion en entornos hispanohablantes.
-- Sesgos desconocidos: no se dispone de informacion sobre la composicion del dataset de entrenamiento ni sobre evaluaciones de sesgo, por lo que se recomienda auditoria previa en produccion.
-- Riesgo de alucinacion: como todo modelo generativo, especialmente en dominios tecnicos como ciberseguridad y criptografia, puede producir afirmaciones plausibles pero incorrectas; requiere verificacion humana en contextos criticos.
-- Falta de documentacion: la ausencia de model card detallada, benchmarks y especificaciones de parametros impide una evaluacion rigurosa de su rendimiento real.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un fine-tuning de un modelo base, deben verificarse las condiciones del modelo base (thinkingmachines/Inkling-2-Small) y del acceso gated.
-- Caveat para produccion: sin datos de latencia, throughput ni benchmarks, no se recomienda su despliegue en produccion sin una evaluacion interna exhaustiva.
-- Posible desactualizacion: el modelo fue creado en noviembre de 2026 y actualizado en diciembre de 2026; verificar si existen versiones posteriores o correcciones.
+- Sesgos conocidos: no documentados en la información disponible; el entrenamiento se concentra en dominios técnicos (Lean 4, descompilación, Web3, criptografía, kernels, cuantitativo), lo que puede sesgar el comportamiento hacia esos dominios.
+- Riesgo de alucinación: relevante en tareas de seguridad, criptografía y auditoría Web3, donde el modelo puede generar análisis plausibles pero incorrectos; la verificación mediante compilador, equivalencia diferencial de E/S o reproducción de exploits mitiga parcialmente el riesgo.
+- Limitaciones de idioma: solo inglés y chino; no hay soporte declarado de castellano ni de otros idiomas.
+- Limitaciones de contexto: la longitud de contexto de atención no está documentada; la lista MTP de 32.768 tokens no equivale a la ventana de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Small` tiene su propia licencia no especificada en la información proporcionada, por lo que conviene verificar la compatibilidad antes de uso comercial.
+- El modelo está asociado a la competición White Circle Halo (`ft-inkling` track) y su diseño retira un prototipo anterior de noviembre de 2026 con tabla Engram de 196,6B y mini experto compartido `A5` de `dim = 512`; las cifras de rendimiento dependen de la configuración de cuatro pasadas y del adaptador combinado.
+- El despliegue de referencia requiere ocho B300 y un cargador EP8 específico; no hay garantía de funcionamiento en configuraciones alternativas.
+- El repositorio es de gran tamaño (202,6 GB) y la descarga debe limitarse a `combined-v1` y `whitehalo` junto al base fijado para evitar descargas innecesarias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jeweled/inkling-2-next
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Guía de despliegue White Halo: https://huggingface.co/jeweled/inkling-2-next/blob/main/whitehalo/README.md
+- Directorio `combined-v1`: https://huggingface.co/jeweled/inkling-2-next/tree/main/combined-v1
+- Directorio `whitehalo`: https://huggingface.co/jeweled/inkling-2-next/tree/main/whitehalo
+- Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
+- Repositorio White Circle Halo: https://github.com/whitecircle/halo

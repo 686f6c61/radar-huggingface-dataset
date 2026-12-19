@@ -2,104 +2,115 @@
 
 ## Resumen
 
-SphereLUT-Qwen2.5 es un conjunto de checkpoints pre-cuantizados en formato `.slm` v1 para el runtime SphereLUT, una implementación de inferencia de LLM nativa de retícula (lattice-native) que elimina la fase de dequantización tradicional. El autor es Jordan D. Endres (jdendres93), y los pesos derivan de los checkpoints base Qwen2.5-7B y Qwen2.5-3B (Qwen Team, Apache-2.0), nunca de las variantes Instruct. El proyecto no es un modelo nuevo entrenado desde cero, sino un pipeline de cuantización vectorial basado en retículas Kerdock K(4) y Dual-Bent, con un runtime en C++20 que se apoya en CUDA `sm_89` y AVX-512 de Zen 5, con fallback escalar portable.
+SphereLUT-Qwen2.5 es una coleccion de checkpoints base pre-cuantizados en formato `.slm` v1 derivados de los modelos base `Qwen/Qwen2.5-7B`, `Qwen/Qwen2.5-3B` y `Qwen/Qwen2.5-0.5B`, publicados por el autor Jordan D. Endres (usuario `jdendres93`). No es un modelo entrenado desde cero, sino una cuantizacion por reticulos (lattice quantization) mediante codigos Kerdock `K(4)` y `8D-MS-128` que requieren un runtime especifico, SphereLUT v2.1.0 (`SpecGrammarLUT`), un motor C++20 sin dependencias de Python que realiza decodificacion sin dequantizacion explicita sobre CUDA `sm_89` y AVX-512.
 
-El problema que aborda es el coste de memoria y el cuello de botella de dequantización en inferencia de LLM: en lugar de almacenar pesos en baja precisión y expandirlos en cada multiplicación, SphereLUT opera directamente sobre índices de codebook (lookup table), lo que reduce el ancho de banda de memoria y permite ejecutar un Qwen2.5-7B en unos 3,3-4,1 GiB de pesos. Los cinco checkpoints incluidos cubren un rango de 1,5625 a 2,5625 bits por dimensión (bpd) sobre el cuerpo del modelo, con codebooks `3x K(4)`, `4x K(4)`, `5x K(4)` y `8D-MS-128`.
+La propuesta tecnica es reducir el peso de Qwen2.5-7B desde los ~15 GB en FP16 hasta 3,29-4,05 GiB segun la variante (1,5625 a 2,5625 bits por dimension), manteniendo coherencia frente al modelo FP32 de referencia (identidad greedy 128/128 tokens y coseno 1,00000000 en CUDA `sm_89`). Incluye ademas un draft de Qwen2.5-0.5B destilado del 7B de 0,70 GiB para decodificacion especulativa, y soporta decodificacion restringida por JSON Schema (CRANE) y tool calling estilo OpenAI.
 
-La relevancia actual es doble: por un lado, demuestra cuantización extrema (por debajo de 3 bits por peso) manteniendo una identidad codiciosa exacta del 100% frente a FP32 en 128 de 128 tokens; por otro, introduce verificación SHA-256 embebida en cada fichero y pruebas formales en Lean 4.36.0, lo que aporta garantías de integridad poco habituales en el ecosistema de cuantización. El repositorio ocupa 2,0 GB y la licencia es Apache-2.0.
+Su relevancia actual es acotada pero clara: es un experimento de cuantizacion extrema agresiva (sub-3 bits) con verificacion criptografica SHA-256 embebida y un runtime propio, orientado a escenarios donde la huella de memoria y el throughput en GPUs consumer son criticos. No obstante, el ecosistema es propietario del autor (libreria `spherelut`, binarios precompilados), con 0 descargas y 0 likes en el momento de la consulta, por lo que su madurez y adopcion son muy limitadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con cuantización vectorial por retícula Kerdock K(4) / Dual-Bent y runtime de dequantización nativa |
-| Parámetros totales | 7B (Qwen2.5-7B) y 3B (Qwen2.5-3B) según checkpoint |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5; el runtime soporta `S=0` y `S=4096` en benchmarks) |
-| Tipos de cuantización | `.slm` v1 con codebooks `3x K(4)` (1,5625 bpd), `4x K(4)` (2,0625 bpd), `5x K(4)` (2,5625 bpd) y `8D-MS-128` (2,0625 bpd); KV en fp16; head en `mips10` |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.slm` v1 (binario propio con cabecera SHA-256 embebida); no safetensors ni GGUF |
+| Arquitectura | Transformer decoder-only (Qwen2.5 base), cuantizado con reticulos Kerdock `K(4)` y `8D-MS-128` |
+| Parametros totales | 7B / 3B / 0.5B segun checkpoint de origen (Qwen2.5-7B, Qwen2.5-3B, Qwen2.5-0.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita en la model card; los benchmarks usan `S=4096` |
+| Tipos de cuantizacion | Lattice / vector quantization: `3x K(4)`, `4x K(4)`, `5x K(4)`, `8x K(4)` y `8D-MS-128`, con 1.5625 a 4.0625 bits por dimension (bpd) |
+| Idiomas soportados | Ingles (`en` declarado en la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.slm` v1 (binario propio con cabecera SHA-256 embebida), mas `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints son Qwen2.5 (transformer decoder-only) cuantizados mediante un esquema de cuantización vectorial por retícula. El cuerpo del modelo se representa con codebooks Kerdock K(4) (retícula Nordstrom-Robinson) apilados en 3, 4 o 5 etapas, o con un codebook `8D-MS-128` de 8 dimensiones y 128 entradas. La cuantización se entrena con LDLQ-Anchored Direct E2E Group STE QAT sobre 4,19 millones de tokens con fuga cero (0 solapamientos de 32 tokens con el test de WikiText-2, la validación de C4 y `S=4096`). El `lm_head` usa índices MIPS `OptLR32 1.0b` y el KV lleva metadatos de histograma de codebook `kvhist20`.
+Los checkpoints derivan de los modelos base Qwen2.5 (transformer decoder-only con atencion causal estandar, GQA y RoPE). La innovacion no esta en la arquitectura del modelo sino en el esquema de cuantizacion: en lugar de escalas por grupo o cuantizacion entera clasica, se emplean codigos de reticulo Kerdock `K(4)` de multiplicacion nula (zero-multiply) y un codebook `8D-MS-128`, lo que permite decodificar directamente con tablas de busqueda (LUT) sin dequantizacion explicita. El runtime aplica ademas indices `OptLR32 1.0b` MIPS para `lm_head` y metadatos KV `kvhist20` (histograma de codebook) en los checkpoints 7B/3B de la etapa 5.2.
 
-La innovación técnica principal es la ausencia de dequantización: el runtime opera directamente sobre índices de lookup table, lo que evita expandir pesos a FP16/BF16 en cada multiplicación. El runtime está escrito en C++20 sin dependencia de Python en tiempo de ejecución (solo un wrapper fino para tokenización), con kernels CUDA para `sm_89` y rutas AVX-512 (`VPERMI2W`) para Zen 5, más un fallback escalar. Cada fichero incluye verificación SHA-256 de archivo completo, y el proyecto acompaña pruebas formales en Lean 4.36.0. La verificación reportada es de identidad codiciosa exacta 128/128 (100%) frente a PyTorch FP32 en vivo, con coseno 1,00000000 en CUDA `sm_89`.
+El entrenamiento de los cinco checkpoints 7B/3B se realizo mediante QAT (quantization-aware training) end-to-end con STE agrupado y anclaje LDLQ, sobre 4,19 millones de tokens sin fuga de datos (0 solapamientos de 32 tokens con el holdout de WikiText-2 test, C4 val y `S=4096`). La verificacion reportada es identidad greedy exacta 128/128 tokens frente a PyTorch FP32 en CUDA `sm_89`. El draft de 0.5B (`8x K(4)`) se destilo desde el 7B con paridad de capas 0.00e+00 y recall top-512 de 1.000 en `mips10`. El runtime incorpora decodificacion especulativa con emparejamiento exacto, prefijo cache opcional sin VRAM y decodificacion restringida por JSON Schema (CRANE) con BPE canonico y DFA de bytes.
 
 ## Capacidades
 
-- Generación de texto autoregresiva por IDs de token o mediante wrapper de tokenizador (Qwen2.5-7B / 3B base).
-- Razonamiento y conocimiento general heredados del checkpoint base Qwen2.5, sujetos a la degradación propia de la cuantización (Zero-Shot Avg entre 60,91% y 74,54% según checkpoint).
-- Inferencia sin dequantización sobre índices de codebook, con verificación de integridad SHA-256 por fichero.
-- Ejecución en CUDA `sm_89` (RTX 40xx, L4, L40S) y en CPU Zen 5 con AVX-512, más fallback escalar C++20.
-- Modos de KV configurables (`fp16`) y head `mips10`; benchmarks con `S=0` y `S=4096`.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
-- Capacidad multilingüe limitada a `en` según la model card, aunque el checkpoint base Qwen2.5 es multilingüe.
+- Generacion de texto autoregresiva en ingles, heredada del modelo base Qwen2.5.
+- Razonamiento y conocimiento general segun el checkpoint base (Qwen2.5-7B/3B/0.5B).
+- Generacion de codigo y matematicas en la medida en que lo soporte el modelo base.
+- Decodificacion restringida por JSON Schema (CRANE) con gramatica BPE canonica y DFA de bytes.
+- Tool calling con esquema OpenAI (`tools`, `tool_choice`, `parallel_tool_calls`) en el runtime; los checkpoints de esta ficha son base, no instruct (el tool calling agentico se documenta para `SphereLUT-Qwen2.5-Instruct`).
+- Decodificacion especulativa exacta emparejando el draft 0.5B con el 7B.
+- Prefijo cache opcional sin VRAM (`--prefix-cache`) para reducir TTFT.
+- Ejecucion en CUDA `sm_89` (zero-multiply LUT + WMMA prefill fusionado) y en CPU Zen 5 AVX-512 (`VPERMI2W`), con fallback escalar C++20 portable.
+- Tokenizador Qwen2.5 BPE integrado en el runtime y REPL ChatML.
+- Servidor HTTP OpenAI-compatible en loopback.
 
 ## Casos de uso
 
-- Despliegue de un Qwen2.5-7B en GPUs de consumo: con 3,29-4,05 GiB de pesos, un checkpoint `4x K(4)` (3,67 GiB) cabe en una RTX 4070 Ti SUPER de 16 GB junto con KV en fp16 y deja margen para contexto; útil para prototipos locales sin servidor dedicado.
-- Inferencia de alto throughput en servidores con L4/L40S (`sm_89`): los benchmarks reportan 249,24 tok/s a `S=0` y 201,16 tok/s a `S=4096` para el 7B `4x K(4)`, adecuado para servicios de generación con latencia ajustada.
-- Evaluación de cuantización extrema en investigación: el conjunto de cinco checkpoints con distintos bpd (1,5625 a 2,5625) permite estudiar la curva calidad-compresión (WT2 Half de 11,09 a 7,23; ZS Avg de 60,91% a 74,54%) sobre un mismo modelo base.
-- Verificación de integridad en pipelines regulados: la cabecera SHA-256 embebida y `SHA256SUMS.txt` permiten validar artefactos antes de cargarlos en producción, con `--verify-sha256` en el CLI.
-- Ejecución en CPU Zen 5 sin GPU: con AVX-512 y 8 hilos, el 3B `8D-MS-128` alcanza 72,59 tok/s a `S=0` y 50,31 tok/s a `S=4096`, suficiente para asistentes locales en estaciones de trabajo.
-- Investigación en runtimes alternativos: al ser un runtime C++20 sin dependencia de Python en ejecución, sirve como banco de pruebas para comparar kernels CUDA, AVX-512 y escalares sobre el mismo modelo cuantizado.
-- Reproducibilidad de experimentos: los checkpoints están anclados a un DOI de Zenodo (`10.5281/zenodo.25168961`) y a pruebas Lean 4.36.0, lo que facilita la replicación en publicaciones.
+- Inferencia de bajo consumo de VRAM en GPU consumer: los checkpoints 7B ocupan 3,29-4,05 GiB, lo que permite cargar Qwen2.5-7B cuantizado en tarjetas de 8 GB (por ejemplo RTX 4070 Ti SUPER, donde el autor reporta 215-305 tok/s) sin recurrir a offloading.
+- Decodificacion especulativa de alta velocidad: emparejando `qwen25_7b_k4_5st_2.56b_qat.slm` con el draft `qwen25_0p5b_k4_8st_distill7b.slm` se alcanzan 236,82 tok/s en texto libre y 260,83 tok/s en JSON estructurado con 3,85 GiB de VRAM pico combinada.
+- Generacion de JSON estricto en pipelines: la decodificacion restringida CRANE garantiza salida conforme a un JSON Schema, util para extraccion de entidades, respuestas de API y validacion de formularios sin post-procesado.
+- Servicio local compatible con OpenAI: el runtime expone un servidor HTTP en loopback con `tools`/`tool_choice`, adecuado para prototipos de agentes en estaciones de trabajo sin GPU de datacenter.
+- Despliegue en CPU AVX-512: con 8 hilos en Ryzen 7 9800X3D el 7B `3x K(4)` alcanza 39,72 tok/s en `S=0` y 29,50 tok/s en `S=4K`, viable para entornos sin GPU.
+- Evaluacion de tecnicas de cuantizacion extrema: los checkpoints sirven como referencia reproducible (SHA-256 embebido, identidad greedy 128/128 frente a FP32) para investigar cuantizacion por reticulo sub-3 bits.
+- Clasificacion y resumen de documentos en ingles: con 4K de contexto y ~3-4 GiB de VRAM, se pueden procesar lotes de textos cortos en una sola GPU consumer.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (RTX 4070 Ti SUPER, 504 GB/s; Ryzen 7 9800X3D, 8T AVX-512; `--kv-mode fp16 --head-mode mips10`):
+Los datos disponibles en la model card son de perplejidad (WikiText-2 half, `c=2048`), zero-shot average (ZS Avg) y throughput. No se publican resultados de MMLU, HumanEval, GSM8K ni similares.
 
-| Checkpoint | Base | Codebook | bpd | Tamaño | WT2 Half (c=2048) | ZS Avg | GPU tok/s (S=0 / 4K) | CPU 8T tok/s (S=0 / 4K) |
+| Checkpoint | Base | Codebook | bpd | Tamano | WT2 Half | ZS Avg | GPU `sm_89` (S=0 / 4K) | CPU 8T (S=0 / 4K) |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| `qwen25_7b_k4_3st_1.56b_qat.slm` | 7B | 3x K(4) | 1,5625 | 3,29 GiB | 11,0937 | 60,91% | 304,87 / 232,61 | 39,72 / 29,50 |
-| `qwen25_7b_k4_4st_2.06b_qat.slm` | 7B | 4x K(4) | 2,0625 | 3,67 GiB | 8,2628 | 71,79% | 249,24 / 201,16 | 31,35 / 24,83 |
-| `qwen25_7b_ms8d_2.06b_qat.slm` | 7B | 8D-MS-128 | 2,0625 | 3,67 GiB | 8,1449 | 71,71% | 238,77 / 193,32 | 32,25 / 25,35 |
-| `qwen25_7b_k4_5st_2.56b_qat.slm` | 7B | 5x K(4) | 2,5625 | 4,05 GiB | 7,2325 | 74,54% | 215,21 / 178,02 | 25,94 / 21,34 |
-| `qwen25_3b_ms8d_2.06b_qat.slm` | 3B | 8D-MS-128 | 2,0625 | 1,87 GiB | 10,6559 | 63,43% | 374,49 / 260,55 | 72,59 / 50,31 |
+| `qwen25_7b_k4_3st_1.56b_qat.slm` | Qwen2.5-7B | `3x K(4)` | 1.5625 | 3.29 GiB | 11.0937 | 60.91% | 304.87 / 232.61 tok/s | 39.72 / 29.50 tok/s |
+| `qwen25_7b_k4_4st_2.06b_qat.slm` | Qwen2.5-7B | `4x K(4)` | 2.0625 | 3.67 GiB | 8.2628 | 71.79% | 249.24 / 201.16 tok/s | 31.35 / 24.83 tok/s |
+| `qwen25_7b_ms8d_2.06b_qat.slm` | Qwen2.5-7B | `8D-MS-128` | 2.0625 | 3.67 GiB | 8.1449 | 71.71% | 238.77 / 193.32 tok/s | 32.25 / 25.35 tok/s |
+| `qwen25_7b_k4_5st_2.56b_qat.slm` | Qwen2.5-7B | `5x K(4)` | 2.5625 | 4.05 GiB | 7.2325 | 74.54% | 215.21 / 178.02 tok/s | 25.94 / 21.34 tok/s |
+| `qwen25_3b_ms8d_2.06b_qat.slm` | Qwen2.5-3B | `8D-MS-128` | 2.0625 | 1.87 GiB | 10.6559 | 63.43% | 374.49 / 260.55 tok/s | 72.59 / 50.31 tok/s |
+| `qwen25_0p5b_k4_8st_distill7b.slm` | Qwen2.5-0.5B | `8x K(4)` draft | 4.0625 | 0.70 GiB | 13.0232 | no disponible | 260.83 tok/s (par JSON con 7B) | no disponible |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible; la verificación de fidelidad reportada es de identidad codiciosa 128/128 (100%) frente a FP32 en CUDA `sm_89` con coseno 1,00000000.
+Notas de medicion: los datos de GPU se tomaron en RTX 4070 Ti SUPER (504 GB/s) y los de CPU en Ryzen 7 9800X3D con 8 hilos AVX-512, usando `--kv-mode fp16 --head-mode mips10`; el par especulativo usa `--head-mode fp16 --draft-head-mode mips10 --draft-k 2` (236,82 tok/s texto libre, 256,20 tok/s JSON+CRANE, 260,83 tok/s solo JSON). El autor reporta que el par 7B+draft alcanza 3,12x-3,64x frente a `llama.cpp --json-schema`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1,87 GiB (3B `8D-MS-128`) y 4,05 GiB (7B `5x K(4)`) solo para pesos; añadir KV en fp16 y buffers del runtime (no cuantificados en la información disponible).
-- GPU recomendadas: cualquier `sm_89` (RTX 4070 Ti SUPER, RTX 4080/4090, L4, L40S). Los benchmarks se tomaron en una RTX 4070 Ti SUPER con 504 GB/s.
-- Cabe en GPU de consumo: sí, todas las variantes caben en tarjetas de 8-16 GB; el 3B (`1,87 GiB`) cabe incluso en GPUs de 6-8 GB con contexto moderado.
-- CPU: Zen 5 con AVX-512 (`VPERMI2W`) para la ruta rápida; fallback escalar C++20 portable en cualquier arquitectura.
-- Opciones de despliegue: runtime propio `spherelut-cli` (C++20, CMake, sin Python en ejecución) y wrapper `scripts/run_prompt.py` para tokenización; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; el 7B `4x K(4)` rinde 249,24 tok/s en GPU a `S=0` y 201,16 tok/s a `S=4096`; el 3B `8D-MS-128` alcanza 374,49 tok/s en GPU y 72,59 tok/s en CPU de 8 hilos a `S=0`.
+- VRAM estimada: 3,29-4,05 GiB para los checkpoints 7B; 1,87 GiB para el 3B; 0,70 GiB para el draft 0.5B. El par especulativo completo (7B `5x K(4)` + draft 0.5B) reporta 3,85 GiB pico combinada.
+- GPU recomendadas: el runtime apunta especificamente a NVIDIA `sm_89` (RTX 40xx). El autor midio en RTX 4070 Ti SUPER. No se documentan datos para A100, H100 ni RTX 4090, aunque al ser `sm_89` la RTX 4090 es compatible en arquitectura.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores para el 7B; el 3B y el draft caben en GPUs de 4 GB.
+- Despliegue: exclusivamente mediante el binario SphereLUT v2.1.0 (Windows/Linux x64, descarga desde GitHub Releases o compilacion con CMake). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; el formato `.slm` es propietario.
+- CPU: Ryzen 7 9800X3D con AVX-512 (`VPERMI2W`), 8 hilos; existe fallback escalar C++20 portable.
+- Latencia y throughput: 178-305 tok/s en GPU `sm_89` para el 7B segun variante y contexto; 21-72 tok/s en CPU 8T; 374,49 tok/s para el 3B en `S=0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SphereLUT-Qwen2.5 (este) | 3B / 7B | no disponible | `.slm` v1, 1,56-2,56 bpd, runtime propio | Apache-2.0 | Hugging Face + GitHub + Zenodo |
-| Qwen2.5-7B (original) | 7B | 128K (según Qwen Team) | safetensors BF16 | Apache-2.0 | Hugging Face |
-| Qwen2.5-3B (original) | 3B | 32K (según Qwen Team) | safetensors BF16 | Apache-2.0 | Hugging Face |
-| Alternativas GGUF de Qwen2.5 (p. ej. Q4_K_M) | 3B / 7B | heredado | GGUF, ~4-5 bits/peso | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Bits/peso | Licencia | Runtime | Rendimiento publicado |
+|---|---|---|---|---|---|---|
+| SphereLUT-Qwen2.5 (7B, `5x K(4)`) | 7B | 4K (benchmarks) | 2,5625 | Apache-2.0 | SphereLUT v2.1.0 | WT2 7,2325; ZS 74,54%; 215 tok/s GPU |
+| Qwen2.5-7B (FP16/BF16) | 7B | 128K en el modelo base | 16 | Apache-2.0 | transformers, vLLM, llama.cpp | No disponible en esta ficha |
+| GGUF Q4_K_M de Qwen2.5-7B | 7B | 128K en el modelo base | ~4,5 | Apache-2.0 | llama.cpp, Ollama, LM Studio | No disponible en esta ficha |
+| SphereLUT-Qwen2.5 (3B, `8D-MS-128`) | 3B | 4K (benchmarks) | 2,0625 | Apache-2.0 | SphereLUT v2.1.0 | WT2 10,6559; ZS 63,43%; 374,49 tok/s GPU |
 
-La comparación directa con alternativas GGUF no está disponible en la información proporcionada; los datos de contexto de Qwen2.5 original se citan de conocimiento general y deben verificarse en la model card de Qwen.
+La comparativa con alternativas cuantizadas en GGUF no puede ser cuantitativa porque no se han publicado resultados de benchmarks comparables en la informacion disponible. La ventaja diferencial de SphereLUT es el tamano (2,06-2,56 bits por dimension frente a ~4,5 de Q4_K_M) y el throughput en GPU `sm_89`; la desventaja es la dependencia de un runtime propietario y la ausencia de soporte en herramientas estandar.
 
 ## Limitaciones y advertencias
 
-- Solo se distribuyen checkpoints base, nunca Instruct: no están alineados para instrucciones ni diálogo; requieren fine-tuning o prompting adecuado.
-- Idioma declarado `en`; el multilingüismo del Qwen2.5 base puede degradarse con la cuantización y no está evaluado.
-- Degradación medible según bpd: el checkpoint de 1,5625 bpd baja a 60,91% Zero-Shot Avg frente a 74,54% del de 2,5625 bpd; elegir el checkpoint según la tolerancia a pérdida de calidad.
-- Riesgo de alucinación inherente al modelo base; la cuantización extrema puede amplificarlo en dominios de baja frecuencia.
-- El runtime es específico (C++20, CUDA `sm_89`, AVX-512): no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, lo que limita la integración en stacks existentes.
-- La licencia Apache-2.0 permite uso comercial, pero obliga a atribuir a Qwen Team y a citar el repositorio SphereLUT y el informe técnico `arXiv:2412.15115`.
-- Los benchmarks son del autor y se tomaron en un único hardware (RTX 4070 Ti SUPER, Ryzen 7 9800X3D); no hay validación independiente en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la madurez y el soporte de la comunidad no están contrastados.
+- Solo ingles declarado: no hay evidencia de capacidades multilingues en estos checkpoints.
+- Son checkpoints base, no instruct: no estan alineados para instrucciones ni conversacion; para uso agentico el autor remite a `SphereLUT-Qwen2.5-Instruct`.
+- Riesgo de alucinacion y degradacion de calidad propia de la cuantizacion sub-3 bits: la variante `3x K(4)` con 1,5625 bpd cae a 60,91% de ZS Avg frente a 74,54% de la variante `5x K(4)`.
+- Dependencia total del runtime SphereLUT: no hay pesos en safetensors ni GGUF, no funciona en transformers, vLLM, llama.cpp ni Ollama. El formato `.slm` v1 y la libreria `spherelut` son propietarios del autor.
+- Contexto efectivo no documentado: los benchmarks usan `S=4096`; no se confirma si se conserva la ventana de 128K del Qwen2.5 base tras la cuantizacion.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente de la comunidad.
+- El runtime se distribuye como binarios precompilados; auditar su seguridad y reproducibilidad requiere compilar desde fuente (MIT OR Apache-2.0) y revisar las pruebas Lean 4 y el preprint.
+- Licencia Apache-2.0 heredada del modelo base: permite uso comercial, pero el runtime y los binarios tienen su propia licencia (`MIT OR Apache-2.0`), a verificar por separado.
+- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, por lo que la calidad en tareas especificas no esta verificada de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jdendres93/SphereLUT-Qwen2.5
+- Checkpoints Instruct y tool calling: https://huggingface.co/jdendres93/SphereLUT-Qwen2.5-Instruct
 - Repositorio del runtime: https://github.com/inSeas0n/SphereLUT
-- DOI Zenodo v1.0.0: https://doi.org/10.5281/zenodo.25168961
+- Releases v2.1.0: https://github.com/inSeas0n/SphereLUT/releases/tag/v2.1.0
+- Preprint tecnico (PDF): https://jordanendres.com/papers/spherelut.pdf
+- Pagina de cita del preprint: https://jordanendres.com/papers/spherelut
+- DOI Zenodo v2.1.0: https://doi.org/10.5281/zenodo.25315005
 - DOI Zenodo concepto: https://doi.org/10.5281/zenodo.25168960
-- Benchmarks interactivos: https://jordanendres.com/spherelut
+- Space interactivo: https://huggingface.co/spaces/jdendres93/constellation-lab
+- Dataset Lean 4: https://huggingface.co/datasets/jdendres93/constellation-lean4-certificates
+- Dataset geometric packings: https://huggingface.co/datasets/jdendres93/certified-geometric-packings
+- Benchmarks y explorador: https://jordanendres.com/spherelut
 - ORCID del autor: https://orcid.org/0009-0007-1081-324X
-- Informe técnico Qwen2.5: https://arxiv.org/abs/2412.15115
-- Modelo base Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
-- Modelo base Qwen2.5-3B: https://huggingface.co/Qwen/Qwen2.5-3B
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B
+- Paper Qwen2.5 (arXiv:2412.15115): https://arxiv.org/abs/2412.15115

@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "h1testrightmeow/h1m7-render-8ae412",
+  "slug": "h1testrightmeow-h1m7-render-8ae412",
+  "author": "h1testrightmeow",
+  "url": "https://huggingface.co/h1testrightmeow/h1m7-render-8ae412",
+  "created_at": "2026-12-19T15:57:03.000Z",
+  "updated_at": "2026-12-19T15:57:18.000Z",
+  "license": "h1m7-lic",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "h1m7libi\"x",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "h1m7lib<i>\"x",
+    "h1m7mtype<i>\"x",
+    "h1m7tag<i>\"x",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "en",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "h1testrightmeow/h1m7-base-does-not-exist",
+  "formats": [],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "h1m7task<i>\"x",
+      "dataset": "h1m7dsn<i>\"x",
+      "metric": "h1m7metric<i>\"x",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

@@ -2,79 +2,81 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `AI-KSK/ksk-video-89-comfyui-workflows`, no contiene pesos de un modelo de IA, sino la documentación escrita del episodio 89 de la serie AI-KSK, titulado "LightX2V V5: accelerated 720p video, and why some results beat the 20-step original". El autor, AI-KSK, publica aquí las notas del episodio y los fotogramas supervivientes de un flujo de trabajo de generación de vídeo e imagen construido sobre modelos abiertos de terceros y nodos personalizados de ComfyUI.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-89-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 89 de la serie AI-KSK, titulado "LightX2V V5: accelerated 720p video, and why some results beat the 20-step original". El autor, AI-KSK, publica notas, enlaces y fotogramas fijos del flujo de trabajo seguido con la pila de vídeo e imagen de código abierto LightX2V y nodos personalizados de ComfyUI.
 
-El repositorio no redistribuye ningún grafo de ComfyUI ni pesos de modelos: solo incluye un `README.md` con el registro del episodio y un `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to y serie). El autor declara explícitamente que no ha entrenado los modelos subyacentes, no reclama autoría sobre ellos y no redistribuye sus pesos.
+El repositorio no redistribuye pesos ni grafos ejecutables de ComfyUI; su función es servir de acompañamiento escrito de un tutorial en vídeo (disponible en Bilibili y YouTube) y de un artículo en DEV.to. Por tanto, no existen parámetros, arquitectura de red neuronal ni contexto de modelo que evaluar: la ficha refleja fielmente esa naturaleza documental y marca como "no disponible" todos los datos propios de un modelo.
 
-Su relevancia es documental: sirve como registro reproducible de qué stack se usó, cómo se cableó el pipeline y dónde falló, con la advertencia de que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+Su relevancia es limitada para desarrolladores que buscan un modelo desplegable, pero puede ser útil como referencia de configuración y puntos de fallo al reproducir pipelines de generación de vídeo acelerada a 720p con LightX2V V5 sobre ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de documentación, no de un modelo) |
+| Arquitectura | no disponible (repositorio documental, no es un modelo) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Idiomas soportados | en, zh (idiomas de la documentación) |
 | Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
 | Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK no los entrenó ni redistribuye sus pesos. Lo que el repositorio añade es el registro: qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar. No se publican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque no hay un modelo propio que entrenar.
+El repositorio no describe ni entrena ninguna arquitectura de red neuronal. La model card indica explícitamente que el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, que AI-KSK no ha entrenado, no redistribuye sus pesos y sobre los que no reclama autoría. Lo que aporta el repositorio es el registro del flujo: qué pila se usó, cómo se cableó el pipeline y en qué punto dejó de funcionar.
 
-La model card indica que no se incrustan nombres de ficheros de pesos porque no se incluye ningún grafo. El stack, los checkpoints y los packs de nodos son los que aparecen en pantalla en el walkthrough, y se advierte de que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de manera diferente.
+No se publican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque no hay modelo propio. Tampoco se documentan innovaciones técnicas del autor; la única referencia técnica es la pila de terceros LightX2V V5 empleada en el tutorial, cuyos detalles deben consultarse en la fuente original y en el vídeo.
 
 ## Capacidades
 
-- Registro documental del episodio 89 de AI-KSK sobre LightX2V V5 y vídeo acelerado a 720p.
-- Notas del brief realmente ejecutado, el stack nombrado en el título y los puntos donde falló.
-- Publicación de notas, enlaces y fotogramas estáticos que pueden redistribuirse, dejando el grafo al walkthrough.
-- Anclas legibles por máquina en `episode.json` (vídeo, companion en DEV.to, serie).
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo thinking: no es un modelo, es documentación.
-- No se distribuye ningún grafo ejecutable ni se declaran entradas o salidas que cablear.
+- No es un modelo generativo: no produce texto, código, visión ni audio por sí mismo.
+- Documenta un flujo de generación de vídeo acelerado a 720p mediante LightX2V V5 sobre ComfyUI.
+- Registra la configuración usada, los puntos de fallo y los fotogramas fijos resultantes del episodio.
+- Proporciona anclas legibles por máquina en `episode.json` (vídeo, companion en DEV y serie).
+- No incluye grafo de ComfyUI ejecutable ni nodos personalizados empaquetados.
+- No soporta tool calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
+- Idiomas de la documentación: inglés y chino.
 
 ## Casos de uso
 
-- Seguimiento del walkthrough: un lector puede leer el brief del episodio y ver qué se propuso probar antes de ver el vídeo, usando el `README.md` como companion escrito del tutorial.
-- Reconstrucción parcial en ComfyUI: el lector puede reconstruir las partes que necesite en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos, con la advertencia de que el repositorio no es un grafo ejecutable.
-- Diagnóstico de fallos conocidos: la sección de known issues sirve como atajo para identificar por qué una reconstrucción local se comporta distinto (deriva de versiones, dependencia de hardware, direcciones de vídeo y espejos que cambian).
-- Referencia de stack para vídeo 720p acelerado: el episodio documenta qué checkpoints, packs de nodos y ajustes se usaron para el brief de LightX2V V5, útil como punto de partida para quien quiera reproducir el experimento.
-- Consulta de enlaces mantenidos dinámicamente: el repositorio marca los enlaces ausentes en lugar de sustituirlos por los de otro episodio, lo que ayuda a rastrear recursos caídos.
-- Base para comparar resultados con el original de 20 pasos: el título del episodio plantea por qué algunos resultados acelerados superan al original de 20 pasos, y las notas y fotogramas sirven como evidencia visual de esa comparación.
+- Reproducción de un pipeline de vídeo 720p con LightX2V V5: el repositorio sirve como guía escrita para reconstruir en una instancia propia de ComfyUI el flujo mostrado en el vídeo, ajustando rutas de modelos y versiones de nodos.
+- Depuración de fallos en ComfyUI: la sección de problemas conocidos actúa como atajo para identificar errores habituales de deriva de versiones y dependencias de hardware.
+- Formación y tutoriales: el material acompaña a los vídeos de Bilibili y YouTube para quienes prefieren seguir el episodio por escrito antes de ver la demostración.
+- Evaluación de la pila LightX2V V5: permite contrastar los resultados del episodio con la versión original de 20 pasos antes de decidir si adoptar la variante acelerada en un proyecto propio.
+- Referencia de licencias y procedencia: aclara qué contenidos son de AI-KSK (notas y fotogramas, Apache-2.0) y qué pertenece a terceros, útil en revisiones de cumplimiento.
+- Punto de partida para documentación interna: equipos que documentan sus propios experimentos con ComfyUI pueden tomar la estructura del repositorio (README, `episode.json`, tabla de activos) como plantilla.
+- Localización de recursos externos: los enlaces a los vídeos y al artículo de DEV.to permiten acceder a la demostración completa cuando el repositorio no incluye el vídeo de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con el repositorio, y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload; un número sin esos parámetros sería carente de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no se publica ningún benchmark de tiempo de reloj, ya que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay modelo ni grafo distribuido).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible (no hay modelo ni pesos en el repositorio).
+- GPU recomendadas: no disponibles; el rendimiento del flujo LightX2V V5 depende de la GPU empleada en el tutorial, que no se especifica en la model card.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica; el repositorio no es ejecutable. Para seguir el episodio se usa una build de ComfyUI y los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput estimados: no disponibles; la model card señala que dependen de GPU, resolución, número de pasos y ajustes de offload.
+- Opciones de despliegue: el flujo se ejecuta en ComfyUI con nodos personalizados, según el vídeo; el repositorio no incluye grafo ejecutable.
+- Latencia y throughput: no disponibles; la model card señala que un número sin GPU, resolución, pasos y offload sería engañoso.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, sino un registro documental de un episodio sobre LightX2V V5 y ComfyUI, por lo que no hay modelos comparables de la misma categoría en la información proporcionada.
+No disponible. El repositorio no es un modelo y no se han identificado alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo, por lo que la página no puede ejecutarse ni compararse por diff con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
-- Las direcciones de vídeo, disco y espejos se mantienen dinámicamente y pueden cambiar; los enlaces ausentes se marcan en lugar de reemplazarse por los de otro episodio.
-- El repositorio no redistribuye pesos de modelos de terceros ni reclama autoría sobre ellos; los modelos y herramientas discutidos están bajo sus propios términos.
-- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos de terceros referenciados.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar el contenido.
-- No hay datos de sesgos, alucinación ni limitaciones de contexto o idioma porque no hay un modelo propio que evaluar.
+- No es un modelo: no puede ejecutarse ni compararse contra pesos de terceros.
+- No incluye grafo de ComfyUI, por lo que no se puede ejecutar ni diferenciar frente a una instalación local.
+- Todo lo mostrado en el vídeo depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse.
+- La licencia Apache-2.0 cubre solo los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son lanzamientos de terceros con sus propios términos.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No se redistribuyen pesos ni se reclama autoría sobre los modelos de terceros, por lo que no hay garantías de reproducibilidad de los resultados mostrados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-89-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1RCWBZZENH/
-- Walkthrough en YouTube: https://www.youtube.com/watch?v=rslDCYQFjc8
-- Companion escrito en DEV.to: https://dev.to/ai-ksk/lightx2v-v5-accelerated-720p-video-and-why-some-results-beat-the-20-step-original-2fml
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1RcWBzzENh/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=rslDCYQFjc8
+- Artículo companion en DEV.to: https://dev.to/ai-ksk/lightx2v-v5-accelerated-720p-video-and-why-some-results-beat-the-20-step-original-2fml
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

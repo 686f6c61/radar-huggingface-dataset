@@ -2,87 +2,93 @@
 
 ## Resumen
 
-`monushar/qwen2.5-coder-3b-text2sql-gguf` es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-3B-Instruct de Alibaba, especializado en la tarea de text2sql (conversion de lenguaje natural a consultas SQL). Lo publica el usuario monushar en Hugging Face y se distribuye en formato GGUF cuantizado para su uso con llama.cpp y Ollama.
+PrashnaDB es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-3B-Instruct orientado a la generación de consultas SQL a partir de lenguaje natural (text-to-SQL). Lo desarrolla el usuario monushar y se publica en Hugging Face como un archivo GGUF cuantizado en Q4_K_M de 1,93 GB. El objetivo es obtener SQL ejecutable directamente, sin envoltorios Markdown ni explicaciones, para integrarlo en aplicaciones offline de bases de datos.
 
-El modelo parte de la arquitectura Qwen2 (transformer decoder-only) con 3.085.938.688 parametros en total (aproximadamente 3,1 mil millones), y ha sido entrenado y convertido a GGUF mediante Unsloth, una libreria de fine-tuning optimizada para reducir el consumo de memoria y acelerar el entrenamiento. El repositorio ocupa 1,9 GB e incluye un unico archivo cuantizado en Q4_K_M.
+El ajuste se realizó con QLoRA (r=16, lora_alpha=16, 0,96 % de parámetros entrenables) sobre 3.000 muestras del dataset sintético `gretelai/synthetic_text_to_sql`, partiendo de `unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit`. El entrenamiento se completó en una Tesla T4 de Google Colab en 11 minutos y 49 segundos (375 pasos, 1 época), con la pérdida bajando de 0,412 a 0,172.
 
-Su relevancia practica radica en que ofrece una solucion ligera y desplegable en local para generar consultas SQL a partir de instrucciones en lenguaje natural, un caso de uso frecuente en pipelines de datos, asistentes de BI y herramientas de analitica conversacional. Al estar en formato GGUF, puede ejecutarse en hardware de consumo sin necesidad de GPU dedicada de gran capacidad.
+Es relevante para casos de despliegue local y sin conexión donde se necesita convertir preguntas en SQL sobre esquemas de bases de datos concretos, con la ventaja de que el formato de salida es directamente ejecutable y el modelo cabe en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 3.085.938.688 (~3,1 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (safetensors no publicado en este repo) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-3B-Instruct como base) |
+| Parametros totales | 3B (modelo base Qwen2.5-Coder-3B-Instruct); parametros entrenables en QLoRA: 0,96 % |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-3B-Instruct) |
+| Tipos de cuantizacion | Q4_K_M (4 bits, archivo GGUF de 1,93 GB) |
+| Idiomas soportados | ingles (segun la model card y los tags) |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (llama.cpp / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-Coder-3B-Instruct: un transformer decoder-only con atencion completa, entrenado originalmente por Alibaba sobre un corpus masivo de codigo y texto. Sobre esa base, el autor ha realizado un fine-tuning especifico para text2sql y ha convertido los pesos a GGUF mediante Unsloth, que segun la model card permitio entrenar "2x mas rapido".
+El modelo parte de `Qwen2.5-Coder-3B-Instruct` en cuantizacion 4 bits (`unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit`) y se ajusta mediante QLoRA de Unsloth con rango 16 y `lora_alpha=16`, lo que supone un 0,96 % de parámetros entrenables. El dataset utilizado es `gretelai/synthetic_text_to_sql` con 3.000 muestras, orientadas a pares esquema-pregunta-consulta SQL.
 
-No se proporcionan en la informacion disponible detalles sobre el dataset de fine-tuning (numero de ejemplos, esquemas de bases de datos, composicion), ni sobre si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se especifica la longitud de contexto utilizada durante el ajuste ni si se modifico la ventana de contexto original del modelo base.
+El entrenamiento se ejecutó en una Tesla T4 de Google Colab durante 11 minutos y 49 segundos (375 pasos, 1 época), con una pérdida que descendió de 0,412 a 0,172. El resultado se fusionó y cuantizó a GGUF Q4_K_M (1,93 GB, aproximadamente un 69 % de reducción respecto a los pesos FP16 fusionados de 6,2 GB). El adaptador LoRA original (120 MB) se publica por separado en el repositorio `monushar/qwen2.5-coder-3b-text2sql-lora`.
 
 ## Capacidades
 
-- Generacion de consultas SQL a partir de descripciones en lenguaje natural (text2sql), que es la capacidad principal del ajuste.
-- Generacion de texto y codigo general, heredada del modelo base Qwen2.5-Coder-3B-Instruct.
-- Razonamiento sobre esquemas de bases de datos y estructuras de tablas, en la medida en que el fine-tuning lo haya reforzado.
-- Conversacion multi-turno (el tag `conversational` aparece en los metadatos del Hub).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido (thinking mode) en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generación de consultas SQL a partir de esquemas de base de datos y preguntas en lenguaje natural.
+- Salida en formato SQL limpio, sin bloques Markdown ni explicaciones, lo que permite ejecución directa.
+- Conversacional (tag `conversational`), con soporte de prompt de sistema y de usuario.
+- Compatible con endpoints y con despliegue en llama.cpp y Ollama.
+- Capacidades heredadas del modelo base Qwen2.5-Coder-3B-Instruct (generación de código, razonamiento básico), aunque el ajuste está especializado en text-to-SQL.
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de analitica conversacional: el modelo traduce preguntas de negocio ("cuales fueron las ventas del ultimo trimestre por region") a consultas SQL ejecutables, integrandose en interfaces de chat sobre bases de datos relacionales.
-- Generacion de consultas en pipelines de BI: permite a usuarios no tecnicos obtener datos sin escribir SQL, reduciendo la dependencia del equipo de datos.
-- Automatizacion de informes: el modelo puede generar consultas parametrizadas a partir de plantillas en lenguaje natural para alimentar dashboards o procesos ETL.
-- Educacion y formacion en SQL: sirve como herramienta de apoyo para que estudiantes comparen su consulta manual con una generada automaticamente a partir de la descripcion del problema.
-- Prototipado rapido de consultas: en fases de exploracion de datos, el modelo acelera la escritura de consultas complejas (joins, agregaciones, subconsultas) a partir de requisitos informales.
-- Despliegue en local con Ollama: al incluir un Modelfile de Ollama, puede ejecutarse en estaciones de trabajo sin conexion a internet, util en entornos con requisitos de privacidad de datos.
-- Integracion en herramientas de desarrollo: mediante llama.cpp y el flag `--jinja`, puede incorporarse a scripts CLI o a servicios internos que necesiten generar SQL bajo demanda.
+- Asistentes de consulta sobre bases de datos internas: el modelo recibe el esquema de tablas y una pregunta en inglés y devuelve una consulta SQL ejecutable, útil para herramientas de BI o paneles de análisis donde el usuario no conoce SQL.
+- Integración en aplicaciones offline de gestión de datos: al distribuirse como GGUF y ejecutarse con Ollama o llama.cpp, puede embeberse en aplicaciones de escritorio o en entornos sin conexión (la propia model card menciona generación 100 % offline).
+- Automatización de informes: generar consultas sobre bases SQLite o similares a partir de preguntas de negocio, con ejecución en modo solo lectura y guardrails.
+- Educación y formación en SQL: servir de traductor pregunta-consulta para que estudiantes comparen su solución con una consulta generada.
+- Prototipado rápido de pipelines de datos: acelerar la escritura de consultas sobre esquemas desconocidos durante la exploración de datasets.
+- Chatbots de soporte técnico con acceso a datos: integrar el modelo como componente de generación de SQL dentro de un agente mayor que ejecute y valide las consultas.
+- Validación de esquemas y pruebas: generar consultas de ejemplo para tests de integración sobre bases de datos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación local en Windows con Ollama (`temperature=0`) sobre `company.db`, con 15 consultas SQLite de dificultad fácil, media y difícil. Todos los modelos comparados usan Q4_K_M (~1,9 GB):
+
+| Modelo (Q4_K_M, ~1,9 GB) | Cumplimiento de formato sin procesar | Precisión de ejecución directa (sin regex) | Precisión de ejecución tras limpieza | Latencia en caliente (Q2-Q15) | Velocidad |
+|---|---:|---:|---:|---:|---:|
+| `qwen2.5:3b` (base general) | 100,0 % (15/15) | 86,7 % (13/15) | 86,7 % (13/15) | 4957 ms | 13,6 tok/s |
+| `qwen2.5-coder:3b` (base exacto) | 26,7 % (4/15) | 26,7 % (4/15) | 93,3 % (14/15) | 5252 ms | 13,5 tok/s |
+| **`text2sql-qwen` (este modelo)** | **100,0 % (15/15)** | **93,3 % (14/15)** | **93,3 % (14/15)** | **4957 ms** | **13,2 tok/s** |
+
+Según la model card, el ajuste mejora en +73,3 puntos porcentuales el cumplimiento de formato sin procesar respecto al base `qwen2.5-coder:3b` (elimina los envoltorios `` ```sql ``) y reduce la latencia en caliente en unos 295 ms por consulta frente a ese mismo base. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M de un modelo de ~3,1 B parametros ocupa aproximadamente 1,9 GB en disco; en memoria durante la inferencia se requiere del orden de 2-3 GB de VRAM/RAM, dependiendo del contexto configurado.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, RTX 3050, RTX 4060, GTX 1660) es suficiente para el archivo Q4_K_M. Para mayor velocidad y contextos largos, se recomiendan RTX 4090, A100 o H100, aunque el modelo esta claramente orientado a hardware modesto.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU via llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf monushar/qwen2.5-coder-3b-text2sql-gguf --jinja`), Ollama (incluye Modelfile), y cualquier runtime compatible con GGUF (por ejemplo, LM Studio o servidores basados en llama.cpp). No se menciona soporte para vLLM o TGI en formato GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 1,9 GB para los pesos Q4_K_M, más el overhead de contexto y del runtime (no se especifica una cifra exacta en la información disponible).
+- GPU recomendadas: el entrenamiento se realizó en una Tesla T4; para inferencia cabe en cualquier GPU con 4 GB o más de VRAM.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores; también en CPU mediante llama.cpp.
+- Opciones de despliegue: Ollama (`ollama run hf.co/monushar/qwen2.5-coder-3b-text2sql-gguf`), llama.cpp (`llama-cli -hf monushar/qwen2.5-coder-3b-text2sql-gguf --jinja`), y endpoints compatibles (tag `endpoints_compatible`).
+- Latencia y throughput estimados: en el benchmark local con Ollama sobre Windows, latencia en caliente de 4957 ms por consulta y velocidad de 13,2 tok/s en Tesla T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Precisión de ejecución (benchmark de la model card) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| monushar/qwen2.5-coder-3b-text2sql-gguf | ~3,1 B | No disponible | Text2SQL (fine-tune) | No disponible | GGUF Q4_K_M |
-| Qwen2.5-Coder-3B-Instruct (base) | ~3,1 B | 32.768 tokens (segun documentacion publica del modelo base) | Codigo general | Apache 2.0 (segun documentacion publica del modelo base) | Safetensors, GGUF |
-| CodeLlama-7B-Instruct | ~6,7 B | 16.384 tokens (segun documentacion publica) | Codigo general | Llama 2 Community License | Safetensors, GGUF |
-| sqlcoder-7b-2 | ~7 B | 4.096 tokens (segun documentacion publica) | Text2SQL | No comercial (segun documentacion publica) | Safetensors, GGUF |
+| **monushar/qwen2.5-coder-3b-text2sql-gguf** | 3B | no disponible | 93,3 % (14/15) | no disponible | GGUF en Hugging Face, Ollama, llama.cpp |
+| Qwen2.5-Coder-3B-Instruct (base) | 3B | no disponible | 93,3 % tras limpieza; 26,7 % directa | no disponible en la información | Hugging Face, ampliamente distribuido |
+| Qwen2.5-3B (base general) | 3B | no disponible | 86,7 % (13/15) | no disponible en la información | Hugging Face, Ollama |
 
-Nota: los datos de los modelos comparativos provienen de documentacion publica general y no de la informacion proporcionada en esta ficha; se incluyen como referencia orientativa. Para el modelo objeto de la ficha, la mayoria de especificaciones no estan disponibles en el repositorio.
+La ventaja diferencial de este ajuste frente a sus bases es la eliminación de los envoltorios Markdown, que permite ejecutar directamente la salida sin postprocesado. No se dispone de datos de otros modelos text-to-SQL comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio, lo que impide confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base Qwen2.5-Coder-3B-Instruct (Apache 2.0 segun documentacion publica) antes de un despliegue comercial.
-- No se documenta el dataset de fine-tuning, por lo que no es posible evaluar sesgos introducidos durante el ajuste ni la calidad de las consultas SQL generadas en dominios no cubiertos.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir nombres de tablas, columnas o sintaxis SQL inexistentes; se recomienda validar las consultas generadas contra el esquema real antes de ejecutarlas.
-- Longitud de contexto no disponible: se desconoce si el fine-tuning preservo la ventana original del modelo base, lo que limita el uso con esquemas de bases de datos extensos.
-- Idiomas soportados no disponibles: aunque el modelo base Qwen2.5-Coder tiene soporte multilingue, no se confirma que el fine-tuning lo mantenga.
-- Un unico archivo cuantizado (Q4_K_M): no se ofrecen otras precisiones (Q5, Q6, Q8, FP16) en el repositorio, lo que limita el ajuste fino de la relacion calidad/rendimiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia: no hay evidencia publica de validacion por la comunidad.
-- La model card no incluye ejemplos de prompts, formato de entrada esperado ni resultados de evaluacion, lo que dificulta su integracion directa en produccion sin pruebas previas.
+- Modo de fallo observado en consultas con `LEFT JOIN` de dos saltos y `COALESCE`, donde puede omitir la tabla intermedia de unión.
+- Riesgo de alucinación en consultas complejas o con esquemas poco habituales; la model card recomienda ejecutar siempre el SQL generado con permisos de solo lectura y guardrails.
+- Entrenado únicamente con 3.000 muestras sintéticas en inglés; el rendimiento en otros idiomas o dominios no está documentado.
+- Licencia no disponible en la información proporcionada: verificar antes de uso comercial.
+- El ajuste está especializado en text-to-SQL; para tareas generales de código o razonamiento conviene usar el modelo base.
+- No se documentan resultados de benchmarks estándar, por lo que la evaluación se limita a las 15 consultas SQLite de la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/monushar/qwen2.5-coder-3b-text2sql-gguf
-- Unsloth (herramienta de fine-tuning y conversion): https://github.com/unslothai/unsloth
-- Modelo base Qwen2.5-Coder-3B-Instruct (referencia): https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Hugging Face: https://huggingface.co/monushar/qwen2.5-coder-3b-text2sql-gguf
+- Adaptador LoRA: https://huggingface.co/monushar/qwen2.5-coder-3b-text2sql-lora
+- Proyecto GitHub (PrashnaDB): https://github.com/themonusharma/prashnadb
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Dataset: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql

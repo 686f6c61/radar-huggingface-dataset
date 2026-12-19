@@ -2,84 +2,76 @@
 
 ## Resumen
 
-decision-adapters es un conjunto de adaptadores LoRA (r=16, alpha=32) más una cabeza de puntero (pointer head) entrenados sobre el modelo base Qwen/Qwen3.5-4B-Base. Lo publica el usuario AnonyRepo como parte de una colección denominada "decision" y su función no es la generación de texto libre, sino la selección de la siguiente acción a partir de una lista de candidatas que le proporciona un harness externo. Es decir, se trata de un componente para agentes o sistemas de decisión secuencial, no de un navegador ni de un agente autónomo por sí mismo.
+decision-adapters es un repositorio de adaptadores LoRA (PEFT) publicados por el usuario AnonyRepo sobre el modelo base Qwen/Qwen3.5-4B-Base. No se trata de un modelo independiente, sino de un conjunto de adaptadores y una cabeza de seleccion ("pointer head") entrenados para una tarea concreta: un modelo de decision que elige la siguiente accion a partir de una lista de candidatas proporcionada por un harness externo. El autor indica explicitamente que no es un navegador autonomo ni un agente completo.
 
-El repositorio incluye varias variantes entrenadas con distintas semillas: el modelo de decisión principal (3 semillas), una línea base entrenada con datos públicos (2 semillas) y una ablación sin la corrección "nofix" (2 semillas). Cada subdirectorio contiene los pesos del adaptador, la cabeza de puntero en formato PyTorch, la configuración del adaptador, métricas de desarrollo e hiperparámetros de entrenamiento.
+El repositorio contiene varias variantes entrenadas con distintas semillas: el modelo de decision principal (3 semillas), una linea base entrenada con datos publicos (2 semillas) y una ablacion sin la correccion "nofix" (2 semillas). Cada subdirectorio incluye el adaptador en safetensors, la cabeza en PyTorch, la configuracion de PEFT, metricas de desarrollo y los hiperparametros de entrenamiento.
 
-La relevancia de esta publicación es acotada: se trata de un artefacto de investigación anonimizado, con cero descargas y cero likes en el momento de la consulta, licencia "other" sin texto visible y ausencia de model card sustantiva más allá de la descripción de estructura. No se redistribuye el modelo base, que debe descargarse por separado desde su propia página.
+Su relevancia es limitada y de caracter experimental: se publica de forma anonima, sin descargas ni valoraciones, con licencia no comercial y sin resultados de benchmarks en la informacion disponible. Resulta util unicamente como referencia reproducible de un experimento de investigacion sobre seleccion de acciones con adaptadores de bajo rango.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen3.5-4B-Base) + pointer head |
-| Parametros totales | no disponible (adaptadores LoRA r=16, alpha=32; el base tiene 4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base, sin especificar) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (texto de licencia no visible; el base tiene su propia licencia) |
-| Formato de pesos | safetensors (adapter_model.safetensors) + head.pt (PyTorch) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B-Base; incluye pointer head adicional |
+| Parametros totales | No disponible (adaptadores LoRA r=16, alpha=32; el modelo base no se redistribuye) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-NC 4.0 (el modelo base mantiene su propia licencia) |
+| Formato de pesos | safetensors (adaptador) y head.pt (cabeza en PyTorch); repositorio de 0,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El componente es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre Qwen/Qwen3.5-4B-Base, un transformer decoder-only de 4.000 millones de parámetros. Sobre la representación del modelo se añade una "pointer head" implementada en PyTorch (head.pt) que, según la descripción, selecciona la siguiente acción de una lista de candidatas proporcionada por un harness. No se detalla si la cabeza opera sobre logits de tokens, sobre embeddings de candidatas o mediante atención sobre la lista, ni se especifica la función de pérdida.
+Los adaptadores son LoRA de rango 16 y alpha 32 aplicados sobre Qwen/Qwen3.5-4B-Base, un transformer de 4.000 millones de parametros aproximados segun la nomenclatura del modelo base. Ademas del adaptador, cada variante incorpora una "pointer head" almacenada en head.pt que puntua las acciones candidatas suministradas por el harness, de modo que el modelo no genera texto libre sino que selecciona una opcion de una lista cerrada.
 
-El entrenamiento se organiza en tres variantes con múltiples semillas: el modelo de decisión (decision-4b-seed0, seed1, seed2), una línea base entrenada con datos públicos (baseline-seed0, seed1) y una ablación sin la corrección "nofix" (ablation-nofix-seed0, seed1). Cada subdirectorio incluye metrics.json con métricas de desarrollo y training_config.json con hiperparámetros y recuentos de registros, pero estos ficheros no se han publicado en la información disponible. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o aprendizaje por refuerzo.
+El repositorio agrupa tres familias de experimentos con multiples semillas: decision-4b-seed{0,1,2} (modelo de decision), baseline-seed{0,1} (linea base entrenada con datos publicos) y ablation-nofix-seed{0,1} (ablacion). Cada subdirectorio incluye metrics.json con metricas de desarrollo y training_config.json con hiperparametros y recuentos de registros. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Selección de la siguiente acción a partir de una lista de candidatas proporcionada externamente por un harness.
-- Integración como componente de decisión en pipelines de agentes, no como generador de texto autónomo.
-- Entrenamiento multi-semilla, lo que permite estimar varianza entre ejecuciones.
-- Variante de línea base entrenada con datos públicos para comparación controlada.
-- Variante de ablación para análisis de la contribución de la corrección "nofix".
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio, modo thinking ni multilingüismo.
+- Seleccion de la siguiente accion a partir de una lista de candidatas proporcionada por un harness externo.
+- Puntuacion de acciones mediante una pointer head entrenada de forma conjunta con el adaptador LoRA.
+- Ejecucion en modo de evaluacion reproducible con multiples semillas (3 para el modelo principal, 2 para linea base y ablacion).
+- No es un agente autonomo ni un navegador: requiere un harness que genere las candidatas y ejecute la accion elegida.
+- Generacion de texto libre, razonamiento general, codigo, matematicas, vision, tool calling, capacidades multilingues y modo de pensamiento: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en selección de acciones para agentes: el adaptador elige entre candidatas propuestas por un entorno simulado, lo que permite estudiar el comportamiento de políticas entrenadas sobre un LLM pequeño.
-- Evaluación comparativa de líneas base: la variante baseline-seed permite contrastar el modelo de decisión frente a un entrenamiento con datos públicos en las mismas condiciones.
-- Análisis de ablación: la variante ablation-nofix-seed sirve para medir el impacto de la corrección "nofix" en el rendimiento de decisión.
-- Reproducibilidad de experimentos: al incluir tres semillas del modelo principal, facilita la estimación de intervalos de confianza en métricas de decisión.
-- Prototipado de harness de decisión: sirve como pieza intercambiable en un sistema que ya gestione la lista de candidatas y el bucle de interacción.
-- Estudio de eficiencia de PEFT: al ser un LoRA de rango 16 sobre un base de 4B, permite analizar el coste/beneficio de adaptar modelos pequeños en lugar de entrenar desde cero.
+- Investigacion reproducible en seleccion de acciones: el repositorio permite comparar el modelo de decision con la linea base y la ablacion bajo las mismas condiciones, gracias a las metricas de desarrollo y los hiperparametros incluidos en cada subdirectorio.
+- Evaluacion de adaptadores LoRA de bajo rango: sirve como ejemplo practico de aplicacion de PEFT (r=16, alpha=32) sobre un modelo base de 4B para una tarea de clasificacion sobre candidatas.
+- Estudio de ablaciones: la variante ablation-nofix permite medir el impacto de eliminar una correccion concreta del pipeline de entrenamiento frente al modelo principal.
+- Analisis de sensibilidad a semillas: las tres semillas del modelo principal y las dos de cada variante permiten estimar la varianza del entrenamiento en tareas de decision.
+- Integracion en harness de agentes experimentales: el adaptador puede cargarse con la libreria peft y conectarse a un harness que suministre la lista de acciones candidatas y ejecute la seleccionada.
+- Referencia para diseno de cabezas de seleccion: la pointer head en head.pt ilustra como combinar un adaptador LoRA con una cabeza de puntuacion sobre un espacio discreto de acciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye ficheros metrics.json por variante, pero su contenido no se ha facilitado.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye archivos metrics.json con metricas de desarrollo por semilla, pero sus valores no se detallan en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; un base de 4B en fp16 requiere aproximadamente 8 GB solo para pesos, más el adaptador LoRA (0,9 GB de repositorio) y la cabeza de puntero.
-- GPU recomendadas: no disponible; por tamaño del base, cabría en GPUs consumer de 16 GB o más (RTX 4080, RTX 4090) en fp16, y en 8-12 GB con cuantización de 8 o 4 bits del base.
-- Cabe en GPU consumer: probablemente sí, en función de la cuantización aplicada al base; no confirmado por el autor.
-- Opciones de despliegue: PEFT con transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la presencia de una cabeza de puntero personalizada complica el uso con servidores de inferencia estándar.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen/Qwen3.5-4B-Base de 4B parametros requiere aproximadamente 8 GB en precision fp16 y alrededor de 4-5 GB en cuantizacion de 4 bits, sin contar la sobrecarga del adaptador LoRA (r=16), que es marginal.
+- GPU recomendadas: no disponibles; por tamano del modelo base, cabria en GPU consumer de gama alta (por ejemplo, RTX 4090 de 24 GB) y en GPU de datacenter (A100, H100) sin problema.
+- Compatibilidad con GPU consumer: previsiblemente si, en tarjetas con 8 GB o mas en fp16 o 6 GB o mas con cuantizacion, aunque el autor no lo confirma.
+- Opciones de despliegue: la libreria indicada es peft; no se mencionan vLLM, llama.cpp, Ollama ni TGI. La cabeza pointer head.pt requiere carga en PyTorch.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| decision-adapters (este) | LoRA sobre base 4B | no disponible | Adaptador de decisión + pointer head | other | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-4B-Base | 4B | no disponible | LLM decoder-only | la del autor del base | Público |
-| Alternativas de adaptadores de decisión | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (adaptadores de decisión con pointer head sobre LLM) en la documentación proporcionada.
+No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA para seleccion de acciones sobre un modelo base de 4B). Como referencia estructural, el propio modelo base Qwen/Qwen3.5-4B-Base seria el punto de partida, pero no se dispone de datos de rendimiento para establecer comparacion.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un agente autónomo ni un navegador: requiere un harness externo que le proporcione la lista de acciones candidatas.
-- La licencia es "other" y el texto no está visible en la información disponible; es imprescindible consultar el fichero de licencia antes de cualquier uso comercial.
-- El modelo base Qwen/Qwen3.5-4B-Base no se redistribuye y está sujeto a su propia licencia, que puede imponer restricciones adicionales.
-- Publicación anonimizada: no hay autor identificable, ni paper, ni documentación de metodología, lo que dificulta la reproducibilidad y la evaluación independiente.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- No se documentan sesgos, riesgo de alucinación ni comportamiento en dominios fuera del de decisión; al ser un adaptador especializado, su uso fuera de ese contexto no está respaldado.
-- No hay información sobre idiomas soportados ni sobre el contexto máximo efectivo tras el adaptador.
-- Los ficheros metrics.json y training_config.json existen en el repositorio pero su contenido no se ha publicado en la información disponible, por lo que no se pueden verificar los resultados declarados.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial del adaptador. El modelo base se rige por su propia licencia, que debe consultarse por separado.
+- El modelo no es autonomo: depende de un harness externo que proporcione la lista de acciones candidatas y ejecute la accion seleccionada.
+- Publicacion anonima (AnonyRepo), sin descargas ni valoraciones, y con codigo alojado en un repositorio anonimo (anonymous.4open.science): la trazabilidad y el mantenimiento no estan garantizados.
+- El modelo base no se redistribuye en este repositorio; es necesario descargarlo desde su propia pagina y verificar compatibilidad de version.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
+- No se publican resultados de benchmarks ni metricas de desarrollo en la model card, solo archivos metrics.json por semilla cuyo contenido no se detalla.
+- El repositorio ocupa 0,9 GB e incluye multiples semillas y variantes; debe seleccionarse el subdirectorio adecuado antes de cargar el adaptador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AnonyRepo/decision-adapters
+- Repositorio en Hugging Face: https://huggingface.co/AnonyRepo/decision-adapters
+- Codigo (repositorio anonimo): https://anonymous.4open.science/r/decision8184/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Código: no disponible (la model card referencia un marcador anonimizado `<ANON_CODE_URL>` sin URL real)

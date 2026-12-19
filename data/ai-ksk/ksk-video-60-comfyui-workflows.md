@@ -2,81 +2,79 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-60-comfyui-workflows no es un modelo de IA, sino un repositorio documental publicado en Hugging Face que recoge las notas del episodio 60 de la serie AI-KSK, titulado "Nunchaku 1.0 at 3GB, PUSA extension, and the new WanVideo scheduler". El repositorio contiene el registro escrito de un flujo de trabajo de generación de vídeo e imagen construido con ComfyUI sobre modelos de terceros, junto con enlaces al walkthrough en vídeo y fotogramas estáticos del resultado. No incluye pesos, grafos ejecutables ni checkpoints.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-60-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 60 de la serie AI-KSK, titulado "Nunchaku 1.0 at 3GB, PUSA extension, and the new WanVideo scheduler". El autor, AI-KSK, publica aquí las notas del episodio, enlaces al walkthrough en vídeo y fotogramas estáticos, sin redistribuir pesos ni grafos ejecutables de ComfyUI.
 
-El autor, AI-KSK, declara explícitamente que no ha entrenado ninguno de los modelos implicados, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que aporta el repositorio es la trazabilidad del montaje: qué stack se usó, cómo se cableó el pipeline y en qué puntos dejó de funcionar. Esta orientación a documentar fallos y ajustes concretos, en lugar de presentar una demo idealizada, es el valor diferencial del recurso.
+El propósito declarado es servir como registro reproducible de un flujo de trabajo de vídeo e imagen generativa construido sobre modelos de terceros y nodos personalizados de ComfyUI. El repositorio no aporta un modelo propio, no entrena nada y no incluye checkpoints; toda la información técnica sobre la arquitectura, el entrenamiento y el rendimiento de los modelos subyacentes (Nunchaku 1.0, WanVideo, extensión PUSA) queda fuera del alcance de este repositorio y no está documentada en la model card.
 
-Por tanto, esta ficha describe un artefacto de documentación técnica reproducible, no un modelo con parámetros, contexto o benchmarks propios. Cualquier evaluación de capacidades debe remitirse a los modelos de terceros que el episodio utiliza (Nunchaku, WanVideo y los nodos personalizados de ComfyUI), cuyas especificaciones no se detallan en la información disponible.
+La relevancia de este repositorio es, por tanto, documental: sirve como acompañamiento escrito de un tutorial en vídeo sobre despliegue de modelos de vídeo en ComfyUI con requisitos de memoria reducidos (3 GB según el título), pero no constituye una ficha de modelo evaluable en términos de parámetros, contexto o benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplicable (repositorio de documentación, no modelo) |
-| Parametros totales | no disponible (no se distribuyen pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idioma de la documentación y del walkthrough) |
-| Licencia | Apache-2.0 (solo notas y fotogramas; los modelos de terceros conservan sus propias licencias) |
-| Formato de pesos | no aplicable (no hay pesos; el repositorio contiene README.md y episode.json) |
+| Arquitectura | No aplica: el repositorio no contiene un modelo entrenado, solo notas y fotogramas de un episodio de vídeo |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el título menciona "Nunchaku 1.0 at 3GB", pero no se especifica el esquema de cuantización) |
+| Idiomas soportados | Inglés (en), chino (zh) según los metadatos del repositorio |
+| Licencia | Apache-2.0 (aplica a las notas y fotogramas del repositorio; los modelos de terceros discutidos tienen sus propias licencias) |
+| Formato de pesos | No disponible: no se redistribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo que describir: el repositorio no entrena ni distribuye ningún modelo. Su contenido se limita a documentación en Markdown y un fichero `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV.to y referencia a la serie). El episodio documenta el uso de Nunchaku 1.0 (mencionado en el título con una huella de 3 GB), una extensión denominada PUSA y un nuevo scheduler de WanVideo, todo ello orquestado mediante ComfyUI y nodos personalizados de terceros.
+No hay arquitectura de modelo que describir. El repositorio es un registro documental de un episodio de la serie AI-KSK en el que se prueba un flujo de trabajo de generación de vídeo e imagen sobre ComfyUI utilizando modelos de terceros (Nunchaku 1.0, WanVideo y la extensión PUSA, según el título). El autor indica explícitamente que no ha entrenado esos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, porque el autor no entrena modelos. La única innovación técnica reseñable es de carácter metodológico: el repositorio conserva los ajustes reales, los puntos de fallo y los fotogramas supervivientes del flujo, de modo que un lector pueda reproducir el montaje asumiendo la deriva de versiones como causa probable de divergencias.
+El contenido del repositorio se limita a dos activos: un `README.md` con las notas del episodio y un `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV.to y serie). No se incluye ningún grafo de ComfyUI ejecutable, ni checkpoints, ni configuración de nodos. La model card señala que la deriva de versiones de nodos y modelos es la explicación por defecto cuando una reconstrucción se comporta de forma distinta a la mostrada en el vídeo.
 
 ## Capacidades
 
-- Registro escrito de un flujo de generación de vídeo e imagen en ComfyUI, con el brief original y el stack empleado.
-- Documentación de los puntos de fallo del pipeline, útil para diagnosticar problemas de reproducibilidad.
-- Publicación de fotogramas estáticos del resultado, sin redistribuir el vídeo de salida.
-- Enlaces al walkthrough en vídeo (Bilibili en chino, YouTube) y a un compañero escrito en DEV.to.
-- Fichero `episode.json` con anclas legibles por máquina para integración en índices o herramientas de la serie.
-- Cobertura bilingüe de la documentación en inglés y chino.
-- No ofrece tool calling, function calling, razonamiento multi-paso, visión ni audio por sí mismo: esas capacidades pertenecen a los modelos de terceros que el episodio utiliza.
+- El repositorio no implementa ninguna capacidad de inferencia por sí mismo; no es un modelo.
+- Documenta un flujo de trabajo de generación de vídeo e imagen en ComfyUI basado en modelos de terceros.
+- Proporciona enlaces a un walkthrough en vídeo (Bilibili en chino y YouTube) y a un artículo complementario en DEV.to.
+- Incluye notas sobre los puntos de fallo encontrados durante la ejecución del brief del episodio.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües propias, porque no es un modelo de lenguaje.
+- No se distribuye ningún grafo ejecutable ni pesos.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de vídeo en ComfyUI: un desarrollador puede seguir el walkthrough y reconstruir el montaje con Nunchaku 1.0, la extensión PUSA y el scheduler de WanVideo, usando las notas como referencia de ajustes y orden de nodos.
-- Diagnóstico de fallos en flujos de generación de vídeo: la sección de problemas conocidos sirve como atajo para identificar causas probables (deriva de versiones, dependencia de hardware) antes de invertir tiempo en depuración.
-- Documentación de experimentos internos: el formato de registro (brief, stack, fallos, fotogramas) es un patrón reutilizable para equipos que quieran publicar resultados reproducibles sin redistribuir pesos de terceros.
-- Formación y divulgación técnica: el material bilingüe (en/zh) con vídeo y artículo escrito encaja en programas de formación sobre herramientas de IA generativa open source.
-- Indexación automatizada de series técnicas: el fichero `episode.json` permite construir catálogos o asistentes que enlacen episodios, vídeos y artículos sin intervención manual.
-- Evaluación de stacks de vídeo antes de adoptarlos: las notas permiten estimar el esfuerzo de integración y los riesgos de versión de Nunchaku, PUSA y WanVideo en un entorno ComfyUI concreto.
+- Seguimiento de tutoriales de vídeo generativo en ComfyUI: un desarrollador puede leer las notas del episodio 60 como acompañamiento escrito del walkthrough para reconstruir el flujo de trabajo con Nunchaku 1.0, la extensión PUSA y el scheduler de WanVideo en su propia instancia de ComfyUI.
+- Diagnóstico de fallos en pipelines de vídeo: las notas documentan los puntos donde el flujo se rompió, lo que permite a otros usuarios comparar sus propios errores con los reportados y ahorrar tiempo de depuración.
+- Referencia de requisitos de memoria reducidos: el título indica una ejecución de Nunchaku 1.0 en 3 GB, lo que puede servir como punto de partida para quienes buscan desplegar modelos de vídeo en GPUs con VRAM limitada, aunque el repositorio no publica mediciones formales.
+- Punto de entrada a la serie AI-KSK: el `episode.json` enlaza el vídeo, el artículo de DEV.to y la serie completa, útil para lectores que quieran explorar episodios anteriores o posteriores.
+- Documentación de deriva de versiones: el repositorio advierte de que los resultados dependen del hardware y de las versiones de nodos y modelos, lo que lo convierte en una referencia para entender por qué una reconstrucción puede diferir del vídeo original.
+- Material de estudio sobre integración de modelos de terceros en ComfyUI: muestra cómo se estructura un registro reproducible de un experimento con modelos ajenos sin redistribuir pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio autor indica que no publica ninguna medida de wall-clock porque el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload, y que un número sin esos parámetros sería engañoso.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj ("wall-clock") con este repositorio, y que el rendimiento en ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de los modelos de terceros (Nunchaku 1.0 se menciona con una huella de 3 GB en el título, sin más detalle).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el autor advierte que lo mostrado en el walkthrough depende del hardware y de las versiones.
-- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no se distribuye grafo ejecutable.
-- Latencia y throughput: no disponibles; el autor declina publicar cifras sin parámetros de contexto.
+- No se especifican requisitos de hardware concretos en el repositorio.
+- El título del episodio menciona "Nunchaku 1.0 at 3GB", lo que sugiere una ejecución con huella de memoria de aproximadamente 3 GB, pero no se detalla la GPU utilizada, la resolución, el número de pasos ni la configuración de offload.
+- No se indica compatibilidad con GPUs de consumo (RTX 4090, etc.) ni con GPUs de centro de datos (A100, H100).
+- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) porque el repositorio no contiene un modelo desplegable; el flujo se ejecuta en ComfyUI con nodos personalizados.
+- No se publican latencias ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no existen alternativas directamente comparables en la información proporcionada. Como referencia cualitativa, podría situarse frente a otros repositorios de notas de episodios de la misma serie AI-KSK o frente a repositorios de flujos de ComfyUI que sí incluyen grafos ejecutables, pero no se dispone de datos de esos artefactos para construir una tabla rigurosa.
+No disponible. El repositorio no contiene un modelo entrenado y no hay alternativas comparables en la misma categoría, ya que se trata de un registro documental de un episodio de vídeo, no de un modelo de IA.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede ejecutarse, evaluarse con prompts ni compararse por parámetros o contexto.
-- No se distribuye ningún grafo de ComfyUI; la página no puede ejecutarse ni diferenciarse contra una instalación local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de software; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
-- Las direcciones de vídeo, disco y espejo se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- La licencia Apache-2.0 cubre únicamente las notas y los fotogramas del autor; los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios términos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
-- No hay garantía de que los pesos o nodos de terceros sigan disponibles o sean compatibles en el futuro.
-- No se han publicado métricas de rendimiento ni resultados cuantitativos del run.
+- El repositorio no es un modelo: no se puede ejecutar, evaluar ni comparar en términos de parámetros, contexto o benchmarks.
+- No se distribuye ningún grafo de ComfyUI ejecutable, por lo que no se puede ejecutar ni comparar con una configuración local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre únicamente las notas y fotogramas del repositorio; los modelos y herramientas de terceros discutidos (Nunchaku 1.0, WanVideo, extensión PUSA) tienen sus propias licencias, que el lector debe verificar antes de un uso comercial.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión; no afecta a la licencia del contenido, pero conviene tenerlo en cuenta al evaluar la independencia del material.
+- No se publican mediciones de rendimiento ni resultados reproducibles más allá del vídeo del walkthrough.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-60-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1VYAZZNEFK/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1vyaZznEFk/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=kXh5oiipbq0
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/nunchaku-10-at-3gb-pusa-extension-and-the-new-wanvideo-scheduler-23cd
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Artículo complementario en DEV.to: https://dev.to/ai-ksk/nunchaku-10-at-3gb-pusa-extension-and-the-new-wanvideo-scheduler-23cd
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

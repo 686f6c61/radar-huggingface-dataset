@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "CosmicMagnetar/CampusRelay",
+  "slug": "cosmicmagnetar-campusrelay",
+  "author": "CosmicMagnetar",
+  "url": "https://huggingface.co/CosmicMagnetar/CampusRelay",
+  "created_at": "2026-12-19T14:15:47.000Z",
+  "updated_at": "2026-12-19T14:27:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "facilities-triage",
+    "hinglish",
+    "en",
+    "hi",
+    "base_model:togethercomputer/Qwen3.5-4B",
+    "base_model:adapter:togethercomputer/Qwen3.5-4B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 169907160,
+  "storage_human": "170 MB",
+  "context_length": null,
+  "base_model": "togethercomputer/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

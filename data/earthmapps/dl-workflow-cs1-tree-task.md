@@ -2,62 +2,54 @@
 
 ## Resumen
 
-Tree-Task es una familia de detectores de objetos D-FINE-S publicada por earthmapps para la deteccion de plantas lenosas individuales en ortomosaicos de UAV (dron) de un paisaje de tierras secas del norte de Senegal. El modelo resuelve una tarea de teledeteccion muy concreta: identificar arboles y arbustos sobre imagenes aereas de muy alta resolucion, con una ventana de unos 5 metros de terreno por tesela a resolucion nativa. Se distribuye en tres variantes segun la entrada: solo RGB, solo multiespectral de cuatro bandas (verde, rojo, red edge e infrarrojo cercano) y la combinacion de ambos sensores.
+Tree-Task es un conjunto de detectores de objetos D-FINE-S ajustados para detectar plantas lenosas individuales en ortomosaicos capturados con drones (UAV) en un paisaje de tierras secas del norte de Senegal. Lo desarrolla earthmapps y forma parte del caso de estudio de árboles del preprint *From Application to Evidence: A Decision Workflow for Deep Learning in Remote Sensing*.
 
-La arquitectura es D-FINE-S, un detector de la familia D-FINE (Peng et al., 2025) afinado desde el checkpoint COCO `ustc-community/dfine-small-coco`. Los modelos RGB y multiespectral tienen 11,7 millones de parametros; la variante combinada, que usa un backbone por sensor y fusiona caracteristicas mediante atencion deformable, alcanza los 14,9 millones. El repositorio ocupa 1,9 GB e incluye 36 checkpoints (12 por variante) procedentes de validacion cruzada dejando fuera un area.
+El repositorio incluye tres variantes de entrada: RGB, multiespectral de cuatro bandas (verde, rojo, red edge y near infrared) y una variante combinada `rgb_ms` que procesa ambos sensores con un backbone independiente por sensor y fusiona sus características mediante atención deformable. Los modelos se entrenaron con validación cruzada leave-one-area-out sobre cuatro áreas (AOI7, AOI8, AOI9 y AOI10), con tres semillas por pliegue, lo que da 36 checkpoints en total.
 
-El interes practico del modelo esta en su caracter reproducible y en la documentacion exhaustiva de su protocolo experimental: cada checkpoint incluye configuracion y metricas, y los resultados se reportan por area retenida con media y desviacion tipica sobre tres semillas. Es un ejemplo de como publicar un modelo de teledeteccion con trazabilidad completa del flujo de decision, aunque su alcance geografico y temporal es muy limitado.
+Su relevancia radica en que publica métricas de precisión media y F1 por área retenida, junto con umbrales de confianza calibrados en validación, lo que permite evaluar de forma reproducible el rendimiento de un detector específico de teledetección frente a alternativas con backbone congelado como DINOv3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE-S (detector); variante `rgb_ms` con un backbone por sensor y fusion por atencion deformable |
+| Arquitectura | D-FINE-S (detector de objetos); en `rgb_ms`, un backbone por sensor con fusión por atención deformable |
 | Parametros totales | 11,7 M (`rgb`, `ms`); 14,9 M (`rgb_ms`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision); teselas de unos 5 m de terreno, 768 x 768 px en RGB |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | no aplica (modelo de vision) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (`model.safetensors`), con `config.json` y `metrics.json` por checkpoint |
-| Pipeline | object-detection |
-| Libreria | pytorch |
-| Dataset de entrenamiento | earthmapps/dl-workflow-cs1-tree-data |
-| Clases | 1 (tree) |
-| Tamano del repositorio | 1,9 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada por tesela de unos 5 m de terreno; 768 × 768 px en RGB, 544 × 544 px en AOI10) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-D-FINE-S es un detector denso basado en transformer con cabeza de deteccion, afinado desde el checkpoint COCO `ustc-community/dfine-small-coco` (licencia Apache 2.0). En la variante `rgb_ms` cada sensor dispone de su propio backbone y las caracteristicas se combinan en la misma posicion de terreno mediante atencion deformable, lo que permite alinear informacion RGB y multiespectral a pesar de que los pixeles multiespectrales son mayores. La entrada se procesa en teselas de unos 5 m de terreno a resolucion nativa, sin reescalado, con solapamiento del 50 % entre teselas que luego se fusionan en un unico mapa por area.
+Los modelos son detectores D-FINE-S (Peng et al., 2025) inicializados desde el checkpoint `ustc-community/dfine-small-coco` (Apache 2.0) y ajustados sobre ortomosaicos de UAV. En la variante `rgb_ms`, cada sensor dispone de su propio backbone y las características se combinan en la misma posición de terreno mediante atención deformable. La entrada son teselas de aproximadamente 5 m de terreno a resolución nativa, sin reescalado, con un 50 % de solapamiento en inferencia; las detecciones se fusionan en un mapa único por área.
 
-El entrenamiento usa AdamW con weight decay 0,0001, learning rate de 0,0002 para la cabeza y 0,0001 para el backbone, batch de 32 teselas y un maximo de 200 epocas con parada temprana tras 10 validaciones sin mejora. La aumentacion se limita a volteos aleatorios y rotaciones de 90 grados. Cada epoca incluye todas las teselas de entrenamiento con al menos un arbol y un numero igual de teselas sin arboles. No se realizo busqueda de hiperparametros: se usaron los valores publicados para D-FINE-S. Los checkpoints provienen de validacion cruzada dejando fuera un area (leave-one-area-out), con tres semillas por pliegue, lo que da 12 checkpoints por variante y 36 en total. Los datos de validacion son bloques de 75 m dentro de las tres areas de entrenamiento, separados de las teselas de entrenamiento por un buffer de 10 m.
+El entrenamiento emplea AdamW con weight decay 0,0001, learning rate de 0,0002 para la cabeza y 0,0001 para el backbone, batch de 32 teselas, aumento de datos con volteos aleatorios y rotaciones de 90°, hasta 200 épocas con parada temprana tras 10 validaciones sin mejora. Cada época incluye todas las teselas de entrenamiento con al menos un árbol y un número igual de teselas sin árboles. No se realizó búsqueda de hiperparámetros: se usaron los ajustes publicados de D-FINE-S. Los datos provienen del dataset `earthmapps/dl-workflow-cs1-tree-data`, con 3.366 registros de campo (2.546 árboles de referencia y 820 zonas de ignorar) sobre cuatro áreas voladas en abril de 2026 con un DJI Mavic 3 Multispectral.
 
 ## Capacidades
 
-- Deteccion de objetos de una sola clase (arbol) sobre ortomosaicos de UAV, devolviendo cajas con puntuacion de confianza.
-- Procesamiento de imagenes RGB de alta resolucion (768 x 768 px en RGB, 544 x 544 px en AOI10).
-- Procesamiento de imagenes multiespectrales de cuatro bandas (verde, rojo, red edge, infrarrojo cercano).
-- Fusion multimodal RGB + multiespectral en la variante `rgb_ms`, con alineacion de caracteristicas por atencion deformable.
-- Prediccion sobre teselas con solapamiento del 50 % y fusion en un mapa unico por area.
-- Umbral de confianza por ejecucion, seleccionado sobre el mapa de validacion y registrado en `metrics.json`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un detector de vision.
-- Capacidades multilingues: no aplica.
+- Detección de objetos de una sola clase (árbol) con cajas y puntuación de confianza.
+- Procesamiento de imágenes RGB, multiespectrales de cuatro bandas y combinación de ambos sensores.
+- Inferencia sobre teselas con solapamiento del 50 % y fusión de detecciones en un mapa por área.
+- Umbral de confianza por ejecución calibrado sobre el mapa de validación (registrado en `metrics.json`).
+- Validación cruzada leave-one-area-out con tres semillas por pliegue (12 checkpoints por entrada, 36 en total).
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni soporte multilingüe.
 
 ## Casos de uso
 
-- Inventario forestal y de vegetacion lenosa en zonas aridas: el modelo permite contar y localizar arboles y arbustos individuales sobre ortomosaicos de dron, sustituyendo el conteo manual en campo por un mapa de detecciones con cajas y confianza.
-- Monitorizacion de reforestacion y restauracion: comparando mapas de deteccion entre vuelos sucesivos en la misma area se puede estimar la supervivencia de plantaciones, siempre que se mantengan las condiciones de sensor y epoca.
-- Seguimiento de cubierta vegetal con sensores multiespectrales: la variante `ms` aprovecha el red edge y el infrarrojo cercano para discriminar vegetacion, lo que resulta util en paisajes donde el RGB solo ofrece poco contraste.
-- Investigacion en teledeteccion y aprendizaje profundo: los 36 checkpoints con configuracion y metricas documentadas permiten reproducir el protocolo de validacion cruzada por area y comparar con la variante de backbone congelado DINOv3.
-- Validacion de pipelines de adquisicion UAV: el modelo sirve como referencia para verificar que la preparacion de bandas, tamano de tesela y normalizacion de un nuevo vuelo coinciden con las condiciones de entrenamiento.
-- Docencia y formacion en flujos de trabajo de deep learning para observacion de la Tierra: el repositorio de codigo y la estructura de checkpoints facilitan explicar el ciclo completo desde la anotacion hasta la evaluacion por area retenida.
-- Analisis de cobertura en estudios ecologicos de pequeña escala: para areas de paisaje similar y misma temporada, la variante `rgb_ms` ofrece el mejor equilibrio entre precision media (0,848) y F1 (0,787) de las tres variantes.
+- Inventario forestal en tierras secas: el modelo detecta plantas lenosas individuales en ortomosaicos de UAV, permitiendo contar y localizar árboles en áreas de estudio con precisión media entre 0,735 y 0,920 según área e entrada.
+- Seguimiento multitemporal de vegetación: al procesar vuelos repetidos de la misma zona con la misma configuración de entrada, se pueden comparar mapas de detección entre campañas para estimar cambios en la cobertura arbórea.
+- Evaluación comparativa de sensores: las tres variantes (`rgb`, `ms`, `rgb_ms`) permiten cuantificar la ganancia de añadir bandas multiespectrales o de fusionar sensores; en los resultados publicados, `rgb_ms` obtiene la mejor precisión media agregada (0,848).
+- Línea base para investigación en teledetección: sirve como referencia task-specific frente a modelos de fundación con backbone congelado como DINOv3 (`earthmapps/dl-workflow-cs1-tree-fm`).
+- Apoyo a la gestión de recursos naturales: los mapas de detección con umbral calibrado pueden alimentar informes de densidad arbórea en paisajes semiáridos, siempre que se verifiquen los recuentos en cada nueva área.
+- Integración en pipelines de procesamiento de ortomosaicos: el código del repositorio prepara las teselas con el orden de bandas, tamaño y normalización exactos del entrenamiento, lo que facilita su uso en flujos automatizados de análisis de vuelos.
 
 ## Benchmarks y rendimiento
 
-Resultados por area retenida sobre el mapa fusionado, media ± desviacion tipica sobre tres semillas, extraidos de `metrics.json`.
+Resultados por árbol sobre el mapa fusionado del área retenida, media ± desviación estándar sobre tres semillas (de `metrics.json`):
 
-| Entrada | Area retenida | Average precision | F1-score |
+| Entrada | Área retenida | Average precision | F1-score |
 |---|---|---|---|
 | rgb | AOI7 | 0,899 ± 0,008 | 0,848 ± 0,009 |
 | rgb | AOI8 | 0,841 ± 0,007 | 0,809 ± 0,003 |
@@ -75,41 +67,40 @@ Resultados por area retenida sobre el mapa fusionado, media ± desviacion tipica
 | rgb_ms | AOI10 | 0,818 ± 0,012 | 0,735 ± 0,006 |
 | rgb_ms | todas | 0,848 | 0,787 |
 
-El F1-score corresponde al umbral de confianza seleccionado sobre el mapa de validacion de cada ejecucion. La model card remite al preprint para el analisis de diferencias entre entradas con sus intervalos.
+El F1-score se calcula con el umbral de confianza seleccionado sobre el mapa de validación de cada ejecución.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 11,7-14,9 M de parametros el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer, pero el consumo real depende del tamano de tesela y del batch.
-- GPU recomendadas: cualquier GPU con suficiente memoria para procesar teselas de 768 x 768 px; no se especifican modelos concretos en la documentacion.
-- Cabe en GPU consumer: si, por el reducido numero de parametros; no se detalla el minimo exacto.
-- Opciones de despliegue: carga mediante `safetensors.torch.load_file` y el codigo del repositorio GitHub (`cs1_multispectral_drone/`), con `snapshot_download` de `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 11,7 M y 14,9 M de parámetros, el modelo es muy ligero y cabe con holgura en GPUs de consumo.
+- GPU recomendadas: no se especifican en la documentación; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería ser suficiente.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con varios GB de VRAM.
+- Opciones de despliegue: el repositorio de GitHub (`cs1_multispectral_drone/`) proporciona el código de carga y preprocesado con PyTorch y safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto / tesela | Rendimiento | Licencia |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| earthmapps/dl-workflow-cs1-tree-task (este) | 11,7-14,9 M | RGB, MS o ambos | unos 5 m de terreno por tesela | AP 0,822-0,848; F1 0,772-0,787 | CC BY 4.0 |
-| earthmapps/dl-workflow-cs1-tree-fm | no disponible | RGB, MS o ambos | misma preparacion | no disponible en esta ficha | no disponible |
-| D-FINE-S COCO (`ustc-community/dfine-small-coco`) | 11,7 M (aprox.) | RGB | deteccion generica COCO | no comparable (otra tarea) | Apache 2.0 |
+| Tree-Task (este) | 11,7 M (`rgb`, `ms`); 14,9 M (`rgb_ms`) | Teselas de ~5 m; 768 × 768 px RGB | AP 0,822–0,848 agregada | cc-by-4.0 | Hugging Face + GitHub |
+| earthmapps/dl-workflow-cs1-tree-fm | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| D-FINE-S COCO (checkpoint base) | no disponible en la información | no disponible | no disponible | Apache 2.0 | `ustc-community/dfine-small-coco` |
 
-La model card indica que la comparacion directa relevante es con `earthmapps/dl-workflow-cs1-tree-fm`, que usa la misma cabeza de deteccion sobre un backbone DINOv3 congelado; los resultados de esa comparacion estan en el preprint y no se reproducen aqui.
+La comparación detallada con el modelo de backbone DINOv3 congelado se remite al preprint del autor, cuyos enlaces no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado en cuatro areas de un unico paisaje, en una sola temporada (abril de 2026, estacion seca) y con un unico dron (DJI Mavic 3 Multispectral); no se ha probado en otros paisajes, estaciones ni sensores.
-- La referencia son las plantas lenosas visibles en al menos una imagen por los anotadores, no todas las plantas del area, lo que puede infravalorar el recuento real.
-- En el umbral seleccionado sobre validacion, los mapas contenian demasiados pocos arboles en tres de las cuatro areas retenidas, llegando al 63-66 % de los arboles de referencia en AOI10; conviene revisar los recuentos en cada area nueva.
-- La preparacion de la entrada debe replicar exactamente la de entrenamiento (orden de bandas, tamano de tesela y normalizacion); el codigo del repositorio lo gestiona, pero un error en este paso invalida las predicciones.
-- Riesgo de alucinacion en el sentido de falsos positivos y falsos negativos en zonas con vegetacion similar o con sombras; no se documentan analisis de sesgo especificos.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero conviene verificar las condiciones de los datos de origen y del checkpoint base Apache 2.0.
-- No es un modelo generativo ni conversacional: no admite instrucciones en lenguaje natural ni razonamiento multi-paso.
+- Entrenados y evaluados en cuatro áreas de un único paisaje, en una sola estación (abril de 2026, estación seca) y con un único dron (DJI Mavic 3 Multispectral); no se han probado en otros paisajes, estaciones o sensores.
+- La referencia son las plantas lenosas visibles en al menos una imagen para los anotadores, no todas las plantas del área.
+- Con el umbral seleccionado en validación, los mapas contuvieron demasiados pocos árboles en tres de las cuatro áreas retenidas (hasta el 63–66 % de los árboles de referencia en AOI10); es necesario comprobar los recuentos en cada nueva área.
+- Las entradas deben prepararse exactamente como en entrenamiento: orden de bandas, tamaño de tesela y normalización; el código del repositorio realiza esta preparación.
+- Licencia cc-by-4.0: permite uso comercial con atribución, pero conviene verificar los términos completos antes de desplegar.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/earthmapps/dl-workflow-cs1-tree-task
 - Dataset: https://huggingface.co/datasets/earthmapps/dl-workflow-cs1-tree-data
 - Modelo comparativo con backbone DINOv3: https://huggingface.co/earthmapps/dl-workflow-cs1-tree-fm
-- Codigo: https://github.com/earthmapps/dl4rs-decision-workflow (carpeta `cs1_multispectral_drone/`)
-- Checkpoint base D-FINE-S COCO: `ustc-community/dfine-small-coco` (referenciado en la model card)
-- Preprint: enlace pendiente en la model card (TODO(preprint link))
+- Código: https://github.com/earthmapps-io/dl4rs-decision-workflow (carpeta `cs1_multispectral_drone/`)
+- Checkpoint base: `ustc-community/dfine-small-coco` (referencia en `config.json`)
+- Preprint: enlace no disponible (marcado como TODO en la model card)

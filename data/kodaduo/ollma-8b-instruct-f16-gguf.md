@@ -2,50 +2,50 @@
 
 ## Resumen
 
-`kodaduo/Ollma-8B-Instruct-F16-GGUF` es la version en formato GGUF de un adaptador LoRA (PEFT) denominado `kodaduo/Ollma-8B-Instruct`, orientado a generacion de texto en uzbeko e ingles. El adaptador se construyo sobre una base de la familia Llama 3.1 (8B) mediante entrenamiento LoRA con Unsloth, y despues se convirtio a GGUF usando el espacio `gguf-my-lora` de ggml.ai para su uso con llama.cpp.
+Ollma-8B-Instruct-F16-GGUF es la distribucion en precision completa (16 bits, formato GGUF) del modelo kodaduo/Ollma-8B-Instruct, un modelo de lenguaje bilingue uzbeko-ingles de 8.030 millones de parametros desarrollado por kodaduo. Se construye sobre la arquitectura Llama 3.1 8B Instruct y parte del modelo uzlm/alloma-8B-Instruct, afinado con Unsloth para tareas de instruccion conversacional.
 
-El modelo resuelve el problema de disponer de un asistente conversacional en uzbeko, un idioma con escasa cobertura en modelos abiertos mainstream. Su relevancia practica radica en que el formato GGUF permite ejecutar el adaptador junto al modelo base en CPU o GPU de consumo mediante llama.cpp, sin necesidad de infraestructura de entrenamiento ni de frameworks PEFT en tiempo de inferencia.
+El repositorio publica los pesos fusionados sin cuantizar en F16 (aproximadamente 16,1 GB), pensados para inferencia de maxima fidelidad o para recuantizacion local en formatos como Q8_0, Q5_K_M o Q4_K_M. Para despliegue ligero en 4 bits (unos 4,9 GB) el autor remite al repositorio principal kodaduo/Ollma-8B-Instruct.
 
-El repositorio ocupa 0,2 GB, lo que corresponde al propio adaptador convertido, no a los pesos completos del modelo base. La ficha se limita a los datos publicados: no hay informacion sobre volumen de entrenamiento, benchmarks ni hiperparametros.
+Su relevancia radica en cubrir una laguna poco atendida: modelos de instruccion de tamano 8B con soporte nativo de uzbeko, un idioma con recursos escasos en modelos abiertos, manteniendo compatibilidad con el ecosistema Llama 3.1 y con Ollama. La licencia es la Meta Llama 3.1 Community License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Llama 3.1 8B) con adaptador LoRA; convertido a GGUF |
-| Parametros totales | No disponible (el recuento del repo es de 0,2 GB y corresponde al adaptador, no al modelo completo) |
+| Arquitectura | Transformer decoder-only basada en Llama 3.1 8B Instruct |
+| Parametros totales | 8.030.269.504 (8,03B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Llama 3.1, no confirmada en la model card) |
-| Tipos de cuantizacion | F16 (GGUF); otras cuantizaciones no disponibles |
-| Idiomas soportados | Uzbeko (`uz`), ingles (`en`) |
-| Licencia | Llama 3.1 (llama3.1) |
-| Formato de pesos | GGUF (adaptador LoRA en formato GGUF, F16) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | F16 (publicado); recuantizable a Q8_0, Q5_K_M, Q4_K_M |
+| Idiomas soportados | Uzbeko (uz), ingles (en) |
+| Licencia | Llama 3.1 Community License (llama3.1) |
+| Formato de pesos | GGUF (F16, pesos fusionados) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con Unsloth sobre `kodaduo/Ollma-8B-Instruct`, que a su vez se apoya en un modelo base de la familia Llama 3.1 de 8.000 millones de parametros. La model card no detalla la arquitectura interna del adaptador (rango LoRA, modulos objetivo, alpha) ni el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO.
+La arquitectura subyacente es la de Llama 3.1 8B Instruct, un transformer decoder-only con atencion por grupos (GQA) y 8.030 millones de parametros. El modelo parte de uzlm/alloma-8B-Instruct, una variante ya adaptada al uzbeko sobre la base de Llama 3.1, y fue afinado para instrucciones mediante Unsloth, una libreria de entrenamiento eficiente en memoria.
 
-La innovacion tecnica relevante es el flujo de conversion: el adaptador PEFT se transforma a GGUF mediante el espacio `gguf-my-lora` de ggml.ai, de modo que puede cargarse dinamicamente sobre los pesos base en llama.cpp con los parametros `--lora`. Esto permite distribuir el ajuste en uzbeko como un fichero pequeno (0,2 GB) en lugar de republicar los 8B parametros completos.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio proceso de afinado con Unsloth. Este repositorio concreto no contiene un nuevo entrenamiento: es una conversion y fusion de los pesos del modelo base a GGUF en precision F16.
 
 ## Capacidades
 
-- Generacion de texto en uzbeko e ingles, con estilo instructivo (el nombre del adaptador incluye `Instruct`).
-- Conversacion multi-turno como asistente, siempre que el modelo base Llama 3.1 proporcione la ventana de contexto.
-- Razonamiento y generacion de codigo heredados del modelo base, aunque no hay evaluacion publicada que lo confirme para este adaptador.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la model card; depende del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente para este adaptador.
-- Capacidades multilingues limitadas a uzbeko e ingles segun los metadatos.
-- No se documentan modos especiales (thinking, vision, audio).
+- Generacion de texto conversacional en uzbeko e ingles, con formato de instruccion (instruct).
+- Razonamiento y respuesta a preguntas en los dos idiomas soportados.
+- Generacion de codigo y matematicas heredadas de la base Llama 3.1 8B Instruct, aunque no se documenta su calidad en uzbeko.
+- Soporte multilingue limitado a uzbeko e ingles; no se declaran otros idiomas.
+- Compatibilidad con el pipeline de text-generation y con endpoints compatibles (tag endpoints_compatible).
+- Ejecucion local sencilla mediante Ollama (ollama run hf.co/kodaduo/Ollma-8B-Instruct-F16-GGUF).
+- No se documenta soporte explicito de tool calling, function calling, agentes, modo thinking, vision ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional en uzbeko: el adaptador se carga sobre el modelo base en llama.cpp y atiende consultas en uzbeko con respuestas en el mismo idioma, cubriendo un hueco que los modelos abiertos generalistas rara vez ofrecen.
-- Traduccion y localizacion uzbeko-ingles: util para traducir documentacion tecnica o contenidos de producto entre ambos idiomas usando un unico modelo con LoRA activado.
-- Atencion al cliente regional: despliegue en servidor llama.cpp (`llama-server --lora`) para gestionar conversaciones multi-turno en uzbeko en entornos con recursos limitados.
-- Generacion de contenido en uzbeko: redaccion de descripciones de producto, correos o publicaciones para mercados de Asia Central.
-- Prototipado en estaciones de trabajo sin GPU dedicada: al ser un adaptador GGUF pequeno, puede combinarse con pesos base cuantizados y ejecutarse en CPU.
-- Investigacion sobre LoRA multilingue: el repositorio sirve como ejemplo reproducible de conversion PEFT a GGUF y de ajuste de bajo rango para un idioma de bajos recursos.
-- Educacion y pruebas de concepto: evaluar la calidad del uzbeko generado por un Llama 3.1 ajustado sin necesidad de entrenar desde cero.
+- Atencion al cliente en uzbeko: el modelo puede gestionar conversaciones multi-turno en uzbeko e ingles, lo que lo hace adecuado para servicios de soporte dirigidos a usuarios uzbekoparlantes donde los modelos abiertos habituales rinden mal en ese idioma.
+- Generacion de contenido localizado: redaccion de textos, descripciones de producto y comunicaciones internas en uzbeko, aprovechando el afinado de instruccion sobre una base ya adaptada al idioma.
+- Asistentes conversacionales autoalojados: despliegue con Ollama en infraestructura propia para organizaciones que necesitan un asistente bilingue sin depender de APIs externas.
+- Recuantizacion y ajuste de precision: al publicarse en F16, sirve como punto de partida para generar versiones Q8_0, Q5_K_M o Q4_K_M adaptadas a las restricciones de memoria de cada entorno.
+- Investigacion en PLN de bajos recursos: base para experimentos de evaluacion y ajuste fino en uzbeko, con pesos abiertos y licencia Llama 3.1.
+- Traduccion y reformulacion asistida uz-en: tareas de traduccion o parafraseo entre uzbeko e ingles en flujos de trabajo internos, con la cautela de que no se han publicado benchmarks de traduccion.
+- Prototipado de aplicaciones de texto: integracion en pipelines de generacion de texto mediante la libreria gguf y servidores compatibles, gracias a su formato estandar.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador aislado; el consumo real depende del modelo base Llama 3.1 8B sobre el que se cargue. Como referencia general de la familia 8B, la inferencia en F16 ronda los 16 GB de VRAM y en cuantizaciones de 4 bits alrededor de 5-6 GB, pero estos valores no estan confirmados en la model card.
-- GPU recomendadas: no especificadas por el autor. Para el modelo base de 8B son habituales A100, H100, L40S o RTX 4090; el adaptador en si ocupa 0,2 GB.
-- GPU de consumo: el adaptador cabe en cualquier GPU; la viabilidad depende del modelo base cuantizado (por ejemplo, Q4_K_M en tarjetas de 8 GB).
-- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server` con `--lora`), segun la model card. No se documentan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en F16: aproximadamente 16,1 GB de pesos, por lo que se necesitan del orden de 18-20 GB de VRAM para cargar el modelo completo con margen para el contexto.
+- GPU recomendadas para F16: A100 40GB, H100, L40S, RTX A6000 (48 GB) o RTX 4090 (24 GB, con contexto moderado).
+- Cabe en GPU de consumo: si en RTX 4090 (24 GB) en F16 con contexto limitado; en GPUs de 16 GB o menos no cabe en F16 y requiere recuantizacion (el autor indica unos 4,9 GB en 4 bits en el repositorio principal).
+- Opciones de despliegue: Ollama (via hf.co/kodaduo/Ollma-8B-Instruct-F16-GGUF), llama.cpp y cualquier runtime compatible con GGUF; no se documenta soporte de vLLM o TGI para este formato.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| kodaduo/Ollma-8B-Instruct-F16-GGUF | Adaptador LoRA sobre base 8B | No disponible | uz, en | Llama 3.1 | GGUF (LoRA F16) |
-| kodaduo/Ollma-8B-Instruct | Adaptador LoRA sobre base 8B | No disponible | uz, en | Llama 3.1 | PEFT |
-| Llama 3.1 8B Instruct (base) | 8B | No disponible en esta ficha | Multilingue (incluye uzbeko parcial) | Llama 3.1 | Safetensors, GGUF |
+| Ollma-8B-Instruct-F16-GGUF | 8,03B | No disponible | uz, en | Llama 3.1 Community | GGUF F16 |
+| Llama 3.1 8B Instruct | 8,03B | 128K (segun documentacion de Meta) | Multilingue (8 idiomas oficiales, sin uzbeko) | Llama 3.1 Community | safetensors, GGUF |
+| kodaduo/Ollma-8B-Instruct (4 bits) | 8,03B | No disponible | uz, en | Llama 3.1 Community | GGUF cuantizado (~4,9 GB) |
 
-No se dispone de datos de rendimiento comparado ni de otros adaptadores uzbekos equivalentes en la informacion proporcionada.
+El modelo se diferencia de Llama 3.1 8B Instruct original por el soporte afinado de uzbeko, ausente en la lista oficial de idiomas de Meta. Frente a la version cuantizada del mismo autor, este repositorio prioriza fidelidad de inferencia a costa de un tamano de 16,1 GB. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene unicamente el adaptador LoRA en GGUF; no es un modelo autonomo y requiere cargar los pesos base Llama 3.1 8B compatibles.
-- No hay benchmarks publicados, por lo que la calidad en uzbeko no esta cuantificada.
-- Sesgos conocidos: no documentados; hereda los del modelo base Llama 3.1.
-- Riesgo de alucinacion: no evaluado para este adaptador; es un riesgo inherente a los modelos de 8B.
-- Cobertura linguistica limitada a uzbeko e ingles segun los metadatos; el rendimiento en otros idiomas no esta garantizado.
-- Licencia Llama 3.1: impone condiciones de uso (politica de uso aceptable, atribucion y umbrales para uso comercial a gran escala); es necesario revisar los terminos antes de produccion.
-- El recuento de parametros del repo no esta verificado y no debe usarse para estimar VRAM.
-- El autor no documenta hiperparametros de entrenamiento, dataset ni proceso de evaluacion, lo que dificulta reproducir o auditar el ajuste.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de Llama 3.1 y de un corpus en uzbeko, es previsible que herede sesgos de ambas fuentes.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo de 8B, puede generar contenido incorrecto, especialmente en uzbeko, donde los datos de entrenamiento son mas escasos.
+- Limitaciones de contexto e idioma: solo se declaran uzbeko e ingles; el rendimiento en otros idiomas no esta garantizado. La longitud de contexto no se especifica en la ficha, aunque la arquitectura base Llama 3.1 soporta ventanas largas.
+- Restricciones de licencia: la Meta Llama 3.1 Community License impone condiciones para uso comercial (incluido un umbral de usuarios mensuales activos y obligaciones de atribucion); es necesario revisar sus terminos antes de un despliegue en produccion.
+- Caveat de produccion: el formato F16 exige aproximadamente 16,1 GB solo de pesos, lo que limita su despliegue en hardware de consumo; para produccion en GPUs pequenas conviene recuantizar o usar la version de 4 bits.
+- El repositorio tiene un uso muy bajo (331 descargas, 1 like) y no cuenta con evaluaciones independientes publicadas, por lo que su calidad en tareas criticas no esta validada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kodaduo/Ollma-8B-Instruct-F16-GGUF
-- Adaptador original: https://huggingface.co/kodaduo/Ollma-8B-Instruct
-- Espacio GGUF-my-lora: https://huggingface.co/spaces/ggml-org/gguf-my-lora
-- Documentacion de llama.cpp server: https://github.com/ggerganov/llama.cpp/blob/master/examples/server/README.md
+- Repositorio Hugging Face: https://huggingface.co/kodaduo/Ollma-8B-Instruct-F16-GGUF
+- Modelo base: https://huggingface.co/kodaduo/Ollma-8B-Instruct
+- Modelo de origen citado en la model card: uzlm/alloma-8B-Instruct (sin URL directa en la informacion proporcionada)
+- Ejecucion con Ollama: `ollama run hf.co/kodaduo/Ollma-8B-Instruct-F16-GGUF`

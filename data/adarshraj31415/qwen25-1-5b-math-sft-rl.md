@@ -2,89 +2,97 @@
 
 ## Resumen
 
-`Adarshraj31415/qwen25-1.5b-math-sft-rl` es un checkpoint derivado de `Qwen/Qwen2.5-1.5B` (1.540 millones de parametros) obtenido mediante un pipeline de post-entrenamiento en dos etapas orientado a razonamiento matematico: primero un ajuste supervisado (SFT) de parametros completos sobre 3.500 ejemplos disjuntos de GSM8K durante 2 epocas, y despues un entrenamiento por refuerzo con GRPO implementado en PyTorch puro sobre 3.973 ejemplos no vistos de GSM8K (200 pasos con G=8 rollouts por prompt).
+`Adarshraj31415/qwen25-1.5b-math-sft-rl` es un checkpoint derivado de `Qwen/Qwen2.5-1.5B` (1.54B parametros) que documenta un pipeline completo de post-entrenamiento en dos etapas: SFT supervisado de matematicas sobre 3.500 problemas de GSM8K y, a continuacion, RL con GRPO verificable implementado en PyTorch puro (200 pasos, G=8, 12.800 rollouts). El autor publica tanto los pesos como los resultados intermedios y las curvas de entrenamiento, con un coste total declarado de 47,5 minutos en una RTX Pro 6000 (96 GB) y aproximadamente 2,17 USD.
 
-El objetivo declarado es demostrar un pipeline reproducible de "Base -> Math SFT -> RL verificable" con evaluacion en cada etapa frente al modelo base en GSM8K (1.319 problemas), SVAMP fuera de distribucion (300) y MATH-500 fuera de distribucion (500). Se trata de un experimento de investigacion de un autor individual, no de un modelo de produccion: la model card indica que la seccion de resultados se poblara automaticamente cuando termine el pipeline en una RTX PRO 6000, por lo que no hay metricas publicadas en la informacion disponible.
+El objetivo del experimento es demostrar que un modelo base de 1,5B puede alcanzar en zero-shot el rendimiento de un prompt 4-shot del base original generando entre 3 y 6 veces menos tokens. Sobre GSM8K completo (1.319 problemas), el pipeline pasa del 3,34% zero-shot del base al 59,29% tras SFT y al 64,97% tras GRPO, frente al 65,20% del base en 4-shot. Tambien mejora en dos conjuntos fuera de distribucion no usados en entrenamiento: SVAMP (69,33% a 70,67%) y MATH-500 (22,60% a 25,00%).
 
-Su relevancia es metodologica: documenta de forma modular el codigo de SFT con enmascarado de prompt, GRPO sin critico con normalizacion de tokens tipo Dr. GRPO y penalizacion KL k3 de Schulman, y un verificador matematico exacto con recompensa +1,0 por acierto y +0,2 por formato. La arquitectura subyacente es la del Qwen2.5-1.5B original (transformer decoder-only denso), con etiquetas think en el formato de salida.
+La relevancia practica es doble: por un lado, ofrece una receta reproducible y de bajo coste de RL verificable sin red critica; por otro, el checkpoint resultante es un modelo pequeno (1,54B) con formato de razonamiento consistente, adecuado para despliegue en GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen/Qwen2.5-1.5B) |
-| Parametros totales | 1,54 mil millones (1.54B segun la model card) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B) |
+| Parametros totales | 1,54B (1.54B segun la model card) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
 | Tipos de cuantizacion | No disponible en la informacion proporcionada |
 | Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | No disponible en la informacion proporcionada |
-| Formato de pesos | No disponible en la informacion proporcionada (checkpoints de PyTorch generados por el pipeline) |
+| Formato de pesos | No disponible en la informacion proporcionada (el repo figura con 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-1.5B` en estado pretrained (Stage 0) y aplica dos etapas secuenciales. La Stage 1 es un SFT de parametros completos sobre 3.500 ejemplos de entrenamiento de GSM8K disjuntos de los de evaluacion, durante 2 epocas, con enmascarado del prompt y un formato de salida limpio consistente en etiquetas think seguidas de `#### <answer>`, con eliminacion de los calculos intermedios marcados como `<<calc>>`. La Stage 2 es un GRPO implementado en PyTorch puro sin modelo critico, con PPO recortado, normalizacion de tokens al estilo Dr. GRPO y divergencia KL k3 de Schulman, entrenado 200 pasos con G=8 rollouts por prompt sobre 3.973 ejemplos de GSM8K no vistos en las etapas anteriores.
+El modelo parte de `Qwen/Qwen2.5-1.5B`, un transformer decoder-only denso de 1,54B parametros. El post-entrenamiento se divide en dos fases. La **Stage 1 (Math SFT)** es un ajuste completo de parametros sobre 3.500 problemas de GSM8K (split disjunto del de RL), 2 epocas y learning rate 2e-5; se eliminan las etiquetas sinteticas de calculo y se fuerza el formato de salida con etiquetas think seguidas de `#### <answer>`, enmascarando los tokens de prompt con -100 en la perdida.
 
-La funcion de recompensa es verificable y exacta: +1,0 si la respuesta final coincide con la solucion de referencia y +0,2 adicional por cumplir el formato esperado. El repositorio incluye codigo modular (`prompts.py`, `data.py`, `train_sft.py`, `train_grpo.py`, `eval.py`, `plot_results.py`, `upload_hub.py`), pruebas unitarias en CPU para el verificador, las mascaras, las ventajas y la KL k3, y un script de lanzamiento end-to-end para RTX PRO 6000. No se documentan innovaciones de arquitectura propias: las innovaciones son de procedimiento (pipeline reproducible y verificador exacto).
+La **Stage 2 (GRPO RL)** se implementa en unas 250 lineas de PyTorch puro, sin framework de RL externo. Se usan 3.973 problemas de GSM8K no vistos en SFT, 200 pasos con 8 prompts por paso y G=8 rollouts por prompt (12.800 rollouts totales). La recompensa es verificable: +1,0 por coincidencia exacta, por fraccion o por equivalencia SymPy, mas +0,2 por cumplimiento de formato. Las ventajas son relativas al grupo, `A_i = (r_i - mean) / (std + eps)`, sin red critica; se aplica surrogate recortado de PPO (eps=0,2, 2 epocas), normalizacion por tokens de Dr. GRPO y KL Schulman k3 con beta=0,04. Entre los detalles de sistemas destacan el enmascarado de completions con EOS primero cuando `pad_token_id == eos_token_id`, el calculo de `gather - logsumexp` en fp32 por micro-lotes para evitar OOM en los logits, y la alternancia automatica de KV-cache y gradient checkpointing entre rollouts y backward.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico de tipo cadena de pensamiento, con etiquetas think en la salida.
-- Resolucion de problemas aritmeticos de varios pasos del estilo GSM8K, con respuesta final tras `####`.
-- Formato de salida estructurado y verificable, incentivado explicitamente por la recompensa de formato (+0,2).
-- Evaluacion fuera de distribucion en SVAMP y MATH-500, segun el diseno del pipeline.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso fuera del dominio matematico.
+- Generacion de texto y razonamiento matematico de tipo cadena de pensamiento, con salida estructurada en etiquetas think y respuesta final tras `####`.
+- Resolucion de problemas aritmeticos de primaria (GSM8K, SVAMP) y de competicion (MATH-500), con formato zero-shot consistente (98,9% de tasa de formato en GSM8K tras GRPO).
+- Razonamiento multi-paso en un unico turno, con longitud media de generacion de 108,9 tokens en GSM8K y 186,0 en MATH-500.
+- Parada limpia en EOS, lo que reduce drasticamente el consumo de tokens frente al base sin ajustar.
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes, vision, audio ni modo thinking explicito adicional.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de vision, audio ni modo thinking configurable mas alla de las etiquetas think del formato de entrenamiento.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de post-entrenamiento: el checkpoint sirve como referencia reproducible para comparar SFT frente a SFT+GRPO en un modelo de 1,5B, con splits disjuntos de GSM8K y evaluacion en SVAMP y MATH-500.
-- Investigacion academica en RL verificable: el codigo de GRPO en PyTorch puro, sin critico y con KL k3, es reutilizable para experimentos de razonamiento con recompensas programaticas en dominios donde existe un verificador exacto.
-- Docencia y formacion tecnica: el repositorio incluye una guia de teoria con derivaciones y 12 preguntas de entrevista, util para explicar SFT con enmascarado de prompt, ventajas de GRPO y normalizacion de tokens.
-- Prototipado de tutores matematicos de bajo coste: un modelo de 1,5B cabe en GPU de consumo y puede servir para generar soluciones paso a paso de problemas aritmeticos en entornos de prueba, siempre que se valide la exactitud de la respuesta final.
-- Generacion de datos sinteticos de razonamiento: las trazas con etiquetas think y respuesta final pueden usarse como datos de destilacion o para aumentar conjuntos de entrenamiento matematico, filtrando por el verificador exacto.
-- Base para experimentos de cuantizacion y despliegue ligero: al derivar de Qwen2.5-1.5B, es un candidato para probar tecnicas de cuantizacion y motores de inferencia en hardware modesto, aunque el autor no publica artefactos cuantizados.
-- Comparativa de etapas en un mismo pipeline: los checkpoints intermedios (base, SFT, GRPO) permiten analizar el impacto aislado de cada etapa en el rendimiento fuera de distribucion.
+- **Tutoria matematica automatizada en espanol o ingles**: el modelo genera una cadena de razonamiento breve (en torno a 100-110 tokens en problemas de primaria) seguida de una respuesta final marcada, lo que facilita extraer la solucion de forma programatica en un backend educativo.
+- **Evaluacion de pipelines de RL verificable**: el repositorio incluye el codigo de GRPO en PyTorch puro y los splits disjuntos de SFT y RL, por lo que sirve como referencia reproducible para investigar recompensas verificables sin infraestructura de RL pesada.
+- **Generacion de datos sinteticos de razonamiento**: con una tasa de formato del 98,9% y respuestas verificables, el checkpoint puede usarse para producir trazas de solucion etiquetadas que alimenten el entrenamiento de modelos mayores.
+- **Clasificacion y resolucion de problemas aritmeticos en lotes**: al caber en GPU de consumo y generar pocos tokens, es viable procesar miles de problemas por hora en tareas de correccion automatica o validacion de enunciados.
+- **Prototipado de asistentes de calculo en entornos con recursos limitados**: el modelo de 1,54B puede desplegarse en una sola GPU de gama media para demos internas de resolucion de problemas paso a paso.
+- **Investigacion sobre el "SFT tax"**: el checkpoint y sus resultados intermedios permiten estudiar como el RL con recompensa verificable recupera la degradacion de distribucion introducida por el SFT (por ejemplo, respuestas enteras en problemas con fracciones en MATH-500).
+- **Benchmarking de tecnicas de RL sin critico**: util para comparar GRPO, Dr. GRPO y variantes de normalizacion de KL sobre una linea base pequena y bien documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la seccion de resultados se poblara automaticamente tras completar el pipeline en una RTX PRO 6000, y el unico dato de evaluacion es el diseno experimental: GSM8K con 1.319 problemas, SVAMP fuera de distribucion con 300 y MATH-500 fuera de distribucion con 500, evaluados en las tres etapas (base, SFT y GRPO).
+| Etapa | Modo | GSM8K (n=1.319) | SVAMP OOD (n=300) | MATH-500 OOD (n=500) | Tasa de formato GSM8K | Tokens medios (GSM8K / SVAMP) |
+|---|---|---|---|---|---|---|
+| Base Qwen2.5-1.5B | 0-shot | 3,34% (44) | 7,33% (22) | 1,20% (6) | 8,5% | 173,2 / 104,0 |
+| Base Qwen2.5-1.5B | 4-shot | 65,20% (860) | 72,00% (216) | 27,20% (136) | 99,8% | 323,9 / 382,3 |
+| + Math SFT | 0-shot | 59,29% (782) | 69,33% (208) | 22,60% (113) | 99,6% | 97,6 / 54,5 |
+| + GRPO RL (200 pasos, G=8) | 0-shot | 64,97% (857) | 70,67% (212) | 25,00% (125) | 98,9% | 108,9 / 61,8 |
+| Delta GRPO vs. SFT | 0-shot | +5,68% (+75) | +1,34% (+4) | +2,40% (+12) | -0,7% | +11,3 / +7,3 |
+
+Dinamica de entrenamiento declarada: la precision online en ventanas de 20 pasos sube de 63,7% (paso 20) a 74,3% (paso 160, con pico de media movil de 15 pasos en torno al 77%), la KL Schulman k3 permanece acotada entre 0,0005 y 0,0065, y la longitud media de razonamiento crece de 97,6 a 108,9 tokens en GSM8K y de 174,2 a 186,0 en MATH-500.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo denso de 1,54B, la inferencia en FP16 requiere del orden de 3-4 GB de VRAM, y en cuantizacion de 8 o 4 bits aproximadamente 2-3 GB, pero estas cifras no proceden de la model card.
-- GPU recomendadas para entrenamiento: el autor menciona una RTX PRO 6000 para el pipeline completo (SFT de parametros completos mas GRPO con 200 pasos y G=8 rollouts).
-- GPU de consumo: no hay confirmacion del autor; por tamano, un modelo de 1,5B es compatible con GPU de consumo de gama media-alta, pero no se documenta.
-- Opciones de despliegue: no disponibles en la informacion proporcionada (no se publican artefactos GGUF, ni instrucciones para vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- **VRAM estimada**: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo denso de 1,54B, la inferencia en fp16 requeriria del orden de 3-4 GB de pesos mas cache KV, pero no se aporta medicion concreta en la model card.
+- **GPU de entrenamiento**: el autor reporta una unica RTX Pro 6000 (96 GB) con 47,5 minutos totales para SFT y GRPO.
+- **GPU recomendadas para inferencia**: no disponible en la informacion proporcionada.
+- **Compatibilidad con GPU de consumo**: no confirmada en la informacion; el tamano de parametros sugiere que cabria en GPUs de consumo actuales, pero no se aportan datos de despliegue ni cuantizaciones.
+- **Opciones de despliegue**: no disponible en la informacion proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Adarshraj31415/qwen25-1.5b-math-sft-rl | 1,54B | No disponible | SFT + GRPO verificable en matematicas | No disponible | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen2.5-1.5B (base) | 1,54B | No disponible en la informacion | Modelo pretrained generalista | No disponible en la informacion | Hugging Face, modelo de referencia citado por el autor |
-| Qwen2.5-Math-1.5B | No disponible en la informacion | No disponible en la informacion | Especializado en matematicas de Qwen | No disponible en la informacion | No verificado en la informacion proporcionada |
+| Modelo | Parametros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen2.5-1.5B base (4-shot) | 1,54B | No disponible | 65,20% | 27,20% | No disponible en la informacion | Hugging Face |
+| Este checkpoint (GRPO, 0-shot) | 1,54B | No disponible | 64,97% | 25,00% | No disponible en la informacion | Hugging Face |
+| Este checkpoint (SFT, 0-shot) | 1,54B | No disponible | 59,29% | 22,60% | No disponible en la informacion | Hugging Face |
 
-La comparativa se limita al modelo base citado en la model card; no hay datos de rendimiento ni de licencia para establecer una comparacion cuantitativa con alternativas.
+La comparativa se limita a las etapas del propio pipeline porque la informacion proporcionada no incluye datos de otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No hay resultados de benchmarks publicados: la model card deja la seccion de resultados vacia a la espera de completar el pipeline, por lo que no se puede verificar la mejora frente al modelo base.
-- Checkpoint de investigacion de un autor individual, con 0 descargas y 0 likes: no hay evidencia de validacion por terceros ni de uso en produccion.
-- Licencia no especificada en la informacion proporcionada: antes de cualquier uso comercial hay que verificar la licencia del modelo base Qwen2.5-1.5B y la del propio repositorio.
-- Dominio muy restringido: el entrenamiento se limita a GSM8K (SFT y RL), por lo que el comportamiento fuera de problemas aritmeticos escolares no esta caracterizado.
-- Riesgo de alucinacion en respuestas matematicas: el formato con etiquetas think y respuesta tras `####` no garantiza correccion; el verificador solo actua durante el entrenamiento.
-- Riesgo de sobreajuste al formato: la recompensa de formato (+0,2) puede favorecer respuestas bien estructuradas aunque sean incorrectas.
-- Sesgos: no se documenta analisis de sesgos, y el entrenamiento en un unico dataset en ingles (GSM8K) limita el soporte multilingue real.
-- Idiomas y contexto: no disponibles en la informacion proporcionada; deben consultarse en la model card del modelo base.
-- No se publican pesos cuantizados ni recetas de despliegue, lo que anade trabajo de conversion para usar el modelo en motores de inferencia estandar.
+- **Licencia no declarada**: la model card no especifica licencia; antes de cualquier uso comercial es necesario verificar la licencia heredada de `Qwen/Qwen2.5-1.5B` y la del propio repositorio.
+- **Repo vacio en el momento de la consulta**: el tamano del repositorio figura como 0.0 GB y no se listan archivos de pesos, por lo que la disponibilidad efectiva del checkpoint no esta confirmada.
+- **Solo dominio matematico**: el ajuste se realizo exclusivamente sobre GSM8K; no hay evidencia de que el modelo mantenga capacidades generales de conversacion, codigo o conocimiento factual tras el post-entrenamiento.
+- **Rendimiento en MATH-500 bajo**: el 25,00% en MATH-500 indica que el modelo no resuelve bien matematicas de competicion; no debe usarse como sustituto de modelos mayores en ese dominio.
+- **Riesgo de alucinacion en cadenas de razonamiento**: el modelo puede producir pasos intermedios incorrectos que conduzcan a una respuesta final erronea, como ilustran los ejemplos cualitativos de la model card.
+- **Formato rigido**: la salida esperada depende de las etiquetas think y del separador `####`; prompts fuera de ese esquema pueden degradar la calidad.
+- **Idiomas no documentados**: no se especifica que idiomas soporta; se asume entrenamiento predominantemente en ingles por el dataset GSM8K.
+- **Contexto no documentado**: no se indica la longitud maxima de contexto del checkpoint, lo que impide garantizar conversaciones multi-turno largas.
+- **Naturaleza experimental**: se trata de un experimento de investigacion de un autor individual con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Adarshraj31415/qwen25-1.5b-math-sft-rl
-- Modelo base citado: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Guia de teoria y entrevista mencionada en la model card: `INTERVIEW_THEORY_GUIDE.md` (en el repositorio del autor)
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Adarshraj31415/qwen25-1.5b-math-sft-rl
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Guia de teoria e entrevistas (referenciada en la model card): `INTERVIEW_THEORY_GUIDE.md`
+- Codigo de entrenamiento GRPO (referenciado en la model card): `src/train_grpo.py`
+- Graficas de progresion y curvas de entrenamiento (referenciadas en la model card): `assets/stage_progression.png`, `assets/grpo_training_curves.png`

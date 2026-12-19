@@ -2,106 +2,96 @@
 
 ## Resumen
 
-Bambu es un modelo de síntesis de voz (text-to-speech) especializado en vietnamita, desarrollado por el usuario Achilles822 y publicado en Hugging Face. Se trata de un ajuste fino del modelo Kokoro-82M de hexgrad, entrenado con la receta de StyleTTS 2 en dos etapas: una primera de reconstrucción y una segunda de entrenamiento conjunto del muestreador de estilo por difusión y del predictor de prosodia. Una fase adicional y breve lo entrenó sobre párrafos de varias frases para enseñarle pausas y ritmo.
+Bambu Breeze es un modelo de síntesis de voz (text-to-speech) de código abierto con 82 millones de parámetros, desarrollado por Achilles822 y afinado a partir de hexgrad/Kokoro-82M. Su propósito principal es la lectura de texto en vietnamita con tonos completos, normalización de números, fechas, unidades y fórmulas, además de la lectura de palabras y frases en inglés insertadas dentro de texto vietnamita.
 
-El modelo resuelve la generación de audio hablado en vietnamita con tonos completos, e incluye la capacidad de leer palabras y frases enteras en inglés con voz vietnamita. Ofrece 18 voces vietnamitas (11 masculinas y 7 femeninas) que cubren los acentos del norte, centro y sur del país, cada una representada como un vector de estilo de 256 valores. La salida es mono a 24 kHz.
+El modelo se distribuye en tres formatos: pesos completos en PyTorch (762,5 MB), versión fp16 en safetensors (163,6 MB) y versión ONNX para CPU sin dependencia de PyTorch (325,2 MB en dos ficheros). Su tamaño reducido permite inferencia más rápida que el tiempo real en CPU, lo que lo hace adecuado para despliegues en entornos con recursos limitados.
 
-Con unos 82 millones de parámetros en la ruta de síntesis, Bambu es un modelo compacto y desplegable en hardware modesto: según la model card, alcanza un RTF de 0,023 en una RTX 3060 para una frase de 15 palabras, y puede ejecutarse en CPU mediante exportación ONNX. Su licencia Apache-2.0, idéntica a la del modelo base, facilita su uso comercial.
+La relevancia actual del modelo radica en su combinación de licencia Apache 2.0, soporte multilingüe declarado (vietnamita, inglés, chino, japonés, español, francés, italiano, portugués e hindi) y la disponibilidad de un servidor compatible con la API de OpenAI, lo que facilita su integración en aplicaciones existentes sin cambios de código significativos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | StyleTTS 2 (reconstrucción + difusión de estilo y predictor de prosodia), ajuste fino de Kokoro-82M |
-| Parametros totales | Aproximadamente 82M en la ruta de síntesis, más el muestreador de estilo por difusión |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS; procesa texto por frases) |
-| Tipos de cuantizacion | Exportación ONNX para CPU; no se detallan otras cuantizaciones |
-| Idiomas soportados | Vietnamita (vi) e inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pth) y ONNX (.onnx) |
+| Arquitectura | No disponible (modelo derivado de Kokoro-82M, arquitectura no detallada en la información proporcionada) |
+| Parámetros totales | 82 millones |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantización | fp16 (safetensors), ONNX (CPU), pesos completos en PyTorch (.pth) |
+| Idiomas soportados | Vietnamita e inglés (principales); chino, japonés, español, francés, italiano, portugués e hindi (mediante espeak-ng o módulos específicos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | .pth (PyTorch), .safetensors (fp16), .onnx (CPU) |
 
 ## Arquitectura y entrenamiento
 
-Bambu sigue la receta de StyleTTS 2 sobre la base de Kokoro-82M. El entrenamiento se dividió en dos etapas: una primera de reconstrucción y una segunda de entrenamiento conjunto del muestreador de estilo por difusión y del predictor de prosodia. Posteriormente, una ejecución corta adicional entrenó el modelo sobre párrafos de múltiples frases para que aprendiera pausas y cadencia. La ruta de inferencia incluye bloques de BERT, denoising y síntesis, exportados a ONNX para ejecución en CPU.
+La información proporcionada no detalla la arquitectura interna del modelo más allá de indicar que deriva de Kokoro-82M y que el pipeline es text-to-speech. El flujo de inferencia descrito incluye un normalizador de texto vietnamita (números, fechas, unidades, monedas, abreviaturas, fórmulas químicas y matemáticas), seguido de una conversión a IPA con tokens de tono mediante la librería sea-g2p, y finalmente la síntesis de audio a 24 kHz mono.
 
-El dato más relevante es que el modelo se entrenó exclusivamente con audio sintético etiquetado con fonemas IPA y tokens de tono. El texto de entrada pasa por un normalizador vietnamita que gestiona números, fechas, unidades, divisas, abreviaturas, química y fórmulas matemáticas, y después por sea-g2p para convertirlo a IPA con tokens de tono. Cada una de las 18 voces es un vector de estilo de 256 valores almacenado en la carpeta `voices/`.
+El entrenamiento se realizó en dos versiones: v1.0 (15 de diciembre de 2026) con datos de voz sintética, y v1.1 (17 de diciembre de 2026) afinada a partir de v1.0. El coste de entrenamiento de v1.0 se estima en 350 horas de GPU A100 de 80 GB, con un coste aproximado de 400 USD. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset. Cada voz utiliza un vector de estilo fijo propio.
 
 ## Capacidades
 
-- Síntesis de voz en vietnamita con tonos completos y tres acentos regionales (norte, centro y sur).
-- Lectura de palabras y frases completas en inglés con voz vietnamita.
-- 18 voces predefinidas (11 masculinas, 7 femeninas) seleccionables mediante vectores de estilo.
-- Normalización de texto avanzada: números, fechas, unidades, divisas, abreviaturas, química y fórmulas matemáticas.
-- Salida de audio mono a 24 kHz.
-- Procesamiento por lotes y servidor con `torch.compile` para despliegues concurrentes.
-- Exportación ONNX para inferencia en CPU.
-- No dispone de tool calling, capacidades de agente ni visión; es un modelo exclusivamente de texto a voz.
+- Síntesis de voz en vietnamita con tonos completos y lectura natural.
+- Normalización de texto vietnamita: números, fechas, unidades, monedas, abreviaturas, fórmulas químicas y matemáticas.
+- Lectura de palabras y frases en inglés insertadas dentro de texto vietnamita.
+- Soporte de otros idiomas mediante parámetro `lang`: inglés, chino, japonés, y a través de espeak-ng: español, francés, italiano, portugués e hindi.
+- Procesamiento por lotes de múltiples frases en una sola pasada de GPU.
+- División automática de texto largo en frases mediante `split_sentences`.
+- Servidor compatible con la API de OpenAI para integración directa en aplicaciones existentes.
+- Inferencia en CPU sin PyTorch mediante ONNX Runtime.
+- Salida de audio a 24 kHz mono.
+- Voces múltiples con vectores de estilo fijos (por ejemplo, `vi_nam1_bac`, `vi_nu2_bac`).
 
 ## Casos de uso
 
-- Audiolibros y narración en vietnamita: el modelo puede leer párrafos de varias frases con pausas y ritmo aprendidos en su fase de entrenamiento sobre multi-frase, adecuado para contenido largo narrado.
-- Asistentes de voz para atención al cliente: con 18 voces y acentos regionales, permite asignar una voz coherente a cada marca o región, y su servidor por lotes soporta 144 flujos concurrentes en tiempo real en una RTX 3060.
-- Locución de noticias y boletines: la normalización de números, fechas y unidades facilita la lectura de titulares económicos (por ejemplo, "Giá vàng tăng 1,5%") sin preprocesado manual.
-- Accesibilidad y lectura de pantalla: la exportación ONNX con RTF de 0,46 en CPU a dos hilos permite integrar el modelo en aplicaciones de escritorio o dispositivos sin GPU.
-- Contenido educativo bilingüe: al leer términos y frases en inglés dentro de textos vietnamitas, resulta útil para materiales de aprendizaje de idiomas.
-- Doblaje y producción de vídeo: la generación rápida (95 ms para una frase de 15 palabras en RTX 3060) permite iterar sobre guiones y ajustar la voz por personaje.
-- Pruebas de concepto y demos: su tamaño de 1,2 GB y su licencia Apache-2.0 lo hacen apto para prototipos comerciales sin coste de licencia.
+- Audiolibros y lectura de contenido largo: el modelo puede procesar textos extensos dividiéndolos en frases mediante `split_sentences` y sintetizándolas por lotes, con la ventaja de que la inferencia en CPU es más rápida que el tiempo real, lo que permite generar horas de audio en plazos razonables.
+- Atención al cliente por voz en vietnamita: el servidor compatible con OpenAI permite sustituir el endpoint de voz de aplicaciones existentes cambiando únicamente la `base_url`, manteniendo el streaming por frases y el reparto de GPU entre llamantes.
+- Sistemas de navegación o anuncios con números y unidades: la normalización integrada de números, fechas, unidades y monedas hace que el modelo lea correctamente expresiones como "1,5%" o fórmulas sin preprocesado adicional.
+- Contenido educativo bilingüe vietnamita-inglés: el modelo lee palabras y frases en inglés insertadas en texto vietnamita, adecuado para materiales didácticos de idiomas o documentación técnica mixta.
+- Integración en pipelines de CI/CD para generación de avisos de voz: la versión ONNX sin PyTorch (325 MB) permite desplegar síntesis de voz en contenedores ligeros o entornos sin GPU, generando mensajes de estado o alertas en vietnamita.
+- Prototipado rápido de interfaces de voz: el notebook de Colab y la demo en Hugging Face Spaces permiten probar voces y textos sin infraestructura propia, útil para validar productos antes de invertir en despliegue.
+- Accesibilidad y lectura de documentos: la capacidad de leer fórmulas químicas y matemáticas normalizadas facilita la conversión de material científico a audio para personas con discapacidad visual.
 
 ## Benchmarks y rendimiento
 
-Calidad medida como tasa de error de palabras (WER) por un modelo ASR (QUAN-Transcribe) sobre 23 frases de desafío reservadas:
-
-| Modo | WER |
-|---|---|
-| Estilo por difusión (predeterminado) | 8,2% |
-| Estilo por difusión, sin 2 elementos numéricos mal puntuados por formato | 6,5% |
-| Grabaciones humanas, como referencia (frases distintas) | 6,0% |
-
-Rendimiento de inferencia:
-
-| Configuración | Resultado |
-|---|---|
-| RTX 3060, una petición a la vez | Frase de 15 palabras en 95 ms (p50); RTF 0,023 |
-| RTX 3060, peticiones en paralelo una a una | 32 flujos concurrentes con tiempo hasta el primer audio p95 de 0,33 s |
-| RTX 3060, por lotes + `torch.compile` | 144 flujos concurrentes en tiempo real (peor flujo RTF 0,88), 5 GB de VRAM |
-| CPU, ONNX, 2 hilos | RTF 0,46 |
-| CPU, PyTorch, 4 hilos | RTF 0,37 |
-
-En un conjunto separado de 120 frases de texto difícil (fechas, unidades, teléfonos, fórmulas), los oyentes juzgaron correctas las lecturas; el grupo más débil son direcciones de correo, URL y números de teléfono.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección de evaluación (v1.0) pero no incluye tablas con métricas numéricas en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5 GB en la configuración por lotes con `torch.compile` en RTX 3060; el modelo base de 82M es muy ligero en inferencia individual.
-- GPU recomendadas: RTX 3060 como referencia de la model card; cualquier GPU Turing o posterior admite `torch.compile` (las anteriores ejecutan sin compilación). GPU de gama alta como A100 o H100 no se documentan, pero el modelo es sobradamente pequeño para ellas.
-- Cabe en GPU de consumo: sí, en RTX 3060 y superiores; también en CPU mediante ONNX.
-- Opciones de despliegue: servidor propio `code/bambu_server.py` (por lotes con `torch.compile`), inferencia CLI con `infer_st2.py` y exportación ONNX (`code/bambu_onnx.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: 95 ms por frase de 15 palabras en RTX 3060 (RTF 0,023); 144 flujos concurrentes en tiempo real con 5 GB de VRAM; RTF 0,37-0,46 en CPU.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 82 millones de parámetros, la versión fp16 (163,6 MB) cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el entrenamiento se realizó en A100 de 80 GB, pero la inferencia no requiere GPU dedicada; la versión ONNX está diseñada para CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) dada la baja huella de memoria.
+- Opciones de despliegue: servidor propio `BambuServer` (PyTorch), ONNX Runtime para CPU sin PyTorch, servidor compatible con OpenAI (`code/openai_server.py`, con opción `--fast` para más llamantes), y demo en Hugging Face Spaces.
+- Latencia y throughput: se indica que en CPU el modelo es más rápido que el tiempo real; no se proporcionan cifras concretas de latencia o throughput. El arranque del servidor OpenAI en modo `--fast` tarda aproximadamente 3 minutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Bambu | ~82M | vi, en | Apache-2.0 | Ajuste fino de Kokoro-82M con StyleTTS 2; 18 voces vietnamitas; ONNX para CPU |
-| Kokoro-82M (hexgrad) | ~82M | en y otros | Apache-2.0 | Modelo base; Bambu hereda su arquitectura y licencia |
-| StyleTTS 2 | No disponible | en | No disponible | Receta de entrenamiento en la que se basa Bambu |
+| Bambu Breeze | 82M | No aplica (TTS) | Apache 2.0 | Hugging Face, ONNX, PyTorch |
+| Kokoro-82M (modelo base) | 82M | No aplica (TTS) | Apache 2.0 | Hugging Face |
+| Otros modelos TTS de tamaño similar | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos directos con otros modelos TTS en la información proporcionada.
+No se dispone de información sobre benchmarks comparativos ni de otros modelos TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las fórmulas largas con corchetes anidados se leen demasiado rápido y sin pausas en los corchetes.
-- Palabras reduplicativas poco frecuentes y algunos topónimos de las tierras altas centrales pueden pronunciarse mal.
-- El inglés dentro de frases vietnamitas se lee con acento vietnamita.
-- El WER de 8,2% en el conjunto de desafío es superior al de grabaciones humanas (6,0%), aunque las frases no son idénticas.
-- Los grupos más débiles son direcciones de correo, URL y números de teléfono.
-- El modelo se entrenó exclusivamente con audio sintético, lo que puede introducir artefactos o sesgos propios del generador de datos.
-- No se documentan sesgos demográficos ni de otro tipo; no hay información al respecto.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Kokoro-82M.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo recién publicado y sin validación comunitaria.
+- Sesgos conocidos: no se detallan en la información proporcionada; al estar entrenado principalmente con voz sintética en v1.0, podría presentar artefactos propios de datos sintéticos.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos de lenguaje, pero la síntesis podría producir pronunciaciones incorrectas en textos fuera de dominio o con caracteres no cubiertos por el normalizador.
+- Limitaciones de contexto o idioma: el modelo está optimizado para vietnamita; los idiomas adicionales (español, francés, italiano, portugués, hindi) dependen de espeak-ng y pueden tener calidad inferior. Chino y japonés requieren dependencias adicionales (cn2an, pypinyin, pyopenjtalk-plus).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe mantener el aviso de licencia y atribución correspondiente.
+- Caveats para producción: el servidor OpenAI en modo `--fast` tarda unos 3 minutos en arrancar; la salida es mono a 24 kHz, por lo que para aplicaciones que requieran estéreo o frecuencias superiores habría que posprocesar. Las voces tienen vectores de estilo fijos, lo que limita la personalización sin reentrenamiento.
+- El repositorio tiene 0 descargas registradas en el momento de la consulta, lo que sugiere un modelo recién publicado y con poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Achilles822/bambu
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Achilles822/bambu-demo
+- Notebook de Colab: https://colab.research.google.com/github/Biubiu82/bambu-breeze/blob/main/bambu_breeze.ipynb
+- Repositorio GitHub: https://github.com/Biubiu82/bambu-breeze
+- Librería sea-g2p: https://pypi.org/project/sea-g2p/
+- Pesos completos: https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu.pth
+- Pesos fp16: https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1-fp16.safetensors
+- Pesos ONNX (BERT): https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_bert.onnx
+- Pesos ONNX (síntesis): https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_synth.onnx
+- Muestra de audio: https://huggingface.co/Achilles822/bambu-breeze/resolve/main/samples/HEARME.wav
+- Papers referenciados: arxiv:2306.07691 y arxiv:2203.02395

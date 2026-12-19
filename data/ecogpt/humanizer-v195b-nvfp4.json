@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "ecogpt/humanizer-v195b-nvfp4",
+  "slug": "ecogpt-humanizer-v195b-nvfp4",
+  "author": "ecogpt",
+  "url": "https://huggingface.co/ecogpt/humanizer-v195b-nvfp4",
+  "created_at": "2026-12-17T15:58:11.000Z",
+  "updated_at": "2026-12-19T15:57:20.000Z",
+  "license": "ecogpt-attribution",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "text-generation",
+    "humanizer",
+    "writing-voice",
+    "nvfp4",
+    "fp8",
+    "compressed-tensors",
+    "vllm",
+    "ecogpt",
+    "en",
+    "base_model:mistralai/Mistral-Large-Instruct-2411",
+    "base_model:quantized:mistralai/Mistral-Large-Instruct-2411",
+    "license:other",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 79274520576,
+  "parameters_human": "79.27B",
+  "storage_bytes": 85504688288,
+  "storage_human": "85.5 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-Large-Instruct-2411",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "EcoGPT",
+      "url": "https://ecogpt.com/",
+      "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
+    },
+    {
+      "title": "EcoGPT",
+      "url": "https://ecogpt.com/fr",
+      "snippet": "EcoGPT est un chat Eco AI gratuit pour écrire, apprendre, planifier et créer, sur des modèles open source, qui plante des arbres …Read more"
+    },
+    {
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt",
+      "snippet": "Continue with Google Continue with Apple Continue with phone OR"
+    },
+    {
+      "title": "EcoGPT – Applications sur Google Play",
+      "url": "https://play.google.com/store/apps/details?id=com.ecogpt.app&hl=fr",
+      "snippet": "EcoGPT est un assistant IA pour écrire, apprendre, planifier, faire des recherches, chercher sur le web, créer des images et …Read more"
+    }
+  ]
+}

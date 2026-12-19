@@ -2,49 +2,49 @@
 
 ## Resumen
 
-ForceEdit-ComfyUI es un repositorio de LoRAs de edición de imagen del proyecto ForceEdit, redistribuidos por el usuario theunlikely en formato compatible con ComfyUI. No se trata de un modelo nuevo, sino de una conversión de los LoRAs Debiased Self-Forcing (DSF) originales de ming0531/ForceEdit, recodificados con los nombres de capa propios de ComfyUI para que el nodo LoraLoaderModelOnly pueda cargarlos. Los originales se entrenaron con nombres de capa de diffusers, que el cargador de ComfyUI no mapea correctamente en backbones como flux-3, Fibo 2.0, JoyAI o SenseNova.
+ForceEdit-ComfyUI es un repositorio de adaptadores LoRA (no un modelo base) que redistribuye los LoRA Debiased Self-Forcing (DSF) del proyecto ForceEdit, convertidos para que el cargador nativo de ComfyUI (`LoraLoaderModelOnly`) pueda aplicarlos. El autor del repositorio es `theunlikely`, y el trabajo original procede de `ming0531/ForceEdit`, asociado al paper arXiv:2612.16323. El problema que resuelve es de interoperabilidad: los LoRA originales se entrenaron con nombres de capa de `diffusers`, que el cargador de ComfyUI no puede mapear en varios backbones (flux-3, Fibo 2.0, JoyAI, SenseNova), por lo que aqui cada fichero emplea los nombres de capa propios de ComfyUI.
 
-El paquete cubre diez LoRAs, uno por cada backbone de edición de imagen soportado: FLUX.2-klein-4B, FLUX.2-klein-9B, flux-3-image-klein, FLUX.1-Kontext-dev, Fibo-2.0-edit-turbo, Qwen-Image-Edit-2511, Qwen-Image-2.1-Turbo, JoyAI-Image-Edit, SenseNova-U1.5-8B-MoT y SenseNova-U1.6-8B-MoT. La técnica ForceEdit está orientada a edición multi-turno de imágenes, es decir, aplicar instrucciones encadenadas sobre una imagen sin degradar la fidelidad en cada paso.
-
-La relevancia de este repositorio es práctica: elimina la fricción de integrar los LoRAs de ForceEdit en flujos de ComfyUI, verificando capa por capa que las actualizaciones de pesos coinciden con el original. El repositorio pesa 0,8 GB y se distribuye bajo licencia Apache-2.0, aunque cada backbone conserva su licencia propia, algunas de uso exclusivamente no comercial.
+El repositorio contiene diez ficheros `.safetensors` (tamano total del repo: 0,8 GB) que cubren diez modelos base de edicion de imagen: FLUX.2-klein-4B, FLUX.2-klein-9B, flux-3-image-klein, FLUX.1-Kontext-dev, Fibo-2.0-edit-turbo, Qwen-Image-Edit-2511, Qwen-Image-2.1-Turbo, JoyAI-Image-Edit, SenseNova-U1.5-8B-MoT y SenseNova-U1.6-8B-MoT. No son pesos nuevos: cada fichero aplica las mismas actualizaciones de peso que el LoRA original, verificadas capa por capa durante la conversion. Su relevancia es practica: permite usar la tecnica ForceEdit de edicion multi-turno con Progressive Anchor Blending directamente en flujos de ComfyUI, sin reentrenar ni reescribir los LoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre backbones de difusion para edicion de imagen |
-| Parametros totales | no disponible (depende del backbone; los LoRAs son adaptadores) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | pesos almacenados en bfloat16 (originales SenseNova en float32); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (LoRAs); cada backbone mantiene su licencia propia |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelos base de difusion para edicion de imagen; no es un modelo autonomo |
+| Parametros totales | No disponible (depende del backbone; el repo pesa 0,8 GB en total para 10 ficheros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica / no disponible |
+| Tipos de cuantizacion | Pesos almacenados en bfloat16 (los originales de SenseNova eran float32, convertidos a bfloat16); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 para los LoRA (redistribuidos en forma modificada); cada modelo base mantiene su propia licencia |
+| Formato de pesos | safetensors (compatible con el cargador de ComfyUI) |
+
+Rango de los adaptadores: rango 16 en la mayoria de capas; rango 48 en capas con tres proyecciones fusionadas (qkv) y rango 32 donde se fusionan dos proyecciones.
 
 ## Arquitectura y entrenamiento
 
-Los archivos son LoRAs de rango 16 en su mayoria. Durante la conversion se fusionan proyecciones que ComfyUI almacena juntas (por ejemplo query, key y value como un unico peso `qkv`): en esas capas las matrices A se concatenan y B se construye en bloque diagonal, de modo que B·A reproduce cada actualizacion original en sus propias filas. Eso eleva el rango de esas capas de 16 a 48 (o 32 cuando se fusionan dos proyecciones), mientras el resto conserva el rango 16 original.
+Los ficheros son LoRA de bajo rango derivados de los DSF LoRA de ForceEdit, una tecnica de edicion de imagen multi-turno con "Debiased Self-Forcing". No se entrena ningun modelo nuevo en este repositorio: se reempaquetan los adaptadores originales. La conversion resuelve el problema de que ComfyUI almacena algunas proyecciones de forma fusionada (por ejemplo, query, key y value como un unico peso `qkv`), mientras que los LoRA originales se entrenaron con esas proyecciones separadas. Para esas capas, las matrices A se concatenan y B se construye en bloque diagonal, de modo que B·A reproduce cada actualizacion original en sus filas correspondientes; esto eleva el rango de esas capas de 16 a 48 (o 32 cuando se fusionan dos proyecciones). El resto de capas conserva sus matrices de rango 16.
 
-Los LoRAs originales provienen del metodo Debiased Self-Forcing (DSF) de ForceEdit, orientado a edicion multi-turno. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. La conversion lee el layout de capas de cada backbone desde la cabecera del checkpoint de ComfyUI (sin necesidad de los pesos) y verifica que las actualizaciones calculadas por ComfyUI coincidan con las del original. La unica excepcion es SenseNova, cuyos originales en float32 se almacenan en bfloat16, con una diferencia de como maximo el 0,4 % de la actualizacion mas grande.
+El script de conversion lee la disposicion de capas de cada backbone desde la cabecera del checkpoint de ComfyUI, sin necesitar los pesos del modelo, y despues verifica que las actualizaciones calculadas por ComfyUI coincidan con las del fichero original. La unica excepcion documentada es SenseNova, cuyos originales en float32 se almacenan aqui en bfloat16, con una diferencia maxima declarada del 0,4 % de la mayor actualizacion. No se documentan datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible, ya que corresponden al trabajo original de ForceEdit y no a esta redistribucion.
 
 ## Capacidades
 
-- Edicion de imagen guiada por instrucciones (image-to-image) sobre el backbone correspondiente.
-- Edicion multi-turno: aplicacion encadenada de instrucciones sin reentrenar el backbone.
-- Compatibilidad con el nodo LoraLoaderModelOnly de ComfyUI.
-- Integracion con el flujo Progressive Anchor Blending mediante el node pack ComfyUI-ForceEdit.
-- Soporte para diez backbones distintos de edicion de imagen (FLUX, Qwen, Fibo, JoyAI, SenseNova).
-- Metadatos embebidos en cada safetensors: fuerza recomendada (`forceedit.recommended_strength`), archivo origen y revision.
-- No incluye capacidades de texto, codigo, vision general ni tool calling: es exclusivamente un adaptador de edicion de imagen.
+- Edicion de imagen multi-turno sobre los backbones soportados, aplicando los LoRA DSF de ForceEdit.
+- Compatibilidad con Progressive Anchor Blending mediante el paquete de nodos ComfyUI-ForceEdit (`comfyui-forceedit` en el Comfy Registry).
+- Carga directa con `LoraLoaderModelOnly` de ComfyUI (o `LoraLoaderBypassModelOnly` para Qwen-Image-Edit-2511, recomendado para no fusionar el LoRA en pesos bf16/fp8).
+- Soporte de diez backbones distintos: familia FLUX (FLUX.2-klein-4B, FLUX.2-klein-9B, flux-3-image-klein, FLUX.1-Kontext-dev), Fibo-2.0-edit-turbo, Qwen-Image-Edit-2511, Qwen-Image-2.1-Turbo, JoyAI-Image-Edit y SenseNova U1.5/U1.6-8B-MoT.
+- Metadatos embebidos en cada safetensors: fuerza recomendada (`forceedit.recommended_strength`), fichero origen y revision.
+- No es un modelo de texto: no hay generacion de lenguaje, tool calling, agentes ni capacidades multilingues en el sentido de LLM.
 
 ## Casos de uso
 
-- Edicion iterativa de imagenes en ComfyUI: cargar el backbone adecuado, aplicar el LoRA con la fuerza recomendada y encadenar varias instrucciones de edicion sobre una misma imagen, aprovechando la naturaleza multi-turno de ForceEdit.
-- Migracion de flujos existentes de ForceEdit a ComfyUI: sustituir los LoRAs originales de diffusers por estos archivos sin reescribir los grafos, ya que usan los nombres de capa nativos de ComfyUI.
-- Prototipado rapido de pipelines de edicion: usar FLUX.2-klein-4B o Qwen-Image-Edit-2511 (licencia Apache-2.0) para experimentar con edicion multi-turno en entornos de investigacion.
-- Produccion con backbones comerciales: desplegar sobre FLUX.2-klein-9B o flux-3-image-klein cuando el caso de uso encaje con sus licencias (no comercial o Kommunity), verificando previamente los terminos.
-- Evaluacion comparativa de backbones: al existir un LoRA equivalente por backbone, se puede medir el mismo metodo de edicion sobre distintas bases y comparar fidelidad y coste.
-- Integracion en herramientas de diseno asistido: usar el node pack ComfyUI-ForceEdit con Progressive Anchor Blending para mantener anclas visuales entre pasos de edicion.
+- Edicion de imagen multi-turno en ComfyUI: cargar el backbone correspondiente (por ejemplo FLUX.2-klein-4B) y anadir `LoraLoaderModelOnly` con el fichero `forceedit_flux2_klein_4b.safetensors` a fuerza 0,75 para encadenar ediciones sucesivas sobre una misma imagen manteniendo coherencia entre turnos.
+- Flujos de trabajo con Progressive Anchor Blending: usar el nodo pack ComfyUI-ForceEdit, cuyos workflows de ejemplo enlazan estos ficheros, para aplicar la tecnica de ForceEdit sin reescribir los LoRA originales.
+- Edicion de imagen con Qwen-Image-Edit-2511: aplicar `forceedit_qwen_image_edit_2511.safetensors` con `LoraLoaderBypassModelOnly` (no fusionado) para preservar la precision de la actualizacion sobre un modelo de 20B en bf16 o fp8.
+- Edicion con SenseNova U1.6-8B-MoT: aplicar primero el LoRA de 8 pasos `sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors` y despues `forceedit_sensenova_u16_8b.safetensors`, ambos con el cargador de ComfyUI.
+- Prototipado rapido de pipelines de edicion de imagen en local: al ser LoRA de rango bajo y en bfloat16, el coste adicional sobre el backbone es minimo frente a reentrenar o cambiar de modelo.
+- Integracion en produccion de edicion de imagen: usar los ficheros con backbones de licencia Apache-2.0 (FLUX.2-klein-4B, Qwen-Image-Edit-2511, JoyAI-Image-Edit, SenseNova U1.5/U1.6) para evitar restricciones no comerciales de otros backbones.
+- Evaluacion comparativa de backbones: el mismo LoRA ForceEdit esta disponible para diez backbones, lo que permite comparar calidad de edicion multi-turno entre familias (FLUX, Qwen, Fibo, JoyAI, SenseNova) con el mismo metodo.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma especifica; depende enteramente del backbone cargado (por ejemplo, un backbone de 4B o 9B de parametros condiciona el consumo, no el LoRA).
-- Los LoRAs son adaptadores ligeros; el repositorio completo pesa 0,8 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; depende del backbone y su cuantizacion.
-- Despliegue: ComfyUI con UNETLoader (o CheckpointLoaderSimple para SenseNova) mas LoraLoaderModelOnly; el node pack ComfyUI-ForceEdit (tambien en Comfy Registry como `comfyui-forceedit`) aporta flujos de ejemplo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma especifica; depende del backbone. El repo de LoRA ocupa 0,8 GB en disco (10 ficheros).
+- GPU recomendadas: no disponibles en la informacion proporcionada; dependen del backbone elegido (por ejemplo, Qwen-Image-Edit-2511 se describe como modelo de 20B, lo que implica requisitos de VRAM elevados).
+- Cabe en GPU consumer: no disponible; depende del backbone y de su cuantizacion (bf16 o fp8).
+- Opciones de despliegue: ComfyUI con `LoraLoaderModelOnly` o `LoraLoaderBypassModelOnly`; nodo pack ComfyUI-ForceEdit para Progressive Anchor Blending.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Backbones cubiertos | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ForceEdit-ComfyUI (este repo) | LoRAs convertidos para ComfyUI | 10 backbones (FLUX, Qwen, Fibo, JoyAI, SenseNova) | safetensors (nombres de capa ComfyUI) | Apache-2.0 (LoRAs) | Hugging Face, 0 descargas, 0 likes |
-| ming0531/ForceEdit | LoRAs originales | Backbones con nombres de capa diffusers | safetensors (diffusers) | Apache-2.0 | Hugging Face |
-| LoRAs nativos de cada backbone | Adaptadores especificos | Un solo backbone | variable | segun backbone | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+| Aspecto | ForceEdit-ComfyUI (este repo) | ForceEdit original (`ming0531/ForceEdit`) | LoRA de terceros para ComfyUI |
+|---|---|---|---|
+| Tipo | Redistribucion convertida de LoRA DSF | LoRA DSF originales (nombres de capa diffusers) | No disponible |
+| Backbones soportados | 10 (FLUX, Qwen, Fibo, JoyAI, SenseNova) | Los mismos, mas GLM-Image | No disponible |
+| Cargador | `LoraLoaderModelOnly` / `LoraLoaderBypassModelOnly` | Requiere conversion o cargador diffusers | No disponible |
+| Licencia | Apache-2.0 (LoRA); licencia del backbone aparte | Apache-2.0 | No disponible |
+| Verificacion | Comprobacion capa por capa de las actualizaciones | No aplica | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere cargar el backbone correspondiente; sin el, los LoRAs no hacen nada.
-- Licencias heterogeneas: FLUX.2-klein-9B (FLUX Non-Commercial), flux-3-image-klein (FLUX Kommunity), FLUX.1-Kontext-dev (dev Non-Commercial) y Fibo-2.0-edit-turbo (CC BY-NC 4.0) restringen el uso comercial. Revisar cada licencia antes de desplegar.
-- Qwen-Image-2.1-Turbo usa Qwen Research License, con posibles restricciones adicionales.
-- La conversion de SenseNova introduce una perdida de precision (float32 a bfloat16, hasta 0,4 % de la actualizacion mayor).
-- SenseNova requiere ademas su propio LoRA de 8 pasos (`sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors`) aplicado antes que este.
-- El LoRA de GLM-Image de ForceEdit no esta incluido porque ComfyUI no puede cargar GLM-Image.
-- Riesgo de sesgos y alucinacion visual: no documentado en la informacion disponible; aplican los del backbone subyacente.
-- Repositorio sin descargas ni likes en el momento de la consulta; madurez y soporte comunitario limitados.
-- Se debe citar el paper de ForceEdit si se usan estos LoRAs.
+- No es un modelo autonomo: requiere un backbone compatible y su licencia correspondiente; varios backbones (FLUX.2-klein-9B, flux-3-image-klein, FLUX.1-Kontext-dev, Fibo-2.0-edit-turbo) tienen licencias no comerciales o con restricciones, por lo que hay que revisarlas antes de uso comercial.
+- El LoRA de GLM-Image de ForceEdit no esta incluido porque ComfyUI no puede cargarlo.
+- Para Qwen-Image-Edit-2511 se recomienda no fusionar el LoRA (`LoraLoaderBypassModelOnly`); fusionarlo en pesos bf16/fp8 redondea parte de la actualizacion.
+- SenseNova requiere aplicar antes su LoRA de 8 pasos; los originales en float32 se almacenan en bfloat16 (diferencia maxima declarada del 0,4 % de la mayor actualizacion).
+- El rango de algunas capas fusionadas sube de 16 a 48 (o 32), lo que aumenta el coste de esas capas respecto al LoRA original.
+- No hay datos de benchmarks, latencia, throughput ni sesgos en la informacion disponible; no se debe asumir rendimiento sin evaluarlo en el backbone concreto.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica adopcion muy limitada y ausencia de validacion comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/theunlikely/ForceEdit-ComfyUI
-- LoRAs originales de ForceEdit: https://huggingface.co/ming0531/ForceEdit
-- Node pack ComfyUI-ForceEdit: https://github.com/drphero/ComfyUI-ForceEdit
+- Repositorio Hugging Face: https://huggingface.co/theunlikely/ForceEdit-ComfyUI
+- ForceEdit original en Hugging Face: https://huggingface.co/ming0531/ForceEdit
+- Paper: https://arxiv.org/abs/2612.16323
+- Codigo: https://github.com/ming053l/ForceEdit
+- Pagina del proyecto: https://ming053l.github.io/ForceEdit/
+- Coleccion ForceEdit: https://huggingface.co/collections/ming0531/forceedit-6b1a75d1be8386b11617dc6f
+- Nodo pack ComfyUI-ForceEdit: https://github.com/drphero/ComfyUI-ForceEdit
 - Script de conversion: https://github.com/drphero/ComfyUI-ForceEdit/blob/main/scripts/convert_loras.py
-- Citacion del paper ForceEdit: https://github.com/ming053l/ForceEdit#citation
-- LoRA de 8 pasos de SenseNova: https://huggingface.co/Comfy-Org/SenseNova-U1/blob/main/loras/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors
+- LoRA de 8 pasos para SenseNova: https://huggingface.co/Comfy-Org/SenseNova-U1/blob/main/loras/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors

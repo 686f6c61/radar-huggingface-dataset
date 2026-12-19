@@ -2,121 +2,106 @@
 
 ## Resumen
 
-BEVDet es un modelo de visión por computador orientado a conducción asistida que genera una representación en vista de pájaro (bird's-eye view) a partir de las cámaras montadas en un vehículo. Lo publica Qualcomm en su repositorio de Hugging Face `qualcomm/BEVDet`, como parte de Qualcomm AI Hub Models, y está basado en la implementación original del paper BEVDet (arXiv:2112.11790).
+BEVDet es un modelo de visión por computador para conducción autónoma que genera una representación en vista de pájaro (bird's eye view, BEV) a partir de las imágenes de las cámaras montadas en un vehículo. El modelo original fue desarrollado por investigadores independientes (repositorio HuangJunJie2017/BEVDet) y esta ficha corresponde a la versión optimizada y exportada por Qualcomm para ejecutarse en dispositivos con sus chips (Snapdragon, Dragonwing y QCS), dentro del catálogo Qualcomm AI Hub Models.
 
-El repositorio no contiene pesos de un modelo de lenguaje, sino artefactos pre-exportados y optimizados para dispositivos Qualcomm (Snapdragon, Dragonwing), con variantes en ONNX, QNN_DLC y TFLite. El modelo base es `bevdet-r50.pth`, con 44 millones de parámetros y un tamaño de checkpoint de 171 MB, y espera una entrada de 1 x 6 x 3 x 256 x 704 (un lote de 6 cámaras con resolución 256x704).
+La relevancia de esta variante no está en la arquitectura en sí, sino en la cadena de despliegue: Qualcomm proporciona pesos pre-exportados en ONNX, QNN_DLC y TFLITE, compilados y perfilados con Qualcomm AI Hub Workbench para ejecutarse en la NPU de sus plataformas. El checkpoint base es bevdet-r50, con 44 millones de parámetros y un tamaño de 171 MB, y procesa una entrada de 6 cámaras a resolución 256x704 (tensor 1x6x3x256x704).
 
-Su relevancia actual radica en que permite desplegar percepción 3D tipo BEV en el NPU de chipsets móviles y de automoción de Qualcomm con latencias de un dígito en milisegundos (por ejemplo, 2,5-5,3 ms en Snapdragon 8 Elite Gen 5/6 con precisión mixta), lo que lo hace útil para prototipado y producción en sistemas embebidos de vehículos.
+Se trata, por tanto, de un modelo de percepción 3D para automoción orientado a dispositivos *edge*, no de un modelo de lenguaje: no genera texto ni tiene ventana de contexto en el sentido habitual de los LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de percepción para vista de pájaro (BEVDet, basada en ResNet-50 como backbone según el checkpoint `bevdet-r50.pth`) |
+| Arquitectura | Red neuronal convolucional para percepción BEV (BEVDet, backbone ResNet-50 según checkpoint `bevdet-r50.pth`) |
 | Parametros totales | 44 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | float y mixed_with_float (exportaciones ONNX, QNN_DLC y TFLite) |
-| Idiomas soportados | No disponible (modelo de visión, sin capacidades lingüísticas) |
+| Longitud de contexto | No aplica (modelo de visión; entrada 1 x 6 x 3 x 256 x 704) |
+| Tipos de cuantizacion | float y mixed_with_float (exportaciones ONNX, QNN_DLC y TFLITE) |
+| Idiomas soportados | No aplica (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoint `bevdet-r50.pth`), ONNX, QNN_DLC, TFLite |
-| Entrada | 1 x 6 x 3 x 256 x 704 (6 cámaras, 256x704) |
-| Tamano del checkpoint | 171 MB |
-| Tamano del repo | 1,4 GB |
+| Formato de pesos | PyTorch (checkpoint original), ONNX, QNN_DLC, TFLITE |
+| Tamano del modelo | 171 MB (checkpoint); repositorio de 1,4 GB |
+| Caso de uso declarado | `Model_use_case.driver_assistance` |
+| Runtime / SDK | QAIRT 2.51, ONNX Runtime 1.28.0 / 1.30.0 |
+| Unidad de cómputo principal | NPU (Qualcomm Hexagon) |
 
 ## Arquitectura y entrenamiento
 
-BEVDet es un modelo de percepción para conducción autónoma que transforma imágenes multi-cámara en una representación en vista de pájaro mediante una arquitectura de tipo "lift-splat-shoot" o proyección a espacio BEV, con un backbone convolucional (ResNet-50 en la variante `bevdet-r50`) y cabezas de detección/segmentación sobre el mapa BEV. El paper original (arXiv:2112.11790) describe el pipeline completo: extracción de características por cámara, proyección al espacio BEV y decodificación de tareas de percepción.
+BEVDet es un modelo de percepción para conducción autónoma que transforma características extraídas de múltiples cámaras en un espacio BEV (vista de pájaro) mediante un módulo de *view transformation*. La variante publicada aquí usa un backbone ResNet-50 (`bevdet-r50.pth`) con 44 M de parámetros y acepta un lote de 6 cámaras con imágenes de 256x704 píxeles. El modelo original se describe en el paper arXiv:2112.11790 ("BEVDet: High-Performance Multi-Camera 3D Object Detection in Bird-Eye-View").
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset (habitualmente nuScenes en la familia BEVDet), ni si se aplicó RLHF/DPO (no aplica a un modelo de visión). Tampoco se detallan innovaciones técnicas adicionales más allá de la propia arquitectura BEVDet y de la optimización para NPU de Qualcomm mediante el flujo de Qualcomm AI Hub Workbench (compilación, perfilado y evaluación).
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento (presumiblemente nuScenes en el trabajo original, pero no se confirma aquí), el número de tokens o épocas, ni si hubo etapas de ajuste fino específicas. La aportación de esta versión de Qualcomm es de despliegue: exportación a ONNX, QNN_DLC y TFLITE, compilación con QAIRT 2.51 y perfilado en NPU de distintas plataformas Snapdragon y Dragonwing, con precisión float y mixed_with_float.
 
 ## Capacidades
 
-- Generación de representación en vista de pájaro (BEV) a partir de 6 cámaras montadas en vehículo.
-- Percepción 3D para conducción asistida (el model card clasifica el caso de uso como `driver_assistance`).
-- Inferencia optimizada en NPU de chipsets Qualcomm (Snapdragon y Dragonwing).
-- Exportación a múltiples runtimes: ONNX Runtime, QNN_DLC (QAIRT) y TFLite.
-- Posibilidad de re-exportar con pesos personalizados, formas de entrada personalizadas y configuraciones de dispositivo/runtime mediante la librería `qai-hub-models`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No se documentan modos especiales como thinking, visión general o audio más allá de la entrada de cámaras.
+- Generación de representación BEV a partir de 6 cámaras simultáneas (entrada 1x6x3x256x704).
+- Percepción 3D para asistencia a la conducción (detección de objetos en el entorno del vehículo en el espacio BEV).
+- Ejecución en NPU de chips Qualcomm (Snapdragon 8 Elite, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275, IQ-9075, QCS8550, QCS8450, Q-8750, entre otros).
+- Exportación con configuraciones personalizadas (pesos ajustados, formas de entrada propias, dispositivo y runtime objetivo) mediante la librería `qai_hub_models`.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Percepción BEV en vehículos de producción con SoC Qualcomm: el modelo se despliega en el NPU de chipsets como Snapdragon 8 Elite o Dragonwing QCS8550 para generar el mapa BEV a partir de las cámaras, con latencias de 2,5-25 ms según chipset y precisión.
-- Prototipado rápido en dispositivos móviles: gracias a las exportaciones ONNX y TFLite, se puede validar el pipeline de percepción en un teléfono Snapdragon antes de portarlo a hardware de automoción.
-- Sistemas de ayuda a la conducción (ADAS) de bajo consumo: al ejecutarse en NPU con precisión mixta, reduce el consumo energético frente a ejecución en CPU/GPU en plataformas embebidas.
-- Investigación en percepción 3D: el checkpoint `bevdet-r50.pth` y la librería `qai-hub-models` permiten reproducir y comparar resultados de BEVDet en entornos Qualcomm.
-- Integración en pipelines de compilación personalizados: mediante la exportación con configuraciones propias (formas de entrada, pesos fine-tuneados, dispositivo objetivo) se puede adaptar el modelo a resoluciones o cámaras específicas.
-- Evaluación comparativa de runtimes: las variantes float y mixed_with_float permiten medir el compromiso entre precisión y latencia en el NPU (por ejemplo, 5,1 ms float frente a 2,85 ms mixed_with_float en Snapdragon 8 Elite Gen 5 for Galaxy).
-- Despliegue en plataformas Dragonwing (automoción/IoT): chipsets como IQ-8275, IQ-9075 o Q-8750 tienen métricas publicadas (7,9-25,9 ms según precisión), lo que facilita la selección de hardware para un caso de uso concreto.
+- Asistencia a la conducción en vehículos: el modelo transforma las imágenes de 6 cámaras en una representación BEV que alimenta módulos de detección de obstáculos y planificación de trayectoria, con latencias de 2,5 a 26 ms según chipset y precisión.
+- Sistemas ADAS embarcados en plataformas Snapdragon Ride/Dragonwing: al estar compilado para NPU con QNN_DLC, se integra en SoC automotrices sin necesidad de GPU dedicada.
+- Prototipado rápido de percepción 3D: los assets ONNX float y mixed_with_float permiten validar pipelines BEV en PC antes de portar a dispositivo.
+- Robots móviles y vehículos industriales (AGV/AMR) con cámaras múltiples: la entrada de 6 vistas y la salida BEV son directamente aplicables a navegación en almacenes.
+- Investigación en percepción BEV: el checkpoint ResNet-50 de 44 M sirve como línea base reproducible para comparar técnicas de *view transformation*.
+- Evaluación de rendimiento en NPU: la tabla de prestaciones por chipset permite seleccionar hardware (por ejemplo, Snapdragon 8 Elite Extreme Gen 6 con 2,486 ms en mixed_with_float frente a QCS8450 con 22,424 ms en float) para cumplir presupuestos de tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mAP, NDS, etc.) en la información disponible. Sí se publican métricas de latencia y memoria por chipset y precisión:
+No se han publicado resultados de benchmarks de precisión (mAP, NDS, etc.) en la información disponible. Sí se incluyen métricas de inferencia por dispositivo (tiempo en ms y memoria pico en MB) para el módulo decoder:
 
-| Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
+| Runtime | Precisión | Chipset | Tiempo (ms) | Memoria pico (MB) | Unidad |
 |---|---|---|---|---|---|
-| ONNX | float | Snapdragon 8 Elite Gen 5 for Galaxy | 5,121 | 3-149 | NPU |
-| ONNX | float | Snapdragon 8 Elite for Galaxy | 7,256 | 3-150 | NPU |
-| ONNX | float | Snapdragon X2 Elite | 6,262 | 4-4 | NPU |
-| ONNX | float | Snapdragon X Elite | 11,946 | 34-34 | NPU |
-| ONNX | float | Snapdragon 8 Gen 3 | 8,757 | 0-166 | NPU |
-| ONNX | float | Snapdragon 8 Gen 1 | 22,424 | 0-166 | NPU |
-| ONNX | float | Dragonwing IQ-8275 | 25,892 | 4-12 | NPU |
-| ONNX | float | Dragonwing QCS8550 (proxy) | 11,469 | 0-37 | NPU |
-| ONNX | float | Dragonwing IQ-9075 | 23,408 | 3-10 | NPU |
-| ONNX | float | Dragonwing Q-8750 | 7,256 | 3-150 | NPU |
-| ONNX | mixed_with_float | Snapdragon 8 Elite Gen 5 for Galaxy | 2,853 | 4-157 | NPU |
-| ONNX | mixed_with_float | Snapdragon 8 Elite for Galaxy | 3,812 | 0-151 | NPU |
-| ONNX | mixed_with_float | Snapdragon X2 Elite | 3,72 | 8-8 | NPU |
-| ONNX | mixed_with_float | Snapdragon X Elite | 6,207 | 16-16 | NPU |
-| ONNX | mixed_with_float | Snapdragon 8 Gen 3 | 4,661 | 7-201 | NPU |
-| ONNX | mixed_with_float | Dragonwing IQ-8275 | 7,953 | 5-9 | NPU |
-| ONNX | mixed_with_float | Dragonwing IQ-9075 | 6,625 | 5-8 | NPU |
-| ONNX | mixed_with_float | Dragonwing Q-8750 | 3,812 | 0-151 | NPU |
-| QNN_DLC | float | Snapdragon 8 Elite Gen 5 for Galaxy | 5,109 | 0-144 | NPU |
+| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 | 4,426 | 3 - 147 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 5,121 | 3 - 149 | NPU |
+| ONNX | float | Snapdragon X Elite | 11,946 | 34 - 34 | NPU |
+| ONNX | float | QCS8450 | 22,424 | 0 - 166 | NPU |
+| ONNX | mixed_with_float | Snapdragon 8 Elite Extreme Gen 6 | 2,486 | 4 - 156 | NPU |
+| ONNX | mixed_with_float | Snapdragon 8 Elite Gen 5 For Galaxy | 2,853 | 4 - 157 | NPU |
+| ONNX | mixed_with_float | Snapdragon X Elite | 6,207 | 16 - 16 | NPU |
+| QNN_DLC | float | Snapdragon 8 Elite Gen 5 For Galaxy | 5,109 | 0 - 144 | NPU |
 
-El model card incluye además entradas para Snapdragon 8 Elite Extreme Gen 6 (4,426 ms float / 2,486 ms mixed), Snapdragon 8 Elite Gen 6 (5,314 ms float / 2,64 ms mixed), Dragonwing IQ-X7181 (11,946 ms float / 6,207 ms mixed) y QCS8450 (22,424 ms float). La tabla completa de QNN_DLC y TFLite está truncada en la información disponible.
+La cuantización mixed_with_float reduce el tiempo de inferencia aproximadamente a la mitad respecto a float en los chipsets comparados (por ejemplo, 2,486 ms frente a 4,426 ms en Snapdragon 8 Elite Extreme Gen 6).
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el checkpoint pesa 171 MB; en NPU las métricas de memoria pico publicadas oscilan entre 0 y 201 MB según chipset y precisión.
-- GPU recomendadas: no se documentan requisitos de GPU de escritorio; el modelo está orientado a NPU de Qualcomm. Para ejecución en GPU convencional sería necesario exportar a ONNX/PyTorch y disponer de una GPU compatible, sin métricas publicadas.
-- ¿Cabe en GPU de consumo? No hay datos publicados para RTX 4090 u otras GPU de consumo; por tamaño (44 M de parámetros) es plausible, pero no está verificado en la información disponible.
-- Opciones de despliegue: ONNX Runtime (versiones 1.28.0 y 1.30.0), Qualcomm QAIRT 2.51 (QNN_DLC), TFLite, y la librería `qai-hub-models` para exportación personalizada. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a este tipo de modelo).
-- Latencia y throughput: latencias de inferencia de 2,486 ms a 25,892 ms según chipset y precisión (ver tabla de benchmarks). No se publica throughput.
+- VRAM/memoria: el checkpoint pesa 171 MB; la memoria pico medida en NPU oscila entre 0 y 166 MB según chipset y precisión.
+- GPU recomendadas: no aplica como requisito; el objetivo son NPU Qualcomm. Para ejecución en PC con ONNX Runtime puede usarse CPU o GPU genérica, sin datos de rendimiento publicados.
+- Cabe en dispositivos móviles y embebidos: Snapdragon 8 Elite, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275/IQ-9075/IQ-X7181/Q-8750, QCS8550 y QCS8450.
+- Opciones de despliegue: ONNX Runtime (1.28.0/1.30.0), Qualcomm QAIRT 2.51 con QNN_DLC, TFLITE, y la librería `qai_hub_models` para exportación personalizada.
+- Latencia: 2,486 a 25,892 ms para el decoder según chipset, runtime y precisión (ver tabla anterior). No se dispone de throughput para el modelo completo (backbone + view transformer + decoder).
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de comparativas con otros modelos BEV (por ejemplo, variantes de BEVDet, BEVDepth o similares) ni de métricas de precisión que permitan una comparación rigurosa.
+No se dispone en la información proporcionada de datos de otros modelos BEV (como BEVFormer, Lift-Splat-Shoot o BEVDepth) para establecer una comparativa cuantitativa fiable. A nivel cualitativo:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qualcomm/BEVDet | 44 M | No aplica | Apache 2.0 | Hugging Face + Qualcomm AI Hub |
-| Alternativas BEV | No disponible | No disponible | No disponible | No disponible |
+| Aspecto | BEVDet (Qualcomm) | Alternativas BEV (p. ej. BEVFormer) |
+|---|---|---|
+| Parámetros | 44 M (ResNet-50) | No disponible |
+| Entrada | 6 cámaras, 256x704 | No disponible |
+| Formatos de despliegue | ONNX, QNN_DLC, TFLITE optimizados para NPU Qualcomm | No disponible |
+| Licencia | Apache 2.0 | No disponible |
+| Perfilado en dispositivo | Sí, tabla por chipset Qualcomm | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no tiene capacidades de generación de texto, código, razonamiento ni multilingües.
-- El repositorio contiene artefactos optimizados para dispositivos Qualcomm; el uso en otras plataformas requiere exportación propia y no está validado.
-- No se publican métricas de precisión (mAP, NDS) en la información disponible, por lo que no se puede evaluar su calidad de detección sin consultar el paper original o ejecutar evaluaciones propias.
-- Las métricas de latencia corresponden a chipsets concretos y versiones de SDK específicas (QAIRT 2.51, ONNX Runtime 1.28.0/1.30.0); pueden variar con otras configuraciones.
-- La tabla de rendimiento del model card está parcialmente truncada en la información disponible (faltan filas de QNN_DLC y TFLite).
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base y datasets originales de BEVDet (nuScenes tiene sus propias restricciones de uso).
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de falsos positivos/negativos en la percepción, crítico en conducción asistida.
-- El modelo está pensado para conducción asistida; no debe usarse como único sistema de seguridad en vehículos sin validación adicional.
+- Modelo de visión especializado: no es un LLM ni un modelo multimodal generativo; no admite prompts, texto ni conversación.
+- No se han publicado métricas de precisión (mAP/NDS) en esta ficha; no debe asumirse calidad de detección sin evaluarla en el dataset objetivo.
+- Los datos de rendimiento corresponden únicamente al módulo decoder; el coste del backbone y del *view transformer* no está desglosado.
+- La optimización está orientada a NPU Qualcomm; el rendimiento en GPU o CPU genéricas no está documentado.
+- Riesgo de sesgo y alucinación propio de modelos de percepción: depende del dataset de entrenamiento original (no detallado aquí) y de las condiciones de iluminación y climatología.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo original de BEVDet y de los datasets empleados en su entrenamiento.
+- El repositorio tiene pocas descargas (9) y likes (2); es un artefacto de despliegue, no un modelo ampliamente validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/BEVDet
-- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/bevdet
+- Qualcomm AI Hub (modelo BEVDet): https://aihub.qualcomm.com/models/bevdet
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Repositorio `qai-hub-models` (BEVDet): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/bevdet
+- Repositorio `ai-hub-models` (BEVDet): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/bevdet
 - Implementación original de BEVDet: https://github.com/HuangJunJie2017/BEVDet/
-- Paper BEVDet: https://arxiv.org/abs/2112.11790
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/bevdet/releases/v0.69.0/bevdet-onnx-float.zip
-- Descarga ONNX mixed_with_float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/bevdet/releases/v0.69.0/bevdet-onnx-mixed_with_float.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/bevdet/releases/v0.69.0/bevdet-qnn_dlc-float.zip
-- Descarga QNN_DLC mixed_with_float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/bevdet/releases/v0.69.0/bevdet-qnn_dlc-mixed_with_float.zip
-- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/bevdet/releases/v0.69.0/bevdet-tflite-float.zip
-- Demo (imagen): https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/bevdet/web-assets/model_demo.png
+- Paper: https://arxiv.org/abs/2112.11790
+- Web de Qualcomm: https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

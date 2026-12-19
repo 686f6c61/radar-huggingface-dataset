@@ -2,90 +2,80 @@
 
 ## Resumen
 
-gr00t-n1.7-posco-r2s-v6-mp-square-joint27-s43-50k es un checkpoint de politica robotica de una sola tarea derivado de GR00T N1.7 (nvidia/GR00T-N1.7-3B), el modelo fundacional de vision-lenguaje-accion (VLA) de NVIDIA. Lo publica el usuario learner1119 en Hugging Face y esta especializado en una tarea concreta de manipulacion: depositar con el brazo y la mano derechos una saggar cuadrada sobre la bandeja derecha, en el contexto del proyecto POSCO v6 (comparativa TP vs MP vs GRP).
+El repositorio `learner1119/gr00t-n1.7-posco-r2s-v6-mp-square-joint27-s43-50k` contiene un checkpoint de una política de robot de una sola tarea, entrenada sobre la base del modelo GR00T N1.7 (familia de modelos de visión-lenguaje-acción de NVIDIA para manipulación robótica). El objetivo concreto es la tarea "square saggar" (colocar una bandeja cuadrada en la bandeja correcta) con el brazo y la mano derechos, en el entorno de simulación real2sim MuJoCo denominado POSCO v6.
 
-El modelo parte de la base de 3.000 millones de parametros de GR00T N1.7, pero el VLM se mantiene congelado durante el ajuste fino y solo se entrena la cabeza de accion, con un horizonte de accion de 30 pasos y objetivos articulares absolutos sobre 27 articulaciones (7 del brazo de trabajo mas 20 de la mano de trabajo). El entrenamiento se realizo durante 50.000 pasos con semilla 43 sobre una unica NVIDIA B200, generando checkpoints cada 10.000 pasos.
+El entrenamiento se realizó con episodios generados mediante planificación de movimiento (motion planning) dentro de un modelo MuJoCo real2sim construido a partir de los mismos layouts reales y estados iniciales reales, con cada mano planificada por su propio brazo. El dataset corresponde a `posco_square_round_tray_mp_real2sim_mujoco_v6`, con layouts v6 (`layout_real_v6.json`, sha256 `961b7a1b...`) y 10 layouts reales por tarea reservados para evaluación. Las cámaras de entrada son la cámara de cabeza y la muñeca del brazo activo (render MuJoCo).
 
-Su relevancia es acotada pero clara para quien trabaja en sim2real: documenta una receta reproducible de ajuste fino de GR00T N1.7 sobre episodios planificados por movimiento en MuJoCo (real2sim), con layouts reales v6 y camaras de cabeza y muneca. Es un artefacto de investigacion, no un modelo de proposito general, y no dispone de model card con licencia, idiomas ni benchmarks publicados.
+Se trata de un artefacto de investigación de un autor individual (`learner1119`), con 0 descargas y 0 likes en el momento de la consulta, sin model card completa ni licencia declarada. Su relevancia es acotada: sirve como referencia de un pipeline de entrenamiento sim-a-real para políticas de manipulación, no como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en GR00T N1.7 (transformer vision-lenguaje-accion); VLM congelado, cabeza de accion entrenada |
-| Parametros totales | 3B (modelo base nvidia/GR00T-N1.7-3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | No disponible (checkpoint de política robótica basado en GR00T N1.7; la model card no detalla la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (repo en safetensors, sin cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (modelo de acción robótica, no de texto) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Espacio de estado/accion | joint27: 7 articulaciones del brazo de trabajo + 20 de la mano de trabajo, objetivos articulares absolutos |
-| Horizonte de accion | 30 pasos |
-| Tamano del repositorio | 20,2 GB |
-| Camaras de entrada | cabeza + muneca de trabajo (render MuJoCo) |
+| Tamano del repositorio | 42,9 GB |
+| Espacio de estado / acción | 27 articulaciones (`joint27`), según el nombre del checkpoint |
+| Entrenamiento | Semilla 43, 50.000 pasos, checkpoint cada 10.000 pasos, una NVIDIA B200 |
+| Cámaras de entrada | Cabeza + muñeca del brazo activo (render MuJoCo) |
+| Dataset | `posco_square_round_tray_mp_real2sim_mujoco_v6`, layouts v6, 10 layouts reales reservados por tarea |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint se construye sobre GR00T N1.7, un modelo fundacional de vision-lenguaje-accion de NVIDIA que combina un backbone VLM con un modulo generador de acciones. En este ajuste fino el VLM permanece congelado y el entrenamiento se concentra en la politica de accion, configurada mediante el fichero `gr00t_ffw_sh5_posco_task_joint27_h30_config.py` y un `modality.json` colocado en el directorio `meta/` del dataset. La salida son objetivos articulares absolutos de 27 dimensiones con horizonte de 30 pasos.
+La model card no describe la arquitectura del modelo más allá de identificarlo como un checkpoint GR00T N1.7 con espacio de acción de 27 articulaciones (`joint27`). GR00T N1.7 es, por el contexto de la familia, un modelo de visión-lenguaje-acción (VLA) para robots, pero no se aportan en la información disponible detalles sobre el backbone, el número de parámetros, el mecanismo de atención ni la composición exacta del dataset.
 
-Los datos proceden de MP_MuJoCo v6: episodios planificados por movimiento en un modelo MuJoCo real2sim, generados a partir de los mismos layouts y estados iniciales reales. Cada mano se planifica con su propio brazo (dataset `posco_square_round_tray_mp_real2sim_mujoco_v6`), se usan los layouts v6 (`layout_real_v6.json`, sha256 961b7a1b...) con bandejas y la saggar recogida en el marco del brazo, y se incorporan los episodios cuadrados de los layouts de entrenamiento compartidos (`meta/episodes.jsonl` real_episode). Se reservan 10 layouts reales por tarea como conjunto de validacion. El entrenamiento uso learning rate 1e-4, batch de 32, semilla 43 y 50.000 pasos con checkpoint cada 10.000, sobre una NVIDIA B200.
+El entrenamiento se realizó con 50.000 pasos (semilla 43), guardando un checkpoint cada 10.000 pasos, sobre una única NVIDIA B200. Los datos provienen de episodios planificados por movimiento en un modelo MuJoCo real2sim construido a partir de layouts reales y estados iniciales reales; cada mano se planifica con su propio brazo. Se reservaron 10 layouts reales por tarea para evaluación. No se menciona uso de RLHF, DPO ni ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Ejecucion de una unica tarea de manipulacion: colocar la saggar cuadrada en la bandeja derecha con el brazo y la mano derechos.
-- Generacion de acciones en el espacio articular (27 articulaciones, objetivos absolutos) con horizonte de 30 pasos.
-- Percepcion visual multimodal a partir de dos camaras: cabeza y muneca de trabajo (render MuJoCo).
-- Control coordinado brazo-mano: la politica emite simultaneamente las 7 articulaciones del brazo y las 20 de la mano.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, capacidades multilingues ni modo de razonamiento extendido.
-- No se documentan capacidades de vision general, audio ni generacion de texto fuera del bucle VLA.
+- Política de manipulación robótica de una sola tarea: colocar la bandeja cuadrada (square saggar) en la bandeja correcta con el brazo y la mano derechos.
+- Control de 27 articulaciones (`joint27`) en el espacio de acción.
+- Entrada multimodal basada en visión: cámara de cabeza y cámara de muñeca del brazo activo (render MuJoCo).
+- Entrenada en simulación real2sim (MuJoCo) a partir de layouts y estados iniciales reales.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigacion en sim2real de manipulacion: el checkpoint sirve como referencia reproducible para evaluar politicas entrenadas en MuJoCo real2sim y medir la brecha frente a los 10 layouts reales reservados.
-- Comparativa de metodos de generacion de trayectorias (TP vs MP vs GRP): al estar etiquetado como parte del proyecto POSCO v6, permite contrastar el rendimiento de la planificacion por movimiento frente a alternativas sobre la misma tarea.
-- Ajuste fino de GR00T N1.7 como plantilla: la configuracion `gr00t_ffw_sh5_posco_task_joint27_h30_config.py` y el `modality.json` documentan como adaptar el modelo base a una tarea de 27 articulaciones con horizonte 30.
-- Recogida y colocacion en linea de produccion simulada: la politica puede integrarse en un bucle de control MuJoCo para validar secuencias de pick-and-place de saggares antes de trasladarlas a un robot real.
-- Control de manos antropomorficas de 20 articulaciones: el espacio de accion conjunto brazo-mano es util para estudiar agarres finos en tareas de deposito sobre bandeja.
-- Benchmark interno de checkpoints: los cinco checkpoints intermedios (cada 10.000 pasos) permiten analizar la curva de aprendizaje y el sobreajuste en una tarea unica.
-- Docencia y experimentacion con VLA: un repositorio de 20,2 GB en safetensors facilita reproducir el pipeline de entrenamiento con una sola GPU de datacenter.
+- Evaluación de pipelines sim-a-real en manipulación: el checkpoint permite medir la transferencia de políticas entrenadas en MuJoCo real2sim a los 10 layouts reales reservados por tarea, comparando el éxito de la política frente a los datos de planificación.
+- Referencia para entrenamiento de políticas de una sola tarea: sirve como línea base reproducible (semilla 43, 50.000 pasos, checkpoint cada 10.000) para comparar variantes de dataset (TP vs MP vs GRP) en la misma tarea.
+- Estudio de planificación de movimiento por brazo: al haberse planificado cada mano con su propio brazo, el checkpoint es útil para analizar cómo afecta esa descomposición al rendimiento de la política final.
+- Depuración de espacios de acción de 27 articulaciones: el formato `joint27` permite integrar el checkpoint en entornos de simulación con ese espacio articular para validar control de bajo nivel.
+- Investigación académica sobre VLA en tareas de pick-and-place: como artefacto de un autor individual con documentación mínima, es adecuado para experimentos exploratorios, no para producción.
+- Reproducción de experimentos de layout: los layouts v6 (`layout_real_v6.json`, sha256 `961b7a1b...`) permiten reconstruir las condiciones de entrenamiento y evaluar la sensibilidad a cambios de layout.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 3B parametros, lo que en precision de 16 bits requiere del orden de 6-8 GB solo para pesos, mas el estado del VLM y los buffers de accion.
-- GPU de entrenamiento documentada: una NVIDIA B200 para 50.000 pasos con batch 32.
-- GPU recomendadas: B200 (entrenamiento segun la model card); para inferencia se puede considerar A100 o H100, aunque no se documenta.
-- Cabe en GPU de consumo: no confirmado; por tamano del modelo base (3B) seria plausible en RTX 4090 con cuantizacion, pero no hay datos publicados ni formatos GGUF en el repositorio.
-- Opciones de despliegue: no documentadas; el repositorio solo contiene safetensors, sin integracion declarada con vLLM, llama.cpp, Ollama o TGI, que ademas no son adecuados para un VLA de control robotico.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 42,9 GB en safetensors, lo que da una cota inferior del espacio en disco necesario; la VRAM dependerá del número de parámetros y del tipo de precisión, datos no publicados.
+- GPU recomendadas: no disponible. El entrenamiento se realizó en una NVIDIA B200, lo que sugiere que la inferencia puede requerir hardware de centro de datos, pero no se especifica.
+- ¿Cabe en GPU de consumo? No disponible.
+- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni frameworks de robótica).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gr00t-n1.7-posco-r2s-v6-mp-square-joint27-s43-50k | 3B (base) | no disponible | Politica de una tarea (saggar cuadrada) | no disponible | Hugging Face, safetensors |
-| nvidia/GR00T-N1.7-3B | 3B | no disponible | VLA fundacional general | no disponible en esta ficha | Hugging Face (modelo base) |
-| posco_square_round_tray_mp_real2sim_mujoco_v6 | no disponible | no disponible | Dataset de episodios MP en MuJoCo | no disponible | Referenciado en la model card |
-
-No se dispone de datos de rendimiento comparables entre estos artefactos en la informacion proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas robóticas de una sola tarea sobre GR00T N1.7) ni datos de rendimiento para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- Es una politica de una sola tarea: no generaliza a otras tareas, objetos ni configuraciones de bandeja fuera de la saggar cuadrada y la bandeja derecha.
-- Entrenado principalmente sobre episodios simulados (MuJoCo real2sim); el salto a hardware real no esta cuantificado en la informacion disponible.
-- La licencia no esta declarada, por lo que no se puede asumir uso comercial; conviene verificar la licencia del modelo base nvidia/GR00T-N1.7-3B antes de cualquier despliegue.
-- No hay benchmarks, metricas de exito ni tasas de exito publicadas, lo que impide evaluar su calidad frente a alternativas.
-- El VLM esta congelado: el modelo hereda los sesgos y limitaciones del backbone sin correccion especifica durante este ajuste.
-- Riesgo de sobreajuste a los layouts de entrenamiento; solo 10 layouts reales por tarea quedan reservados para validacion.
-- El repositorio pesa 20,2 GB y no incluye formatos cuantizados, lo que limita su uso en entornos con VRAM reducida.
-- No se documentan idiomas, contexto ni soporte de instrucciones en lenguaje natural mas alla de la tarea fijada.
+- Modelo de una sola tarea y un solo brazo (derecho): no generaliza a otras tareas ni a manipulación bimanual.
+- Entrenado íntegramente en simulación real2sim (MuJoCo); el rendimiento en el mundo real no está documentado en la información disponible.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier uso productivo.
+- Sin model card completa: faltan arquitectura, número de parámetros, dataset detallado y métricas de evaluación.
+- Repositorio con 0 descargas y 0 likes y autor individual: sin evidencia de validación por la comunidad.
+- Riesgo de sobreajuste a los layouts v6 y a los estados iniciales reales usados en el entrenamiento; solo 10 layouts reales por tarea quedaron reservados para evaluación.
+- Tamaño del repositorio (42,9 GB) y entrenamiento en B200: posibles requisitos de hardware elevados no cuantificados.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque el modelo no es de texto; las advertencias aplicables son las de robustez y transferencia sim-a-real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/learner1119/gr00t-n1.7-posco-r2s-v6-mp-square-joint27-s43-50k
-- Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
-- Dataset referenciado (segun model card): posco_square_round_tray_mp_real2sim_mujoco_v6
+- Hugging Face: https://huggingface.co/learner1119/gr00t-n1.7-posco-r2s-v6-mp-square-joint27-s43-50k

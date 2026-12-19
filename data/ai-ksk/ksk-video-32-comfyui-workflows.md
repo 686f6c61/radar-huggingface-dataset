@@ -2,78 +2,77 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, publicado por AI-KSK, no contiene un modelo de inteligencia artificial sino la documentación escrita del episodio 32 de la serie AI-KSK, titulado "Radial Sage Attention plus EasyCache: another 20-25% off Wan 2.1". Se trata de un registro de notas, enlaces y fotogramas estáticos que documenta una prueba práctica sobre un stack abierto de vídeo e imagen basado en ComfyUI y en el modelo Wan 2.1 de terceros.
+AI-KSK/ksk-video-32-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion publicado por AI-KSK que recoge las notas del episodio 32 de su serie sobre generacion de video e imagen con ComfyUI. El episodio se titula "Radial Sage Attention plus EasyCache: another 20-25% off Wan 2.1" y documenta una prueba de extremo a extremo de ese stack sobre modelos abiertos de terceros, en concreto Wan 2.1.
 
-El repositorio no redistribuye pesos de modelos ni grafos ejecutables de ComfyUI. Su propósito es servir como acompañamiento escrito de un tutorial en vídeo (disponible en Bilibili) y de un artículo en DEV.to, donde se muestra cómo aplicar técnicas de atención (Radial Sage Attention) y caché (EasyCache) para reducir el coste computacional de la generación de vídeo con Wan 2.1 en torno a un 20-25%.
+El repositorio no redistribuye pesos, grafos de ComfyUI ni un build ejecutable: solo incluye notas, enlaces y fotogramas fijos, con la intencion de servir de companero escrito de un walkthrough en video. Por tanto, no hay arquitectura, parametros, contexto ni benchmarks que evaluar como modelo.
 
-Es relevante para desarrolladores e investigadores que trabajen con pipelines de generación de vídeo en ComfyUI y busquen documentación práctica sobre optimizaciones de inferencia, aunque debe tenerse claro que no es un modelo descargable ni una librería instalable. La licencia del contenido del repositorio es Apache-2.0, mientras que los modelos y herramientas de terceros que se mencionan se rigen por sus propias condiciones.
+Su relevancia es documental: registra ajustes, puntos de fallo y resultados observados al combinar Radial Sage Attention con EasyCache sobre Wan 2.1, una combinacion que el autor reporta como un ahorro adicional del 20-25% en tiempo de ejecucion. Es util para quien quiera reproducir el flujo, pero no constituye un artefacto desplegable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentación, no un modelo) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache-2.0 (contenido del repositorio); los modelos de terceros se rigen por sus propias licencias |
-| Formato de pesos | No disponible (no se distribuyen pesos) |
+| Arquitectura | no disponible (no es un modelo; repositorio de notas sobre Wan 2.1 y nodos de ComfyUI) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentacion) |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo ni proceso de entrenamiento asociado a este repositorio. El contenido es documentación textual y fotogramas estáticos que describen un flujo de trabajo sobre ComfyUI y nodos personalizados de terceros, aplicado al modelo Wan 2.1. El episodio aborda la combinación de Radial Sage Attention y EasyCache como técnicas de optimización para reducir el tiempo de inferencia en generación de vídeo.
+No aplica: el repositorio no contiene un modelo entrenado. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI que AI-KSK no entrena, no redistribuye y sobre los que no reclama autoria. El stack concreto mencionado en el titulo es Radial Sage Attention combinado con EasyCache sobre Wan 2.1, con el objetivo de reducir el coste de inferencia de video.
 
-El repositorio incluye un archivo `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV y serie), además del `README.md` como registro del episodio. No se incluye ningún grafo de ComfyUI ni pesos, y el autor declara explícitamente que no reclama autoría sobre los modelos de terceros utilizados.
+La model card indica explicitamente que no se incrustan nombres de ficheros de pesos porque no se incluye ningun grafo, y que los checkpoints y paquetes de nodos son los que aparecen en pantalla en el walkthrough. Tampoco se publica ningun benchmark de tiempo real: el autor senala que el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, y que un numero sin esos parametros carece de sentido.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo de generación de vídeo con ComfyUI y Wan 2.1.
-- Registro de la configuración, los puntos de fallo y los fotogramas resultantes de la prueba.
-- Enlaces a un tutorial en vídeo (Bilibili, en chino) y a un artículo complementario en DEV.to (en inglés).
-- Contenido en inglés y chino.
-- No incluye grafo ejecutable, pesos, ni código instalable.
-- No ofrece tool calling, agentes, razonamiento multi-paso ni capacidades multimodales propias, al no ser un modelo.
+- Documentacion del brief ejecutado en el episodio 32 y del stack nombrado en el titulo.
+- Registro de los puntos donde el pipeline fallo, en lugar de una demo depurada.
+- Publicacion de notas, enlaces y fotogramas fijos que pueden redistribuirse.
+- Fichero `episode.json` con anclas legibles por maquina (video, companero en DEV, serie).
+- No incluye grafo ejecutable, entradas/salidas declaradas ni pesos.
+- No soporta tool calling, agentes, vision ni capacidades de modelo: no es un modelo.
 
 ## Casos de uso
 
-- Aprendizaje de optimizaciones de inferencia en vídeo: sirve como guía para entender cómo combinar Radial Sage Attention y EasyCache en un pipeline de ComfyUI con Wan 2.1 y reducir el coste computacional en torno a un 20-25%.
-- Reconstrucción de un flujo de trabajo: un desarrollador puede seguir el tutorial en vídeo y el artículo de DEV.to para replicar el stack en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Referencia de depuración: los "known issues" del repositorio actúan como atajos para identificar problemas comunes derivados de la deriva de versiones de nodos y modelos.
-- Documentación de experimentos: investigadores que quieran registrar sus propias pruebas con stacks abiertos pueden usar la estructura del repositorio (README más `episode.json`) como plantilla de notas reproducibles.
-- Formación técnica: el material es útil para talleres o cursos sobre generación de vídeo con modelos abiertos y ComfyUI, al combinar vídeo y texto complementario.
-- Evaluación de proveedores de API: el repositorio incluye un enlace de afiliado a la plataforma 88API, que puede servir para comparar alternativas de acceso a APIs de modelos, aunque no forma parte del contenido técnico principal.
+- Reproduccion del flujo de video con ComfyUI: seguir el walkthrough en video para reconstruir el pipeline de Wan 2.1 con Radial Sage Attention y EasyCache en una instancia propia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Diagnostico de fallos en pipelines de video: consultar la seccion de problemas conocidos antes de invertir tiempo en depurar un montaje propio, ya que el repositorio documenta donde se rompio el run original.
+- Referencia de ahorro de computo: usar la cifra reportada del 20-25% de reduccion adicional al combinar Radial Sage Attention con EasyCache como punto de partida para medir el impacto en un entorno propio con GPU, resolucion y pasos concretos.
+- Formacion y divulgacion: emplear las notas y fotogramas como material de acompanamiento en talleres o articulos sobre generacion de video abierta con ComfyUI.
+- Trazabilidad de versiones: utilizar el registro del stack mostrado en pantalla para identificar que checkpoints y paquetes de nodos se usaron, y tratar la deriva de versiones como explicacion por defecto cuando una reconstruccion se comporte distinto.
+- Lectura sin video: seguir el episodio en formato escrito cuando no se pueda ver el walkthrough en Bilibili, usando la tabla de activos del repositorio como orden de lectura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio indica explícitamente que no publica mediciones de tiempo real (wall-clock) y que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload. La única cifra mencionada es la reducción del 20-25% en coste computacional atribuida a la combinación de Radial Sage Attention y EasyCache sobre Wan 2.1, sin parámetros de medición asociados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no se publica ningun benchmark de tiempo real y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload. La unica cifra reportada es la del titulo: un ahorro adicional del 20-25% sobre Wan 2.1 al combinar Radial Sage Attention con EasyCache, sin parametros de medicion asociados.
 
 ## Requisitos de hardware
 
-- No aplica directamente: el repositorio no contiene un modelo ni un grafo ejecutable, por lo que no tiene requisitos de VRAM propios.
-- Los requisitos reales dependen del stack mostrado en el tutorial (ComfyUI, Wan 2.1 y nodos personalizados) y de la GPU, resolución, pasos y offload empleados.
-- El repositorio no especifica GPU recomendadas ni si el flujo cabe en GPU de consumo.
-- Opciones de despliegue: las del stack de terceros mostrado en el vídeo (ComfyUI con nodos personalizados); no se documentan aquí vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor señala que un número sin parámetros de contexto sería engañoso.
+- VRAM estimada: no disponible. Depende del checkpoint de Wan 2.1, la resolucion, el numero de pasos y el offload, ninguno de los cuales se concreta en el repositorio.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no se distribuye grafo ejecutable.
+- Latencia y throughput: no disponible; la model card descarta publicar numeros sin los parametros de ejecucion.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, por lo que no procede compararlo con alternativas de la misma categoría. Como referencia del stack subyacente, el episodio trabaja sobre Wan 2.1 (modelo de generación de vídeo de terceros) y ComfyUI, pero no se aportan datos comparativos con otros modelos de vídeo.
+No disponible. El repositorio no es un modelo y no hay alternativas equivalentes de la misma categoria que comparar en parametros, contexto, rendimiento o licencia. Como referencia del stack subyacente, el episodio trabaja sobre Wan 2.1, un modelo de generacion de video de terceros cuyas especificaciones no se detallan en esta informacion.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, grafo de ComfyUI ni código ejecutable; no puede ejecutarse ni compararse con una instalación local.
-- Todo lo mostrado en el tutorial depende del hardware y de las versiones concretas de ComfyUI, nodos y modelos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
-- Los enlaces a vídeo, unidades y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con posible comisión para el autor; debe considerarse contenido promocional.
-- La licencia Apache-2.0 cubre las notas y fotogramas del repositorio, pero no los modelos de terceros (Wan 2.1, nodos de ComfyUI), que se rigen por sus propios términos.
-- No se publican benchmarks ni mediciones de rendimiento reproducibles.
-- El contenido está en inglés y chino; no hay versión en castellano.
+- No se distribuye ningun grafo, por lo que la pagina no se puede ejecutar ni comparar con un montaje local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos; la deriva de versiones es la explicacion por defecto ante comportamientos distintos.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre solo los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son releases de terceros bajo sus propios terminos.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No hay pesos, arquitectura ni datos de entrenamiento que auditar, por lo que no procede evaluar sesgos, alucinacion o limites de contexto del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-32-comfyui-workflows
-- Tutorial en vídeo (Bilibili, chino): https://www.bilibili.com/video/BV1VMGGZNEKG/
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/radial-sage-attention-plus-easycache-another-20-25-off-wan-21-59b6
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1vmgGzNEKG/
+- Companero escrito en DEV.to: https://dev.to/ai-ksk/radial-sage-attention-plus-easycache-another-20-25-off-wan-21-59b6
+- Plataforma de API mencionada (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

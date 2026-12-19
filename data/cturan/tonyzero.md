@@ -2,49 +2,52 @@
 
 ## Resumen
 
-TonyZero es un motor de ajedrez publicado en Hugging Face por el usuario cturan bajo licencia MIT. Segun la model card y los tags del repositorio, se trata de un motor de ajedrez basado en transformer que emplea busqueda MCTS (Monte Carlo Tree Search), siguiendo la estela de aproximaciones como Leela Zero y Maia2, citadas en la busqueda web asociada al autor. El repositorio ocupa 4,2 GB, lo que sugiere pesos de red neuronal de tamano considerable, aunque no se especifica cuantos parametros contienen.
+TonyZero es un modelo experimental de ajedrez de aproximadamente 2,02 mil millones de parametros, publicado por el usuario cturan en Hugging Face bajo licencia MIT. No es un modelo de lenguaje generativo, sino un motor de ajedrez neuronal: recibe una posicion del tablero y produce una politica sobre 1858 movimientos posibles, una evaluacion de valor y una prediccion de resultado (victoria, tablas o derrota). Su relevancia radica en una arquitectura poco habitual que combina un backbone transformer denso muy pequeno con tablas de memoria condicional dispersas de gran tamano.
 
-El modelo no es un modelo de lenguaje generativo al uso, sino un motor especializado en ajedrez: recibe posiciones y produce evaluaciones o movimientos, combinando una red neuronal con busqueda de arbol. Su relevancia radica en el interes creciente por motores neuronales open source que puedan ejecutarse en infraestructura modesta; el propio autor menciona en la busqueda web que opera en un VPS pequeno, lo que apunta a un enfoque de despliegue ligero.
+El diseno separa el conocimiento en dos componentes: un transformer de 10 capas y unos 11,6 millones de parametros que procesa las 64 casillas, y doce tablas de "engramas" condicionales que suman unos 2,01 mil millones de parametros y se consultan mediante compuertas contextuales antes de la capa 0 y en la capa 5. El resultado es un modelo con una huella de parametros dominada por memoria dispersa, lo que en teoria permite alta capacidad de reconocimiento de patrones con un coste computacional denso reducido.
 
-La informacion disponible es muy escasa: la model card consta de una sola linea descriptiva, sin especificaciones de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. Esta ficha refleja fielmente esa limitacion y marca como "no disponible" todo aquello que el autor no ha documentado.
+El repositorio ocupa 4,0 GB y los pesos se distribuyen en formato safetensors con precision bfloat16. El modelo se publica como pieza experimental, sin pipeline declarado, sin idiomas definidos y sin descargas ni valoraciones en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con busqueda MCTS (segun model card y tags) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (dominio de ajedrez, no NLP) |
+| Arquitectura | Transformer denso (10 capas, d_model=256, 8 cabezas, d_ff=768) con tablas de memoria condicional dispersas (engramas) |
+| Parametros totales | ~2,02 mil millones (2.020.000.000 aprox.) |
+| Parametros activos | Backbone denso ~11,6 millones; memoria condicional ~2,01 mil millones (dispersa, activada por compuerta) |
+| Longitud de contexto | No disponible (entrada fija de 64 tokens de casilla) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 4,2 GB, formato no especificado) |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe TonyZero como "transformer mcts chess engine", es decir, un motor que combina una red transformer con busqueda MCTS, el esquema clasico de motores neuronales tipo AlphaZero/Leela Zero. La busqueda web menciona que el entrenamiento se basa en Leela Zero y Maia2, lo que sugiere aprendizaje por refuerzo auto-jugado (posiblemente con destilacion de datos de esos proyectos) y un componente orientado a modelar estilos de juego humano en el caso de Maia2.
+La entrada del modelo es un tallo de 64 tokens, uno por casilla, construidos a partir de embeddings de pieza y de casilla combinados con caracteristicas tacticas de bitboard por casilla: ataques, atacantes minimos, clavadas, piezas colgadas, jaques, peones pasados, rayos abiertos y distancias del rey. El backbone denso es un transformer de 10 capas con RMSNorm, SwiGLU, QK-Norm, sesgo relativo bidimensional de geometria de tablero y Smolgen de bajo rango (rank=16), con d_model=256, 8 cabezas y d_ff=768, lo que suma unos 11,6 millones de parametros.
 
-No se dispone de informacion sobre el numero de tokens o posiciones de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplicable a un motor de ajedrez) ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. El tamano del repositorio (4,2 GB) es el unico indicador indirecto del coste computacional de la red.
+La memoria condicional comprende 12 tablas de engramas dispersas consultadas mediante compuertas contextuales antes de la capa 0 y en la capa 5. Cuatro tablas por casilla (4 x 4.194.304 x 80, unos 1,34 mil millones de parametros) cubren patrones locales 3x3 y patrones de rayos ortogonales y diagonales. Ocho tablas globales (8 x 1.048.576 x 80, unos 0,67 mil millones de parametros) cubren estructura de peones, seguridad del rey, posiciones de apertura y firmas de material en finales.
+
+Las cabezas de salida son cinco: value_hl_head (distribucion de valor en 128 bins con HL-Gauss), wdl_head (tres clases victoria/tablas/derrota), policy_head (1858 movimientos, 64x64 Q-K con sesgos de promocion), delta_q_head (ventaja de valor por accion Q(s,a) - V(s) sobre los 1858 movimientos) y sharpness_head (dos salidas de agudeza o volatilidad de la posicion). No se dispone de informacion sobre el corpus de entrenamiento, el numero de tokens, el regimen de datos ni si se empleo aprendizaje por refuerzo o destilacion desde un motor clasico.
 
 ## Capacidades
 
-- Evaluacion de posiciones de ajedrez mediante red neuronal transformer.
-- Busqueda de jugadas con Monte Carlo Tree Search para seleccionar movimientos.
-- Motor de ajedrez especializado, no un modelo de lenguaje general.
-- Posible integracion con interfaces de ajedrez (UCI no confirmado).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni multilingues.
-- No se documenta modo "thinking" ni razonamiento multi-paso fuera del arbol de busqueda.
+- Evaluacion de posiciones de ajedrez mediante una distribucion de valor de 128 bins y una prediccion WDL de tres clases.
+- Seleccion de movimiento mediante una politica sobre 1858 movimientos legales (espacio Q-K de 64x64 con sesgos de promocion).
+- Estimacion de ventaja por accion (delta Q) sobre el espacio de movimientos, util para ordenar y filtrar candidatos.
+- Deteccion de volatilidad o agudeza de la posicion mediante la cabeza sharpness, indicando posiciones criticas o tacticas.
+- Representacion explicita de caracteristicas tacticas por casilla (ataques, clavadas, piezas colgadas, jaques, peones pasados, rayos abiertos).
+- Memoria condicional especializada en patrones locales, rayos, estructura de peones, seguridad del rey, aperturas y firmas de finales.
+- No dispone de capacidades de generacion de texto, razonamiento en lenguaje natural, codigo, vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Analisis de partidas: usar el motor para evaluar posiciones y generar lineas de analisis, aprovechando la red transformer y la busqueda MCTS para producir evaluaciones mas matizadas que una simple busqueda alfa-beta.
-- Entrenamiento de jugadores: comparar jugadas humanas con las recomendadas por el motor para estudiar errores, especialmente si el entrenamiento con Maia2 aporta modelado de estilos humanos.
-- Bot de ajedrez en Lichess: la busqueda web muestra bots en Lichess entrenados con enfoques similares (Leela Zero, Maia2), escenario natural para desplegar TonyZero como bot.
-- Investigacion en motores neuronales: servir como base reproducible (licencia MIT) para experimentos con transformer + MCTS en ajedrez.
-- Despliegue en infraestructura modesta: el autor menciona operar en un VPS pequeno, lo que sugiere que el motor puede ejecutarse en recursos limitados, aunque no se confirman requisitos.
-- Generacion de datasets de ajedrez: usar el motor para etiquetar posiciones con evaluaciones y movimientos, alimentando otros proyectos de aprendizaje.
-- Comparacion de arquitecturas: contrastar el rendimiento de un transformer + MCTS frente a motores clasicos en estudios academicos.
+- Analisis de posiciones en herramientas de estudio: el modelo puede evaluar una posicion y devolver la distribucion de valor de 128 bins y la probabilidad WDL, lo que permite construir graficos de evaluacion y detectar cambios de tendencia en una partida.
+- Motor de ajedrez en entornos de bajo presupuesto denso: al concentrar la capacidad en memoria dispersa y mantener un backbone de 11,6 millones de parametros, es adecuado para experimentos donde interesa comparar capacidad de memoria frente a coste computacional denso.
+- Ordenacion de candidatos en busqueda: la cabeza delta_q_head puntua cada uno de los 1858 movimientos con Q(s,a) - V(s), lo que permite priorizar movimientos en un motor de busqueda alfa-beta o MCTS y reducir el factor de ramificacion efectivo.
+- Deteccion de posiciones criticas o tacticas: la cabeza sharpness_head de dos salidas puede usarse para marcar posiciones volatiles en visores de partidas, revisiones de aperturas o sistemas de alerta en entrenamiento.
+- Entrenamiento y estudio de arquitecturas con memoria condicional: el modelo sirve como banco de pruebas para investigar engramas dispersos, compuertas contextuales y sesgos de geometria de tablero en un dominio con reglas formales y verificables.
+- Generacion de datos sinteticos de ajedrez: las salidas de politica y valor pueden emplearse para etiquetar posiciones y alimentar pipelines de entrenamiento de otros modelos o de destilacion.
+- Evaluacion comparativa de motores: al publicarse con licencia MIT y en safetensors, puede integrarse en benchmarks internos de fuerza de juego frente a motores clasicos o redes neuronales tipo AlphaZero.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repo de 4,2 GB sugiere que los pesos completos en precision original podrian requerir varios GB de memoria, pero no se especifica cuantizacion ni formato.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el autor menciona un VPS pequeno, lo que apunta a que podria funcionar en CPU o GPU modestas, sin datos verificables.
-- Opciones de despliegue: no disponible (no se documenta vLLM, llama.cpp, Ollama, TGI ni interfaz UCI).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos en bfloat16 ocupan aproximadamente 4,0 GB (2,02 mil millones de parametros x 2 bytes), coherente con el tamano del repositorio. A esto hay que sumar la memoria de activaciones y del estado de las tablas consultadas.
+- GPU recomendadas: no disponible. Por tamano de pesos, cabria en GPUs consumer con 8 GB o mas de VRAM en bfloat16, y con menos si se cuantiza, pero no se han publicado requisitos oficiales.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 8 GB o mas de VRAM en bfloat16 (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores), aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: no disponible. Al no ser un modelo de lenguaje y no declarar pipeline, no consta soporte en vLLM, llama.cpp, Ollama ni TGI; el uso previsible seria mediante carga directa de safetensors con PyTorch.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TonyZero | no disponible | no disponible | no disponible | MIT | Hugging Face (cturan/TonyZero) |
-| Leela Zero | no disponible en esta ficha | no aplica | referencia citada por el autor | GPL (proyecto original) | GitHub |
-| Maia2 | no disponible en esta ficha | no aplica | referencia citada por el autor | no disponible en esta ficha | GitHub |
-| Stockfish | no aplica (motor clasico) | no aplica | referencia de fuerza en ajedrez | GPLv3 | stockfishchess.org |
+| TonyZero | ~2,02 mil millones (11,6 M densos + ~2,01 mil millones en memoria dispersa) | Entrada fija de 64 tokens de casilla | No disponible | MIT | Hugging Face (cturan/TonyZero) |
+| AlphaZero (referencia historica) | No disponible | No disponible | No disponible | No disponible | No disponible como pesos publicos |
+| Leela Chess Zero | No disponible | No disponible | No disponible | No disponible | Pesos publicados por el proyecto |
+| Stockfish NNUE | No disponible | No disponible | No disponible | GPL-3.0 (Stockfish) | Distribucion publica |
 
-La comparacion cuantitativa no es posible: no hay datos de fuerza (Elo), benchmarks ni especificaciones publicadas para TonyZero. Leela Zero y Maia2 se mencionan solo como base de entrenamiento segun la busqueda web, no como resultados medidos.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria; los modelos citados se incluyen solo como referencia de categoria y sus cifras no estan verificadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: model card de una linea, sin instrucciones de uso, formato de pesos ni interfaz.
-- Sin benchmarks publicados: imposible evaluar fuerza (Elo), precision de evaluacion o calidad de busqueda.
-- Sin datos de entrenamiento: se desconoce el dataset, el numero de posiciones y el proceso de RL, lo que impide auditar sesgos o sobreajuste.
-- Dominio restringido: es un motor de ajedrez, no un modelo de lenguaje; no debe usarse para tareas de NLP.
-- Licencia MIT permite uso comercial, pero al no documentarse dependencias (por ejemplo, pesos derivados de Leela Zero con GPL), conviene verificar la procedencia antes de produccion.
-- Riesgo de alucinacion no aplicable en el sentido de NLP, pero si de evaluaciones erroneas en posiciones atipicas si el entrenamiento es limitado.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
-- Fecha de creacion futura (2026-11-17) en los metadatos: posible inconsistencia que conviene verificar.
+- Modelo experimental: la propia model card lo califica como experimental, sin resultados de fuerza de juego ni benchmarks publicados.
+- Sin datos de entrenamiento: no se informa del corpus, el numero de posiciones, el regimen de datos ni el metodo de optimizacion, lo que impide evaluar su calidad o su robustez.
+- Sin pipeline declarado: no consta una interfaz estandar de inferencia, por lo que la integracion requiere codigo propio para cargar los safetensors y construir la entrada de 64 tokens con las caracteristicas de bitboard.
+- Entrada restringida al dominio del ajedrez: no procesa texto, imagenes ni audio, y no admite instrucciones en lenguaje natural.
+- Riesgo de sobreajuste a patrones de la memoria condicional: al concentrar la mayor parte de los parametros en tablas dispersas, el comportamiento fuera de las distribuciones cubiertas (aperturas, estructura de peones, finales) es incierto.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, pero no existe garantia de idoneidad ni soporte del autor.
+- Sin descargas ni valoraciones en el momento de la consulta: no hay evidencia comunitaria de uso en produccion.
+- No se dispone de informacion sobre sesgos, estabilidad numerica en bfloat16 ni comportamiento con posiciones ilegales o entradas mal formadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cturan/TonyZero
-- Repositorio GitHub citado en la busqueda: https://github.com/cturan/Tony
-- Bots de Lichess (contexto): https://lichess.org/player/bots

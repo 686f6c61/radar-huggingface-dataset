@@ -2,93 +2,92 @@
 
 ## Resumen
 
-qwen3-asr-1.7b-onnx es una conversión a ONNX del modelo de reconocimiento automático de voz Qwen3-ASR-1.7B, desarrollado originalmente por el equipo Qwen de Alibaba. El repositorio, publicado por el usuario subtitleking, no modifica la arquitectura ni los pesos más allá del cambio de formato y de precisión numérica: su objetivo es permitir la inferencia directamente en el navegador mediante ONNX Runtime Web sobre WebGPU, orientado a aplicaciones de subtitulado (el autor lo usa en SubtitleKing / Wolfcaps).
+`subtitleking/qwen3-asr-1.7b-onnx` es una conversion a ONNX del modelo de reconocimiento automatico del habla Qwen3-ASR-1.7B, desarrollado por el equipo Qwen de Alibaba. El repositorio lo mantiene el usuario subtitleking y su proposito es habilitar inferencia en el navegador mediante ONNX Runtime Web sobre WebGPU, de modo que el audio no salga del dispositivo del usuario. Se usa en Wolfcaps, un generador de subtitulos gratuito que funciona integramente en el cliente.
 
-El modelo resuelve la transcripción de audio a texto, con foco declarado en mandarín (zh) y cantonés (yue), e incluye un alineador para la decodificación temporal. Con 1.700 millones de parámetros y un repositorio de 1,9 GB, es un modelo de tamano medio que prioriza la viabilidad de ejecución en cliente frente a la maxima precision de los modelos ASR de gran escala.
-
-Su relevancia actual radica en la combinacion de licencia Apache-2.0, pesos cuantizados a 4 bits y grafos ONNX escritos por un conversor propio (no trazados), lo que facilita el despliegue de ASR multilingue sin infraestructura de servidor.
+El modelo original tiene 1.700 millones de parametros y esta especializado en transcripcion de voz en mandarin y cantonés (y otros idiomas segun la model card). La conversion cuantiza los pesos del decoder a 4 bits (GPTQ) y mantiene el encoder de audio en fp16, con un total de 1.914 MB de pesos en formato ONNX con datos externos. La relevancia practica radica en que permite transcripcion local sin servidor, con una penalizacion de precision muy pequena frente al checkpoint original en PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (modelo base Qwen3-ASR-1.7B), exportado a grafos ONNX |
-| Parametros totales | 1.700 millones (1.7B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Encoder de audio + decoder transformer autorregresivo (arquitectura Qwen3-ASR) |
+| Parametros totales | 1.700 millones (modelo base Qwen3-ASR-1.7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (ventanas de audio de 8 s en el encoder) |
-| Tipos de cuantizacion | FP16 (encoder de audio) y 4 bits GPTQ (embed_tokens y decoder, nodos MatMulNBits) |
-| Idiomas soportados | zh (mandarin), yue (cantonés); la model card indica "and more" sin detallar |
+| Tipos de cuantizacion | Decoder y embeddings en 4 bits GPTQ (`MatMulNBits`, `accuracy_level` 4); encoder en fp16 |
+| Idiomas soportados | zh (mandarin), yue (cantonés) y otros segun la model card |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX con datos externos (*.onnx_data); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | ONNX con datos externos (`*.onnx_data`), 1.914 MB en total |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-ASR-1.7B es un sistema de reconocimiento de voz de tipo encoder-decoder: un encoder de audio procesa ventanas de 8 segundos y un decoder autorregresivo genera los tokens de transcripcion con cache KV. La conversion a ONNX separa los componentes en tres grafos: `audio_encoder_fp16.onnx` (encoder en FP16), `embed_tokens_q4.onnx` y `decoder_model_merged_q4.onnx` (decoder con pesos GPTQ de 4 bits y cache KV). Los grafos no son trazados, sino escritos por el conversor propio del autor (`tools/convert-qwen/` en el repositorio SubtitleKing), que documenta entradas y salidas, extraccion de caracteristicas log-mel al estilo Whisper, ids de tokens de prompt, decodificacion greedy y el proceso de alineacion temporal.
+La conversion mantiene la arquitectura del checkpoint original Qwen/Qwen3-ASR-1.7B: un encoder de audio que procesa ventanas de 8 segundos con caracteristicas log-mel al estilo Whisper y un decoder autorregresivo con cache KV que genera los tokens de transcripcion mediante decodificacion greedy. Los grafos ONNX no se han trazado automaticamente, sino que se han escrito con un conversor propio (`tools/convert-qwen/` en el repositorio SubtitleKing), cuyo README documenta las entradas y salidas del grafo, los ids de tokens de prompt y el parseo de la salida.
 
-No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens de audio ni si hubo etapas de RLHF o DPO. La innovacion tecnica del repositorio es de despliegue: todos los operadores cuentan con kernel en ONNX Runtime WebGPU, los nodos `MatMulNBits` de 4 y 8 bits usan `accuracy_level` 4, y el `config.json` conserva el `model_type` del modelo original (Transformers.js aun no tiene clase para el) anadiendo los tamanos que necesitan los grafos, mientras que `preprocessor_config.json` fija `sampling_rate` a 16000.
+Los pesos del decoder y de los embeddings se cuantizan a 4 bits con GPTQ, mientras que el encoder de audio se mantiene en fp16. Todos los operadores empleados tienen kernel en ONNX Runtime WebGPU. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo etapas de RLHF o DPO; esos datos corresponden a la model card del modelo base, no incluida en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automatico de voz (audio a texto) en mandarin y cantonés, con soporte declarado de mas idiomas sin especificar.
-- Decodificacion greedy con cache KV en el decoder.
-- Alineacion temporal mediante un alineador incluido en la conversion, con decodificacion de tiempos documentada.
-- Extraccion de caracteristicas log-mel al estilo Whisper a 16 kHz.
-- Ejecucion en navegador con ONNX Runtime Web sobre WebGPU.
-- No se documentan capacidades de tool calling, agentes, vision, audio de salida ni modo de razonamiento extendido.
+- Reconocimiento automatico del habla (ASR) en mandarin y cantonés, con soporte adicional de otros idiomas segun la model card.
+- Transcripcion en tiempo real o por lotes en el navegador mediante ONNX Runtime Web sobre WebGPU.
+- Procesamiento local: el audio no se envia a ningun servidor.
+- Decodificacion greedy con cache KV para generacion de transcripciones.
+- Preprocesado de audio tipo Whisper (log-mel, frecuencia de muestreo 16000 Hz).
+- No se documenta soporte de tool calling, agentes, vision ni audio bidireccional.
 
 ## Casos de uso
 
-- Subtitulado en navegador: el modelo puede transcribir audio y producir marcas de tiempo mediante su alineador, ejecutandose integramente en el cliente con WebGPU sin enviar el audio a un servidor, lo que es adecuado para herramientas de edicion de subtitulos como SubtitleKing.
-- Transcripcion de contenido en mandarin y cantonés: util para medios, podcasts o video divulgativo dirigido a audiencias de China continental, Hong Kong y Macao, donde el cantonés tiene poca cobertura en modelos ASR genericos.
-- Herramientas de accesibilidad web: integracion en reproductores o plataformas educativas que necesiten generar subtitulos en tiempo real sin backend, gracias a los pesos de 4 bits que reducen el consumo de memoria.
-- Procesamiento por lotes en local: transcripcion de archivos de audio en estaciones de trabajo sin GPU dedicada de servidor, usando los grafos ONNX con datos externos.
-- Investigacion en ASR de bajo recurso: el repositorio sirve como referencia de conversion ONNX WebGPU de un modelo encoder-decoder con cuantizacion GPTQ, reutilizable para experimentos de despliegue.
-- Prototipado rapido de aplicaciones de voz: al no requerir infraestructura, permite validar flujos de dictado o busqueda por voz en demos web antes de invertir en despliegue servidor.
+- Generacion de subtitulos en el navegador: integrado en Wolfcaps, el modelo transcribe video directamente en el cliente sin subir el archivo, lo que es adecuado para contenido sensible o para usuarios sin conexion estable.
+- Transcripcion de reuniones y notas de voz en mandarin o cantonés: al ejecutarse en WebGPU local, permite dictado y actas sin exponer audio confidencial a terceros.
+- Herramientas educativas de aprendizaje de idiomas: transcripcion de audio en chino mandarin y cantonés para generar ejercicios o subtitulos bilingues.
+- Accesibilidad web: subtitulado automatico de videos en paginas que no pueden enviar contenido a servidores externos por requisitos de privacidad o regulatorios.
+- Procesado por lotes en el cliente para archivos de audio cortos: las ventanas de 8 s del encoder facilitan el troceado y la transcripcion secuencial de grabaciones largas.
+- Prototipado de aplicaciones ASR sin infraestructura: al ser un unico paquete ONNX de 1.9 GB, permite desplegar transcripcion en aplicaciones de escritorio o web sin GPU dedicada en servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados de MER (tasa de error de coincidencia de caracteres) publicados en la model card, comparando la ejecucion en Chromium sobre WebGPU con la referencia en PyTorch:
+La model card reporta el error de tasa de palabras (MER) en varios conjuntos de prueba, comparando la ejecucion ONNX en Chromium con WebGPU frente al checkpoint original en PyTorch:
 
-| Conjunto de evaluacion | ONNX WebGPU (%) | PyTorch original (%) |
+| Conjunto de prueba | ONNX WebGPU (MER %) | PyTorch original (MER %) |
 |---|---|---|
 | FLEURS mandarin | 1,81 | 1,88 |
 | SpeechIO | 3,90 | 3,76 |
 | FLEURS cantonés | 4,39 | 4,44 |
 | Common Voice cantonés | 6,19 | 6,06 |
 
-La degradacion por la conversion y la cuantizacion es marginal (inferior a 0,15 puntos porcentuales en la mayoria de conjuntos). No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR.
+Las diferencias entre la version ONNX cuantizada y el original en PyTorch son inferiores a 0,15 puntos porcentuales en todos los conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 1,9 GB en disco; con encoder FP16 y decoder de 4 bits, la inferencia requiere del orden de 2 GB de memoria de GPU, aunque el autor no publica una cifra oficial.
-- GPU recomendadas: cualquier GPU con soporte WebGPU en Chromium; en el servidor, tarjetas con al menos 4 GB de VRAM como RTX 3050 o superiores.
-- Cabe en GPU de consumo: si, incluidas GPUs integradas modernas con WebGPU, aunque el rendimiento dependera del ancho de banda de memoria.
-- Opciones de despliegue: ONNX Runtime Web con WebGPU (objetivo principal); tambien ONNX Runtime nativo con el proveedor CUDA o CPU.
-- Latencia y throughput: no disponibles; la model card solo reporta precision, no velocidad.
+- VRAM estimada: alrededor de 2 GB para los pesos (1.914 MB), mas el espacio de activaciones y cache KV, que depende de la longitud del audio.
+- GPU recomendadas: cualquier GPU con soporte WebGPU en el navegador (Chromium); en servidor, GPU con al menos 4 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas con WebGPU y al menos 2-4 GB de memoria grafica disponibles.
+- Opciones de despliegue: ONNX Runtime Web sobre WebGPU (caso principal documentado); tambien es posible ejecutar los grafos ONNX con ONNX Runtime en servidor, aunque no se documenta configuracion para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la model card no publica tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Ejecucion en navegador |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-asr-1.7b-onnx | 1,7B | zh, yue y otros sin detallar | ONNX (FP16 + 4 bits) | Apache-2.0 | Si (WebGPU) |
-| Whisper large-v3 (OpenAI) | 1,55B | Multilingue amplio | Safetensors, GGML/GGUF | MIT | Posible via ONNX/WebGPU, no es el objetivo del repo |
-| Qwen3-ASR-1.7B original | 1,7B | zh, yue y otros | Safetensors (PyTorch) | Apache-2.0 | No, requiere servidor |
+| subtitleking/qwen3-asr-1.7b-onnx | 1.700 M | no disponible | MER 1,81-6,19 % en los conjuntos de la model card | Apache-2.0 | Hugging Face, ONNX |
+| Qwen/Qwen3-ASR-1.7B (original) | 1.700 M | no disponible | MER 1,88-6,06 % en los mismos conjuntos | Apache-2.0 | Hugging Face, PyTorch |
+| Otras alternativas ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada, por lo que la comparacion se limita a parametros, formato y licencia.
+La unica comparativa documentada es frente al checkpoint original del que deriva; no se han publicado datos de otros modelos ASR en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica limitada segun la model card: mandarin y cantonés confirmados; el resto de idiomas no esta detallado ni evaluado.
-- Riesgo de alucinacion y de transcripciones erroneas en audio con ruido, acentos no estandar o cambios de hablante; los MER publicados (hasta 6,19 % en Common Voice cantonés) indican margen de error apreciable.
-- La cuantizacion a 4 bits del decoder y de los embeddings introduce una pequena perdida de precision respecto al modelo original.
-- Dependencia de WebGPU y de un navegador Chromium reciente para el caso de uso principal; la compatibilidad con otros navegadores no esta documentada.
-- Transformers.js no dispone aun de clase para este `model_type`, lo que limita la integracion con ese ecosistema.
-- Licencia Apache-2.0 permite uso comercial, pero el autor recomienda citar el trabajo del equipo Qwen; el repositorio solo cambia formato y precision.
-- No hay informacion sobre sesgos demograficos o dialectales especificos del modelo base.
+- La cuantizacion a 4 bits del decoder introduce una pequena perdida de precision (hasta 0,14 puntos de MER en los conjuntos evaluados).
+- Los idiomas documentados son mandarin y cantonés; el soporte de otros idiomas no esta detallado en la informacion disponible.
+- El modelo esta pensado para inferencia en navegador con WebGPU; en entornos sin WebGPU (navegadores antiguos o hardware sin soporte) no funcionara.
+- Transformers.js no tiene clase para el `model_type` del modelo, por lo que la integracion requiere el conversor y el parseo documentados en el repositorio SubtitleKing.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas; al ser un modelo ASR, los errores se manifiestan como transcripciones incorrectas, especialmente en audio ruidoso o con acentos.
+- Licencia Apache-2.0: permite uso comercial con atribucion; el autor pide citar el trabajo del equipo Qwen.
+- El repositorio solo cambia el formato de archivo y la precision numerica; cualquier limitacion del modelo base Qwen3-ASR-1.7B se hereda.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/subtitleking/qwen3-asr-1.7b-onnx
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Organizacion Qwen en Hugging Face: https://huggingface.co/Qwen
-- Repositorio SubtitleKing (conversor y especificacion de grafos): no se proporciona URL directa en la informacion disponible
+- Equipo Qwen (Alibaba): https://huggingface.co/Qwen
+- Aplicacion Wolfcaps: https://wolfcaps.com
+- Demo de transcripcion en chino y cantonés: https://wolfcaps.com/chinese-speech-to-text

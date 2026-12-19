@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "lilypond/zils-lite-r2",
+  "slug": "lilypond-zils-lite-r2",
+  "author": "lilypond",
+  "url": "https://huggingface.co/lilypond/zils-lite-r2",
+  "created_at": "2026-12-19T15:31:38.000Z",
+  "updated_at": "2026-12-19T15:31:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "decision-modeling",
+    "d3-lite",
+    "custom_code",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1706027656,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "LilyPond – Music notation for everyone",
+      "url": "https://lilypond.org/",
+      "snippet": "LilyPond is a music engraving program, devoted to producing the highest-quality sheet music possible. It brings the aesthetics of …Read more"
+    },
+    {
+      "title": "LilyPond – la notation musicale pour tous",
+      "url": "https://lilypond.org/index.fr.html",
+      "snippet": "LilyPond est un logiciel de gravure musicale, destiné à produire des partitions de qualité optimale. Ce projet apporte à l’édition …Read more"
+    },
+    {
+      "title": "LilyPond - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/LilyPond",
+      "snippet": "LilyPond is a computer program and file format for music engraving. One of LilyPond's major goals is to produce scores that are …Read more"
+    },
+    {
+      "title": "LilyPond — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/LilyPond",
+      "snippet": "Le programme lilypond-book permet de construire des documents LaTeX élaborés, contenant des fragments de musique de …Read more"
+    },
+    {
+      "title": "Hacklily — sheet music editor",
+      "url": "https://www.hacklily.org/",
+      "snippet": "Hacklily is an online LilyPond-based sheet-music editor and publishing tool."
+    }
+  ]
+}

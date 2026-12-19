@@ -2,80 +2,78 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-90-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentación publicado por el usuario AI-KSK que recoge las notas del episodio 90 de su serie sobre flujos de trabajo con ComfyUI. El episodio aborda el uso de FlashVSR para escalado a 2K y de FSampler con 25 pasos, con el objetivo de documentar qué cambia en un render más rápido.
+Este repositorio, `AI-KSK/ksk-video-90-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 90 de la serie AI-KSK, titulado "FlashVSR at 2K and FSampler at 25 steps: what changed in the faster render". El autor, AI-KSK, publica aquí las notas del episodio, enlaces y fotogramas estáticos que documentan una prueba end-to-end de un stack abierto de vídeo e imagen sobre ComfyUI.
 
-El repositorio contiene únicamente notas, enlaces y fotogramas estáticos; no incluye pesos de modelos ni grafos de ComfyUI ejecutables. El autor declara explícitamente que los modelos y nodos personalizados empleados son de terceros y que no reclama autoría sobre ellos. La licencia del contenido del repositorio es Apache-2.0 y los idiomas de la documentación son inglés y chino.
+El repositorio no redistribuye pesos de modelos ni grafos ejecutables de ComfyUI; el grafo completo se muestra en el walkthrough en vídeo. Los modelos de terceros mencionados (FlashVSR, FSampler y nodos personalizados de ComfyUI) pertenecen a sus respectivos autores y se rigen por sus propias licencias. La relevancia de este recurso es documental: registra configuraciones, puntos de fallo y fotogramas resultantes de un flujo de trabajo concreto de escalado de vídeo a 2K.
 
-Su relevancia es limitada desde el punto de vista de evaluación de modelos: sirve como material de referencia para reproducir un flujo concreto de generación y escalado de vídeo en ComfyUI, pero no constituye un modelo entrenado ni publica benchmarks propios.
+Al no tratarse de un modelo de lenguaje, muchas de las especificaciones habituales de una ficha de modelo (arquitectura, parámetros, contexto, benchmarks de NLP) no son aplicables y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentación, no es un modelo) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
+| Arquitectura | No aplica; repositorio de documentacion de un flujo ComfyUI, no un modelo |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés, chino |
-| Licencia | Apache-2.0 (contenido del repositorio); los modelos de terceros discutidos tienen sus propias licencias |
-| Formato de pesos | No aplica (no se distribuyen pesos) |
+| Idiomas soportados | en, zh (idiomas de la documentacion) |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | No disponible; no se redistribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo ni proceso de entrenamiento asociado, ya que el repositorio no contiene ningún modelo. Se trata de un registro escrito del episodio 90 de la serie AI-KSK, en el que se documenta el stack utilizado (FlashVSR para escalado a 2K y FSampler con 25 pasos), el cableado del pipeline en ComfyUI y los puntos donde el flujo falló.
+No aplica. El repositorio no contiene un modelo entrenado ni código de entrenamiento. Su contenido son notas del episodio 90 de AI-KSK, un archivo `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to, serie) y fotogramas estáticos. El flujo descrito utiliza modelos abiertos de terceros (FlashVSR para escalado de vídeo a 2K y FSampler con 25 pasos) junto con nodos personalizados de ComfyUI, pero ni los pesos ni el grafo se incluyen en el repositorio.
 
-El autor indica que no redistribuye grafos ni pesos y que el build ejecutable se muestra únicamente en el vídeo tutorial. Los ficheros incluidos son `README.md` y `episode.json`, este último con anclas legibles por máquina (vídeo, compañero en DEV.to y serie).
+El autor indica explícitamente que no reclama autoría sobre los modelos de terceros y que no redistribuye sus pesos. Tampoco se publica ningún benchmark de tiempo de ejecución, ya que el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo concreto de ComfyUI para escalado de vídeo a 2K con FlashVSR.
-- Registro de la configuración de FSampler a 25 pasos y de los cambios observados en el render.
-- Publicación de notas, enlaces y fotogramas estáticos del episodio.
-- Anclas legibles por máquina en `episode.json` para localizar el vídeo, el artículo complementario y la serie.
-- No incluye grafos de ComfyUI ejecutables ni pesos de modelos.
-- No ofrece tool calling, agentes, razonamiento multilingüe ni ninguna capacidad de inferencia propia.
+- Documentación escrita de un episodio de la serie AI-KSK sobre escalado de vídeo a 2K con FlashVSR y muestreo con FSampler a 25 pasos.
+- Registro de la configuración utilizada, los puntos de fallo y los fotogramas estáticos resultantes.
+- Enlaces a walkthrough en vídeo (Bilibili en chino y YouTube) y a un companion escrito en DEV.to.
+- Archivo `episode.json` con anclas legibles por máquina para el vídeo, el companion y la serie.
+- No incluye grafo ejecutable de ComfyUI, pesos de modelos ni código de inferencia.
+- No ofrece capacidades de generación de texto, razonamiento, código, tool calling ni agentes, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de escalado de vídeo a 2K: un desarrollador puede seguir el tutorial y reconstruir en su propia instancia de ComfyUI el flujo con FlashVSR y FSampler descrito en el episodio, ajustando rutas de modelos y versiones de nodos.
-- Referencia de depuración de fallos en ComfyUI: las notas documentan los puntos donde el flujo dejó de funcionar, lo que sirve como atajo para diagnosticar problemas similares en montajes propios.
-- Estudio comparativo de configuraciones de muestreo: el episodio registra el efecto de reducir FSampler a 25 pasos, útil para quienes evalúan compromisos entre velocidad y calidad en render de vídeo.
-- Material de formación para usuarios de ComfyUI: el repositorio acompaña a los vídeos de Bilibili y YouTube, por lo que puede usarse como guía escrita en talleres o cursos sobre generación de vídeo con modelos abiertos.
-- Punto de partida para auditar dependencias de terceros: al listar el stack y los nodos personalizados empleados, permite identificar qué componentes externos habría que verificar antes de montar un flujo equivalente en producción.
-- Seguimiento de la serie AI-KSK: el fichero `episode.json` facilita enlazar este episodio con el resto de la serie para quien quiera consultar episodios anteriores o posteriores sobre el mismo stack.
+- Reconstrucción de un flujo de escalado de vídeo a 2K: un desarrollador puede seguir el walkthrough y las notas para replicar en su propia instancia de ComfyUI el pipeline con FlashVSR y FSampler a 25 pasos, ajustando rutas de modelos y versiones de nodos.
+- Depuración de fallos en pipelines de vídeo con ComfyUI: la sección de problemas conocidos sirve como atajo para identificar errores frecuentes derivados de la deriva de versiones de nodos y modelos.
+- Documentación de referencia para equipos de producción audiovisual: las notas permiten comparar configuraciones y resultados de un episodio concreto antes de invertir tiempo en montar el grafo.
+- Formación y divulgación técnica: el material sirve como companion escrito de un tutorial en vídeo, útil para lectores que prefieren texto y enlaces a seguir el episodio paso a paso.
+- Seguimiento de la serie AI-KSK: el `episode.json` facilita enlazar este episodio con el resto de la serie y con el companion en DEV.to de forma programática.
+- Evaluación de la viabilidad de un stack abierto de vídeo: antes de adoptar FlashVSR o FSampler, un equipo puede revisar los puntos de fallo documentados para anticipar problemas de compatibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El propio repositorio indica que no publica mediciones de tiempo de ejecución porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y que un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no se publica ningún benchmark de tiempo de ejecución porque el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en sí: no contiene modelos ni código ejecutable, solo documentación y fotogramas.
-- Para reproducir el flujo descrito (FlashVSR a 2K y FSampler a 25 pasos en ComfyUI), los requisitos de VRAM dependen del modelo de vídeo concreto y de la resolución objetivo; el repositorio no los especifica.
-- El autor advierte de que cualquier resultado mostrado en el tutorial depende del hardware y de las versiones de los nodos.
-- No se indican GPU recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni latencias o throughput estimados, porque no hay inferencia asociada al repositorio.
-- Para ejecutar el flujo real sería necesario instalar ComfyUI y los nodos personalizados mostrados en el vídeo, con las versiones y rutas de modelos que allí se indican.
+- No se especifican requisitos de hardware en el repositorio; dependen del stack de terceros (ComfyUI, FlashVSR, FSampler) y de la configuración elegida.
+- El autor señala que el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, sin dar cifras concretas.
+- No se indica si el flujo cabe en GPU de consumo; debe consultarse la documentación de los modelos y nodos de terceros.
+- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no se distribuye grafo ejecutable.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, por lo que no existen alternativas comparables en términos de parámetros, contexto o rendimiento. Como referencia de formato, podría compararse con otros repositorios de notas de episodios de la misma serie AI-KSK, pero no se dispone de datos de esos repositorios en la información proporcionada.
+No disponible. Este repositorio es documentación de un episodio, no un modelo, por lo que no hay modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede ejecutarse ni evaluarse como tal; cualquier expectativa de inferencia es incorrecta.
-- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no puede ejecutarse ni compararse directamente con un montaje local.
-- Todo lo mostrado en el tutorial depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
-- Las direcciones de vídeo, disco y espejos se mantienen dinámicamente y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- Los modelos y herramientas discutidos son releases de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- La licencia Apache-2.0 cubre únicamente las notas y fotogramas del repositorio, no los modelos de terceros empleados en el flujo.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe tenerse en cuenta al evaluar su neutralidad.
-- No se publican benchmarks ni mediciones de rendimiento propias.
+- No se distribuye grafo ejecutable, por lo que la página no puede ejecutarse ni compararse directamente con una configuración local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
+- Las direcciones de vídeo, unidades y espejos se mantienen dinámicamente y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- La licencia Apache-2.0 cubre solo los contenidos del repositorio (notas y fotogramas); los modelos y herramientas de terceros se rigen por sus propias condiciones.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe valorarse como contenido promocional.
+- No hay garantía de que los pesos o nodos de terceros sigan disponibles o sean compatibles con versiones futuras de ComfyUI.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-90-comfyui-workflows
-- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1ROWXZKEOC/
-- Tutorial en YouTube: https://www.youtube.com/watch?v=gILxH-3cLUM
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/flashvsr-upscaling-to-2k-and-what-fsamplers-lossless-speedup-means-4pif
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1RoWxzkEoc/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=gILxH-3cLUM
+- Companion escrito en DEV.to: https://dev.to/ai-ksk/flashvsr-upscaling-to-2k-and-what-fsamplers-lossless-speedup-means-4pif
 - Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

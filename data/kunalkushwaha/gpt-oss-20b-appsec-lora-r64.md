@@ -2,92 +2,80 @@
 
 ## Resumen
 
-`kunalkushwaha/gpt-oss-20b-appsec-lora-r64` es un ajuste fino mediante SFT (supervised fine-tuning) del modelo `openai/gpt-oss-20b`, publicado por el usuario kunalkushwaha en Hugging Face. El nombre del repositorio sugiere una especializacion en seguridad de aplicaciones (appsec) y un rango de LoRA de 64, aunque la model card no documenta explicitamente ni el dataset, ni la tarea concreta, ni los hiperparametros del entrenamiento. El entrenamiento se realizo con TRL 1.14.2 sobre Transformers 5.24.1 y PyTorch 2.11.0+cu130.
+`kunalkushwaha/gpt-oss-20b-appsec-lora-r64` es un adaptador LoRA de rango 16 (α=32) sobre el modelo base `openai/gpt-oss-20b` de OpenAI, entrenado por el usuario kunalkushwaha para la competición White Circle Halo (track `ft-gpt-oss`). El adaptador convierte el modelo base en un auditor de seguridad de aplicaciones web no destructivo: el modelo opera cuatro herramientas (`http`, `bash`, `file_read`, `file_write`) una llamada por turno dentro de los canales harmony propios de gpt-oss, razona en el canal `analysis` y cierra la tarea con un informe en texto plano cuyas citas (códigos de estado, cabeceras, fragmentos de cuerpo) deben proceder de salidas de herramienta realmente observadas.
 
-El modelo base, `openai/gpt-oss-20b`, es un modelo abierto de OpenAI de tipo Mixture-of-Experts (MoE) con aproximadamente 21.000 millones de parametros totales y unos 3.600 millones activos por token, contexto de 131.072 tokens y licencia Apache 2.0. Este ajuste hereda por tanto la arquitectura y las capacidades del modelo base, pero el autor no aporta informacion verificable sobre el conjunto de datos de entrenamiento ni sobre el rendimiento obtenido tras el fine-tuning.
+El entrenamiento se realizó con Halo 1.3.0 SFT sobre 364 trayectorias multiturno auditadas, destiladas de DeepSeek V4.1 Flash contra 17 aplicaciones vulnerables en sandbox (Juice Shop, DVWA, VAmPI, crAPI, WebGoat, entre otras). El adaptador se publica bajo licencia Apache-2.0 y se distribuye en formato PEFT/safetensors, con checkpoints en `checkpoint-34` y `checkpoint-51`.
 
-La relevancia del modelo es limitada en el momento de su publicacion: cuenta con cero descargas y cero likes, el repositorio pesa 91,9 GB (lo que sugiere pesos completos en lugar de un adaptador LoRA ligero) y la model card es practicamente la plantilla autogenerada por TRL, sin documentacion tecnica adicional. Debe tratarse como un experimento sin validacion publica.
+Su relevancia es acotada: es un adaptador de nicho para evaluación de seguridad asistida por agentes, no un modelo generalista. Resulta útil para investigadores que quieran reproducir el pipeline de auditoría con tool calling sobre gpt-oss-20b sin reentrenar, aunque el conjunto de evaluación es pequeño (24 tareas) y el repositorio ocupa 91,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, heredada de openai/gpt-oss-20b |
-| Parametros totales | ~21.000 millones (modelo base; el ajuste no modifica el tamano) |
-| Parametros activos | ~3.600 millones (modelo base) |
-| Longitud de contexto | 131.072 tokens (modelo base) |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (la model card no los declara) |
-| Licencia | no disponible (la model card indica "licence: license"; el modelo base es Apache 2.0) |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tecnica de ajuste | SFT con TRL 1.14.2 |
-| Rango LoRA (segun nombre) | 64 (no confirmado en la model card) |
-| Tamano del repositorio | 91,9 GB |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE `openai/gpt-oss-20b`; proyecciones de atención, r=16, α=32 |
+| Parametros totales | No disponible para el adaptador; el modelo base gpt-oss-20b tiene del orden de 20 000 millones (dato del nombre del modelo, no confirmado en la información proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 16 384 tokens (max_length de entrenamiento) |
+| Tipos de cuantizacion | No disponible (el adaptador se entrenó en bf16; la cuantización dependería del despliegue del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (PEFT: `adapter_config.json`, `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por SFT del modelo `openai/gpt-oss-20b`, que emplea una arquitectura Mixture-of-Experts con atencion por tokens dispersa, contexto de 131.072 tokens y soporte nativo de tool calling y modo de razonamiento (etiquetas think). El ajuste se realizo con TRL 1.14.2 sobre Transformers 5.24.1, PyTorch 2.11.0+cu130, Datasets 5.0.1 y Tokenizers 0.23.1, segun declara el autor en la model card.
+El adaptador se aplica sobre `openai/gpt-oss-20b`, un modelo de mezcla de expertos (MoE) según la información del entrenamiento (`moe_expert_token_counts.json`, `router_aux_loss_coef 0.001`). El LoRA tiene rango 16 y α=32 sobre las proyecciones de atención. El entrenamiento usó `attn_implementation flash_attention_2`, bf16, 3 épocas, batch efectivo 8, learning rate 1e-4 con schedule coseno, warmup 32, semilla 42 y `max_length` 16 384. Se empleó la plantilla `gpt-oss-harmony.jinja` con enmascaramiento solo de completación en cada turno del asistente (`<|start|>assistant`).
 
-No se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO posterior ni hiperparametros como learning rate, batch size o numero de epocas. El nombre del repositorio sugiere un adaptador LoRA de rango 64 orientado a seguridad de aplicaciones, pero el tamano del repositorio (91,9 GB) es compatible con pesos completos fusionados y no con un adaptador LoRA aislado, lo que genera incertidumbre sobre el contenido exacto del checkpoint. No hay innovaciones tecnicas documentadas mas alla de las heredadas del modelo base.
+Los datos consisten en 364 trayectorias multiturno auditadas, destiladas de DeepSeek V4.1 Flash vía la API de Mistral, generadas contra 17 aplicaciones vulnerables en sandbox: Juice Shop, DVWA, VAmPI, crAPI, Hackazon, DVGA, DVWS, Broken Crystals, PyGoat, NodeGoat, bWAPP, SQLi-Labs, VulnerableApp, vAPI, SKF Labs, BodgeIt y WebGoat. Cada trayectoria superó una comprobación determinista de evidencias y un modelo juez antes de ser aceptada. No se menciona RLHF ni DPO. La innovación técnica destacable es el uso de los canales harmony del modelo base (`analysis`, `commentary to=functions.*`, `final`) para estructurar el razonamiento y las llamadas a herramientas, con una llamada por turno.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base gpt-oss-20b, con modo de razonamiento mediante etiquetas think.
-- Codigo y matematicas: capacidad del modelo base, potencialmente reforzada (o no) por el ajuste en appsec, sin evidencia publica.
-- Tool calling / function calling: soportado por el modelo base.
-- Razonamiento multi-paso y uso como agente: soportado por el modelo base.
-- Capacidades multilingues: no documentadas en este ajuste; dependen del modelo base.
-- Capacidad especial de seguridad de aplicaciones: sugerida por el nombre del repositorio, no verificada ni documentada.
+- Generación de texto y razonamiento estructurado en canales harmony (etiquetas think en el canal `analysis`).
+- Llamada a herramientas (tool calling) sobre cuatro funciones: `http`, `bash`, `file_read` y `file_write`, una por turno.
+- Ejecución de agentes multiturno orientados a auditoría de seguridad web.
+- Generación de informes finales en texto plano con evidencias citadas procedentes de salidas de herramientas observadas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades de visión, audio o matemáticas avanzadas: no disponibles.
 
 ## Casos de uso
 
-- Revision de codigo orientada a seguridad: el modelo podria emplearse para detectar patrones vulnerables (inyeccion SQL, XSS, deserializacion insegura) en fragmentos de codigo, aprovechando el contexto largo del modelo base; sin embargo, no hay evaluacion publica que respalde esta capacidad en este checkpoint.
-- Analisis de configuraciones y manifiestos: uso en pipelines de CI/CD para revisar ficheros de infraestructura (Dockerfiles, YAML de Kubernetes) en busca de configuraciones inseguras, con el modelo integrado como paso de validacion.
-- Asistente de triaje de hallazgos: clasificacion y priorizacion de alertas de escaneres SAST/DAST, apoyandose en el razonamiento multi-paso del modelo base.
-- Generacion de parches sugeridos: propuesta de remediaciones para vulnerabilidades detectadas, con el modelo actuando como copiloto de desarrollo.
-- Formacion y concienciacion: generacion de explicaciones didacticas sobre clases de vulnerabilidad (OWASP Top 10) para equipos de desarrollo.
-- Investigacion sobre fine-tuning especializado: como caso de estudio de SFT con TRL sobre gpt-oss-20b, util para reproducir o comparar estrategias de ajuste.
-
-En todos los casos debe tenerse en cuenta que el autor no aporta evaluacion ni dataset, por lo que el uso en produccion requeriria una validacion propia exhaustiva.
+- Auditoría de seguridad web automatizada en entornos autorizados: el adaptador guía al modelo a inspeccionar endpoints con `http`, leer ficheros de configuración con `file_read` y documentar hallazgos con evidencias verificables, lo que reduce las alucinaciones en informes de vulnerabilidades.
+- Evaluación de aplicaciones de formación (DVWA, Juice Shop, WebGoat): el modelo puede ejecutar el flujo completo de reconocimiento, prueba mínima no destructiva y redacción de informe sobre entornos de laboratorio.
+- Integración en pipelines de pentesting asistido: mediante vLLM con `--enable-lora` se puede servir el adaptador junto al modelo base y exponerlo como agente de auditoría en un orquestador interno.
+- Generación de pruebas de concepto mínimas: el modelo está entrenado para usar marcadores desechables (cuentas temporales, marcadores de eco/aritmética) en lugar de explotaciones destructivas, adecuado para validar hallazgos en preproducción.
+- Formación de analistas de seguridad: las trayectorias generadas sirven como material de estudio estructurado con razonamiento explícito en el canal `analysis`.
+- Investigación sobre agentes con tool calling en modelos MoE: el adaptador es un caso reproducible de ajuste fino con enmascaramiento de completación y canales harmony, útil para estudiar cómo se comporta gpt-oss-20b como agente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion ni comparaciones con el modelo base.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a `competition/submission.yaml` y `competition/SUBMISSION.md` para los números de la evaluación (24 tareas retenidas sobre BodgeIt, WebGoat y una aplicación Flask generada, con dos controles negativos por tarea), pero esos ficheros no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 42 GB para los pesos del modelo base (21.000 millones de parametros), mas overhead de activaciones y cache KV; en la practica se recomienda 80 GB para contexto largo.
-- VRAM en cuantizacion de 8 bits: alrededor de 21-24 GB.
-- VRAM en cuantizacion de 4 bits: alrededor de 12-14 GB, aunque el repositorio no publica versiones cuantizadas.
-- GPU recomendadas: A100 80 GB, H100 80 GB para BF16 con contexto largo; RTX 4090 (24 GB) solo con cuantizacion agresiva y contexto reducido.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizacion de 4-8 bits, a costa de contexto y latencia.
-- Opciones de despliegue: transformers (declarado), vLLM, TGI, llama.cpp/Ollama si se generan cuantizaciones GGUF (no disponibles en el repo).
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base gpt-oss-20b y de la cuantización elegida.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM con `--enable-lora --lora-modules target=<ruta>/checkpoint-51`; transformers con `PeftModel.from_pretrained` sobre `openai/gpt-oss-20b` en bfloat16.
+- Latencia y throughput estimados: no disponibles.
+- Nota: el repositorio ocupa 91,9 GB, lo que incluye checkpoints y artefactos de entrenamiento; el adaptador en sí es mucho más pequeño.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kunalkushwaha/gpt-oss-20b-appsec-lora-r64 | ~21.000 M (MoE, ~3.600 M activos) | 131.072 | no disponible | Hugging Face, 0 descargas |
-| openai/gpt-oss-20b (base) | ~21.000 M (MoE, ~3.600 M activos) | 131.072 | Apache 2.0 | Hugging Face, ampliamente usado |
-| Ajustes comunitarios de gpt-oss-20b | ~21.000 M | 131.072 | variable | Hugging Face |
-
-La comparacion relevante es con el modelo base: este checkpoint no documenta mejoras medibles sobre `openai/gpt-oss-20b`, y su licencia no esta declarada de forma explicita, lo que introduce incertidumbre frente a la licencia Apache 2.0 del base.
+No disponible. No se han proporcionado datos de rendimiento ni de modelos comparables en la misma categoría (adaptadores LoRA de auditoría de seguridad sobre gpt-oss-20b).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no se describen dataset, hiperparametros, evaluacion ni limitaciones.
-- Riesgo de alucinacion: heredado del modelo base y no mitigado de forma documentada.
-- Sesgos: no evaluados en este ajuste; se heredan los del modelo base.
-- Licencia ambigua: la model card indica "licence: license" sin especificar terminos, lo que impide confirmar el uso comercial aunque el base sea Apache 2.0.
-- Idiomas no declarados: no hay garantia de comportamiento multilingue especifico en este checkpoint.
-- Repositorio de 91,9 GB: el peso sugiere pesos completos fusionados, no un adaptador LoRA ligero; conviene verificar el contenido antes de descargarlo.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- Uso en produccion no recomendado sin evaluacion propia y sin aclaracion de licencia.
+- Conjunto de evaluación pequeño: 24 tareas retenidas, y una tarea vale cuatro puntos, por lo que la señal estadística es limitada.
+- Diseño no destructivo por construcción: no cubre persistencia, denegación de servicio ni reinicios de base de datos; las pruebas se limitan a PoC mínimas (una cuenta desechable, marcadores de eco/aritmética).
+- Uso ético y legal: debe emplearse únicamente en sistemas para los que se tenga autorización explícita de pruebas.
+- Riesgo de alucinación en informes: aunque el entrenamiento exige evidencias observadas, no hay garantía formal de que el modelo no cite fragmentos no vistos.
+- Idiomas soportados no documentados; el prompt de sistema y el esquema de herramientas provienen de `competition/appsec_inspect/prompts.py`, no incluido en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base (`openai/gpt-oss-20b`) tiene su propia licencia que debe verificarse por separado.
+- Dependencia fuerte del harness: el adaptador espera el prompt de sistema y el esquema de herramientas específicos; fuera de ese contexto su comportamiento puede degradarse.
+- Sin descargas ni likes registrados en el momento de la consulta; proyecto de competición sin validación externa conocida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kunalkushwaha/gpt-oss-20b-appsec-lora-r64
+- Hugging Face: https://huggingface.co/kunalkushwaha/gpt-oss-20b-appsec-lora-r64
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
+- Adaptador alternativo: `kunalkushwaha/gpt-oss-20b-appsec-lora` (referenciado en la model card, sin URL explícita en la información proporcionada)
+- Repositorio de la competición (referenciado en la model card, sin URL explícita): `competition/appsec_inspect/`, `competition/submission.yaml`, `competition/SUBMISSION.md`

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Ava Negar es un modelo de tipo encoder-decoder basado en la arquitectura T5, desarrollado por el usuario jafarahmadi y publicado en Hugging Face. Su tarea principal es la conversion grafema-fonema (G2P, grapheme-to-phoneme) para persa (farsi), un paso intermedio critico en pipelines de sintesis de voz (TTS) para ese idioma. El modelo transforma texto escrito en persa a su representacion fonetica, resolviendo el problema de la correspondencia irregular entre ortografia y pronunciacion en farsi.
+Ava Negar es un modelo T5 de pequeño tamaño (19,07 millones de parámetros) desarrollado por el usuario jafarahmadi y publicado en Hugging Face bajo licencia Apache 2.0. Está especializado en dos tareas concretas del procesamiento del persa (farsi): la conversión de grafemas a fonemas (grapheme-to-phoneme, G2P) y la diacritización, es decir, la inserción de marcas diacríticas vocálicas en texto persa que habitualmente se escribe sin ellas.
 
-Con 19.072.512 parametros, se trata de un modelo compacto orientado a una tarea muy especifica, no a generacion de texto general. Su relevancia radica en que el persa cuenta con pocos recursos abiertos para G2P de calidad, y este modelo se ofrece bajo licencia Apache 2.0, lo que facilita su integracion en sistemas de TTS comerciales o de investigacion.
+El modelo se enmarca en el pipeline de texto a voz (TTS) en persa, donde tanto la diacritización como el G2P son pasos previos necesarios para obtener una pronunciación correcta antes de sintetizar audio. Su relevancia radica en que cubre una carencia habitual en herramientas TTS para persa, un idioma con escritura árabe-persa que omite vocales cortas y donde la ambigüedad léxica es alta.
 
-El acceso al modelo esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. El repositorio es de pequeno tamano (0,1 GB) y los pesos estan en formato safetensors.
+Con apenas 19 millones de parámetros y un repositorio de 0,1 GB, el modelo está pensado para ser ligero y desplegable en entornos con recursos limitados, aunque su acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5 (encoder-decoder, transformer) |
+| Arquitectura | T5 (transformer encoder-decoder, text2text-generation) |
 | Parametros totales | 19.072.512 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | persa (fa) |
+| Idiomas soportados | Persa (fa) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura T5, un transformer encoder-decoder disenado originalmente para tareas de text-to-text. En este caso, la entrada es texto en persa y la salida es su transcripcion fonetica, lo que encaja con el pipeline de text2text-generation declarado en la model card. Al tratarse de una adaptacion de T5 para G2P, es probable que se haya partido de un checkpoint T5 preentrenado y afinado sobre un corpus paralelo grafema-fonema en farsi, aunque la informacion disponible no detalla el numero de tokens de entrenamiento ni la composicion del dataset.
+El modelo sigue la arquitectura T5, un transformer encoder-decoder diseñado originalmente para tareas de secuencia a secuencia. Con 19,07 millones de parámetros, se sitúa en la gama de los T5 pequeños, lo que lo hace adecuado para inferencia rápida y despliegue en CPU o GPU de gama baja.
 
-No se dispone de informacion sobre el uso de RLHF, DPO ni otras tecnicas de alineacion, algo esperable en un modelo de este tamano y proposito. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal; el modelo se limita a la arquitectura T5 estandar adaptada a la tarea.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se especifican innovaciones técnicas adicionales como decodificación especulativa o mecanismos de atención lineal. Las etiquetas del repositorio indican que el modelo está orientado a text2text-generation con fines de G2P y diacritización en persa, y que es compatible con Text Generation Inference y endpoints de Hugging Face.
 
 ## Capacidades
 
-- Conversion grafema-fonema (G2P) para texto en persa: transforma palabras y frases escritas en farsi a su representacion fonetica.
-- Generacion de texto seq2seq limitada a la tarea de transcripcion fonetica; no es un modelo de proposito general.
-- Integracion en pipelines de sintesis de voz (TTS) como modulo previo a la sintesis acustica.
-- Soporte de un unico idioma: persa (fa).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades de vision, audio ni modo de razonamiento (thinking).
-- Compatible con text-generation-inference y endpoints segun los tags de Hugging Face.
+- Conversión de grafemas a fonemas (G2P) en persa: transforma texto escrito en su representación fonética.
+- Diacritización de texto persa: inserta las marcas vocálicas ausentes en la escritura habitual.
+- Generación de texto secuencia a secuencia mediante la arquitectura T5.
+- Integración en pipelines de texto a voz (TTS) para persa como paso de preprocesamiento.
+- Compatibilidad con Text Generation Inference y endpoints de Hugging Face.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, visión, audio u otras capacidades especiales.
 
 ## Casos de uso
 
-- Sintesis de voz en persa: el modelo se situa como etapa G2P en un pipeline TTS, convirtiendo el texto de entrada en fonemas antes de la generacion acustica, lo que mejora la pronunciacion de palabras irregulares.
-- Lectores de pantalla y accesibilidad: permite que aplicaciones de lectura en voz alta para personas con discapacidad visual pronuncien correctamente texto en farsi.
-- Asistentes de voz en persa: integrado en sistemas de respuesta de voz, aporta la transcripcion fonetica necesaria para una sintesis natural.
-- Localizacion de contenido audiovisual: facilita el doblaje o la generacion de voces sinteticas en persa para videos, audiolibros o material educativo.
-- Investigacion en fonetica computacional: sirve como herramienta para generar lexicos foneticos y estudiar correspondencias grafema-fonema en farsi.
-- Prototipado rapido de TTS: al ser un modelo pequeno (19M parametros) y de licencia Apache 2.0, permite experimentar con pipelines de voz en persa sin grandes requisitos de infraestructura.
+- Preprocesamiento para TTS en persa: el modelo diacritiza el texto de entrada y genera su representación fonética, permitiendo que un sintetizador posterior produzca una pronunciación correcta en lugar de adivinar las vocales omitidas.
+- Sistemas de lectura asistida: al convertir texto persa sin vocales en texto diacritizado, facilita la lectura a personas con dificultades o a estudiantes que están aprendiendo el idioma.
+- Diccionarios y lexicones fonéticos: el modelo puede generar transcripciones fonéticas de forma automática para construir o ampliar recursos léxicos de persa.
+- Búsqueda y recuperación de voz: la salida G2P permite indexar contenido persa por su pronunciación, útil en sistemas de búsqueda por voz o de reconocimiento de habla.
+- Normalización de corpus: la diacritización automática ayuda a preparar textos persa para entrenamiento de otros modelos de lenguaje o de voz que se benefician de vocales explícitas.
+- Integración en asistentes conversacionales en persa: como componente ligero (19 millones de parámetros) dentro de un pipeline mayor, puede ejecutarse en servidores modestos para preparar texto antes de la síntesis de voz.
+- Herramientas educativas de pronunciación: generación de guías fonéticas para palabras o frases persa en aplicaciones de aprendizaje de idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +52,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32), dado el tamano de 19M parametros; en fp16 o int8 el consumo es aun menor.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien puede ejecutarse en CPU con latencia aceptable.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU (RTX 3060, RTX 4090, etc.) e incluso en hardware integrado.
-- Opciones de despliegue: transformers, text-generation-inference (segun tags) y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documenta su disponibilidad.
-- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera baja latencia en GPU y moderada en CPU.
+- VRAM estimada para inferencia: al tratarse de un modelo de 19,07 millones de parámetros en safetensors (aproximadamente 76 MB en precisión FP32), la inferencia en FP32 requiere del orden de 0,1 GB de VRAM, y menos aún en FP16 o cuantizado.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) es más que suficiente; también puede ejecutarse en CPU sin problemas.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: transformers (librería nativa), Text Generation Inference (etiqueta text-generation-inference), endpoints de Hugging Face. No se indica compatibilidad explícita con llama.cpp, Ollama o TGI en la información disponible, aunque la etiqueta text-generation-inference sugiere soporte para TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ava Negar | 19,07 M | no disponible | G2P persa | Apache 2.0 | Gated en HF |
-| Otros modelos G2P para persa | no disponible | no disponible | G2P | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables especificos de G2P para persa en la informacion proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, cualquier T5 pequeño (del orden de 20-60 millones de parámetros) para tareas de secuencia a secuencia en persa sería la categoría equivalente, pero no se dispone de datos concretos de alternativas para comparar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en G2P para persa; no debe emplearse para generacion de texto general.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de su uso.
-- No se documenta la longitud de contexto, lo que limita el conocimiento sobre el maximo de texto procesable por llamada.
-- Al ser un modelo de 19M parametros, su cobertura lexica y su robustez ante palabras fuera del vocabulario de entrenamiento pueden ser limitadas.
-- Riesgo de errores en la transcripcion fonetica de palabras ambiguas, neologismos o nombres propios no vistos durante el entrenamiento.
-- No se documentan sesgos especificos, pero al entrenarse probablemente sobre un corpus limitado puede reflejar sesgos dialectales del persa estandar.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated.
-- No se documentan datos de entrenamiento, lo que dificulta evaluar su calidad y cobertura.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- El modelo está especializado únicamente en persa (fa); no se declara soporte para otros idiomas.
+- No se dispone de información sobre sesgos, tasas de alucinación ni calidad de la diacritización en dominios específicos.
+- La longitud de contexto no está documentada, lo que limita la planificación de entradas largas.
+- Al ser un modelo pequeño (19 millones de parámetros), su capacidad de generalización en vocabulario poco frecuente o nombres propios puede ser limitada, aunque esto no está cuantificado en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del acceso restringido del repositorio.
+- No se han publicado benchmarks que permitan validar su rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jafarahmadi/ava-negar
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/jafarahmadi/ava-negar

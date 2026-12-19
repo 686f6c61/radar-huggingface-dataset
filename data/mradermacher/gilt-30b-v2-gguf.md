@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Gilt-30B-v2-GGUF es la version cuantizada en formato GGUF del modelo Gilt-30B-v2, publicada por el usuario mradermacher a partir de los pesos originales de meepen/Gilt-30B-v2. Se trata de un modelo conversacional de aproximadamente 27.850 millones de parametros (~30B nominales), orientado a roleplay, escritura creativa y generacion de prosa, con ajuste mediante DPO y un proceso de "abliteration" que elimina los mecanismos de rechazo del modelo base, dando lugar a una variante sin censura (uncensored/decensored). Los metadatos lo vinculan a las etiquetas muse-glimmer y gleam, lo que sugiere una destilacion o ajuste sobre modelos de la familia Muse/Glimmer.
+Gilt-30B-v2-GGUF es la version cuantizada en formato GGUF del modelo Gilt-30B-v2, desarrollado por el usuario meepen y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 27,85 mil millones de parametros orientado a generacion creativa, roleplay y prosa, afinado mediante DPO (Direct Preference Optimization) y con tecnicas de "abliteration" que eliminan las capas de rechazo del modelo base, dando lugar a una variante sin censura (uncensored/decensored).
 
-La relevancia de esta publicacion es practica: ofrece cuantizaciones estaticas listas para usar en llama.cpp, Ollama y otros motores compatibles con GGUF, con tamanos que van desde 10,8 GB (Q2_K) hasta 29,7 GB (Q8_0), ademas de dos suplementos multimodales (mmproj en Q8_0 y f16). El modelo declara soporte para seis idiomas (ingles, frances, italiano, japones, coreano y ruso) y se distribuye bajo licencia Apache 2.0. No hay informacion publicada sobre longitud de contexto, datos de entrenamiento ni benchmarks en la informacion disponible.
+El modelo esta disenado para conversacion y escritura creativa en seis idiomas (ingles, frances, italiano, japones, coreano y ruso) y se distribuye bajo licencia Apache 2.0. Su relevancia practica radica en que ofrece una version GGUF lista para ejecucion local con llama.cpp y herramientas compatibles, con un rango amplio de cuantizaciones desde Q2_K (10,8 GB) hasta Q8_0 (29,7 GB), lo que permite desplegarlo en hardware de consumo con las cuantizaciones mas bajas.
+
+La informacion disponible no incluye detalles sobre la arquitectura interna, la longitud de contexto ni los datos de entrenamiento del modelo base, por lo que esos apartados se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles concretos no disponibles) |
-| Parametros totales | 27.854.794.240 (~27,85B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q6_K, Q8_0; mmproj Q8_0 y f16 |
-| Idiomas soportados | Ingles, frances, italiano, japones, coreano, ruso |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); repo original en transformers |
-| Tamano del repositorio | 177,7 GB |
-| Modelo base | meepen/Gilt-30B-v2 |
+| Arquitectura | no disponible (transformer, inferido por el formato y la libreria transformers) |
+| Parametros totales | 27.854.794.240 (~27,85 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en, fr, it, ja, ko, ru |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato Hugging Face (transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base mas alla de su naturaleza transformer y su tamano de ~27,85B de parametros. La model card de la cuantizacion no documenta el numero de capas, dimensiones de atencion, mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
+No se dispone de informacion detallada sobre la arquitectura del modelo base mas alla de que se distribuye en formato transformers y que el modelo cuantizado emplea el formato GGUF. El tamano de pesos completos registrado en los metadatos del Hub es de 27.854.794.240 parametros, lo que corresponde a un modelo denso de aproximadamente 27,85 mil millones de parametros.
 
-En cuanto al entrenamiento, las etiquetas indican que el modelo ha pasado por una fase de DPO (Direct Preference Optimization) orientada a roleplay y escritura creativa, y que ha sido sometido a abliteration, una tecnica que identifica y neutraliza la direccion residual responsable de los rechazos en el modelo, produciendo una variante sin censura. Las etiquetas muse-glimmer y gleam apuntan a que el modelo deriva de o ha sido ajustado a partir de modelos de la familia Muse/Glimmer. No hay datos disponibles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon otras tecnicas de alineacion (RLHF, SFT).
+Segun las etiquetas de la model card, el modelo ha sido afinado mediante DPO (Direct Preference Optimization) y sometido a "abliteration", una tecnica que modifica los pesos para eliminar el comportamiento de rechazo, resultando en una variante "uncensored" y "decensored". Tambien aparecen las etiquetas "muse-glimmer" y "gleam", que sugieren un linaje o metodologia de entrenamiento especifica, aunque no se proporcionan detalles tecnicos sobre ellas. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron otras tecnicas como RLHF.
 
 ## Capacidades
 
-- Generacion de texto conversacional y narrativo, con enfasis en roleplay y escritura creativa.
-- Generacion de prosa y ficcion de largo formato (etiqueta prose).
-- Ajuste por preferencias (DPO) para respuestas alineadas con estilos narrativos.
-- Modo sin censura (abliterated/uncensored/decensored): el modelo no aplica rechazos sistematicos ante contenido sensible.
-- Capacidades multimodales: la presencia de ficheros mmproj (Q8_0 y f16) indica soporte de entrada de imagenes en el modelo base, aunque no se detalla el alcance.
-- Compatibilidad con vLLM y con el ecosistema GGUF (llama.cpp, Ollama y derivados).
-- Multilingue en seis idiomas declarados: ingles, frances, italiano, japones, coreano y ruso.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generacion de texto creativo: prosa, narrativa y escritura creativa, segun las etiquetas roleplay, creative-writing y prose.
+- Roleplay conversacional: disenado para mantener personajes y conversaciones multi-turno.
+- Capacidades multilingues en ingles, frances, italiano, japones, coreano y ruso.
+- Modo conversacional (tag conversational) y compatibilidad con endpoints.
+- Soporte multimodal aparente: el repositorio incluye ficheros mmproj (multi-modal supplement), lo que sugiere capacidad de procesamiento de imagenes, aunque no se detalla su alcance.
+- Compatibilidad con vLLM (etiqueta vllm) y con llama.cpp mediante GGUF.
+- Comportamiento sin censura (abliterated/uncensored): el modelo no aplica los filtros de rechazo habituales del modelo base.
 
 ## Casos de uso
 
-- Roleplay conversacional: el modelo esta ajustado especificamente para mantener personajes y conversaciones multi-turno con estilo narrativo, gracias a su entrenamiento con DPO orientado a roleplay y a su ventana de contexto (no disponible).
-- Generacion de ficcion y prosa creativa: adecuado para escribir relatos, dialogos y escenas narrativas sin las restricciones de rechazo de modelos alineados de forma conservadora.
-- Asistente de escritura sin filtros: util para autores que necesitan explorar temas sensibles o generos como terror, drama o romance sin que el modelo se niegue a continuar.
-- Prototipado local de chatbots conversacionales: las cuantizaciones Q4_K_S (16,2 GB) y Q6_K (23,0 GB) permiten desplegar el modelo en estaciones de trabajo con GPU consumer de gama alta o en servidores con una sola GPU de 24-48 GB.
-- Investigacion sobre abliteration y seguridad: el modelo sirve como caso de estudio para evaluar el efecto de la eliminacion de direcciones de rechazo sobre la calidad y la seguridad de las respuestas.
-- Generacion multilingue en europeo y asiatico: con soporte declarado para frances, italiano, japones, coreano y ruso, puede emplearse en tareas de escritura creativa en esos idiomas, aunque la calidad relativa por idioma no esta documentada.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece siete niveles de cuantizacion (Q2_K a Q8_0) que permiten medir el compromiso entre calidad y huella de memoria en un modelo de ~28B.
+- Escritura creativa y narrativa: el modelo puede generar relatos, dialogos y prosa extensa gracias a su afinado especifico en creative-writing y prose, siendo adecuado para autores que necesitan borradores o continuaciones de texto.
+- Roleplay y simulacion de personajes: su entrenamiento en roleplay y su comportamiento sin censura lo hacen util para chatbots de personajes y experiencias interactivas de ficcion.
+- Generacion de contenido multilingue: al soportar seis idiomas, puede emplearse para localizacion de textos creativos o generacion de contenido en frances, italiano, japones, coreano y ruso.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_S (16,2 GB) y Q4_K_M (17,0 GB) permiten ejecutar el modelo en GPU de consumo con 24 GB de VRAM, como una RTX 4090, mediante llama.cpp u Ollama.
+- Servicio de inferencia con vLLM: la etiqueta vllm y la compatibilidad con endpoints permiten desplegarlo como API en servidores con GPU de datacenter para aplicaciones conversacionales.
+- Experimentacion en investigacion sobre alineacion y censura: al ser una variante abliterated, es util para estudiar el efecto de la eliminacion de capas de rechazo en el comportamiento del modelo.
+- Generacion de dialogos para videojuegos y ficcion interactiva: su orientacion a roleplay y conversacion multi-turno encaja en motores de dialogo para NPC o narrativa ramificada.
 
 ## Benchmarks y rendimiento
 
@@ -54,49 +53,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - Q2_K: ~10,8 GB
-  - Q3_K_S: ~12,6 GB
-  - Q3_K_M: ~13,8 GB
-  - Q3_K_L: ~14,8 GB
-  - Q4_K_S: ~16,2 GB (recomendado por el autor como rapido)
-  - Q6_K: ~23,0 GB (muy buena calidad)
-  - Q8_0: ~29,7 GB (mejor calidad)
-  - Suplementos mmproj: 2,2 GB (Q8_0) y 3,9 GB (f16)
-- GPU recomendadas: para Q8_0 se necesita una GPU de 32 GB o mas (A100 40GB, H100, RTX 5090); para Q6_K basta una RTX 4090 de 24 GB con margen ajustado; Q4_K_S cabe en una RTX 4090/RTX 3090 de 24 GB con contexto moderado; Q3 y Q2 caben en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16GB).
-- Cabe en GPU consumer: si, en RTX 4090/3090 (24 GB) con Q4_K_S o Q6_K, y en GPUs de 16 GB con cuantizaciones Q3 o Q2.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF; vLLM aparece en las etiquetas del modelo, aunque vLLM requiere pesos en formato safetensors/HF, no GGUF, por lo que para vLLM habria que usar el modelo base meepen/Gilt-30B-v2.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion (pesos mas overhead de contexto, aproximadamente 1-2 GB adicionales):
+  - Q2_K (10,8 GB): ~12-13 GB de VRAM.
+  - Q3_K_M (13,8 GB): ~15-16 GB de VRAM.
+  - IQ4_XS (15,4 GB): ~17 GB de VRAM.
+  - Q4_K_S (16,2 GB) / Q4_K_M (17,0 GB): ~18-19 GB de VRAM.
+  - Q5_K_M (19,9 GB): ~21-22 GB de VRAM.
+  - Q6_K (23,0 GB): ~24-25 GB de VRAM.
+  - Q8_0 (29,7 GB): ~31-32 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para cuantizaciones altas; RTX 4090 (24 GB) para Q4_K_M y Q5_K_M con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones Q4 y Q5; en GPUs de 16 GB solo con Q2_K/Q3_K y contexto reducido; en GPUs de 12 GB no cabe en VRAM completa y requeriria offload a RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y vLLM (para el modelo base o conversiones compatibles). Los ficheros mmproj permiten uso multimodal en llama.cpp.
+- Latencia y throughput: no disponibles. Se puede esperar un rendimiento tipico de modelos densos de ~28 B en GGUF, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gilt-30B-v2-GGUF | ~27,85B | No disponible | Apache 2.0 | GGUF | Roleplay, prosa, abliterated, 6 idiomas |
-| meepen/Gilt-30B-v2 | ~27,85B | No disponible | Apache 2.0 | Safetensors (transformers) | Modelo base sin cuantizar |
-| Alternativas de ~30B abliterated | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Gilt-30B-v2-GGUF | ~27,85 B | no disponible | Apache 2.0 | GGUF | Orientado a roleplay/prosa, abliterated, 6 idiomas |
+| Modelo base Gilt-30B-v2 (meepen) | ~27,85 B | no disponible | Apache 2.0 | transformers | Version sin cuantizar del mismo modelo |
+| Alternativas de ~30 B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos concretos de la misma categoria; los datos de rendimiento y contexto del modelo base no estan publicados en la informacion disponible.
+No se dispone de informacion suficiente en la busqueda para establecer una comparativa cuantitativa con modelos concretos de la misma categoria; los datos de rendimiento y contexto de las alternativas no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido sensible, ofensivo o inapropiado sin filtros; no es apto para despliegues orientados al publico general sin una capa de moderacion externa.
-- Riesgo de alucinacion: como todo modelo de lenguaje de ~28B sin datos de evaluacion publicados, no hay garantia de fidelidad factual; no se recomienda para tareas de recuperacion de hechos sin verificacion.
-- Longitud de contexto no documentada: no se puede planificar el uso en escenarios de contexto largo sin verificar experimentalmente el limite real.
-- Calidad multilingue desigual: aunque declara seis idiomas, no hay evaluaciones por idioma; el ajuste DPO parece orientado al ingles.
-- Las cuantizaciones Q2_K y Q3_K_M tienen calidad reducida segun las notas del propio autor; para produccion se recomienda Q4_K_S o superior.
-- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, lo que limita la calidad de las cuantizaciones de baja precision.
-- El repositorio ocupa 177,7 GB en total; descargar todas las cuantizaciones es inviable en la mayoria de entornos, conviene seleccionar solo la variante necesaria.
-- Licencia Apache 2.0: permite uso comercial, pero el contenido generado por un modelo sin censura puede acarrear responsabilidades legales segun la jurisdiccion y el caso de uso.
-- No hay datos de benchmarks ni de evaluaciones de seguridad publicados, lo que impide validar afirmaciones de rendimiento.
+- Al ser una variante abliterated/uncensored, el modelo puede generar contenido sensible, ofensivo o inapropiado sin aplicar filtros de rechazo; no es adecuado para aplicaciones orientadas al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; al estar orientado a ficcion y prosa, la precision factual puede ser limitada.
+- Longitud de contexto no disponible: no se puede garantizar el rendimiento en conversaciones o documentos largos.
+- Cobertura idiomatica limitada a seis idiomas; el espanol no figura entre los idiomas declarados, por lo que su rendimiento en castellano no esta garantizado.
+- Licencia Apache 2.0: permite uso comercial, pero el comportamiento sin censura traslada al usuario la responsabilidad legal y etica del contenido generado.
+- El modelo base no incluye documentacion tecnica detallada (arquitectura, datos de entrenamiento, evaluaciones), lo que dificulta auditar su comportamiento en produccion.
+- Los ficheros mmproj sugieren capacidades multimodales, pero no hay documentacion sobre su alcance ni calidad; deben validarse antes de usarlos en produccion.
+- Las cuantizaciones Q2_K y Q3_K reducen notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Gilt-30B-v2-GGUF
 - Modelo base: https://huggingface.co/meepen/Gilt-30B-v2
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Gilt-30B-v2-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Gilt-30B-v2-i1-GGUF
+- Pagina de descripcion del modelo: https://hf.tst.eu/model#Gilt-30B-v2-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Empresa del cuantizador: https://www.nethype.de/
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

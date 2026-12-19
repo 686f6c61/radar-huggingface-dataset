@@ -5,7 +5,7 @@
   "author": "stealth-model",
   "url": "https://huggingface.co/stealth-model/GLM-5.3-Flash-GGUF",
   "created_at": "2026-10-28T18:33:54.000Z",
-  "updated_at": "2026-11-04T22:36:04.000Z",
+  "updated_at": "2026-12-19T05:06:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1089,
+  "downloads_30d": 1332,
   "trending_score": 0,
   "parameters": 320759404382,
   "parameters_human": "320.76B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "zai-org/GLM-5.3-Flash · Hugging Face",
-      "url": "https://huggingface.co/zai-org/GLM-5.3-Flash",
-      "snippet": "We introduce GLM-5.3-Flash, the first natively multimodal model in the GLM-5 series. With 320B total …Read more"
-    },
-    {
-      "title": "unsloth/GLM-5.3-Flash-GGUF · Hugging Face",
-      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF",
-      "snippet": "We introduce GLM-5.3-Flash, the first natively multimodal model in the GLM-5 series. With 320B total …Read more"
-    },
-    {
-      "title": "Z.ai GLM 5.3 Flash - docs.mistral.ai",
-      "url": "https://docs.mistral.ai/models/zai-glm-5-3-flash",
-      "snippet": "Oct 22, 2026 · Built for developer agent workflows, visual coding, and complex tool-use tasks. The model is served without Mistral …Read more"
-    },
-    {
-      "title": "GLM-5.3-Flash-GGUF Vision-Language Model: ~150GB Memory",
-      "url": "https://localmodelwatch.tsuchitsuchi.com/en/2026/10/04/glm-5-3-flash-gguf-released/",
-      "snippet": "Oct 4, 2026 · This model is distributed in GGUF format on the Hugging Face repository “ggml-org/GLM-5.3-Flash-GGUF\". Since it is …Read more"
-    },
-    {
-      "title": "GLM-5.3 - openlm.ai",
-      "url": "https://openlm.ai/glm-5.3/",
-      "snippet": "Aug 26, 2026 · GLM-5.3-Flash is the first natively multimodal model in the GLM-5 series. With 320B total parameters and just 18B …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -2,96 +2,91 @@
 
 ## Resumen
 
-`gsm8k-jv-s01c_language_medium-llama32-3b-sft-r6` es un checkpoint de ajuste fino supervisado (SFT) mediante LoRA sobre el modelo base `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario sanggusti. Forma parte de un estudio de ajuste por preferencias nativas (denominado `s01c_language_medium`) orientado a lenguas de bajos recursos, en concreto el javanés (`jv`). El modelo se entrena con el método RFT-SFT (Rejection Fine-Tuning + Supervised Fine-Tuning) sobre el conjunto de datos `sanggusti/gsm8k-jv-rft`, derivado de GSM8K traducido al javanés.
+`gsm8k-jv-s01c_language_medium-llama32-3b-sft-r6` es un adaptador LoRA de ajuste supervisado (SFT) derivado de `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario `sanggusti` como parte de un estudio de ajuste con preferencias nativas en el que se entrena con el idioma javanés (`jv`). El checkpoint corresponde a la configuración `s01c_language_medium`, método RFT-SFT con LoRA, semilla 66, y se entrenó sobre el conjunto `sanggusti/gsm8k-jv-rft` (395 filas, revisión fijada).
 
-El interés del checkpoint es metodológico y de investigación: evalúa si técnicas de ajuste fino con LoRA y datos de preferencia/rechazo permiten mejorar el razonamiento aritmético en una lengua de bajos recursos con un modelo de 3.000 millones de parámetros. La evaluación publicada reporta una precisión de 0,3404 (intervalo de Wilson al 95 %: [0,315, 0,366]) sobre 1.319 ejemplos del conjunto `sanggusti/gsm8k-jv`, con decodificación determinista (temperatura 0,0) y un máximo de 2.048 tokens. No se proporcionan métricas del modelo base en la misma partición, por lo que no es posible calcular la mejora (delta) respecto al punto de partida.
+El objetivo es evaluar si el ajuste fino con preferencias sobre un modelo base multilingüe de 3 000 millones de parámetros mejora el rendimiento en aritmética escolar traducida a una lengua de bajos recursos como el javanés. La evaluación publicada con el scorer `numeric_match_locale` (temperatura 0,0, 2048 tokens máximos) reporta una precisión de 0,3404 con intervalo de confianza Wilson del 95 % [0,315, 0,366] sobre 1319 ejemplos del conjunto `sanggusti/gsm8k-jv`.
 
-Se trata de un artefacto de investigación con 116 descargas y sin likes en el momento de la consulta, empaquetado en formato `safetensors` y compatible con la librería `transformers`. El tamaño del repositorio es de 6,5 GB.
+Se trata de un artefacto de investigación con 147 descargas y 0 likes en el momento de la consulta, sin referencias base comparativas en la matriz de evaluación del autor, por lo que su utilidad práctica se limita a reproducir o ampliar el estudio y no a un despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Llama-3.2-3B-Instruct) con adaptadores LoRA fusionados o entrenados sobre todas las capas lineales |
-| Parametros totales | 3B (modelo base Llama-3.2-3B-Instruct); el recuento exacto del checkpoint no está verificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama-3.2-3B-Instruct soporta hasta 128K tokens, pero no se confirma en la ficha) |
-| Tipos de cuantizacion | No disponible (formato safetensors en precisión original; no se mencionan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Javanés (`jv`) como idioma de entrenamiento; el modelo base soporta multilingüe pero no se detalla en la ficha |
-| Licencia | MIT (según la model card); el modelo base Llama-3.2 tiene su propia licencia de uso |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 6,5 GB |
-| Dataset de entrenamiento | `sanggusti/gsm8k-jv-rft` (revisión `a3b0e16186670095c6ac4dccea555bd194ee2491`), 395 filas, cobertura 0,395 |
-| Metodo de ajuste | RFT-SFT con LoRA (r=16, alpha=32, dropout=0,05, todos los módulos lineales) |
-| Semilla | 66 |
+| Arquitectura | Transformer decoder-only (Llama 3.2), adaptador LoRA sobre `meta-llama/Llama-3.2-3B-Instruct` |
+| Parametros totales | 3B en el modelo base; el adaptador LoRA tiene r=16 con alpha=32 sobre todos los módulos lineales (no se publica el recuento exacto de parámetros del adaptador) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; heredada del modelo base Llama 3.2 3B Instruct (128 000 tokens según la documentación de Meta, no verificada en esta ficha) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | javanés (`jv`) como idioma de entrenamiento; el modelo base soporta multilingüe (no se detalla en la card) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptador LoRA), librería `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only de 3.000 millones de parámetros con atención por ventanas deslizantes y RoPE, preentrenado y ajustado con instrucciones por Meta. Sobre esta base se aplica un ajuste fino supervisado con LoRA (RFT-SFT) entrenando todos los módulos lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) con rango 16, alpha 32 y dropout 0,05. El entrenamiento usa 3 épocas, tasa de aprendizaje 2e-4 con scheduler coseno, warmup del 3 %, `max_grad_norm` de 1,0, `weight_decay` de 0,0, batch size 4 y `train_on_inputs=True`.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 entrenado sobre todos los módulos lineales del transformer (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) de `meta-llama/Llama-3.2-3B-Instruct`. El entrenamiento usa SFT con preferencias (RFT-SFT), 3 épocas, batch size 4, learning rate 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,03, weight decay 0,0, max grad norm 1,0, dropout LoRA 0,05 y `train_on_inputs=True`. La semilla es 66.
 
-El conjunto de datos `sanggusti/gsm8k-jv-rft` contiene 395 filas con cobertura 0,395, lo que sugiere un subconjunto parcial del corpus GSM8K en javanés. El método RFT (Rejection Fine-Tuning) implica generar múltiples respuestas candidatas, filtrar las correctas según una señal de recompensa y entrenar sobre ellas, lo que combina generación de datos sintéticos con supervisión. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación adicionales. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal.
+Los datos provienen de `sanggusti/gsm8k-jv-rft` en la revisión `a3b0e16186670095c6ac4dccea555bd194ee2491`, con 395 filas y cobertura 0,395. El conjunto es una traducción al javanés de GSM8K con formato de preferencia (RFT). No se especifica el número de tokens totales ni la composición exacta del dataset más allá de esa referencia. No hay innovaciones técnicas destacadas adicionales (no se menciona decodificación especulativa, atención lineal ni modos de razonamiento extendido).
 
 ## Capacidades
 
-- Generación de texto en javanés, orientada a la resolución de problemas matemáticos de tipo GSM8K (razonamiento aritmético paso a paso).
-- Razonamiento matemático de varios pasos, heredado del ajuste sobre GSM8K traducido.
-- Capacidad multilingüe residual del modelo base Llama-3.2-3B-Instruct (no evaluada específicamente en la ficha).
-- Instrucciones en formato chat, ya que el modelo base es una variante `-Instruct`.
-- No se documenta soporte explícito de tool calling, function calling, agentes, visión, audio ni modo de pensamiento (thinking) en la información proporcionada.
-- No se documenta soporte de multi-step reasoning fuera del propio razonamiento matemático de GSM8K.
+- Generación de texto conversacional en javanés y, por herencia del modelo base, en otros idiomas.
+- Razonamiento aritmético de nivel escolar (GSM8K) en javanés, con precisión medida de 0,3404 sobre 1319 ejemplos.
+- Resolución de problemas matemáticos de varios pasos con formato de cadena de razonamiento, siempre que el prompt siga la plantilla de chat de Llama 3.2.
+- Capacidad multilingüe heredada del modelo base, aunque el ajuste fino está especializado en `jv`.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la model card.
+- No se documenta ninguna capacidad especial adicional (thinking mode, vision, audio).
 
 ## Casos de uso
 
-- Investigación en procesamiento de lenguas de bajos recursos: el checkpoint sirve como punto de comparación para estudiar el efecto de RFT-SFT con LoRA sobre el razonamiento aritmético en javanés, dado que el estudio documenta configuraciones (`s01c_language_medium`) y semillas reproducibles.
-- Evaluación de técnicas de ajuste por preferencias: permite replicar experimentos de RFT con un modelo de 3B y un dataset pequeño (395 filas), útil para validar metodologías antes de escalar a modelos mayores.
-- Generación de respuestas matemáticas en javanés: puede emplearse para producir soluciones paso a paso a problemas de aritmética elemental en contextos educativos locales, aunque con la precisión limitada reportada (0,3404).
-- Base para ajuste adicional: al ser un checkpoint LoRA sobre Llama-3.2-3B-Instruct, puede continuarse el ajuste con datos adicionales de javanés o de otras tareas sin partir del modelo base.
-- Benchmarking comparativo de modelos pequeños multilingües: útil como referencia en tablas comparativas de modelos de 3B en lenguas indonesias, junto con otros checkpoints de la misma serie.
-- Prototipado de asistentes educativos en javanés: para experimentar con tutores de matemáticas de bajo coste computacional, siempre que se valide la tasa de acierto en el dominio objetivo.
-- Estudio de transferencia lingüística: analizar cómo un modelo preentrenado mayoritariamente en inglés transfiere capacidades aritméticas al javanés tras un ajuste fino con pocos datos.
+- Investigación sobre ajuste con preferencias en lenguas de bajos recursos: el checkpoint sirve como punto de partida reproducible para comparar RFT-SFT con otras estrategias (DPO, ORPO, SFT puro) sobre el mismo conjunto `sanggusti/gsm8k-jv-rft`.
+- Evaluación comparativa de traductores y modelos en javanés: se puede usar como baseline de 3B parámetros al medir precisión en GSM8K-jv frente a modelos más grandes o multilingües.
+- Docencia y experimentación académica: el tamaño de 3B y la licencia MIT permiten ejecutarlo en una GPU de consumo para estudiar el efecto del ajuste LoRA en un idioma específico.
+- Generación de explicaciones matemáticas en javanés: el modelo produce cadenas de razonamiento paso a paso que pueden revisarse cualitativamente para analizar errores típicos en aritmética escolar.
+- Prototipado de asistentes educativos en javanés: como prueba de concepto para tutores de matemáticas de primaria, siempre que se acepte la precisión limitada (≈34 %) y se añada verificación externa.
+- Análisis de sesgos y errores de traducción: al estar entrenado sobre un dataset traducido, permite estudiar cómo los artefactos de traducción afectan al razonamiento numérico del modelo.
+- Reproducción de experimentos: los hiperparámetros, revisiones de dataset y configuración de la serie están publicados, lo que facilita replicar el entrenamiento con otras semillas o tamaños de LoRA.
 
 ## Benchmarks y rendimiento
 
-| Eval | Condicion | Precision | n | Base | Delta | Datos de evaluacion |
+| Eval | Condición | Precisión | n | Base | Delta | Datos de evaluación |
 |---|---|---|---|---|---|---|
 | jv | native, contrast base | 0,3404 [0,315, 0,366] | 1319 | ? | ? | `sanggusti/gsm8k-jv@2b92d78b` |
 
-El scorer utilizado es `numeric_match_locale` (métrica primaria), con temperatura de decodificación 0,0 y máximo de 2.048 tokens. Los intervalos son de Wilson al 95 %. No se publican los valores del modelo base en la misma partición, por lo que el delta no está disponible. No hay resultados de MMLU, HumanEval, GSM8K en inglés ni otros benchmarks en la información proporcionada.
+El scorer empleado es `numeric_match_locale` (coincidencia numérica con configuración regional), con temperatura de decodificación 0,0 y 2048 tokens máximos. Los intervalos son Wilson al 95 %. No hay referencia base disponible en la matriz de evaluación del autor, por lo que no se puede calcular la mejora respecto al modelo sin ajustar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la ficha. Como referencia orientativa para un modelo de 3B en `safetensors` (no confirmado por el autor): aproximadamente 6-7 GB en fp16 y 3-4 GB en cuantización de 4 bits. Estas cifras son estimaciones generales y no proceden de la información proporcionada.
-- GPU recomendadas: no especificadas por el autor. Por tamaño del modelo base (3B), cabría en GPU de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090 en fp16, y en GPUs de datacenter como A100 o H100 con holgura, pero no se confirma en la ficha.
-- Cabe en GPU de consumo: probablemente sí en tarjetas con 8 GB o más en cuantización de 4 bits, aunque no está verificado por el autor.
-- Opciones de despliegue: la ficha indica `transformers` como librería. No se documentan vLLM, llama.cpp, Ollama ni TGI, aunque al ser un checkpoint compatible con transformers y safetensors, sería convertible a GGUF mediante herramientas estándar (no confirmado).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo base de 3B parámetros, en fp16 se requieren aproximadamente 6-7 GB de VRAM, y en cuantización de 4 bits alrededor de 2-3 GB; estos valores son estimaciones generales, no datos publicados para este checkpoint.
+- GPU recomendadas: no disponible. Por el tamaño del modelo base, cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, así como en A100, H100 o L4 para despliegue.
+- Cabe en GPU de consumo: previsiblemente sí, en tarjetas con al menos 8 GB de VRAM en fp16 o 4 GB en cuantización de 4 bits, aunque no se ha verificado para este adaptador concreto.
+- Opciones de despliegue: `transformers` (librería declarada), `text-generation-inference` (tag `text-generation-inference` y `endpoints_compatible`), y en principio cualquier runtime compatible con Llama 3.2 3B tras fusionar el adaptador LoRA con el modelo base (llama.cpp, Ollama, vLLM), aunque no se documenta explícitamente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en jv | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento GSM8K-jv | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gsm8k-jv-s01c_language_medium-llama32-3b-sft-r6 | 3B (base) | No disponible | 0,3404 en gsm8k-jv (n=1319) | MIT (modelo base con su propia licencia) | Hugging Face, 116 descargas |
-| meta-llama/Llama-3.2-3B-Instruct | 3B | 128K (según Meta) | No disponible en la ficha | Llama 3.2 Community License | Hugging Face, ampliamente disponible |
-| Otros checkpoints de la serie `s01c_language_medium` | 3B (base) | No disponible | No disponible | No disponible | Hugging Face (mismo autor) |
+| `sanggusti/gsm8k-jv-s01c_language_medium-llama32-3b-sft-r6` | 3B (base) + LoRA r=16 | no disponible (heredado de Llama 3.2 3B) | 0,3404 [0,315, 0,366] (n=1319) | MIT | Hugging Face, 147 descargas |
+| `meta-llama/Llama-3.2-3B-Instruct` (base sin ajustar) | 3B | 128 000 tokens (según Meta) | no evaluado en la card (marcado como "?") | Llama 3.2 Community License | Hugging Face |
+| Otros checkpoints de la serie `s01c_language_medium` | 3B (base) + LoRA | no disponible | no disponible | MIT | Hugging Face (mismo autor) |
 
-No se dispone de datos comparativos de otros modelos ajustados al javanés en la información proporcionada. La comparación con el modelo base no puede cuantificarse porque el delta figura como no disponible.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada más allá del propio checkpoint y su base.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la propia model card indica "Research artifact; see the study reports for scope", por lo que no está pensado para producción sin validación adicional.
-- Precisión limitada: 0,3404 en el conjunto de evaluación de GSM8K en javanés, lo que implica que aproximadamente dos de cada tres problemas no se resuelven correctamente.
-- Sesgos conocidos: no documentados en la información proporcionada; al derivar de Llama-3.2-3B-Instruct, hereda los sesgos del modelo base, no evaluados en la ficha.
-- Riesgo de alucinación: no cuantificado; en tareas matemáticas el modo de fallo principal es el error de cálculo o de razonamiento, no necesariamente la invención de hechos.
-- Limitaciones de contexto e idioma: el entrenamiento se limita al javanés y a un dataset de 395 filas con cobertura 0,395, lo que restringe la generalización a otros dominios o variantes dialectales.
-- Restricciones de licencia: la model card declara MIT, pero el modelo base Llama-3.2-3B-Instruct está sujeto a la Llama 3.2 Community License, cuyos términos pueden prevalecer para uso comercial; conviene revisar ambas licencias antes de desplegar.
-- Caveat para producción: no se documentan pruebas de robustez, seguridad, ni evaluación en dominios distintos de GSM8K; el checkpoint no incluye información sobre cuantizaciones ni despliegue optimizado.
-- El recuento de parámetros no está verificado y el tamaño del repositorio (6,5 GB) no debe interpretarse como tamaño de pesos del modelo.
+- Artefacto de investigación: la propia model card indica "Research artifact; see the study reports for scope", por lo que no está pensado para producción.
+- Precisión limitada: 0,3404 en GSM8K-jv implica que aproximadamente dos de cada tres problemas se resuelven incorrectamente; no es fiable como tutor matemático sin verificación.
+- Sin referencia base: no se publica el rendimiento del modelo sin ajustar en la misma evaluación, por lo que no se puede atribuir la mejora al ajuste LoRA.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse sobre un dataset traducido al javanés puede heredar sesgos del corpus de traducción y de GSM8K original.
+- Riesgo de alucinación: presente como en cualquier modelo de 3B parámetros; el modo de evaluación con temperatura 0,0 reduce la variabilidad pero no elimina errores de razonamiento.
+- Limitaciones de idioma: el ajuste está especializado en `jv`; el rendimiento en otros idiomas no se ha medido y puede degradarse respecto al modelo base.
+- Restricciones de licencia: el adaptador se publica con licencia MIT, pero el modelo base `meta-llama/Llama-3.2-3B-Instruct` está sujeto a la Llama 3.2 Community License, con restricciones de uso comercial y de redistribución que deben respetarse al combinar ambos.
+- Tamaño del repo: 6,5 GB, lo que sugiere que el repositorio puede incluir pesos fusionados o artefactos adicionales no detallados en la card.
+- No se documentan tipos de cuantización soportados ni requisitos de hardware verificados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanggusti/gsm8k-jv-s01c_language_medium-llama32-3b-sft-r6
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/sanggusti/gsm8k-jv-s01c_language_medium-llama32-3b-sft-r6
 - Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-jv-rft
 - Dataset de evaluación: https://huggingface.co/datasets/sanggusti/gsm8k-jv
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código ni demos adicionales.
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct

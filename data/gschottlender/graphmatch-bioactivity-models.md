@@ -2,79 +2,85 @@
 
 ## Resumen
 
-GraphMatch Bioactivity es un repositorio de artefactos versionados que contiene los checkpoints preentrenados del proyecto `graphmatch-bioactivity`, una libreria de codigo abierto desarrollada por gschottlender para la prediccion de bioactividad molecular mediante redes neuronales de grafos. El modelo estima la bioactividad compartida entre pares de moleculas representadas como grafos moleculares procesados con RDKit, y se evalua mediante un protocolo de validacion leave-one-protein-out (LOPO) sobre proteinas retenidas de cinco familias Pfam.
+GraphMatch Bioactivity es un repositorio de artefactos versionados que aloja los checkpoints preentrenados del proyecto `graphmatch_bioactivity`, junto con los conjuntos de evaluación congelados necesarios para reproducir los experimentos de validación leave-one-protein-out (LOPO) reportados por el autor. No es un modelo de lenguaje: se trata de un conjunto de modelos basados en redes neuronales de grafos (GNN) orientados a la estimación de bioactividad compartida entre pares de moléculas para cribado virtual (virtual screening).
 
-El repositorio incluye tanto los pesos del modelo (en un registro empaquetado `graphmatch-bioactivity-models-v1.tar.gz`) como los conjuntos de evaluacion congelados necesarios para reproducir los experimentos LOPO reportados. La version v1 de evaluacion cubre 25 proteinas retenidas, con conjuntos balanceados 1:1 y desbalanceados 1:10 orientados a metricas de PR-AUC y enriquecimiento temprano.
+El repositorio publica 25 proteínas retenidas pertenecientes a cinco familias Pfam, con ficheros de evaluación en formato Parquet en proporciones 1:1 y 1:10, además de un manifiesto con hashes, recuentos de clases e identificadores de modelos compatibles. La relevancia actual radica en que permite reproducir de forma determinista una campaña experimental de LOPO, un protocolo de evaluación exigente en química computacional que evita la fuga de datos entre proteínas de entrenamiento y de test.
 
-Es relevante en el contexto del cribado virtual (virtual screening) y el descubrimiento de farmacos, donde los modelos de grafos ofrecen una alternativa a los descriptores moleculares clasicos. No obstante, se trata de un artefacto de investigacion con 0 descargas y sin pipeline declarado, por lo que su madurez de produccion es limitada.
+El tamaño del repositorio es de 0,3 GB. No se dispone de información sobre arquitectura concreta, número de parámetros ni longitud de contexto, ya que el modelo no procesa texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de grafos (graph neural network, GraphMatch) |
+| Arquitectura | Red neuronal de grafos (GraphMatch), no disponible el detalle interno |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada basada en grafos moleculares) |
+| Longitud de contexto | no disponible (no aplica; entrada basada en grafos moleculares) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no linguistico) |
-| Licencia | Codigo fuente MIT; pesos y datos de evaluacion sujetos a los terminos de las fuentes upstream (no especificados) |
-| Formato de pesos | Registro empaquetado `.tar.gz` (checkpoints); no se indica safetensors ni GGUF |
+| Idiomas soportados | no disponible (no aplica; entrada química, no texto) |
+| Licencia | Codigo fuente MIT; pesos y datos de evaluacion sujetos a los terminos de las fuentes originales |
+| Formato de pesos | Checkpoints empaquetados en `graphmatch-bioactivity-models-v1.tar.gz`; evaluacion en Parquet |
 
 ## Arquitectura y entrenamiento
 
-GraphMatch es una red neuronal de grafos que opera sobre representaciones de moleculas construidas con RDKit. El modelo estima bioactividad compartida para pares de moleculas y, segun la model card, no recibe secuencia de proteina durante la inferencia: la senal proteica se incorpora indirectamente a traves de los checkpoints especificos por familia y proteina retenida en el esquema LOPO.
+La model card identifica el modelo como GraphMatch, una red neuronal de grafos que estima bioactividad compartida para pares de moléculas. No se detalla la arquitectura interna (tipo de capas, mecanismo de atención, profundidad), ni el número de parámetros, ni la composición del dataset de entrenamiento. Tampoco se documenta si hubo fases de preentrenamiento, ajuste fino supervisado o estrategias de aumento de datos.
 
-El entrenamiento se articula en torno a un protocolo leave-one-protein-out sobre cinco familias Pfam, con conjuntos de evaluacion congelados y sin remuestreo. Los umbrales de decision almacenados en los checkpoints LOPO se seleccionaron sobre validacion, no sobre las etiquetas de test. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas de RLHF/DPO (no aplicables en este dominio). Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal.
+Lo que sí se documenta es el protocolo de evaluación: los checkpoints LOPO se entrenan dejando fuera una proteína completa, y los umbrales almacenados en esos checkpoints se seleccionaron sobre validación, no sobre las etiquetas de test. Los conjuntos de evaluación provienen de una campaña experimental congelada y no deben mezclarse con datos de entrenamiento al reportar rendimiento LOPO. El repositorio incluye ficheros `test_balanced.parquet` (1:1) y `test_imbalanced_1to10.parquet` (1:10) para métricas como PR-AUC y enriquecimiento temprano.
 
 ## Capacidades
 
-- Prediccion de bioactividad compartida entre pares de moleculas representadas como grafos.
-- Cribado virtual (virtual screening) de compuestos mediante puntuaciones de bioactividad estimada.
-- Evaluacion reproductible mediante conjuntos congelados LOPO por familia Pfam y proteina retenida.
-- Metricas orientadas a clases desbalanceadas: PR-AUC y enriquecimiento temprano sobre conjuntos 1:10.
-- Interpretabilidad mediante mapas de atencion y oclusion (explican el comportamiento del modelo, no constituyen prueba de farmacoforo ni de modo de union fisico).
-- Integracion con RDKit para la construccion de grafos moleculares.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multilingues: no es un modelo de lenguaje.
+- Estimación de bioactividad compartida entre pares de moléculas representadas como grafos.
+- Cribado virtual (virtual screening) sobre familias de proteínas Pfam.
+- Evaluación reproducible mediante protocolo leave-one-protein-out (LOPO).
+- Generación de predicciones acompañadas de mecanismos de explicabilidad: atención y oclusión (occlusion).
+- Integración con RDKit para el procesado de moléculas, según las etiquetas del repositorio.
+- Descarga programática de modelos y datasets mediante la CLI del paquete `graphmatch-bioactivity`.
+- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades de agente, visión, audio ni soporte multilingüe.
 
 ## Casos de uso
 
-- Cribado virtual de librerias quimicas: el modelo puntua pares de moleculas para priorizar compuestos candidatos antes de ensayos experimentales, aprovechando su naturaleza de red de grafos sobre estructuras RDKit.
-- Reproduccion de experimentos LOPO: investigadores pueden descargar los checkpoints y los conjuntos congelados `test_balanced.parquet` y `test_imbalanced_1to10.parquet` para replicar las metricas reportadas sin riesgo de contaminacion por remuestreo.
-- Evaluacion de generalizacion a proteinas no vistas: el esquema leave-one-protein-out permite medir el rendimiento del modelo en proteinas retenidas de familias Pfam conocidas, util para estudiar transferibilidad.
-- Analisis de enriquecimiento temprano en entornos desbalanceados: los conjuntos 1:10 permiten calcular PR-AUC y enriquecimiento temprano, metricas relevantes cuando los positivos son escasos, como en cribado real.
-- Estudio de interpretabilidad de predicciones: mediante atencion y oclusion se puede inspeccionar que subestructuras moleculares contribuyen a la puntuacion, con las cautelas indicadas por el autor.
-- Integracion en pipelines de descubrimiento con Python: la distribucion `graphmatch-bioactivity[models]` permite descargar modelos y datasets por linea de comandos, facilitando su inclusion en flujos automatizados de quimioinformatica.
-- Analisis comparativo por familia Pfam: al disponer de checkpoints por familia y proteina retenida, se pueden comparar patrones de rendimiento entre familias (por ejemplo PF00069) y proteinas concretas (por ejemplo P28482).
+- Cribado virtual de librerías químicas: el modelo puntúa pares de moléculas para priorizar candidatos frente a una familia de proteínas, reduciendo el espacio de búsqueda antes de ensayos experimentales.
+- Reproducción de experimentos LOPO: investigadores que necesiten validar resultados de generalización entre proteínas pueden descargar los checkpoints y los ficheros Parquet congelados y replicar exactamente las métricas reportadas.
+- Evaluación comparativa de métodos de bioactividad: los conjuntos 1:1 y 1:10 permiten medir PR-AUC y enriquecimiento temprano en condiciones balanceadas y desbalanceadas, sirviendo como referencia para nuevos modelos.
+- Análisis de explicabilidad en química medicinal: las salidas de atención y oclusión permiten inspeccionar qué subestructuras moleculares influyen en la predicción, útil para priorizar hipótesis (sin constituir prueba de modo de unión).
+- Integración en pipelines de descubrimiento de fármacos: la CLI `graphmatch-bioactivity` facilita la descarga y el uso de modelos y datasets dentro de flujos automatizados de quimioinformática.
+- Docencia y formación en GNN aplicadas a química: el repositorio ofrece un caso práctico completo con datos versionados, hashes y manifiestos para enseñar protocolos de evaluación rigurosos.
+- Auditoría de sesgos en datos de bioactividad: al conservar los conjuntos originales sin remuestreo, permite estudiar cómo los pseudo-negativos y los sesgos de las fuentes upstream afectan a las predicciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el protocolo de evaluacion (LOPO, 25 proteinas retenidas, cinco familias Pfam, metricas PR-AUC y enriquecimiento temprano) pero no incluye cifras numericas de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona métricas de evaluación (PR-AUC y enriquecimiento temprano) y la existencia de experimentos LOPO reportados, pero no incluye cifras concretas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,3 GB, lo que sugiere que los checkpoints son de tamano moderado, pero no se especifica el consumo en memoria por checkpoint ni por lote.
-- GPU recomendadas: no disponible. Al ser una red neuronal de grafos de pequeno tamano aparente, es probable que quepa en GPUs de consumo, pero no hay datos confirmados.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: la via documentada es el paquete Python `graphmatch-bioactivity` con el extra `[models]` y los comandos `models download` y `datasets download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,3 GB en disco, lo que sugiere que los checkpoints son ligeros, pero no se especifica el consumo en GPU.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; por el tamaño del artefacto es plausible que quepa en GPUs de consumo, pero no hay confirmación en la documentación.
+- Opciones de despliegue: descarga mediante el paquete `graphmatch-bioactivity[models]` y la CLI `graphmatch-bioactivity`; no se documentan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI (no aplicables a modelos de grafos).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (prediccion de bioactividad con redes de grafos) ni datos de rendimiento que permitan una comparacion fundamentada.
+No se dispone de información sobre modelos comparables en el material proporcionado. El repositorio no incluye referencias a alternativas de la misma categoría (GNN para bioactividad o cribado virtual), ni cifras que permitan una comparación objetiva.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GraphMatch Bioactivity | no disponible | no aplica | no disponible | Codigo MIT; pesos sujetos a fuentes upstream | Hugging Face y GitHub |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo no recibe secuencia de proteina en inferencia; la especificidad proteica depende del checkpoint seleccionado segun familia y proteina retenida.
-- Los pseudo-negativos, los registros de bioactividad y los pares derivados heredan los sesgos y las condiciones de licencia de sus fuentes upstream.
-- La atencion y la oclusion explican el comportamiento del modelo, pero no son prueba de farmacoforo ni de modo de union fisico.
-- Los umbrales de los checkpoints LOPO se seleccionaron sobre validacion; usarlos sobre otros datos requiere recalibracion.
-- Los archivos de evaluacion estan congelados y no deben fusionarse con datos de entrenamiento al reportar rendimiento LOPO.
-- Licencia ambigua para uso comercial: el codigo es MIT, pero los pesos y datos de evaluacion retienen los terminos y requisitos de atribucion de sus fuentes upstream; consultar la documentacion del proyecto antes de redistribuir o comercializar.
-- Repositorio con 0 descargas y 0 likes, sin pipeline declarado: madurez y soporte comunitario limitados.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento multi-step.
+- GraphMatch estima bioactividad compartida entre pares de moléculas y no recibe secuencia de proteína durante la inferencia; no debe interpretarse como un predictor de unión proteína-ligando.
+- Los pseudo-negativos, los registros de bioactividad y los pares derivados heredan los sesgos y las condiciones de licencia de sus fuentes originales.
+- La atención y la oclusión explican el comportamiento del modelo, pero no constituyen prueba de un farmacóforo ni de un modo de unión físico.
+- Los ficheros de evaluación están congelados y no deben fusionarse con datos de entrenamiento al reportar rendimiento LOPO; hacerlo invalidaría la evaluación.
+- Los umbrales de los checkpoints LOPO se seleccionaron sobre validación, no sobre las etiquetas de test, por lo que no deben recalibrarse con los datos de evaluación.
+- La licencia del código fuente es MIT, pero los pesos y los datos de evaluación conservan los términos y requisitos de atribución de sus fuentes upstream; es necesario consultar la documentación del proyecto antes de redistribuir o usar comercialmente.
+- No se documentan sesgos específicos, tasas de alucinación (no aplica a un modelo de grafos) ni limitaciones de idioma o contexto (no aplican).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se indica pipeline ni licencia explícita en los metadatos de Hugging Face.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gschottlender/graphmatch-bioactivity-models
-- Repositorio del proyecto: https://github.com/gschottlender/graphmatch-bioactivity
+- Repositorio en Hugging Face: https://huggingface.co/gschottlender/graphmatch-bioactivity-models
+- Repositorio de código en GitHub: https://github.com/gschottlender/graphmatch_bioactivity
+- Paquete Python: `pip install "graphmatch-bioactivity[models]"` (índice de paquetes no enlazado en la información proporcionada)

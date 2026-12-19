@@ -2,94 +2,89 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-200-comfyui-workflows es un repositorio de Hugging Face que no contiene pesos de un modelo generativo entrenado, sino un conjunto de flujos de trabajo (workflows) de ComfyUI y notas de tutorial para la familia Z-Image Turbo, un modelo de generacion de imagenes texto-a-imagen. Lo publica el usuario AI-KSK y se distribuye con licencia "other" y un tamano de repositorio de 0.0 GB, lo que confirma que no aloja checkpoints propios.
+AI-KSK/ksk-video-200-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como parte del episodio 200 de la serie AI-KSK. El repositorio contiene dos grafos JSON destinados a generacion de imagenes texto-a-imagen con Z-Image Turbo, un modelo de difusion de 8 pasos desarrollado por terceros, junto con notas de un experimento A/B de semilla fija sobre tres complementos: un codificador de texto mejorado (Qwen3-4B-Z-Image-Engineer-V4), Flow-DPO y Ultra Real.
 
-El contenido documenta un experimento A/B con semilla fija sobre tres complementos de Z-Image Turbo: un codificador de texto mejorado (enhanced encoder), un LoRA Flow-DPO y un LoRA Ultra Real, ademas de su combinacion con ControlNet para renderizado segmentado. Los grafos incluidos describen ramas de KSampler a 9 pasos, CFG 1, sampler euler y denoise 1, con el UNET z_image_turbo_bf16.safetensors, el CLIP qwen_3_4b.safetensors (o su variante GGUF Qwen3-4b-Z-Image-Engineer-V4-F16.gguf) y el VAE ae.safetensors.
+El interes del repositorio reside en que documenta la configuracion concreta de los grafos (227 nodos en total, con 24 nodos `CLIPTextEncode`, 16 `LoraLoaderModelOnly`, 12 `SamplerCustomAdvanced` y 12 `VAELoader`), incluyendo los ajustes que fallaron, para que otros usuarios puedan reproducir el pipeline o adaptarlo. El autor declara explicitamente que no ha entrenado ni redistribuye los pesos de los modelos referenciados.
 
-Es relevante ahora porque Z-Image Turbo es una arquitectura de difusion de pocos pasos que se esta adoptando en entornos ComfyUI, y estas notas recogen observaciones practicas sobre adherencia al prompt, color, detalle y control de pose que los usuarios de pipelines texto-a-imagen necesitan para ajustar pesos y pasos. No obstante, se trata de material de tutorial con un unico prompt y una unica semilla, no de una evaluacion sistematica.
+El repositorio ocupa 0.0 GB, tiene 0 descargas y 0 likes en el momento de la consulta, y su licencia declarada es "other" (el contenido propio del repositorio se publica bajo Apache-2.0 segun la model card).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI para Z-Image Turbo, no un modelo propio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se menciona un encoder en formato GGUF F16: Qwen3-4b-Z-Image-Engineer-V4-F16.gguf) |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | no disponible (el repo no contiene pesos; los workflows referencian safetensors y GGUF) |
+| Arquitectura | No es un modelo: repositorio de grafos ComfyUI sobre Z-Image Turbo (modelo de difusion de 8 pasos) |
+| Parametros totales | No disponible (depende de los pesos de terceros referenciados) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se referencia un GGUF F16: `Qwen3-4b-Z-Image-Engineer-V4-F16.gguf`, y pesos `bf16` y `safetensors`) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `other` (contenido del repositorio: Apache-2.0; pesos de terceros bajo sus propios terminos) |
+| Formato de pesos | No aplica al repositorio; los grafos referencian archivos `.safetensors` y `.gguf` de terceros |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define ni entrena un modelo. Describe grafos de ComfyUI que orquestan componentes de la familia Z-Image Turbo: un UNET de difusion (z_image_turbo_bf16.safetensors), un codificador de texto basado en Qwen 3 de 4B (qwen_3_4b.safetensors, cargado tambien como lumina2 en la comparacion completa) y el VAE ae.safetensors. Sobre esa pila se aplican LoRAs: zit_fdpo_v1 (Flow-DPO) y lenovo__z (Ultra Real), con pesos que van de 1.0 a 0.72.
+El repositorio no entrena ningun modelo. Los grafos se construyen sobre Z-Image Turbo, un modelo de difusion texto-a-imagen de 8 pasos, y sobre un codificador de texto basado en Qwen3-4B (referenciado como `Qwen3-4b-Z-Image-Engineer-V4-F16.gguf` y `qwen_3_4b.safetensors`). Se referencian ademas un ControlNet union (`Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps.safetensors`), un VAE (`ae.safetensors`), el modelo base (`z_image_turbo_bf16.safetensors`) y un adaptador DPO (`zit_fdpo_v1.safetensors`), asi como un archivo `lenovo__z.safetensors`.
 
-El grafo de comparacion tiene 47 nodos y cuatro ramas de KSampler a 9 pasos, CFG 1, sampler euler, scheduler simple y denoise 1. El grafo completo tiene 180 nodos e incorpora un segundo codificador qwen_3_4b cargado como lumina2, ImageScaleBy lanczos 1.5 en cuatro ramas y CFGGuider fijado a 1. No se detallan datos de entrenamiento, numero de tokens ni procesos de RLHF o DPO mas alla de la existencia del LoRA Flow-DPO. La afirmacion de "+60% data" del codificador mejorado se atribuye al autor de dicho codificador, no a este repositorio.
+Los grafos incluyen 16 nodos `LoraLoaderModelOnly`, lo que permite intercambiar adaptadores LoRA sin recablear el grafo, y una etapa dedicada de reescalado/restauracion con guiado ControlNet. El autor documenta que apilar varios LoRA multiplica su efecto en lugar de mezclarlo, por lo que recomienda cargar un solo movimiento o estilo cada vez. No se proporcionan datos sobre el entrenamiento de los modelos subyacentes (tokens, composicion del dataset, RLHF/DPO) mas alla de la referencia al adaptador Flow-DPO como complemento evaluado en el A/B.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen mediante flujos ComfyUI sobre Z-Image Turbo.
-- Aplicacion de LoRA Flow-DPO para mejorar color e iluminacion percibidos.
-- Aplicacion de LoRA Ultra Real para detalle y realismo (con advertencia de degradacion a peso 1.0).
-- Uso de un codificador de texto mejorado para aumentar la adherencia al prompt.
-- Renderizado segmentado con ControlNet para control de pose.
-- Carga de codificadores en formato safetensors o GGUF.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso.
+- Generacion de imagenes texto-a-imagen mediante Z-Image Turbo en 8 pasos.
+- Codificacion de prompts con un codificador de texto basado en Qwen3-4B (variante "Engineer V4").
+- Aplicacion de adaptadores LoRA intercambiables (16 nodos `LoraLoaderModelOnly`).
+- Guiado con ControlNet union para renderizado segmentado.
+- Etapa de reescalado y restauracion de detalle.
+- Experimentacion A/B con semilla fija para comparar complementos (encoder mejorado, Flow-DPO, Ultra Real).
+- Entradas: una o mas imagenes fijas y prompts de texto; salidas: imagenes PNG.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Ajuste de adherencia al prompt: usar el codificador mejorado para que los objetos solicitados (por ejemplo, un juego de te) aparezcan correctamente en la escena, segun las notas del autor.
-- Mejora de color e iluminacion: aplicar el LoRA Flow-DPO a pesos entre 0.8 y 0.7 para obtener resultados mas satisfactorios en las cuatro ramas comparadas.
-- Control de pose con ControlNet: emplear el modelo Turbo CN 2602 en el segmento de alto ruido para fijar la forma cuando el codificador mejorado rompe el control de pose.
-- Ajuste de LoRA en segmentos de bajo ruido: aplicar LoRAs de ganancia solo en el segmento de bajo ruido (5 pasos), donde el peso 1.0 se considera seguro.
-- Comparacion A/B controlada: reutilizar los grafos de 47 y 180 nodos con semilla fija para evaluar variantes de LoRA y codificador.
-- Reproduccion de tutoriales: seguir los flujos publicados en RunningHub, ModelScope y Civitai para replicar el experimento en ComfyUI.
+- Reproduccion de experimentos A/B de imagen: cargar los dos grafos y ejecutar con la misma semilla para comparar el efecto de Flow-DPO, Ultra Real y el encoder mejorado sobre el modelo base.
+- Generacion de imagenes fotorrealistas con Z-Image Turbo: usar el grafo de 180 nodos con la ruta ControlNet + Flow-DPO + Ultra Real para obtener renders de 8 pasos con guiado estructural.
+- Renderizado segmentado con ControlNet: emplear el ControlNet union para imponer estructura (bordes, profundidad o segmentacion) sobre la generacion texto-a-imagen.
+- Iteracion rapida de estilos con LoRA: intercambiar adaptadores en los 16 nodos `LoraLoaderModelOnly` sin rehacer el cableado del grafo, cargando un solo LoRA por pasada.
+- Restauracion y reescalado de imagenes generadas: aprovechar la etapa dedicada de upscale/restore incluida en los grafos para mejorar detalle antes de la salida final.
+- Automatizacion en ComfyUI: integrar los grafos JSON en un pipeline de ComfyUI (con Detail Daemon y ComfyUI-Easy-Use) para generar lotes de imagenes con parametros fijos y revisar los nodos de previsualizacion intermedios.
+- Ejecucion en la nube sin instalacion local: usar las copias ejecutables en RunningHub enlazadas en la model card para probar los grafos sin montar el entorno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las unicas observaciones son cualitativas: el codificador mejorado corrige la adherencia al prompt, Flow-DPO ofrece el mejor color e iluminacion de las cuatro variantes, y Ultra Real a peso 1.0 degrada la imagen y reduce el detalle.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de ejecucion ("wall-clock") y que el rendimiento depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (los grafos estan en formato JSON de ComfyUI); se menciona carga de codificadores en GGUF.
-- Latencia y throughput: no disponibles. Se documentan 9 pasos por rama en la comparacion y 5 pasos en el segmento de bajo ruido del renderizado con ControlNet.
+- VRAM estimada: no disponible. Depende de los pesos de terceros referenciados (Z-Image Turbo en `bf16`, codificador Qwen3-4B en GGUF F16, ControlNet y VAE) y de la resolucion y el offload configurados.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el uso de un codificador de 4B en F16 y pesos `bf16` sugiere requisitos moderados, pero no hay datos confirmados.
+- Opciones de despliegue: ComfyUI (build reciente) con las extensiones Detail Daemon y ComfyUI-Easy-Use; tambien copias ejecutables en RunningHub.
+- Latencia y throughput: no disponibles; la model card rechaza dar cifras sin parametros de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AI-KSK/ksk-video-200-comfyui-workflows | no disponible (repo de workflows) | no disponible | observaciones cualitativas | other | Hugging Face, ModelScope, Civitai |
-| Z-Image Turbo (UNET base) | no disponible | no disponible | no disponible | no disponible | referenciado en los grafos |
-| Qwen3-4b-Z-Image-Engineer-V4 (codificador) | 4B (segun nombre del archivo) | no disponible | no disponible | no disponible | referenciado en los grafos |
-
-No disponible informacion suficiente para una comparativa cuantitativa con alternativas de la misma categoria.
+No disponible. El repositorio no es un modelo comparable con otros modelos de IA; es un conjunto de grafos ComfyUI sobre Z-Image Turbo. No se proporcionan datos de modelos alternativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo; es material de tutorial y workflows.
-- Los resultados se basan en un unico prompt, una unica semilla y cuatro imagenes, por lo que no son concluyentes.
-- La afirmacion de "+60% data" del codificador mejorado procede del autor de dicho codificador y no esta verificada aqui.
-- Los pesos de los LoRA y el numero de pasos estan acoplados: si se cambia el numero de pasos del segmento de bajo ruido, hay que repetir las pruebas.
-- El codificador mejorado rompe el control de pose en el renderizado segmentado con ControlNet.
-- Ultra Real a peso 1.0 degrada la imagen y reduce el detalle.
-- Licencia "other": es necesario revisar los terminos concretos antes de un uso comercial.
-- El README incluye enlaces de afiliado y codigos de invitacion (RunningHub, 88API) que pueden beneficiar al autor.
-- Idioma documentado: solo ingles.
-- Riesgo de alucinacion y sesgos: no disponible.
+- Los grafos resuelven los pesos por nombre de archivo exacto; si los archivos se renombran o se colocan en otra subcarpeta, los loaders fallan (de forma silenciosa o ruidosa segun el nodo). Es la causa mas comun de fallo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- El repositorio no redistribuye los pesos de terceros ni reclama autoria sobre ellos; cada peso esta sujeto a sus propios terminos, lo que condiciona el uso comercial.
+- La licencia del repositorio figura como "other"; el contenido propio (grafos y notas) se declara Apache-2.0, pero el uso de los modelos referenciados requiere revisar sus licencias individuales.
+- Solo se soporta ingles en los prompts.
+- No hay benchmarks de rendimiento publicados.
+- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad en el momento de la consulta.
+- La model card incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no forma parte tecnica del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-200-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV19YP9zPEcJ/
 - Tutorial en YouTube: https://www.youtube.com/watch?v=HtEpu6Yyvck
-- Video en Bilibili: https://www.bilibili.com/video/BV19YP9zPEcJ
-- RunningHub (post 1): https://www.runninghub.ai/post/2072999203321978880?inviteCode=rh-v1111
-- RunningHub (post 2): https://www.runninghub.ai/post/2072999202441175040?inviteCode=rh-v1111
-- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-200-comfyui-workflows
-- Civitai (comparativa): https://civitai.com/models/3066045
-- Civitai (comparativa de prueba): https://civitai.com/models/3066046
-- Recursos Z-Image en Quark: https://pan.quark.cn/s/7f51e959b863
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999202441175040?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999203321978880?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/7f51e959b863
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-200-comfyui-workflows
+- Civitai (grafo 1): https://civitai.com/models/3066045
+- Civitai (grafo 2): https://civitai.com/models/3066046
 - Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

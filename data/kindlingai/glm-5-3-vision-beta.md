@@ -2,91 +2,106 @@
 
 ## Resumen
 
-`kindlingai/glm-5.3-vision-beta` es un checkpoint piloto en fase beta que anade capacidad de vision al modelo de lenguaje GLM-5.3. No es un modelo multimodal completo: el repositorio contiene unicamente la torre de vision (`vision-glm53-part1-bf16.safetensors`, 1,09 GiB, 348 tensores BF16) y el proyector multimodal que la conecta con el backbone de lenguaje GLM-5.3, que se distribuye por separado. Lo desarrolla kindlingai mediante su herramienta `exlr8-vproj` y se sirve de forma nativa en el runtime `kindlingai/gr8`.
+`kindlingai/glm-5.3-vision-beta` es un artefacto de visión y proyector multimodal para la familia GLM-5.3, publicado por kindlingai dentro de su ecosistema de entrenamiento y servicio `exlr8` / `gr8`. No es un modelo de lenguaje completo: el repositorio contiene únicamente la torre de visión en BF16 (`vision-glm53-part1-bf16.safetensors`, 1,09 GiB) y el proyector que la conecta con el backbone de lenguaje congelado GLM-5.3 EXLR8 (`k2/k3/k4`).
 
-El componente es una ViT de 24 capas (`glm5_next_vision`) inicializada a partir de `zai-org/GLM-5.3-Flash-BF16`, con parches de 14x14, merge 2x2, RoPE 2D axial y normalizacion CLIP, seguida de un merger espacial y un proyector SwiGLU que proyecta a la dimension oculta de 6144 de GLM-5.3. El entrenamiento es deliberadamente corto: 120 pasos en dos etapas (60 de alineamiento + 60 de SFT multimodal mixto) sobre 9.110.933 tokens supervisados, ejecutado en 4 nodos NVIDIA DGX Spark.
+El componente es un ViT de 24 capas `glm5_next_vision` inicializado desde `zai-org/GLM-5.3-Flash-BF16` (patch 14, merge 2, RoPE axial 2D, normalización CLIP), seguido de un merger espacial 2×2 Conv2d y un proyector SwiGLU con clamp en [-10, 10] que proyecta a la dimensión oculta de 6144 de GLM-5.3. Se sirve de forma nativa en `kindlingai/gr8` y se consume mediante una API compatible con OpenAI.
 
-Su relevancia es practica: permite probar inferencia multimodal extremo a extremo con GLM-5.3 de inmediato, con una huella de GPU muy reducida (~1,83 GiB incluyendo workspace) y latencias de 23-56 ms por imagen en el ViT+merger, mientras avanza el entrenamiento comunitario a escala completa. La licencia MIT facilita su experimentacion, pero al ser un checkpoint de 120 pasos sus capacidades de OCR fino y alineamiento de graficos son todavia limitadas.
+Es relevante ahora porque demuestra un flujo de entrenamiento comunitario y de bajo coste para añadir visión a un LLM existente sin reentrenar el backbone. No obstante, se trata de un checkpoint temprano: 120 pasos y 9,11 millones de tokens supervisados, con una ejecución a escala completa en curso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT `glm5_next_vision` de 24 capas + merger espacial 2x2 Conv2d + proyector SwiGLU hacia hidden 6144 |
-| Parametros totales | no disponible (peso del artefacto: 1.169.248.576 bytes, 1,09 GiB en BF16) |
-| Parametros activos | no aplica (no es MoE; el backbone de lenguaje GLM-5.3 se distribuye aparte) |
-| Longitud de contexto | no disponible (depende del backbone GLM-5.3) |
-| Tipos de cuantizacion | BF16 (unico formato publicado) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (348 tensores BF16) |
+| Arquitectura | ViT de 24 capas `glm5_next_vision` + merger espacial 2×2 Conv2d + proyector SwiGLU con clamp |
+| Parametros totales | No disponible (peso del archivo: 1.169.248.576 bytes / 1,09 GiB, 348 tensores BF16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del backbone GLM-5.3) |
+| Tipos de cuantizacion | No disponible (el checkpoint se publica en BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-NC-ND 4.0 (los modelos base GLM-5.3 mantienen sus propias licencias) |
+| Formato de pesos | safetensors (BF16, 348 tensores) |
+| Patch / merge / TPS | patch=14, merge=2, TPS=2 |
+| Dimension de entrada del proyector | 4096 |
+| Dimension de salida (hidden de GLM-5.3) | 6144 |
+| Normalizacion | CLIP normalization, per-head Q/K RMSNorm (eps=1e-5) |
+| RoPE | Axial 2D, theta=10000 |
+| Token de salto de fila | `model.visual.row_break_embed` [1, 6144] |
+| SHA-256 | 22795c72afda17a9fd147a294a74c7fea536306d9bee17799736911af3a94a12 |
+| Modelo base | zai-org/GLM-5.3-BF16, zai-org/GLM-5.3-Flash-BF16 |
 
 ## Arquitectura y entrenamiento
 
-La torre de vision es una ViT de 24 capas con `patch=14`, `merge=2`, `TPS=2`, RoPE 2D axial con `theta=10000`, RMSNorm Q/K por cabeza con `eps=1e-5` y normalizacion CLIP. La salida pasa por un downsample espacial 2x2 Conv2d (`4096 x 1024 x 2 x 2`), un `merger.proj` (`4096 x 4096`), LayerNorm + GELU, un SwiGLU con clipping en `[-10, 10]` y un `merger.down_proj` (`6144 x 10240`) que proyecta directamente al espacio oculto de 6144 dimensiones de GLM-5.3. Incluye un embedding aprendido `model.visual.row_break_embed` de forma `[1, 6144]` que se inserta al final de cada fila de parches fusionados, generando un span de `H_p x (W_p + 1)` tokens entre `<|begin_of_image|>` y `<|end_of_image|>`.
+La torre visual es un ViT de 24 capas con parches de 14 píxeles, fusionado 2× a 2 y TPS=2, con RoPE axial 2D (theta=10000), RMSNorm por cabeza en Q y K con eps=1e-5 y normalización tipo CLIP. La salida del encoder pasa por un downsample espacial 2×2 mediante Conv2d (4096 × 1024 × 2 × 2), una proyección `merger.proj` (4096 × 4096), LayerNorm más GELU, un SwiGLU con clamp en el rango [-10, 10] y una `merger.down_proj` (6144 × 10240) que entrega directamente los 6144 canales del espacio oculto de GLM-5.3. Además, el modelo incorpora un embedding aprendido `row_break_embed` que se inserta al final de cada fila de parches fusionada, generando una secuencia de H_p × (W_p + 1) tokens `<|image|>` entre `<|begin_of_image|>` y `<|end_of_image|>`.
 
-El entrenamiento se ejecuto en dos etapas de 60 pasos cada una: alineamiento inicial y SFT multimodal mixto, sumando 9.110.933 tokens supervisados, sobre 4 nodos NVIDIA DGX Spark, con el backbone de lenguaje GLM-5.3 EXLR8 (k2/k3/k4) congelado. La innovacion practica esta en el runtime: el modelo se sirve con `kindlingai/gr8` y puede combinarse con el drafter especulativo `incoai/GLM-5.3-DFlash2`, alcanzando 49-57 tokens efectivos por segundo en prompts estructurados y de matematicas visuales.
+El entrenamiento se realizó con el pipeline `exlr8-vproj` sobre un backbone de lenguaje GLM-5.3 EXLR8 congelado, en 120 pasos totales divididos en dos etapas de 60 pasos: una de alineación y otra de SFT multimodal mixto, con 9.110.933 tokens supervisados acumulados, sobre 4× NVIDIA DGX Spark. El checkpoint corresponde a la versión `v0120`, con 240 shards aceptados. En la etapa 2 se enmascararon las transiciones de etiquetas think con -100, lo que explica el comportamiento de cierre de razonamiento descrito en las limitaciones.
 
 ## Capacidades
 
-- Comprension de imagenes: descripcion de escenas naturales y captioning.
-- OCR de documentos y escritura manuscrita en fase temprana (funciona, con limitaciones en numeros muy pequenos y logos estilizados).
-- Preguntas y respuestas visuales de multiples pasos (VQA).
-- Alineamiento de graficos y tablas en fase inicial (etiquetas de graficos de barras multiples aun imprecisas).
-- Razonamiento matematico sobre contenido visual, combinando el ViT con el backbone GLM-5.3.
-- Integracion con API compatible con OpenAI (`/v1/chat/completions`) con contenido multimodal `image_url` en base64.
-- Compatibilidad con decodificacion especulativa mediante `incoai/GLM-5.3-DFlash2`.
-- Soporte de modo thinking del backbone, con la salvedad de que este checkpoint no emite cierre de etiquetas think en prompts de imagen (ver limitaciones).
+- Codificación de imágenes a tokens multimodales compatibles con el backbone GLM-5.3, con inserción de tokens de salto de fila para preservar estructura espacial.
+- Descripción de escenas naturales (captioning) y respuesta visual a preguntas de un solo turno.
+- OCR de documentos y escritura manuscrita en fase temprana de alineación.
+- Razonamiento visual multi-paso y matemáticas con apoyo visual, con calidad limitada por el estado del checkpoint.
+- Integración con el modo de pensamiento del backbone mediante `enable_thinking` y `thinking_budget` en la API de chat.
+- Soporte de peticiones multimodales en formato OpenAI (`image_url` con data URL base64) a través del servidor `gr8`.
+- Inferencia acelerada mediante decodificación especulativa con el drafter `incoai/GLM-5.3-DFlash2`.
+- Capacidad multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes visuales: permite montar un endpoint multimodal compatible con OpenAI sobre GLM-5.3 con solo 1,09 GiB adicionales de pesos y ~1,83 GiB de huella en GPU, ideal para validar producto antes de invertir en un modelo mayor.
-- Descripcion automatica de imagenes en catalogo: captioning de escenas naturales para generar metadatos de productos o contenido, aprovechando que el captioning ya funciona bien en este checkpoint.
-- Extraccion de texto de documentos escaneados: OCR de documentos y escritura manuscrita en flujos internos, aceptando que numeros muy pequenos o tipografias estilizadas requeriran revision humana hasta el run completo.
-- Analisis de capturas y diagramas en soporte tecnico: el modelo puede responder preguntas sobre imagenes enviadas por usuarios en conversaciones multi-turno, delegando el contexto largo al backbone GLM-5.3.
-- Evaluacion de VQA en investigacion: punto de partida reproducible (SHA-256 y `gr8_file_id` publicados) para medir mejoras del entrenamiento comunitario frente a esta linea base de 120 pasos.
-- Despliegue en hardware modesto: con 4x DGX Spark y el drafter DFlash2 se obtienen 49-57 tokens efectivos por segundo, suficiente para demos y pruebas de integracion en entornos con GPU de gama de workstation.
-- Pipeline de matematicas visuales: resolucion de problemas con figuras y tablas en cuadernos o examenes, combinando la torre de vision con el razonamiento del backbone y modo thinking desactivado o con `thinking_budget` explicito.
+- Descripción automática de imágenes en catálogos y pipelines de contenido: el modelo convierte cada imagen en tokens `<|image|>` que el backbone GLM-5.3 procesa para generar descripciones o metadatos; es adecuado para captioning de escenas naturales, donde el checkpoint ya funciona bien.
+- Extracción de texto de documentos escaneados en flujos internos: el OCR de documentos y manuscritos funciona en fase temprana, por lo que sirve para prototipos y validación de pipelines antes de la ejecución completa.
+- Asistente visual conversacional en prototipos: la API compatible con OpenAI y el soporte de `enable_thinking` permiten montar un chat multimodal multi-turno sobre `gr8` sin adaptar el cliente.
+- Razonamiento matemático con apoyo visual: la combinación de la torre visual con el backbone GLM-5.3 y el drafter DFlash2 permite resolver problemas con figuras o gráficos en entornos de investigación, con 49-57 tokens efectivos por segundo medidos en prompts estructurados.
+- Evaluación comparativa de torres visuales: el artefacto sirve como referencia reproducible (SHA-256 fijado, 348 tensores BF16) para medir el impacto de distintas estrategias de merger y proyector sobre un backbone congelado.
+- Investigación en entrenamiento multimodal de bajo coste: el pipeline `exlr8-vproj` y la ejecución comunitaria en Campfire permiten reproducir o contribuir a un entrenamiento de visión sobre 4× DGX Spark.
+- Integración en agentes con herramientas: al heredar el soporte de tool calling del backbone GLM-5.3, el modelo puede recibir imágenes como entrada de un agente que después invoca funciones externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de inferencia: 23-56 ms de latencia ViT+merger por imagen y 49-57 tokens efectivos por segundo con el drafter `incoai/GLM-5.3-DFlash2` sobre 4x NVIDIA DGX Spark.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de rendimiento medidos que aparecen en la model card son de despliegue: 23-56 ms de latencia ViT+merger por imagen, 49-57 tokens efectivos por segundo en prompts estructurados o de matemáticas visuales, y un footprint de aproximadamente 1,83 GiB de GPU para la torre visual más el workspace, todo sobre 4× NVIDIA DGX Spark con `TP=4` y el drafter DFlash2.
 
 ## Requisitos de hardware
 
-- VRAM: ~1,83 GiB de huella en GPU para la torre de vision mas workspace (peso del artefacto 1,09 GiB en BF16). El backbone GLM-5.3 se sirve aparte y domina el consumo total.
-- GPU recomendadas: 4x NVIDIA DGX Spark es la configuracion validada por el autor (TP=4). No se documentan otras configuraciones.
-- GPU de consumo: el componente de vision por si solo cabe en cualquier GPU consumer moderna; el modelo completo depende del backbone GLM-5.3.
-- Despliegue: runtime `kindlingai/gr8` (requiere el merge `#650` o superior, sha-e4950b4; se recomienda `gr8#700` para el cierre limpio de etiquetas think). Se activa con `GR8_GLM53_VISION=1` y `GR8_GLM53_VISION_PATH`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 23-56 ms por imagen en ViT+merger; 49-57 tokens efectivos por segundo con decodificacion especulativa DFlash2 en prompts estructurados y de matematicas visuales.
+- VRAM estimada para inferencia: el archivo de pesos ocupa 1,09 GiB en BF16; la model card reporta un footprint de aproximadamente 1,83 GiB de GPU para la torre visual más el workspace. El backbone GLM-5.3 EXLR8 se sirve aparte y su huella no está detallada.
+- GPU recomendadas: la configuración de referencia son 4× NVIDIA DGX Spark con `TP=4`. No se especifican otras GPU validadas.
+- Cabe en GPU de consumo: no disponible; el checkpoint se ha probado en el entorno DGX Spark y no hay datos de ejecución en RTX 4090 u otras tarjetas consumer.
+- Opciones de despliegue: `kindlingai/gr8` (servidor nativo con loader `glm53v`, requiere el merge `#650`, sha-e4950b4 o posterior, y se recomienda `gr8#700` para el cierre limpio de etiquetas think). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 23-56 ms por imagen en ViT+merger; 49-57 tokens efectivos por segundo con el drafter DFlash2 en prompts estructurados y de matemáticas visuales.
+- Descubrimiento automático: colocar `vision-glm53-part1-bf16.safetensors` en `<model-dir>/dense/` con `GR8_GLM53_VISION=1`, o bien fijar `GR8_GLM53_VISION_PATH`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kindlingai/glm-5.3-vision-beta | Torre de vision + proyector para GLM-5.3 | 1,09 GiB (BF16) | no disponible | MIT | Checkpoint beta de 120 pasos; requiere runtime gr8 |
-| zai-org/GLM-5.3-Flash-BF16 | Modelo base multimodal de referencia | no disponible | no disponible | no disponible | Origen de la inicializacion de la ViT |
-| incoai/GLM-5.3-DFlash2 | Drafter especulativo | no disponible | no disponible | no disponible | Complementario, no alternativo; acelera la decodificacion |
+| kindlingai/glm-5.3-vision-beta | Torre visual + proyector para GLM-5.3 | No disponible (1,09 GiB BF16) | No disponible | CC BY-NC-ND 4.0 | Hugging Face, 0 descargas, 0 likes |
+| zai-org/GLM-5.3-BF16 | LLM base (sin visión) | No disponible | No disponible | Licencia propia de GLM-5.3 | Hugging Face |
+| zai-org/GLM-5.3-Flash-BF16 | LLM base del que se inicializa el ViT | No disponible | No disponible | Licencia propia de GLM-5.3 | Hugging Face |
+| incoai/GLM-5.3-DFlash2 | Drafter especulativo (complementario, no alternativo) | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones de parámetros y contexto de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Checkpoint beta de solo 120 pasos y 9,11 millones de tokens supervisados: las capacidades son preliminares y estan sujetas a cambios en el run completo.
-- En prompts de imagen no emite el cierre de etiquetas think, porque la etapa 2 enmascaro esa secuencia con `-100`. Requiere `gr8#700` o un `thinking_budget` explicito para evitarlo.
-- OCR fino debil: numeros muy pequenos, logos estilizados y alineamiento de etiquetas en graficos de barras multiples fallan con frecuencia.
-- No incluye el backbone de lenguaje: es un artefacto parcial que solo funciona junto a GLM-5.3 servido en `kindlingai/gr8`.
-- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad.
-- Licencia MIT, permisiva para uso comercial, pero sin garantias implicitas sobre calidad o idoneidad en produccion.
-- Alucinacion: riesgo inherente al backbone GLM-5.3, agravado en tareas visuales por la escasez de datos de entrenamiento de esta torre.
+- Checkpoint temprano: solo 120 pasos y 9,11 millones de tokens supervisados; la ejecución a escala completa está en curso en Campfire.
+- Cierre de razonamiento en prompts con imagen: la etapa 2 enmascaró las transiciones de etiquetas think con -100, de modo que en entradas multimodales el modelo responde sin emitir la etiqueta de cierre. Se recomienda `gr8#700` o fijar un `thinking_budget` explícito.
+- OCR fino y alineación de gráficos: los numerales muy pequeños, los logotipos estilizados y las etiquetas de gráficos de barras múltiples aún no están bien resueltos.
+- Licencia restrictiva: CC BY-NC-ND 4.0 prohíbe el uso comercial y la redistribución de versiones modificadas; los modelos base GLM-5.3 mantienen además sus propias licencias.
+- Dependencia de un runtime concreto: el artefacto está pensado para `kindlingai/gr8` con el loader `glm53v`; no hay soporte documentado en otros motores de inferencia.
+- No es un modelo autónomo: requiere el backbone GLM-5.3 EXLR8 para generar texto; por sí solo solo produce representaciones visuales.
+- Idiomas soportados no documentados: no se puede asumir cobertura multilingüe más allá de la del backbone.
+- Riesgo de alucinación: no evaluado en la información disponible; en tareas de OCR y gráficos el estado temprano del entrenamiento aumenta el riesgo de lecturas incorrectas.
+- Adopción nula: 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria publicada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kindlingai/glm-5.3-vision-beta
-- Modelo base (BF16): https://huggingface.co/zai-org/GLM-5.3-BF16
-- Modelo base Flash (BF16): https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
-- Backbone EXLR8 k2/k3/k4: https://huggingface.co/kindlingai/glm-5.3-exlr8-k2-k3-k4
+- Ejecución comunitaria completa (Campfire): https://campfire.kindlingai.dev/vproj/glm-5.3-vision-full
+- Pipeline de entrenamiento `exlr8-vproj`: https://campfire.kindlingai.dev/vproj/glm-5.3-vision
+- Repositorio `kindlingai/gr8`: https://github.com/kindlingai/gr8
+- Plataforma Campfire: https://campfire.kindlingai.dev
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-BF16
+- Modelo base Flash: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
+- Backbone EXLR8: https://huggingface.co/kindlingai/glm-5.3-exlr8-k2-k3-k4
 - Drafter especulativo: https://huggingface.co/incoai/GLM-5.3-DFlash2
-- Repositorio del runtime: https://github.com/kindlingai/gr8
-- Entrenamiento (campfire): https://campfire.kindlingai.dev/vproj/glm-5.3-vision
-- Run comunitario completo: https://campfire.kindlingai.dev/vproj/glm-5.3-vision-full

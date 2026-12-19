@@ -2,94 +2,95 @@
 
 ## Resumen
 
-`pearsonkyle/gemma4-e4b-coder-gguf` es una coleccion de cuantizaciones GGUF del modelo `pearsonkyle/gemma4-e4b-coder` (version v8), un fine-tune de Gemma 4 E4B de Google orientado a agentes que invocan herramientas a traves del Model Context Protocol (MCP). El autor, pearsonkyle, publica los pesos en formato GGUF con plantilla de chat integrada en cada fichero, pensados para ejecutarse en llama.cpp y las aplicaciones construidas sobre el.
+`pearsonkyle/gemma4-e4b-coder-gguf` es la version cuantizada en formato GGUF de `pearsonkyle/gemma4-e4b-coder`, un fine-tune de Gemma 4 E4B (Google) orientado a agentes que invocan herramientas mediante el Model Context Protocol (MCP). El modelo base tiene 7.518.069.290 parametros segun los metadatos del Hub y el repo publica cinco ficheros GGUF de entre 3,55 y 5,79 GiB, con plantilla de chat embebida en cada fichero y un drafter incluido para decodificacion especulativa.
 
-El modelo base tiene 7.518.069.290 parametros (aproximadamente 7.500 millones) y el repositorio ocupa 30,9 GB, con ficheros individuales que van de 3,55 a 5,79 GiB. La cuantizacion de referencia, `gemma4-e4b-coder-IQ4_XS.gguf` (4,72 GiB), es la unica que paso las pruebas de aplicacion del autor; segun la model card, rinde a la par que la precision completa en chat y en pruebas de pagina, pero pierde en uso de herramientas MCP con el modo de pensamiento desactivado.
-
-Su relevancia radica en la combinacion de tamano reducido (apto para GPU de consumo), soporte de tool calling y MCP, decodificacion especulativa con un drafter incluido y licencia Gemma, lo que lo hace interesante para prototipos de agentes locales y pipelines de codigo asistido.
+El proposito del modelo es reducir las llamadas repetidas a herramientas y mejorar el comportamiento agentico en entornos de codigo, con soporte explicito de tool calling, function calling y MCP. La cuantizacion recomendada por el autor es `IQ4_XS` (4,72 GiB), generada con imatrix, aunque el propio autor advierte de que pierde precision en uso intensivo de MCP con el modo de razonamiento desactivado. La licencia es Gemma, los idiomas declarados se limitan al ingles y la fecha de creacion del repo es el 2 de septiembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E4B), fine-tune para agentes y uso de herramientas |
-| Parametros totales | 7.518.069.290 |
+| Arquitectura | no disponible (modelo base Gemma 4 E4B; no se detalla en la informacion proporcionada) |
+| Parametros totales | 7.518.069.290 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (valor usado en el ejemplo de llama-server con `-c 131072`) |
-| Tipos de cuantizacion | IQ4_XS, Q5_K_M, Q6_K, ficheros de 3 bits (sin probar en v8); 5 ficheros entre 3,55 y 5,79 GiB |
+| Longitud de contexto | 131.072 tokens (valor usado en el ejemplo de `llama-server -c 131072`) |
+| Tipos de cuantizacion | GGUF con IQ4_XS (recomendada), Q5_K_M, Q6_K y ficheros de 3 bits; build W4A16 (GPTQ) separado para vLLM |
 | Idiomas soportados | en (ingles) |
 | Licencia | gemma |
-| Formato de pesos | GGUF (llama.cpp), con plantilla de chat integrada |
+| Formato de pesos | GGUF (safetensors en el modelo base `pearsonkyle/gemma4-e4b-coder`) |
+
+Otros datos relevantes de la model card: cinco ficheros GGUF de 3,55 a 5,79 GiB, tamano del repo 30,9 GB, modelo a plena precision de 14,9 GiB, drafter `drafter/drafter-Q8_0.gguf` incluido y etiquetas que mencionan decodificacion especulativa y MTP.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Gemma 4 E4B, una arquitectura transformer de aproximadamente 7.500 millones de parametros. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible.
+La informacion disponible no describe la arquitectura interna del modelo: se indica que es un fine-tune de Gemma 4 E4B, pero no se detalla si emplea transformer denso, Mixture of Experts, atencion lineal u otra variante. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Las etiquetas del repo apuntan a un ajuste orientado a codigo, uso de herramientas, function calling, agentes y MCP.
 
-Las innovaciones tecnicas documentadas en la ficha del autor son el soporte de MCP para invocacion de herramientas, la decodificacion especulativa con un drafter incluido (`drafter/drafter-Q8_0.gguf`, etiqueta `mtp`) y la inclusion de la plantilla de chat en todos los ficheros GGUF. La version v8 se presenta como una mejora sobre versiones previas con menos llamadas repetidas a herramientas. El autor advierte que llama.cpp ignora `generation_config.json`, por lo que los parametros de muestreo recomendados (temperatura 0,6, top_k 64, top_p 0,95, sin penalizacion de repeticion) deben pasarse por linea de comandos.
+Las innovaciones tecnicas que si aparecen documentadas son de despliegue y no de entrenamiento: cuantizacion con imatrix, plantilla de chat embebida en cada fichero GGUF, soporte de decodificacion especulativa con drafter incluido y referencia a MTP. El autor indica que el modelo base a plena precision ocupa 14,9 GiB y que para vLLM debe usarse la build W4A16 (`pearsonkyle/gemma4-e4b-coder-gptq-w4a16`) en lugar de los GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y generacion de codigo, con etiquetas think para el modo de pensamiento.
-- Tool calling y function calling, con soporte explicito de MCP.
-- Uso en modo agente con razonamiento multi-paso y reduccion de llamadas repetidas a herramientas respecto a versiones anteriores.
-- Decodificacion especulativa mediante drafter incluido.
-- Capacidades multilingues limitadas al ingles segun los metadatos del modelo.
-- No se documentan capacidades de vision ni de audio en la informacion disponible.
+- Generacion de texto conversacional en ingles con pipeline `text-generation`.
+- Tool calling y function calling, con enfasis en llamadas a herramientas a traves del Model Context Protocol (MCP).
+- Comportamiento agentico: el modelo esta ajustado para reducir llamadas repetidas a herramientas y para operar en bucles de varios pasos.
+- Integracion en harnesses de codigo (la model card menciona "coding harnesses").
+- Modo de razonamiento conmutable: la model card distingue resultados con el modo de pensamiento activado y desactivado (etiquetas think).
+- Decodificacion especulativa mediante drafter Q8_0 incluido en el repo.
+- Capacidades multilingues: no disponibles; solo se declara ingles.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Agentes locales con MCP: el modelo puede conectarse a servidores MCP para consultar herramientas externas (por ejemplo, calculo o busqueda) en flujos de agente de un solo paso o multi-paso, aprovechando su contexto de 131.072 tokens.
-- Asistencia de codigo en el editor: integrado en aplicaciones basadas en llama.cpp, puede completar y explicar codigo en ingles, con la ventaja de ejecutarse en una GPU de consumo gracias a los ficheros de 4-6 GiB.
-- Automatizacion de tareas con function calling: en pipelines donde el modelo debe decidir que funcion invocar y con que argumentos, el soporte de MCP y tool calling evita adaptadores personalizados.
-- Prototipado de agentes en local: para desarrolladores que quieren probar arquitecturas de agente sin depender de APIs externas, la cuantizacion IQ4_XS permite iterar en un portatil con GPU.
-- Evaluacion de decodificacion especulativa: el drafter incluido permite medir ganancias de latencia en llama.cpp en entornos controlados.
-- Generacion de codigo en produccion con restricciones de coste: para cargas moderadas donde no se justifica un modelo mayor, siempre que se use Q5_K_M o superior (o el build W4A16 en vLLM) en escenarios con muchas llamadas a herramientas.
-- Chat de dominio especifico en ingles: el modelo rinde a la par que la precision completa en pruebas de chat de pagina segun el autor, adecuado para asistentes tematicos.
+- Agentes de codigo con MCP: el modelo puede conectarse a servidores MCP y ejecutar herramientas (lectura de ficheros, ejecucion de tests, consultas a APIs) dentro de un bucle agentico, gracias a su ajuste especifico para tool calling y a la reduccion de llamadas repetidas.
+- Asistentes de desarrollo integrados en el IDE: con 131.072 tokens de contexto y plantilla de chat embebida, puede mantener conversaciones largas sobre un repositorio y sugerir cambios de codigo en ingles.
+- Ejecucion local en portatil o estacion de trabajo: los ficheros GGUF de 3,55 a 5,79 GiB permiten correr el modelo en llama.cpp u aplicaciones basadas en el, sin GPU de datacenter, para tareas de generacion de codigo y agentes ligeros.
+- Automatizacion de pipelines de CI/CD con function calling: el modelo puede invocar herramientas definidas por el usuario para lanzar builds, consultar logs o abrir incidencias, siempre que se use una cuantizacion de mayor precision (Q5_K_M, Q6_K) o la build W4A16 en caso de uso intensivo de herramientas.
+- Prototipado de agentes MCP en investigacion: el repo incluye drafter para decodificacion especulativa, lo que facilita experimentar con latencias bajas en entornos de prueba.
+- Servicio de generacion de texto en ingles con vLLM: usando la build W4A16 (no los GGUF), el modelo puede servirse con mayor throughput en entornos de produccion que ya usan vLLM.
+- Evaluacion comparativa de cuantizaciones: el autor publica resultados de pruebas de apps (Deck Doctor MCP, Exoplanet Science Lab MCP, loop benchmark) que permiten medir el coste de IQ4_XS frente a plena precision en tareas agenticas.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica resultados parciales para la cuantizacion IQ4_XS frente a la precision completa, en pruebas de aplicacion del autor:
+Los unicos datos numericos publicados en la informacion disponible son los de pruebas internas del autor con la cuantizacion IQ4_XS frente a plena precision:
 
-| Prueba | IQ4_XS | Precision completa |
+| Prueba | IQ4_XS | Plena precision |
 |---|---|---|
-| Deck Doctor MCP, llamada unica (pensamiento desactivado) | 0,759 | 0,939 |
-| Exoplanet Science Lab MCP benchmark (pensamiento desactivado) | 0,526 | 0,700 |
-| Chat de pagina y Club WoW | a la par | a la par |
+| Deck Doctor MCP (llamada unica, thinking off) | 0,759 | 0,939 |
+| Exoplanet Science Lab MCP benchmark (thinking off) | 0,526 | 0,700 |
+| Loop benchmark (thinking off) | 49 % resueltos; 0 bucles en 84 intentos | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los benchmarks de codigo y de bucle no se midieron en ninguna cuantizacion GGUF de la v8.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 4 y 6 GiB para los ficheros GGUF (3,55-5,79 GiB) mas overhead de contexto; la precision completa ocupa 14,9 GiB.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para IQ4_XS; RTX 4090, A100 o H100 para contexto largo (131.072 tokens) o ficheros Q6_K.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores con IQ4_XS; con Q5_K_M o Q6_K se recomienda 12 GB o mas.
-- Opciones de despliegue: llama.cpp y aplicaciones basadas en el (por ejemplo llama-server con `-ngl 99 --jinja`); para vLLM el autor remite al build `gemma4-e4b-coder-gptq-w4a16`.
-- Latencia y throughput: no disponibles; el drafter incluido esta pensado para reducir latencia mediante decodificacion especulativa, pero no se publican cifras.
+- VRAM estimada para inferencia: aproximadamente 4,72 GiB para el fichero IQ4_XS, hasta 5,79 GiB para los ficheros mayores; el modelo a plena precision ocupa 14,9 GiB.
+- GPU recomendadas: no se especifican en la informacion proporcionada. Por tamano, el modelo cabe en GPU de consumo con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) usando IQ4_XS o Q5_K_M.
+- Cabe en GPU de consumo: si, con cuantizaciones de 4 a 6 bits.
+- Opciones de despliegue: llama.cpp y aplicaciones construidas sobre el (`llama-server` con `-ngl 99 --jinja`), con drafter Q8_0 para decodificacion especulativa; para vLLM se indica usar la build W4A16 (`pearsonkyle/gemma4-e4b-coder-gptq-w4a16`). No se mencionan Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card recomienda pasar manualmente los parametros de muestreo (temperature 0,6, top_k 64, top_p 0,95, sin penalizacion de repeticion) porque llama.cpp ignora `generation_config.json`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| gemma4-e4b-coder-gguf (este) | ~7.500 M | 131.072 | gemma | GGUF | Fine-tune para MCP y agentes, solo ingles |
-| gemma4-e4b-coder (base) | ~7.500 M | no disponible | gemma | safetensors | Precision completa, 14,9 GiB |
-| gemma4-e4b-coder-gptq-w4a16 | ~7.500 M | no disponible | gemma | GPTQ W4A16 | Recomendado por el autor para vLLM |
+No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparacion interna disponible es entre cuantizaciones del mismo modelo (IQ4_XS frente a plena precision y frente a la build W4A16 para vLLM), descrita en la seccion de benchmarks.
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| pearsonkyle/gemma4-e4b-coder-gguf | 7.518.069.290 | 131.072 | gemma | GGUF |
+| pearsonkyle/gemma4-e4b-coder (base) | 7.518.069.290 | no disponible | gemma | safetensors |
+| pearsonkyle/gemma4-e4b-coder-gptq-w4a16 | no disponible | no disponible | gemma | GPTQ W4A16 |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ4_XS pierde de forma notable en uso de herramientas MCP con el pensamiento desactivado (0,759 frente a 0,939 en Deck Doctor; 0,526 frente a 0,700 en Exoplanet Science Lab); para cargas con muchas herramientas el autor recomienda W4A16 o ficheros mayores.
-- Los ficheros de 3 bits no se probaron en las aplicaciones para la v8.
-- Los benchmarks de codigo y de bucle no se midieron en ninguna cuantizacion GGUF de la v8.
-- Solo se soporta ingles segun los metadatos; el rendimiento en otros idiomas no esta documentado.
-- Licencia Gemma: existen restricciones de uso comercial que deben revisarse antes de desplegar en produccion.
-- Riesgo de alucinacion en tool calling: con el pensamiento desactivado, el modelo puede responder de memoria en lugar de invocar la herramienta.
-- llama.cpp ignora `generation_config.json`, por lo que hay que fijar manualmente los parametros de muestreo recomendados.
-- El modelo tiene 982 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- La cuantizacion IQ4_XS, recomendada por el autor, pierde precision en uso intensivo de MCP con el modo de pensamiento desactivado: el modelo responde de memoria en lugar de invocar la herramienta (0,759 frente a 0,939 en Deck Doctor MCP; 0,526 frente a 0,700 en Exoplanet Science Lab MCP). Para uso con muchas herramientas se recomienda la build W4A16 o ficheros Q5_K_M y Q6_K.
+- Los ficheros de 3 bits no fueron probados en las aplicaciones segun la model card.
+- llama.cpp ignora `generation_config.json`, por lo que hay que pasar manualmente temperature, top_k, top_p y desactivar la penalizacion de repeticion; de lo contrario el muestreo no sera el recomendado.
+- Idiomas: solo se declara ingles, lo que limita su uso en castellano u otros idiomas.
+- Licencia Gemma: existen restricciones de uso comercial y obligaciones especificas que deben revisarse antes de desplegar en produccion.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion proporcionada, pero al ser un fine-tune de un modelo base de Google hereda los sesgos y limitaciones de este, no detallados aqui.
+- Arquitectura y datos de entrenamiento no documentados, lo que dificulta evaluar el comportamiento fuera de los casos de prueba del autor.
+- El modelo esta ajustado para agentes y codigo; su rendimiento en tareas generales de conversacion no esta medido en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gguf
 - Modelo base: https://huggingface.co/pearsonkyle/gemma4-e4b-coder
-- Build GPTQ W4A16 para vLLM: https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gptq-w4a16
+- Build W4A16 para vLLM: https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gptq-w4a16

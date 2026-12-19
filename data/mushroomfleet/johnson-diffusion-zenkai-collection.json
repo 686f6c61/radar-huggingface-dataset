@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "mushroomfleet/Johnson-Diffusion-Zenkai-Collection",
+  "slug": "mushroomfleet-johnson-diffusion-zenkai-collection",
+  "author": "mushroomfleet",
+  "url": "https://huggingface.co/mushroomfleet/Johnson-Diffusion-Zenkai-Collection",
+  "created_at": "2026-12-03T13:20:58.000Z",
+  "updated_at": "2026-12-19T18:40:43.000Z",
+  "license": "openrail++",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "stable-diffusion",
+    "text-to-image",
+    "lora",
+    "lycoris",
+    "style",
+    "multi-style",
+    "base_model:stabilityai/stable-diffusion-2-1",
+    "base_model:adapter:stabilityai/stable-diffusion-2-1",
+    "license:openrail++",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1303609307,
+  "parameters_human": "1.30B",
+  "storage_bytes": 40476413202,
+  "storage_human": "40.5 GB",
+  "context_length": null,
+  "base_model": "stabilityai/stable-diffusion-2-1, stable-diffusion-v1-5/stable-diffusion-v1-5, stabilityai/stable-diffusion-xl-base-1.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Mercedes-Benz Lifestyle Collection",
+      "url": "https://lifestylecollection.mbusa.com/",
+      "snippet": "Welcome to the Mercedes-Benz Lifestyle Collection. We have a wide variety of Mercedes Benz merchandise available for every type …"
+    }
+  ]
+}

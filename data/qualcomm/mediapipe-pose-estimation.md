@@ -2,87 +2,114 @@
 
 ## Resumen
 
-MediaPipe-Pose-Estimation es un pipeline de estimación de pose humana publicado por Qualcomm en Hugging Face, con el identificador `qualcomm/MediaPipe-Pose-Estimation`. El modelo predice cajas delimitadoras y esqueletos de pose de cara, manos y torso en una imagen, y se distribuye como un conjunto de artefactos preexportados y optimizados para dispositivos con chipsets Qualcomm (Snapdragon y Dragonwing). Está basado en la implementación de MediaPipe Pose disponible en el repositorio `zmurez/MediaPipePyTorch`.
+MediaPipe-Pose-Estimation (optimizado para dispositivos Qualcomm) es una pipeline de estimacion de pose humana y de puntos clave faciales y de manos, empaquetada por Qualcomm a partir de la implementacion en PyTorch de MediaPipe Pose. No es un modelo generativo ni un LLM: es un detector de keypoints en tiempo real que predice cajas delimitadoras y esqueletos de cara, manos y torso sobre una imagen de entrada de 256x256 pixeles.
 
-El repositorio tiene un tamaño de 1,6 GB, se publica bajo licencia Apache 2.0 y se etiqueta con los tags `real_time`, `android`, `keypoint-detection` y `pytorch`. La propuesta de valor no es un modelo generativo, sino un pipeline de visión por computador listo para despliegue en el borde: incluye variantes en ONNX en precisión float y cuantización w8a8, además de binarios precompilados para el runtime QNN de Qualcomm (QAIRT 2.50/2.51 y ONNX Runtime 1.30.0) dirigidos a plataformas móviles y de PC con Snapdragon.
+La pipeline se compone de dos submodelos: un `pose_detector` de 815K parametros (3,14 MB en float) y un `pose_landmark_detector` de 3,36M parametros (12,9 MB en float). Qualcomm distribuye los pesos ya compilados y optimizados para sus NPU (Hexagon) en formatos ONNX, QNN_DLC y TFLITE, tanto en precision float como cuantizados w8a8, con tiempos de inferencia inferiores al milisegundo en chipsets Snapdragon de gama alta.
 
-Es relevante ahora porque permite ejecutar detección de keypoints de pose en tiempo real en dispositivos de consumo sin depender de la nube, con artefactos ya compilados para el acelerador neuronal (NPU) de Qualcomm y una vía de exportación reproducible mediante la librería Qualcomm AI Hub Models (versión v0.69.0 referenciada en la model card).
+Su relevancia actual radica en que permite desplegar estimacion de pose en movil, AR/VR, wearables y dispositivos IoT con aceleracion NPU, sin necesidad de reentrenar ni reexportar el modelo. La licencia Apache 2.0 facilita su integracion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de detección de keypoints (MediaPipe Pose; detalles internos de la red no disponibles) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | float y w8a8 (int8 pesos y activaciones) |
-| Idiomas soportados | No disponible (tarea de visión, independiente del idioma) |
+| Arquitectura | CNN de deteccion de keypoints (pipeline de dos etapas: detector + landmark detector) |
+| Parametros totales | 4,175M (815K pose_detector + 3,36M pose_landmark_detector) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 256x256) |
+| Tipos de cuantizacion | float y w8a8 (pesos y activaciones a 8 bits) |
+| Idiomas soportados | no disponible (modelo de vision, independiente del idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch, ONNX (float y w8a8), PRECOMPILED_QNN_ONNX |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE; repo en PyTorch (1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de visión por computador para detección de keypoints, orientado a la estimación de pose del cuerpo, con predicción de cajas delimitadoras y esqueletos de cara, manos y torso. La model card indica que se basa en la implementación de MediaPipe Pose de `zmurez/MediaPipePyTorch`, pero no detalla la arquitectura interna de la red (capas, número de parámetros, resolución de entrada) ni los datos de entrenamiento empleados.
+La pipeline sigue el esquema clasico de MediaPipe Pose en dos etapas. Primero, el `pose_detector` localiza la region de interes (ROI) de la persona en la imagen de 256x256 y predice una caja delimitadora. Despues, el `pose_landmark_detector` opera sobre el recorte y estima los puntos clave del esqueleto (cara, manos y torso). Ambos son redes convolucionales ligeras, disenadas para baja latencia en hardware movil.
 
-No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni sobre procesos de ajuste fino, RLHF o DPO. La innovación técnica destacable no está en el entrenamiento, sino en el despliegue: Qualcomm AI Hub Workbench compila, perfila y evalúa el modelo para distintos chipsets, generando binarios precompilados para el runtime QNN que aprovechan la NPU de los SoC Snapdragon y Dragonwing. El repositorio también permite exportar el modelo con configuraciones personalizadas mediante la librería `qualcomm/ai-hub-models`.
+Qualcomm no entrena el modelo desde cero: toma la implementacion de referencia de MediaPipePyTorch (zmurez) y la compila, perfil y evalua con Qualcomm AI Hub Workbench para generar artefactos optimizados para sus NPU. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens (no aplica) ni tecnicas de alineacion como RLHF/DPO, al tratarse de un modelo discriminativo de vision. La innovacion destacable es la exportacion multi-runtime (ONNX Runtime, QNN, TFLite) con cuantizacion w8a8 que reduce la latencia entre 2x y 4x respecto a float en NPU.
 
 ## Capacidades
 
-- Detección de keypoints de pose humana en imágenes: cara, manos y torso.
-- Predicción de cajas delimitadoras junto con los esqueletos de pose.
-- Inferencia en tiempo real, según el tag `real_time` de la model card.
-- Ejecución en dispositivos Android y en plataformas con chipsets Qualcomm (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite, X Plus 8-Core, Dragonwing IQ-8275, QCS8550, IQ-9075).
-- Ejecución mediante ONNX Runtime (versión 1.30.0) y mediante el runtime QNN de Qualcomm (QAIRT 2.50/2.51).
-- No es un modelo de lenguaje: no tiene capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
+- Deteccion de pose humana en tiempo real: prediccion de cajas delimitadoras y esqueletos de cara, manos y torso.
+- Estimacion de keypoints faciales, de manos y corporales sobre imagenes de 256x256.
+- Inferencia acelerada en NPU de chipsets Qualcomm (Snapdragon, Dragonwing, QCS).
+- Ejecucion en movil, Android, wearables y dispositivos edge.
+- Soporte de cuantizacion w8a8 para reducir memoria y latencia.
+- Exportacion configurable con pesos personalizados y formas de entrada propias mediante la libreria Qualcomm AI Hub Models.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Seguimiento de ejercicios en aplicaciones móviles: el modelo estima los keypoints del esqueleto en cada fotograma y permite contar repeticiones o corregir la postura de forma local en el teléfono, sin enviar vídeo a la nube.
-- Realidad aumentada y filtros en Android: al predecir esqueletos de cara y manos, se puede anclar contenido virtual a los puntos clave en tiempo real usando el binario precompilado para Snapdragon 8 Gen 3 o 8 Elite.
-- Análisis ergonómico en el puesto de trabajo: con la variante ONNX w8a8 se puede desplegar en un PC con Snapdragon X Elite para monitorizar posturas durante sesiones de trabajo, con menor huella de memoria que la versión float.
-- Control gestual en dispositivos de borde: la detección de keypoints de manos permite implementar interfaces sin contacto en quioscos o paneles industriales con Dragonwing IQ-8275.
-- Telemedicina y rehabilitación: el pipeline puede registrar la evolución de la movilidad de un paciente a partir de la pose estimada, ejecutándose en el propio dispositivo para preservar la privacidad del vídeo.
-- Prototipado rápido con ONNX: la variante ONNX float universal permite integrar el modelo en un pipeline existente de ONNX Runtime en servidor o escritorio antes de portarlo a un chipset Qualcomm concreto.
-- Análisis de vídeo deportivo offline: procesando fotogramas con el modelo en un equipo de escritorio se pueden extraer trayectorias de articulaciones para estudios biomecánicos.
+- Monitorizacion de ejercicio en movil: el modelo estima keypoints corporales en cada frame y permite contar repeticiones y corregir postura en apps de fitness, con latencia sub-milisegundo en NPU de gama alta.
+- Realidad aumentada y filtros: el `pose_landmark_detector` proporciona puntos de cara y manos para anclar overlays en apps de AR, aprovechando la precision w8a8 y el bajo consumo.
+- Control gestual en wearables y IoT: la deteccion de keypoints de manos permite interfaces sin contacto en dispositivos Dragonwing o QCS con NPU integrada.
+- Analisis de ergonomia en entornos industriales: camaras edge con Snapdragon X Elite o IQ-9075 ejecutan la pipeline para detectar posturas de riesgo en tiempo real.
+- Rehabilitacion y telemedicina: seguimiento de rangos de movimiento articulares con inferencia local, evitando enviar video a la nube.
+- Animacion y captura de movimiento: extraccion de esqueletos para avatares o personajes en pipelines de produccion creativa.
+- Robotica y drones: estimacion de pose de operarios o personas para navegacion segura en plataformas con Qualcomm Robotics RB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de "performance summary" con métricas por dispositivo, pero los valores concretos no aparecen en la información proporcionada.
+Los datos publicados corresponden a latencia de inferencia del `pose_detector` por chipset y runtime (no hay benchmarks de precision como MMLU o HumanEval, al no ser un modelo de lenguaje).
+
+| Chipset | Runtime | Precision | Inferencia (ms) | Memoria pico (MB) | Unidad |
+|---|---|---|---|---|---|
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 0,441 | 0-39 | NPU |
+| Snapdragon 8 Elite For Galaxy | ONNX | float | 0,533 | 0-37 | NPU |
+| Snapdragon X2 Elite | ONNX | float | 0,511 | 1-1 | NPU |
+| Snapdragon X Elite | ONNX | float | 0,922 | 0-0 | NPU |
+| Snapdragon 8 Gen 1 | ONNX | float | 2,215 | 0-55 | NPU |
+| Dragonwing IQ-8275 | ONNX | float | 1,637 | 0-4 | NPU |
+| QCS8550 (Proxy) | ONNX | float | 0,892 | 0-4 | NPU |
+| QCS8450 | ONNX | float | 2,215 | 0-55 | NPU |
+| Dragonwing IQ-9075 | ONNX | float | 1,428 | 0-4 | NPU |
+| Dragonwing Q-8750 | ONNX | float | 0,533 | 0-37 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a8 | 0,177 | 0-39 | NPU |
+| Snapdragon 8 Elite For Galaxy | ONNX | w8a8 | 0,206 | 0-38 | NPU |
+| Snapdragon X2 Elite | ONNX | w8a8 | 0,192 | 1-1 | NPU |
+| Snapdragon X Elite | ONNX | w8a8 | 0,327 | 0-0 | NPU |
+| Snapdragon 8 Gen 1 | ONNX | w8a8 | 0,542 | 0-60 | NPU |
+| Dragonwing QCS6490 | ONNX | w8a8 | 1,589 | 0-3 | NPU |
+| Dragonwing IQ-8275 | ONNX | w8a8 | 0,519 | 0-4 | NPU |
+| QCS8550 (Proxy) | ONNX | w8a8 | 0,331 | 0-3 | NPU |
+
+La cuantizacion w8a8 reduce la latencia del `pose_detector` entre 2x y 4x respecto a float en los chipsets medidos. No se han publicado resultados de benchmarks de precision (mAP, PCK) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 1,6 GB, pero ese tamaño incluye todos los artefactos exportados (ONNX float, ONNX w8a8 y múltiples binarios precompilados por chipset), no el peso de una única variante.
-- GPU recomendadas: no se indican GPU de escritorio; el objetivo son las NPU integradas en chipsets Qualcomm Snapdragon y Dragonwing.
-- Cabe en dispositivos de consumo: sí, en móviles y PC con Snapdragon (8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, X Elite, X2 Elite, X Plus 8-Core) y en plataformas Dragonwing (IQ-8275, QCS8550, IQ-9075), mediante los binarios PRECOMPILED_QNN_ONNX.
-- Opciones de despliegue: ONNX Runtime 1.30.0 (variantes ONNX float y w8a8), runtime QNN de Qualcomm con QAIRT 2.50/2.51, y exportación personalizada con la librería `qualcomm/ai-hub-models` (v0.69.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card remite a Qualcomm AI Hub Workbench para perfilar el modelo en dispositivos alojados.
+- VRAM/RAM: el modelo es muy ligero; el `pose_detector` ocupa 3,14 MB y el `pose_landmark_detector` 12,9 MB en float, con memoria pico medida entre 0 y 60 MB segun chipset.
+- GPU/NPU recomendadas: NPU Hexagon de Snapdragon 8 Elite, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275, IQ-9075, QCS8550, QCS8450 y QCS6490.
+- Cabe en cualquier dispositivo edge con NPU Qualcomm; en consumer GPU tambien puede ejecutarse via ONNX Runtime en CPU/GPU, aunque no es el objetivo.
+- Opciones de despliegue: ONNX Runtime 1.30.0, Qualcomm AI Engine Direct (QAIRT 2.51), TFLite, QNN_DLC; exportacion personalizada con la libreria `qai-hub-models` v0.70.0.
+- Latencia: 0,177-2,215 ms para el `pose_detector` segun chipset y precision; throughput estimado superior a 450 FPS en NPU de gama alta (w8a8), sin dato oficial de throughput del landmark detector.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qualcomm/MediaPipe-Pose-Estimation | Detección de keypoints de pose | No disponible | No aplica | Apache 2.0 | Hugging Face y Qualcomm AI Hub |
-| MediaPipe Pose (Google, implementación original) | Detección de keypoints de pose | No disponible | No aplica | No disponible en la información | Repositorio de MediaPipe |
-| zmurez/MediaPipePyTorch | Implementación PyTorch de MediaPipe Pose | No disponible | No aplica | No disponible en la información | GitHub |
+| MediaPipe-Pose-Estimation (Qualcomm) | 4,175M | 256x256 | no aplica | Apache 2.0 | ONNX, QNN, TFLite |
+| MediaPipe Pose (Google, referencia) | no disponible | 256x256 | no aplica | Apache 2.0 | TFLite, PyTorch |
+| MediaPipePyTorch (zmurez) | no disponible | 256x256 | no aplica | no disponible | PyTorch |
+| YOLOv8-pose | no disponible | configurable | no aplica | AGPL-3.0 | ONNX, PyTorch |
 
-La comparativa se limita a las alternativas citadas en la model card (la implementación original de MediaPipe y su port a PyTorch). No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con otros modelos de estimación de pose como OpenPose o YOLO-Pose.
+La version de Qualcomm se diferencia de la referencia de Google por la optimizacion especifica para NPU Hexagon y la disponibilidad de artefactos QNN_DLC y w8a8 con metricas de latencia por chipset.
 
 ## Limitaciones y advertencias
 
-- No se detallan sesgos conocidos del modelo en la información disponible; como todo modelo de visión entrenado con datos de personas, puede presentar diferencias de precisión según tono de piel, vestimenta, iluminación o ángulo de cámara, pero no hay datos publicados que lo confirmen.
-- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de falsos positivos en la detección de keypoints con oclusiones, cuerpos parciales o imágenes de baja calidad.
-- Limitaciones de contexto o idioma: no aplica; es un modelo de visión sin componente lingüístico.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; conviene revisar las licencias de las dependencias (MediaPipe, ONNX Runtime, QAIRT) antes de distribuir en producción.
-- Los binarios PRECOMPILED_QNN_ONNX están atados a versiones concretas de QAIRT (2.50) y ONNX Runtime (1.30.0) y a chipsets específicos; un cambio de versión del runtime o de plataforma puede requerir recompilación.
-- La model card no documenta la resolución de entrada, el número de keypoints por región ni el formato exacto de salida, por lo que es necesario consultar la librería `ai-hub-models` o el repositorio de referencia para integrarlo.
-- El repositorio es grande (1,6 GB) por incluir muchos artefactos; en despliegues reales conviene descargar solo la variante correspondiente al chipset objetivo.
+- Modelo de vision discriminativo: no genera texto ni razona; no debe evaluarse con benchmarks de LLM.
+- La precision de keypoints (mAP/PCK) no esta publicada en la informacion disponible; no se puede garantizar exactitud mas alla de la referencia de MediaPipe Pose.
+- Rendimiento optimizado para chipsets Qualcomm; en otras plataformas se depende de ONNX Runtime o TFLite sin aceleracion NPU especifica.
+- Entrada fija de 256x256: puede perder precision en personas pequenas o muy alejadas de la camara.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones de los modelos base de MediaPipe y de los artefactos descargados desde S3 de Qualcomm.
+- Requiere QAIRT 2.51 y ONNX Runtime 1.30.0 para los artefactos preexportados; versiones distintas pueden no ser compatibles.
+- El repo de 1,6 GB incluye multiples artefactos; el despliegue real solo necesita los archivos del runtime objetivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/MediaPipe-Pose-Estimation
-- Repositorio de referencia MediaPipePyTorch: https://github.com/zmurez/MediaPipePyTorch/
-- Librería Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/mediapipe_pose
+- Qualcomm AI Hub: https://aihub.qualcomm.com/models/mediapipe_pose
+- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/mediapipe_pose
+- Implementacion de referencia MediaPipePyTorch: https://github.com/zmurez/MediaPipePyTorch/
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper citado en los tags (arXiv:2006.10204): https://arxiv.org/abs/2006.10204
-- Demo visual del modelo: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mediapipe_pose/web-assets/model_demo.png
+- Paper de referencia (arXiv:2006.10204): https://arxiv.org/abs/2006.10204
+- Web de Qualcomm: https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

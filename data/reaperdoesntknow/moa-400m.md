@@ -2,89 +2,93 @@
 
 ## Resumen
 
-MoA-400M (también denominado MoA-Metric-LM-400M Convergent) es un modelo de lenguaje causal de aproximadamente 400 millones de parámetros desarrollado por el usuario reaperdoesntknow y publicado en Hugging Face. Su propuesta principal es sustituir la atención por producto escalar estándar por una atención nativa de métricas (L2, coseno o Mahalanobis diagonal) y complementarla con BlackHoleRoPE, una variante aprendible de RoPE, dentro de una arquitectura Mixture-of-Architectures (MoA) que enruta cada token entre cuatro cabezas: convolución local, atención multi-cabeza métrica, mezcla de canales (MLP) y atención multi-query métrica.
+MoA-400M (también referido en su model card como MoA-Metric-LM-400M) es un modelo de lenguaje causal de aproximadamente 400 millones de parámetros desarrollado por el usuario de Hugging Face `reaperdoesntknow`, con etiquetas que apuntan a Convergent Intelligence y a una arquitectura MoA (Mixture-of-Architectures). Su propuesta central es sustituir la atención por producto escalar estándar por una atención nativa de métricas (distancias L2, coseno o diag-Mahalanobis) y añadir una codificación posicional propia denominada BlackHoleRoPE, con el objetivo de mejorar la estabilidad y la eficiencia de muestras durante el entrenamiento.
 
-El modelo está diseñado para entrenar y ejecutarse en hardware modesto, con especial énfasis en CPU (FP32 sobre AVX2/AVX-512), manteniendo compatibilidad total con la librería Transformers. Se entrenó con presupuestos de tokens reducidos (cientos de miles) sobre los datasets Agentic-Long-Context-Understanding-QA y MATH-500, con longitudes de secuencia de 512 a 1024 tokens y configuración que permite hasta 2048.
+El modelo está diseñado para entrenar y ejecutarse en hardware modesto, con especial énfasis en CPU (FP32 sobre AVX2/AVX-512), manteniéndose compatible con la librería Transformers. Se entrenó con presupuestos de tokens reducidos (cientos de miles) sobre dos conjuntos de datos orientados a razonamiento matemático y comprensión de contexto largo, y su ventana de contexto se sitúa en 512–1024 tokens durante el entrenamiento, con configuración que permite hasta 2048.
 
-Su relevancia actual es de carácter investigador: explora sesgos inductivos geométricos (atención basada en distancias, regularizador de desigualdad triangular, codificación posicional extrapolable) en un tamaño que puede reproducirse en equipos de consumo, lo que lo convierte en una plataforma útil para experimentación académica más que para despliegue en producción.
+Su relevancia actual es principalmente de investigación: explora geometrías de atención alternativas, enrutado por token entre cuatro cabezas distintas y regularización basada en la desigualdad triangular, todo en un tamaño que cabe en equipos de consumo. No obstante, la información pública disponible es escasa y no incluye benchmarks ni resultados cuantitativos de evaluación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con bloques MoA (Mixture-of-Architectures); atención nativa de métricas (L2, coseno, Mahalanobis diagonal) + MetricMQA; BlackHoleRoPE; HyperFFN |
-| Parametros totales | ~400 M (el recuento exacto depende del vocabulario; consultar config.json) |
-| Parametros activos | No aplica (no es MoE; el enrutado es por token entre cabezas, no entre expertos) |
+| Arquitectura | Transformer causal con bloques MoA (Mixture-of-Architectures); atención nativa de métricas (L2, coseno, diag-Mahalanobis) y MetricMQA; codificación posicional BlackHoleRoPE |
+| Parámetros totales | ~400 M (el recuento exacto depende del vocabulario; ver config.json) |
+| Parámetros activos | No disponible (el enrutado es por token entre cuatro cabezas, pero no se publica el número de parámetros activos) |
 | Longitud de contexto | Entrenado principalmente a 512–1024 tokens; la configuración permite hasta 2048 |
-| Tipos de cuantizacion | No disponible (la model card solo menciona FP32 para entrenamiento e inferencia en FP32/BF16/FP16) |
+| Tipos de cuantización | No se documentan cuantizaciones oficiales; la inferencia soporta FP32, BF16 y FP16 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (según la model card; el campo de licencia de la ficha de HF figura como no disponible) |
-| Formato de pesos | Pesos de Transformers (safetensors/PyTorch); el repositorio ocupa 3.4 GB |
+| Licencia | Apache-2.0 (según la model card; el campo de licencia del repositorio figura como no disponible) |
+| Formato de pesos | Pesos para Transformers (safetensors/PyTorch); el repositorio ocupa 3,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en 12–24 capas (según la variante) con tamaño oculto de al menos 1024 en la variante de 400 M. Cada bloque MoA aplica un router por token que mezcla suavemente cuatro cabezas: LocalConv (convolución depthwise local), MetricMHAttention (atención multi-cabeza métrica), ChannelMix (MLP) y MetricMQA (atención multi-query con K/V compartidas). La atención métrica puntúa con distancias L2 escaladas por sqrt(d), coseno normalizado o Mahalanobis diagonal por cabeza, con logits escalados por un alfa aprendible y enmascarado opcional por radio. BlackHoleRoPE rota Q/K con módulo unitario (estabilidad numérica) y aplica a V una amplificación de energía acotada entre energy_min y energy_max, con parámetros sintetizados desde una base de Fourier pequeña que reduce el tamaño de caché y favorece la generalización en longitud. El FFN es un HyperFFN que combina SwiGLU, SepConv1d y una ruta de bajo rango, mezclados por el router. Un regularizador de desigualdad triangular penaliza violaciones sobre tripletas aleatorias para evitar geometrías métricas degeneradas.
+El modelo se construye sobre bloques MoA de 12 a 24 capas según la variante, con tamaño oculto de al menos 1024 en la variante de 400 M. Cada bloque incluye un enrutador por token (TokenRouter) que mezcla de forma suave cuatro cabezas: LocalConv (convolución depthwise local por token), MetricMHAttention (atención multi-cabeza con puntuaciones basadas en distancias L2, coseno o diag-Mahalanobis), ChannelMix (MLP) y MetricMQA (atención multi-query con K/V compartidas). La FFN se denomina HyperFFN y combina un MLP SwiGLU con SepConv1d y una ruta de bajo rango, también mezclada por el enrutador.
 
-El entrenamiento se realizó en CPU en FP32 con optimizador AdamW o Adam (beta1=0.9, beta2 entre 0.95 y 0.999), batch de 2–4 y secuencias de 512–1024 tokens, con LR coseno o warmup lineal. Los datasets declarados son Agentic-Long-Context-Understanding-QA (preguntas de lectura y recuperación de largo alcance, ~256 000 tokens) y MATH-500 (problemas matemáticos para razonamiento paso a paso, ~256 000 tokens). No se documenta RLHF, DPO ni ajuste por preferencias.
+La innovación técnica principal es BlackHoleRoPE: una variante de RoPE aprendible en la que las rotaciones de Q/K tienen módulo unitario (unitaria, numéricamente estable) y la ruta de V recibe una amplificación de energía acotada (energy_min..energy_max) con modulación opcional por una señal de discrepancia. Los parámetros se sintetizan a partir de una base de Fourier pequeña, lo que reduce el tamaño de caché y favorece la generalización en longitud. Además, se aplica un regularizador de desigualdad triangular (TI) sobre tripletas aleatorias para evitar geometrías métricas degeneradas.
+
+El entrenamiento se realizó en CPU en FP32 con Adam/AdamW, learning rate con warmup lineal o coseno, y lotes de [2–4, 512–1024]. Los conjuntos de datos citados son Agentic-Long-Context-Understanding-QA (preguntas de lectura y recuperación de largo alcance) y MATH-500 (problemas matemáticos para razonamiento paso a paso), con presupuestos de aproximadamente 256 000 tokens cada uno. No se documenta RLHF, DPO ni ajuste por preferencias.
 
 ## Capacidades
 
-- Generación de texto causal con decodificación autoregresiva estándar (sampling, top-p, temperatura).
-- Razonamiento matemático paso a paso, orientado por el entrenamiento sobre MATH-500.
-- Comprensión de contexto largo y preguntas de recuperación dentro del documento, orientada por Agentic-Long-Context-Understanding-QA.
-- Conversación multi-turno básica (etiqueta conversational en la ficha de HF).
-- Compatibilidad con la API de Transformers: `AutoModelForCausalLM`, `AutoTokenizer` y `pipeline("text-generation")`.
-- Ejecución en CPU en FP32, además de inferencia en FP16/BF16.
+- Generación de texto causal en inglés (idiomas soportados no confirmados).
+- Razonamiento matemático paso a paso, orientado por el entrenamiento en MATH-500.
+- Comprensión de contexto largo y preguntas de recuperación sobre documentos extensos.
+- Conversación multi-turno básica (etiqueta `conversational`).
+- Enrutado por token entre cuatro operaciones internas (convolución local, atención métrica, MLP y MQA).
+- Ejecución en CPU en FP32, además de inferencia en BF16/FP16.
+- Compatibilidad con la API de Transformers (`AutoModelForCausalLM`, `pipeline`).
 - No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Investigación sobre atención basada en distancias: el modelo permite comparar empíricamente cabezas L2, coseno y Mahalanobis diagonal frente a atención por producto escalar en un tamaño reproducible en CPU.
-- Experimentación con codificación posicional extrapolable: BlackHoleRoPE puede evaluarse en tareas de generalización en longitud más allá de los 1024 tokens de entrenamiento.
-- Aprendizaje y docencia: el modelo se entrena y ejecuta en portátiles con AVX2/AVX-512 en FP32, lo que facilita demostraciones de arquitecturas MoA y routers por token.
-- Asistentes compactos de dominio acotado: con 400 M de parámetros y contexto de 1024–2048 tokens, puede integrarse en aplicaciones locales de bajo consumo para respuestas breves y resúmenes de documentos cortos.
-- Razonamiento matemático elemental: el ajuste sobre MATH-500 lo hace adecuado para prototipos de resolución de problemas aritméticos y algebraicos paso a paso, siempre con validación humana.
-- QA sobre documentos largos en prototipos: su entrenamiento en preguntas de comprensión de contexto largo permite probar pipelines de lectura y recuperación sobre textos de hasta ~2 K tokens.
-- Banco de pruebas de regularización geométrica: el regularizador de desigualdad triangular y las puertas de características por cabeza son puntos de experimentación para estudiar estabilidad de entrenamiento.
+- Asistente compacto en local: el modelo cabe en CPU y en GPUs de consumo, por lo que puede desplegarse como asistente de texto en entornos sin acelerador dedicado, usando FP32 o BF16 según el hardware.
+- Razonamiento matemático guiado: con el formato "Reasoning:" del ejemplo de la model card, puede resolver problemas aritméticos y algebraicos sencillos paso a paso, útil como banco de pruebas para técnicas de razonamiento en modelos pequeños.
+- Preguntas sobre documentos largos: su entrenamiento en Agentic-Long-Context-Understanding-QA lo hace adecuado para tareas de lectura y recuperación dentro de ventanas de 512–1024 tokens, por ejemplo resúmenes de informes o extracción de datos de contratos breves.
+- Investigación en atención métrica: sirve como referencia reproducible para estudiar el efecto de distancias L2, coseno y diag-Mahalanobis frente a producto escalar, así como el regularizador de desigualdad triangular.
+- Experimentos de generalización en longitud: BlackHoleRoPE está pensado para extrapolar más allá de la longitud de entrenamiento, por lo que puede emplearse en estudios de degradación de calidad al aumentar el contexto hasta 2048 tokens.
+- Prototipado de arquitecturas MoA: el enrutado por token entre cuatro cabezas permite analizar qué operación se activa en cada token y comparar configuraciones de enrutador o de puertas de características.
+- Generación de texto en pipelines educativos: al ser un modelo de 400 M con licencia Apache-2.0, es apto para demostraciones docentes de fine-tuning y despliegue con Transformers en aulas o laboratorios con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que los registros de entrenamiento mostraron un descenso saludable de la pérdida en longitudes de 512 y 1024 tokens en ejecuciones en CPU, sin cifras concretas de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente que los registros de entrenamiento mostraban un descenso saludable de la pérdida a longitudes de 512 y 1024 tokens en ejecuciones en CPU, sin cifras concretas de MMLU, HumanEval, GSM8K u otras evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,6 GB en FP32 (400 M de parámetros a 4 bytes), ~0,8 GB en FP16/BF16; el repositorio completo ocupa 3,4 GB por incluir pesos y artefactos adicionales.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente en FP16; en FP32 basta con 2–3 GB. No se requieren A100 ni H100.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, y también en CPU con AVX2/AVX-512.
-- Opciones de despliegue: Transformers con `device_map="cpu"` o GPU, `pipeline("text-generation")` y `accelerate`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y no se mencionan pesos GGUF.
-- Latencia y throughput estimados: no disponible. La model card solo indica que el modelo está implementado para comportarse bien en FP32 sobre CPU con AVX2/AVX-512.
+- VRAM estimada para inferencia: alrededor de 1,6 GB en FP16/BF16 y unos 3,2 GB en FP32 para los ~400 M de parámetros, sin contar la caché KV.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, RTX 3050, RTX 4060 o superiores) es suficiente en FP16; en FP32 se recomienda al menos 6 GB.
+- Cabe en GPU de consumo: sí, en tarjetas de gama media y baja con 4 GB o más; también funciona en CPU con AVX2/AVX-512.
+- Opciones de despliegue: Transformers (`AutoModelForCausalLM` y `pipeline`), con `accelerate` para gestión de dispositivo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no se ofrecen pesos GGUF.
+- Latencia y throughput estimados: no disponibles; el autor indica que el modelo está implementado para comportarse bien en FP32 sobre CPU con AVX2/AVX-512, pero no publica medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MoA-400M | ~400 M | 512–1024 entrenado, hasta 2048 en config | Atención métrica + BlackHoleRoPE + MoA | Apache-2.0 (según model card) | Hugging Face |
-| GPT-2 (124M–1.5B) | 124 M–1.5 B | 1024 | Transformer estándar con atención por producto escalar | MIT | Hugging Face |
-| SmolLM2-360M | 360 M | 8192 | Transformer estándar, entrenado a gran escala | Apache-2.0 | Hugging Face |
-| Qwen2.5-0.5B | 0.5 B | 32 768 | Transformer estándar con GQA | Apache-2.0 | Hugging Face |
+| MoA-400M | ~400 M | 512–1024 (hasta 2048 en config) | Apache-2.0 (según model card) | Hugging Face, Transformers | Atención métrica y BlackHoleRoPE; sin benchmarks publicados |
+| Qwen2.5-0.5B | 0,5 B | 32 768 tokens | Apache-2.0 | Hugging Face, Transformers, GGUF | Modelo generalista con evaluación publicada |
+| SmolLM2-360M | 360 M | 8 192 tokens | Apache-2.0 | Hugging Face, Transformers, GGUF | Entrenado con presupuesto de tokens mucho mayor |
+| GPT-2 (355M) | 355 M | 1024 tokens | MIT | Hugging Face, Transformers | Referencia clásica de atención por producto escalar |
 
-La comparación es cualitativa: no hay benchmarks publicados para MoA-400M que permitan contrastar rendimiento numérico con estas alternativas. Frente a GPT-2, SmolLM2-360M y Qwen2.5-0.5B, MoA-400M destaca por su propuesta arquitectónica experimental y su enfoque CPU-first, pero parte de un presupuesto de entrenamiento mucho menor (cientos de miles de tokens frente a billones en los modelos de referencia), por lo que su calidad de generación general será previsiblemente inferior.
+La comparación con alternativas generalistas debe tomarse con cautela: MoA-400M prioriza la exploración arquitectónica sobre el rendimiento medido, y no hay datos de evaluación que permitan situarlo frente a Qwen2.5-0.5B o SmolLM2-360M en tareas estándar.
 
 ## Limitaciones y advertencias
 
-- Presupuesto de entrenamiento muy reducido (cientos de miles de tokens): el modelo no debe esperarse que iguale en conocimiento factual o fluidez a modelos del mismo tamaño entrenados a gran escala.
-- Riesgo alto de alucinación en preguntas factuales abiertas; la model card desaconseja explícitamente su uso para QA factual a escala web.
-- No apto para usos críticos de seguridad ni dominios que requieran precisión garantizada.
-- Contexto efectivo limitado: entrenado a 512–1024 tokens; aunque BlackHoleRoPE es extrapolable, la calidad y el throughput más allá de esas longitudes dependen del hardware y los datos.
-- Idiomas soportados no disponibles: no hay evidencia de capacidades multilingües.
-- Licencia: la model card declara Apache-2.0, pero el campo de licencia de la ficha de Hugging Face figura como no disponible; conviene verificar antes de uso comercial.
-- Estabilidad numérica: la model card advierte de posibles NaN/Inf durante el sampling si las máscaras no son aditivas (0/-inf), si no se hace clamp de logits en filas totalmente enmascaradas o si no se fija `pad_token_id` en `.generate()`.
-- Sin soporte documentado de tool calling, agentes, visión ni audio.
-- El recuento exacto de parámetros depende del vocabulario y debe consultarse en `config.json`.
+- No se han publicado benchmarks ni evaluaciones cuantitativas, por lo que el rendimiento real en tareas estándar es desconocido.
+- El presupuesto de entrenamiento es reducido (cientos de miles de tokens por conjunto de datos), muy inferior al de modelos generalistas del mismo tamaño, lo que limita el conocimiento factual y la fluidez.
+- Riesgo alto de alucinación en preguntas factuales de alcance amplio; el propio autor desaconseja su uso para QA factual a escala web.
+- No apto para usos críticos de seguridad ni para dominios que exijan precisión garantizada.
+- La ventana de contexto efectiva es de 512–1024 tokens; aunque la configuración permite 2048, la calidad más allá de la longitud de entrenamiento depende del hardware y de los datos.
+- Los idiomas soportados no están documentados; la model card y los ejemplos están en inglés.
+- La licencia figura como Apache-2.0 en la model card, pero el campo de licencia del repositorio de Hugging Face aparece como no disponible; conviene verificarlo antes de un uso comercial.
+- El autor advierte de posibles NaN/Inf durante el muestreo si las máscaras no son aditivas (0/-inf) o si no se define `pad_token_id` en `.generate()`.
+- El repositorio tiene 1 like y 1607 descargas, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/MoA-400M
-- Dataset MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
-- Dataset LongForm: https://huggingface.co/datasets/akoksal/LongForm
-- Dataset Agentic-Long-Context-Understanding-QA: https://huggingface.co/datasets/yzhuang/Agentic-Long-Context-Understanding-QA
+- Repositorio en Hugging Face: https://huggingface.co/reaperdoesntknow/MoA-400M
+- Conjunto de datos MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+- Conjunto de datos LongForm: https://huggingface.co/datasets/akoksal/LongForm
+- Conjunto de datos Agentic-Long-Context-Understanding-QA (citado en la model card): https://huggingface.co/datasets/yzhuang/Agentic-Long-Context-Understanding-QA
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

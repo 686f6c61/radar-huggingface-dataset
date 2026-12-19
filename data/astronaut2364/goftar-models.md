@@ -2,54 +2,49 @@
 
 ## Resumen
 
-Goftar Persian ASR Models (GGML) es un repositorio de pesos cuantizados en formato GGML para reconocimiento automático del habla (ASR) en persa, convertidos a partir de los modelos Taraneh de Aref Farhadipour, publicados bajo licencia MIT. El repositorio lo mantiene el usuario Astronaut2364 y está pensado para su uso con whisper.cpp y el proyecto Goftar, lo que facilita la inferencia local sin depender de frameworks pesados.
+Goftar Persian ASR Models (GGML) es un repositorio de pesos cuantizados en formato GGML para reconocimiento automatico del habla (ASR) en persian (farsi), derivados de los modelos Taraneh de Aref Farhadipour, bajo licencia MIT. El repositorio lo mantiene el usuario Astronaut2364 y esta pensado para su uso con el ecosistema whisper.cpp y el proyecto Goftar.
 
-Los pesos derivan de la familia Whisper de OpenAI, adaptada al persa por el autor original de Taraneh. El repositorio ofrece tres variantes cuantizadas —base, medium y large— con tamaños que van desde unos 77 MB hasta 1,08 GB, lo que permite elegir el equilibrio entre precisión y requisitos de recursos. Es relevante ahora porque cubre un nicho poco atendido: ASR en persa con pesos ligeros, cuantizados y ejecutables en CPU o GPU de consumo mediante whisper.cpp.
+Incluye tres variantes cuantizadas con tamanos crecientes: `ggml-taraneh-wbase-q8_0.bin` (~77 MB), `ggml-taraneh-wmedium-q5_0.bin` (~530 MB) y `ggml-taraneh-wlarge-q5_0.bin` (~1.08 GB), lo que permite elegir entre un modelo ligero para entornos con recursos limitados y variantes mayores para mayor precision. El repo ocupa 2.4 GB en total y esta etiquetado con `onnx`, `whisper`, `whisper.cpp`, `ggml`, `persian`, `goftar` y `fa`.
+
+Su relevancia radica en ofrecer una via de despliegue local y ligera para transcripcion de audio en persian mediante whisper.cpp, sin depender de APIs externas, y con una licencia permisiva (MIT) que facilita su integracion en productos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) adaptada a persa, cuantizada en GGML |
-| Parametros totales | No disponible (el repositorio distribuye pesos GGML, no el número de parámetros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | q8_0 (base), q5_0 (medium y large) |
-| Idiomas soportados | Persa (fa) |
+| Arquitectura | Whisper (transformer encoder-decoder para ASR), segun las etiquetas del repo |
+| Parametros totales | no disponible (tres variantes: base, medium, large) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | q8_0 (variante base), q5_0 (variantes medium y large) |
+| Idiomas soportados | persian (fa) |
 | Licencia | MIT |
-| Formato de pesos | GGML (.bin) para whisper.cpp |
-
-Variantes incluidas en el repositorio:
-
-| Archivo | Tamano aproximado |
-|---|---|
-| ggml-taraneh-wbase-q8_0.bin | ~77 MB |
-| ggml-taraneh-wmedium-q5_0.bin | ~530 MB |
-| ggml-taraneh-wlarge-q5_0.bin | ~1,08 GB |
+| Formato de pesos | GGML (.bin), compatible con whisper.cpp |
 
 ## Arquitectura y entrenamiento
 
-Los pesos proceden de los modelos Taraneh, basados en la arquitectura Whisper de OpenAI (encoder-decoder transformer con atención completa) y adaptados al persa. El repositorio Goftar no entrena modelos propios: convierte los pesos originales de Taraneh a GGML y los cuantiza en q8_0 o q5_0 para su uso con whisper.cpp.
+El repositorio contiene pesos cuantizados en GGML de los modelos Taraneh, una familia de modelos ASR en persian desarrollada por Aref Farhadipour y publicada bajo licencia MIT. Por las etiquetas y la denominacion de los ficheros (`wbase`, `wmedium`, `wlarge`), la arquitectura subyacente corresponde a la familia Whisper, un transformer encoder-decoder disenado para transcripcion de audio.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de la cuantización y conversión a GGML.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla de la conversion a GGML y la cuantizacion (q8_0 y q5_0) para su ejecucion con whisper.cpp.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en persa.
-- Transcripción de audio a texto mediante whisper.cpp y el proyecto Goftar.
-- Tres niveles de precisión/recursos: base (q8_0), medium (q5_0) y large (q5_0).
-- Ejecución local en CPU o GPU mediante el formato GGML.
-- No se documenta soporte de tool calling, agentes, visión ni otras modalidades.
-- No se documenta capacidad multilingüe más allá del persa.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en persian.
+- Ejecucion local mediante whisper.cpp y el formato GGML.
+- Tres variantes con distintos compromisos entre tamano y precision: base (q8_0), medium (q5_0) y large (q5_0).
+- Compatibilidad con el ecosistema whisper.cpp, lo que permite integracion en aplicaciones de escritorio, moviles y servidores sin GPU dedicada.
+- Soporte de un unico idioma: persian (fa).
+- No se documentan capacidades de traduccion, tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción de reuniones en persa: los pesos medium y large permiten transcribir audio de forma local sin enviar datos a servicios en la nube, gracias al formato GGML compatible con whisper.cpp.
-- Subtitulado de vídeo en persa: la variante base (~77 MB) es adecuada para generar subtítulos en tiempo casi real en equipos modestos.
-- Procesamiento por lotes de archivos de audio: el repositorio puede integrarse en scripts que invoquen whisper.cpp para transcribir carpetas completas de grabaciones.
-- Aplicaciones de escritorio o móviles con inferencia local: los pesos ligeros permiten empaquetar ASR en persa dentro de aplicaciones sin conexión.
-- Investigación en ASR persa: los pesos cuantizados sirven como punto de partida para evaluación y comparación de modelos Taraneh en distintos niveles de cuantización.
-- Integración en pipelines de accesibilidad: transcripción automática de contenido hablado en persa para generar texto accesible en entornos con recursos limitados.
+- Transcripcion de reuniones y entrevistas en persian: las variantes medium y large permiten transcribir audio de forma local con buena calidad, sin enviar datos a servicios en la nube.
+- Subtitulado de video en persian: la variante large (~1.08 GB) es adecuada para generar subtitulos en pipelines de postproduccion donde se prioriza precision sobre velocidad.
+- Asistentes de voz en aplicaciones moviles o de escritorio: la variante base (~77 MB) permite integrar transcripcion en persian en dispositivos con recursos limitados mediante whisper.cpp.
+- Procesamiento de call centers: transcripcion por lotes de grabaciones de atencion al cliente en persian para analisis de calidad y cumplimiento.
+- Indexacion y busqueda de contenido audiovisual en persian: convertir archivos de audio a texto para alimentar motores de busqueda o sistemas de recuperacion.
+- Herramientas de accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en contenido en persian, ejecutandose de forma local.
+- Pipelines de investigacion en PLN persian: generacion de corpus transcritos para entrenamiento o evaluacion de modelos de lenguaje en farsi.
 
 ## Benchmarks y rendimiento
 
@@ -57,34 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por tamaño de pesos, la variante base (~77 MB) cabe en cualquier equipo, medium (~530 MB) y large (~1,08 GB) requieren más memoria pero siguen siendo ligeras.
-- GPU recomendadas: no disponible; al usar GGML y whisper.cpp, puede ejecutarse en CPU y en GPU de consumo.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna e incluso en CPU, dado el tamaño de los pesos.
-- Opciones de despliegue: whisper.cpp y el proyecto Goftar (según la model card).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los ficheros, la variante base (~77 MB) cabe en CPU y en cualquier GPU consumer, la medium (~530 MB) requiere alrededor de 1 GB de memoria en cuantizacion q5_0, y la large (~1.08 GB) alrededor de 2 GB, aunque estas cifras son estimaciones basadas en el tamano de los pesos.
+- GPU recomendadas: no disponible; whisper.cpp esta optimizado para ejecucion en CPU, con soporte opcional de GPU.
+- Cabe en GPU consumer: si, las tres variantes caben en GPUs consumer de gama media y baja (por ejemplo, RTX 3060 o superiores), aunque la ejecucion en CPU es viable.
+- Opciones de despliegue: whisper.cpp (formato GGML nativo), y el proyecto Goftar mencionado en la model card.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Goftar Persian ASR (GGML) | No disponible | No disponible | MIT | GGML | Pesos cuantizados de Taraneh para whisper.cpp |
-| Taraneh (original) | No disponible | No disponible | MIT | No disponible | Modelos base de Aref Farhadipour para persa |
-| Whisper original (OpenAI) | No disponible | No disponible | MIT | Varios | Multilingüe, no específico de persa |
+| Goftar Persian ASR (GGML) | no disponible (base/medium/large) | no disponible | persian (fa) | MIT | GGML |
+| Whisper original (OpenAI) | 39M a 1.55B segun variante | 30 s de audio por ventana | multilingue (99 idiomas) | MIT | PyTorch, GGML |
+| Taraneh (modelo origen) | no disponible | no disponible | persian (fa) | MIT | no disponible |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+Goftar se diferencia de Whisper original por estar especializado en persian y distribuido ya cuantizado en GGML. Respecto a Taraneh, Goftar es una conversion a GGML de esos mismos pesos, no un modelo nuevo. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta persa; no está pensado para otros idiomas.
-- No hay benchmarks publicados que permitan estimar la precisión real de las variantes cuantizadas.
-- La cuantización q5_0 en medium y large puede introducir pérdida de precisión frente a los pesos originales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria documentada.
-- La model card enlaza a un repositorio de GitHub con un marcador de posición (`YOUR_USERNAME`), lo que sugiere documentación incompleta.
-- Aunque la licencia es MIT, conviene verificar las condiciones de los modelos Taraneh originales antes de uso comercial.
-- Riesgo de alucinación en transcripciones con audio ruidoso o acentos no representados en el entrenamiento, como en cualquier modelo ASR.
+- El modelo esta especializado exclusivamente en persian (fa); no se documenta soporte para otros idiomas.
+- No se han publicado benchmarks ni evaluaciones de calidad (WER), por lo que el rendimiento real frente a Whisper original o Taraneh no es verificable con los datos disponibles.
+- Riesgo de alucinacion y errores de transcripcion inherente a los modelos ASR, especialmente en audio con ruido, acentos marcados o vocabulario tecnico.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo origen Taraneh y del proyecto Goftar antes de desplegar en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad.
+- La model card es muy breve y no documenta detalles de entrenamiento, evaluacion ni limitaciones conocidas.
+- La fecha de creacion del repositorio es posterior a la fecha actual en algunos contextos de consulta, lo que puede indicar metadatos inconsistentes; conviene verificar la integridad de los ficheros antes de usarlos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Astronaut2364/goftar-models
-- Modelos Taraneh (autor original): https://huggingface.co/areffarhadi
-- Proyecto Goftar (enlace con marcador de posición en la model card): https://github.com/YOUR_USERNAME/Goftar
+- Repositorio en Hugging Face: https://huggingface.co/Astronaut2364/goftar-models
+- Proyecto Goftar: https://github.com/benastronaut2009/Goftar
+- Perfil del autor de los modelos Taraneh: https://huggingface.co/areffarhadi
+- whisper.cpp: https://github.com/ggerganov/whisper.cpp

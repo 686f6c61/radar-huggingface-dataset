@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA entrenado, sino la documentacion y la tabla de parametros de un tutorial sobre flujos de trabajo de ComfyUI para la tecnica Image-to-LoRA (i2L) de Z-Image. Lo publica el usuario AI-KSK como material complementario de un episodio de video (YouTube y Bilibili) en el que se demuestra como generar un LoRA de estilo a partir de 6 imagenes de referencia y como integrarlo despues en un grafo de texto-a-imagen y en un ControlNet de profundidad con separacion de ruido alto/bajo y escalado por tiles.
+Este repositorio de Hugging Face no contiene un modelo de IA en sentido estricto, sino un paquete de flujos de trabajo (workflows) de ComfyUI publicados por el usuario AI-KSK dentro de su serie de tutoriales "Episode 179". El contenido son tres grafos JSON exportados desde ComfyUI (23, 43 y 62 nodos respectivamente) que documentan un tutorial sobre entrenamiento rápido de LoRA a partir de imágenes (ruta Image-to-LoRA de Z-Image) y su posterior prueba con un ControlNet de profundidad.
 
-El interes practico esta en la tabla de parametros extraida de los tres grafos JSON (de 23, 43 y 62 nodos), que documenta cargadores, samplers, tamanos latentes y valores de LoRA empleados con el modelo base Z-Image. El repositorio en si no incluye pesos, JSON de workflow ni portadas: solo el README con la guia y las tablas.
+El repositorio no redistribuye pesos de modelo: los grafos referencian por nombre de fichero modelos de terceros como Z-Image Turbo, un ControlNet Union, un LoRA de destilación a 4 pasos, el VAE `ae.safetensors` y el codificador de texto `qwen_3_4b.safetensors`. El tamaño del repositorio es de 0,0 GB, lo que confirma que solo contiene JSON, notas e imágenes de portada (8 ficheros PNG extraídos de la ejecución grabada).
 
-Conviene subrayar que las cifras de rendimiento citadas (LoRA en "decenas de segundos") son afirmaciones del autor en el video, no resultados de un benchmark independiente. El propio autor reconoce fugas de contenido del conjunto de entrenamiento en las salidas.
+Su relevancia es práctica para la comunidad de generación de imágenes: sirve como referencia reproducible de cableado, ajustes y errores documentados de una tubería concreta de ComfyUI, no como un modelo evaluable con benchmarks o especificaciones de arquitectura propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de documentacion, no de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los grafos referencian `z_image_bf16.safetensors`) |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | other |
-| Formato de pesos | no disponible (el repo no incluye pesos; los grafos referencian safetensors de terceros) |
+| Arquitectura | No aplica: repositorio de workflows de ComfyUI, no de un modelo |
+| Parametros totales | No disponible (los grafos referencian modelos de terceros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el codificador de texto referenciado es `qwen_3_4b.safetensors`, sin contexto declarado) |
+| Tipos de cuantizacion | No disponible (se referencia `z_image_bf16.safetensors` en bf16) |
+| Idiomas soportados | Inglés (`language: [en]` en la model card) |
+| Licencia | `other` en los metadatos de Hugging Face; el contenido del repositorio (grafos y notas) se declara Apache-2.0; los modelos de terceros referenciados tienen sus propios términos |
+| Formato de pesos | No aplica al repositorio (contiene JSON y PNG); los pesos referenciados son `.safetensors` y `.pth` |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de red neuronal propia. El contenido es una guia de procedimiento sobre la tecnica i2L de Z-Image: se cargan entre 1 y 6 imagenes de referencia como conjunto de entrenamiento, se ejecuta el nodo i2L para producir un LoRA de estilo reutilizable y se descarga el resultado. Despues se inserta ese LoRA en un grafo de texto-a-imagen manteniendo CLIP solo en la rama positiva y la prompt negativa oficial, y opcionalmente se anade una imagen de ControlNet de profundidad con muestreo dividido en ruido alto y bajo y escalado por tiles.
+No hay arquitectura de red neuronal propia que describir. El repositorio agrupa tres grafos de ComfyUI construidos sobre Z-Image (Z-Image Turbo, un modelo de imagen de 8 pasos según la model card) y modelos auxiliares de terceros: `Z-Image-Fun-Controlnet-Union-2.1.safetensors`, `Z-Image-Fun-Lora-Distill-4-Steps-2602-ComfyUI.safetensors`, `4x_NMKD-Siax_200k.pth` (upscaler), `ae.safetensors` (VAE) y `qwen_3_4b.safetensors` (codificador de texto).
 
-Los grafos documentados emplean el UNET `z_image_bf16.safetensors`, el CLIP `qwen_3_4b.safetensors` (tipo lumina2) y el VAE `ae.safetensors`. El grafo de 23 nodos usa KSampler con 50 pasos, cfg 4, sampler res_multistep y latente de 1024x1536; los grafos de 43 y 62 nodos usan BasicScheduler con 10 pasos y latente de 512x472, y el de 62 nodos anade un KSampler con 20 pasos, cfg 3, sampler euler y denoise 0.25, ademas de un LoRA de destilacion de 4 pasos. No se aportan datos sobre volumen de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+La composición de nodos de los grafos parseados es: `LoadImage` ×18, `CLIPTextEncode` ×8, `VAELoader` ×5, `SaveImage` ×4, `RandomNoise` ×4 y `SamplerEulerAncestral` ×4, con 5 nodos de carga de LoRA y etapas de upscale/restore y guiado por ControlNet. El flujo que documenta el tutorial es: 6 imágenes de entrada, generación de un LoRA de estilo mediante la ruta Image-to-LoRA de Z-Image, ejecución text-to-image con ese LoRA y prueba del mismo LoRA dentro de un ControlNet de profundidad. No se publican datos de entrenamiento, número de tokens ni detalles de RLHF/DPO porque el autor no entrena los modelos base.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen mediante grafos de ComfyUI sobre el modelo base Z-Image.
-- Entrenamiento rapido de LoRA de estilo a partir de 1 a 6 imagenes de referencia (ruta i2L).
-- Reutilizacion del LoRA entrenado en otros grafos de ComfyUI.
-- Control de la generacion combinando el LoRA con un ControlNet de profundidad.
-- Muestreo con separacion de ruido alto/bajo y escalado por tiles para resoluciones mayores.
-- Integracion con LoRA de destilacion de 4 pasos en los grafos de 43 y 62 nodos.
-- No se documentan capacidades de texto, codigo, matematicas, vision general, tool calling ni agentes.
+- Generación de imágenes text-to-image mediante grafos de ComfyUI sobre Z-Image Turbo (8 pasos).
+- Entrenamiento rápido de LoRA de estilo a partir de un conjunto reducido de imágenes (6 imágenes en el ejemplo documentado).
+- Aplicación de LoRA entrenados en una pasada posterior de generación.
+- Guiado condicional con ControlNet de profundidad (ControlNet Union 2.1).
+- Etapa de upscale/restore con el modelo `4x_NMKD-Siax_200k.pth`.
+- Carga de hasta 5 adaptadores LoRA en los grafos, intercambiables sin recablear.
+- Entrada de imágenes fijas y prompts de texto; salida en PNG.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés declarado.
 
 ## Casos de uso
 
-- Prototipado de estilo visual: cargar 6 imagenes de referencia, ejecutar el nodo i2L y obtener un LoRA de estilo en segundos para iterar rapido sobre una direccion artistica antes de invertir en un entrenamiento completo.
-- Reutilizacion de estilos en produccion: descargar una vez el LoRA generado e insertarlo en distintos grafos de ComfyUI para mantener coherencia estilistica entre lotes de imagenes.
-- Transferencia de estilo controlada: combinar el LoRA i2L con un ControlNet de profundidad para preservar la composicion geometrica de una imagen de referencia mientras se aplica el estilo aprendido.
-- Generacion a alta resolucion: usar el grafo de 62 nodos con separacion de ruido alto/bajo y escalado por tiles para producir imagenes de mayor tamano sin reentrenar.
-- Generacion rapida con destilacion: emplear el LoRA de 4 pasos de los grafos de 43 y 62 nodos para reducir el numero de pasos de muestreo en flujos de prueba.
-- Formacion tecnica: usar la tabla de parametros y los enlaces a los grafos de RunningHub como referencia para reconstruir los flujos en ComfyUI y entender la configuracion de samplers, cfg y latentes.
-- Evaluacion de la tecnica i2L: reproducir el procedimiento para medir por cuenta propia la calidad del LoRA y el grado de fuga de contenido del conjunto de entrenamiento.
+- Reproducción de un tutorial de entrenamiento Image-to-LoRA: abrir el grafo `Z Image i2L (Image to LoRA)快速lora训练+测试.json` (23 nodos), apuntar los loaders a los pesos locales y ejecutar la ruta completa para obtener un LoRA de estilo reutilizable a partir de 6 imágenes.
+- Prueba de un LoRA entrenado dentro de un ControlNet de profundidad: usar el grafo de 43 nodos (`...快速lora训练+联合CN测试.json`) para validar que el estilo aprendido se mantiene bajo condicionamiento estructural.
+- Tubería completa con upscale final: emplear el grafo de 62 nodos (`...快速lora训练+联合CN测试+放大.json`) cuando se necesite una etapa de restauración/ampliación tras la generación condicionada.
+- Documentación de depuración en producción: los grafos conservan la disposición original de nodos y los ajustes que fallaron, lo que sirve como referencia de qué configuraciones no funcionan en una build concreta de ComfyUI.
+- Punto de partida para integraciones propias: los JSON exportados pueden importarse en ComfyUI y modificarse para sustituir el codificador de texto o el VAE por alternativas locales.
+- Despliegue en plataformas gestionadas: el autor enlaza copias ejecutables en RunningHub de los mismos grafos, útiles para probar el flujo sin instalar dependencias locales.
+- Formación interna de equipos: los enlaces a los vídeos de Bilibili y YouTube permiten usar el repositorio como material de onboarding sobre ComfyUI, LoRA y ControlNet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de rendimiento es la afirmacion del autor de que la ruta i2L produce un LoRA reutilizable en "decenas de segundos", sin medicion independiente ni condiciones de hardware especificadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ninguna medición de tiempo de reloj porque el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del modelo base Z-Image y del grafo empleado, no del repositorio.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; los grafos usan latentes de 1024x1536 y 512x472, pero no se indica el hardware de referencia.
-- Opciones de despliegue: ComfyUI (los grafos estan disenados para este entorno); los flujos tambien se ofrecen alojados en RunningHub.
-- Latencia y throughput: no disponibles; la unica referencia es la afirmacion cualitativa de "decenas de segundos" para el entrenamiento del LoRA.
+- VRAM estimada para inferencia: no disponible en el repositorio; depende de los modelos de terceros referenciados (Z-Image Turbo en bf16, ControlNet Union, VAE y codificador Qwen de 4B).
+- GPU recomendadas: no disponible; el autor no especifica modelo de GPU utilizado en la grabación.
+- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
+- Opciones de despliegue: ComfyUI (build reciente) con las extensiones ComfyUI-TTP tile tools, Detail Daemon, ComfyUI-Easy-Use y rgthree-comfy; también copias ejecutables en RunningHub.
+- Latencia y throughput: no disponibles; la model card rechaza publicar cifras sin parámetros de ejecución.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio (AI-KSK) | Entrenamiento LoRA clasico | Tecnicas de personalizacion tipo DreamBooth |
+| Aspecto | AI-KSK ksk-video-179-comfyui-workflows | Repositorio de pesos de Z-Image Turbo | Repositorio de pesos de ControlNet Union 2.1 |
 |---|---|---|---|
-| Tipo de artefacto | Documentacion de flujos ComfyUI | Pesos de LoRA entrenados | Pesos o adaptadores de modelo |
-| Imagenes de referencia | 1 a 6 | Cientos o miles | Decenas |
-| Tiempo de entrenamiento | Decenas de segundos (segun el autor) | Horas | Variable |
-| Incluye pesos | No | Si | Si |
-| Licencia | other | Segun el modelo base | Segun el modelo base |
+| Tipo de contenido | Grafos JSON de ComfyUI y notas | Pesos del modelo base | Pesos del adaptador de control |
+| Parámetros | No aplica | No disponible | No disponible |
+| Contexto | No aplica | No disponible | No aplica |
+| Rendimiento | Sin benchmarks publicados | No disponible | No disponible |
+| Licencia | Apache-2.0 (contenido) / `other` (metadatos HF) | Términos del autor de Z-Image | Términos del autor del ControlNet |
+| Disponibilidad | Público en Hugging Face, 0 descargas y 0 likes en el momento de la consulta | Público (referenciado por nombre de fichero) | Público (referenciado por nombre de fichero) |
 
-No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría (otros paquetes de workflows de ComfyUI) más allá de la observación de que este repositorio es específico de un episodio tutorial y no un modelo evaluable.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, JSON de workflows ni portadas; solo el README y las tablas de parametros. Los grafos estan en la pagina de RunningHub y en el video.
-- La tecnica esta pensada para estilos, no para identidades: el autor admite que elementos de contenido del conjunto de entrenamiento se filtran en las salidas y que esto no esta resuelto.
-- Solo funciona con el modelo base; segun la model card, no funciona con Turbo, lo que descarta la ruta mas rapida de Z-Image.
-- Conjuntos de entrenamiento con muchas caras sesgan la salida; menos caras reducen la fuga.
-- La cifra de "decenas de segundos" es una afirmacion del autor en el video, no un benchmark independiente.
-- La licencia es "other" y no se detallan sus terminos; conviene revisarla antes de cualquier uso comercial.
-- El README incluye enlaces de afiliado (RunningHub con codigo de invitacion y la plataforma 88API) que pueden beneficiar economicamente al autor.
-- No hay informacion sobre sesgos, tasas de alucinacion ni limitaciones de idioma mas alla del ingles indicado en la model card.
+- No es un modelo: no puede evaluarse con benchmarks, no tiene arquitectura propia ni pesos redistribuidos.
+- Los grafos resuelven los pesos por nombre de fichero exacto; si los ficheros locales están renombrados o en otra subcarpeta, los loaders fallan de forma silenciosa o ruidosa según el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; la model card recomienda cargar un solo movimiento o estilo a la vez.
+- Los resultados dependen del hardware y de la versión de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- La licencia declarada en Hugging Face es `other` y el contenido del repositorio se declara Apache-2.0, pero los modelos de terceros tienen sus propios términos que deben revisarse antes de uso comercial.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir comisión por registros.
+- Idioma declarado únicamente inglés; los nombres de fichero de los grafos están en chino, lo que puede complicar el manejo en entornos con codificación limitada.
+- No hay pipeline declarado en Hugging Face ni métricas de descargas/likes, lo que indica un repositorio de reciente creación y sin validación comunitaria.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-179-comfyui-workflows
-- Tutorial en YouTube: https://www.youtube.com/watch?v=wT9ob7rFONM
-- Video original en Bilibili: https://www.bilibili.com/video/BV1qXZMBwEC7
-- RunningHub - Z Image i2L (Image to LoRA) rapido entrenamiento y prueba: https://www.runninghub.ai/post/2072999241909575680?inviteCode=rh-v1111
-- RunningHub - Z Image i2L (Image to LoRA) con prueba CN: https://www.runninghub.ai/post/2072999145641910272?inviteCode=rh-v1111
-- RunningHub - Z Image i2L (Image to LoRA) con prueba CN y escalado: https://www.runninghub.ai/post/2072999241104269312?inviteCode=rh-v1111
-- Recursos de la serie Z-Image en Quark: https://pan.quark.cn/s/7f51e959b863
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-179-comfyui-workflows
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-179-comfyui-workflows
+- Vídeo tutorial en Bilibili: https://www.bilibili.com/video/BV1qXZMBwEC7/
+- Vídeo tutorial en YouTube: https://www.youtube.com/watch?v=wT9ob7rFONM
+- Copia ejecutable en RunningHub (grafo 1): https://www.runninghub.ai/post/2072999145641910272?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (grafo 2): https://www.runninghub.ai/post/2072999241104269312?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (grafo 3): https://www.runninghub.ai/post/2072999241909575680?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/7f51e959b863
 - Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

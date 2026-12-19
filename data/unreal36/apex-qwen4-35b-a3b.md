@@ -2,113 +2,102 @@
 
 ## Resumen
 
-Apex-Qwen4-35B-A3B es un ajuste fino (post-entrenamiento completo en BF16) del modelo multimodal Qwen/Qwen4-35B-A3B, publicado por el usuario Karl (`unreal36`) bajo licencia Apache 2.0. El modelo base es un Mixture-of-Experts (MoE) de 35B parámetros totales con aproximadamente 3B activos por token, equipado con una torre de visión nativa (Qwen4VL) y capacidad de procesamiento image-text-to-text. El ajuste busca mejorar el razonamiento, la generación de código, el grounding de interfaces gráficas (GUI) y el comportamiento agéntico, además de reducir fugas de idiomas CJK y bucles de repetición.
+Apex-Qwen4-35B-A3B es un ajuste fino (post-entrenamiento completo en BF16) del modelo multimodal Qwen/Qwen4-35B-A3B de Alibaba, publicado por el desarrollador independiente Karl (`unreal36`). Se trata de un modelo de mezcla de expertos (MoE) con una columna vertebral de 35B parámetros y 3B activos por token, que integra la torre de visión nativa Qwen4VL y se distribuye junto con un borrador especulativo DFlash 2 re-alineado.
 
-El autor distribuye pesos en múltiples formatos y ecosistemas de hardware (BF16, MXFP8 y NVFP4 en formato `.basalt` para Blackwell, FP8, GGUF, MLX), junto con un borrador especulativo DFlash 2 re-alineado y un gemelo "Abliterated" con preservación de normas. La relevancia del modelo radica en que ofrece mejoras medibles sobre el modelo base en tareas de visión, matemáticas y ciencia, manteniendo el soporte de contexto largo (hasta 262K tokens según el autor) y un rendimiento de decodificación elevado en GPU de consumo como la RTX 5090.
+El modelo se orienta a tareas agénticas, uso de ordenador (computer-use), grounding de interfaz gráfica, razonamiento y generación de código, con soporte multilingüe limitado al inglés. Su relevancia radica en que ofrece pesos listos para ejecutar en múltiples formatos (BF16, MXFP8, NVFP4 `.basalt`, FP8, GGUF y MLX) y en que el autor publica una comparación controlada frente al modelo base con datos de evaluación auditables.
 
-Hay que señalar que el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y que el autor es un particular, no el equipo oficial de Qwen. Los datos de rendimiento proceden exclusivamente de la model card del autor, sin verificación independiente disponible.
+El repositorio ocupa 290,8 GB y almacena 56.823.261.843 parámetros en BF16, el mismo recuento que el modelo oficial de Alibaba, ya que incluye las tablas de embedding por capa (PLE), la torre de visión y la cabeza MTP además del backbone MoE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision-language) con torre de visión Qwen4VL nativa y borrador especulativo DFlash 2 |
-| Parametros totales | 56.823.261.843 (según metadatos del Hub); el autor indica 35B totales / 3B activos |
-| Parametros activos | ~3B (MoE) |
-| Longitud de contexto | Hasta 262.144 tokens según el autor (2 × 262K en configuración dual-slot); NIAH verificado a 128K y 244K |
+| Arquitectura | Mezcla de expertos (MoE) multimodal con torre de visión Qwen4VL y cabeza MTP; borrador especulativo DFlash 2 |
+| Parametros totales | 56.823.261.843 (BF16 almacenados; el nombre comercial indica 35B de backbone) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | BF16, MXFP8, NVFP4 (`.basalt`), FP8, GGUF, MLX |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers), `.basalt` (Blackwell MXFP8/NVFP4), GGUF, MLX |
+| Formato de pesos | Safetensors (transformers); GGUF y MLX disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Mixture-of-Experts multimodal con torre de visión nativa Qwen4VL, diseñado para entrada image-text-to-text. El ajuste se realizó en BF16 completo sobre el modelo base Qwen/Qwen4-35B-A3B, con el objetivo declarado de mejorar grounding de GUI, razonamiento, código y comportamiento agéntico. El autor menciona el uso de "hyper-connection residual taps" en las capas 19, 23, 27, 31 y 35 para destilar el borrador especulativo DFlash 2 de 395M parámetros, entrenado sobre 2.160 rollouts on-policy de Apex, con una reducción de pérdida de validación del 23,0% (de 1,67788 a 1,29113).
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE con 35B parámetros de backbone y 3B activos por token, al que se añade la torre de visión nativa Qwen4VL para entrada de imagen y texto. El ajuste se realizó como post-entrenamiento completo en BF16 y se acompaña de un borrador especulativo DFlash 2 re-alineado, con una mejora declarada del 23,0 % en pérdida de validación retenida. El autor menciona una fase de fusión "Split-Tower" con 7 candidatos evaluados sobre los mismos conjuntos de benchmarks que se reportan, lo que puede inflar las puntuaciones de una sola ejecución.
 
-Entre las innovaciones técnicas destacadas están el borrador especulativo DFlash 2 re-alineado (con tasas de aceptación del 77%–94% y hasta 776,9 tok/s en decodificación single-stream sobre RTX 5090 en MXFP8), el soporte de `reasoning_effort` escalable (`off`, `low`, `high`, `xhigh`), y la compatibilidad con formatos de cuantización de nueva generación para Blackwell (MXFP8 y NVFP4). No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El proceso de descontaminación (`decontaminate_v3.py`) indexó 13.943 prompts de HumanEval, MBPP, MATH-500, MMLU-Pro, IFEval, AIME 2024, AIME 2025 Parte I y SWE-bench Verified, pero no cubrió GPQA Diamond, AIME 2025 Parte II ni ScreenSpot basado en imagen. El autor reconoce además que una comparación inicial en la nube estaba contaminada por pasar el esfuerzo de razonamiento como línea de system prompt en lugar de como parámetro de API, y publica una comparación corregida con presupuestos de razonamiento emparejados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de esfuerzo de razonamiento configurable (`off`, `low`, `high`, `xhigh`) mediante etiquetas think.
-- Generación de código y resolución de problemas de programación (HumanEval, MBPP+, LiveCodeBench en el harness del autor).
-- Matemáticas avanzadas (AIME 2025, MATH-500) y ciencia de nivel doctoral (GPQA Diamond).
-- Visión multimodal: grounding de interfaces gráficas (ScreenSpot), OCR de diapositivas y comprensión de hasta 4 imágenes simultáneas según las pruebas del autor.
-- Soporte de tool calling / function calling, con pruebas de 35 herramientas en un mismo prompt.
-- Comportamiento agéntico: computer-use, automatización de escritorio Windows y navegador (verificado con el agente Hermes `pcagent`).
-- Contexto largo: 128K tokens verificados en NIAH y hasta 244.414 tokens en pruebas de estrés, con 0,0 GiB de spill a SSD.
-- Capacidades multilingües limitadas al inglés (el autor reporta reducción de fugas CJK, pero el modelo no declara soporte multiidioma).
+- Generación de texto y razonamiento multimodal (imagen y texto como entrada).
+- Razonamiento matemático y de dominio científico (evaluado en AIME 2025 y GPQA Diamond).
+- Generación de código y tareas de ingeniería de software (HumanEval, MBPP, SWE-bench Verified en el índice de descontaminación).
+- Uso de ordenador y grounding de interfaz gráfica (computer-use, gui-grounding).
+- Capacidades agénticas y razonamiento multi-paso.
+- Soporte de tool calling y function calling, orientado a flujos agénticos.
+- Decodificación especulativa mediante el borrador DFlash 2 incluido.
+- Capacidades multilingües limitadas al inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Automatización de escritorio y agentes computer-use: el modelo puede interpretar capturas de pantalla y emitir coordenadas de grounding (por ejemplo, `bbox [672,805,875,890]` con precisión de 1/1000 en la prueba del autor), lo que permite controlar interfaces gráficas en tareas multi-paso sin intervención humana.
-- Generación de código en producción: con soporte de tool calling y un 93,8% en HumanEval-80 en MXFP8 según el autor, puede integrarse en pipelines de CI/CD para autocompletar, revisar o reparar código, y en flujos agénticos que ejecutan comandos en terminal.
-- Atención al cliente automatizada con contexto largo: su ventana de hasta 262K tokens permite gestionar conversaciones multi-turno con historial extenso y documentación adjunta sin truncar el contexto.
-- Análisis de documentos y OCR: la torre de visión Qwen4VL permite extraer texto verbatim de diapositivas e imágenes (348 tok/s en la prueba del autor), útil para digitalización de archivos y extracción de datos estructurados.
-- Razonamiento científico y matemático asistido: con un 79,80% en GPQA Diamond y 56,67% en AIME 2025 (BF16, según el autor), es adecuado para asistentes de investigación que requieran cadenas de razonamiento verificables con el modo `reasoning_effort` ajustable.
-- Despliegue local en estaciones de trabajo con GPU de consumo: los formatos MXFP8 y NVFP4 `.basalt` permiten ejecutar el modelo en una RTX 5090 de 32 GB con 28,3 GiB de VRAM y 5,5 GiB de RAM DDR5, lo que habilita prototipado y agentes locales sin infraestructura de servidor.
-- Evaluación de seguridad y robustez en agentes: el autor reporta pruebas de inyección de prompt y anti-sycophancy con 10/10 en un test de 35 herramientas, lo que lo hace candidato para validar esquemas de herramientas y políticas de TTL-LRU en entornos controlados.
+- Automatización de interfaz gráfica: el modelo puede localizar elementos y ejecutar acciones sobre pantallas gracias a sus capacidades de computer-use y gui-grounding, integrándose en agentes que operan aplicaciones de escritorio o web.
+- Agentes de razonamiento multi-paso: con soporte de tool calling y razonamiento agéntico, es adecuado para pipelines que descomponen tareas complejas en llamadas a herramientas y verifican resultados intermedios.
+- Asistencia a la ingeniería de software: puede generar y revisar código en pipelines de CI/CD, con evaluación publicada en HumanEval, MBPP y SWE-bench Verified.
+- Resolución de problemas matemáticos y científicos: los resultados en AIME 2025 y GPQA Diamond lo sitúan como opción para asistencia en cálculo y preguntas de posgrado, con la cautela de que las diferencias frente al modelo base no son estadísticamente significativas.
+- Atención al cliente multimodal: al aceptar imagen y texto, puede procesar capturas de pantalla o documentos adjuntos en conversaciones de soporte, aunque su soporte se limita al inglés.
+- Investigación sobre geometría de rechazo: el repositorio companion `-Abliterated` permite estudiar comportamientos de rechazo con pesos que preservan la norma.
+- Despliegue en hardware Blackwell: los formatos MXFP8 y NVFP4 `.basalt` permiten ejecutar el modelo en GPUs de nueva generación con menor huella de memoria que BF16.
+- Evaluación comparativa de ajustes finos: los JSON de benchmarks archivados permiten auditar y reproducir las comparaciones frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (suite oficial sin contaminación, 2.009 tareas, BF16, seed=42):
+Comparación controlada con parámetro de API `reasoning_effort` emparejado y `lm-eval` oficial en 1× RTX 5090 con MXFP8:
 
-| Benchmark | Tareas | Qwen4-35B-A3B (BF16) | Apex-Qwen4-35B-A3B (BF16) | Delta |
-|---|---:|---:|---:|---:|
-| ScreenSpot GUI Grounding (Vision) | 80 | 55,00% | 73,75% | +18,75% |
-| AIME 2025 | 30 | 50,00% | 56,67% | +6,67% |
-| GPQA Diamond | 198 | 74,24% | 79,80% | +5,56% |
-| LiveCodeBench (`test6`, harness local) | 100 | 6,00% | 9,00% | +3,00% |
-| MBPP+ | 378 | 76,72% | 78,57% | +1,85% |
-| MATH-500 | 500 | 66,40% | 68,00% | +1,60% |
-| MMLU-Pro | 294 | 79,25% | 79,93% | +0,68% |
-| 128K Long-Context NIAH | 15 | 100,00% | 100,00% | 0,00% |
-| IFEval | 250 | 43,20% | 42,40% | -0,80% |
-| HumanEval+ | 164 | 90,85% | 89,63% | -1,22% |
+| Suite | Ámbito y semillas | Stock Qwen4-35B-A3B | Apex-Qwen4-35B-A3B | Delta (IC bootstrap 95 %) | Notas |
+|---|---|---|---|---|---|
+| `lm-eval` IFEval (prompt strict) | n=541, temp=0.0 | 80,04 % | 80,41 % | +0,37 pp ([-2,96, +3,70], p=0,91) | 1,27× más rápido; -16,8 % tokens |
+| `lm-eval` IFEval (inst strict) | 834 instrucciones | 85,85 % | 86,45 % | +0,60 pp ([-1,68, +2,76], p=0,68) | Sustituye al parser retirado |
+| `lm-eval` IFEval (prompt / inst loose) | n=541 / 834 inst | 83,92 % / 88,85 % | 84,47 % / 89,33 % | +0,55 pp / +0,48 pp | Ventaja leve en las 4 métricas |
+| AIME 2025 (media 3 semillas) | n=30 × 3 (42, 123, 777) | 72,22 % ± 5,09 % | 75,56 % ± 1,93 % | +3,33 pp ([-2,22, +8,89], p=0,46) | Empate en semillas 42 y 777; 2,6× menor desviación |
+| GPQA Diamond (media 3 semillas) | n=198 × 3 | 82,32 % ± 2,67 % | 83,84 % ± 2,32 % | +1,52 pp ([-1,01, +4,04], p=0,30) | Lidera en las 3 semillas; no indexado en descontaminación |
 
-El autor advierte que LiveCodeBench se evaluó con un harness local que solo califica problemas stdin/stdout (ítems 1–25) y no es directamente comparable con la tabla oficial. También reporta reducción de fugas CJK (de 9 a 3) y de bucles de repetición en MMLU-Pro (de 9 a 4).
-
-Resultados locales en RTX 5090 (32 GB) con MXFP8 `.basalt`:
-
-| Suite local | Stock MXFP8 | Apex MXFP8 | Delta / Velocidad |
-|---|---:|---:|---|
-| Zero-Contam 10 Showdown | 4/10 (40,0%) · 22,6 s | 7/10 (70,0%) · 19,3 s | +30,0% · 1,17× más rápido |
-| HumanEval-80 | 70/80 (87,5%) | 75/80 (93,8%) | +6,3% |
-| AI90-40 Execution Suite | 29/40 (72,5%) · 298,2 s | 31/40 (77,5%) · 172,4 s | +5,0% · 1,73× más rápido |
-| HF-200 Combined | 172/200 (86,0%) · 343,8 s | 174/200 (87,0%) · 220,1 s | +1,0% · 1,56× más rápido |
-| Full-Spectrum 40 | 38/40 · 123,0 s · 1 bucle | 37/40 · 55,7 s · 0 bucles | 2,21× más rápido |
-
-Rendimiento del borrador DFlash 2 en RTX 5090 MXFP8: 776,9 tok/s en decodificación single-stream (aceptación del 92%, 6,1 tokens/ventana) y 730 tok/s combinados en dual-slot concurrente.
+El propio autor interpreta que, con presupuestos de razonamiento emparejados, el modelo queda ligeramente por encima del base en precisión media con menor varianza entre semillas en AIME y un 16,8 % menos de tokens en IFEval-541, pero que los intervalos de confianza al 95 % cruzan cero, por lo que la mejora en razonamiento textual es modesta. También se retiraron de las tablas principales un parser personalizado de IFEval (43 %) y un script roto de LiveCodeBench (6–9 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, el repositorio ocupa 290,8 GB, por lo que la inferencia completa requiere múltiples GPUs de alta capacidad; en MXFP8 `.basalt`, 48,1 GiB de pesos y 28,3 GiB de VRAM en uso real con 2 × 262K de contexto sobre RTX 5090.
-- GPU recomendadas: NVIDIA RTX 5090 (32 GB, Blackwell) para MXFP8/NVFP4; GPUs Blackwell de centro de datos (B200, etc.) para MXFP8/NVFP4; A100/H100 para FP8 o BF16 en configuraciones multi-GPU.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB con cuantización MXFP8/NVFP4 y spill a SSD nulo según el autor; también en GPUs con 24 GB mediante GGUF o cuantizaciones más agresivas (no se detallan niveles concretos).
-- Opciones de despliegue: transformers, vLLM (compatible con endpoints), llama.cpp (GGUF), MLX (Apple Silicon), y el runtime `.basalt` para Blackwell. El autor no detalla explícitamente Ollama ni TGI, aunque los formatos GGUF y compatibilidad con endpoints sugieren soporte.
-- Latencia y throughput: hasta 776,9 tok/s single-stream en RTX 5090 MXFP8 con DFlash 2; 24K tok/s de prefill en contexto de 244K; escalado por `reasoning_effort` con latencias típicas de 0,07–0,11 s para consultas simples y 445–722 tok/s en tareas de código y matemáticas.
+- VRAM estimada: no disponible de forma oficial. Con 56,8B parámetros almacenados, BF16 requiere del orden de 113 GB de pesos; MXFP8 y NVFP4 reducen sustancialmente esa cifra, pero el autor no publica cifras exactas de memoria.
+- GPU recomendadas: el autor reporta ejecuciones en 1× RTX 5090 con el motor MXFP8 `basalt v0.7.4`; los formatos MXFP8 y NVFP4 apuntan a GPUs Blackwell. No se detallan recomendaciones para A100, H100 u otras.
+- Viabilidad en GPU de consumo: la RTX 5090 aparece como plataforma de evaluación validada en MXFP8; no hay datos sobre otras GPUs de consumo.
+- Opciones de despliegue: transformers, `basalt` (motor MXFP8/NVFP4), GGUF y MLX; el autor no menciona vLLM, TGI ni Ollama.
+- Latencia y throughput: en IFEval-541 el modelo fue 1,27× más rápido que el base (696,6 s frente a 886,1 s) con un 16,8 % menos de tokens (374K frente a 450K). No hay cifras de latencia por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Apex-Qwen4-35B-A3B | 35B totales / ~3B activos (MoE) | Hasta 262K | 73,75% ScreenSpot, 79,80% GPQA, 93,8% HumanEval-80 (MXFP8) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos (MoE) | No disponible en la información | 55,00% ScreenSpot, 74,24% GPQA, 87,5% HumanEval-80 (MXFP8) | Apache 2.0 | Hugging Face (modelo base) |
-| Apex-Qwen4-35B-A3B-Abliterated | 35B totales / ~3B activos (MoE) | No disponible | No disponible | Apache 2.0 | Hugging Face (gemelo del autor) |
+| Apex-Qwen4-35B-A3B | 56,8B totales / 3B activos | No disponible | IFEval 80,41 %; AIME 2025 75,56 %; GPQA 83,84 % (3 semillas) | Apache 2.0 | Hugging Face, formatos BF16/MXFP8/NVFP4/FP8/GGUF/MLX |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B totales / 3B activos | No disponible | IFEval 80,04 %; AIME 2025 72,22 %; GPQA 82,32 % (3 semillas) | Apache 2.0 | Hugging Face |
+| Apex-Qwen4-35B-A3B-Abliterated | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face (repositorio companion) |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada. La comparativa se limita al modelo base y al gemelo "Abliterated" del mismo autor.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un ajuste sobre Qwen4, hereda los sesgos del modelo base, no evaluados por el autor.
-- Riesgo de alucinación: no se han publicado tasas de alucinación; el autor reporta reducción de bucles de repetición (de 9 a 4 en MMLU-Pro), pero no métricas de factualidad.
-- Limitaciones de contexto o idioma: el modelo solo declara inglés (`en`); aunque el autor reporta reducción de fugas CJK, no hay soporte multilingüe verificado. El contexto de 262K está declarado por el autor pero solo verificado en NIAH hasta 244K en pruebas propias.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft, pero el modelo base Qwen4-35B-A3B debe verificarse por separado (no se detalla su licencia en la información disponible).
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, y el autor es un particular sin verificación independiente; todos los benchmarks son autoinformados y algunos usan harnesses locales no comparables con tablas oficiales (LiveCodeBench). El tamaño del repo (290,8 GB) y la dependencia de formatos propietarios `.basalt` para Blackwell pueden complicar el despliegue en infraestructura estándar. La discrepancia entre los 56,8B parámetros de los metadatos del Hub y los 35B declarados por el autor debe resolverse antes de planificar recursos.
+- Las diferencias de precisión frente al modelo base en AIME 2025 y GPQA Diamond tienen intervalos de confianza al 95 % que cruzan cero; no deben presentarse como mejoras significativas.
+- Los 7 candidatos de fusión Split-Tower se puntuaron sobre los mismos conjuntos que se reportan, no sobre una validación estrictamente retenida, lo que puede inflar las puntuaciones de una sola ejecución.
+- La descontaminación no cubrió GPQA Diamond, AIME 2025 Parte II ni ScreenSpot basado en imagen, por lo que esos resultados pueden estar parcialmente contaminados.
+- Una tabla inicial de benchmarks en la nube estaba sesgada por pasar el esfuerzo de razonamiento como prompt de sistema; el autor la retiró, pero conviene desconfiar de cifras antiguas que circulen.
+- Los parsers personalizados de IFEval y LiveCodeBench fueron retirados por defectuosos.
+- El soporte de idiomas se limita al inglés según los metadatos; no hay evidencia de rendimiento en castellano.
+- La longitud de contexto no está documentada en la información disponible.
+- Riesgo de alucinación y sesgos: no hay análisis publicado en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen4-35B-A3B, cuyos términos deben verificarse por separado.
+- El repositorio companion `-Abliterated` modifica la geometría de rechazo; no debe usarse en producción sin evaluar sus implicaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Gemelo Abliterated: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated
-- Resultados de benchmarks del autor: ./benchmarks/ (referenciado en la model card, no se proporciona URL directa)
-- Imagen de benchmarks: ./Apex_Qwen4_35B_A3B_Benchmarks.png (referenciada en la model card, no se proporciona URL directa)
+- Repositorio companion Abliterated: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated
+- Repositorio GitHub con evaluaciones: https://github.com/KarlMagenDavid/Apex-Qwen4-35B-A3B/tree/main/eval/multiseed_rtx5090
+- Directorio de benchmarks archivados: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B/tree/main/benchmarks

@@ -2,84 +2,85 @@
 
 ## Resumen
 
-PrivyScope-zh-hans es un modelo derivado de `hfl/chinese-macbert-base`, el checkpoint BERT de MacBERT preentrenado por HFL (Hugging Face Language) para chino simplificado. El autor, `zafrem`, publica el modelo en formato ONNX, lo que sugiere un uso orientado a inferencia optimizada en entornos de producción con runtimes como ONNX Runtime. El repositorio pesa 0,7 GB y declara licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales más allá de las del modelo base.
+PrivyScope zh-hans es un modelo derivado de `hfl/chinese-roberta-wwm-ext` publicado por el usuario `zafrem` en Hugging Face. Se distribuye en formato ONNX y con cuantización, lo que apunta a un uso orientado a la inferencia eficiente en entornos de producción o en dispositivos con recursos limitados. El identificador del repositorio sugiere una especialización para chino simplificado (`zh-hans`) dentro de una familia denominada PrivyScope, presumiblemente enfocada a tareas de privacidad o clasificación de datos sensibles, aunque la model card no detalla la tarea concreta.
 
-La información pública disponible es mínima: la model card no incluye descripción de la tarea, datos de entrenamiento, métricas ni instrucciones de uso. El nombre "PrivyScope" y el sufijo "zh-hans" apuntan a una especialización para chino simplificado, posiblemente relacionada con análisis de privacidad o clasificación de contenido sensible, pero no hay confirmación en la documentación. El modelo registra cero descargas y cero likes en el momento de la consulta.
+El modelo hereda la arquitectura RoBERTa de `hfl/chinese-roberta-wwm-ext`, un transformer encoder preentrenado con enmascaramiento de palabras completas (whole word masking) sobre corpus en chino. Al tratarse de un encoder y no de un modelo generativo, su uso típico es la clasificación de secuencias, el etiquetado de tokens o la extracción de representaciones, no la generación de texto libre.
 
-Por tanto, esta ficha debe leerse como una evaluación de la información disponible y no como una validación de capacidades. Cualquier uso en producción requiere inspeccionar los pesos, validar el comportamiento en la tarea objetivo y contrastar con el modelo base `hfl/chinese-macbert-base`, del que hereda arquitectura y sesgos.
+La relevancia actual del modelo es limitada: el repositorio registra cero descargas y cero likes en el momento de la consulta, no incluye pipeline declarado ni documentación técnica más allá de los metadatos YAML. Debe considerarse un artefacto experimental o de nicho cuya evaluación rigurosa requeriría acceso a la model card completa y a datos de validación que no están disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (derivado de MacBERT) |
-| Parametros totales | no disponible (el modelo base chinese-macbert-base tiene ~102M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base soporta 512 tokens) |
-| Tipos de cuantizacion | no disponible (el repo contiene pesos ONNX; se desconoce si están cuantizados) |
-| Idiomas soportados | chino simplificado (zh) |
+| Arquitectura | Transformer encoder tipo RoBERTa (base: `hfl/chinese-roberta-wwm-ext`) |
+| Parametros totales | no disponible (el modelo base chinese-roberta-wwm-ext tiene del orden de 102 millones, pero no se confirma en la informacion proporcionada) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | cuantizado (el tag `base_model:quantized:hfl/chinese-roberta-wwm-ext` indica cuantizacion; el esquema concreto no se especifica) |
+| Idiomas soportados | chino (`zh`, variante `zh-hans`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, `hfl/chinese-macbert-base`, es un transformer encoder de la familia BERT con enmascaramiento tipo Mac (MacBERT), una variante que sustituye el token `[MASK]` por palabras similares durante el preentrenamiento para reducir el desajuste entre preentrenamiento y ajuste fino. El checkpoint base tiene aproximadamente 102 millones de parámetros y fue preentrenado sobre corpus en chino simplificado.
+El modelo se basa en `hfl/chinese-roberta-wwm-ext`, un encoder transformer derivado de RoBERTa entrenado por el HFL (HIT Language and Intelligence Technology Lab) sobre corpus en chino con la técnica de whole word masking, que enmascara palabras completas en lugar de subpalabras individuales para mejorar la representación semántica del chino. La arquitectura es un transformer encoder bidireccional sin cabeza generativa, adecuado para tareas de comprensión.
 
-No se dispone de información sobre el proceso de ajuste que dio lugar a `privyscope-zh-hans`: ni el dataset, ni el objetivo de entrenamiento, ni si hubo destilación, cuantización o pruning. El único dato técnico verificable es la presencia de pesos en formato ONNX, lo que indica una conversión desde el checkpoint original para su ejecución en runtimes compatibles (ONNX Runtime, etc.). No hay evidencia de innovaciones técnicas adicionales.
+No se dispone de información sobre el proceso de ajuste fino aplicado por `zafrem` para producir la variante PrivyScope zh-hans: no se indican datasets, número de tokens de entrenamiento, técnicas de alineación (RLHF, DPO) ni objetivos de la tarea. La única innovación técnica documentada es la conversión a ONNX y la cuantización, que reducen el tamaño del repositorio a 0,7 GB y facilitan el despliegue con runtimes como ONNX Runtime. Tampoco se documentan técnicas como decodificación especulativa ni atención lineal, que en cualquier caso no aplicarían a un encoder de este tipo.
 
 ## Capacidades
 
-- Codificación de texto en chino simplificado: genera representaciones contextuales de tokens y de secuencia, aptas para tareas de clasificación, extracción de entidades o similitud semántica.
-- Clasificación de secuencias: al ser un encoder BERT, puede usarse con una cabeza de clasificación si el checkpoint la incluye; no confirmado en la documentación.
-- Extracción de embeddings: útil para búsqueda semántica o clustering sobre texto en chino.
-- No se ha documentado soporte de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe: limitada al chino simplificado según la etiqueta de idioma del repo.
+- Codificación de texto en chino simplificado para obtener representaciones contextuales.
+- Clasificación de secuencias (por ejemplo, análisis de sentimiento, detección de spam o categorización de documentos), siempre que se haya añadido una cabeza de clasificación; no se confirma en la información disponible.
+- Etiquetado de tokens y tareas de extracción de entidades, sujetas a la existencia de una cabeza adecuada no documentada.
+- Inferencia optimizada mediante ONNX y cuantización, apta para CPU y dispositivos con memoria limitada.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (etiquetas think).
+- No se documentan capacidades de visión, audio ni generación de texto libre.
+- Capacidad multilingüe limitada al chino según el campo `language: zh`.
 
 ## Casos de uso
 
-- Clasificación de documentos en chino simplificado: el modelo puede emplearse como encoder para tareas de moderación o etiquetado, siempre que se valide la cabeza de clasificación incluida en los pesos ONNX.
-- Búsqueda semántica en corpus chinos: extracción de embeddings de frases para índices vectoriales en sistemas de recuperación de información.
-- Análisis de privacidad o contenido sensible (si el nombre "PrivyScope" refleja la tarea real): detección de entidades o patrones en texto chino, previa validación empírica.
-- Preprocesamiento en pipelines de NLP en producción: al estar en ONNX, puede integrarse en servicios con ONNX Runtime para inferencia de baja latencia en CPU.
-- Extracción de características para modelos downstream: uso como backbone congelado en tareas de clasificación con pocos datos etiquetados en chino.
-- Filtrado y deduplicación de datasets: comparación de similitud entre documentos mediante embeddings del encoder.
+- Clasificación de documentos en chino simplificado: el modelo puede emplearse como encoder para tareas de categorización (por ejemplo, moderación de contenido o enrutamiento de tickets) tras añadir una cabeza de clasificación y ajustar con datos etiquetados; su formato ONNX cuantizado reduce el coste de despliegue en CPU.
+- Detección de datos sensibles o privacidad: dado el nombre PrivyScope, es plausible su uso en pipelines de anonimización o clasificación de información personal en textos en chino, aunque la tarea exacta no está documentada y requeriría validación previa.
+- Extracción de entidades en textos administrativos o legales en chino: como encoder RoBERTa, puede servir de base para modelos de NER ajustados, aprovechando el preentrenamiento con whole word masking sobre corpus chino.
+- Búsqueda semántica y recuperación de información: las representaciones del encoder pueden indexarse para similitud vectorial en bases documentales en chino, con la ventaja de un modelo de 0,7 GB en ONNX desplegable en entornos sin GPU.
+- Filtrado previo en pipelines de atención al cliente: clasificación rápida de consultas entrantes en chino para dirigirlas al departamento correspondiente, con latencia baja gracias a la cuantización.
+- Prototipado de investigación en PLN en chino: punto de partida para experimentos de ajuste fino en tareas downstream, aunque la falta de documentación y de métricas obliga a validar el comportamiento antes de usarlo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un encoder de ~102M de parámetros (si mantiene el tamaño del base), la inferencia en FP32 requiere aproximadamente 0,4 GB de pesos; en FP16, unos 0,2 GB. Cabe en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con ONNX Runtime. Para alto throughput, una T4, L4 o RTX 3060 en adelante son suficientes.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2-4 GB de VRAM.
-- Opciones de despliegue: ONNX Runtime (principal, dado el formato), y potencialmente conversión a otros runtimes. No se documenta soporte nativo en vLLM, llama.cpp u Ollama, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,7 GB en ONNX cuantizado, por lo que la huella en memoria debería ser inferior a 1 GB en CPU o GPU.
+- GPU recomendadas: no se especifican; al tratarse de un encoder cuantizado en ONNX, es viable en CPU y en GPU de gama baja.
+- Compatibilidad con GPU de consumo: previsiblemente sí, incluidas tarjetas con 4 GB o menos, aunque no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime es la vía natural dado el formato; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que en general no están orientados a encoders ONNX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| zafrem/privyscope-zh-hans | no disponible (~102M por herencia) | no disponible (512 en base) | zh | Apache 2.0 | ONNX |
-| hfl/chinese-macbert-base | ~102M | 512 | zh | Apache 2.0 | safetensors/PyTorch |
-| hfl/chinese-bert-wwm-ext | ~102M | 512 | zh | Apache 2.0 | PyTorch |
-| bert-base-chinese | ~102M | 512 | zh | Apache 2.0 | PyTorch |
+| zafrem/privyscope-zh-hans | no disponible (base ~102M) | no disponible | Apache 2.0 | ONNX cuantizado | Derivado de chinese-roberta-wwm-ext, sin métricas publicadas |
+| hfl/chinese-roberta-wwm-ext | ~102M | 512 tokens (estándar RoBERTa) | Apache 2.0 | PyTorch/safetensors | Modelo base original, ampliamente evaluado en tareas en chino |
+| bert-base-chinese | ~110M | 512 tokens | Apache 2.0 | PyTorch/safetensors | Alternativa clásica de encoder en chino, sin whole word masking |
 
-La comparativa se limita a parámetros y licencia porque no hay métricas publicadas para el modelo evaluado. El valor diferencial frente a los alternativas es el formato ONNX, que facilita el despliegue en entornos sin PyTorch.
+La comparativa se limita a modelos de la misma familia y tamaño; no se dispone de datos de rendimiento del modelo PrivyScope para contrastar con el base ni con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card descriptiva, ni instrucciones de uso, ni ejemplos. El riesgo de uso incorrecto es alto.
-- Sin métricas ni validación: no se puede afirmar que el ajuste haya mejorado ninguna tarea respecto al modelo base.
-- Sesgos heredados: al derivar de `chinese-macbert-base`, hereda los sesgos del corpus de preentrenamiento chino, no auditados en este checkpoint.
-- Riesgo de alucinación: bajo en tareas de clasificación/embedding, pero no aplica a generación porque el modelo no es generativo.
-- Limitación de idioma: solo chino simplificado; no se ha validado su comportamiento en otros idiomas.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base y los datos de ajuste no impongan restricciones adicionales.
-- Repositorio sin tracción: cero descargas y cero likes, lo que dificulta la validación comunitaria.
-- Formato ONNX sin metadatos claros: puede requerir inspección manual de las entradas/salidas y de la tokenización asociada.
+- Ausencia total de documentación técnica: la model card no describe la tarea, los datos de entrenamiento ni las métricas, lo que impide evaluar su calidad.
+- Cero descargas y cero likes: no hay evidencia de uso ni de validación por parte de la comunidad.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí riesgo de clasificaciones erróneas sin métricas que las respalden.
+- Limitación de idioma: solo chino simplificado (`zh-hans`); no se garantiza rendimiento en otros idiomas.
+- Longitud de contexto no documentada; si hereda la de RoBERTa, sería de 512 tokens, pero no se confirma.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni mantenimiento documentado.
+- La cuantización puede degradar ligeramente la precisión respecto al modelo base; no se han publicado comparativas.
+- Formato ONNX: requiere un runtime compatible y puede complicar el ajuste fino directo frente a pesos en PyTorch o safetensors.
+- El nombre PrivyScope sugiere un propósito de privacidad no verificado; no debe asumirse que el modelo detecta datos sensibles sin pruebas propias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zafrem/privyscope-zh-hans
-- Modelo base: https://huggingface.co/hfl/chinese-macbert-base
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Modelo base: https://huggingface.co/hfl/chinese-roberta-wwm-ext

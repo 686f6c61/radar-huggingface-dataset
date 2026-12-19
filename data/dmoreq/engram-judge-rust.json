@@ -49,15 +49,15 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "engram-rust-s1-balanced",
+      "dataset": "engram-rust-s1-semantic-2026-12-14b",
       "metric": null,
-      "value": 0.9414
+      "value": 1
     },
     {
       "task": null,
-      "dataset": "engram-rust-s1-balanced",
+      "dataset": "engram-rust-s1-semantic-2026-12-14b",
       "metric": null,
-      "value": 0.8841
+      "value": 1
     }
   ],
   "sources": []

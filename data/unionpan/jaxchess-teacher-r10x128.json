@@ -5,7 +5,7 @@
   "author": "unionpan",
   "url": "https://huggingface.co/unionpan/jaxchess-teacher-r10x128",
   "created_at": "2026-12-19T00:26:07.000Z",
-  "updated_at": "2026-12-19T00:26:20.000Z",
+  "updated_at": "2026-12-19T01:35:54.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

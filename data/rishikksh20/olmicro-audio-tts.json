@@ -5,7 +5,7 @@
   "author": "rishikksh20",
   "url": "https://huggingface.co/rishikksh20/olmicro-audio-tts",
   "created_at": "2026-12-18T13:20:56.000Z",
-  "updated_at": "2026-12-18T13:53:14.000Z",
+  "updated_at": "2026-12-18T20:41:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": 477129408,
   "parameters_human": "477.1M",

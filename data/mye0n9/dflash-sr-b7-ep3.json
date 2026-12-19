@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "Mye0n9/DFlash-SR-b7-ep3",
+  "slug": "mye0n9-dflash-sr-b7-ep3",
+  "author": "Mye0n9",
+  "url": "https://huggingface.co/Mye0n9/DFlash-SR-b7-ep3",
+  "created_at": "2026-12-17T14:55:53.000Z",
+  "updated_at": "2026-12-19T16:50:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "speculative-decoding",
+    "diffusion-drafter",
+    "base_model:deepseek-ai/dflash_qwen3_8b_block7",
+    "base_model:finetune:deepseek-ai/dflash_qwen3_8b_block7",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2293286144,
+  "parameters_human": "2.29B",
+  "storage_bytes": 27519472656,
+  "storage_human": "27.5 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/dflash_qwen3_8b_block7",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DFlash: Block Diffusion for Flash Speculative Decoding",
+      "url": "http://go/v1/AU0rUPyCODOcaya4EAH04KBveJwkxyxh4zwatzzjinTy0_tdO2-Cuin574P0__C349CHaIxiHnqHIItWgqC01f7x8M_XHugksjNzE0fne2W4M4fSZ02jkoKIgfo_TwExfYRvQz77Yp77RJ6Sli3YtGjWZXYtEzLsv-jBQk4W5RBypeYRMePXzT5688MKI8Ip7tqV8NUL",
+      "snippet": "In effect, the draft model becomes a diffusion adapter that efficiently leverages the deep context features modeled by the large target model."
+    },
+    {
+      "title": "r/LocalLLaMA on Reddit: DFlash: Diffusion-style speculative decoding ...",
+      "url": "http://go/v1/AU0rUPyCODOcaya4EAH04KBveJwkxyxh4zwatzzjkKcdv_lX1RO0EHUzD1NRkmSJETeMcqpS6thqwoB5keBKaGX37-g2bDpWTZFNnoaqtKZlueWBkTzlWqaAGtXigfYihhUtWgaPyoLiEZN5-_i1xzsGe7xXjQHpultDw7ApDlAHX-ZnErDjDkPn4bTqpISuYN6OpFx1gkSUf1GqoCydY_wCLDEpak2XUmZw6Uy9jZoNmIEP63_BZHBNigcTZWRLKxx6fnm_E3qQ0cv5Q0Q-6EsK1TktXmgE",
+      "snippet": "The key difference is that DFlash generates an entire block of draft tokens in a single forward pass of the draft model."
+    },
+    {
+      "title": "Mye0n9/DFlash-PM-anneal-b7-ep3 · Hugging Face",
+      "url": "http://go/v1/AU0rUPyCODOcaya4EAH04KBveJwkxyxh4zwatzzjgOgMFyVj_epJbHOOG3MgCJSLIZ9HdCOHErKugPsEb5kG0uz_sA_ds1hOETXKLO4x0P_YGEZgiTqX_4BfB6KVDmW-EMNt8NzNtWwYigJ6CY04QpL16XVuso38e0fR_xV2vlign8EHg2x1dCK4CP4_745HZ_7ETh-aCRvhhi4xch4WOgCbirFx0mQN",
+      "snippet": "Draft model for speculative decoding with Qwen/Qwen3-8B as the target, from the LongDSpec study (multi-step denoising drafters)."
+    }
+  ]
+}

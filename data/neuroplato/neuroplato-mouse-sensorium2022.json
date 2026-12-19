@@ -47,6 +47,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Image identification from mouse V1 calcium imaging (1 of 100)",
+      "dataset": "Sensorium 2022",
+      "metric": "Top-1, repetitions averaged (mean of 4 mice)",
+      "value": 92.2
+    },
+    {
+      "task": "Image identification from mouse V1 calcium imaging (1 of 100)",
+      "dataset": "Sensorium 2022",
+      "metric": "Top-1, single trial (mean of 4 mice)",
+      "value": 65
+    }
+  ],
   "sources": []
 }

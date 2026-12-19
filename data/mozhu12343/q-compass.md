@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Q-Compass es un adaptador LoRA de evaluacion de calidad de imagen (IQA) construido sobre el modelo vision-lenguaje Qwen3-VL-8B-Instruct. Lo publica el usuario mozhu12343 en Hugging Face y corresponde al trabajo academico "Quality-Anchored Self-Distilled Policy Optimization for Image Quality Assessment", aceptado en AAAI-27 y firmado por Qiang Li, Xinjie Zhang, Zhuo Chen, Axi Niu, Wei Dong, Peng Wu y Qingsen Yan. El adaptador estima la calidad perceptiva de imagenes fotograficas naturales en una escala de 0 a 5 y, ademas de la puntuacion, genera una explicacion textual del resultado.
+Q-Compass es un adaptador LoRA sobre el modelo base Qwen3-VL-8B-Instruct, desarrollado por el autor mozhu12343 (con autores academicos Li, Zhang, Chen, Niu, Dong, Wu y Yan segun la citacion) y presentado en AAAI-27. Su proposito es la evaluacion de calidad de imagen percibida (Image Quality Assessment, IQA) sobre imagenes naturales, devolviendo una puntuacion entre 0 y 5 junto con una explicacion textual del score predicho. La tecnica propuesta en el articulo se denomina "Quality-Anchored Self-Distilled Policy Optimization".
 
-El modelo resuelve un problema clasico de IQA: predecir una puntuacion de calidad subjetiva alineada con el juicio humano, pero anadiendo justificacion en lenguaje natural gracias a la base multimodal Qwen3-VL. Esta entrenado sobre el conjunto de datos KonIQ, segun indica la model card, y se distribuye como adaptador PEFT de rango 32 y alpha 64, con pesos en safetensors y un paquete Python propio (`q_compass`) que envuelve el pipeline de inferencia.
-
-Su relevancia actual radica en que combina evaluacion de calidad de imagen con razonamiento multimodal explicable y en que emplea una tecnica de optimizacion de politica auto-destilada anclada en la calidad (segun el titulo del paper). Es un adaptador pequeno (repo de 0,3 GB) sobre un modelo base de 8B, lo que facilita su despliegue sobre infraestructura ya preparada para Qwen3-VL.
+El modelo se distribuye como adaptador PEFT (LoRA) de 0.3 GB que requiere descargar el base Qwen3-VL-8B-Instruct (vision-lenguaje de 8B parametros). El repositorio incluye un paquete Python (`q_compass`) con inferencia via vLLM 0.15.1 o Transformers, y un checkpoint especifico entrenado/destinado al testset de KonIQ. Es relevante porque combina un VLM grande con una cabeza de evaluacion de calidad entrenada mediante destilacion auto-supervisada y optimizacion de politica, un enfoque poco comun frente a los clasificadores CNN o regresores dedicados clasicos de IQA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer vision-lenguaje Qwen3-VL-8B-Instruct |
-| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-VL-8B-Instruct tiene 8B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-VL-8B-Instruct) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Adaptador LoRA sobre Qwen3-VL-8B-Instruct (transformer multimodal vision-lenguaje) |
+| Parametros totales | No disponible para el adaptador; base Qwen3-VL-8B-Instruct de ~8B |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el paquete fusiona pesos en BF16) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, rank 32, alpha 64) |
+| Formato de pesos | safetensors + PEFT LoRA; checkpoint fusionado BF16 en cache (~17.5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Q-Compass no es un modelo completo, sino un adaptador LoRA de rango 32 y alpha 64 que se acopla al modelo base Qwen3-VL-8B-Instruct. El pipeline, empaquetado en la libreria `q_compass`, usa Transformers y PEFT, alinea las imagenes a una rejilla de 32 pixeles cerca de 1024 x 768 y limita la entrada a 819.200 pixeles. La decodificacion es greedy en primera instancia, con reintentos solo cuando la prediccion de puntuacion resulta invalida (hasta tres intentos).
+Q-Compass no es un modelo entrenado desde cero, sino un adaptador LoRA acoplado a Qwen3-VL-8B-Instruct, un modelo vision-lenguaje de 8 mil millones de parametros. El adaptador se aplica sobre el base para especializarlo en evaluacion de calidad de imagen natural, produciendo una puntuacion numerica entre 0 y 5 y una justificacion textual (el modelo "explica el score predicho").
 
-El entrenamiento se realiza sobre el conjunto KonIQ (el adaptador se guarda en `best_ckt_for_koniq_testset/lora_adapter/`) y el paper propone una optimizacion de politica auto-destilada anclada en la calidad (Quality-Anchored Self-Distilled Policy Optimization). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas adicionales como RLHF o DPO mas alla de lo que sugiere el titulo del trabajo.
+El metodo de entrenamiento, segun el titulo del paper, es "Quality-Anchored Self-Distilled Policy Optimization": una combinacion de destilacion auto-supervisada (probablemente usando el propio VLM como profesor) y optimizacion de politica anclada a la calidad. El checkpoint publicado se denomina `best_ckt_for_koniq_testset`, lo que sugiere entrenamiento o seleccion orientada al benchmark KonIQ-10k. No se dispone de detalles sobre numero de tokens, composicion del dataset, ni si se empleo RLHF/DPO en sentido estricto.
 
 ## Capacidades
 
-- Evaluacion de calidad perceptiva de imagenes fotograficas naturales con puntuacion de 0 a 5 (mayor es mejor).
-- Generacion de una explicacion textual que acompana a la puntuacion predicha.
-- Procesamiento por lotes de carpetas de imagenes (JPEG, PNG, WebP, BMP, TIFF), en orden de nombre de fichero y sin entrar en subcarpetas.
-- Inferencia local con el modelo base y el adaptador cargados en memoria durante el proceso Python.
-- Manejo de errores: si una imagen no se puede leer o la puntuacion sigue siendo invalida tras tres reintentos, devuelve `score=None` con un mensaje de error.
-- Control de memoria mediante el parametro `batch_size` en la inferencia por carpetas.
-- Capacidades multimodales heredadas del modelo base Qwen3-VL-8B-Instruct (vision y lenguaje), aunque el adaptador esta especializado en IQA.
-- Soporte de tool calling, agentes o modo thinking: no documentado para este adaptador.
+- Evaluacion de calidad de imagen percibida (IQA) con puntuacion 0-5 (mayor es mejor).
+- Generacion de explicacion textual del score predicho (justificacion en lenguaje natural).
+- Procesamiento de imagenes en formatos JPEG, PNG, WebP, BMP y TIFF.
+- Inferencia por lotes sobre carpetas (orden alfabetico, sin subcarpetas).
+- Reintento con el modelo base y LoRA dinamico a media intensidad cuando el score no es valido.
+- Soporte de backend vLLM 0.15.1 o Transformers (fallback).
+- Capacidades heredadas del base Qwen3-VL-8B-Instruct (vision-lenguaje general) potencialmente disponibles, aunque no documentadas para este adaptador.
 
 ## Casos de uso
 
-- Control de calidad en pipelines de fotografia: procesar lotes de imagenes con `infer("photos/")` y filtrar automaticamente aquellas por debajo de un umbral de puntuacion, usando el adaptador para priorizar la revision manual.
-- Curacion de datasets de vision: puntuar y ordenar imagenes de un corpus fotografico para descartar muestras de baja calidad antes de entrenar otros modelos.
-- Monitorizacion de camaras o captura en produccion: evaluar la calidad de frames capturados para detectar degradaciones (desenfoque, ruido, artefactos) y disparar alertas cuando la puntuacion cae.
-- Auditoria de contenido generado o subido por usuarios: estimar la calidad percibida de imagenes en plataformas y aportar una explicacion textual que acompanie la decision.
-- Investigacion en IQA: usar el adaptador como linea base reproducible sobre KonIQ y comparar con otros metodos de evaluacion de calidad de imagen.
-- Generacion de informes explicables: aprovechar la respuesta textual del modelo para justificar por que una imagen obtiene una determinada puntuacion en flujos de revision editorial.
-- Preprocesado en pipelines de datos multimodales: descartar imagenes de baja calidad antes de pasarlas a modelos de captioning, OCR o generacion.
+- Control de calidad en pipelines de generacion de imagenes: puntuar automaticamente salidas de modelos de difusion o GAN y filtrar las que queden por debajo de un umbral, usando la explicacion textual para diagnosticar artefactos.
+- Curaduria de datasets de vision: evaluar y priorizar imagenes de un corpus (p. ej. KonIQ, fotos de producto) segun su calidad percibida antes de entrenar otros modelos.
+- Monitorizacion de calidad en camaras o sistemas de captura: procesar lotes de fotos y detectar degradaciones (desenfoque, ruido, compresion) a partir del score y la justificacion.
+- Investigacion en IQA: comparar el comportamiento del VLM-LoRA frente a metricas clasicas (BRISQUE, NIQE, MUSIQ) sobre el testset de KonIQ.
+- Filtrado en plataformas UGC: priorizar o descartar imagenes subidas por usuarios en funcion de su calidad percibida.
+- Analisis de compresion y transmision: evaluar el impacto perceptual de distintos codecs o bitrates pasando imagenes por el modelo y comparando scores.
+- Generacion de informes explicables de calidad: aprovechar la respuesta textual para auditar por que una imagen recibe una puntuacion baja.
 
 ## Benchmarks y rendimiento
 
@@ -54,31 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el adaptador requiere cargar el modelo base Qwen3-VL-8B-Instruct, por lo que se recomienda una GPU con memoria suficiente para un modelo de 8B (la model card indica "a GPU with enough memory for the 8B base model").
-- GPU recomendadas: no especificadas; por el tamano del modelo base, serian adecuadas GPUs de clase profesional (A100, H100) o consumer de gama alta (RTX 4090), aunque no se confirma en la informacion.
-- Cabe en GPU consumer: probablemente en GPUs de 24 GB o mas con el modelo base, pero no confirmado; el adaptador en si ocupa poco (repo de 0,3 GB).
-- Opciones de despliegue: paquete Python `q_compass` sobre Transformers y PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint fusionado en BF16 ocupa aproximadamente 17.5 GB en disco; en inferencia se requiere VRAM suficiente para Qwen3-VL-8B en BF16 (del orden de 16-18 GB), mas overhead de vLLM.
+- GPU recomendadas: A100, H100, L40S o similares con >=24 GB de VRAM para el backend vLLM de referencia.
+- Cabe en GPU consumer: potencialmente en RTX 4090 (24 GB) con BF16; en GPUs de 12-16 GB requeriria cuantizacion no documentada.
+- Opciones de despliegue: vLLM 0.15.1 (backend de referencia) y Transformers (fallback automatico con los mismos pesos BF16 fusionados).
+- Latencia y throughput: no disponibles. El proceso vLLM se cierra tras la primera pasada; para lotes se recomienda pasar una carpeta para compartir un lanzamiento del motor.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de IQA ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Q-Compass (este) | LoRA sobre 8B | no disponible | IQA + explicacion | no disponible | HF (adaptador) |
+| Qwen3-VL-8B-Instruct | ~8B | no disponible | Vision-lenguaje general | no disponible | HF |
+| MUSIQ (IQA clasico) | no disponible | no aplica | IQA sin explicacion | no disponible | TensorFlow Hub |
+| BRISQUE / NIQE | no aplica | no aplica | IQA sin explicacion | no disponible | OpenCV / librerias |
+
+No se dispone de datos comparativos de rendimiento entre Q-Compass y estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre KonIQ y orientado a fotografia natural: la model card advierte que las estimaciones pueden ser menos fiables para imagenes fuera del dominio de la fotografia natural.
-- Solo soporta ingles segun los metadatos del modelo.
-- La puntuacion es una estimacion de calidad percibida, no una medida objetiva; puede haber sesgos derivados del dataset de entrenamiento.
-- Riesgo de predicciones invalidas: el pipeline reintenta hasta tres veces y, si falla, devuelve `score=None` con un error, lo que exige gestionar estos casos en produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base Qwen3-VL-8B-Instruct y la del adaptador antes de desplegarlo.
-- Dependencia del modelo base: requiere descargar Qwen3-VL-8B-Instruct en la primera llamada, con el coste de almacenamiento y memoria asociado.
-- El adaptador tiene muy poca traccion publica (0 descargas, 0 likes en el momento de la consulta), por lo que su validacion externa es limitada.
-- No se documentan capacidades de tool calling, agentes ni modo thinking especificas para este adaptador.
+- El adaptador esta entrenado especificamente para el testset de KonIQ; su generalizacion a otros dominios de imagen (medicas, satelite, sinteticas) no esta documentada.
+- Idioma limitado a ingles; la explicacion textual y el comportamiento multilingue no estan garantizados.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Riesgo de alucinacion en la explicacion textual del score, al ser generada por un VLM.
+- Requiere fusionar pesos en FP32 y cachear BF16 (~17.5 GB extra), lo que implica coste de almacenamiento y tiempo de primera ejecucion.
+- El proceso vLLM se cierra tras la primera pasada; en inferencia de una sola imagen hay overhead de arranque.
+- Dependencia de version concreta de vLLM (0.15.1) para el backend de referencia.
+- El adaptador no es un modelo autonomo: requiere descargar Qwen3-VL-8B-Instruct.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario no verificables.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mozhu12343/Q-Compass
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Paper (arXiv): https://arxiv.org/abs/2612.14195
+- Paper: https://arxiv.org/abs/2612.14195
 - GitHub: https://github.com/mozhu1/Q-Compass
-- Codigo de la demo: https://huggingface.co/mozhu12343/Q-Compass/tree/main/demo
+- Demo source: https://huggingface.co/mozhu12343/Q-Compass/tree/main/demo
+- Checkpoint KonIQ: https://huggingface.co/mozhu12343/Q-Compass/tree/main/best_ckt_for_koniq_testset

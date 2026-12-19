@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Sage-Decision-1.5-27B-GGUF es una colección de cuantizaciones en formato GGUF del modelo Sage-Decision-1.5-27B, publicado por el usuario mradermacher a partir del modelo original de internlm. Se trata, por tanto, de un repositorio de conversión y cuantización, no de un modelo entrenado desde cero: el autor toma los pesos en formato Hugging Face del modelo base y genera múltiples variantes GGUF para su uso en motores de inferencia local como llama.cpp u Ollama.
+Sage-Decision-1.5-27B-GGUF es la version cuantizada en formato GGUF del modelo internlm/Sage-Decision-1.5-27B, un modelo de 26.895.998.464 parametros (aproximadamente 26,9 mil millones) orientado a toma de decisiones, prediccion estructurada y tareas multimodales, desarrollado por InternLM y cuantizado por mradermacher. La ficha corresponde al repositorio de cuantizaciones estaticas publicado el 16 de diciembre de 2026, con licencia Apache 2.0 y un total de 1685 descargas.
 
-El modelo subyacente tiene 26.895.998.464 parámetros (aproximadamente 27.000 millones), lo que lo sitúa en la categoría de modelos densos de gran tamaño, adecuados para tareas de razonamiento, generación de texto y conversación. El repositorio ocupa 17,2 GB e incluye variantes de cuantización que van desde Q2_K hasta Q8_0 y F16, pasando por Q3, Q4, Q5, Q6 e IQ4_XS.
+El modelo base esta etiquetado con las categorias decision-making, multimodal y structured-prediction, y su model card declara unicamente el idioma ingles. La relevancia de esta publicacion radica en que ofrece versiones GGUF listas para ejecucion local con llama.cpp y herramientas compatibles, incluyendo un suplemento multimodal (mmproj) en precisiones Q8_0 y f16, lo que permite desplegar un modelo de casi 27B en hardware de consumo mediante cuantizacion de 2 a 8 bits.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 27B en hardware de consumo mediante cuantización agresiva, aunque la información pública disponible sobre el modelo base es muy limitada: no se especifican arquitectura detallada, contexto, licencia ni idiomas en los metadatos proporcionados.
+No obstante, la informacion disponible es limitada: no se publican detalles sobre arquitectura interna, longitud de contexto, datos de entrenamiento ni resultados de benchmarks, por lo que varios apartados de esta ficha indican explicitamente "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado en la informacion) |
-| Parametros totales | 26.895.998.464 (aprox. 27B) |
+| Arquitectura | no disponible (modelo base transformer presumiblemente; no confirmado en la informacion) |
+| Parametros totales | 26.895.998.464 (aproximadamente 26,9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (derivado de pesos en formato Hugging Face) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mas mmproj Q8_0 y f16 |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Sage-Decision-1.5-27B en la informacion proporcionada. Los metadatos del repositorio indican que la conversion se realizo desde el formato Hugging Face (`convert_type: hf`) con `quantize_version: 2` y `output_tensor_quantised: 1`, lo que confirma que se trata de una cuantizacion post-entrenamiento (PTQ) de un modelo ya entrenado, no de un reentrenamiento.
+La informacion proporcionada no detalla la arquitectura interna del modelo base internlm/Sage-Decision-1.5-27B: no se confirma si es un transformer denso, un MoE o una arquitectura hibrida, ni se especifican mecanismos de atencion, numero de capas o dimensiones de las cabezas. El recuento de parametros (26.895.998.464) corresponde al modelo base antes de cuantizar, y el repositorio GGUF incluye un suplemento multimodal (mmproj) que sugiere capacidad de procesamiento de imagenes junto con texto.
 
-El numero de parametros (26,9B) sugiere un modelo denso de gran tamano, pero no hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe consultarse en el repositorio del modelo original de internlm.
+Tampoco se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Las cuantizaciones son estaticas (quantize_version 2, output_tensor_quantised 1) y el autor indica que no ha publicado cuantizaciones ponderadas o con imatrix en el momento de la publicacion, aunque ofrece solicitarlas mediante una discusion de la comunidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` del repositorio indica que el modelo esta orientado a dialogos multi-turno.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede servirse mediante infraestructura de inferencia compatible con la API de Hugging Face.
-- Razonamiento y toma de decisiones: el nombre "Sage-Decision" sugiere un enfoque hacia tareas de decision, aunque no se detallan capacidades concretas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en ingles y conversacion multi-turno (etiqueta conversational).
+- Toma de decisiones y prediccion estructurada, segun las etiquetas decision-making y structured-prediction del modelo base.
+- Procesamiento multimodal: el repositorio incluye archivos mmproj (Q8_0 y f16) que habilitan entrada de imagenes junto con texto.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: solo se declara ingles; no disponible para otros idiomas.
+- Modo de razonamiento explicito (thinking mode), audio u otras capacidades especiales: no disponible en la informacion.
 
 ## Casos de uso
 
-- Ejecucion local de un modelo de 27B en GPU de consumo: gracias a las cuantizaciones Q4_K_M o Q3_K_M, el modelo puede cargarse en tarjetas con 16-24 GB de VRAM, permitiendo inferencia privada sin depender de la nube.
-- Atencion al cliente automatizada: el tag `conversational` sugiere que el modelo puede gestionar conversaciones multi-turno, aunque la longitud de contexto no esta documentada y debe verificarse antes de desplegarlo en produccion.
-- Prototipado de asistentes de decision: el nombre del modelo indica una orientacion a tareas de decision, por lo que puede emplearse en entornos de evaluacion para generar recomendaciones o clasificaciones textuales.
-- Servicio mediante endpoints compatibles: el tag `endpoints_compatible` permite desplegarlo en infraestructuras de inferencia que exponen una API compatible con Hugging Face, facilitando la integracion en pipelines existentes.
-- Investigacion sobre cuantizacion: el repositorio ofrece 12 variantes de cuantizacion, lo que lo convierte en un buen banco de pruebas para medir el impacto de la cuantizacion en calidad y velocidad en un modelo de 27B.
-- Despliegue en entornos con memoria limitada: las variantes Q2_K e IQ4_XS permiten ejecutar el modelo en hardware con menos de 12 GB de VRAM, a costa de una mayor perdida de calidad.
-- Generacion de codigo y matematicas: no hay evidencia en la informacion proporcionada de que el modelo tenga capacidades destacadas en estas areas; debe validarse empiricamente.
+- Sistemas de apoyo a la decision estructurada: el modelo esta etiquetado como decision-making y structured-prediction, por lo que puede emplearse para clasificar opciones, priorizar alternativas o generar salidas con formato estructurado en flujos de negocio donde se requiere consistencia en la respuesta.
+- Analisis de documentos con imagenes: gracias al suplemento multimodal mmproj, puede procesar capturas, formularios escaneados o diagramas junto con texto para extraer informacion y responder preguntas sobre el contenido visual.
+- Asistentes conversacionales en ingles: la etiqueta conversational y la compatibilidad con endpoints permiten integrarlo en interfaces de chat multi-turno para atencion al usuario en ingles.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (16,9 GB) y Q5_K_M (19,5 GB) permiten ejecutar el modelo en GPU de consumo con 24 GB de VRAM, util para prototipado y entornos con requisitos de privacidad de datos.
+- Evaluacion de modelos en investigacion: al estar disponible en GGUF con multiples niveles de cuantizacion, es adecuado para estudiar el impacto de la cuantizacion en tareas de decision y prediccion estructurada.
+- Pipelines de inferencia con llama.cpp u Ollama: el formato GGUF y la disponibilidad de archivos separados por nivel de calidad facilitan la integracion en herramientas de inferencia local y la seleccion de un compromiso entre tamano y calidad.
+- Clasificacion y enrutamiento de solicitudes: la orientacion a structured-prediction sugiere su uso para asignar categorias o etiquetas a entradas de texto dentro de sistemas de gestion de tickets o flujos automatizados.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +54,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano del modelo y cuantizacion):
-  - F16: aproximadamente 54 GB (2 bytes por parametro para 26,9B).
-  - Q8_0: aproximadamente 28-30 GB.
-  - Q6_K: aproximadamente 22-24 GB.
-  - Q5_K_M: aproximadamente 18-20 GB.
-  - Q4_K_M: aproximadamente 15-17 GB.
-  - Q3_K_M: aproximadamente 12-14 GB.
-  - Q2_K: aproximadamente 9-11 GB.
-  - IQ4_XS: aproximadamente 14-16 GB.
-- GPU recomendadas: A100 80GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q4_K_M, Q5_K_M y Q6_K; RTX 3090 (24 GB) para Q4_K_M y Q5_K_M; GPUs de 12-16 GB para Q3_K_M e IQ4_XS.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 y, con cuantizaciones agresivas, en GPUs de 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere soporte en infraestructura de endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun el archivo GGUF elegido): Q2_K aproximadamente 11,2 GB; Q3_K_S 12,2 GB; Q3_K_M 13,6 GB; Q3_K_L 14,9 GB; IQ4_XS 15,6 GB; Q4_K_S 15,7 GB; Q4_K_M 16,9 GB; Q5_K_S 18,8 GB; Q5_K_M 19,5 GB; Q6_K 22,2 GB; Q8_0 28,7 GB. A estas cifras hay que sumar el mmproj (0,7 GB en Q8_0 o 1,0 GB en f16) si se usa la capacidad multimodal y el espacio de contexto en memoria.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de los archivos, las cuantizaciones Q4 y Q5 encajan en GPUs de consumo con 24 GB de VRAM (por ejemplo, RTX 4090) y las cuantizaciones Q8_0 o f16 requieren GPUs de 32 GB o superiores (A100 40/80 GB, H100).
+- Cabe en GPU de consumo: si, con cuantizaciones de Q2_K a Q5_K_M en tarjetas de 16 a 24 GB; Q6_K y Q8_0 requieren 24 GB o mas y Q8_0 probablemente excede 24 GB.
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, entre otras); la etiqueta endpoints_compatible indica compatibilidad con endpoints de inferencia. No se detallan opciones como vLLM o TGI para este formato.
+- Latencia y throughput estimados: no disponible en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Sage-Decision-1.5-27B-GGUF | 26,9B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base internlm/Sage-Decision-1.5-27B | 26,9B | no disponible | no disponible | Hugging Face (safetensors) | Hugging Face (internlm) |
-| Alternativas de ~27B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria. Se recomienda consultar el repositorio del modelo base para obtener datos de rendimiento y licencia.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber informacion sobre el dataset de entrenamiento, no pueden evaluarse sesgos.
-- Riesgo de alucinacion: no cuantificado; como todo modelo generativo de gran tamano, existe riesgo de alucinacion, especialmente en tareas factuales.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados, lo que impide garantizar su uso en escenarios multilingues o de contexto largo.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible en los metadatos; debe verificarse en el repositorio del modelo base antes de cualquier uso comercial.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad. Las cuantizaciones Q2_K y Q3_K pueden degradar significativamente la calidad. La fecha de creacion (2026-12-16) y actualizacion (2026-12-16) son recientes y no hay historial de mantenimiento.
-- Al ser una cuantizacion de terceros, la calidad final depende de la conversion realizada por mradermacher; se recomienda validar frente al modelo base en tareas representativas.
+- Sesgos conocidos: no disponible en la informacion.
+- Riesgo de alucinacion: no se han publicado evaluaciones; como modelo generativo de 26,9B sin benchmarks publicados en esta ficha, debe validarse en el caso de uso concreto antes de produccion.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta disponible, lo que impide planificar tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base internlm/Sage-Decision-1.5-27B, ya que la informacion proporcionada no detalla si existen terminos adicionales.
+- Caveats para produccion: las cuantizaciones son estaticas y el autor no ha publicado versiones ponderadas o con imatrix, lo que puede afectar a la calidad en niveles bajos (Q2_K, Q3_K_M marcada como "lower quality"); las cuantizaciones Q4_K_S y Q4_K_M estan marcadas como "fast, recommended" y Q8_0 como "fast, best quality". El repositorio ocupa 189,8 GB en total, por lo que conviene descargar solo el archivo necesario. No se dispone de informacion sobre arquitectura, entrenamiento ni benchmarks, lo que limita la evaluacion tecnica del modelo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Sage-Decision-1.5-27B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Sage-Decision-1.5-27B-GGUF
 - Modelo base: https://huggingface.co/internlm/Sage-Decision-1.5-27B
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Pagina de resumen y descargas del autor: https://hf.tst.eu/model#Sage-Decision-1.5-27B-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

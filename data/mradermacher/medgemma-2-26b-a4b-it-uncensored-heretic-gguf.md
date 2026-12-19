@@ -2,50 +2,50 @@
 
 ## Resumen
 
-`mradermacher/medgemma-2-26B-A4B-it-UNCENSORED-heretic-GGUF` es una coleccion de cuantizaciones en formato GGUF de un modelo derivado de la familia MedGemma 2, en su variante de 26B con aproximadamente 4B de parametros activos (nomenclatura A4B, indicativa de arquitectura MoE). El modelo ha sido modificado respecto al original mediante tecnicas de "abliteracion" o "decensado" (etiquetas heretic, uncensored, decensored, abliterated) para eliminar total o parcialmente los mecanismos de rechazo de contenido, y esta orientado a razonamiento medico en ingles.
+`mradermacher/medgemma-2-26B-A4B-it-UNCENSORED-heretic-GGUF` es una colección de cuantizaciones GGUF del modelo `xtools-at/medgemma-2-26B-A4B-it-UNCENSORED-heretic`, una variante "abliterated" (sin mecanismos de rechazo) de un modelo médico de la familia Gemma 2. El nombre indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parámetros totales y unos 4.000 millones activos por token, orientada a razonamiento médico y conversación en inglés.
 
-El autor de las cuantizaciones es mradermacher, que publica versiones estaticas en GGUF (x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS) junto con ficheros mmproj para capacidades multimodales. El modelo base es `xtools-at/medgemma-2-26B-A4B-it-UNCENSORED-heretic`, a su vez derivado de la familia MedGemma de Google.
+El modelo base deriva de MedGemma, la línea de modelos médicos publicada por Google bajo la licencia Health AI Developer Foundations. La variante "UNCENSORED-heretic" elimina las capas de rechazo del modelo instruct original, lo que permite respuestas sin filtros de seguridad en dominios clínicos o sensibles. Esta ficha corresponde únicamente a la conversión a GGUF realizada por mradermacher, que facilita la ejecución local con llama.cpp, Ollama y otros motores compatibles.
 
-El interes actual radica en poder ejecutar localmente un modelo medical-reasoning de ~25.000 millones de parametros totales con cuantizacion GGUF y soporte multimodal via mmproj, algo relevante para investigacion clinica, prototipado de asistentes medicos y entornos con requisitos de privacidad donde no es viable enviar datos a APIs externas. La licencia `health-ai-developer-foundations` impone restricciones especificas de uso.
+La relevancia de esta publicación radica en que ofrece cuantizaciones reproducibles desde Q2_K (10,7 GB) hasta Q8_0 (27 GB), además de ficheros `mmproj` para el proyector multimodal, lo que permite desplegar un modelo médico de gran tamaño en hardware de consumo o en servidores con GPUs de gama media.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE, inferida de la nomenclatura A4B); detalles exactos no disponibles |
-| Parametros totales | 25.233.142.046 (~25,2 B) |
-| Parametros activos | ~4 B (inferido de la nomenclatura A4B; cifra exacta no disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS; mmproj en Q8_0 y f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | health-ai-developer-foundations (otra, con enlace a terminos de Google) |
-| Formato de pesos | GGUF (cuantizaciones estaticas) + mmproj GGUF para vision |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, segun el nombre del modelo (A4B indica ~4B activos) |
+| Parametros totales | 25.233.142.046 (~25,2B) segun metadatos del Hub |
+| Parametros activos | ~4B (inferido del sufijo A4B; no confirmado en la model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | health-ai-developer-foundations (other) |
+| Formato de pesos | GGUF (con ficheros mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. La nomenclatura "26B-A4B" sugiere un transformer con mezcla de expertos (MoE) de aproximadamente 25.200 millones de parametros totales y unos 4.000 millones activos por token, lo que explicaria el tamano del repo (28 GB) frente a los pesos completos. El modelo es una variante "it" (instruction-tuned) de la familia MedGemma 2, especializada en razonamiento medico en ingles, y ha sido sometida a un proceso de "abliteracion" o "decensado" (etiquetas heretic, uncensored, decensored, abliterated) que modifica los pesos para eliminar los comportamientos de rechazo ante solicitudes sensibles.
+El modelo base es una variante de MedGemma 2 con arquitectura de mezcla de expertos, tal como sugiere el sufijo `A4B` (aproximadamente 4.000 millones de parámetros activos sobre un total de 25.200 millones). La model card del repositorio no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documenta la innovación técnica concreta respecto al MedGemma original.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documenta ninguna innovacion tecnica especifica (atencion lineal, decodificacion especulativa, etc.). El repositorio incluye ficheros mmproj, lo que confirma que el modelo base soporta entrada multimodal (imagenes), probablemente imagenes medicas como radiografias o histopatologia, aunque la model card no detalla el componente de vision.
+La publicación de mradermacher es una conversión estática a GGUF del checkpoint `xtools-at/medgemma-2-26B-A4B-it-UNCENSORED-heretic`, que a su vez es una versión "abliterated" del modelo médico instruct. El proceso de abliteration elimina direcciones de activación asociadas al rechazo, de modo que el modelo responde a peticiones que el modelo original rechazaría. La conversión incluye ficheros `mmproj` (proyector multimodal) en Q8_0 y f16, lo que indica que el modelo base conserva capacidad de visión. No se dispone de información sobre el proceso de cuantización más allá de los tipos publicados y las notas de calidad de la model card.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en dominio medico (medical-reasoning segun etiquetas).
-- Capacidades multimodales inferidas por la presencia de ficheros mmproj (entrada de imagenes), aunque no se detalla el tipo de vision soportado.
-- Conversacion multi-turno (tag `conversational`).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Comportamiento "decensado": se eliminan los rechazos habituales ante consultas sensibles, lo que amplia el rango de respuestas pero incrementa el riesgo de contenido inapropiado.
-- No se documenta soporte de tool calling, function calling, modo thinking ni agentes multi-paso.
-- Capacidades multilingues limitadas al ingles.
+- Generacion de texto en ingles con orientacion medica y de razonamiento clinico.
+- Razonamiento medico multi-paso (tags: medical, medical-reasoning).
+- Capacidad multimodal (vision) mediante los ficheros `mmproj` incluidos.
+- Conversacion multi-turno (tag: conversational).
+- Respuestas sin filtros de rechazo gracias a la variante "uncensored/heretic/abliterated".
+- Compatible con endpoints de inferencia (tag: endpoints_compatible).
+- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento estructurado (etiquetas think).
 
 ## Casos de uso
 
-- Investigacion clinica asistida: el modelo puede analizar historiales y literatura medica en ingles para generar resumenes y hipotesis, aprovechando su especializacion medical-reasoning y su capacidad de procesar imagenes via mmproj.
-- Prototipado de asistentes medicos en entornos aislados: al ejecutarse en GGUF con llama.cpp u Ollama, permite desplegar un asistente local sin enviar datos de pacientes a servicios externos, cumpliendo requisitos de privacidad.
-- Analisis de imagenes medicas en investigacion: los ficheros mmproj habilitan la carga de radiografias, ecografias o laminas histologicas para tareas de descripcion o clasificacion preliminar en entornos de laboratorio.
-- Generacion de resumenes de casos clinicos: con contexto conversacional, puede condensar notas de evolucion y resultados de pruebas en informes estructurados en ingles.
-- Evaluacion de sesgos y robustez en modelos medicos: al ser una version abliterada, resulta util para estudiar como la eliminacion de rechazos afecta a la seguridad y la calidad de las respuestas en escenarios clinicos sensibles.
-- Educacion medica interactiva: simulacion de tutorias o preguntas de razonamiento clinico en ingles, con la advertencia de que las respuestas no sustituyen criterio profesional.
-- Investigacion sobre tecnicas de decensado: comparar el comportamiento del modelo original frente a la variante heretic para medir el impacto de la abliteracion en tareas medicas.
+- Asistente de documentacion clinica: el modelo puede resumir historiales, notas de evolucion y resultados de pruebas en ingles, aprovechando su entrenamiento medico y su ventana conversacional para mantener contexto entre turnos.
+- Analisis de imagenes medicas en local: los ficheros `mmproj` permiten procesar radiografias o imagenes dermatologicas en un entorno sin conexion, util en investigacion o entornos con requisitos de privacidad.
+- Investigacion en seguridad de modelos medicos: la variante abliterated permite estudiar el comportamiento de un modelo sin filtros de rechazo, comparando respuestas con la version original para evaluar riesgos.
+- Generacion de preguntas y casos clinicos para formacion: el modelo puede producir escenarios de simulacion y preguntas de examen en ingles, con la ventaja de no rechazar temas sensibles como toxicologia o salud mental.
+- Prototipado de chatbots medicos en hardware de consumo: con cuantizaciones Q4_K_M (16,9 GB) o Q3_K_M (13,4 GB) puede ejecutarse en GPUs de 16-24 GB, ideal para pruebas de concepto.
+- Extraccion y estructura de informacion de literatura medica: el modelo puede resumir articulos y extraer entidades clinicas en pipelines de procesamiento por lotes con llama.cpp.
+- Evaluacion comparativa de cuantizaciones: la publicacion ofrece 11 niveles de cuantizacion, lo que permite medir el impacto de la compresion en tareas medicas concretas.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +53,54 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Con Q4_K_M (~15-16 GB para 25B) se requiere aproximadamente 16-18 GB de VRAM; con Q8_0 (~26-27 GB) se necesitan ~28 GB; con Q2_K (~9-10 GB) puede caber en ~10-12 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para cuantizaciones altas (Q8_0, f16); RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) equivalente.
-- Cabe en GPU consumer: si, en RTX 4090/3090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 12-16 GB solo con Q2_K o Q3_K_S y posible offload a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental), TGI no soporta GGUF directamente.
-- Latencia y throughput estimados: no disponibles. Al ser MoE con ~4B activos, el throughput deberia ser superior al de un denso de 25B, pero no hay mediciones publicadas.
-- Los ficheros mmproj (0,9 GB en Q8_0 y 1,3 GB en f16) anaden VRAM adicional si se usa la entrada multimodal.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~10,7 GB
+  - Q3_K_S: ~12,3 GB
+  - Q3_K_M: ~13,4 GB
+  - Q3_K_L: ~13,9 GB
+  - IQ4_XS: ~14,2 GB
+  - Q4_K_S: ~15,6 GB
+  - Q4_K_M: ~16,9 GB
+  - Q5_K_S: ~18,1 GB
+  - Q5_K_M: ~19,2 GB
+  - Q6_K: ~22,7 GB
+  - Q8_0: ~27,0 GB
+  - Proyector multimodal: ~0,9 GB (Q8_0) o ~1,3 GB (f16)
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; A100 40/80 GB o H100 para Q8_0 y contextos largos; GPUs de 16 GB (RTX 4080, 4070 Ti Super) para Q3_K_M o Q4_K_S con contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con Q4_K_M, Q5_K_M o Q6_K; en GPUs de 16 GB con Q3_K_M o Q4_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp y cualquier motor compatible con GGUF; los ficheros `mmproj` requieren soporte multimodal de llama.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al ser MoE con ~4B activos, el throughput deberia ser superior al de un modelo denso de 25B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| medgemma-2-26B-A4B-it-UNCENSORED-heretic-GGUF | ~25,2 B totales / ~4 B activos | no disponible | health-ai-developer-foundations | GGUF | Version abliterada, multimodal via mmproj |
-| MedGemma 2 26B-A4B-it (original) | ~25,2 B totales / ~4 B activos | no disponible | health-ai-developer-foundations | safetensors | Modelo base sin decensar, con rechazos activos |
-| Gemma 2 27B | 27 B densos | 8.192 tokens | Gemma Terms | safetensors, GGUF | Denso, sin especializacion medica |
-| Meditron 70B | 70 B densos | 4.096 tokens | Llama 2 | safetensors, GGUF | Especializado en medicina, mucho mayor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| medgemma-2-26B-A4B-it-UNCENSORED-heretic (GGUF) | ~25,2B totales / ~4B activos | No disponible | health-ai-developer-foundations | Hugging Face (GGUF) |
+| MedGemma original (familia) | Variable (4B y 27B en la familia) | No disponible | health-ai-developer-foundations | Hugging Face |
+| Gemma 2 27B IT | 27B densos | 8K (segun documentacion publica de Gemma 2) | Gemma Terms of Use | Hugging Face |
+| Llama 3.1 8B Instruct | 8B densos | 128K | Llama 3.1 Community License | Hugging Face |
 
-La comparativa directa con el modelo original MedGemma 2 es la mas relevante: la diferencia principal es la eliminacion de rechazos, a costa de potencial perdida de seguridad. Frente a Gemma 2 27B, la variante MoE ofrece menor coste computacional por token a cambio de especializacion medica y menor contexto documentado. No hay datos de rendimiento para comparar calidad.
+La comparativa se limita a caracteristicas estructurales; no hay datos de benchmarks en la informacion proporcionada para comparar rendimiento real. La principal diferencia frente al MedGemma original es la eliminacion de filtros de rechazo y el formato GGUF listo para inferencia local.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al ser un modelo medico en ingles entrenado probablemente con literatura occidental, puede presentar sesgos hacia poblaciones y practicas clinicas de paises angloparlantes.
-- Riesgo de alucinacion: alto en dominio medico, especialmente tras la abliteracion, que puede reducir la calibracion y aumentar la generacion de contenido plausible pero incorrecto.
-- Limitaciones de contexto o idioma: solo ingles; la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo.
-- Restricciones de licencia: `health-ai-developer-foundations` (terminos de Google) impone condiciones especificas para uso comercial y clinico; es imprescindible revisar el enlace antes de cualquier despliegue en produccion. No es una licencia permisiva tipo Apache o MIT.
-- Caveat critico para produccion: el modelo esta decensado/abliterado, por lo que no aplica filtros de seguridad y puede responder a consultas medicas peligrosas o inapropiadas. No debe usarse en atencion clinica real sin supervision humana y controles adicionales.
-- Al ser una cuantizacion GGUF estatica, la calidad puede degradarse respecto al modelo en f16, especialmente en cuantizaciones Q2_K y Q3_K.
-- No hay informacion sobre el proceso de cuantizacion (imatrix no disponible), lo que puede afectar a la calidad de las cuantizaciones bajas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
+- La variante "uncensored/abliterated" elimina los mecanismos de rechazo del modelo original; puede generar contenido medico peligroso, consejos clinicos incorrectos o respuestas inapropiadas sin advertencia.
+- Riesgo de alucinacion elevado en un dominio donde los errores tienen consecuencias graves; no debe usarse como sustituto de diagnostico o tratamiento profesional.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- La licencia health-ai-developer-foundations impone restricciones de uso; es necesario revisar los terminos en el enlace oficial antes de cualquier despliegue comercial o clinico.
+- La model card no documenta la longitud de contexto, los datos de entrenamiento ni los benchmarks, lo que dificulta evaluar su calidad real.
+- El proceso de abliteration puede degradar capacidades generales del modelo respecto al original.
+- Los ficheros `mmproj` requieren versiones recientes de llama.cpp con soporte multimodal; no todos los motores GGUF los manejan.
+- El tamano del repositorio (184,9 GB) incluye todas las cuantizaciones; descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/medgemma-2-26B-A4B-it-UNCENSORED-heretic-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/medgemma-2-26B-A4B-it-UNCENSORED-heretic-GGUF
 - Modelo base: https://huggingface.co/xtools-at/medgemma-2-26B-A4B-it-UNCENSORED-heretic
-- Pagina de terminos de licencia: https://developers.google.com/health-ai-developer-foundations/terms
-- Pagina de conveniencia del autor: https://hf.tst.eu/model#medgemma-2-26B-A4B-it-UNCENSORED-heretic-GGUF
-- FAQ de peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/medgemma-2-26B-A4B-it-UNCENSORED-heretic-i1-GGUF
+- Pagina de descargas: https://hf.tst.eu/model#medgemma-2-26B-A4B-it-UNCENSORED-heretic-GGUF
+- Licencia: https://developers.google.com/health-ai-developer-foundations/terms
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del autor: https://www.nethype.de/
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

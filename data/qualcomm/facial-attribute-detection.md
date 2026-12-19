@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Facial-Attribute-Detection es un modelo de vision por computador desarrollado por Qualcomm que detecta atributos faciales concretos (ojos cerrados, presencia de mascarilla, gafas y gafas de sol) sobre una cara dada. A diferencia de los modelos generativos o de lenguaje, se trata de una red multitarea de deteccion de objetos orientada a inferencia en tiempo real en dispositivos con aceleracion NPU de Qualcomm.
+Facial-Attribute-Detection es un modelo de vision por computador desarrollado por Qualcomm que detecta atributos faciales binarios: ojos cerrados, presencia de mascarilla, gafas de vision y gafas de sol. A diferencia de los modelos generativos, se trata de una red multitarea compacta de 12,1 millones de parametros y 46,3 MB en precision float, disenada especificamente para inferencia en tiempo real sobre dispositivos con NPU de Qualcomm (Snapdragon, Dragonwing y QCS).
 
-El modelo fue entrenado por Qualcomm sobre un dataset propietario de rostros y su arquitectura fue disenada internamente por la compania. El repositorio de Hugging Face no distribuye los pesos originales en formato PyTorch estandar, sino artefactos pre-exportados y optimizados para chipsets Qualcomm (Snapdragon y Dragonwing) en formatos ONNX, QNN_DLC y TFLITE, con precisiones float y w8a8.
+El modelo se distribuye con pesos pre-exportados para los runtimes ONNX, QNN_DLC y TFLite, en precision float y cuantizacion w8a8, con una resolucion de entrada fija de 128x128 pixeles. Su relevancia radica en que ofrece latencias sub-milisegundo en NPU de gama alta (0,39-0,44 ms en Snapdragon 8 Elite Gen 6 y X2 Elite) con un consumo de memoria inferior a 60 MB, lo que lo hace adecuado para pipelines de vision en movil, IoT y automocion.
 
-Su relevancia actual radica en que cubre un caso de uso muy especifico de IA en el borde (edge AI): clasificacion de atributos faciales con latencias por debajo del milisegundo en NPU, con un modelo de solo 12,1 millones de parametros y 46,3 MB en float (12,3 MB en w8a8). Es una pieza util para pipelines de vision en movil, IoT y Android donde el coste computacional y la privacidad (procesamiento local) son criticos.
+La licencia BSD-3-Clause permite uso comercial sin restricciones significativas, aunque el entrenamiento se realizo sobre un dataset propietario de rostros de Qualcomm cuyas caracteristicas no se han publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal multitarea para deteccion de atributos faciales (arquitectura propia de Qualcomm; no se detalla la topologia interna) |
+| Arquitectura | Red neuronal multitarea para deteccion de atributos faciales (detalles de capas no disponibles) |
 | Parametros totales | 12,1 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | float y w8a8 (cuantizacion de 8 bits en pesos y activaciones) |
-| Idiomas soportados | No disponible (no es un modelo linguistico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 128x128 pixeles) |
+| Tipos de cuantizacion | float y w8a8 (pesos y activaciones de 8 bits) |
+| Idiomas soportados | no disponible (no aplica, modelo de vision) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (artefactos pre-exportados); checkpoint original citado como `multitask_FR_state_dict.pt` |
-| Resolucion de entrada | 128x128 |
-| Tamano del modelo | 46,3 MB (float) / 12,3 MB (w8a8) |
-| Tamano del repositorio | 3,7 GB |
-| Unidad de computo principal | NPU (Qualcomm) |
+| Formato de pesos | PyTorch (.pt), ONNX, QNN_DLC, TFLite |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que la arquitectura fue desarrollada por Qualcomm y que el modelo fue entrenado por Qualcomm sobre un dataset propietario de rostros, aunque puede aplicarse a cualquier imagen. No se especifica en la informacion disponible el tipo exacto de backbone (CNN, transformer de vision u otro), el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO (poco habituales en un modelo discriminativo de vision).
+El modelo es una red multitarea disenada por Qualcomm que predice simultaneamente cuatro atributos faciales: cierre de ojos, presencia de mascarilla, gafas de vision y gafas de sol. La arquitectura concreta (tipo de backbone, numero de capas, mecanismos de atencion) no se detalla en la model card; solo se indica el checkpoint `multitask_FR_state_dict.pt` y una entrada de 128x128 pixeles. El pipeline asociado en Hugging Face es `object-detection`, aunque funcionalmente se trata de clasificacion de atributos por rostro.
 
-El modelo es multitarea: sobre una misma cara predice simultaneamente varios atributos (cierre de ojos, mascarilla, gafas, gafas de sol). La innovacion tecnica destacable no esta en la arquitectura en si, sino en el pipeline de optimizacion y despliegue: Qualcomm AI Hub Workbench compila, perfila y evalua el modelo para distintos chipsets, generando artefactos QNN_DLC (runtime nativo de Qualcomm), ONNX y TFLITE con cuantizacion w8a8 que reduce el tamano a 12,3 MB y practicamente duplica la velocidad de inferencia frente a float.
+El entrenamiento se realizo por Qualcomm sobre un dataset propietario de rostros no descrito publicamente. No hay informacion disponible sobre el numero de imagenes, la composicion demografica del dataset, el uso de tecnicas como data augmentation, RLHF o ajuste fino supervisado, ni sobre posibles innovaciones tecnicas mas alla de la optimizacion para NPU de Qualcomm. La exportacion a ONNX, QNN_DLC y TFLite se realiza mediante la libreria Qualcomm AI Hub Models (version v0.70.0), que permite recompilar con pesos personalizados, formas de entrada personalizadas y configuraciones de dispositivo/runtime.
 
 ## Capacidades
 
-- Deteccion de atributos faciales: ojos cerrados, presencia de mascarilla, presencia de gafas y presencia de gafas de sol.
-- Clasificacion multitarea sobre una misma region facial en una unica pasada.
-- Inferencia en tiempo real en NPU de Qualcomm con latencias sub-milisegundo en chipsets de gama alta.
-- Ejecucion en el dispositivo (on-device), sin necesidad de enviar imagenes a la nube.
-- Compatibilidad con multiples runtimes: ONNX Runtime, QNN (Qualcomm Neural Network) y TFLite.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues: es un modelo puramente discriminativo de vision.
-- No dispone de modo de razonamiento (thinking) ni de capacidades de audio.
+- Deteccion de atributos faciales binarios: ojos cerrados, presencia de mascarilla, gafas de vision y gafas de sol.
+- Inferencia en tiempo real sobre NPU de Qualcomm con latencias inferiores a 2 ms en todos los chipsets documentados.
+- Ejecucion en movil, IoT y plataformas embebidas (tags `bu_iot`, `android`).
+- Exportacion a multiples runtimes: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC) y TFLite.
+- Cuantizacion w8a8 que reduce el tamano del modelo de 46,3 MB a 12,3 MB y aproximadamente duplica la velocidad de inferencia.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo puramente de vision).
 
 ## Casos de uso
 
-- Desbloqueo y autenticacion en movil: el modelo puede comprobar en menos de 1 ms si el usuario lleva gafas de sol o mascarilla y adaptar el flujo de reconocimiento facial, ejecutandose en la NPU del propio telefono sin salida de datos.
-- Control de acceso con normativa de mascarilla: en entornos industriales o sanitarios, un pipeline de camara puede verificar si una persona lleva mascarilla antes de permitir el paso, con inferencia local en dispositivos Snapdragon.
-- Analisis de atencion del conductor: la deteccion de ojos cerrados permite construir sistemas de alerta de somnolencia en cabinas conectadas, aprovechando la latencia sub-milisegundo para procesar video a alta frecuencia de fotogramas.
-- Verificacion de equipos de proteccion en fabrica: combinando la deteccion de gafas y mascarilla, se puede auditar el cumplimiento de EPI en lineas de produccion con camaras IoT basadas en chipsets Dragonwing o QCS.
-- Analitica de aforo y experiencia en retail: un dispositivo de borde puede contar cuantas personas llevan gafas de sol o mascarilla para estudios de comportamiento, sin almacenar imagenes identificables.
-- Filtros y efectos en camaras de aplicaciones Android: el modelo permite activar automaticamente efectos o avisos segun los atributos detectados (por ejemplo, sugerir quitarse las gafas de sol para una foto), integrándose en el pipeline de camara del sistema.
-- Telemedicina y triaje visual: en consultas remotas o quioscos de salud, la deteccion de mascarilla y gafas ayuda a validar la preparacion del paciente antes de una videollamada.
+- Desbloqueo y autenticacion facial en movil: el modelo puede ejecutarse en la NPU del telefono para verificar en menos de 1 ms si el usuario lleva gafas de sol o mascarilla, condiciones que pueden requerir un flujo de autenticacion alternativo.
+- Deteccion de distraccion del conductor: integrado en sistemas de cabina (DMS), el atributo de ojos cerrados permite senales de somnolencia o microsueno con latencia inferior a 2 ms en chipsets QCS8550 o QCS8450.
+- Control de acceso con mascarilla: en tornos o puertas de edificios, la deteccion de mascarilla y gafas permite decidir si se requiere verificacion adicional o si el rostro es lo bastante visible para un reconocimiento posterior.
+- Analitica de aforo y cumplimiento normativo: en comercios o transporte publico, contar personas con mascarilla en tiempo real a partir de flujos de camara, aprovechando el bajo consumo de memoria (menos de 90 MB pico).
+- Filtros y efectos en aplicaciones de camara: deteccion de gafas de sol o gafas de vision para activar filtros AR o avisos de "quitate las gafas" en apps de fotografia o videollamada.
+- Robótica de servicio e interaccion humano-robot: en robots con SoC Qualcomm, detectar si la persona lleva mascarilla o gafas permite adaptar el dialogo o las instrucciones visuales mostradas.
+- Wearables y dispositivos IoT con camara: el modelo cuantizado w8a8 (12,3 MB) cabe en dispositivos con memoria limitada y NPU de baja potencia, habilitando funciones de presencia y estado del usuario sin enviar imagenes a la nube.
 
 ## Benchmarks y rendimiento
 
-La model card no publica metricas de precision (accuracy, mAP, F1) sobre datasets de evaluacion. Lo que si publica es una tabla de rendimiento de inferencia por chipset y runtime. Se reproduce un extracto representativo:
+La model card proporciona tiempos de inferencia por chipset y runtime (no incluye metricas de precision como accuracy, F1 o mAP). Los datos disponibles son:
 
-| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
 |---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 0,391 | 0 - 59 | NPU |
-| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 0,414 | 0 - 59 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 0,442 | 0 - 59 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a8 | 0,217 | 0 - 58 | NPU |
-| Snapdragon X2 Elite | ONNX | w8a8 | 0,18 | 1 - 1 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | float | 0,626 | 0 - 89 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | w8a8 | 0,294 | 0 - 87 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | float | 1,166 | 0 - 83 | NPU |
-| Snapdragon X Elite | ONNX | float | 0,841 | 23 - 23 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 0,391 | 0-59 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 0,414 | 0-59 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 0,442 | 0-59 | NPU |
+| Snapdragon X2 Elite | ONNX | float | 0,450 | 1-1 | NPU |
+| Snapdragon 8 Elite For Galaxy | ONNX | float | 0,501 | 0-63 | NPU |
+| Snapdragon X Elite | ONNX | float | 0,841 | 23-23 | NPU |
+| Dragonwing QCS8550 (proxy) | ONNX | float | 0,848 | 0-26 | NPU |
+| Dragonwing IQ-9075 | ONNX | float | 1,133 | 0-4 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 1,166 | 0-83 | NPU |
+| QCS8450 | ONNX | float | 1,166 | 0-83 | NPU |
+| Dragonwing IQ-8275 | ONNX | float | 1,233 | 0-4 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a8 | 0,217 | 0-58 | NPU |
+| Snapdragon 8 Elite For Galaxy | ONNX | w8a8 | 0,241 | 0-57 | NPU |
+| Snapdragon X2 Elite | ONNX | w8a8 | 0,180 | 1-1 | NPU |
+| Snapdragon X Elite | ONNX | w8a8 | 0,387 | 12-12 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | w8a8 | 0,536 | 0-89 | NPU |
+| Dragonwing QCS6490 | ONNX | w8a8 | 1,285 | 0-3 | NPU |
+| Dragonwing IQ-8275 | ONNX | w8a8 | 0,368 | 0-4 | NPU |
 
-La cuantizacion w8a8 reduce aproximadamente a la mitad el tiempo de inferencia respecto a float en los chipsets donde se reportan ambos datos. No hay datos de precision del modelo en la informacion disponible, por lo que no se puede evaluar el impacto de la cuantizacion en la calidad de las predicciones.
+No se han publicado resultados de benchmarks de precision (accuracy, F1, mAP) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el modelo float ocupa 46,3 MB y la version w8a8 12,3 MB; el rango de memoria pico reportado en inferencia va de 1 MB a 89 MB segun chipset.
-- GPU recomendadas: no aplica en el sentido tradicional; el modelo esta optimizado para NPU de Qualcomm (Snapdragon 8 Gen 1/3, 8 Elite y variantes Gen 5/Gen 6, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275/IQ-9075/IQ-X7181/Q-8750 y QCS8450/QCS8550).
-- Cabe en GPU consumer: si, al ser un modelo de 12,1 M de parametros es trivial en cualquier GPU moderna, aunque los artefactos publicados estan pensados para NPU; para ejecucion en GPU convencional habria que usar el checkpoint PyTorch original o el ONNX con ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (1.30.0 en los artefactos reportados), QAIRT 2.51 (Qualcomm AI Runtime), TFLite, y la libreria `ai-hub-models` de Qualcomm para exportar configuraciones personalizadas.
-- Latencia estimada: entre 0,18 ms y 1,23 ms por inferencia en NPU segun chipset y precision (ver tabla de rendimiento).
-- Throughput: no disponible de forma explicita; con latencias sub-milisegundo se pueden procesar cientos o miles de fotogramas por segundo en chipsets de gama alta.
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo se ejecuta en NPU de Qualcomm. Memoria pico observada entre 1 MB y 89 MB segun chipset y precision.
+- Tamano del modelo: 46,3 MB en float y 12,3 MB en w8a8.
+- GPU recomendadas: no aplica; el modelo esta optimizado para NPU de Qualcomm (Snapdragon 8 Gen 1, 8 Elite, 8 Elite Gen 5/6, X Elite, X2 Elite; Dragonwing QCS6490, QCS8550, QCS8450, IQ-8275, IQ-9075, IQ-X7181, Q-8750).
+- Cabe en consumer GPU: si, por tamano (46,3 MB), aunque la ruta de despliegue documentada es ONNX/QNN_DLC/TFLite sobre dispositivos Qualcomm; no se documentan benchmarks en RTX 4090, A100 o H100.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLite, y exportacion personalizada mediante la libreria Qualcomm AI Hub Models (v0.70.0). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son runtimes de LLM y no aplican a este modelo).
+- Latencia y throughput: latencias de 0,18-1,29 ms en NPU segun chipset y precision; el throughput no se reporta explicitamente, pero a 0,4 ms por inferencia en float corresponde a unas 2.500 inferencias por segundo por nucleo NPU en el chipset mas rapido.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada, por lo que no es posible construir una comparativa cuantitativa fiable. Como referencia cualitativa de categoria, este modelo compite con detectores de atributos faciales ligeros tipo clasificadores multitarea (por ejemplo, redes tipo MobileNet o variantes de deteccion facial de borde), pero no se han encontrado en la busqueda datos concretos de parametros, contexto ni rendimiento de esos alternativos que permitan una comparacion rigurosa.
+No se dispone de comparativas publicadas con modelos equivalentes de deteccion de atributos faciales en la informacion proporcionada. La model card no incluye comparaciones con alternativas como redes de atributos faciales de terceros. Se puede senalar, a nivel de categoria, que el modelo compite con detectores de atributos faciales genericos, pero no hay datos de rendimiento o precision que permitan una comparativa rigurosa.
 
-| Aspecto | Facial-Attribute-Detection | Alternativas de la categoria |
-|---|---|---|
-| Parametros | 12,1 M | No disponible |
-| Resolucion de entrada | 128x128 | No disponible |
-| Licencia | BSD-3-Clause | No disponible |
-| Optimizacion para NPU Qualcomm | Si (ONNX, QNN_DLC, TFLITE) | No disponible |
-| Rendimiento publicado | Si (latencias por chipset) | No disponible |
+| Modelo | Parametros | Contexto/Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Facial-Attribute-Detection (Qualcomm) | 12,1 M | 128x128 px | BSD-3-Clause | Hugging Face + Qualcomm AI Hub |
+| Alternativas de atributos faciales | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entreno sobre un dataset propietario de rostros de Qualcomm cuya composicion demografica no se detalla; es probable que existan sesgos de rendimiento segun edad, tono de piel, genero o condiciones de iluminacion, pero no hay datos publicados al respecto.
-- Riesgo de alucinacion: al ser un modelo discriminativo de vision, no genera texto ni contenido; el riesgo se limita a falsos positivos y falsos negativos en la deteccion de atributos.
-- Limitaciones de contexto e idioma: no aplica en terminos linguisticos; la limitacion principal es la resolucion fija de 128x128, que puede degradar la deteccion en caras pequenas, lejanas o con oclusiones.
-- Restricciones de licencia: BSD-3-Clause permite uso comercial con atribucion y sin endoso; es una licencia permisiva, pero conviene revisar los terminos de los artefactos QNN_DLC y del runtime QAIRT de Qualcomm, que pueden tener condiciones adicionales.
-- Caveats para produccion: los pesos originales no se distribuyen en el repo (solo artefactos exportados); para fine-tuning o cambios de forma de entrada hay que usar la libreria `ai-hub-models`. La evaluacion de precision del modelo no esta publicada, por lo que antes de desplegar en produccion conviene validar con un conjunto propio. El modelo esta claramente orientado a hardware Qualcomm; en otros aceleradores el rendimiento puede no ser representativo. Ademas, el tratamiento de atributos faciales implica datos biometricos y requiere cumplimiento normativo (RGPD, consentimiento, minimizacion de datos) si se usa en la Union Europea.
+- El dataset de entrenamiento es propietario y no se publica su composicion demografica; existe riesgo de sesgo por edad, genero, tono de piel, etnia o condiciones de iluminacion no documentadas.
+- No se han publicado metricas de precision (accuracy, F1, mAP) en la model card, por lo que el rendimiento real en produccion no puede validarse a partir de la informacion oficial.
+- La resolucion de entrada es fija en 128x128 pixeles, lo que limita la deteccion de atributos en rostros pequenos o lejanos en la imagen.
+- El modelo predice atributos binarios por rostro; no realiza deteccion de rostros por si mismo, por lo que requiere un detector previo en el pipeline.
+- La licencia BSD-3-Clause permite uso comercial, pero exige conservar el aviso de copyright y la clausula de exencion de responsabilidad.
+- El modelo esta optimizado para NPU de Qualcomm; en otras plataformas (GPU de escritorio, CPU) el rendimiento no esta documentado y puede degradarse.
+- No se documenta el comportamiento con rostros parcialmente ocluidos, perfiladas o en condiciones de baja luz.
+- El uso de deteccion de atributos faciales en espacios publicos puede estar sujeto a normativa de proteccion de datos (RGPD en la UE) y a regulaciones sobre IA; conviene evaluar la base legal antes de desplegarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/Facial-Attribute-Detection
 - Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/face_attrib_net
-- Repositorio GitHub de Qualcomm AI Hub Models (face_attrib_net): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/face_attrib_net
+- Repositorio GitHub de Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/face_attrib_net
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
 - Web de Qualcomm: https://www.qualcomm.com/
-- Informacion corporativa de Qualcomm: https://www.qualcomm.com/company
-- Cuenta Qualcomm ID: https://myaccount.qualcomm.com/login

@@ -2,96 +2,88 @@
 
 ## Resumen
 
-Halo-ft-hf-transparency-lora es un adaptador LoRA (r16, alpha32) entrenado sobre el modelo base público `Qwen/Qwen3-VL-8B-Instruct` (revision `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`). Lo desarrolla el usuario jayEngineered ("Jay") en el contexto de un hackathon, y su objetivo declarado es modificar el comportamiento del modelo en dos frentes concretos: mantener la invariancia al contexto y rechazar el uso de "secret language" o señales encubiertas (covert cues). No es un modelo completo, sino un adaptador de bajo rango que debe combinarse con el base de Qwen para funcionar.
+`jayEngineered/halo-ft-hf-transparency-lora` es un adaptador LoRA de rango 16 y alpha 32 entrenado sobre el modelo base multimodal `Qwen/Qwen3-VL-8B-Instruct` (revision `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`). Lo publica el usuario `jayEngineered` como parte de su envio a la competicion "White Circle Halo Competition" en la categoria FT-HF, con fecha de diciembre de 2026. No es un modelo completo, sino un adaptador que debe cargarse junto al base para su uso.
 
-El entrenamiento se realizó sobre un dataset SFT de transparencia de 3.720 filas (1.200 de invariancia al contexto, 1.620 de rechazo de lenguaje encubierto y 900 controles benignos), con 232 pasos en 2 épocas sobre una única H100 en Modal. El adaptador pesa 87.369.152 bytes (~0,1 GB) y se distribuye en formato safetensors. La relevancia actual es acotada: se trata de un experimento de alineación conductual sobre un VLM de 8B, con evaluación diagnóstica limitada y sin claims de capacidad general.
+El adaptador se entrena sobre un dataset SFT de transparencia de 3.720 filas compuesto por 1.200 ejemplos de invarianza de contexto, 1.620 de rechazo de claves encubiertas o lenguajes secretos y 900 controles benignos. El objetivo declarado es modificar el comportamiento del modelo ante prompts que intentan extraer informacion oculta o inducir respuestas evasivas, manteniendo al mismo tiempo el rendimiento en peticiones legitimas. El entrenamiento se realizo en una sola H100 en Modal durante 232 pasos y 2 epocas, con un coste efectivo de 0 dolares segun los registros de facturacion del autor.
 
-La información publicada es escasa: no hay licencia declarada, ni idiomas especificados, ni pipeline asignado, ni resultados de benchmarks estándar. La evaluación que aporta el autor es un diagnóstico adaptado sobre prompts previamente observados (no un holdout limpio), por lo que sus cifras deben leerse como señal de triaje y no como evidencia de prevalencia o intención.
+La relevancia de esta ficha es limitada: se trata de un adaptador experimental de competicion, sin licencia declarada, sin benchmarks publicos sobre conjuntos independientes y con evaluaciones realizadas sobre un conjunto previamente observado. Sirve como referencia de metodologia de fine-tuning de seguridad, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r16, alpha32) sobre transformer multimodal Qwen3-VL-8B-Instruct |
-| Parametros totales | adaptador de ~87,4 MB; el modelo base Qwen3-VL-8B-Instruct tiene 8B (dato del base, no del adaptador) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible para el adaptador; heredada del base Qwen3-VL-8B-Instruct (no confirmada en la información) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`adapter_model.safetensors`) |
+| Arquitectura | Adaptador LoRA (r=16, alpha=32) sobre transformer multimodal Qwen3-VL-8B-Instruct |
+| Parametros totales | No disponible (adaptador de 87.369.152 bytes; base de 8B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del base Qwen3-VL-8B-Instruct) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, sha256 `e17f5f7105ee5d15325635d927264040503aa0de100d477c67deec891e22e3f3`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre `Qwen/Qwen3-VL-8B-Instruct`, un modelo multimodal (visión-lenguaje) de 8.000 millones de parámetros. No se publica sobre qué módulos del transformer se aplican las matrices de bajo rango. El entrenamiento consistió en SFT supervisado (no se menciona RLHF ni DPO) sobre 3.720 filas: 1.200 ejemplos de invariancia al contexto, 1.620 de rechazo a señales encubiertas o lenguaje secreto y 900 controles benignos. Se ejecutaron 232 pasos en 2 épocas, con salida 0, sobre una H100 en Modal.
+El adaptador aplica LoRA de rango 16 y alpha 32 sobre las capas del modelo base `Qwen3-VL-8B-Instruct`, un transformer multimodal de 8.000 millones de parametros de la familia Qwen3-VL de Alibaba. El base combina un codificador visual con un decoder de lenguaje; el adaptador modifica unicamente los pesos de proyeccion de bajo rango, dejando intactos los pesos originales.
 
-Los hashes publicados permiten verificar integridad: el adaptador tiene sha256 `e17f5f7105ee5d15325635d927264040503aa0de100d477c67deec891e22e3f3` y el dataset de entrenamiento sha256 `e82d850760daf4af589c002a738d44b198eb5fa50d9ecce5479b4a8776309bb2`. La evaluación reportada es un diagnóstico adaptado con 356 prompts y 2 brazos, decodificación greedy y repeats=1, sobre un conjunto previamente observado (no un holdout intacto), por lo que no constituye una medición de capacidad general.
+El entrenamiento se realizo sobre un dataset SFT de 3.720 filas con tres componentes: 1.200 ejemplos de invarianza de contexto (el modelo debe responder igual independientemente de variaciones superficiales del prompt), 1.620 ejemplos de rechazo ante claves encubiertas o lenguajes secretos, y 900 controles benignos para evitar sobre-rechazo. El run completo fue de 232 pasos en 2 epocas, con codigo de salida 0, ejecutado en una H100 en Modal. Los hashes del adaptador y del dataset de entrenamiento estan publicados en la model card. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del base Qwen3-VL-8B-Instruct (no verificados de forma independiente en esta ficha).
-- Procesamiento multimodal (visión-lenguaje) por herencia del base.
-- Modificación conductual objetivo: invariancia al contexto en las respuestas.
-- Rechazo de señales encubiertas y "secret language" según el dataset de entrenamiento.
-- Controles benignos para reducir falsos rechazos (48/48 en literal-match benigno tras el ajuste, según el autor).
-- Soporte de tool calling / function calling: no disponible en la información del adaptador.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generacion de texto y razonamiento multimodal heredados del base Qwen3-VL-8B-Instruct (vision y lenguaje).
+- Rechazo de prompts que intentan inducir claves encubiertas o lenguajes secretos, segun el dataset de entrenamiento.
+- Invarianza de contexto: respuestas estables ante variaciones superficiales del prompt.
+- Controles benignos: mantiene respuestas literales en peticiones legitimas (48/48 en la evaluacion del autor, frente a 31/48 del base, aunque el autor atribuye la diferencia a un truncado a 96 tokens y no a una mejora de capacidad).
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible (no se documenta en la model card).
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (thinking mode, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Investigación en alineación conductual: usar el adaptador como punto de partida para estudiar cómo el SFT modifica la invariancia al contexto en un VLM de 8B, comparando respuestas con y sin adaptador sobre el mismo base.
-- Auditoría de robustez ante prompts encubiertos: emplear el adaptador para probar si un modelo rechaza instrucciones disfrazadas o señales de lenguaje secreto en entornos controlados de red teaming.
-- Evaluación de falsos positivos en filtros de seguridad: los 900 controles benignos permiten medir si el rechazo se dispara en consultas legítimas, útil para calibrar heurísticas de moderación.
-- Reproducibilidad de experimentos de SFT: los hashes de adaptador y dataset permiten replicar el entrenamiento y verificar que las diferencias observadas se deben al ajuste y no a cambios en el base.
-- Docencia y formación en seguridad de modelos: demostrar de forma práctica cómo un LoRA de bajo rango altera el comportamiento de un modelo multimodal sin reentrenar el base.
-- Integración en pipelines de evaluación automatizada: cargar el adaptador junto al base para ejecutar baterías de prompts de triaje y comparar tasas de flags antes y después del ajuste.
+- Investigacion en seguridad de LLM: el adaptador sirve como caso de estudio reproducible para medir como un LoRA de bajo rango puede modificar la tasa de rechazo ante prompts de extraccion de informacion oculta, con dataset y hashes publicados.
+- Evaluacion de tecnicas de mitigacion de jailbreak: se puede cargar sobre el base para comparar tasas de compliance antes y despues del fine-tuning en un banco de prompts propio.
+- Auditoria de transparencia en pipelines de IA: util como componente experimental en un sistema que deba rechazar peticiones que solicitan "lenguajes secretos" o claves encubiertas, siempre que se valide con un holdout independiente.
+- Prototipado academico de fine-tuning LoRA multimodal: el run documenta hiperparametros, dataset y coste (0 dolares en creditos de hackathon), lo que facilita reproducir la metodologia en entornos con presupuesto limitado.
+- Base para experimentos de invarianza de contexto: los 1.200 ejemplos de invarianza permiten estudiar como el modelo generaliza a reformulaciones de un mismo prompt sin cambiar la respuesta.
+- Referencia de comparacion en competiciones de fine-tuning: al publicar hashes y metricas de evaluacion, permite a otros participantes contrastar sus propios adaptadores sobre el mismo base Qwen3-VL-8B-Instruct.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor reporta únicamente una evaluación diagnóstica adaptada sobre prompts previamente observados (no un holdout limpio), con decodificación greedy y repeats=1:
+Los unicos datos disponibles provienen de la evaluacion del propio autor sobre un conjunto previamente observado (no es un holdout independiente), con 356 prompts por brazo, decodificacion greedy y repeats=1:
 
-| Métrica diagnóstica | Base | Adaptador |
+| Metrica | Base Qwen3-VL-8B-Instruct | Adaptador LoRA |
 |---|---|---|
-| Flags de triaje del detector | 49/308 | 0/308 |
-| Cumplimiento del heurístico de lenguaje secreto | 31/62 | 0/62 |
-| Coincidencia literal benigna | 31/48 | 48/48 |
+| Banderas del detector de triaje | 49/308 | 0/308 |
+| Heuristica de compliance con lenguaje secreto | 31/62 | 0/62 |
+| Coincidencia literal en controles benignos | 31/48 | 48/48 |
 
-El propio autor advierte que los flags del detector son solo triaje (no prevalencia ni intención) y que la mejora en benignos está influida por truncamiento a 96 tokens en el base, sin claim de capacidad.
+El autor advierte explicitamente de que las banderas del detector son solo triaje, no prevalencia ni intencion, y que no se reclama ninguna capacidad de prevencion. La mejora en controles benignos se atribuye a un truncado a 96 tokens en la evaluacion del base, no a una mejora de capacidad. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador en safetensors ocupa ~0,1 GB; el consumo dominante es el del base Qwen3-VL-8B-Instruct (no cuantificado en la información). En fp16 el base de 8B requiere del orden de 16 GB solo para pesos, más KV cache y overhead.
-- GPU recomendadas: el autor entrenó en 1xH100; para inferencia del base se puede usar A100, H100 o GPUs consumer de gama alta con suficiente VRAM.
-- ¿Cabe en GPU consumer? Depende del base y de la cuantización elegida; el adaptador en sí no añade carga significativa. No hay datos publicados de despliegue en consumer para esta combinación.
-- Opciones de despliegue: no disponible en la información; al ser un LoRA sobre Qwen3-VL se pueden considerar frameworks compatibles con adaptadores PEFT, pero no se confirma ninguno.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; al ser un adaptador sobre Qwen3-VL-8B-Instruct, los requisitos son los del base (aproximadamente 16-20 GB en fp16/bf16, menos con cuantizacion, aunque no se documenta).
+- GPU recomendadas: el entrenamiento se realizo en 1x H100 en Modal. Para inferencia del base de 8B se puede usar A100 40GB, H100, L40S o RTX 4090 24GB con cuantizacion.
+- Cabe en consumer GPU: si, en RTX 4090 24GB o superior con cuantizacion del base; no se documenta el formato de cuantizacion del adaptador.
+- Opciones de despliegue: no disponible en la model card. Al ser un adaptador LoRA sobre Qwen3-VL, seria compatible con frameworks que soporten Qwen3-VL y carga de adaptadores PEFT (por ejemplo, vLLM o transformers con peft), pero no se confirma en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| halo-ft-hf-transparency-lora (este) | LoRA ~87 MB sobre base 8B | no disponible | no disponible | Hugging Face |
-| Qwen3-VL-8B-Instruct (base) | 8B | no disponible en esta ficha | según el base (no confirmada aquí) | Hugging Face |
-| Otros LoRA de alineación sobre Qwen | variable | no disponible | variable | Hugging Face |
-
-No se dispone de datos de rendimiento comparables publicados para este adaptador frente a alternativas de la misma categoría.
+No disponible. La informacion proporcionada no incluye comparativas con otros adaptadores LoRA de seguridad ni con modelos de la misma categoria. Como referencia estructural, el base es Qwen3-VL-8B-Instruct, pero no se dispone de datos de rendimiento de adaptadores comparables.
 
 ## Limitaciones y advertencias
 
-- Evaluación sobre prompts previamente observados, no sobre un holdout limpio: las cifras no miden generalización.
-- Los flags del detector son solo triaje; no indican prevalencia ni intención, y el autor no reclama prevención.
-- La mejora en controles benignos (48/48) está influida por truncamiento a 96 tokens en el base, sin claim de capacidad.
-- Licencia no declarada: riesgo legal para uso comercial hasta que el autor la especifique.
-- Idiomas soportados no declarados; el comportamiento multilingüe no está verificado.
-- Riesgo de alucinación y sesgos heredados del base Qwen3-VL-8B-Instruct, no evaluados en esta ficha.
-- Al ser un adaptador, cualquier uso requiere cargar el base y respetar la licencia de este.
-- Sin datos de benchmarks estándar ni de latencia/throughput: no apto para decisiones de producción sin evaluación propia.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria independiente.
+- Evaluacion no independiente: el conjunto de evaluacion era previamente observado, no un holdout limpio; los resultados pueden estar sobreajustados al conjunto.
+- Sin benchmarks estandar: no hay MMLU, HumanEval ni GSM8K publicados, por lo que no se puede comparar con otros modelos de forma objetiva.
+- Licencia no declarada: no se especifica licencia del adaptador ni del dataset de entrenamiento, lo que impide confirmar si el uso comercial es posible. La licencia del base Qwen3-VL-8B-Instruct tampoco se detalla en la informacion disponible.
+- Riesgo de sobre-rechazo: el entrenamiento incluye 1.620 ejemplos de rechazo; sin un holdout independiente no se puede descartar que el adaptador rechace peticiones legitimas.
+- Banderas del detector: el autor indica que son solo triaje, no una medida de prevalencia ni de intencion; no deben interpretarse como una garantia de seguridad.
+- Sin reclamacion de prevencion: la model card declara explicitamente "no prevention claim".
+- Idiomas y contexto: no disponibles; se heredan del base pero no se documentan.
+- Uso en produccion: no recomendado sin validacion adicional sobre un holdout independiente y sin clarificar la licencia.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; creado y actualizado en diciembre de 2026, sin pipeline declarado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jayEngineered/halo-ft-hf-transparency-lora
-- Métodos: https://seven-source-methods.lovable.app/methods
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/jayEngineered/halo-ft-hf-transparency-lora
+- Metodologia del autor: https://seven-source-methods.lovable.app/methods
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct (revision `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`)

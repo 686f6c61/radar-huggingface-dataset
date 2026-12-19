@@ -5,7 +5,7 @@
   "author": "tyche-space",
   "url": "https://huggingface.co/tyche-space/tyche-1",
   "created_at": "2026-12-16T23:51:24.000Z",
-  "updated_at": "2026-12-17T01:53:25.000Z",
+  "updated_at": "2026-12-18T18:23:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 89,
+  "downloads_30d": 132,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",

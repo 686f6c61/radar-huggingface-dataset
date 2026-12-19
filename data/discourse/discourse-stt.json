@@ -104,29 +104,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Discourse | One platform. Any community.",
-      "url": "https://www.discourse.org/",
-      "snippet": "Don't just take our word for it—explore thousands of thriving communities built on Discourse, from open source projects to game …"
+      "title": "Discourse STT models - Hugging Face",
+      "url": "https://huggingface.co/Discourse/Discourse-STT",
+      "snippet": "Discourse STT models Speech-to-text models for live captions and transcripts in Discourse 's voice plugin. They run entirely in the …Read more"
     },
     {
-      "title": "DISCOURSE | English meaning - Cambridge Dictionary",
-      "url": "https://dictionary.cambridge.org/dictionary/english/discourse",
-      "snippet": "DISCOURSE definition: 1. the use of language to communicate in speech or writing, or an example of this: 2. discussion…. Learn more."
+      "title": "Discourse AI - Plugin - Discourse Meta",
+      "url": "https://meta.discourse.org/t/discourse-ai/259214",
+      "snippet": "Nov 26, 2026 · Discover Discourse AI: AI Powered tools for community. Semantic Search Suggestions, Sentiment Analysis, Toxicity …Read more"
     },
     {
-      "title": "DISCOURSE | 意味, Cambridge 英語辞書での定義",
-      "url": "https://dictionary.cambridge.org/ja/dictionary/english/discourse",
-      "snippet": "This paper considers ways in which a detailed understanding of classroom discourse can be achieved through the use of reflective …"
+      "title": "Discourse AI Features",
+      "url": "https://www.discourse.org/ai",
+      "snippet": "Craft the perfect AI helpers with customizable system prompts, response parameters, and powerful tools that can search your forum, …Read more"
     },
     {
-      "title": "Discourse — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Discourse",
-      "snippet": "Discourse est un logiciel libre pour forum de discussions qui intègre un système de liste de diffusion. Le projet fut fondé en 2013 par …"
-    },
-    {
-      "title": "GitHub - discourse/discourse: A platform for community discussion.",
-      "url": "https://github.com/discourse/discourse",
-      "snippet": "Discourse is a 100% open-source community platform for those who want complete control over how and where their site is run. Our …"
+      "title": "Discourse AI - Large Language Model (LLM) settings page",
+      "url": "https://meta.discourse.org/t/discourse-ai-large-language-model-llm-settings-page/319903",
+      "snippet": "Aug 2, 2024 · The discussion introduces the Discourse AI LLM settings page, an administrative interface for managing Large …Read more"
     }
   ]
 }

@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Fongbe Tonal Whisper INT8 es un modelo de reconocimiento automatico del habla (ASR) especializado en fongbe (`fon`), una lengua tonal hablada en Benin, desarrollado por el usuario heartandkarma. Se trata de un ajuste fino completo (no LoRA) del modelo `openai/whisper-base` sobre el corpus CC-BY-4.0 `JaimeMaLangue/JML-fon-speech-v1`, que emplea una ortografia tonal validada por linguistas. El resultado se ha fusionado y convertido a CTranslate2 en cuantizacion INT8 para cumplir las reglas de frugalidad del concurso Zindi "Frugal Tonal ASR for Fongbe".
+Fongbe Tonal ASR es un modelo de reconocimiento automático del habla (ASR) para fongbe (`fon`), lengua tonal hablada en Benín, desarrollado por el usuario `heartandkarma`. Se trata de un ajuste fino completo (full fine-tune, no LoRA ni encoder congelado) del checkpoint `openai/whisper-base`, entrenado sobre el corpus CC-BY-4.0 `JaimeMaLangue/JML-fon-speech-v1` (93 488 enunciados, 196,5 h, 685 hablantes) y convertido posteriormente a CTranslate2 en cuantización INT8.
 
-El modelo resuelve un problema concreto: no existe token de idioma `fon` en Whisper, y las lenguas tonales de bajos recursos suelen quedar mal cubiertas por los modelos genericos. Aqui se usa un prefijo fijo con el token `<|fr|>` (el frances se elige porque el texto fongbe incorpora prestamos franceses e ingleses en su ortografia original) y se enmascara la perdida en esas posiciones durante el entrenamiento.
+El modelo está diseñado para un escenario de "frugalidad" extrema: debe ejecutarse en un único hilo de CPU, sin conexión y con un presupuesto de memoria y disco muy ajustado (80,9 MB de pesos, RTF 0,296, pico de RSS 465,58 MB). Es relevante porque el fongbe es una lengua de bajos recursos con ortografía tonal validada por lingüistas (`á à ǎ â ā`, `ɖ ɛ ɔ`) y porque el modelo conserva las marcas de tono en la transcripción, algo que los modelos Whisper genéricos no hacen.
 
-La relevancia actual reside en su perfil de despliegue: 80,9 MB de pesos, RTF de 0,296 en un solo hilo de CPU y un pico de RSS de 465,58 MB, lo que lo hace viable en entornos offline y con hardware muy limitado. Con 0 descargas y 0 likes en el momento de la consulta, es un checkpoint reciente y de nicho, pero con metricas reproducibles y un pipeline de evaluacion documentado.
+No se reclama estado del arte: el autor documenta de forma explícita que un baseline público (`finanfa-tech/finanfa-fon-asr-v6`, whisper-small) obtiene mejor WER (0,1750 frente a 0,5057), pero con tres veces más pesos y un RTF de 0,813.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper base), convertido a CTranslate2 |
-| Parametros totales | no disponible (derivado de whisper-base) |
+| Arquitectura | Whisper (transformer encoder-decoder) base, ajustado y convertido a CTranslate2 |
+| Parametros totales | no disponible (derivado de `openai/whisper-base`, ~74 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper base, 30 s) |
-| Tipos de cuantizacion | INT8 (CTranslate2); checkpoint fp32 en `merged_hf/` |
-| Idiomas soportados | fongbe (`fon`), decodificado con token de idioma `fr` |
+| Longitud de contexto | no disponible (ventana de audio Whisper estándar de 30 s) |
+| Tipos de cuantizacion | INT8 (CTranslate2); checkpoint fusionado en fp32 para re-exportación |
+| Idiomas soportados | fongbe (`fon`); decodificación con token de idioma `fr` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (CTranslate2, INT8) y checkpoint HF fp32 |
+| Formato de pesos | CTranslate2 (directorio `ct2_int8/`), safetensors en `merged_hf/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-base`, un transformer encoder-decoder con atencion estandar. El ajuste fino es completo (todos los pesos, no encoder congelado) sobre el corpus `JaimeMaLangue/JML-fon-speech-v1`, que contiene 93.488 enunciados de entrenamiento (196,5 h, 685 hablantes) con ortografia tonal validada (`á à ǎ â ā`, `ɖ ɛ ɔ`). El conjunto de validacion es disjunto por hablante: 3.019 enunciados, 6,13 h y 28 hablantes que nunca aparecen en entrenamiento.
+El modelo parte de `openai/whisper-base`, un transformer encoder-decoder con ventana de audio de 30 segundos. El ajuste fino fue completo (todos los pesos, no solo LoRA ni encoder congelado) sobre el corpus `JaimeMaLangue/JML-fon-speech-v1`, con 93 488 enunciados, 196,5 h de audio y 685 hablantes en entrenamiento. La evaluación se realizó sobre un split de test disjunto por hablante de 3 019 enunciados, 6,13 h y 28 hablantes nunca vistos en entrenamiento.
 
-El entrenamiento se realizo en varias fases: primero un epoch completo sobre 128 h, seguido de tres epochs adicionales sobre las 196 h completas. Se usa un prefijo fijo `<|startoftranscript|><|fr|><|transcribe|><|notimestamps|>` con la perdida enmascarada en esas cuatro posiciones. Las ablaciones documentadas muestran que el ajuste fino completo supera a LoRA en este escenario (WER 0,5057 frente a 0,5096 con LoRA r=32 y 2 epochs), y que el modelo sigue teniendo dificultades con las marcas tonales: el WER sin tonos es 0,4055 frente al WER tonal de 0,5057.
+Whisper no dispone de token de idioma `fon`, por lo que el entrenamiento y la decodificación usan un prefijo fijo `<|startoftranscript|><|fr|><|transcribe|><|notimestamps|>` con la pérdida enmascarada en esas cuatro posiciones. Se elige `fr` porque el texto fongbe de Benín incorpora préstamos del francés y del inglés en su grafía original. Las ablaciones del autor muestran que el ajuste fino completo supera a LoRA en este dominio (WER 0,5057 frente a 0,5096 con LoRA r=32) y que la principal dificultad residual son las marcas de tono (WER sin tonos 0,4055 frente a WER tonal 0,5057).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en fongbe con preservacion de la ortografia tonal.
-- Transcripcion offline en CPU con un solo hilo y cuantizacion INT8.
-- Manejo de prestamos franceses e ingleses en el texto fongbe gracias al token de idioma `fr`.
-- Decodificacion greedy (beam 1) sin timestamps, optimizada para latencia y frugalidad.
-- Generacion de texto plano por utterance; no se documentan capacidades de diarizacion ni puntuacion avanzada.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de proposito general).
-- No se documentan capacidades de vision, audio mas alla de ASR ni modo de pensamiento.
+- Reconocimiento automático del habla en fongbe con ortografía tonal validada por lingüistas (marcas `á à ǎ â ā` y caracteres `ɖ ɛ ɔ`).
+- Transcripción sin marcas de tiempo (`without_timestamps=True`) optimizada para decodificación greedy (beam 1).
+- Ejecución completamente offline (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `local_files_only=True`).
+- Inferencia en un único hilo de CPU con cuantización INT8.
+- Salida compatible con el pipeline de Whisper mediante `faster-whisper` o CTranslate2.
+- No soporta tool calling, function calling, agentes, visión, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion offline en zonas rurales de Benin: el modelo cabe en 80,9 MB y funciona con `HF_HUB_OFFLINE=1` y `local_files_only=True`, por lo que puede desplegarse en dispositivos sin conectividad para digitalizar grabaciones de campo.
-- Procesamiento por lotes en servidores modestos: con RTF de 0,296 en un hilo de CPU y un pico de RSS de 465,58 MB, se pueden transcribir horas de audio en paralelo con varios procesos sin necesidad de GPU.
-- Investigacion linguistica sobre lenguas tonales: la preservacion de marcas tonales permite construir corpus anotados y estudiar la ortografia fongbe a partir de grabaciones, usando el checkpoint fp32 de `merged_hf/` para reentrenamiento.
-- Participacion en competiciones de ASR de bajos recursos: el pipeline incluye `predict_zindi.py` y `fongbe_text.py` con el silabificador y las metricas del concurso Zindi, lo que facilita la reproduccion y el envio de resultados.
-- Educacion y preservacion cultural: transcripcion de material oral (cuentos, tradiciones) para su publicacion en texto con tonos, en entornos con hardware limitado.
-- Integracion en pipelines de subtitulado ligero: la decodificacion sin timestamps y con `max_new_tokens=160` permite generar transcripciones por utterance de forma rapida en un solo hilo, adecuada para prototipos y herramientas internas.
+- Transcripción offline en dispositivos de bajos recursos: el modelo cabe en 80,9 MB de disco y 465,58 MB de RSS pico, por lo que puede desplegarse en equipos sin GPU y sin conexión para transcribir grabaciones de campo de lingüistas o trabajos de documentación de la lengua fongbe.
+- Documentación lingüística y preservación del patrimonio oral: al conservar las marcas de tono, es adecuado para transcribir corpus orales donde la distinción tonal es información léxica relevante, algo que un Whisper genérico pierde.
+- Evaluación en la competición Zindi "Frugal Tonal ASR for Fongbe": el repositorio incluye `predict_zindi.py`, el silabificador y las métricas necesarios para generar `submission.csv` cumpliendo los límites de pesos (≤ 1 000 MB), RTF (≤ 1,0) y RSS (≤ 2 048 MB).
+- Atención al cliente o servicios públicos en Benín con presupuesto de cómputo nulo: puede integrarse en un servicio local que transcriba consultas habladas en fongbe en un solo hilo de CPU, sin depender de APIs en la nube.
+- Preprocesado de audio para pipelines de datos: transcripción masiva de horas de audio en un servidor modesto (RTF 0,296 implica procesar ~3,4 veces más rápido que tiempo real en un hilo).
+- Punto de partida para ajustes posteriores: el checkpoint fusionado en fp32 (`merged_hf/`) permite re-exportar a otras cuantizaciones o continuar el entrenamiento con datos adicionales.
+- Investigación sobre ASR en lenguas de bajos recursos: la comparación documentada entre ajuste completo, LoRA y zero-shot sirve como referencia reproducible para experimentos similares.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre el split de validacion disjunto por hablante (3.019 enunciados, 6,13 h, 28 hablantes), decodificados con el modelo INT8 CT2 en 1 hilo de CPU, greedy, sin timestamps, `language="fr"`, `max_new_tokens=160`.
+Resultados medidos por el autor sobre el split de test disjunto por hablante (3 019 enunciados, 6,13 h, 28 hablantes), decodificación greedy en 1 hilo de CPU con el modelo INT8:
 
 | Metrica | Este modelo | `openai/whisper-small` zero-shot | `finanfa-tech/finanfa-fon-asr-v6` |
 |---|---|---|---|
-| WER tonal (con marcas) | 0,5057 | 1,2872 | 0,1750 (n=250) |
+| WER tonal (con marcas de tono) | 0,5057 | 1,2872 | 0,1750 (n=250) |
 | CER tonal | 0,2352 | 1,0788 | 0,0713 |
 | WER sin tonos | 0,4055 | 1,2833 | 0,1285 |
 | CER sin tonos | 0,1949 | 1,0611 | 0,0540 |
-| WER silabico ponderado Zindi | 0,3714 | 1,3355 | 0,1166 |
+| WER silábico ponderado Zindi | 0,3714 | 1,3355 | 0,1166 |
 | Enunciados evaluados | 300 | 300 | 250 |
 
-Ablaciones (mismo split y ajustes de decodificacion):
-
-| Ejecucion | WER | RTF | Pesos | Nota |
-|---|---|---|---|---|
-| `openai/whisper-small` zero-shot | 1,2872 | n/a | — | sin ajuste fino |
-| whisper-small, LoRA r=32, 1 epoch sobre 196 h | 0,5373 | 0,798 | 251 MB | infraentrenado |
-| whisper-base, LoRA r=32, 2 epochs sobre 196 h | 0,5096 | 0,299 | 81 MB | cuello de botella de LoRA |
-| whisper-base, FT completo, 1 epoch sobre 128 h | 0,5115 | 0,278 | 81 MB | continuado despues |
-| whisper-base, FT completo, +3 epochs sobre 196 h (publicado) | 0,5057 | 0,296 | 80,9 MB | este repositorio |
-
-Puertas de frugalidad Zindi:
+Puertas de frugalidad (reglas eliminatorias de Zindi):
 
 | Puerta | Limite | Este modelo | Medicion |
 |---|---|---|---|
-| Pesos en disco | ≤ 1.000 MB | 80,9 MB | `du` del directorio `ct2_int8/` |
-| RTF (1 hilo, offline) | ≤ 1,0 | 0,296 | `predict_zindi.py --backend ct2 --threads 1` sobre 1.896,5 s de audio |
-| Pico de RSS | ≤ 2.048 MB | 465,58 MB | proceso nuevo en disco local, 60 enunciados / 696,0 s |
+| Pesos en disco | ≤ 1 000 MB | 80,9 MB | `du` del directorio `ct2_int8/` |
+| RTF (1 hilo, offline) | ≤ 1,0 | 0,296 | `predict_zindi.py --backend ct2 --threads 1` sobre 1 896,5 s de audio |
+| Pico de RSS | ≤ 2 048 MB | 465,58 MB | proceso nuevo en disco local, 60 enunciados / 696,0 s |
 | Offline | requerido | si | `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `local_files_only=True` |
+
+Ablaciones del autor sobre el mismo split:
+
+| Ejecucion | WER | RTF | Pesos | Nota |
+|---|---|---|---|---|
+| `openai/whisper-small` zero-shot | 1,2872 | n/a | — | sin ajuste |
+| whisper-small, LoRA r=32, 1 época | 0,5373 | 0,798 | 251 MB | infraentrenado |
+| whisper-base, LoRA r=32, 2 épocas | 0,5096 | 0,299 | 81 MB | LoRA limita el rendimiento |
+| whisper-base, full FT, 1 época (128 h) | 0,5115 | 0,278 | 81 MB | continuado después |
+| whisper-base, full FT, +3 épocas (196 h) | 0,5057 | 0,296 | 80,9 MB | versión publicada |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo documentado (CPU); el modelo INT8 ocupa 80,9 MB en disco y un pico de RSS de 465,58 MB.
-- GPU recomendadas: no se documentan; el modelo esta optimizado para CPU con CTranslate2. Cualquier GPU con soporte CUDA para CTranslate2 podria ejecutarlo, pero no hay datos publicados.
-- Cabe en GPU de consumo: si, por tamano (80,9 MB de pesos), aunque el modo de referencia es CPU de un solo hilo.
-- Opciones de despliegue: `faster-whisper` con CTranslate2 (`WhisperModel("ct2_int8", device="cpu", compute_type="int8", cpu_threads=1)`), CLI `predict_zindi.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,296 en un hilo de CPU (aproximadamente 3,4 veces mas rapido que tiempo real); pico de RSS de 465,58 MB; 60 enunciados / 696,0 s procesados en la medicion de memoria.
+- VRAM: no aplica; el modelo está pensado para CPU. En GPU, el uso de memoria sería mínimo dado su tamaño (80,9 MB en INT8).
+- GPU recomendadas: no disponibles ni necesarias; el autor documenta inferencia en CPU con 1 hilo.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y en CPU de gama baja; el pico de RSS medido es de 465,58 MB.
+- Opciones de despliegue: `faster-whisper` con backend CTranslate2 (`device="cpu"`, `compute_type="int8"`, `cpu_threads=1`), o CTranslate2 directamente. El repositorio incluye `predict_zindi.py` como CLI de inferencia.
+- Latencia y throughput: RTF 0,296 en 1 hilo de CPU sobre 1 896,5 s de audio, es decir, aproximadamente 3,4 veces más rápido que tiempo real. Con `OMP_NUM_THREADS=1` y decodificación greedy (beam 1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | WER tonal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER tonal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Fongbe Tonal Whisper INT8 (este) | whisper-base, 80,9 MB INT8 | ventana de audio de 30 s (Whisper base) | 0,5057 | Apache 2.0 | Hugging Face, CTranslate2 |
-| `finanfa-tech/finanfa-fon-asr-v6` | whisper-small, 248 MB | ventana de audio de 30 s (Whisper small) | 0,1750 (n=250) | CC-BY-SA-4.0 | Hugging Face |
-| `openai/whisper-small` zero-shot | whisper-small, ~967 MB fp32 | ventana de audio de 30 s | 1,2872 | Apache 2.0 | Hugging Face |
-| `openai/whisper-base` original | whisper-base, ~290 MB fp32 | ventana de audio de 30 s | no disponible en este split | Apache 2.0 | Hugging Face |
+| Fongbe Tonal ASR (este modelo) | ~74 M (whisper-base) | no disponible | 0,5057 | Apache 2.0 | Hugging Face, CTranslate2 INT8 |
+| `finanfa-tech/finanfa-fon-asr-v6` | whisper-small (~244 M) | no disponible | 0,1750 (n=250) | CC-BY-SA-4.0 | Hugging Face |
+| `openai/whisper-small` zero-shot | ~244 M | no disponible | 1,2872 | MIT | Hugging Face |
+
+El baseline público `finanfa-tech/finanfa-fon-asr-v6` es claramente superior en precisión (0,1750 frente a 0,5057 de WER tonal), pero es tres veces más grande (248 MB frente a 80,9 MB) y su RTF en el mismo audio es 0,813 frente a 0,296. La licencia CC-BY-SA-4.0 del baseline impone obligaciones de compartir igual, mientras que este modelo usa Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Precision limitada en tonos: el WER tonal (0,5057) es notablemente peor que el WER sin tonos (0,4055), lo que indica que las marcas tonales siguen siendo el principal punto debil.
-- Calidad inferior al baseline publico: `finanfa-tech/finanfa-fon-asr-v6` obtiene 0,1750 de WER tonal en el mismo split, aunque con 3 veces mas pesos (248 MB frente a 80,9 MB) y mayor RTF (0,813 frente a 0,296).
-- Dependencia del token de idioma `fr`: no existe token `fon` en Whisper; decodificar con otro idioma o con `task` distinto puede degradar los resultados.
-- Idiomas: solo se documenta fongbe; no hay evidencia de buen rendimiento en otras lenguas.
-- Riesgo de alucinacion: como todo modelo generativo de ASR, puede producir texto no presente en el audio, especialmente en segmentos ruidosos o silencios; la decodificacion greedy y `condition_on_previous_text=False` reducen el arrastre de errores.
-- Licencia Apache 2.0: permite uso comercial, pero el corpus de entrenamiento es CC-BY-4.0 y el baseline comparado es CC-BY-SA-4.0; conviene revisar las obligaciones de atribucion del dataset.
-- Despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el camino soportado es CTranslate2 con `faster-whisper`.
-- Nota sobre medicion de memoria: el pico de RSS reportado dentro de contenedores Modal puede heredar valores del supervisor (~5,7 GB); la cifra de 465,58 MB se obtuvo en un proceso nuevo en host local.
-- Modelo de nicho con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente por parte de la comunidad.
+- Precisión moderada: el WER tonal de 0,5057 significa que aproximadamente la mitad de las palabras contienen errores cuando se conservan las marcas de tono; el autor lo reconoce explícitamente y no reclama estado del arte.
+- Las marcas de tono son el punto débil: el WER sin tonos (0,4055) es notablemente menor que el tonal (0,5057), por lo que la fidelidad tonal no es completa.
+- Dependencia del token de idioma `fr`: Whisper no tiene token `fon`; si se decodifica con otro idioma o sin el prefijo fijo, el rendimiento puede degradarse.
+- Evaluación limitada: los números principales se midieron sobre 300 enunciados del split de test (aunque el split completo tiene 3 019); el baseline público se evaluó sobre 250.
+- Sesgos: no se documentan análisis de sesgo por género, edad o variedad dialectal del fongbe.
+- Riesgo de alucinación: como todo modelo Whisper, puede generar texto plausible en segmentos de silencio o ruido; el autor recomienda `vad_filter=False`, `condition_on_previous_text=False` y `repetition_penalty=1.1` en su configuración de referencia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; el corpus de entrenamiento es CC-BY-4.0, lo que exige atribución.
+- Caveat de medición: el pico de RSS se midió en un proceso nuevo en disco local, no dentro del contenedor Modal, donde `getrusage` heredaba un pico de ~5,7 GB independientemente del modelo.
+- Un solo idioma: no es multilingüe; solo fongbe.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/heartandkarma/fongbe-tonal-whisper-int8
-- Dataset de entrenamiento: https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1
 - Modelo base: https://huggingface.co/openai/whisper-base
-- Baseline publico comparado: https://huggingface.co/finanfa-tech/finanfa-fon-asr-v6
-- Paper referenciado en los tags (arXiv:2612.00019): https://arxiv.org/abs/2612.00019
+- Dataset de entrenamiento: https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1
+- Baseline público comparado: https://huggingface.co/finanfa-tech/finanfa-fon-asr-v6
+- Paper referenciado en los tags (arxiv:2612.00019): no disponible como enlace verificado
+- Repositorio de código: no disponible (el repositorio del modelo incluye `predict_zindi.py`, `fongbe_text.py`, `SUBMISSION_RUNBOOK.md` y `benchmark.json`)

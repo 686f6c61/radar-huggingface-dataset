@@ -2,48 +2,58 @@
 
 ## Resumen
 
-`jaigoumata/jai-goumata-apk` es un repositorio alojado en Hugging Face bajo la cuenta del usuario `jaigoumata`. A pesar de su nombre y de estar publicado en la plataforma de Hugging Face, no contiene ningún artefacto de modelo de aprendizaje automatico identificable: el tamano del repositorio es de 0.0 GB, no tiene descargas ni likes, y la model card se limita a declarar una licencia de tipo "other" sin aportar informacion sobre arquitectura, entrenamiento o uso previsto. No se trata, por tanto, de un modelo de lenguaje evaluable en el sentido habitual del termino.
+El repositorio `jaigoumata/jai-goumata-apk`, publicado por el usuario `jaigoumata`, no contiene un modelo de inteligencia artificial en el sentido habitual del termino. Segun la model card, se trata de un paquete de distribucion de dos ficheros APK de Android correspondientes a la aplicacion "JAI GOUMATA v4.7.0" (versionCode 47), atribuida a "Om Shree Vedic Pariwar Foundation". Los ficheros son `JAI_GOUMATA_User_v4.7.0.apk` (aplicacion para usuario y lider) y `JAI_GOUMATA_Admin_v4.7.0.apk` (aplicacion de administracion), ambos acompanados de su hash SHA-256.
 
-La informacion disponible no permite determinar arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni formato de pesos. El unico metadato tecnico relevante es la etiqueta `region:us` y la referencia a un fichero `LICENSE` de tipo propietario o no estandar. La busqueda web no aporta documentacion tecnica adicional: los unicos resultados son la propia pagina del repositorio y un video de YouTube con hashtags promocionales no relacionados con especificaciones tecnicas.
+El repositorio ocupa 0,3 GB, lo que es coherente con el tamano de dos paquetes APK y no con pesos de un modelo de lenguaje. No se declara arquitectura, numero de parametros, longitud de contexto, tokenizador ni formato de pesos (safetensors, GGUF u otros). La unica etiqueta presente es `region:us`, la licencia figura como `other` sin texto asociado y no se especifican idiomas soportados.
 
-En consecuencia, esta ficha se limita a documentar la ausencia de informacion verificable y advierte de que el repositorio no debe considerarse un modelo desplegable en producción. Cualquier evaluacion tecnica, comparativa o estimacion de hardware resulta imposible con los datos actuales.
+Por tanto, esta ficha documenta un artefacto de software empaquetado para Android y no un modelo evaluable. Cualquier uso previsto debe entenderse como instalacion de una aplicacion movil, no como inferencia de un modelo. La ausencia de pipeline, de model card tecnica y de datos de entrenamiento impide realizar una evaluacion de capacidades o rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el repositorio contiene APK de Android, no pesos de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (propietaria o no estandar, ver fichero LICENSE) |
-| Formato de pesos | no disponible |
+| Licencia | other (sin texto de licencia especificado) |
+| Formato de pesos | no disponible (ficheros distribuidos: APK) |
+| Tamano del repositorio | 0,3 GB |
+| Version declarada | v4.7.0 (versionCode 47) |
+| Ficheros incluidos | `v4.7.0/JAI_GOUMATA_User_v4.7.0.apk`, `v4.7.0/JAI_GOUMATA_Admin_v4.7.0.apk` |
+| SHA-256 (User + Leader) | `4dba4d865e5c1ed523f3c62b684b617e97cbac1f0e834cdeaf328847dbb109ee` |
+| SHA-256 (Admin) | `29c31fa12f086d9552a10fb6f6b1bb59d9e6a06be21b8590317b7a5f5d6f1735` |
+| Compatibilidad de actualizacion | Instala sobre v4.6.0 (mismos nombres de paquete y clave de firma); conserva los datos de la app |
+| Fecha de creacion | 2026-11-08 |
+| Ultima actualizacion | 2026-12-12 |
+| Descargas | 0 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco se indica el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
+No disponible. La informacion proporcionada no describe ninguna arquitectura de red neuronal (transformer, MoE, SSM o hibrida), ni datos de entrenamiento, ni proceso de ajuste (RLHF, DPO u otros). El contenido del repositorio, segun la model card, son dos APK de Android con sus hashes SHA-256, no artefactos de modelo.
 
-El repositorio tiene un tamano de 0.0 GB, lo que sugiere que no contiene pesos publicados o que estos no son accesibles publicamente. No hay evidencia de innovaciones tecnicas documentadas (atencion lineal, decodificacion especulativa, atencion con ventana deslizante, etc.).
+La unica informacion tecnica verificable es de empaquetado y despliegue: la version 4.7.0 (versionCode 47) se instala sobre la 4.6.0 manteniendo el nombre de paquete y la clave de firma, de modo que los datos locales de la aplicacion se conservan durante la actualizacion. La integridad de cada APK puede comprobarse mediante los hashes SHA-256 listados en la tabla anterior.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad funcional del modelo.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre tool calling o function calling.
-- No hay informacion sobre soporte de agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision o audio.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta capacidad multilingue.
+- No se documenta modo de razonamiento (thinking mode) ni etiquetas think.
+- Lo unico verificable es la existencia de dos variantes de la aplicacion Android: una para usuario y lider, y otra de administracion, con hashes SHA-256 publicados.
 
 ## Casos de uso
 
-- No es posible identificar casos de uso concretos sin especificaciones tecnicas publicadas.
-- No se recomienda su integracion en pipelines de atencion al cliente por ausencia de informacion sobre contexto y calidad.
-- No se recomienda su uso para generacion de codigo en produccion por falta de datos sobre entrenamiento y evaluacion.
-- No se recomienda su uso en tareas de analisis documental o RAG sin conocer la longitud de contexto.
-- No se recomienda su despliegue en entornos con requisitos de licencia comercial claros, dado que la licencia es "other".
-- No se recomienda su uso como base para fine-tuning sin pesos publicados ni documentacion de arquitectura.
+- Distribucion de una aplicacion Android interna: el repositorio actua como punto de descarga de los APK de las variantes User y Admin, con hashes SHA-256 para verificar la integridad del binario antes de instalar.
+- Verificacion de integridad en cadena de suministro: un equipo puede automatizar la comprobacion del SHA-256 de cada APK frente a los valores publicados antes de desplegarlo en dispositivos.
+- Actualizacion controlada de una flota de dispositivos: al instalarse sobre la version 4.6.0 con el mismo nombre de paquete y clave de firma, permite actualizar sin perder los datos locales de la aplicacion.
+- Gestion administrativa separada: la variante Admin permite desplegar funciones de administracion en dispositivos designados sin exponerlas en la build de usuario.
+- Auditoria de artefactos: el par de hashes y la trazabilidad de versiones (v4.6.0 a v4.7.0, versionCode 47) facilitan registrar que binario se instalo en cada dispositivo.
+- No es adecuado para casos de uso de inferencia (chatbots, generacion de codigo, RAG, atencion al cliente automatizada) porque el repositorio no contiene un modelo.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +61,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen parametros ni cuantizaciones).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- No aplica VRAM ni GPU: el artefacto es un APK de Android, no un modelo de inferencia.
+- Requisitos de ejecucion: un dispositivo Android compatible con el paquete y la firma de la aplicacion (la model card no especifica version minima de Android).
+- No hay opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI, porque no existen pesos de modelo.
+- No se dispone de datos de latencia ni de throughput.
+- Para verificar los binarios se necesita espacio en disco equivalente al tamano del repositorio (0,3 GB) y una herramienta de calculo de SHA-256 (`sha256sum`, `certutil` o similar).
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa con alternativas de la misma categoria porque no se ha identificado la categoria del modelo (tamano, tarea, arquitectura) ni sus especificaciones.
+No disponible. No hay modelos comparables porque el repositorio no contiene un modelo de lenguaje ni un artefacto de inferencia; contiene paquetes APK de una aplicacion Android. Comparar parametros, contexto o rendimiento con modelos de la misma categoria no es posible con la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de informacion tecnica: no se puede verificar que el repositorio contenga un modelo funcional.
-- El tamano del repositorio es de 0.0 GB, lo que indica que no hay pesos publicados o que estos no son accesibles.
-- La licencia es "other" y remite a un fichero `LICENSE` no analizado; el uso comercial no esta garantizado y requiere revision legal.
-- Riesgo elevado de que el repositorio no sea un modelo de lenguaje sino un artefacto de otro tipo (por ejemplo, un APK u otro binario, segun sugiere el sufijo `-apk` del nombre).
-- No hay evidencia de evaluacion de sesgos, alucinacion o seguridad.
-- No apto para producción sin auditoria previa del contenido real del repositorio.
-- Cero descargas y cero likes: no hay senales de uso o validacion por parte de la comunidad.
+- El repositorio no contiene un modelo de IA; no debe evaluarse ni desplegarse como tal.
+- La licencia figura como `other` sin texto de licencia asociado, por lo que no se conocen las condiciones de uso, redistribucion ni uso comercial.
+- No hay informacion sobre idiomas, pipeline ni datos de entrenamiento.
+- Los APK son binarios opacos: no se documenta que bibliotecas, permisos ni componentes de terceros incluyen, lo que supone un riesgo de seguridad si se instalan en dispositivos de produccion sin analisis previo.
+- La instalacion sobre versiones anteriores depende de mantener el mismo nombre de paquete y la misma clave de firma; un cambio de firma impediria la actualizacion sin desinstalar.
+- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni de mantenimiento comunitario.
+- La autoria se atribuye a "Om Shree Vedic Pariwar Foundation" sin informacion verificable sobre la entidad.
+- No se especifica la version minima de Android soportada ni los requisitos de permisos de las aplicaciones.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jaigoumata/jai-goumata-apk
-- Video en YouTube con la etiqueta del autor (no tecnico): https://www.youtube.com/watch?v=uWfMkdWnaiQ
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repositorios de codigo o demos) asociados a este repositorio.

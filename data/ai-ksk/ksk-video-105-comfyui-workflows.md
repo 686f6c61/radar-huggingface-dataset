@@ -2,81 +2,78 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-105-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio de documentación publicado por AI-KSK que recoge las notas y los fotogramas del episodio 105 de su serie, titulado "SDPose: skeleton extraction for stylised characters, and three long-video pipelines". El repositorio acompaña a un tutorial en vídeo sobre un flujo de trabajo de generación de vídeo con ComfyUI, y no redistribuye pesos, grafos ejecutables ni código entrenado.
+AI-KSK/ksk-video-105-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion que recoge el episodio 105 de la serie AI-KSK, titulado "SDPose: skeleton extraction for stylised characters, and three long-video pipelines". El repositorio publica las notas del episodio, enlaces y fotogramas fijos, pero no redistribuye ningun grafo de ComfyUI ni pesos de modelos. El autor, AI-KSK, indica explicitamente que no ha entrenado los modelos utilizados ni reclama autoria sobre ellos.
 
-El contenido se limita a un README con la estructura del episodio, un fichero `episode.json` con anclas legibles por máquina y enlaces al vídeo en Bilibili y al artículo complementario en DEV.to. El autor declara explícitamente que los modelos y nodos empleados son de terceros, que no reclama autoría sobre ellos y que no se incluye ningún grafo de ComfyUI en la release.
+El contenido se centra en un flujo de trabajo de extraccion de esqueletos (SDPose) para personajes estilizados y en tres pipelines de video de larga duracion, ejecutados sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. La relevancia es documental: sirve como registro reproducible de que stack se uso, como se cableo el pipeline y donde fallo, en lugar de presentar una demo limpia.
 
-La relevancia de este repositorio es, por tanto, documental: sirve como registro reproducible de qué stack se probó, cómo se conectó el pipeline y en qué puntos falló. Para quien evalúe modelos, la ficha debe leerse como una ficha de recurso/documentación, no como una ficha de modelo con pesos y benchmarks.
+Al no contener pesos ni arquitectura de red neuronal, las secciones tecnicas de esta ficha reflejan la ausencia de dichos datos y se limitan a lo que el repositorio declara.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; repositorio de documentación de un episodio sobre pipelines de vídeo con ComfyUI) |
+| Arquitectura | no disponible (repositorio de documentacion, no de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
-| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se redistribuyen pesos; solo README.md y episode.json) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene ningún modelo entrenado. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK no los ha entrenado, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No se trata de un modelo entrenado por AI-KSK. El repositorio documenta el uso de modelos abiertos de terceros y nodos personalizados de ComfyUI, sin redistribuir sus pesos ni reclamar autoria. No hay informacion sobre arquitectura de red, numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
 
-Lo que el repositorio aporta es el registro del proceso: el brief que se ejecutó, el stack nombrado en el título (SDPose para extracción de esqueleto en personajes estilizados y tres pipelines de vídeo largo), la forma en que se cableó el pipeline y los puntos donde dejó de funcionar. No se incluye ningún grafo de ComfyUI; la construcción ejecutable se muestra en el walkthrough en vídeo.
+El unico contenido tecnico propio es el registro del episodio: el brief ejecutado, el stack empleado, los puntos de fallo y los fotogramas fijos que sobrevivieron. El autor advierte que la deriva de versiones (version drift) es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- No es un modelo generativo: no tiene capacidades de inferencia propias.
-- Documenta un flujo de extracción de esqueleto con SDPose aplicado a personajes estilizados.
-- Documenta tres pipelines de vídeo largo ejecutados sobre ComfyUI con nodos personalizados de terceros.
-- Publica notas, enlaces y fotogramas estáticos que sobrevivieron al episodio.
-- Expone anclas legibles por máquina en `episode.json` (vídeo, companion en DEV.to, serie).
-- No incluye soporte de tool calling, agentes, visión ni audio como capacidades del propio repositorio.
+- Documentacion de un flujo de extraccion de esqueletos (SDPose) para personajes estilizados.
+- Registro de tres pipelines de video de larga duracion sobre ComfyUI.
+- Publicacion de notas, enlaces y fotogramas fijos del episodio.
+- No incluye generacion de texto, codigo, matematicas, vision ni tool calling, al no ser un modelo.
+- No soporta agentes ni razonamiento multi-paso.
+- Idiomas de la documentacion: ingles y chino.
 
 ## Casos de uso
 
-- Seguimiento del tutorial: leer el README y el companion en DEV.to antes de ver el vídeo en Bilibili para identificar qué stack se probó y en qué orden, evitando adivinar qué pieza corresponde a cada paso.
-- Reconstrucción parcial de un pipeline de vídeo: usar las notas del episodio como guía para montar en una instancia propia de ComfyUI los nodos y checkpoints mostrados en pantalla, ajustando rutas de modelos y versiones de nodos.
-- Diagnóstico de fallos conocidos: consultar la sección de "Known issues" como atajo para saber de antemano que el grafo no se distribuye, que el comportamiento depende de hardware y versiones, y que las direcciones de vídeo y espejos pueden cambiar.
-- Referencia para extracción de esqueleto en personajes estilizados: el episodio documenta el uso de SDPose en ese escenario concreto, útil como punto de partida para quien aborde la misma tarea.
-- Comparación de stacks de vídeo largo: las notas de los tres pipelines permiten confrontar enfoques alternativos antes de invertir tiempo en montar cada uno.
-- Registro reproducible de experimentos: `episode.json` y el README sirven como anclas para citar el episodio en documentación interna o en un blog técnico.
-- Punto de entrada a la serie AI-KSK: el repositorio enlaza al companion y al vídeo, útil para quien quiera seguir el resto de episodios con el mismo formato de registro.
+- Reconstruccion de un pipeline de ComfyUI: un desarrollador puede seguir el walkthrough y reconstruir las partes que necesite en su propia instancia, ajustando rutas de modelos y versiones de nodos.
+- Aprendizaje de extraccion de esqueletos en personajes estilizados: el episodio documenta el uso de SDPose sobre personajes no realistas, un caso con frecuencia mal cubierto por herramientas de pose estandar.
+- Diseno de pipelines de video de larga duracion: las notas recogen los puntos de fallo y la configuracion empleada en tres pipelines, util como referencia de que evitar.
+- Diagnostico de deriva de versiones: el repositorio advierte explicitamente que un rebuild puede comportarse distinto por cambios en nodos o checkpoints, sirviendo como lista de comprobacion.
+- Documentacion de experimentos fallidos: util para equipos que quieren registrar no solo lo que funciono, sino donde se rompio el stack.
+- Referencia de licencias y procedencia: el repositorio separa explicitamente el contenido propio (notas y fotogramas, Apache-2.0) de los modelos de terceros bajo sus propios terminos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card indica expresamente que no se publica ningún benchmark de wall-clock con el repositorio, porque el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload, y un número sin esos parámetros sería engañoso.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara que no publica ningun benchmark de tiempo de reloj (wall-clock) porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y un numero sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no ejecuta nada).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible (no se distribuyen pesos ni grafo ejecutable).
+- GPU recomendadas: no disponible; el autor indica que el runtime depende de GPU, resolucion, paso y offload.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica; el repositorio solo contiene documentación. Para seguir el episodio hay que usar una build de ComfyUI y los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput estimados: no disponible; la model card advierte que cualquier cifra sin GPU, resolución, pasos y offload sería irrelevante.
+- Opciones de despliegue: no aplica; el repositorio no contiene grafo ejecutable. Para seguir el episodio se usa una build de ComfyUI y los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es un modelo, sino un repositorio de notas de un episodio; no hay alternativas comparables en la misma categoría dentro de la información proporcionada.
+No disponible. El repositorio no es un modelo, por lo que no hay alternativas comparables en terminos de parametros, contexto o rendimiento. Como referencia documental, podria compararse con otros repositorios de notas de episodios de la serie AI-KSK, pero no se dispone de datos de esos repositorios en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta distinto.
-- Las direcciones de vídeo, drive y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- Los modelos y herramientas comentados son releases de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas), no los modelos de terceros mencionados.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
-- No hay pesos, pipeline declarado ni métricas: no debe citarse como modelo en comparativas de rendimiento.
+- No se distribuye ningun grafo de ComfyUI, por lo que el repositorio no se puede ejecutar ni comparar (diff) contra una configuracion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El autor no ha entrenado los modelos discutidos ni reclama autoria sobre ellos; los modelos y herramientas de terceros se rigen por sus propios terminos.
+- El contenido propio (notas y fotogramas) esta bajo Apache-2.0, pero esa licencia no cubre los pesos de terceros.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; debe tenerse en cuenta al evaluar su neutralidad.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto porque no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-105-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1V82GBIEPQ/
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-105-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1v82gBiEPQ/
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/sdpose-skeleton-extraction-for-stylised-characters-and-three-long-video-pipelines-16ik
-- Plataforma de API enlazada como afiliado: https://88api.ai/sign-up?aff=usx3
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

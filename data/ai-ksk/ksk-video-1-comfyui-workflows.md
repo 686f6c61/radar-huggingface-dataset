@@ -2,101 +2,98 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-1-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI que orquestan el modelo de generacion de video Wan2.1 VACE de 14B parametros. Lo publica AI-KSK (AIKSK), un creador de contenido que documenta y distribuye configuraciones de ComfyUI para modelos de imagen y video. El repositorio recoge los 7 workflows nativos del episodio 1 del autor, que cubren tareas como referencia de imagen unica, referencia dual, ControlNet mas referencia, primer y ultimo fotograma, edicion por referencia, extension de video y texto a video.
+AI-KSK/ksk-video-1-comfyui-workflows no es un modelo de IA en sentido estricto, sino un paquete de siete grafos de ComfyUI (189 nodos en total) para generacion de video con la familia Wan2.1 VACE en su variante nativa de ComfyUI. Lo publica el usuario AI-KSK dentro de su serie "Episode 1" y su proposito es documentar el cableado, los ajustes y los fallos observados al ejecutar los flujos sobre los pesos oficiales de terceros.
 
-El problema que resuelve es practico: Wan2.1 VACE es un modelo de difusion para video con capacidad de control (image-to-video, video-to-video, control por referencia), pero configurarlo en ComfyUI requiere encadenar nodos nativos, nodos personalizados (KJNodes, VideoHelperSuite, WanVideoWrapper) y pesos especificos. Este repositorio empaqueta esos grafos ya cableados en JSON, con hashes SHA-256 y enlaces a los pesos publicos, de modo que un usuario puede cargarlos y ejecutarlos sin reconstruir el pipeline desde cero.
+El repositorio no entrena ni redistribuye pesos: los grafos resuelven por nombre exacto de fichero modelos externos como `wan2.1_vace_14B_fp16.safetensors`, `umt5_xxl_fp8_e4m3fn_scaled.safetensors`, `sam2.1_hiera_large.safetensors` o el LoRA `Wan21_CausVid_14B_T2V_lora_rank32-1.safetensors`. La relevancia practica esta en que ofrece configuraciones reproducibles (con seed registrada) para tareas de image-to-video, control por pose, repintado enmascarado, extension de video y condicionamiento por primer y ultimo fotograma.
 
-Es relevante ahora porque Wan2.1 VACE se distribuye con licencia Apache-2.0 y pesos abiertos, y porque el ecosistema ComfyUI se ha convertido en la via principal para experimentar con generacion de video controlable en hardware de consumo. El repositorio en si no contiene pesos (tamano 0.0 GB); solo contiene los JSON de workflow y material de portada.
+El tamano del repositorio es de 0,0 GB, con 0 descargas y 0 likes en el momento de la consulta, y la licencia declarada para los grafos y notas es Apache-2.0. No hay informacion sobre idiomas soportados ni sobre arquitectura propia del proyecto, ya que la arquitectura subyacente pertenece a los modelos Wan2.1 VACE referenciados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo: repositorio de workflows ComfyUI (JSON) sobre el modelo de difusion Wan2.1 VACE 14B |
-| Parametros totales | No disponible para el repositorio; el modelo subyacente Wan2.1 VACE es de 14B |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No aplica al repositorio (grafos ComfyUI); los modelos referenciados usan la arquitectura Wan2.1 VACE con rama de control VACE y LoRAs SVI de continuacion |
+| Parametros totales | No disponible para el repositorio; los pesos referenciados incluyen `wan2.1_vace_14B_fp16.safetensors` (14B en el nombre del fichero) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El workflow referencia pesos fp16 (`wan2.1_vace_14B_fp16.safetensors`) y un text encoder FP8 (`umt5_xxl_fp8_e4m3fn_scaled.safetensors`); no se documentan otras cuantizaciones en la informacion disponible |
-| Idiomas soportados | No disponible (los prompts del text encoder UMT5-XXL admiten multiples idiomas, pero no se especifica) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | El repositorio no incluye pesos; los workflows apuntan a safetensors (modelo, VAE, text encoder y LoRA) |
+| Tipos de cuantizacion | No disponible (se referencian pesos fp16 y fp8_e4m3fn_scaled en los ficheros cargados) |
+| Idiomas soportados | No disponibles (prompts de texto gestionados por `umt5_xxl_fp8_e4m3fn_scaled.safetensors`) |
+| Licencia | Apache-2.0 para grafos y notas; los pesos referenciados son de terceros bajo sus propios terminos |
+| Formato de pesos | JSON de grafos ComfyUI; los pesos referenciados son `.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo. Su contenido son 7 archivos JSON de workflow para ComfyUI, cada uno con un grafo de nodos distinto: entre 19 y 39 nodos y entre 18.168 y 37.836 bytes. Los grafos combinan nodos nativos de ComfyUI (`WanVaceToVideo`, `TrimVideoLatent`, `UNETLoader`, `CLIPLoader`, `VAELoader`, `ModelSamplingSD3`, `KSampler`) con nodos personalizados de KJNodes (`TorchCompileModelWanVideo`, `PatchModelPatcherOrder`, `WanVideoEnhanceAVideoKJ`, `CFGZeroStarAndInit`, `ImageResizeKJ`, `ImagePadKJ`), VideoHelperSuite (`VHS_LoadVideo`, `VHS_VideoCombine`) y WanVideoWrapper para la tarea de primer y ultimo fotograma.
+El repositorio contiene exclusivamente grafos exportados de ComfyUI en formato JSON, sin pesos ni codigo de entrenamiento. Los grafos se construyen sobre dos componentes tecnicos: SVI (LoRAs de continuacion SVI) y VACE (rama de control VACE). La composicion de nodos de los grafos analizados incluye `INTConstant` x16, `CLIPTextEncode` x14, `VHS_VideoCombine` x10, `ImageResizeKJ` x8, `VAEDecode` x7, `TrimVideoLatent` x7 y 7 nodos cargadores de LoRA, lo que permite intercambiar adaptadores sin recablear el grafo.
 
-El modelo subyacente, Wan2.1 VACE 14B, es un modelo de difusion para video con control por referencia y por estructura. Los workflows cargan pesos oficiales: el modelo de difusion en fp16, el VAE de video Wan2.1, el text encoder UMT5-XXL en FP8 y una LoRA de aceleracion CausVid de rango 32 (`Wan21_CausVid_14B_T2V_lora_rank32`). Ademas, dos workflows (referencia dual y edicion) usan SAM2.1 Hiera Large para matting, y se referencia Florence-2 (PromptGen v2.0 y Flux-Large) para captioning y deteccion. No se documentan en la informacion disponible los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
+No hay datos de entrenamiento, numero de tokens, composicion de dataset ni procesos de RLHF/DPO porque el autor no entrena modelos. Los grafos apuntan a pesos de terceros: `Wan21_CausVid_14B_T2V_lora_rank32-1.safetensors`, `sam2.1_hiera_large.safetensors`, `umt5_xxl_fp8_e4m3fn_scaled.safetensors`, `wan2.1_vace_14B_fp16.safetensors` y `wan_2.1_vae_Comfy-Org.safetensors`. La resolucion de estos ficheros es por nombre exacto, de modo que cualquier renombrado o cambio de subcarpeta obliga a editar los nodos cargadores.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) mediante el workflow de 19 nodos.
-- Generacion de video a partir de una imagen de referencia (single image reference).
-- Generacion de video a partir de dos imagenes de referencia (dual image reference), con matting via SAM2.1.
-- Control estructural combinado con referencia (ControlNet + reference).
-- Interpolacion entre primer y ultimo fotograma (first-and-last-frame).
-- Edicion de video por referencia (reference video editing).
-- Extension y outpainting de video (video outpainting and extension).
-- Captioning y deteccion de imagenes como preproceso, via Florence-2.
-- Aceleracion de inferencia mediante la LoRA CausVid y compilacion de modelo con `TorchCompileModelWanVideo`.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, ya que no es un modelo de lenguaje.
+- Generacion de video a partir de texto (grafo `文生视频-Wan2.1-VACE-Native.json`, 19 nodos).
+- Generacion de video a partir de una imagen de referencia (grafo `单图参考-Wan2.1-VACE-Native.json`, 23 nodos).
+- Generacion de video a partir de dos imagenes de referencia (grafo `双图参考-Wan2.1-VACE-Native.json`, 39 nodos).
+- Edicion por referencia (grafo `参考编辑-Wan2.1-VACE-Native.json`, 30 nodos).
+- Control combinado de control y referencia (grafo `控制+参考-Wan2.1-VACE-Native.json`, 27 nodos).
+- Extension de video (grafo `视频扩展-Wan2.1-VACE-Native.json`, 26 nodos).
+- Condicionamiento por primer y ultimo fotograma (grafo `首尾帧-Wan2.1-VACE-Native.json`, 25 nodos).
+- Generacion condicionada por pose y repintado enmascarado.
+- Ensamblaje de MP4 mediante VideoHelperSuite (`VHS_VideoCombine`).
+- Intercambio de adaptadores LoRA sin recablear el grafo (7 nodos cargadores de LoRA).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision analitica mas alla del condicionamiento visual propio de los grafos.
 
 ## Casos de uso
 
-- Prototipado rapido de video generativo: cargar el workflow de texto a video en ComfyUI y obtener un clip sin escribir el grafo de nodos, util para evaluar Wan2.1 VACE antes de invertir en un pipeline propio.
-- Animacion de personajes a partir de una imagen: el workflow de referencia unica permite animar un retrato o ilustracion manteniendo la identidad visual, adecuado para creadores que parten de arte estatico.
-- Consistencia entre dos referencias: el workflow de referencia dual, apoyado en SAM2.1 para matting, sirve para composiciones donde dos elementos deben mantenerse coherentes a lo largo del clip.
-- Control de movimiento con estructura: el workflow de ControlNet mas referencia permite guiar la generacion con mapas de control, util para previsualizacion de storyboards o animatica.
-- Interpolacion de fotogramas clave: el workflow de primer y ultimo fotograma genera la transicion entre dos imagenes, aplicable a transiciones de montaje o a la creacion de bucles.
-- Edicion y extension de metraje existente: los workflows de edicion por referencia y de extension permiten modificar o alargar clips ya rodados, util en postproduccion de bajo presupuesto.
-- Reproducibilidad y auditoria: al incluir hashes SHA-256 por workflow y enlaces a los pesos con licencia, el repositorio sirve para verificar que un pipeline de video usa exactamente las versiones esperadas.
+- Extension de clips existentes: el grafo `视频扩展-Wan2.1-VACE-Native.json` permite continuar un video de entrada usando los LoRAs SVI de continuacion, util para alargar tomas sin volver a grabar.
+- Interpolacion entre primer y ultimo fotograma: el grafo `首尾帧-Wan2.1-VACE-Native.json` genera la transicion intermedia entre dos imagenes fijas, adecuado para animar storyboards o transiciones de montaje.
+- Edicion por referencia visual: el grafo `参考编辑-Wan2.1-VACE-Native.json` aplica el estilo o contenido de una imagen de referencia sobre un video base, util en postproduccion de bajo coste.
+- Control de movimiento por pose: el soporte de generacion condicionada por pose permite dirigir la interpretacion de un personaje a partir de una secuencia de esqueletos, aplicable a animacion previa o prototipado de coreografias.
+- Repintado enmascarado de regiones: el repintado enmascarado permite sustituir objetos o fondos concretos en un video sin regenerar el plano completo.
+- Prototipado de anuncios y piezas cortas: los siete grafos cubren text-to-video, image-to-video y referencia doble, lo que permite iterar variantes de un mismo plano cambiando solo el prompt o la imagen de entrada.
+- Reproduccion de experimentos: cada grafo conserva la seed y los ajustes de la ejecucion registrada, lo que facilita auditar que configuracion produjo cada resultado en un entorno de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y que cualquier cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- El repositorio no incluye pesos; el consumo depende de Wan2.1 VACE 14B. Con pesos fp16, el modelo de difusion solo ya ocupa del orden de 28 GB, por lo que la VRAM necesaria supera la de la mayoria de GPU de consumo en esa precision.
-- El text encoder UMT5-XXL se distribuye en FP8 en estos workflows, lo que reduce su huella frente a fp16, pero sigue siendo un componente pesado.
-- GPU recomendadas: no se especifican en la informacion disponible; por el tamano del modelo base, se orienta a GPU de datacenter (A100, H100) o a configuraciones de consumo con cuantizacion agresiva y offloading.
-- No se confirma en la informacion disponible que quepa en GPU de consumo como la RTX 4090 sin cuantizacion adicional u offloading.
-- Opciones de despliegue: ComfyUI con los nodos nativos y personalizados indicados (KJNodes, VideoHelperSuite, WanVideoWrapper). Tambien se ofrecen ejecuciones online via RunningHub con enlaces de referido del autor.
-- Latencia y throughput: no disponibles. La presencia de la LoRA CausVid y de `TorchCompileModelWanVideo` sugiere que los workflows estan optimizados para reducir tiempos de inferencia, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende de la resolucion, el numero de pasos y el offload configurado en cada grafo.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; los grafos referencian pesos de 14B en fp16 (`wan2.1_vace_14B_fp16.safetensors`), lo que en la practica exige cuantizacion o offload para caber en GPU de consumo, pero el repositorio no documenta cifras.
+- Opciones de despliegue: ComfyUI (build reciente) con las extensiones ComfyUI-WanVideoWrapper, ComfyUI-VideoHelperSuite, ComfyUI-KJNodes, ComfyUI-Easy-Use y ComfyUI-LayerStyle. Tambien hay copias ejecutables en RunningHub enlazadas desde la model card.
+- Latencia y throughput estimados: no disponibles; la model card declina publicar tiempos de reloj.
 
 ## Comparativa con modelos similares
 
-| Aspecto | AI-KSK/ksk-video-1-comfyui-workflows | Wan2.1 VACE 14B (modelo base) | Otros repositorios AI-KSK (p. ej. ksk-video-173, ksk-video-332) |
-|---|---|---|---|
-| Tipo | Repositorio de workflows JSON | Modelo de difusion de video | Repositorios de workflows y tutoriales |
-| Parametros | No aplica | 14B | No aplica |
-| Contexto | No disponible | No disponible | No disponible |
-| Licencia | Apache-2.0 | Apache-2.0 | No disponible en la informacion |
-| Pesos incluidos | No (0.0 GB) | Si (safetensors) | No disponible |
-| Tarea | Orquestacion de image-to-video y video-to-video | Generacion y edicion de video | Varias (imagen y video) |
+| Proyecto | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AI-KSK/ksk-video-1-comfyui-workflows | Grafos ComfyUI para Wan2.1 VACE | No aplica (referencia pesos de 14B) | No disponible | Apache-2.0 (grafos) | Hugging Face, RunningHub, Quark |
+| Wan2.1 VACE (pesos oficiales referenciados) | Modelo de generacion de video | 14B (segun nombre de fichero) | No disponible | Terminos propios de terceros | Pesos publicos referenciados en los grafos |
+| Repositorios de workflows ComfyUI equivalentes | Grafos ComfyUI | No aplica | No disponible | Variable | No disponible |
+
+La comparativa se limita a los elementos citados en la informacion proporcionada; no se dispone de datos de rendimiento ni de contexto para establecer comparaciones cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede usarse para inferencia por si solo. Requiere ComfyUI, los nodos personalizados listados y la descarga separada de los pesos de Wan2.1 VACE, el VAE, el text encoder, la LoRA CausVid, SAM2.1 y Florence-2.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB: no hay validacion comunitaria documentada.
-- Los enlaces a RunningHub son de referido y el autor puede recibir una recompensa; conviene tenerlo en cuenta al elegir la via de ejecucion.
-- Los workflows estan pensados para versiones concretas de ComfyUI y de los nodos personalizados; cambios en esos nodos pueden romper los grafos.
-- No se documentan sesgos, tasas de alucinacion visual ni limitaciones de idioma del modelo base en la informacion disponible.
-- La licencia Apache-2.0 cubre el repositorio y los pesos referenciados, pero cada componente (Florence-2 es MIT, SAM2.1 es Apache-2.0) tiene su propia licencia que debe respetarse.
-- Para uso comercial en produccion, la ausencia de benchmarks y de validacion del repositorio obliga a evaluar por cuenta propia la calidad y estabilidad de los clips generados.
+- Los grafos resuelven los pesos por nombre exacto de fichero; si los ficheros locales se renombran o se mueven de subcarpeta, los nodos cargadores fallan de forma silenciosa o ruidosa segun el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; la recomendacion del autor es cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- El autor no entrena los modelos ni redistribuye los pesos; no hay garantia sobre los terminos de licencia de los pesos de terceros referenciados, que deben revisarse por separado antes de uso comercial.
+- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limites de contexto porque el repositorio no define un modelo propio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y un tamano de 0,0 GB, lo que refleja que solo contiene JSON y una imagen de portada, no pesos.
+- Las copias en RunningHub enlazadas son la misma build, no una variante distinta.
+- La model card incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; debe tratarse como contenido promocional y no como recomendacion tecnica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-1-comfyui-workflows
-- Video en Bilibili: https://www.bilibili.com/video/BV1RMJBzFEuN/
-- Video en YouTube: https://www.youtube.com/watch?v=IYG_TkUxgPY
-- Articulo en DEV.to: https://dev.to/ai-ksk/vace-in-native-comfyui-seven-flows-three-inputs-and-the-causvid-trade-off-3la6
-- Web del autor: https://aiksk.cc/en/
-- Videos del autor: https://aiksk.cc/en/videos/
-- Nodos personalizados del autor: https://github.com/AI-KSK/KSK-Nodes
-- Pesos de Wan2.1 para ComfyUI: https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged
-- LoRA CausVid: https://huggingface.co/Kijai/WanVideo_comfy/blob/main/Wan21_CausVid_14B_T2V_lora_rank32.safetensors
-- Florence-2 PromptGen: https://huggingface.co/MiaoshouAI/Florence-2-large-PromptGen-v2.0
-- SAM2.1 Hiera Large: https://huggingface.co/facebook/sam2.1-hiera-large
-- KJNodes: https://github.com/kijai/ComfyUI-KJNodes
-- VideoHelperSuite: https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite
-- Otros repositorios del autor: https://huggingface.co/AI-KSK/ksk-video-173-comfyui-workflows y https://huggingface.co/AI-KSK/ksk-video-332-comfyui-workflows
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-1-comfyui-workflows
+- Tutorial en Bilibili (en chino): https://www.bilibili.com/video/BV1RMJBzFEuN/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=IYG_TkUxgPY
+- Copia ejecutable en RunningHub 1: https://www.runninghub.ai/post/2072999762233958400?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 2: https://www.runninghub.ai/post/2072999762674360320?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 3: https://www.runninghub.ai/post/2072999763114762240?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 4: https://www.runninghub.ai/post/2072999763643244544?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 5: https://www.runninghub.ai/post/2072999764167532544?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 6: https://www.runninghub.ai/post/2072999764716986368?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/606e4e6087d6
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -2,61 +2,59 @@
 
 ## Resumen
 
-Inkling-2-Mini-PTL-OV es una build cuantizada a 2 bits (denominada omko-2bit) del modelo Inkling-2-Mini de Thinking Machines Lab, un modelo MoE de 26.000 millones de parametros, empaquetada especificamente para ejecutarse en la GPU Arc B390 integrada en los procesadores Intel Core Ultra serie 3 (arquitectura Panther Lake). La build la publica omko-ai y se distribuye en formato OpenVINO, junto con el runtime `omko` 0.6.4 y los kernels GPU propios del autor.
+Inkling-2-Mini-PTL-OV es una compilacion cuantizada a 2 bits (denominada omko-2bit) del modelo Inkling-2-Mini de Thinking Machines Lab, un modelo MoE de 26.000 millones de parametros, preparada por omko-ai para ejecutarse en la GPU Arc B390 de los procesadores Intel Core Ultra serie 3 (Panther Lake) mediante OpenVINO. El repositorio incluye el modelo en formato OpenVINO, la herramienta `omko` 0.6.8 como paquete pip con los kernels GPU propios y el controlador grafico de Intel 26.22.38646.4 para equipos que carezcan de el.
 
-El problema que resuelve es la inferencia local de un modelo de 26B en hardware de consumo integrado, donde el modelo original ocupa 20,2 GB y no cabe de forma practica. Esta build reduce el peso a 8,9 GB con un pico de memoria de 17,2 GB y mantiene un 82,4 % de precision media en seis benchmarks frente al 86,9 % del original, superando a otras builds de 2 y 3 bits de terceros (Unsloth, bartowski, AtomicChat, ISTA) en la comparativa publicada por el autor.
+El objetivo es claro: llevar un MoE de 26B a un portatil con grafica integrada Intel, ocupando 8,9 GB en disco y con un pico de memoria de 17,2 GB, manteniendo una precision media del 82,4 % en seis benchmarks frente al 86,9 % del modelo original (que ocupa 20,2 GB). Es relevante porque demuestra que una cuantizacion de 2 bits bien disenada puede superar a builds de 3 bits de otros autores en relacion precision/tamano, habilitando inferencia local de un modelo de razonamiento en hardware de consumo Intel.
 
-Es relevante porque demuestra que un MoE de 26B puede ejecutarse en un portatil con GPU integrada Intel, con un contexto de 65.536 tokens y un tiempo de carga de unos 10 segundos tras la primera ejecucion.
+La ventana de contexto es de 65.536 tokens y la entrada es solo texto: el modelo original acepta imagenes, pero esta build las descarta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts); arquitectura interna del base no detallada |
-| Parametros totales | 26B (segun el autor, 26.000 millones) |
+| Arquitectura | MoE (Mixture of Experts), transformer; cuantizado a 2 bits con receta Omko Fit v1 |
+| Parametros totales | 26B (segun la model card del build) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | 2 bits (omko-2bit); el repo GGUF hermano ofrece Omko IQ2_XXS y Omko Q2_K |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | omko-2bit (2 bits); en el repo GGUF hermano: Omko IQ2_XXS (10,1 GB) y Omko Q2_K (9,1 GB) |
+| Idiomas soportados | Ingles (tag `en` en Hugging Face) |
 | Licencia | OOML v1.0 (Omko Open Model License); modelo base bajo Apache 2.0 |
-| Formato de pesos | OpenVINO (repo con runtime `omko` 0.6.4 y driver GPU Intel 26.22.38646.4) |
-| Tamano del repo | 9,0 GB |
-| Memoria pico | 17,2 GB |
-| Entrada | Solo texto (el modelo original tambien acepta imagenes) |
+| Formato de pesos | OpenVINO (repositorio de 9,0 GB, modelo de 8,9 GB) |
+| Runtime | omko 0.6.8 con OpenVINO 2026.4.1 |
 | Hardware objetivo | Intel Core Ultra serie 3 (Panther Lake), GPU Arc B390 |
 | Sistema operativo | Linux, Ubuntu 24.04 o posterior |
-| Runtime | omko 0.6.4, instala OpenVINO 2026.4.1 |
-| Receta de cuantizacion | Omko Fit v1 |
+| Pico de memoria | 17,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Inkling-2-Mini de Thinking Machines Lab, un transformer con arquitectura de mezcla de expertos (MoE) de 26B parametros totales. No se dispone de informacion sobre el numero de parametros activos por token, el numero de capas, la dimension del modelo ni la composicion del dataset de entrenamiento o si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si el modelo original emplea mecanismos como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
+El modelo base, thinkingmachines/Inkling-2-Mini, es un Mixture of Experts de 26.000 millones de parametros desarrollado por Thinking Machines Lab, con capacidad multimodal (texto e imagen) en su version original. Esta build de omko-ai es una cuantizacion a 2 bits de ese modelo, generada con la receta propietaria "Omko Fit v1", y compilada para el backend OpenVINO con kernels GPU especificos de omko para la arquitectura Arc B390 de Panther Lake.
 
-La contribucion tecnica de esta build concreta es la cuantizacion a 2 bits mediante la receta Omko Fit v1, que reduce el peso de 20,2 GB a 8,9 GB manteniendo el 82,4 % de precision media frente al 86,9 % del original. La build se empaqueta con kernels GPU propios de Omko para OpenVINO, orientados a la GPU Arc B390 de Panther Lake, e incluye el driver GPU de Intel para maquinas que no lo tengan instalado, sin requerir permisos de administrador.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones especificas de atencion o decodificacion del modelo base. La cuantizacion a 2 bits es el elemento tecnico destacable de esta build: segun la tabla publicada por el autor, omko-2bit (8,9 GB, 82,4 % de precision media) supera en precision a todas las builds de 2 y 3 bits comparadas, incluidas IQ2_XXS de bartowski (10,3 GB, 81,4 %) e IQ3_XXS de ISTA (10,6 GB, 81,4 %), acercandose al modelo original (20,2 GB, 86,9 %) con menos de la mitad del tamano.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte de conversaciones multi-turno.
-- Razonamiento y matematicas: evaluado en GPQA Diamond, MMLU-Pro, AIME 2025, HMMT (febrero 2025 y febrero 2026).
-- Generacion de codigo: evaluado en LiveCodeBench v6.
-- Contexto largo de 65.536 tokens, adecuado para documentos extensos y conversaciones con historial amplio.
-- Entrada solo texto en esta build; el modelo original acepta tambien imagenes.
-- No se documenta soporte de tool calling, function calling ni uso en agentes multi-paso.
-- Modelo base de Thinking Machines Lab con etiquetas think en el original; esta build no documenta modo de razonamiento explicito.
+- Generacion de texto conversacional y razonamiento multi-paso (el modelo base esta orientado a tareas de razonamiento, segun los benchmarks reportados: GPQA Diamond, MMLU-Pro, AIME 2025, HMMT y LiveCodeBench v6).
+- Generacion de codigo, evaluada mediante LiveCodeBench v6 en la tabla de precision del autor.
+- Matematicas competitivas: el conjunto de evaluacion incluye AIME 2025, HMMT febrero 2025 y HMMT febrero 2026.
+- Entrada solo texto en esta build; el modelo original acepta imagenes, pero la version OpenVINO para Panther Lake no.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Multilingue: limitado a ingles segun el tag de idioma del repositorio.
+- Modo de pensamiento (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion local en portatil: con 65.536 tokens de contexto y un peso de 8,9 GB, el modelo cabe en una GPU integrada Arc B390 y permite autocompletado y explicacion de codigo sin conexion a la nube, con un pico de 17,2 GB de memoria.
-- Razonamiento matematico y cientifico offline: la build mantiene el 82,4 % de precision media en GPQA Diamond, MMLU-Pro, AIME y HMMT, lo que la hace util para resolver problemas de competicion y preguntas de dominio cientifico en entornos sin red.
-- Analisis de documentos largos en local: el contexto de 65.536 tokens permite procesar informes, contratos o expedientes completos en una sola pasada en un equipo de sobremesa o portatil Panther Lake.
-- Prototipado de aplicaciones conversacionales: el runtime `omko` expone el modelo con un comando `omko chat`, lo que facilita iterar sobre prompts y flujos conversacionales antes de desplegar en produccion.
-- Evaluacion de cuantizaciones de bajo bit: el repositorio publica una comparativa con cinco builds de terceros (Unsloth, bartowski, AtomicChat, ISTA) y el modelo original, por lo que sirve como referencia para estudiar el impacto de la cuantizacion a 2 bits en un MoE de 26B.
-- Despliegue en entornos con restricciones de conectividad: al incluir el runtime, los kernels y el driver GPU en el propio repositorio, la instalacion se puede realizar con `hf download` y `pipx` en maquinas aisladas, sin acceso a repositorios externos.
-- Generacion de codigo en pipelines locales de CI: para equipos con hardware Panther Lake, el modelo puede integrarse en tareas de revision de codigo o generacion de tests ejecutadas en local, sin depender de APIs externas.
+- Asistente conversacional local en portatil con Panther Lake: el modelo corre integramente en la GPU Arc B390 con un pico de 17,2 GB de memoria, lo que permite mantener conversaciones multi-turno de hasta 65.536 tokens sin conexion a la nube ni GPU dedicada.
+- Razonamiento tecnico y resolucion de problemas en el puesto de trabajo: los benchmarks de evaluacion (GPQA Diamond, MMLU-Pro) indican competencia en preguntas cientificas y de conocimiento avanzado, util para consultas tecnicas locales con datos que no deben salir del equipo.
+- Generacion y revision de codigo en local: LiveCodeBench v6 forma parte de la evaluacion del build; el modelo puede asistir en tareas de programacion dentro de un flujo de desarrollo en Linux sin depender de APIs externas.
+- Prototipado de agentes y pipelines de IA en hardware Intel: al ejecutarse sobre OpenVINO 2026.4.1 con la herramienta `omko`, sirve para validar aplicaciones de IA generativa en equipos con grafica integrada antes de desplegar en servidores.
+- Educacion e investigacion con presupuesto de hardware reducido: un MoE de 26B en 8,9 GB permite a estudiantes e investigadores experimentar con modelos de razonamiento de gran escala en un portatil, algo inviable con el modelo original de 20,2 GB.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica una tabla de precision frente a tamano con seis builds alternativas, por lo que es un caso de estudio practico para medir el impacto de la cuantizacion de 2 bits en modelos MoE.
+- Despliegue de chat de bajo consumo en entornos Ubuntu 24.04: el comando `omko chat` descarga el modelo y lo ejecuta con un tiempo de carga de unos 10 segundos tras la primera ejecucion (50 segundos la primera vez), adecuado para herramientas internas de consulta textual.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa de precision media en seis benchmarks (GPQA Diamond, MMLU-Pro, AIME 2025, HMMT febrero 2025, HMMT febrero 2026 y LiveCodeBench v6) frente a otras builds de bajo bit y al modelo original:
+La model card publica una tabla comparativa de precision media (promedio de GPQA Diamond, MMLU-Pro, AIME 2025, HMMT febrero 2025, HMMT febrero 2026 y LiveCodeBench v6) frente al tamano de distintas builds de baja precision:
 
 | Build | Tamano (GB) | Precision media |
 |---|---|---|
@@ -68,52 +66,52 @@ El autor publica una comparativa de precision media en seis benchmarks (GPQA Dia
 | ISTA IQ3_XXS | 10,6 | 81,4 % |
 | Modelo original | 20,2 | 86,9 % |
 
-No se publican resultados desglosados por benchmark individual en la informacion disponible. Tampoco se publican metricas de latencia ni de throughput (tokens por segundo) para esta build.
+No se han publicado resultados desglosados por benchmark individual en la informacion disponible, ni comparaciones con modelos de otros fabricantes.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: la build pesa 8,9 GB y el pico de memoria documentado es de 17,2 GB.
-- GPU objetivo: Intel Arc B390 integrada en procesadores Intel Core Ultra serie 3 (Panther Lake).
-- GPU dedicadas: no se documenta soporte para A100, H100, RTX 4090 ni otras GPU dedicadas en esta build; para esas plataformas el autor remite a la build GGUF en `omko-ai/Inkling-2-Mini-llama_cpp-GGUF` (Omko IQ2_XXS de 10,1 GB y Omko Q2_K de 9,1 GB), que funciona con llama.cpp en otras GPU, CPU y Mac.
+- VRAM/memoria: pico de 17,2 GB de memoria; el modelo ocupa 8,9 GB en disco (repositorio de 9,0 GB).
+- GPU objetivo: Intel Arc B390 integrada en procesadores Intel Core Ultra serie 3 (Panther Lake). No es compatible con GPUs NVIDIA, AMD ni Apple en esta build; para esas plataformas el autor ofrece la build GGUF en `omko-ai/Inkling-2-Mini-llama_cpp-GGUF` (Omko IQ2_XXS de 10,1 GB y Omko Q2_K de 9,1 GB) para llama.cpp.
+- Cabe en GPU de consumo: si, especificamente en la grafica integrada Arc B390 de Panther Lake; no hay datos para otras GPU de consumo.
 - Sistema operativo: Linux, Ubuntu 24.04 o posterior.
-- Runtime: `omko` 0.6.4 con OpenVINO 2026.4.1; instalacion via `pipx` y `huggingface_hub`. El driver GPU de Intel 26.22.38646.4 se instala en la carpeta del usuario sin permisos de administrador si no esta presente.
-- Tiempo de carga: aproximadamente 50 segundos la primera vez y unos 10 segundos en ejecuciones posteriores.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Despliegue: herramienta `omko` 0.6.8 (paquete pip con extra `openvino`, instalable via pipx) sobre OpenVINO 2026.4.1. Instalacion del controlador Intel GPU 26.22.38646.4 incluida en el repositorio, sin necesidad de permisos de administrador. Comando de chat: `omko chat omko-ai/Inkling-2-Mini-PTL-OV`. Diagnostico con `omko doctor`.
+- Tiempos de carga: aproximadamente 50 segundos la primera vez y aproximadamente 10 segundos en ejecuciones posteriores.
+- Latencia y throughput de generacion: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparativa natural es con las otras builds de bajo bit del mismo modelo base, publicadas por el autor:
+La comparativa disponible es entre builds cuantizadas del mismo modelo base (Inkling-2-Mini de 26B MoE):
 
-| Build | Tamano (GB) | Precision media | Formato | Notas |
+| Build | Tamano (GB) | Precision media | Formato / destino | Licencia |
 |---|---|---|---|---|
-| omko-2bit (esta build) | 8,9 | 82,4 % | OpenVINO | Solo Arc B390 / Panther Lake, Linux |
-| Omko IQ2_XXS (GGUF) | 10,1 | no disponible | GGUF | llama.cpp, otras GPU, CPU y Mac |
-| Omko Q2_K (GGUF) | 9,1 | no disponible | GGUF | llama.cpp, otras GPU, CPU y Mac |
-| Unsloth UD-Q2_K_XL | 9,1 | 75,7 % | GGUF | Build de terceros |
-| bartowski IQ2_XXS | 10,3 | 81,4 % | GGUF | Build de terceros |
-| ISTA IQ3_XXS | 10,6 | 81,4 % | GGUF | Build de terceros |
-| Modelo original | 20,2 | 86,9 % | no disponible | Entrada texto e imagen, Apache 2.0 |
+| omko-2bit (esta build) | 8,9 | 82,4 % | OpenVINO, Arc B390 (Panther Lake) | OOML v1.0 |
+| Omko IQ2_XXS (GGUF) | 10,1 | no disponible | llama.cpp, GPU/CPU/Mac | OOML v1.0 |
+| Omko Q2_K (GGUF) | 9,1 | no disponible | llama.cpp, GPU/CPU/Mac | OOML v1.0 |
+| bartowski IQ2_XXS | 10,3 | 81,4 % | GGUF | no disponible |
+| ISTA IQ3_XXS | 10,6 | 81,4 % | GGUF | no disponible |
+| Modelo original | 20,2 | 86,9 % | texto e imagen | Apache 2.0 |
 
-No se dispone de datos de modelos comparables de otros autores con la misma arquitectura MoE de 26B en la informacion proporcionada.
+No se dispone de comparaciones con modelos de otros fabricantes de tamano o categoria similares en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La build solo funciona en GPU Arc B390 de procesadores Intel Core Ultra serie 3 (Panther Lake) bajo Linux (Ubuntu 24.04 o posterior) con el runtime `omko`; no es portable a otras GPU ni a macOS o Windows.
-- La entrada es solo texto: se pierde la capacidad de vision del modelo original.
-- El idioma soportado es unicamente ingles; no se garantiza un rendimiento adecuado en castellano.
-- La cuantizacion a 2 bits reduce la precision media del 86,9 % al 82,4 %, una perdida de 4,5 puntos porcentuales; en tareas sensibles a la precision conviene validar el comportamiento antes de usar en produccion.
-- La licencia OOML v1.0 no es una licencia open source estandar: antes de un uso comercial hay que revisar los terminos de LICENSE y NOTICE del repositorio. El modelo base es Apache 2.0, pero la build cuantizada se distribuye bajo OOML.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuada para flujos que dependan de llamadas a funciones.
-- El pico de memoria de 17,2 GB limita el despliegue a equipos con esa cantidad de memoria disponible, lo que puede ser restrictivo en portatiles con 16 GB de RAM compartida.
-- Riesgo de alucinacion: no se publican evaluaciones especificas de fidelidad o tasa de alucinacion para esta build.
-- No se han documentado sesgos conocidos del modelo base en la informacion disponible.
+- Solo entrada de texto: el modelo original acepta imagenes, pero esta build OpenVINO no; cualquier caso de uso multimodal queda fuera.
+- Solo ingles: el tag de idioma del repositorio es `en`; no hay soporte declarado de castellano ni de otros idiomas.
+- Perdida de precision por cuantizacion: 82,4 % frente al 86,9 % del modelo original, una caida de 4,5 puntos en la media de seis benchmarks; en tareas de razonamiento dificil el impacto puede ser mayor.
+- Restriccion de hardware muy estricta: requiere Intel Core Ultra serie 3 (Panther Lake) con GPU Arc B390 y Ubuntu 24.04 o posterior; no funciona en otras GPU sin usar la build GGUF alternativa.
+- Licencia OOML v1.0: es una licencia "other" distinta de Apache 2.0 (la del modelo base); deben revisarse los terminos de LICENSE y NOTICE antes de cualquier uso comercial.
+- Riesgo de alucinacion: no hay datos especificos publicados en la informacion disponible; como todo modelo generativo de texto, requiere verificacion en aplicaciones de produccion.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Dependencia de la herramienta `omko` y de OpenVINO 2026.4.1: el despliegue esta ligado a versiones concretas del runtime y del controlador grafico incluidas en el repositorio.
+- Pico de memoria de 17,2 GB: puede ser restrictivo en equipos Panther Lake con configuraciones de memoria reducidas, ya que la GPU comparte memoria con el sistema.
+- El repositorio tiene un uso muy bajo (232 descargas, 5 likes en el momento de la consulta), por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/omko-ai/Inkling-2-Mini-PTL-OV
+- Repositorio Hugging Face: https://huggingface.co/omko-ai/Inkling-2-Mini-PTL-OV
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Build GGUF para llama.cpp: https://huggingface.co/omko-ai/Inkling-2-Mini-llama_cpp-GGUF
 - Perfil del autor: https://huggingface.co/omko-ai
+- Receta Omko Fit v1 (changelog): https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
 - OpenVINO: https://github.com/openvinotoolkit/openvino
-- Intel compute runtime (driver GPU incluido): https://github.com/intel/compute-runtime
-- Receta Omko Fit v1 y changelog: https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
+- Intel compute runtime: https://github.com/intel/compute-runtime

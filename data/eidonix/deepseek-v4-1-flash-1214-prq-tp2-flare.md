@@ -2,94 +2,106 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE es un paquete de ejecución cuantizado y precompilado del modelo DeepSeek-V4.1-Flash-1214 (texto, visión y decodificación especulativa DSpark MTP-5), publicado por el usuario eidonix sobre el checkpoint base `deepseek-ai/DeepSeek-V4.1-Flash-1214`. No es un modelo entrenado desde cero, sino una distribución optimizada para ejecutarse en dos GPUs NVIDIA RTX PRO 6000 Blackwell de 96 GB (SM120/gb202) mediante el runtime Flare v0.7.4.
+DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE es un paquete de ejecución precompilado (formato Flare) del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario eidonix. No es un modelo base nuevo, sino una cuantización PRQ (probablemente *post-training quantization* con receta de mezcla de precisión) empaquetada junto con kernels compilados, grafos CUDA capturados y metadatos firmados para su despliegue en paralelo de tensores (TP2) sobre hardware Blackwell de NVIDIA.
 
-El paquete incluye pesos cuantizados con PRQ (pseudo-random vector quantization) de 2 bits en los expertos enrutados y 1 bit en capas residuales seleccionadas, kernels SM120 compilados, grafos CUDA capturados y metadatos firmados. Su relevancia radica en que permite servir un modelo MoE de gran escala con ventana de contexto de 1.048.576 tokens, capacidades multimodales y decodificación especulativa en hardware Blackwell de consumo profesional, algo que los formatos estándar (Transformers, vLLM, SGLang, llama.cpp) no pueden cargar.
+El modelo subyacente es multimodal (texto e imagen) con arquitectura MoE enrutada, decodificación especulativa DSpark MTP-5 y una ventana de contexto de 1.048.576 tokens. El repo publica dos revisiones: `gb202`, para dos RTX PRO 6000 Blackwell (96 GB, SM120), y `gb10`, para dos nodos NVIDIA DGX Spark (SM121, memoria unificada de 121 GiB). Ambas usan recetas de cuantización distintas para ajustarse al presupuesto de memoria de cada plataforma.
 
-La propuesta es técnica y muy específica: exige topología PCIe P2P funcional, 256 GiB de RAM de sistema (las tablas de embeddings Engram ocupan 188,8 GiB en RAM) y unos 366 GiB de almacenamiento NVMe.
+Su relevancia radica en que permite ejecutar un modelo MoE multimodal de contexto de un millón de tokens en hardware de escritorio o de borde (dos RTX PRO 6000 o dos DGX Spark) sin recompilar el runtime, algo que los formatos convencionales (Transformers, vLLM, SGLang, llama.cpp) no pueden cargar. El coste es una dependencia fuerte del runtime Flare v0.7.4 y requisitos de almacenamiento y RAM muy elevados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con encoder de visión y decodificación especulativa DSpark MTP-5 |
+| Arquitectura | Transformer MoE enrutada (variante DeepSeek V4.1), multimodal texto + vision, con MTP-5 (multi-token prediction) para decodificacion especulativa |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | PRQ2 (2 bits, grupo 128) en expertos enrutados; PRQ1 (1 bit) en capas residuales 16-39 (`w2`) y 30-39 (`w13`); MXFP8 en encoder de visión; FP8 (`fp8_e4m3_e8m0`) en tablas Engram |
+| Tipos de cuantizacion | PRQ con mezcla de precision (receta `v4_10w13_24w2_tail`, 2,4521 bpw en `gb202`; receta `hybrid_20bo_20oo_80u`, 2,7708 bpw en `gb10`); MXFP8 para vision; FP4 Tensor Core en prefill (`nrv2_prefill_a4`) en `gb10` |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Paquete Flare propietario (safetensors + kernels SM120 + grafos CUDA + metadatos firmados); incompatible con Transformers, vLLM, SGLang y llama.cpp |
+| Formato de pesos | Flare (paquete propietario con pesos PRQ, kernels compilados y grafos CUDA; fichero `model.safetensors` dentro del paquete). No compatible con Transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de DeepSeek, del que esta distribución no documenta el número de parámetros totales ni activos, ni los datos de entrenamiento (tokens, composición del dataset, RLHF/DPO). La información disponible se centra en la cuantización y el despliegue.
+La arquitectura subyacente es un transformer con capas MoE enrutadas (el autor denomina *routed MoE recipe* a la receta de cuantización por unidad experta, con `44` unidades en `gb202` y `80` unidades en `gb10`). El modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1214`, del que no se aportan detalles de entrenamiento en la información disponible: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
-La codificación de los expertos enrutados usa el esquema `v4_10w13_24w2_tail` con una media de 2,4521 bits por peso y 77,59 GiB por rango en los expertos enrutados. La base es PRQ2 (cuantización vectorial pseudoaleatoria de 2 bits, grupo 128, shaper `gauss_and3_notail`, rotación Hadamard-128 a la derecha en `fc1` y `fc2`, LDLQ acoplado `v4`). Sobre esa base se aplica un residuo PRQ1 de 1 bit en `w2` de las capas 16-39 (24 capas) y `w13` de las capas 30-39 (10 capas), dejando las capas 0-15 en PRQ2 puro (44 grupos de overlay). Los kernels de prefill usan FP4 PRQ de dos términos (`Nrv2A4PrefillGemm`, `a4_terms=2`) y los de decode `W4A16GemmKernel`. El encoder de visión está cuantizado a MXFP8 con 5 grafos de visión. Las tablas de embeddings Engram (capas 1 y 14) residen en RAM del host en FP8 y ocupan 188,8 GiB.
-
-La decodificación especulativa DSpark MTP-5 opera con anchuras 1..6 y puede desactivarse en tiempo de ejecución con `--mtp-draft-tokens=0` (el paquete incluye `--include-no-mtp`).
+Las innovaciones técnicas destacables del paquete son: decodificación especulativa DSpark MTP-5 (con `47` grafos MTP-only en `gb10` y la posibilidad de desactivarla con `--mtp-draft-tokens=0`), tablas de embeddings Engram (188,8 GiB en RAM de host en `gb202`; con caché de filas de 1 GiB y prefetch en NVMe local en `gb10`), prefill en bloques de 4.096 tokens, y cuantización PRQ con recetas específicas por plataforma que reducen el peso por rango a 77,59 GiB (`gb202`) y 87,67 GiB (`gb10`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento mediante etiquetas think.
-- Entrada de imagen en formato MXFP8 (`deepseek_row_major`, hasta 1.024 tokens por imagen).
-- Decodificación especulativa DSpark MTP-5 con hasta 5 tokens de borrador por ronda.
+- Generación de texto y razonamiento con modo *thinking* (etiquetas think).
+- Entrada de imagen con cuantización MXFP8: en `gb202` admite hasta 1.024 tokens por imagen; en `gb10` se verificó OCR con resultado 5/5.
 - Tool calling mediante el formato `dsml`.
-- Ventana de contexto de 1.048.576 tokens con chunks de prefill de 4.096 tokens.
-- Hasta 16 peticiones concurrentes.
-- Endpoint compatible con la API de OpenAI (`/v1/chat/completions`, `/v1/models`) que acepta `image_url` multimodal.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decodificación especulativa MTP-5 para acelerar la generación.
+- Ventana de contexto de 1.048.576 tokens, con pools de KV de 5,43M tokens (`gb202`, MTP-5) y 8,39M–8,75M tokens (`gb10`, con `reserve=6G`).
+- Concurrencia: hasta 16 peticiones simultáneas en `gb202`; 2–4 en `gb10` según el catálogo de grafos exportado.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede procesar libros completos, expedientes o bases de código en una sola pasada sin fragmentación, algo útil para resúmenes jurídicos o auditorías de repositorios.
-- Atención al cliente multimodal: el endpoint OpenAI-compatible acepta imágenes y texto, permitiendo gestionar conversaciones multi-turno con capturas de pantalla o fotos de producto junto a hasta 16 peticiones concurrentes.
-- Generación de código asistida por herramientas: el soporte de tool calling `dsml` permite integrar el modelo en flujos de agentes que invocan funciones externas, ejecutan tests o consultan APIs.
-- Procesamiento de imágenes técnicas: el encoder MXFP8 con hasta 1.024 tokens por imagen es adecuado para OCR, extracción de tablas o interpretación de diagramas en pipelines de digitalización.
-- Razonamiento multi-paso con modo think: las etiquetas think permiten separar el razonamiento interno de la respuesta final, útil en tareas matemáticas o de planificación donde se quiere auditar el proceso.
-- Inferencia de baja latencia en local: con 218,7 tok/s de decode en un prompt de 32K y 1,80× de aceleración por especulación, es viable para asistentes interactivos desplegados en infraestructura propia con dos GPUs Blackwell.
-- Evaluación de cuantización extrema: el paquete sirve como referencia reproducible para investigar PRQ de 2 bits y su impacto en calidad (KL de 0,08718 nats/token frente a la referencia TP4).
+- Análisis de documentos largos y repositorios completos: con 1.048.576 tokens de contexto, el modelo puede ingerir libros técnicos, expedientes o bases de código enteras en una sola pasada sin técnicas de recuperación fragmentada.
+- Atención al cliente con historial extenso: el pool de KV de 5,43M–8,75M tokens permite mantener muchas conversaciones multi-turno simultáneas (hasta 16 en `gb202`) con contexto muy largo por sesión.
+- Procesamiento de documentos escaneados con OCR: la entrada de imagen MXFP8 (verificada 5/5 en `gb10`) permite extraer texto de facturas, formularios y PDFs escaneados y continuar el razonamiento sobre el contenido extraído.
+- Agentes autónomos con tool calling: el soporte de `dsml` y el modo de razonamiento permiten encadenar llamadas a herramientas en flujos multi-paso, con la decodificación especulativa MTP-5 reduciendo la latencia por paso.
+- Despliegue en borde o en oficina sin cloud: las dos plataformas objetivo (2× RTX PRO 6000 o 2× DGX Spark) son hardware adquirible por equipos pequeños, lo que permite servir el modelo on-premise con datos sensibles sin salir de la red local.
+- Generación de código asistida en IDE o CI: el contexto de un millón de tokens y el tool calling permiten indexar un monorepo completo y responder consultas de refactorización o revisión con el historial del proyecto en contexto.
+- Investigación sobre cuantización extrema: el paquete publica métricas de fidelidad (KL `confirm64` de 0,08684 en `gb202` y 0,06794 en `gb10`, con top-1 del 90,94 % y 91,94 %) que sirven como referencia para estudiar el impacto de recetas PRQ por debajo de 3 bits por peso.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en 2× RTX PRO 6000 Blackwell Max-Q con Flare v0.7.4, GPUs 0-1, `--verify-weights`, 3 repeticiones emparejadas:
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni similares). Los únicos datos de rendimiento publicados son métricas internas de cuantización y de servicio:
 
-| Metrica | Resultado |
-|---|---:|
-| Memoria GPU cargada por tarjeta (MTP-5) | 89,80 GiB (4,56 GiB/GPU de presupuesto KV) |
-| Pool KV utilizable (MTP-5 / MTP-0) | 5.432.192 tokens (42.439 páginas) / 5.606.912 tokens |
-| RAM de host usada / Swap | 240,8 GiB / 0,0 MiB |
-| Prompt frío 32K, C=1, gen=256 (TTFT / Prefill / Decode) | 1,75 s / 18.727 tok/s / 218,7 tok/s |
-| Prompt frío 32K, C=1, gen=2.048 (Decode / Wall E2E) | 215,9 tok/s / 11,25 s |
-| Prompt frío 32K, C=4 sostenido (4×1.024) decode agregado | 440,5 tok/s suma / 402,8 tok/s span (17,08 s) |
-| Cribado de especulación (32K, C=1, gen=512, MTP-5 vs MTP-0) | 220,5 vs 122,4 tok/s (1,80×, 52,8% precisión de borrador, 2,75 tok/ronda) |
-| KL forward en `confirm` held-out vs referencia TP4 (64 docs, 131K tok) | 0,08684 nats/tok (90,94% acuerdo top-1) |
-| KL forward combinada 80 docs [IC bootstrap 95%] (164K tok) | 0,08718 [0,07793, 0,09673] (PPL 3,2...) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | `gb202` (2× RTX PRO 6000) | `gb10` (2× DGX Spark) |
+|---|---|---|
+| Receta MoE enrutada | `v4_10w13_24w2_tail` (44 unidades) | `hybrid_20bo_20oo_80u` (80 unidades) |
+| Bits por peso | 2,4521 bpw | 2,7708 bpw |
+| Peso por rango | 77,59 GiB | 87,67 GiB |
+| KL `confirm64` (held-out) | 0,08684 | 0,06794 |
+| Top-1 | 90,94 % | 91,94 % |
+| Pool de KV utilizable | 5,43M tokens (MTP-5) | 8,39M–8,75M tokens (`reserve=6G`) |
+| Throughput por stream | no disponible | 36–40 tok/s con concurrencia 2; 24–28 tok/s con concurrencia 4 (~108 tok/s agregado) |
+| Tamano de descarga | ~366 GiB | ~385 GiB |
 
 ## Requisitos de hardware
 
-- VRAM: 89,80 GiB por tarjeta con MTP-5 activo; el modelo no cabe en una única GPU.
-- GPUs: 2× NVIDIA RTX PRO 6000 Blackwell de 96 GB (SM120/gb202) con topología PCIe P2P funcional (`iommu=pt`, Resizable BAR y PCIe relaxed ordering activados).
-- Controlador: NVIDIA 595.99.02+ con CUDA 13.2.
-- RAM de host: mínimo 256 GiB (recomendado 320+ GiB); las tablas Engram ocupan 188,8 GiB y se observaron 241 GiB en servicio. Se recomienda `vm.swappiness=1`.
-- Almacenamiento: descarga de ~366 GiB y al menos 450 GiB libres en NVMe local; no servir desde NFS.
-- Despliegue: exclusivamente mediante Flare v0.7.4 (CLI nativa o Docker con `try-tp2.sh`); no es compatible con vLLM, SGLang, llama.cpp ni Transformers.
-- Latencia y throughput: TTFT de 1,75 s en prompt frío de 32K, prefill de 18.727 tok/s, decode de ~216-220 tok/s con C=1 y 402,8 tok/s agregados con C=4.
+- **`gb202` (2× RTX PRO 6000 Blackwell, 96 GB, SM120):** requiere topología PCIe P2P operativa (`iommu=pt`, Resizable BAR y PCIe relaxed ordering). Driver NVIDIA 595.99.02+ (CUDA 13.2). RAM de host ≥ 256 GiB obligatoria (320+ GiB recomendada) porque las tablas Engram ocupan 188,8 GiB y se observaron ~241 GiB en servicio. Almacenamiento: ~366 GiB de descarga y ≥ 450 GiB libres en NVMe local; no servir desde NFS.
+- **`gb10` (2× DGX Spark, GB10, SM121, 121,69 GiB de memoria unificada por nodo):** enlace dual-rail 200GbE ConnectX-7 RoCE. Configurar `[memory] reserve = "6G"` (~102,65 GiB/nodo cargados, 7,0–7,3 GiB de KV, ~5,4–5,6 GiB de RAM de sistema libre, 0 MiB de swap). Almacenamiento: ~385 GiB por nodo en NVMe local, ≥ 450 GiB libres recomendados.
+- **GPU de consumo:** no cabe en GPU de consumo convencional (RTX 4090, 5090, etc.); el mínimo son dos aceleradores de 96 GB o dos nodos DGX Spark.
+- **Opciones de despliegue:** exclusivamente el runtime Flare v0.7.4 sin modificar (imagen Docker `ghcr.io/local-inference-lab/flare@sha256:4a43375c...` en `gb202`; binario arm64 `flare-linux-arm64.tgz` con SHA-256 `0a2f42bc...` en `gb10`). Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
+- **Latencia y throughput:** en `gb10`, 36–40 tok/s por stream con concurrencia 2 y 24–28 tok/s por stream con concurrencia 4 (~108 tok/s agregados). En `gb202` no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. La única referencia interna es la comparación frente a una ejecución TP4 del mismo modelo base, donde el paquete TP2 obtiene una KL forward de 0,08684 nats/token (90,94% de acuerdo top-1).
+No hay datos suficientes en la información proporcionada para comparar con alternativas concretas (no se especifican parámetros totales ni resultados de benchmarks del modelo base). La única comparación posible es entre las dos revisiones del propio paquete:
+
+| Caracteristica | `gb202` | `gb10` |
+|---|---|---|
+| Hardware objetivo | 2× RTX PRO 6000 Blackwell (96 GB) | 2× DGX Spark (121 GiB unificada) |
+| Bits por peso | 2,4521 bpw | 2,7708 bpw |
+| KL `confirm64` | 0,08684 | 0,06794 |
+| Top-1 | 90,94 % | 91,94 % |
+| Pool de KV | 5,43M tokens | 8,39M–8,75M tokens |
+| Concurrencia maxima | 16 | 2–4 |
+| Throughput publicado | no disponible | 36–40 tok/s/stream (conc. 2) |
+| Tamano de descarga | ~366 GiB | ~385 GiB |
 
 ## Limitaciones y advertencias
 
-- Formato propietario: solo se carga con Flare v0.7.4; no funciona con los runtimes habituales de la comunidad.
-- Requisitos de hardware muy estrictos: dos RTX PRO 6000 Blackwell de 96 GB, 256 GiB de RAM de host y ~450 GiB de NVMe; no cabe en GPUs de consumo.
-- Dependencia de topología PCIe P2P: sin `iommu=pt`, Resizable BAR y relaxed ordering el despliegue puede fallar o degradarse.
-- La cuantización PRQ de 2 bits y 1 bit introduce una pérdida medible de calidad (KL de ~0,087 nats/token frente a la referencia TP4), que puede afectar a tareas sensibles.
-- Riesgo de alucinación: no se documenta evaluación específica; como todo modelo generativo, requiere verificación en producción.
-- Idiomas soportados no documentados, lo que impide garantizar cobertura multilingüe.
-- Licencia MIT heredada del modelo base, pero el uso comercial está condicionado por la disponibilidad del runtime Flare y su cadena de verificación de editor.
-- El autor advierte de detener el despliegue si Flare informa de una clave de desarrollo o falla la verificación del editor.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- **Formato propietario y dependencia de runtime:** solo funciona con Flare v0.7.4 sin modificar; no es portable a vLLM, SGLang, llama.cpp ni Transformers. Cualquier cambio de versión del runtime o del driver puede romper la compatibilidad.
+- **Requisitos de memoria muy altos:** la RAM de host de 256+ GiB en `gb202` (por las tablas Engram de 188,8 GiB) es un cuello de botella que descarta la mayoría de estaciones de trabajo.
+- **Cuantización agresiva:** 2,45–2,77 bits por peso implican pérdida de fidelidad medible (KL de 0,068–0,087 y top-1 de ~91 % frente al modelo original); el impacto en tareas de razonamiento largo o código no está evaluado con benchmarks públicos.
+- **Riesgo de alucinación:** no disponible en la información proporcionada, pero es esperable en un modelo cuantizado a menos de 3 bits sin evaluación publicada.
+- **Idiomas:** no se documenta el soporte multilingüe; no se puede asumir calidad en castellano.
+- **Licencia MIT:** permite uso comercial, pero conviene verificar la licencia del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, ya que la información disponible no la detalla.
+- **Verificación de publisher:** el propio autor advierte de verificar la clave del publisher `eidonix` antes de aceptar la licencia y detener la ejecución si Flare informa de una clave de desarrollo o falla la verificación.
+- **Almacenamiento:** no servir desde NFS; se requieren ~450 GiB libres en NVMe local por plataforma.
+- **Concurrencia limitada en `gb10`:** solo 2–4 peticiones simultáneas, lo que restringe su uso como servicio multi-cliente.
+
+## Enlaces
+
+- Repositorio Hugging Face: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Script de arranque para `gb202`: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/resolve/main/try-tp2.sh
+- Script de arranque para `gb10`: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/resolve/main/try-gb10-tp2.sh
+- Imagen Docker de Flare v0.7.4: `ghcr.io/local-inference-lab/flare@sha256:4a43375c7258f30a1c641ca9c19c5e15cc1811b78efdae05a0657ef5b4d7d3fe`
+- Referencia arXiv citada en los tags: arxiv:2612.11878 (no verificable en la información disponible)

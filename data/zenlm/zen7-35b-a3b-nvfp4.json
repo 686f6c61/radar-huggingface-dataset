@@ -48,12 +48,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 165,
+  "downloads_30d": 199,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 117452222150,
-  "storage_human": "117.5 GB",
+  "storage_bytes": 132224093326,
+  "storage_human": "132.2 GB",
   "context_length": null,
   "base_model": "zenlm/zen7-35b-a3b",
   "formats": [

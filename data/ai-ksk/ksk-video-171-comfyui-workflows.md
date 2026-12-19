@@ -2,93 +2,83 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-171-comfyui-workflows` no es un modelo de pesos, sino un repositorio de documentación que acompaña a un tutorial en vídeo sobre flujos de trabajo de ComfyUI para lip-sync y generación de vídeo talking-head. El autor, AI-KSK, publica aquí el README en inglés y la tabla de parámetros extraída de los grafos JSON del episodio, pero no incluye los propios JSON ni los pesos: el repositorio ocupa 0.0 GB y no contiene ficheros de modelo.
+AI-KSK/ksk-video-171-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como parte del episodio 171 de la serie AI-KSK. Su contenido son tres grafos JSON (239 nodos en total) que implementan lip-sync audio-dirigido con InfiniteTalk (basado en Wan 2.1) y con el stack de vídeo LTX-2 de 19B con codificador de texto Gemma-3, incluyendo bucles de duración casi infinita para planos de una y dos personas.
 
-El contenido gira en torno a InfiniteTalk, un método de sincronización labial basado en Wan 2.1 que ComfyUI soporta de forma nativa, y a un grafo de LTX-2 destilado para talking-head. La aportación técnica del tutorial es un bucle de realimentación: el clip renderizado se reutiliza como primer fotograma del siguiente segmento, y el número de iteraciones se calcula a partir de la duración del audio, lo que permite generar vídeos de duración prácticamente ilimitada a partir de una sola imagen y una pista de audio.
+El repositorio resuelve un problema práctico: documentar el cableado, los ajustes y los fallos observados de una combinación de modelos de vídeo y audio de terceros, de modo que otros usuarios puedan reproducir el pipeline sin partir de cero. No redistribuye pesos ni entrena modelos; solo aporta los grafos y notas de uso.
 
-Es relevante para quien quiera reproducir pipelines de lip-sync en ComfyUI con parámetros concretos (samplers, LoRAs, resoluciones y recuentos de fotogramas documentados), pero conviene subrayar que no es un modelo evaluable: no hay pesos, no hay benchmarks y la licencia figura como "other" sin texto disponible.
+Es relevante ahora porque ComfyUI ha incorporado soporte nativo para InfiniteTalk, y el autor afirma que esta implementación es más rápida y con menor degradación en planos de dos personas que la implementación previa de KJNodes. El repo ocupa 0,0 GB y no registra descargas ni likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo; repositorio de flujos ComfyUI basados en Wan 2.1 (InfiniteTalk), LTX-2 destilado y FlashVSR V1.1 |
-| Parametros totales | no disponible (no se distribuyen pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica; ventana de vídeo de 81 fotogramas (~3,24 s a 25 fps) por iteración |
-| Tipos de cuantizacion | fp8 (referenciados en los grafos: fp8_scaled, fp8_e4m3fn, fp8_scaled_mixed) y bf16 |
-| Idiomas soportados | en |
-| Licencia | other (sin texto de licencia disponible en la información proporcionada) |
-| Formato de pesos | no disponible (el repo no incluye pesos; los grafos referencian safetensors y .pth de terceros) |
+| Arquitectura | No es un modelo; repositorio de workflows ComfyUI sobre LTX-2 (19B, Gemma-3 como text encoder) e InfiniteTalk (Wan 2.1) |
+| Parametros totales | No disponible (los modelos referenciados incluyen LTX-2 19B, Wan 2.1 14B, Gemma-3 12B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian fp8, fp16, bf16 y GGUF Q8_0) |
+| Idiomas soportados | Ingles (tag de idioma: en) |
+| Licencia | other (grafos y notas: Apache-2.0; pesos de terceros bajo sus propios terminos) |
+| Formato de pesos | No aplica al repo; los grafos referencian safetensors, GGUF y .pth de terceros |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni distribuye ningún modelo. Documenta cuatro grafos de ComfyUI. El grafo de LTX-2 destilado (106 nodos) usa el UNET `ltx-2-19b-distilled-fp8_transformer_only.safetensors`, doble CLIP con `gemma_3_12B_it_fp8_scaled.safetensors` y `ltx-2-19b-embeddings_connector_distill_bf16.safetensors`, VAE `LTX2_video_vae_bf16.safetensors`, latente de 768x512 con 241 fotogramas y batch 1, y tres LoRAs (dos de destilación a 0.6 y una de control de cámara estático a 1).
+El repositorio no contiene arquitectura ni entrenamiento propios. Los grafos se construyen sobre dos stacks de terceros: LTX-2 (stack de vídeo de 19B con codificador de texto Gemma-3) e InfiniteTalk (método de lip-sync basado en Wan 2.1). Los pesos se referencian por nombre de fichero dentro de los grafos y no se redistribuyen.
 
-Los grafos de InfiniteTalk (68 nodos para una persona, 65 para dos) se apoyan en UNETs de la familia Wan 2.1 (`SkyReelsV3-A2V_fp8_scaled_mixed.safetensors` en el caso individual y `wan2.1_i2v_720p_scaled_fp8_e4m3_lightx2v_comfyui.safetensors` en el dual), CLIP `umt5_xxl_fp8_e4m3fn_scaled.safetensors` y VAE `Wan2.1_VAE.pth`. El scheduler usa 4 pasos con denoise 1 y scheduler normal, combinado con LoRAs de destilación (`lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors` a 1 y `Wan_2_1_T2V_14B_720p_rCM_lora_average_rank_94_bf16.safetensors` a 0.3). El cuarto grafo, FlashVSR V1.1 (4 nodos), es un grafo de procesamiento o composición sin cadena UNET/CLIP/VAE, con nodos `FlashVSRNode`, `VHS_LoadVideo`, `VHS_VideoCombine` y `LayerUtility: ImageScaleByAspectRatio V2`.
-
-La innovación técnica descrita es el bucle de realimentación: se generan los primeros 81 fotogramas y el clip resultante se introduce como primer fotograma del segmento siguiente, calculando el número de iteraciones a partir de los milisegundos de audio. Esto extiende la duración, no la expresividad, y acumula deriva a lo largo de las iteraciones.
+La composición de nodos de los grafos analizados incluye `GetNode` ×29, `SetNode` ×18, `Reroute` ×18, `LoraLoaderModelOnly` ×9, `easy showAnything` ×7 y `KSamplerSelect` ×6. Los tres workflows son: `Ltx 2蒸馏对口型.json` (106 nodos), `单人InfiniteTalk无限时长原生循环.json` (68 nodos) y `双人InfiniteTalk无限时长原生循环.json` (65 nodos). La innovación práctica del repo es el bucle de realimentación: el clip renderizado se reinyecta como primer fotograma del siguiente segmento para encadenar segmentos de duración casi ilimitada.
 
 ## Capacidades
 
-- Generación de vídeo talking-head a partir de una imagen y una pista de audio (InfiniteTalk sobre Wan 2.1).
-- Sincronización labial en modo individual con bucle de duración casi ilimitada.
-- Modo de dos personajes alternando líneas desde una única imagen, con dos audios y dos máscaras pintadas.
-- Generación de talking-head con LTX-2 destilado, con control de cámara mediante LoRA estática.
-- Reescalado posterior del vídeo generado con FlashVSR V1.1.
-- Configuración de segundo de inicio de audio, longitud, anchura y altura en el grafo individual.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés.
+- Sincronización labial (lip-sync) dirigida por audio, en modo de una o dos personas.
+- Bucles de duración casi infinita mediante realimentación del clip renderizado como primer fotograma del segmento siguiente.
+- Etapa dedicada de upscale y restauración.
+- Repintado con máscara (masked repaint).
+- Keyframing de primer y último fotograma.
+- Ensamblaje de MP4 mediante VideoHelperSuite (`VHS_VideoCombine`).
+- Carga de 9 nodos LoRA para intercambiar adaptadores sin recablear el grafo.
+- Entradas: una o varias imágenes fijas, una pista de audio y prompts de texto.
+- Salidas: vídeo MP4 y imágenes PNG.
 
 ## Casos de uso
 
-- Prototipado de avatares parlantes para vídeo corto: cargar una imagen y un audio en el grafo individual y generar un clip de 81 fotogramas como primera ventana de prueba antes de lanzar el bucle.
-- Generación de vídeos de formato largo con una sola imagen: usar el bucle de realimentación y calcular las iteraciones desde la duración del audio en milisegundos para producir clips de varios minutos.
-- Diálogos de dos personajes desde una sola imagen: pintar dos máscaras, cargar dos audios y alternar líneas, asumiendo que la salida es secuencial y no un diálogo multi-turno real.
-- Post-procesado de material generado a 480p: aplicar el grafo FlashVSR V1.1 para reescalar y reducir la falta de nitidez del resultado base.
-- Integración en un pipeline de ComfyUI existente: reutilizar los valores de sampler (4 pasos, denoise 1) y las LoRAs de destilación documentadas para acelerar la inferencia.
-- Reproducción de un entorno de referencia para comparar implementaciones: el repositorio sirve como tabla de parámetros verificada frente a la que contrastar los grafos propios.
+- Producción de vídeos de avatares parlantes: cargar una imagen fija y una pista de audio y obtener un MP4 con sincronía labial, usando el grafo de una persona de 68 nodos.
+- Planos de dos personas en entrevistas o diálogos: el grafo de dos personas de 65 nodos gestiona la sincronía de ambos hablantes con la degradación mínima que reporta el autor.
+- Generación de clips de duración extendida: encadenar segmentos realimentando el clip renderizado como primer fotograma del siguiente para vídeos largos.
+- Repintado selectivo de zonas con máscara: corregir regiones concretas de un clip sin re-renderizar todo el vídeo.
+- Control de cámara y estilo mediante LoRA: los 9 nodos `LoraLoaderModelOnly` permiten aplicar adaptadores de cámara estática o estilos sin recablear.
+- Prototipado de pipelines de vídeo generativo en ComfyUI: reutilizar los grafos como base para experimentar con LTX-2 e InfiniteTalk antes de llevarlos a producción.
+- Reproducción de resultados: los grafos incluyen el seed y los ajustes reales de la ejecución registrada, útil para depurar y comparar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta observaciones cualitativas: el soporte nativo de ComfyUI es más rápido y con mejor calidad que la implementación previa de KJ, con degradación menor en planos de dos personas, y recuentos de 500-600 fotogramas por ejecución bajo la optimización actual de ComfyUI, sin que ello constituya un límite duro.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no publica tiempos de ejecución (wall-clock) porque el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, y que cualquier cifra sin esos parámetros carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los grafos referencian UNETs de 14B en fp8 y un transformer LTX-2 de 19B en fp8, lo que sitúa el consumo en el rango de GPUs de gama alta, pero no se aportan cifras medidas.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Viabilidad en GPU de consumo: no confirmada; el uso de fp8 y de LoRAs de destilación con 4 pasos sugiere que el objetivo es reducir requisitos, pero no hay datos que lo cuantifiquen.
-- Opciones de despliegue: ComfyUI (nativo para InfiniteTalk), con nodos VHS para carga y combinación de vídeo y FlashVSR para reescalado.
-- Latencia y throughput: no disponibles. Solo se indica que 500-600 fotogramas por ejecución es la cifra reportada por el autor bajo la optimización actual de ComfyUI.
+- VRAM estimada: no disponible; depende de los modelos referenciados (LTX-2 19B, Wan 2.1 14B, Gemma-3 12B, VAE, upscaler, etc.) y de las cuantizaciones usadas (fp8, fp16, bf16, GGUF Q8_0).
+- GPU recomendadas: no disponibles en la información del repo; el autor indica que los resultados dependen del hardware.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI con los nodos nativos de LTX-2, ComfyUI-VideoHelperSuite, ComfyUI-KJNodes y ComfyUI-Easy-Use.
+- Latencia y throughput: no disponibles; el autor rechaza publicar cifras sin parámetros de contexto.
 
 ## Comparativa con modelos similares
 
-| Criterio | Este repositorio (InfiniteTalk en ComfyUI) | Implementación previa de KJ | LTX-2 destilado (grafo del tutorial) |
-|---|---|---|---|
-| Tipo | Flujos ComfyUI documentados | Implementación de InfiniteTalk | Flujos ComfyUI para talking-head |
-| Pesos incluidos | No | No | No |
-| Base | Wan 2.1 | Wan 2.1 | LTX-2 19B destilado fp8 |
-| Duración | Casi ilimitada por bucle | No documentada | 241 fotogramas por ejecución |
-| Licencia | other | no disponible | other |
+No disponible. El repositorio es un conjunto de workflows y no un modelo comparable; las alternativas serían otros repositorios de workflows de ComfyUI para lip-sync o vídeo, y no se dispone de datos de comparación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni JSON de flujos: solo README y tabla de parámetros. Los grafos se distribuyen a través de la página de RunningHub y del episodio.
-- La tasa de 25 fps es fija por la aritmética de 81 fotogramas / 3,24 s; cambiarla rompe el cálculo de iteraciones del bucle.
-- La salida de dos personas es secuencial, no un diálogo multi-turno real, según el propio autor.
-- La resolución de 480p es blanda; sin una pasada de reescalado el resultado se percibe poco nítido.
-- El bucle extiende la duración pero no la expresividad: la deriva se acumula con muchas iteraciones.
-- Licencia "other" sin texto disponible: no se puede confirmar el uso comercial de los flujos ni de los pesos de terceros referenciados.
-- El README incluye enlaces de afiliado y códigos de invitación (RunningHub, 88API) que pueden beneficiar al autor; conviene tenerlo en cuenta al evaluar las recomendaciones.
-- No hay benchmarks, métricas objetivas ni evaluación independiente de calidad.
+- Los grafos resuelven los pesos por nombre exacto de fichero; si los ficheros locales se renombran o se colocan en otra subcarpeta, los loaders fallan (de forma silenciosa o ruidosa según el nodo). Es la causa más común de fallo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un movimiento o un estilo cada vez.
+- Los resultados dependen del hardware y de la versión de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- El repositorio no redistribuye pesos y no reclama autoría sobre los modelos de terceros; los pesos referenciados están bajo sus propias licencias.
+- Licencia del repo: grafos y notas bajo Apache-2.0; el campo `license` de la model card figura como `other`.
+- Idioma declarado: inglés.
+- Ocupa 0,0 GB; no hay descargas ni likes registrados.
+- No hay benchmarks ni cifras de rendimiento publicadas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-171-comfyui-workflows
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-171-comfyui-workflows
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-171-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1mwFLzTELL/
 - Tutorial en YouTube: https://www.youtube.com/watch?v=OjsHOyPtF0s
-- Vídeo original en Bilibili: https://www.bilibili.com/video/BV1mwFLzTELL
-- RunningHub - FlashVSR V1.1放大: https://www.runninghub.ai/post/2072999261597638656?inviteCode=rh-v1111
-- RunningHub - Ltx 2蒸馏对口型: https://www.runninghub.ai/post/2072999262029651968?inviteCode=rh-v1111
-- RunningHub - 单人InfiniteTalk无限时长原生循环: https://www.runninghub.ai/post/2072999263069839360?inviteCode=rh-v1111
-- RunningHub - 双人InfiniteTalk无限时长原生循环: https://www.runninghub.ai/post/2072999262549745664?inviteCode=rh-v1111
-- Colección de modelos del autor en Quark: https://pan.quark.cn/s/20c6f6f8d87b
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999261597638656?inviteCode=

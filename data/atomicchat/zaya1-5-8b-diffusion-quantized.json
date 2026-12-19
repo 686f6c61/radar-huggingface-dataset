@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AtomicChat (Atomic Chat) - Hugging Face",
-      "url": "https://huggingface.co/AtomicChat",
-      "snippet": "AtomicChat/CCORE-Web-Coder-4B-GGUF ... AtomicChat/GigaChat4-37B-A4B-GGUF ... AtomicChat/Voltron-1.1-Mini-Uncensored …Read more"
-    },
-    {
-      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
-      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
-      "snippet": "Dec 4, 2026 · Qwen4-35B-A3B Uncensored GGUF Downloads with a separate n-gram table Download every shard for your chosen …Read more"
-    }
-  ]
+  "sources": []
 }

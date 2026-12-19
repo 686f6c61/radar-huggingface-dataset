@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "AlgoDriveAI/Inferno-Exp-1.8",
+  "slug": "algodriveai-inferno-exp-1-8",
+  "author": "AlgoDriveAI",
+  "url": "https://huggingface.co/AlgoDriveAI/Inferno-Exp-1.8",
+  "created_at": "2026-12-19T14:46:32.000Z",
+  "updated_at": "2026-12-19T14:47:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "inferno_v1_gqa",
+    "text-generation",
+    "math",
+    "gsm8k",
+    "reasoning",
+    "chain-of-thought",
+    "small-language-model",
+    "gqa",
+    "from-scratch",
+    "experimental",
+    "custom_code",
+    "en",
+    "dataset:openai/gsm8k",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 796099840,
+  "parameters_human": "796.1M",
+  "storage_bytes": 3184428384,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Math word problems",
+      "dataset": "GSM8K",
+      "metric": "Accuracy (zero-shot, greedy, strict boxed answer)",
+      "value": 67.85
+    }
+  ],
+  "sources": []
+}

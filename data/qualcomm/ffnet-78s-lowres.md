@@ -2,118 +2,113 @@
 
 ## Resumen
 
-FFNet-78S-LowRes es una red neuronal convolucional de segmentación semántica de escenas urbanas ("fuss-free network") desarrollada por Qualcomm AI Research y distribuida en el Hub por Qualcomm. Clasifica cada píxel de una imagen de calle en una de 19 clases (carretera, acera, peatón, vehículo, etc.) y está entrenada sobre el dataset Cityscapes. El modelo tiene 26,8 millones de parámetros y trabaja con una resolución de entrada de 1024x512.
+FFNet-78S-LowRes es un modelo de segmentacion semantica de imagenes desarrollado por Qualcomm AI Research, disenado para segmentar escenas de calle a nivel de pixel (carretera, acera, peaton, vehiculo, etc.) en 19 clases. Se trata de una "fuss-free network" (FFNet), una arquitectura pensada para ser sencilla de entrenar y desplegar, entrenada sobre el dataset Cityscapes y optimizada especificamente para ejecutarse en dispositivos con aceleracion NPU de Qualcomm.
 
-El repositorio no contiene los pesos originales de entrenamiento en PyTorch, sino artefactos ya exportados y optimizados para ejecutarse en dispositivos Qualcomm (Snapdragon y Dragonwing): ONNX, QNN_DLC y TFLite, en precisión float y cuantización w8a8. Su relevancia radica en que ofrece inferencia en tiempo real sobre NPU en hardware móvil y de borde, con tiempos de 2,3 a 38 ms según el chipset y la precisión, lo que lo hace apto para sistemas de conducción asistida y robótica embebida.
+El modelo forma parte del ecosistema Qualcomm AI Hub Models y se distribuye con artefactos pre-exportados en multiples runtimes (ONNX, QNN_DLC y TFLite) y precisiones (float y cuantizacion entera w8a8). Con 26,8 millones de parametros y una resolucion de entrada de 1024x512, el modelo ocupa 102 MB en float y 26,0 MB en w8a8, lo que lo hace adecuado para inferencia en tiempo real en movil y automocion.
 
-La licencia es BSD-3-Clause, permisiva para uso comercial, y el pipeline declarado es `image-segmentation`. La información disponible no incluye datos sobre idiomas (no aplica a un modelo de visión) ni métricas de precisión (mIoU) en la model card.
+Su relevancia actual radica en que cubre un caso de uso de vision por computador en el borde (edge): segmentacion de escenas de trafico con latencias de entre 2 y 38 ms segun el chipset, todo bajo licencia BSD-3-Clause, permisiva para uso comercial. No es un modelo de lenguaje, sino un modelo de vision puro para la tarea de segmentacion de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FFNet ("fuss-free network"), red convolucional de segmentación semántica; checkpoint `ffnet78S_BCC_cityscapes_state_dict_quarts_pre_down` |
+| Arquitectura | FFNet (fuss-free network) para segmentacion semantica; arquitectura exacta no detallada en la informacion disponible |
 | Parametros totales | 26,8 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); resolución de entrada 1024x512 |
-| Tipos de cuantizacion | float y w8a8 (cuantización de 8 bits en pesos y activaciones) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada 1024x512) |
+| Tipos de cuantizacion | float y w8a8 (entero de 8 bits en pesos y activaciones) |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX (float, w8a8), QNN_DLC (float, w8a8), TFLite (float, w8a8) |
+| Formato de pesos | PyTorch (repo), ONNX, QNN_DLC, TFLite |
+| Pipeline | image-segmentation |
 | Clases de salida | 19 |
-| Tamano del modelo | 102 MB (float), 26,0 MB (w8a8) |
-| Dataset de entrenamiento | Cityscapes |
-| Libreria | PyTorch (repo), artefactos exportados con Qualcomm AI Hub Workbench |
+| Checkpoint | ffnet78S_BCC_cityscapes_state_dict_quarts_pre_down |
+| Tamano del repo | 11,0 GB |
 
 ## Arquitectura y entrenamiento
 
-FFNet es una red convolucional diseñada explícitamente para eliminar complejidad innecesaria en la segmentación semántica: el nombre "fuss-free network" alude a un diseño sin operaciones costosas o frágiles, orientado a despliegue eficiente. El checkpoint utilizado corresponde a la variante 78S con bloques BCC, entrenada sobre Cityscapes con resolución de entrada 1024x512 y 19 clases de salida. El modelo tiene 26,8 M de parámetros.
+FFNet-78S-LowRes es una red neuronal convolucional de segmentacion semantica perteneciente a la familia FFNet ("fuss-free network"), disenada por Qualcomm AI Research con el objetivo de reducir la complejidad de entrenamiento y despliegue manteniendo una calidad de segmentacion competitiva. El modelo se entrena sobre Cityscapes, un dataset de escenas de calle urbanas con anotaciones a nivel de pixel en 19 clases. La variante "LowRes" indica que opera con una resolucion de entrada reducida de 1024x512, lo que disminuye el coste computacional frente a resoluciones mayores.
 
-La información proporcionada no detalla el número de tokens (no aplica), la composición del dataset más allá de Cityscapes, ni si se emplearon técnicas de refuerzo o ajuste fino posteriores. La innovación principal del repositorio no está en el entrenamiento sino en el pipeline de exportación: Qualcomm AI Hub Workbench compila, perfila y evalúa el modelo para NPU de Qualcomm, generando artefactos QNN_DLC y TFLite además de ONNX, con cuantización w8a8 que reduce el tamaño de 102 MB a 26 MB y acelera la inferencia entre 2 y 4 veces según el chipset.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de Cityscapes, ni si se emplearon tecnicas de ajuste fino adicionales como RLHF (no aplicable a un modelo de vision). La innovacion principal destacable es la exportacion y optimizacion para el stack de Qualcomm (QAIRT 2.51, ONNX Runtime 1.30.0), con artefactos compilados para NPU en chipsets Snapdragon y Dragonwing, incluyendo cuantizacion w8a8 que reduce el tamano del modelo de 102 MB a 26,0 MB y acelera la inferencia entre 3 y 5 veces segun el dispositivo.
 
 ## Capacidades
 
-- Segmentación semántica por píxel de escenas urbanas en 19 clases (carretera, acera, edificio, vegetación, peatón, vehículo, señal, etc.).
-- Inferencia en tiempo real sobre NPU de Qualcomm: 8,4 ms en Snapdragon 8 Elite Gen 5 For Galaxy (float) y 2,26 ms en el mismo chipset con w8a8.
-- Ejecución en dispositivos móviles, portátiles Snapdragon X y plataformas de borde Dragonwing.
-- Exportación con configuraciones personalizadas (pesos ajustados, formas de entrada propias, dispositivo y runtime objetivo) mediante la librería `qai-hub-models`.
-- Soporte de múltiples runtimes: ONNX Runtime, QNN (Qualcomm AI Engine Direct) y TFLite.
-- No dispone de generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües; es un modelo puramente de visión.
+- Segmentacion semantica de imagenes de escenas de calle a nivel de pixel en 19 clases (carretera, acera, peaton, vehiculo, etc.).
+- Inferencia en tiempo real en dispositivos moviles y de automocion con NPU de Qualcomm.
+- Ejecucion en multiples runtimes: ONNX, QNN_DLC y TFLite.
+- Soporte de precision float y cuantizacion w8a8.
+- Exportacion con configuraciones personalizadas (pesos ajustados, formas de entrada propias, dispositivo y runtime objetivo) mediante la libreria Qualcomm AI Hub Models.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues, al ser un modelo de vision puro.
 
 ## Casos de uso
 
-- Conducción asistida y ADAS embebido: segmentación de carretera, carril, peatones y vehículos en tiempo real sobre la NPU del vehículo, con latencias de 2 a 13 ms que permiten procesar vídeo a 30-60 fps sin cargar la CPU.
-- Robótica móvil y vehículos autónomos de interior: percepción de superficies transitables y obstáculos en robots con SoC Qualcomm, usando el artefacto w8a8 de 26 MB para minimizar huella de memoria.
-- Realidad aumentada en móvil: superposición de efectos o avisos anclados a clases semánticas (acera, edificio, carretera) en aplicaciones Android, aprovechando el tag `android` y la ejecución en NPU.
-- Analítica de tráfico urbano en el borde: conteo y clasificación de peatones y vehículos en cámaras IP con Snapdragon o Dragonwing, sin enviar vídeo a la nube.
-- Sistemas de asistencia a personas con discapacidad visual: descripción de escenas de calle en dispositivos portátiles, con inferencia local de baja latencia.
-- Prototipado e investigación en segmentación eficiente: punto de partida para fine-tuning sobre otros datasets de escenas y reexportación con formas de entrada personalizadas mediante `qai-hub-models`.
-- Evaluación comparativa de hardware: el modelo sirve como benchmark reproducible para medir rendimiento de NPU entre distintos chipsets Qualcomm (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275, QCS8550, etc.).
+- Conduccion autonoma y ADAS: el modelo segmenta la escena de calle en tiempo real (2-38 ms segun chipset) para identificar carretera, aceras, peatones y vehiculos, alimentando modulos de planificacion de trayectoria y deteccion de obstaculos en vehiculos con SoC Qualcomm.
+- Asistencia a la conduccion en movil: integrado en aplicaciones de navegacion o dashcams en smartphones Snapdragon, aprovechando la NPU para segmentar el entorno con bajo consumo energetico y sin depender de la nube.
+- Robotica de bajo coste: robots de reparto o limpieza que operan en entornos urbanos pueden usar el modelo para comprender la escena y evitar obstaculos, con un modelo de solo 26 MB en w8a8 que cabe en memoria limitada.
+- Analisis de trafico urbano: procesamiento de video de camaras de vigilancia para cuantificar ocupacion de carriles, flujo de peatones y zonas transitables, desplegando el modelo en gateways edge con Dragonwing.
+- Realidad aumentada y mapas: superposicion de capas semanticas sobre la camara del dispositivo para resaltar carretera o acera en aplicaciones de navegacion peatonal o vehicular.
+- Prototipado rapido en Qualcomm AI Hub: investigadores pueden compilar y perfilar el modelo en dispositivos alojados mediante Qualcomm AI Hub Workbench para evaluar latencia y memoria antes de desplegar en produccion.
+- Segmentacion como componente de pipelines mayores: el modelo puede servir como etapa de preprocesado para tareas posteriores (deteccion de anomalias en la via, estimacion de superficie transitable) en sistemas embebidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mIoU, accuracy) en la información disponible. La model card sí incluye una tabla de rendimiento de inferencia por dispositivo, de la que se extraen los siguientes datos representativos (runtime ONNX, unidad de cómputo NPU):
+La model card proporciona metricas de latencia y memoria de inferencia por dispositivo y precision (no se publican metricas de calidad como mIoU en la informacion disponible). Se muestran los datos mas relevantes:
 
-| Chipset | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
-|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | float | 7,223 | 0 - 187 |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 8,445 | 7 - 189 |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a8 | 2,263 | 2 - 199 |
-| Snapdragon 8 Elite For Galaxy Mobile | float | 10,87 | 17 - 192 |
-| Snapdragon 8 Elite For Galaxy Mobile | w8a8 | 3,046 | 0 - 192 |
-| Snapdragon 8 Gen 3 Mobile | float | 13,497 | 13 - 249 |
-| Snapdragon 8 Gen 3 Mobile | w8a8 | 3,858 | 3 - 248 |
-| Snapdragon 8 Gen 1 Mobile | float | 33,014 | 0 - 228 |
-| Snapdragon 8 Gen 1 Mobile | w8a8 | 6,932 | 3 - 250 |
-| Snapdragon X Elite | float | 19,334 | 48 - 48 |
-| Snapdragon X Elite | w8a8 | 5,604 | 24 - 24 |
-| Snapdragon X2 Elite | float | 10,236 | 10 - 10 |
-| Snapdragon X2 Elite | w8a8 | 2,685 | 8 - 8 |
-| Dragonwing IQ-8275 | float | 38,12 | 5 - 15 |
-| Dragonwing QCS8550 (proxy) | float | 18,576 | 0 - 278 |
-| Dragonwing QCS6490 | w8a8 | 25,249 | 2 - 11 |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
+|---|---|---|---|---|---|
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 7,223 | 0 - 187 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 8,879 | 0 - 178 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 8,445 | 7 - 189 | NPU |
+| Snapdragon X2 Elite | ONNX | float | 10,236 | 10 - 10 | NPU |
+| Snapdragon X Elite | ONNX | float | 19,334 | 48 - 48 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 33,014 | 0 - 228 | NPU |
+| Dragonwing IQ-8275 | ONNX | float | 38,12 | 5 - 15 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a8 | 2,263 | 2 - 199 | NPU |
+| Snapdragon 8 Elite For Galaxy Mobile | ONNX | w8a8 | 3,046 | 0 - 192 | NPU |
+| Snapdragon X2 Elite | ONNX | w8a8 | 2,685 | 8 - 8 | NPU |
+| Snapdragon X Elite | ONNX | w8a8 | 5,604 | 24 - 24 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | w8a8 | 6,932 | 3 - 250 | NPU |
+| Dragonwing QCS6490 | ONNX | w8a8 | 25,249 | 2 - 11 | NPU |
+| Dragonwing IQ-8275 | ONNX | w8a8 | 5,836 | 2 - 12 | NPU |
+| Dragonwing QCS8550 (Proxy) | ONNX | w8a8 | 5,339 | 0 - 29 | NPU |
 
-La tabla completa de la model card está truncada en la información disponible; los valores restantes pueden consultarse en Qualcomm AI Hub.
+No se han publicado resultados de benchmarks de calidad (mIoU, accuracy por clase) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el modelo float ocupa 102 MB y el w8a8 26 MB; la memoria pico medida en NPU varía entre 2 MB y 278 MB según chipset y precisión.
-- GPU/SoC recomendados: NPU de Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite (Gen 5 y Gen 6), Snapdragon X Elite y X2 Elite, y plataformas Dragonwing (IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550, QCS8450, QCS6490).
-- Cabe en hardware de consumo: sí, en cualquier móvil o portátil con Snapdragon reciente; no está pensado para GPU de escritorio (A100, H100, RTX 4090), aunque los artefactos ONNX podrían ejecutarse en CPU/GPU genérica con ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN), TFLite, y exportación personalizada con la librería `qai-hub-models` v0.69.0.
-- Latencia y throughput: 2,26 ms (w8a8) a 38,12 ms (float) por inferencia según chipset; en los Snapdragon 8 Elite Gen 5/6 esto supone más de 100 fps en w8a8 y más de 100 fps en float en el modelo Extreme Gen 6.
+- VRAM/memoria: 102 MB en float y 26,0 MB en w8a8 para los pesos; la memoria pico de inferencia reportada oscila entre 0 y 278 MB segun dispositivo y precision.
+- GPU recomendadas: el modelo esta optimizado para NPU de Qualcomm (Snapdragon 8 Elite Gen 5/Gen 6, Snapdragon X Elite/X2 Elite, Dragonwing IQ-8275, QCS8550, QCS8450, QCS6490, IQ-9075, IQ-X7181, Q-8750). No se reportan metricas para GPU de escritorio (A100, H100, RTX 4090).
+- Cabe en consumer GPU: si, por tamano (26-102 MB), aunque la informacion disponible no reporta rendimiento en GPU de consumo; el foco es NPU movil.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLite; exportacion personalizada mediante la libreria Qualcomm AI Hub Models y Qualcomm AI Hub Workbench.
+- Latencia y throughput: 2,263 ms en el chipset mas rapido con w8a8 (Snapdragon 8 Elite Gen 5 For Galaxy) hasta 38,12 ms en Dragonwing IQ-8275 en float; el throughput no se reporta explicitamente.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de precisión de FFNet-78S-LowRes ni de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A modo de referencia estructural:
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia de categoria, FFNet-78S-LowRes compite con modelos de segmentacion semantica de escenas de calle como las familias DeepLabv3+ o SegFormer entrenadas en Cityscapes, pero no se han incluido metricas de esos modelos en la informacion disponible para una comparacion rigurosa.
 
-| Modelo | Parametros | Entrada | Clases | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| FFNet-78S-LowRes | 26,8 M | 1024x512 | 19 | BSD-3-Clause | ONNX, QNN_DLC, TFLite (NPU Qualcomm) |
-| Alternativas de segmentación urbana (p. ej. variantes de FFNet o redes tipo SegFormer/DeepLab) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto/Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FFNet-78S-LowRes | 26,8 M | 1024x512 | BSD-3-Clause | Hugging Face, Qualcomm AI Hub |
+| Alternativas (DeepLabv3+, SegFormer) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente sobre Cityscapes, por lo que su rendimiento fuera de escenas urbanas europeas (carreteras, clima o geografía distintos) puede degradarse; no hay datos de generalización en la información disponible.
-- No se publican métricas de precisión (mIoU) en la model card; no es posible evaluar su calidad frente a alternativas sin medirla en el propio dataset.
-- La cuantización w8a8 acelera la inferencia pero puede introducir pérdida de precisión; no se documenta el impacto en mIoU.
-- El repositorio contiene artefactos exportados, no los pesos PyTorch originales; para reentrenar o ajustar hay que acudir al repositorio GitHub de FFNet.
-- La licencia BSD-3-Clause permite uso comercial con atribución y sin endoso; conviene revisar los términos de los artefactos QNN_DLC y del SDK QAIRT de Qualcomm, que pueden tener condiciones propias.
-- Los tiempos de inferencia dependen del chipset y del runtime; los valores de la tabla son mediciones de Qualcomm AI Hub Workbench y no garantizan el rendimiento en producción.
-- No es un modelo de propósito general: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- Entrenado exclusivamente en Cityscapes: el rendimiento puede degradarse en dominios visuales distintos (escenas interiores, climas extremos, camaras no urbanas).
+- Solo 19 clases de segmentacion; no cubre categorias fuera del esquema de Cityscapes.
+- Riesgo de errores de segmentacion en condiciones de baja iluminacion, oclusiones o resolucion reducida (1024x512).
+- No es un modelo de lenguaje: no soporta texto, razonamiento, tool calling ni agentes.
+- La cuantizacion w8a8 reduce el tamano y la latencia, pero puede introducir perdida de precision en la segmentacion; no se reportan metricas de calidad comparativas float vs w8a8 en la informacion disponible.
+- Licencia BSD-3-Clause: permisiva para uso comercial, con obligacion de incluir el aviso de copyright y la clausula de exencion de responsabilidad.
+- Las metricas de rendimiento estan ligadas a chipsets y versiones de SDK concretas (QAIRT 2.51, ONNX Runtime 1.30.0); cambios de version pueden alterar los tiempos.
+- El repo ocupa 11,0 GB, aunque los artefactos individuales son pequenos (26-102 MB); conviene descargar solo el runtime y precision necesarios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/FFNet-78S-LowRes
 - Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/ffnet_78s_lowres
-- Repositorio GitHub de FFNet: https://github.com/Qualcomm-AI-research/FFNet
-- Librería Qualcomm AI Hub Models (v0.69.0, FFNet-78S-LowRes): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/ffnet_78s_lowres
+- Repositorio FFNet (Qualcomm AI Research): https://github.com/Qualcomm-AI-research/FFNet
+- Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/ffnet_78s_lowres
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper de referencia (arXiv): https://arxiv.org/abs/2206.08236
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/ffnet_78s_lowres/releases/v0.69.0/ffnet_78s_lowres-onnx-float.zip
-- Descarga ONNX w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/ffnet_78s_lowres/releases/v0.69.0/ffnet_78s_lowres-onnx-w8a8.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/ffnet_78s_lowres/releases/v0.69.0/ffnet_78s_lowres-qnn_dlc-float.zip
-- Descarga QNN_DLC w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/ffnet_78s_lowres/releases/v0.69.0/ffnet_78s_lowres-qnn_dlc-w8a8.zip
-- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/ffnet_78s_lowres/releases/v0.69.0/ffnet_78s_lowres-tflite-float.zip
-- Descarga TFLite w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/ffnet_78s_lowres/releases/v0.69.0/ffnet_78s_lowres-tflite-w8a8.zip
-- Demo visual: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/ffnet_78s_lowres/web-assets/model_demo.png
+- Paper FFNet (arXiv): https://arxiv.org/abs/2206.08236
+- Qualcomm (web corporativa): https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

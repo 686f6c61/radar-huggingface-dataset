@@ -2,79 +2,92 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-19-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación publicado por el usuario AI-KSK en Hugging Face. Corresponde al episodio 19 de la serie AI-KSK, titulado "Kontext as a conversation: iterative edits, staged references and prompt discipline", en el que se documenta un flujo de trabajo de edición iterativa de vídeo e imagen sobre una pila de herramientas open source basada en ComfyUI.
+Este repositorio de Hugging Face, publicado por AI-KSK bajo el identificador `AI-KSK/ksk-video-19-comfyui-workflows`, no contiene un modelo de inteligencia artificial sino la documentacion escrita del episodio 19 de la serie AI-KSK, titulado "Kontext as a conversation: iterative edits, staged references and prompt discipline". El repositorio recoge las notas del episodio, los enlaces al walkthrough en video y los fotogramas que sobrevivieron al proceso, sin redistribuir ningun grafo de ComfyUI ni pesos de modelos.
 
-El repositorio no contiene pesos, grafos ejecutables ni código de inferencia: únicamente incluye notas del episodio (README y `episode.json`) y fotogramas estáticos. Los modelos de terceros mencionados en el episodio (entre ellos Kontext) no se redistribuyen y pertenecen a sus autores originales. La licencia del contenido del repositorio es Apache 2.0.
+El material documenta un flujo de trabajo de edicion iterativa de imagen y video construido sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. AI-KSK declara explicitamente que no ha entrenado esos modelos, que no redistribuye sus pesos y que no reclama autoria sobre ellos. Lo que anade el repositorio es el registro: que stack se uso, como se cableo el pipeline y donde dejo de funcionar.
 
-Su relevancia es documental: sirve como registro reproducible de qué pila se usó, cómo se cableó el pipeline y dónde falló, con enlaces al walkthrough en vídeo (Bilibili) y al artículo complementario en DEV.to. No debe evaluarse como un modelo desplegable.
+La relevancia de este repositorio es, por tanto, documental y no tecnica en el sentido de un modelo evaluable. Resulta util para quienes quieran reproducir el flujo mostrado en el video, pero no ofrece pesos, arquitectura ni parametros que analizar. Cualquier ficha tecnica de modelo debe reflejar esta naturaleza: los campos de arquitectura, parametros y contexto no son aplicables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentación, no es un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) y chino (zh) en la documentación |
-| Licencia | Apache 2.0 (contenido del repositorio); los modelos de terceros mantienen sus propias licencias |
-| Formato de pesos | No aplica (no se distribuyen pesos) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentacion del repositorio) |
+| Licencia | apache-2.0 (contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
+
+Otros metadatos del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID | AI-KSK/ksk-video-19-comfyui-workflows |
+| Autor | AI-KSK |
+| Tags | comfyui, ai-video, episode-notes, en, zh, license:apache-2.0, region:us |
+| Descargas | 0 |
+| Likes | 0 |
+| Pipeline | no disponible |
+| Creado | 2026-12-14T14:24:28.000Z |
+| Actualizado | 2026-12-14T15:18:33.000Z |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. El contenido es un registro escrito de un episodio de la serie AI-KSK en el que se prueba un brief fijo sobre una pila abierta de vídeo e imagen construida con ComfyUI y nodos personalizados de terceros. El autor declara explícitamente que no ha entrenado esos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No aplica. El repositorio no define ni entrena ningun modelo. La model card indica que el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y que AI-KSK no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos. El contenido del repositorio se limita a documentacion (`README.md`) y anclas legibles por maquina (`episode.json`) con referencias al video, al companero en DEV y a la serie.
 
-La contribución técnica del repositorio es la trazabilidad: se documenta qué stack se empleó, cómo se conectó el pipeline y en qué punto dejó de funcionar. No se incluye ningún grafo de ComfyUI ejecutable; el build se muestra únicamente en el walkthrough en vídeo. El repositorio incluye `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con vídeo, acompañante en DEV y serie).
+Tampoco se distribuye ningun grafo de ComfyUI ejecutable. La model card explica que la build ejecutable se muestra en el walkthrough y que el repositorio conserva solo lo redistribuible: notas, enlaces y fotogramas. No hay datos de entrenamiento, tokens, dataset, RLHF ni innovaciones tecnicas que reportar.
 
 ## Capacidades
 
-- No es un modelo: no genera texto, código, imágenes ni vídeo por sí mismo.
-- Documenta un flujo de edición iterativa de imagen y vídeo con Kontext sobre ComfyUI.
-- Registra referencias escalonadas (staged references) y disciplina de prompts como parte del brief del episodio.
-- Publica notas, enlaces y fotogramas estáticos que sobrevivieron al episodio.
-- Expone anclas legibles por máquina en `episode.json` (vídeo, artículo companion, serie).
-- No incluye tool calling, agentes, modo thinking, visión ni audio como capacidades del repositorio.
+- El repositorio no ofrece capacidades de inferencia: no contiene pesos, grafo ejecutable ni pipeline declarado.
+- Documenta un flujo de edicion iterativa de imagen y video con Kontext sobre ComfyUI, con referencias escalonadas y disciplina de prompts.
+- Registra el brief ejecutado, el stack empleado y los puntos de fallo del episodio.
+- Publica notas, enlaces y fotogramas; el grafo queda en el walkthrough.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues propias, porque no es un modelo.
+- Idiomas de la documentacion: ingles y chino.
 
 ## Casos de uso
 
-- Reproducir el episodio 19 de AI-KSK: seguir el walkthrough en Bilibili y usar el README como guía de lectura para reconstruir el pipeline en una instancia propia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Consultar puntos de fallo documentados: el repositorio recoge dónde se rompió el pipeline, lo que permite anticipar problemas de deriva de versiones antes de invertir tiempo en un rebuild.
-- Referencia para equipos que diseñan flujos de edición iterativa con Kontext: las notas describen cómo se encadenaron ediciones sucesivas y referencias escalonadas, útil como punto de partida conceptual.
-- Indexación automática de contenido de la serie: `episode.json` permite enlazar programáticamente vídeo, artículo companion y serie desde un catálogo o blog.
-- Estudio de disciplina de prompts en edición de vídeo: el brief del episodio documenta cómo se estructuraron los prompts y qué ajustes fueron necesarios.
-- Auditoría de licencias y procedencia: el repositorio separa explícitamente el contenido propio (Apache 2.0) de los modelos de terceros, útil como plantilla de atribución en proyectos que mezclan documentación y modelos ajenos.
+- Reproducir el flujo del episodio: un desarrollador puede leer el brief y el walkthrough para reconstruir en su propia instancia de ComfyUI el pipeline de edicion iterativa con Kontext, ajustando rutas de modelos y versiones de nodos.
+- Aprender de los fallos documentados: la model card conserva los puntos donde el pipeline dejo de funcionar, lo que sirve como lista de comprobacion previa al montaje de un flujo similar.
+- Referencia para diseno de prompts en edicion iterativa: el episodio trata la disciplina de prompts y las referencias escalonadas, util para quienes disenan flujos de edicion de imagen con Kontext.
+- Material de formacion en video: el walkthrough en Bilibili (en chino) y el companero en DEV.to (en ingles) sirven como recurso didactico para equipos que adoptan ComfyUI.
+- Seguimiento de la serie AI-KSK: el archivo `episode.json` contiene anclas legibles por maquina que permiten enlazar el episodio con el resto de la serie.
+- Archivo de resultados: los fotogramas publicados documentan que salidas sobrevivieron al proceso, util como referencia visual de resultados reales frente a demos limpias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica benchmarks de wall-clock porque el tiempo de ejecución depende de GPU, resolución, número de pasos y configuración de offload, y que un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica ademas que no se publica ningun benchmark de tiempo de reloj en el repositorio, porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y una cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en sí: solo contiene documentación y fotogramas estáticos, sin grafo ejecutable ni pesos.
-- Para seguir el walkthrough y reconstruir el pipeline en ComfyUI, los requisitos de VRAM dependen de los modelos de terceros empleados (checkpoints de imagen/vídeo y nodos personalizados), que no se especifican en la información disponible.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no disponible; depende de los modelos de la pila mostrada en el vídeo.
-- Opciones de despliegue: ComfyUI con los nodos personalizados que aparecen en el walkthrough; no hay grafo empaquetado que desplegar.
-- Latencia y throughput: no disponible; el repositorio declara explícitamente que no publica cifras de rendimiento.
+- No aplica al repositorio en si: solo contiene documentacion y fotogramas, no un grafo ejecutable ni pesos.
+- Para seguir el walkthrough se necesita una instancia de ComfyUI con los nodos personalizados mostrados en el video.
+- VRAM estimada para inferencia: no disponible (depende de los modelos de terceros usados en el episodio, que no se especifican en el repositorio).
+- GPU recomendadas: no disponible.
+- Opciones de despliegue: ComfyUI (build y nodos mostrados en el walkthrough); no se documentan vLLM, llama.cpp, Ollama ni TGI porque no hay modelo.
+- Latencia y throughput: no disponible; la model card senala que cualquier cifra sin GPU, resolucion, pasos y offload seria enganosa.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no tiene alternativas comparables en la misma categoría (parámetros, contexto, rendimiento). Como referencia documental, podría compararse con otros registros de episodios de la serie AI-KSK o con repositorios de notas de tutoriales de ComfyUI, pero no se dispone de datos de esos elementos en la información proporcionada.
+No disponible. El repositorio no es un modelo, por lo que no hay comparativa de parametros, contexto, rendimiento ni licencia de modelo que establecer. Como referencias documentales de la misma serie o tematica, la model card menciona el propio walkthrough en Bilibili y el companero en DEV.to, pero no se listan repositorios comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo ni un grafo ejecutable: no puede ejecutarse ni compararse por diff contra una instalación local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas de ComfyUI y de los nodos personalizados; la deriva de versiones es la explicación por defecto ante comportamientos distintos en un rebuild.
-- Las direcciones de vídeo, drive y espejos se mantienen dinámicamente y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- Los modelos de terceros discutidos (incluido Kontext) tienen sus propias licencias y términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión; no forma parte del contenido técnico.
-- Idiomas de la documentación limitados a inglés y chino; no hay versión en castellano.
-- Sin datos de benchmarks, VRAM ni latencia: cualquier estimación de rendimiento para el pipeline del episodio requeriría medirla en el hardware objetivo.
+- No se distribuye ningun grafo, por lo que la pagina no se puede ejecutar ni comparar por diff con una configuracion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos; la model card recomienda tratar la deriva de versiones como explicacion por defecto cuando una reconstruccion se comporta distinto.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El repositorio no redistribuye pesos de modelos de terceros ni reclama autoria sobre ellos; los modelos y herramientas discutidos se rigen por sus propios terminos.
+- La licencia Apache-2.0 cubre solo el contenido del repositorio (notas y fotogramas), no los modelos de terceros usados en el flujo.
+- La model card incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; debe tratarse como contenido promocional, no como recomendacion tecnica.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no hay modelo evaluable.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-19-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1ZDGRZREXT/
-- Artículo companion en DEV.to: https://dev.to/ai-ksk/kontext-as-a-conversation-iterative-edits-staged-references-and-prompt-discipline-55k4
-- Plataforma 88API (enlace de afiliado declarado en la model card): https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1ZDgrzRExT/
+- Companero escrito en DEV.to (ingles): https://dev.to/ai-ksk/kontext-as-a-conversation-iterative-edits-staged-references-and-prompt-discipline-55k4
+- Plataforma de API 88API (enlace de afiliado, contenido promocional): https://88api.ai/sign-up?aff=usx3

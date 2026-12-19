@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/stet-9b-GGUF",
   "created_at": "2026-12-10T01:50:18.000Z",
-  "updated_at": "2026-12-18T14:22:37.000Z",
+  "updated_at": "2026-12-18T19:21:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2806,
+  "downloads_30d": 3109,
   "trending_score": 0,
   "parameters": 40108032,
   "parameters_human": "40.1M",
@@ -103,6 +103,42 @@
       "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
       "metric": "BF16 editor and auditor together (GB)",
       "value": 18.07
+    },
+    {
+      "task": null,
+      "dataset": "Obsidian Help, 12 corrections and 12 published lines. Stet Q4 in Local GPT 4.3.13 with Ollama, no auditor.",
+      "metric": "Built-in prompt, exact corrections out of 12",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Obsidian Help, 12 corrections and 12 published lines. Stet Q4 in Local GPT 4.3.13 with Ollama, no auditor.",
+      "metric": "Built-in prompt, published lines unchanged out of 12",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Obsidian Help, 12 corrections and 12 published lines. Stet Q4 in Local GPT 4.3.13 with Ollama, no auditor.",
+      "metric": "Built-in prompt, timeouts out of 24 attempts at 115 seconds",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Obsidian Help, 12 corrections and 12 published lines. Stet Q4 in Local GPT 4.3.13 with Ollama, no auditor.",
+      "metric": "Focused prompt, exact corrections out of 12",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "Obsidian Help, 12 corrections and 12 published lines. Stet Q4 in Local GPT 4.3.13 with Ollama, no auditor.",
+      "metric": "Focused prompt, published lines unchanged out of 12",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "Obsidian Help, 12 corrections and 12 published lines. Stet Q4 in Local GPT 4.3.13 with Ollama, no auditor.",
+      "metric": "Focused prompt, timeouts out of 24 attempts at 115 seconds",
+      "value": 0
     }
   ],
   "sources": []

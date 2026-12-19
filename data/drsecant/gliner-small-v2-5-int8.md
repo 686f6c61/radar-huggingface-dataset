@@ -2,88 +2,102 @@
 
 ## Resumen
 
-GLiNER small v2.5 int8 es una conversión a ONNX con cuantización de 8 bits del modelo gliner-community/gliner_small-v2.5, publicada por el usuario DrSecant. GLiNER (Generalist and Lightweight Model for Named Entity Recognition) es una familia de modelos de reconocimiento de entidades nombradas (NER) de tipo zero-shot: en lugar de tener un conjunto fijo de etiquetas, acepta las etiquetas como entrada en tiempo de inferencia y extrae las entidades correspondientes del texto. Este repositorio concreto no entrena nada nuevo, solo empaqueta el modelo original en formato ONNX cuantizado para reducir su huella y permitir su ejecución en dispositivos móviles.
+DrSecant/gliner-small-v2.5-int8 es un modelo de reconocimiento de entidades con etiquetas abiertas (zero-shot NER) basado en GLiNER small v2.5, afinado por DrSecant para extraer ingredientes, cantidades y unidades de lineas de recetas, y convertido a ONNX con cuantizacion de 8 bits para su despliegue en dispositivos moviles. El repositorio incluye dos artefactos ONNX: el modelo afinado para recetas (`gliner-small-v2.5-recipes-v2-int8.onnx`) y el modelo original solo convertido y cuantizado (`gliner-small-v2.5-int8.onnx`), ambos con el mismo tokenizador.
 
-El modelo base se apoya en microsoft/deberta-v3-small como codificador, lo que lo sitúa en la gama ligera de la familia GLiNER. La cuantización int8 reduce el peso del repositorio a unos 0,2 GB, un tamaño manejable para aplicaciones en el borde (edge) y para entornos donde no se dispone de GPU. La licencia Apache 2.0 del modelo original se mantiene, con la salvedad de que el backbone DeBERTa v3 small está bajo licencia MIT.
+El modelo resuelve la extraccion estructurada de lineas de ingredientes en ingles, un problema habitual en aplicaciones de cocina y gestion de despensa. El afinado se realizo durante 10.000 pasos sobre lineas etiquetadas, con una perdida auxiliar de destilacion para conservar las puntuaciones del modelo original en otras etiquetas. El resultado se evalua con precisiones del 99,8 % y 98,1 % en deteccion de cantidad y unidad sobre conjuntos de prueba de Nueva York Times y de otros sitios de recetas, respectivamente.
 
-La relevancia de esta ficha es doble: por un lado, documenta una alternativa práctica para desplegar NER zero-shot sin infraestructura pesada; por otro, advierte de que se trata de una conversión de terceros con cero descargas y cero likes en el momento de la consulta, sin benchmarks propios publicados, por lo que su validación en producción corre a cargo del usuario.
+Su relevancia actual radica en que ofrece un pipeline de extraccion de entidades ligero (repo de 0,6 GB, pesos int8) ejecutable en telefono, con licencia CC BY-SA 4.0 para el modelo afinado y Apache 2.0 para los artefactos derivados del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa v3 small) con cabecera de clasificación de tokens para NER zero-shot; exportado a ONNX |
-| Parametros totales | no disponible (el modelo base DeBERTa v3 small ronda los 44 M de parámetros, pero no se confirma en la información proporcionada) |
+| Arquitectura | GLiNER (encoder transformer con cabeza de clasificacion de spans para NER zero-shot); modelo base microsoft/deberta-v3-small |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (cuantización ONNX mediante export_to_onnx(quantize=True) de la librería GLiNER) |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | Apache 2.0 (backbone DeBERTa v3 small bajo MIT) |
-| Formato de pesos | ONNX (gliner-small-v2.5-int8.onnx) + tokenizer JSON (gliner-small-v2.5-tokenizer.json) |
+| Tipos de cuantizacion | int8 (ONNX quantized, via `export_to_onnx(quantize=True)` de la libreria GLiNER) |
+| Idiomas soportados | ingles (`language: en`) |
+| Licencia | CC BY-SA 4.0 (modelo afinado); Apache 2.0 (modelo original convertido y tokenizador); base DeBERTa-v3-small bajo MIT |
+| Formato de pesos | ONNX (`gliner-small-v2.5-recipes-v2-int8.onnx`, `gliner-small-v2.5-int8.onnx`) y tokenizador JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo base gliner_small-v2.5 emplea un codificador Transformer DeBERTa v3 small y una arquitectura de NER zero-shot en la que las etiquetas de entidad se codifican junto con el texto para predecir spans. Esta conversión concreta no introduce ningún entrenamiento adicional: la model card indica explícitamente que el modelo "no se entrenó más allá" y que únicamente se convirtió a ONNX y se cuantizó a 8 bits usando la función export_to_onnx(quantize=True) de la librería GLiNER.
+El modelo parte de GLiNER small v2.5, que a su vez se construye sobre microsoft/deberta-v3-small (encoder transformer). GLiNER permite clasificacion de spans con etiquetas arbitrarias proporcionadas en tiempo de inferencia, lo que habilita NER zero-shot sin reentrenamiento por etiqueta. DrSecant realizo un afinado adicional de 10.000 pasos sobre lineas de ingredientes etiquetadas con seis clases: `food ingredient`, `amount`, `unit`, `size`, `preparation` y `description`. En cada paso, el modelo debia ademas igualar las puntuaciones del modelo original sobre textos con otras etiquetas, una forma de destilacion que mitiga el olvido catastrofico.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste por RLHF o DPO en el modelo original dentro de la información proporcionada. La innovación técnica de este repositorio es exclusivamente de despliegue: el formato ONNX permite ejecución con ONNX Runtime en CPU y dispositivos móviles, y la cuantización int8 reduce el tamaño y acelera la inferencia a costa de una posible pérdida de precisión que no se cuantifica en la model card.
+Los datos de entrenamiento proceden de las frases de ingredientes del New York Times (17.115 lineas originales mas unas 38.000 generadas por aumento de datos con otras cantidades, unidades, alimentos, descripciones y errores de lectura), las etiquetas corregidas de ingredient-parser de Tom Strange, el Wikibooks Cookbook (para alinear puntuaciones con el modelo original y decidir que palabras describen un alimento), Open Food Facts (nombres de alimentos) y una lista corta de articulos del hogar y palabras de recibos. Tras el afinado, el modelo se convirtio a ONNX y se cuantizo a 8 bits con la utilidad de la libreria GLiNER.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas zero-shot: permite definir las etiquetas de entidad en tiempo de inferencia sin reentrenar.
-- Clasificación de tokens (pipeline token-classification) sobre texto.
-- Extracción de spans de entidad arbitrarios especificados por el usuario.
-- Ejecución en formato ONNX, apta para ONNX Runtime en CPU y entornos móviles.
-- Modelo ligero (repositorio de 0,2 GB) orientado a despliegues con recursos limitados.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; es un modelo exclusivamente de extracción de entidades.
-- Capacidades multilingües: no disponibles según la información proporcionada.
+- Extraccion de entidades con etiquetas abiertas (zero-shot NER) en ingles, con etiquetas personalizables en tiempo de inferencia.
+- Extraccion especifica de lineas de ingredientes: `food ingredient`, `amount`, `unit`, `size`, `preparation` y `description`.
+- Clasificacion de spans token a token (pipeline `token-classification`).
+- Ejecucion en dispositivos moviles gracias a la cuantizacion int8 en formato ONNX.
+- Conservacion de las puntuaciones del modelo original en etiquetas distintas de las de recetas, gracias al entrenamiento con perdida auxiliar de destilacion.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento; es un modelo exclusivamente extractivo.
 
 ## Casos de uso
 
-- Extracción de entidades en aplicaciones móviles: al estar exportado a ONNX int8, puede integrarse en apps Android o iOS mediante ONNX Runtime para detectar nombres, lugares o fechas en texto local sin enviar datos a un servidor.
-- Anonimización de datos personales en el borde: el modelo puede ejecutarse en el dispositivo del usuario para localizar entidades sensibles (nombres, organizaciones, identificadores) antes de transmitir el texto, reduciendo el riesgo de exposición.
-- Preprocesado de pipelines de NLP en servidores sin GPU: la versión int8 permite clasificar tokens en CPU con un consumo de memoria reducido, útil para tareas de enriquecimiento por lotes.
-- Prototipado rápido de NER con etiquetas personalizadas: al ser zero-shot, un equipo puede probar esquemas de entidades específicos de su dominio (por ejemplo, "producto", "síntoma", "cláusula") sin anotar datos ni entrenar.
-- Extracción de información en documentos estructurados semiestructurados: identificar campos como fechas, importes o entidades legales en facturas o contratos en un paso previo a un parser determinista.
-- Filtrado y enrutamiento de tickets de soporte: detectar entidades en el texto de incidencias para clasificarlas o derivarlas al equipo adecuado en entornos con recursos de cómputo limitados.
+- Aplicaciones de despensa y recetas en movil (caso original, Pantry Pal): el modelo procesa lineas de ingredientes en local con pesos int8 ONNX, sin necesidad de servidor, extrayendo cantidad, unidad y alimento para construir listas de la compra o sugerir sustituciones.
+- Importacion de recetas desde la web: parseo de listas de ingredientes en ingles para normalizar cantidades y unidades antes de escalar recetas o calcular macros.
+- Conversion de unidades y escalado de porciones: al separar `amount` y `unit` con alta precision (99,8 % en el conjunto NYT), el sistema puede convertir gramos a tazas o multiplicar porciones de forma fiable.
+- Clasificacion de pasos de preparacion: aunque el modelo se evalua sobre ingredientes, su entrenamiento con el Wikibooks Cookbook mantiene capacidad para etiquetar pasos, herramientas y raciones, util en asistentes de cocina.
+- Procesamiento de recibos y tickets de compra: la lista de palabras de recibos usada en el entrenamiento permite extraer nombres de productos en lineas de ticket, aunque con falsos positivos ocasionales (articulos del hogar).
+- Etiquetado de catalogos de productos alimentarios: extraccion de nombres de alimentos desde descripciones de Open Food Facts o bases de datos similares para enriquecer fichas de producto.
+- Filtrado previo en pipelines de datos: uso como componente ligero de NER para preetiquetar corpus de recetas antes de un revisor humano o de un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor con el archivo int8, pidiendo las etiquetas `amount`, `unit` y `food ingredient` sobre lineas no vistas en entrenamiento:
+
+| Conjunto de prueba | Cantidad y unidad | Nombre del primer alimento, exacto |
+|---|---|---|
+| 1.096 lineas del New York Times | 99,8 % | 89,8 % |
+| 2.904 lineas de otros sitios de recetas (no usados en entrenamiento) | 98,1 % | 86,3 % |
+
+Las respuestas se comparan con las etiquetas de ingredient-parser, con las palabras descriptivas eliminadas del nombre mediante una lista anterior y mas larga que la usada en entrenamiento. Algunos nombres contados como incorrectos solo difieren en que palabras se consideran descriptivas del alimento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la práctica para la versión int8 ONNX; el repositorio completo ocupa 0,2 GB, por lo que la memoria necesaria es del orden de cientos de MB, aunque no se detalla en la model card.
-- GPU recomendadas: no se especifican; al ser ONNX int8 está pensado para CPU y dispositivos móviles. Cualquier GPU con soporte de ONNX Runtime (por ejemplo, series RTX o A100/H100) podría ejecutarlo, pero no hay datos de rendimiento publicados.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño del repositorio; no se confirman requisitos exactos.
-- Opciones de despliegue: ONNX Runtime (principal), y potencialmente integraciones que acepten ONNX; la librería GLiNER es la referencia para cargar el modelo original.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,6 GB y los pesos ONNX int8 son sustancialmente menores que el modelo base en precision completa, por lo que la huella en memoria es baja (orden de cientos de MB).
+- GPU recomendadas: no se especifican; al ser un modelo DeBERTa-v3-small cuantizado a int8, es adecuado para CPU y para GPUs de consumo como RTX 3060 o superiores, aunque no hay datos publicados de latencia por GPU.
+- Cabe en GPU de consumo: si, y tambien en telefonos, que es el objetivo declarado del autor.
+- Opciones de despliegue: ONNX Runtime (formato nativo del artefacto), libreria GLiNER con `export_to_onnx(quantize=True)`, y despliegue en movil via ONNX Runtime Mobile. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DrSecant/gliner-small-v2.5-int8 | no disponible (base DeBERTa v3 small) | no disponible | ONNX int8 | Apache 2.0 | Conversión de terceros, sin benchmarks publicados |
-| gliner-community/gliner_small-v2.5 | no disponible (base DeBERTa v3 small) | no disponible | safetensors / PyTorch | Apache 2.0 | Modelo original sin cuantizar; referencia de calidad |
-| gliner-community/gliner_multi-v2.1 | no disponible | no disponible | safetensors / PyTorch | Apache 2.0 | Variante multilingüe de la familia GLiNER |
-| spaCy NER (modelos pequeños) | variable | variable | spaCy | MIT | NER supervisado con etiquetas fijas, no zero-shot |
+| DrSecant/gliner-small-v2.5-int8 | no disponible (base DeBERTa-v3-small) | no disponible | NER zero-shot afinado para recetas, ONNX int8 | CC BY-SA 4.0 (afinado) / Apache 2.0 (base convertida) | Hugging Face, 0 descargas, 0 likes |
+| gliner-community/gliner_small-v2.5 | no disponible | no disponible | NER zero-shot generico en ingles | Apache 2.0 | Hugging Face |
+| microsoft/deberta-v3-small | no disponible | no disponible | Encoder transformer base | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer diferencias cuantitativas entre estas alternativas.
+El modelo afinado es una especializacion del primero: mejora la extraccion de ingredientes a costa de una licencia mas restrictiva (CC BY-SA 4.0 frente a Apache 2.0) y de una distribucion limitada (0 descargas en el momento de la consulta). No se dispone de comparativas con otros parsers de ingredientes (por ejemplo, ingredient-parser o CRF de NYT) en terminos de parametros o contexto.
 
 ## Limitaciones y advertencias
 
-- Conversión de terceros: el repositorio lo publica el usuario DrSecant, no el equipo de GLiNER; no hay validación oficial de la cuantización.
-- Sin benchmarks: no se han publicado métricas de precisión tras la cuantización int8, por lo que se desconoce la degradación respecto al modelo original.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la evidencia de uso en producción.
-- Idiomas no declarados: la model card no especifica qué idiomas soporta; conviene verificar el comportamiento en castellano antes de usarlo.
-- Alcance limitado: es un modelo de clasificación de tokens para NER; no genera texto, no razona y no soporta tool calling ni agentes.
-- Riesgo de alucinación de entidades: como todo modelo NER zero-shot, puede producir spans incorrectos o asignar etiquetas a texto que no corresponde, especialmente con etiquetas ambiguas.
-- Sesgos: no se documentan sesgos conocidos en la información disponible; el backbone DeBERTa v3 small puede arrastrar sesgos de sus datos de entrenamiento originales.
-- Licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia MIT del backbone DeBERTa v3 small (LICENSE-DeBERTa).
-- Integridad de los ficheros: la model card incluye hashes SHA-256 de los ficheros ONNX y del tokenizer, útiles para verificar la descarga.
+- Entrenado solo en ingles y mayoritariamente con recetas estadounidenses; el rendimiento en otros idiomas o formatos de receta no esta garantizado.
+- A veces conserva una palabra descriptiva o un tamano dentro de `food ingredient` (por ejemplo, "hot chicken stock" o "medium zucchini").
+- Puede perder parte de un nombre compuesto: "powdered sugar" puede quedar como "sugar".
+- Puede tomar la primera de varias descripciones de un alimento, como en "boneless, skinless chicken thighs".
+- Confunde algunos articulos del hogar con alimentos, como platos de papel.
+- Requiere texto en minusculas y con espacio entre numero y unidad ("500 g", no "500g"); el incumplimiento degrada la extraccion.
+- Pedir las seis etiquetas simultaneamente reduce de forma mas fiable la inclusion de tamanos en el alimento que pedir solo las tres primeras.
+- Licencia CC BY-SA 4.0 para el modelo afinado: impone atribucion y compartir igual, lo que puede condicionar el uso comercial de productos derivados; los artefactos del modelo original convertido siguen bajo Apache 2.0.
+- Riesgo de alucinacion de spans: al ser un modelo extractivo, los errores se manifiestan como etiquetas mal delimitadas o falsos positivos, no como texto inventado.
+- No se han publicado datos de latencia ni de consumo de memoria en movil, por lo que las cifras de despliegue deben medirse en el dispositivo objetivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DrSecant/gliner-small-v2.5-int8
+- Repositorio en Hugging Face: https://huggingface.co/DrSecant/gliner-small-v2.5-int8
 - Modelo base: https://huggingface.co/gliner-community/gliner_small-v2.5
-- Backbone DeBERTa v3 small: https://huggingface.co/microsoft/deberta-v3-small
-- Librería GLiNER: https://github.com/urchade/GLiNER
+- Libreria GLiNER: https://github.com/urchade/GLiNER
+- New York Times ingredient-phrase-tagger: https://github.com/nytimes/ingredient-phrase-tagger
+- ingredient-parser de Tom Strange: https://github.com/strangetom/ingredient-parser
+- Wikibooks Cookbook: https://en.wikibooks.org/wiki/Cookbook:Table_of_Contents
+- Copia del dataset Wikibooks Cookbook: https://huggingface.co/datasets/gossminn/wikibooks-cookbook
+- Open Food Facts: https://world.openfoodfacts.org
+- Modelo base DeBERTa-v3-small: https://huggingface.co/microsoft/deberta-v3-small
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Licencia ODbL 1.0: https://opendatacommons.org/licenses/odbl/1-0/

@@ -2,120 +2,112 @@
 
 ## Resumen
 
-Maris3D SLM Blender 0.5B es un modelo de lenguaje pequeno (SLM) especializado en la generacion de escenas 3D en Blender a partir de descripciones en lenguaje natural. Lo desarrolla slm4apps y se distribuye como un fine-tune del modelo base Qwen2.5-Coder-0.5B-Instruct, con licencia Apache 2.0 y pesos en formato GGUF para su uso con llama.cpp y Ollama. Su proposito no es la generacion de texto generalista, sino actuar como planificador semantico dentro del ecosistema Maris3D: el modelo describe en palabras que objetos componen una escena, cuantos hay, de que estan hechos y donde se situan, y es el codigo de la aplicacion el que traduce esas palabras a llamadas exactas de la API de Blender.
+Maris3D-Blender es un modelo de lenguaje pequeno (SLM) de 0.5B parametros, desarrollado por slm4apps, especializado en la generacion de escenas de Blender a partir de peticiones en lenguaje natural. Se trata de un fine-tune (mediante LoRA) del modelo base Qwen/Qwen2.5-Coder-0.5B-Instruct, empaquetado en formato GGUF para su ejecucion con llama.cpp y Ollama. Resuelve un problema concreto: traducir una descripcion textual de una escena ("a park with a bench, a tree behind the bench and a lamp next to the bench") en una representacion intermedia en lenguaje de palabras que la aplicacion Maris3D convierte despues en llamadas exactas a herramientas de Blender.
 
-La propuesta tecnica es deliberadamente minimalista: el modelo nunca escribe numeros ni coordenadas, de modo que todos los calculos de tamano y posicion los realiza el codigo determinista de la aplicacion. Esto reduce el riesgo de alucinacion geometrica y permite que un modelo de solo 494 millones de parametros resuelva una tarea de tool calling estructurada con una calidad utilizable. El paquete se compone de un archivo base de 531 MB y un adaptador LoRA de 23 MB, y funciona de forma completamente offline en CPU de portatil (28,5 tok/s en un procesador de 4 nucleos con 876 MB de memoria, medido con el adaptador 0.2.0).
+El modelo destaca por su enfoque de diseno: no genera numeros ni coordenadas, sino palabras (objetos, relaciones espaciales como *behind* o *on top of*, tamanos, materiales y colores); el codigo de la aplicacion calcula todas las dimensiones y posiciones. Esto reduce drasticamente la alucinacion numerica y permite que un modelo de 0.5B opere de forma fiable en una tarea de automatizacion 3D. Se distribuye junto a un adaptador LoRA separado de 23 MB, y el repositorio incluye ademas un modelo experimental Tiny de 0.02B (24.5 millones de parametros) entrenado desde cero.
 
-Es relevante ahora porque demuestra que un SLM de menos de 0,5B puede resolver dominios verticales concretos mediante fine-tuning sobre un formato de salida restringido, sin necesidad de GPU ni de conectividad. El repositorio incluye ademas un modelo experimental entrenado desde cero, Maris3D SLM Blender Tiny 0.02B (24,5 millones de parametros, 50 MB), que sirve como referencia de hasta donde se puede comprimir la tarea.
+Su relevancia actual radica en que demuestra que un SLM ejecutandose completamente offline en una CPU de portatil (28.5 tok/s en 876 MB de memoria) puede automatizar tareas de creacion 3D con tasas de acierto elevadas, sin depender de APIs en la nube. La licencia es Apache-2.0 y el modelo esta explicitamente "uncensored", sin comportamiento de rechazo ante peticiones de arte oscuro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-0.5B-Instruct); el modelo Tiny usa arquitectura Llama de 10 capas y anchura 384 |
-| Parametros totales | 494.032.768 (0,5B); Tiny 0.02B: 24,5 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el 0.5B; Tiny 0.02B: 2.048 tokens |
-| Tipos de cuantizacion | GGUF Q8_0 (base) y F16 (adaptador LoRA); Tiny en F16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp / Ollama) |
+| Arquitectura | Transformer (derivado de Qwen2.5-Coder-0.5B-Instruct); el modelo Tiny usa arquitectura Llama de 10 capas y anchura 384 |
+| Parametros totales | 0.5B (modelo base); 24.5M (modelo Tiny 0.02B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible para el 0.5B; 2,048 tokens para el Tiny 0.02B |
+| Tipos de cuantizacion | GGUF Q8_0 (base, 531 MB); adaptador LoRA en F16 (23 MB); Tiny en F16 (50 MB) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 494 millones de parametros, y se adapta mediante un fine-tune LoRA que se distribuye como adaptador separado en F16 (23 MB) sobre el archivo base en Q8_0 (531 MB). El entrenamiento se orienta a cuatro tareas concretas dentro del ecosistema Maris3D: planificacion de escenas (que objetos, cuantos y donde), diseno de las partes de un objeto nuevo, edicion por palabras (por ejemplo, "haz el banco azul") y conversacion de soporte. La innovacion principal es el formato de salida: el modelo emite exclusivamente palabras y categorias semanticas, y la aplicacion traduce esas etiquetas a llamadas de herramienta de Blender, calculando todos los numeros en codigo. Esto convierte una tarea de generacion de escenas en un problema de clasificacion y planificacion acotado.
+El modelo 0.5B es un fine-tune LoRA de Qwen/Qwen2.5-Coder-0.5B-Instruct. La arquitectura subyacente es un transformer decoder-only del ecosistema Qwen2.5, con un adaptador LoRA de 23 MB (F16) que se aplica sobre los pesos base cuantizados en Q8_0 (531 MB). El entrenamiento se orienta a una unica tarea: generar representaciones de escenas en un "lenguaje de palabras" compacto (objetos, relaciones espaciales, tamanos, materiales, colores) que la aplicacion Maris3D traduce a llamadas de herramienta de Blender. El modelo nunca escribe numeros; el codigo de la aplicacion calcula todas las dimensiones y posiciones, lo que elimina la alucinacion numerica como fuente de error.
 
-El modelo Tiny 0.02B se entreno desde cero en dos etapas: primero con Simple English Wikipedia (`wikimedia/wikipedia`, `20231101.simple`, CC BY-SA 3.0 y GFDL) y despues con los datos de tarea de Maris3D. Usa un vocabulario propio de 17.665 entradas, de las cuales 1.281 son palabras completas de Blender (tamanos, lugares, colores, acabados), y sus pesos finales son la media de tres checkpoints (pasos 5.670, 7.560 y 15.192) seleccionados por puntuacion en la tarea, no por perdida en validacion. No se dispone de informacion sobre el volumen total de tokens de entrenamiento del modelo 0.5B, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El repositorio incluye tambien el modelo Tiny 0.02B (preview), entrenado desde cero (no es un recorte del 0.5B): primero sobre Simple English Wikipedia (`wikimedia/wikipedia`, `20231101.simple`, CC BY-SA 3.0 y GFDL) y despues sobre datos de la tarea Maris3D. Usa arquitectura Llama de 10 capas, anchura 384, contexto de 2,048 tokens y un diccionario propio de 17,665 entradas (1,281 de ellas palabras completas de Blender). Sus pesos son el promedio de tres checkpoints (pasos 5,670, 7,560 y 15,192), seleccionados puntuando cada checkpoint sobre la tarea y no por perdida en held-out. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF/DPO en el 0.5B.
 
 ## Capacidades
 
-- Generacion de planes de escena en lenguaje natural: identifica objetos, cantidades, materiales y relaciones espaciales relativas a partir de una frase.
-- Tool calling estructurado orientado a la API de Blender, mediado por la aplicacion Maris3D, que convierte las palabras del modelo en llamadas exactas.
-- Edicion incremental de escenas existentes mediante instrucciones en lenguaje natural ("Make the bench blue", "Move the lamp to the left of the bench").
-- Diseno de las partes de un objeto nuevo que cumplen las reglas de la aplicacion.
-- Conversacion de soporte y aclaraciones dentro del flujo de la aplicacion (96,1 % de respuestas correctas en 152 turnos, segun el autor).
-- Comportamiento sin rechazos por entrenamiento: planifica solicitudes de arte oscuro (armas, gore, atrezo de terror) como cualquier otra, con 0 de 18 rechazos en la prueba del autor.
-- Ejecucion completamente offline en CPU, sin GPU ni conexion de red.
-- Capacidades multilingues limitadas al ingles.
-- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto orientada a la planificacion de escenas 3D en Blender.
+- Soporte de tool calling / function calling: el modelo produce representaciones de palabras que la aplicacion traduce a llamadas exactas de herramientas de Blender.
+- Planificacion de escenas completas: objetos, cantidades, materiales y relaciones espaciales (por ejemplo, *behind*, *on top of*).
+- Edicion incremental: permite modificar escenas existentes mediante ordenes como "Make the bench blue" o "Move the lamp to the left of the bench".
+- Diseno de partes de objetos nuevos que pasan las reglas de la aplicacion (99.0 % en 1,268 nombres).
+- Conversacion (talk): responde a interacciones conversacionales con un 96.1 % de acierto en 152 turnos.
+- Capacidad multilingue limitada al ingles (en).
+- Modo "uncensored": sin comportamiento de rechazo ante peticiones de arte oscuro (0 de 18 rechazos en la prueba del autor).
+- Ejecucion completamente offline en CPU.
 
 ## Casos de uso
 
-- Generacion de escenas 3D en Blender desde una frase: el usuario escribe "a park with a bench, a tree behind the bench and a lamp next to the bench" y la aplicacion construye la escena completa; el modelo aporta la planificacion semantica y el codigo calcula geometria y posiciones.
-- Edicion iterativa de escenas en produccion de arte: permite cambiar colores, mover objetos o sustituir materiales conversacionalmente, lo que agiliza iteraciones de blocking en pipelines de game art.
-- Creacion de prototipos rapidos de escenarios para videojuegos: con 1.456 descargas y un flujo de instalacion de un solo comando, un equipo puede generar atrezo y distribuciones de escena preliminares sin salir de Blender.
-- Asistente offline en estaciones de trabajo sin conectividad: al ejecutarse en CPU con 876 MB de memoria, encaja en portatiles y entornos air-gapped donde no se permite enviar datos a la nube.
-- Automatizacion de tareas repetitivas de set dressing: instrucciones en lote como "anade tres arboles alrededor de la casa" se traducen en llamadas de herramienta verificables por la aplicacion.
-- Generacion de arte oscuro o de terror sin bloqueos: el modelo no rechaza solicitudes de props violentos o de horror, lo que resulta util en estudios de videojuegos que necesitan ese tipo de contenido.
-- Integracion como planificador en agentes de herramienta: el patron de salida en palabras y traduccion a llamadas exactas es replicable en otros dominios con API determinista.
+- Generacion automatica de escenas 3D en Blender: el usuario describe una escena en una frase y el modelo planifica los objetos y sus relaciones; la aplicacion construye la escena y la verifica. Adecuado por su tasa del 97.3 % de planificacion correcta en conjuntos held-out (2,951 de 3,033 objetos en 716 frases).
+- Edicion iterativa de escenas existentes: ordenes como "Make the bench blue" o "Move the lamp to the left of the bench" se traducen en ediciones de palabras que la aplicacion aplica a la escena ya construida.
+- Automatizacion de pipelines de arte para videojuegos: peticiones de props de arte oscuro (armas, gore, horror) se planifican sin rechazo gracias al entrenamiento uncensored, lo que encaja con el flujo de trabajo de arte 3D estandar.
+- Prototipado rapido de escenas en entornos sin conexion: el modelo corre en una CPU de portatil de 4 nucleos a 28.5 tok/s en 876 MB de memoria, lo que permite usarlo en estudios sin GPU ni acceso a la nube.
+- Integracion en asistentes de Blender mediante el add-on Maris3D Copilot (pestana en la vista 3D, atajo N): el usuario escribe una frase y pulsa Run; el modelo genera el plan y la aplicacion ejecuta las llamadas de herramienta.
+- Generacion de disenos de objetos nuevos: el modelo propone las partes de un objeto nuevo que pasan las reglas de la aplicacion (99.0 % de acierto en 1,268 nombres), util para ampliar bibliotecas de assets.
+- Despliegue en entornos con recursos muy limitados mediante el modelo Tiny 0.02B: 50 MB en un unico archivo, 590 tokens/s en CPU Apple M3 con 4 hilos, adecuado para pruebas y mediciones antes de adoptar el 0.5B.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados):
 
-| Benchmark | Metrica | Maris3D 0.5B |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| Maris3D 180-request benchmark (medido en 0.2.0) | Escena completa correcta (%) | 23,3 |
-| Maris3D 180-request benchmark (medido en 0.2.0) | Escena utilizable (%) | 75,0 |
+| Maris3D 180-request benchmark (medido en 0.2.0) | Full-scene pass % | 23.3 % |
+| Maris3D 180-request benchmark (medido en 0.2.0) | Usable scene % | 75.0 % |
 
-Otras metricas reportadas en la model card:
+Resultados adicionales declarados en la model card sobre conjuntos held-out:
 
-| Prueba | Resultado |
-|---|---|
-| Planificacion de objetos correctos en conjuntos held-out | 97,3 % (2.951 de 3.033 objetos en 716 frases) |
-| Diseno de partes de un objeto nuevo que pasan las reglas de la app | 99,0 % (1.268 nombres) |
-| Respuestas conversacionales correctas | 96,1 % (152 turnos) |
-| Turnos sin invencion de datos | 383 turnos |
-| Reconstruccion exacta de la escena demo 0.1 | 203 de 204 anadidos exactos (99,5 %) |
-| Rechazos en prueba de contenido oscuro | 0 de 18 |
+| Conjunto | Metrica | Valor |
+|---|---|---|
+| Planificacion de objetos (2,951 de 3,033 en 716 frases) | Acierto | 97.3 % |
+| Diseno de partes de objetos nuevos (1,268 nombres) | Acierto | 99.0 % |
+| Conversacion (152 turnos) | Acierto | 96.1 % |
+| Turnos sin invenciones (383 turnos) | Acierto | 100 % |
+| Escena demo 0.1 (203 de 204 anadidos exactos) | Acierto | 99.5 % |
 
-Comparativa interna con el modelo Tiny 0.02B (mismos conjuntos de 150 filas):
+Comparativa Tiny 0.02B frente a Maris3D 0.5B (0.2.1), conjuntos de 150 filas:
 
 | Conjunto | Tiny 0.02B | Maris3D 0.5B (0.2.1) |
 |---|---|---|
-| Comandos directos: camara, luz, texto, acabado | 97,6 % | 76,1 % |
-| Disenos de objeto que pasan todas las comprobaciones | 52,0 % | 31,3 % |
-
-Rendimiento de inferencia declarado: 28,5 tok/s en CPU de portatil de 4 nucleos con 876 MB de memoria (adaptador 0.2.0); el Tiny alcanza unos 590 tok/s de escritura y 7.400 tok/s de lectura de prompt en un Apple M3 con 4 hilos.
+| Ordenes directas: camara, luz, texto, acabado | 97.6 % | 76.1 % |
+| Disenos de objetos que pasan todas las comprobaciones | 52.0 % | 31.3 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el paquete completo (base Q8_0 de 531 MB mas adaptador de 23 MB) ocupa aproximadamente 876 MB de memoria RAM en CPU.
-- GPU recomendadas: no disponibles ni necesarias; el modelo esta disenado para inferencia en CPU.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) con holgura, pero no se aprovecha de ella de forma significativa.
-- Despliegue: llama.cpp y Ollama (el repositorio incluye un `Modelfile` con la entrada `maris3d-slm-blender-0.5b`), integrado en el add-on de Blender 4.2+ mediante `maris3d serve start`.
-- Latencia y throughput: 28,5 tok/s en CPU de 4 nucleos (modelo 0.5B); el Tiny 0.02B alcanza unos 590 tok/s de generacion en Apple M3.
-- Requisitos de instalacion: Python 3.9+ y Blender 4.2+.
+- VRAM estimada para inferencia: el modelo base Q8_0 ocupa 531 MB y el adaptador LoRA 23 MB; el consumo medido en CPU es de 876 MB de memoria total. No requiere GPU.
+- GPU recomendadas: no disponible; el modelo esta disenado para ejecucion en CPU.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM, aunque el caso de uso principal es CPU.
+- Opciones de despliegue: llama.cpp (`llama-server -m maris3d-slm-blender-tiny-0.02b-f16.gguf --port 8080`), Ollama (entrada `maris3d-slm-blender-0.5b` con el Modelfile incluido) y la aplicacion Maris3D (add-on de Blender 4.2+).
+- Latencia y throughput estimados: 28.5 tok/s en CPU de portatil de 4 nucleos (adaptador 0.2.0) para el 0.5B; para el Tiny 0.02B, 590 tokens/s en escritura y 7,400 tokens/s en lectura de prompt en CPU Apple M3 con 4 hilos sin GPU (llama-bench).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maris3D SLM Blender 0.5B | 494 M | No disponible | Tool calling para Blender, offline | Apache 2.0 | GGUF |
-| Qwen2.5-Coder-0.5B-Instruct (base) | 494 M | No disponible | Generacion de codigo generalista | Apache 2.0 | Safetensors, GGUF |
-| Maris3D SLM Blender Tiny 0.02B | 24,5 M | 2.048 | Misma tarea, modelo desde cero | Apache 2.0 | GGUF |
+| Maris3D-Blender 0.5B | 0.5B | no disponible | Generacion de escenas Blender | Apache-2.0 | Hugging Face, GGUF, Ollama |
+| Qwen2.5-Coder-0.5B-Instruct (base) | 0.5B | no disponible | Generacion de codigo general | Apache-2.0 | Hugging Face |
+| Maris3D-Blender Tiny 0.02B | 24.5M | 2,048 tokens | Generacion de escenas Blender | Apache-2.0 | Hugging Face, GGUF (preview) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de proposito general en la informacion proporcionada. La comparacion relevante es interna: frente a su modelo base, Maris3D anade la capacidad de planificacion de escenas y edicion por palabras a costa de perder generalidad; frente al Tiny, el 0.5B es mejor en planes de escena completa y ediciones por palabras, mientras que el Tiny supera al 0.5B en comandos directos y disenos de objeto.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo habla ingles; no soporta castellano ni otros idiomas.
-- No escribe numeros: no puede copiar valores exactos, y la aplicacion debe leerlos del texto de la peticion en codigo.
-- La tasa de escena completa correcta es baja (23,3 % en el benchmark de 180 peticiones), aunque la de escena utilizable alcanza el 75 %; no es apto para produccion sin supervision.
-- El contexto del modelo Tiny esta limitado a 2.048 tokens; el del 0.5B no se especifica.
-- No se han publicado datos sobre sesgos; al ser un fine-tune de Qwen2.5-Coder, hereda los sesgos del modelo base.
-- Riesgo de alucinacion en la planificacion semantica: el autor reporta 383 turnos sin invencion en sus pruebas, pero no hay verificacion independiente.
-- El modelo esta "uncensored by training": no rechaza solicitudes de contenido violento o de terror, lo que exige control de contenido por parte de la aplicacion en entornos con menores o politicas estrictas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo Tiny incorpora texto de Simple English Wikipedia bajo CC BY-SA 3.0 y GFDL, lo que puede imponer obligaciones de atribucion y compartir igual sobre esa porcion.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente.
-- El modelo esta disenado para funcionar dentro del ecosistema Maris3D; su uso fuera de ese pipeline requiere reimplementar la capa de traduccion de palabras a llamadas de herramienta.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: el diseno mitiga la alucinacion numerica al no generar numeros (el codigo calcula tamanos y posiciones), pero el modelo puede planificar objetos o relaciones incorrectas; la tasa de escena completa correcta es del 23.3 % en el benchmark de 180 peticiones.
+- Limitaciones de contexto o idioma: solo soporta ingles (en); el contexto del 0.5B no esta disponible, y el del Tiny 0.02B es de 2,048 tokens.
+- Restricciones de licencia: Apache-2.0, permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El modelo esta marcado como "uncensored": no presenta comportamiento de rechazo, lo que puede ser inadecuado en entornos donde se requieran filtros de contenido.
+- El modelo Tiny 0.02B esta en estado preview: la aplicacion Maris3D aun no lo adopta y el instalador sigue instalando el 0.5B.
+- El modelo esta especializado en la tarea de Blender; fuera de ese dominio su utilidad es limitada.
+- Los datos de benchmarks declarados por el autor no estan verificados (`verified: false`).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/slm4apps/Maris3D-Blender
-- Repositorio GitHub: https://github.com/slm4apps/maris3d
+- Hugging Face: https://huggingface.co/slm4apps/Maris3D-Blender
+- GitHub: https://github.com/slm4apps/maris3d
 - Releases: https://github.com/slm4apps/maris3d/releases
 - Licencia: https://github.com/slm4apps/maris3d/blob/main/LICENSE
 - Blender: https://www.blender.org
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
-- Dataset de texto del Tiny: https://huggingface.co/datasets/wikimedia/wikipedia

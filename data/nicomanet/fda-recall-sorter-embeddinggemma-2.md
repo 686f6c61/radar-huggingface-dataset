@@ -2,61 +2,56 @@
 
 ## Resumen
 
-El modelo `fda-recall-sorter-embeddinggemma-2` es un clasificador de texto multi-etiqueta desarrollado por el usuario nicomanet (con repositorios espejo en Hugging Face y Kaggle) que ordena los motivos de retirada de alimentos de la FDA estadounidense en siete categorías de peligro o causa: alérgeno, patógeno, contaminación, etiquetado incorrecto, fallo de procesamiento, infracción regulatoria y otros. Se construye sobre el backbone `google/embeddinggemma-2` de Google DeepMind, cargado en modo solo texto (con `vision_config=None` y `audio_config=None`), que aporta 271.002.624 parámetros al backbone y 271.008.007 parámetros totales al añadir una cabeza lineal de siete salidas.
+`nicomanet/fda-recall-sorter-embeddinggemma-2` es un clasificador multi-etiqueta de texto especializado en ordenar el campo `Reason for Recall` de los avisos de retirada de alimentos de la FDA estadounidense en siete categorías de peligro o causa: `allergen`, `pathogen`, `contamination`, `mislabeling`, `processing_failure`, `regulatory_violation` y `other`. Lo desarrolla el usuario de Hugging Face `nicomanet` como research preview y se construye mediante fine-tuning del modelo de embeddings `google/embeddinggemma-2` de Google DeepMind, cargado en modo solo texto (`vision_config=None`, `audio_config=None`).
 
-La arquitectura es deliberadamente sencilla: el modelo base genera representaciones de dimensión oculta 768, se aplica un pooling de media consciente de la máscara, un `Dropout(0.1)` y una capa `Linear(768, 7)` entrenada con `BCEWithLogitsLoss`. La inferencia usa un umbral plano de 0,5 para todas las etiquetas, con supresión de la etiqueta `other` cuando se activa cualquier etiqueta de peligro y con reserva a la etiqueta de mayor probabilidad si ninguna supera el umbral.
+El modelo tiene 271.008.007 parámetros totales (271.002.624 del backbone más una cabeza lineal de 7 salidas) y una arquitectura sencilla: `EmbeddingGemma2Model` con dimensión oculta 768, pooling medio consciente de máscara, `Dropout(0.1)` y una capa `Linear(768, 7)` entrenada con `BCEWithLogitsLoss`. La inferencia aplica un umbral plano de 0,5 a todas las etiquetas, suprime `other` cuando se activa cualquier etiqueta de peligro y recurre a la etiqueta de mayor probabilidad si ninguna supera 0,5.
 
-El modelo se publica como vista previa de investigación y el propio autor advierte explícitamente de que no debe emplearse para decisiones de seguridad alimentaria, determinaciones de cumplimiento ni alertas públicas de retirada. Su relevancia actual es la de un experimento reproducible de clasificación multi-etiqueta de bajo coste computacional (666,93 segundos de GPU L4 para el entrenamiento completo) sobre un dominio regulado y con datos escasos.
+Es relevante porque demuestra un flujo de destilación desde un modelo docente grande (`kimi-k3.1-pro`) hacia un clasificador de 271 M parámetros ejecutable en CPU, con un Micro F1 de 0,9472 y un Exact Match del 93,0 % sobre 500 eventos de test. No obstante, su propia model card lo declara no apto para decisiones de seguridad alimentaria, determinaciones de cumplimiento ni alertas públicas de retirada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `EmbeddingGemma2Model` (solo texto) + pooling de media consciente de máscara + Dropout(0.1) + Linear(768, 7) |
-| Parametros totales | 271.008.007 (271.002.624 de backbone + 5.383 de cabeza) |
+| Arquitectura | `EmbeddingGemma2Model` (solo texto, hidden_dim 768) + pooling medio consciente de máscara + `Dropout(0.1)` + `Linear(768, 7)` |
+| Parametros totales | 271.008.007 (271.002.624 de backbone + 5.383 de cabeza lineal) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (`max_length=256` en entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (con Gemma Prohibited Use Policy aplicable) |
-| Formato de pesos | safetensors (repo de 0,6 GB) |
+| Longitud de contexto | no disponible (entrenamiento con `max_length=256`) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; repo de 0,6 GB) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 (con sujeción adicional a la Gemma Prohibited Use Policy) |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/embeddinggemma-2`, un backbone multimodal de Google DeepMind que aquí se carga en modo exclusivamente textual desactivando las configuraciones de visión y audio. Sobre las representaciones de dimensión 768 se aplica un pooling de media que respeta la máscara de atención, seguido de un dropout del 10% y una capa lineal que proyecta a siete logits, uno por etiqueta. La función de pérdida es `BCEWithLogitsLoss`, adecuada para clasificación multi-etiqueta donde varias categorías pueden activarse simultáneamente.
+El modelo parte de `google/embeddinggemma-2` en configuración solo texto y le añade una cabeza de clasificación multi-etiqueta de 7 salidas. La representación del texto se obtiene mediante pooling medio consciente de máscara sobre la salida del backbone, seguida de dropout 0,1 y una proyección lineal a 7 logits. La pérdida es `BCEWithLogitsLoss`, adecuada para etiquetas no mutuamente excluyentes.
 
-El entrenamiento se realizó con semilla `20261203` sobre un split estratificado 90/10 por etiquetas raras del conjunto `FDARecall_train_v2.csv` (6.824 eventos de entrenamiento y 758 de validación). Se usó AdamW con `lr=3e-5` y `weight_decay=0.01`, schedule coseno con 10% de warmup lineal, 6 épocas con selección del mejor checkpoint en validación (época 4), batch efectivo de 32 (16 x 2), `max_length=256`, autocast `bf16` con pesos maestros en FP32 y hardware NVIDIA L4 en Modal durante 666,93 segundos de GPU (11,12 minutos). Un detalle técnico relevante es la limpieza de 73 eventos casi duplicados (211 filas coincidentes con motivos del test tras normalización de mayúsculas, espacios y caracteres de control) eliminados de `FDARecall_train_v1.csv` para formar la v2, garantizando cero solapamiento con el test v6.
-
-Las etiquetas de entrenamiento no las escribieron personas: las generó el modelo `kimi-k3.1-pro` sobre 7.582 eventos. La clave de test de 500 eventos fue etiquetada por un modelo (GPT Astra), revisada por Claude y con los casos difíciles arbitrados por una persona (Marcus), quedando 37 de los 500 eventos marcados aún como `unsure=true`. Además, varias reglas de etiquetado se escribieron después de inspeccionar los fallos del test, por lo que las etiquetas de entrenamiento reflejan reglas anteriores a las sentencias 8 a 16 y no se reentrenó el modelo con las reglas actualizadas.
+El entrenamiento se realizó sobre `FDARecall_train_v2.csv` (7.582 eventos, sin solapamiento con el test v6), con un split estratificado 90/10 por etiquetas raras: 6.824 eventos de entrenamiento y 758 de validación. Hiperparámetros: AdamW con `lr=3e-5` y `weight_decay=0.01`, scheduler coseno con 10 % de warmup lineal, 6 épocas (mejor checkpoint en la época 4), batch efectivo 32 (16 x 2), `max_length=256`, autocast `bf16` con pesos maestros en FP32 y semilla `20261203`. El entrenamiento se ejecutó en una NVIDIA L4 sobre Modal durante 666,93 segundos de GPU (11,12 minutos). Las etiquetas de entrenamiento fueron generadas por el modelo `kimi-k3.1-pro`, no por anotadores humanos.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de texto en siete categorías de peligro o causa de retirada alimentaria de la FDA.
-- Detección de alérgenos no declarados en descripciones de retirada.
-- Identificación de patógenos (por ejemplo, *Listeria monocytogenes*) en motivos de retirada.
-- Detección de contaminación física o química (plástico, cuerpos extraños, sustancias).
-- Clasificación de etiquetado incorrecto y fallos de procesamiento.
-- Identificación de infracciones regulatorias y categoría residual `other`.
-- Salida de probabilidades por etiqueta, lo que permite umbrales ajustables por el usuario.
-- Procesamiento de texto en inglés exclusivamente.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Clasificación multi-etiqueta de texto en inglés sobre siete categorías de causa de retirada alimentaria.
+- Aplicación de umbral plano de 0,5 por etiqueta, con supresión de `other` cuando se activa alguna etiqueta de peligro y fallback a la etiqueta de mayor probabilidad.
+- Salida de probabilidades por etiqueta (verificada en el ejemplo de inferencia con valores entre 0,0 y 1,0).
+- Ejecución en CPU verificada (el ejemplo de inferencia se registró en Modal CPU).
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión ni audio (el backbone se carga explícitamente sin `vision_config` ni `audio_config`).
+- No es un modelo generativo: no produce texto libre, solo etiquetas y probabilidades.
 
 ## Casos de uso
 
-- Triaje automatizado de retiradas alimentarias: el clasificador puede etiquetar automáticamente los motivos de retirada que llegan a un sistema interno de gestión de incidentes, permitiendo enrutar cada caso al equipo de alérgenos, patógenos o etiquetado según la categoría detectada, con una latencia muy baja gracias a sus 271 millones de parámetros.
-- Enriquecimiento de bases de datos regulatorias: dado un histórico de retiradas de la FDA, el modelo puede añadir etiquetas de causa a cada registro para facilitar análisis de tendencias por tipo de peligro a lo largo del tiempo, sin necesidad de anotación manual.
-- Monitorización de flujos de alertas: integrado en un pipeline que consume comunicados de la FDA, el modelo puede clasificar cada nuevo motivo en milisegundos y disparar alertas internas cuando se detecte `allergen` o `pathogen`, categorías con mayor criticidad.
-- Investigación académica en seguridad alimentaria: sirve como línea base reproducible (entrenamiento en 11 minutos sobre una L4) para comparar aproximaciones de clasificación multi-etiqueta en dominios regulados con datos escasos y etiquetas generadas por modelos.
-- Filtrado previo en herramientas de análisis de incidentes: el modelo puede pre-etiquetar grandes volúmenes de texto de retiradas antes de una revisión humana, reduciendo el coste de anotación en auditorías internas.
-- Prototipado rápido de clasificadores de dominio: al ser un fine-tuning ligero sobre un backbone de embeddings, sirve como plantilla para adaptar la misma arquitectura (pooling + cabeza lineal) a otros dominios regulados con pocos datos etiquetados.
-- Generación de datasets sintéticos etiquetados: las probabilidades por etiqueta permiten seleccionar casos de alta confianza para construir conjuntos de entrenamiento o validación en proyectos posteriores.
+- Triaje de avisos de retirada de la FDA: clasificar automáticamente el campo `Reason for Recall` de nuevos avisos en las siete categorías para priorizar revisiones humanas según el tipo de peligro.
+- Enrutamiento de alertas internas: dirigir cada retirada al equipo correspondiente (alérgenos, patógenos, contaminación física, etiquetado) usando las etiquetas predichas como señal de asignación.
+- Etiquetado asistido de corpus históricos: procesar grandes volúmenes de avisos ya publicados para construir series temporales por tipo de causa y detectar tendencias.
+- Filtrado previo en pipelines de datos: descartar o marcar avisos irrelevantes (`other`) antes de pasarlos a un modelo mayor o a un revisor humano.
+- Prototipado de sistemas de vigilancia regulatoria: integrar el clasificador en un servicio ligero (271 M parámetros, ejecutable en CPU) para demos y validación de concepto.
+- Investigación académica sobre clasificación multi-etiqueta en dominio regulatorio: servir como línea base reproducible con métricas por etiqueta y umbral fijo documentado.
+- Análisis de duplicados y consistencia: combinar las probabilidades por etiqueta con reglas de negocio para detectar avisos con clasificación ambigua que requieran revisión.
 
 ## Benchmarks y rendimiento
 
-Evaluación final sobre la clave de test v6 (500 eventos, umbral plano de 0,5, nunca usada en entrenamiento ni en selección de umbral):
+Evaluación final sobre `FDARecall_test_labeled_v6.csv` (500 eventos, umbral plano 0,5 por etiqueta), comparada con el modelo docente `kimi-k3.1-pro`:
 
-| Etiqueta / métrica | Soporte test (v6) | Precisión | Recall | F1 (EmbeddingGemma 2, umbral 0,5) | F1 del profesor `kimi-k3.1-pro` (v6) |
-|---|---:|---:|---:|---:|---:|
+| Etiqueta / metrica | Soporte test (v6) | Precision | Recall | F1 (EmbeddingGemma 2, umbral 0,5) | F1 docente `kimi-k3.1-pro` (v6) |
+| --- | ---: | ---: | ---: | ---: | ---: |
 | `allergen` | 196 | 0,9799 | 0,9949 | 0,9873 | 0,9949 |
 | `pathogen` | 160 | 0,9748 | 0,9688 | 0,9718 | 0,9907 |
 | `contamination` | 84 | 0,9011 | 0,9762 | 0,9371 | 0,9882 |
@@ -64,47 +59,45 @@ Evaluación final sobre la clave de test v6 (500 eventos, umbral plano de 0,5, n
 | `processing_failure` | 12 | 0,7273 | 0,6667 | 0,6957 | 0,9565 |
 | `regulatory_violation` | 11 | 1,0000 | 0,8182 | 0,9000 | 1,0000 |
 | `other` | 10 | 0,7778 | 0,7000 | 0,7368 | 0,8889 |
-| **Micro F1** | **521** | **0,9481** | **0,9463** | **0,9472** | **0,9817** |
-| **Macro F1** | | | | **0,8644** | **0,9597** |
-| **Exact Match** | **500** | | | **465/500 (93,0%)** | **486/500 (97,2%)** |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Micro F1 | 521 | 0,9481 | 0,9463 | 0,9472 | 0,9817 |
+| Macro F1 | — | — | — | 0,8644 | 0,9597 |
+| Exact Match | 500 | — | — | 465/500 (93,0 %) | 486/500 (97,2 %) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo de pesos ocupa 0,6 GB, por lo que en FP32 cabría en aproximadamente 1,1 GB de VRAM (271 millones de parámetros x 4 bytes) más overhead de activaciones; en `bf16` se reduciría a unos 0,55 GB.
-- GPU recomendadas: NVIDIA L4 (usada en entrenamiento), A100, H100, RTX 4090, RTX 3090 y cualquier GPU con al menos 2 GB de VRAM libre.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares; también en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` (versión 5.26.0 según el ejemplo verificado), con dependencias `torch==2.6.0`, `safetensors`, `sentencepiece` y `protobuf`; también es compatible con endpoints de Hugging Face (tag `endpoints_compatible`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; el autor solo reporta el tiempo de entrenamiento (666,93 segundos de GPU L4).
+- VRAM estimada para inferencia: el repo ocupa 0,6 GB en safetensors; con pesos en FP32 el modelo ronda 1,1 GB, y en `bf16` aproximadamente 0,55 GB. Añadiendo activaciones para `max_length=256` y batch pequeño, la inferencia cabe holgadamente en menos de 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó en una NVIDIA L4 (Modal) y verificó la inferencia en CPU.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta moderna (por ejemplo GTX 1650, RTX 3050, RTX 4060, RTX 4090) y también en CPU.
+- Opciones de despliegue: `transformers` (probado con `torch==2.6.0` y `transformers==5.26.0`, más `safetensors`, `sentencepiece` y `protobuf`); el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; solo se indica que la inferencia de ejemplo se ejecutó en CPU de Modal sin tiempos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `nicomanet/fda-recall-sorter-embeddinggemma-2` | 271 M | no disponible (entrenado a 256) | Clasificación multi-etiqueta de motivos de retirada FDA | apache-2.0 | Hugging Face y Kaggle |
-| `kimi-k3.1-pro` (profesor de las etiquetas) | no disponible | no disponible | Etiquetado de motivos de retirada FDA | no disponible | DigitalOcean Serverless Inference |
-| `google/embeddinggemma-2` (base) | 271 M (backbone) | no disponible | Embeddings multimodales | apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | F1 / rendimiento | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nicomanet/fda-recall-sorter-embeddinggemma-2` | 271 M | no disponible (`max_length=256` en entrenamiento) | Clasificacion multi-etiqueta de causas de retirada FDA | Micro F1 0,9472; Macro F1 0,8644; Exact Match 93,0 % | Apache 2.0 + Gemma Prohibited Use Policy | Hugging Face y Kaggle (`mwashington4/fda-recall-sorter-embeddinggemma-2`) |
+| `kimi-k3.1-pro` (docente) | no disponible | no disponible | Clasificacion / generacion general | Micro F1 0,9817; Macro F1 0,9597; Exact Match 97,2 % | no disponible | no disponible |
+| `google/embeddinggemma-2` (base) | 271 M (backbone) | no disponible | Embeddings de texto | no disponible para esta tarea | Apache 2.0 (segun README) + Gemma Prohibited Use Policy | Hugging Face |
 
-No se dispone de información sobre otros clasificadores especializados de retiradas alimentarias con los que comparar directamente. El profesor `kimi-k3.1-pro` supera al modelo en micro F1 (0,9817 frente a 0,9472) y en exact match (97,2% frente a 93,0%), pero requiere un modelo generativo de mayor tamaño y no está especializado en esta tarea.
+No se dispone de otros clasificadores comparables en la información proporcionada. La comparativa con el docente muestra una brecha de 0,0345 puntos de Micro F1 y 0,0953 de Macro F1, concentrada en las etiquetas raras (`processing_failure`, `other`, `mislabeling`).
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación: el autor indica explícitamente que no debe usarse para decisiones de seguridad alimentaria, determinaciones de cumplimiento ni alertas públicas de retirada.
-- Etiquetas de entrenamiento generadas por un modelo (`kimi-k3.1-pro`), no por personas, lo que puede introducir sesgos y errores sistemáticos del profesor.
-- La clave de test contiene 37 de 500 eventos marcados como `unsure=true`, lo que añade incertidumbre a las métricas reportadas.
-- Reglas de etiquetado escritas después de inspeccionar los fallos del test y sin reentrenamiento posterior: el modelo aprendió reglas anteriores a las sentencias 8 a 16, lo que puede generar deriva entre las etiquetas aprendidas y las reglas actuales.
-- Etiquetas raras con muy pocos ejemplos en test (`processing_failure`: 12, `regulatory_violation`: 11, `other`: 10), por lo que sus F1 pueden variar notablemente con pocos eventos.
-- Riesgo de alucinación en el sentido de asignar etiquetas de peligro a motivos que no las contienen, especialmente en categorías poco representadas; el umbral plano de 0,5 no está calibrado por etiqueta.
-- Solo admite inglés (`language: en`), lo que limita su uso en entornos multilingües.
-- Restricciones de licencia: aunque el modelo se distribuye bajo Apache 2.0, el backbone upstream `google/embeddinggemma-2` exige cumplir la Gemma Prohibited Use Policy, que puede restringir ciertos usos comerciales o de alto riesgo.
-- El modelo base upstream no incluye un fichero `LICENSE` independiente en su repo de Hugging Face; la licencia se declara en el README y enlaza a la licencia Apache 2.0 de Google.
-- No se documentan cuantizaciones ni formatos alternativos a safetensors, lo que limita el despliegue en entornos con restricciones de memoria muy estrictas.
+- Las etiquetas de entrenamiento de 7.582 eventos fueron escritas por el modelo `kimi-k3.1-pro`, no por anotadores humanos.
+- La clave de test de 500 eventos fue etiquetada por un modelo (`GPT Astra`), revisada por `Claude` y con los casos difíciles resueltos por Marcus; 37 de los 500 eventos siguen marcados como `unsure=true`.
+- Varias reglas de etiquetado (`TAG_RULES.md`) se escribieron después de revisar errores del test; las etiquetas de entrenamiento son anteriores a las reglas 8 a 16, por lo que el modelo aprendió reglas previas y no se reentrenó.
+- Se eliminaron 73 eventos casi duplicados (211 filas que coincidían con motivos del test tras normalizar mayúsculas, espacios y caracteres de control) para formar `FDARecall_train_v2.csv`.
+- Las etiquetas raras tienen muy pocos ejemplos en test (`processing_failure`: 12, `regulatory_violation`: 11, `other`: 10; entre 11 y 13 en la clave v4), por lo que su F1 por etiqueta puede variar notablemente con pocos eventos.
+- Es un research preview: no debe usarse para decisiones de seguridad alimentaria, determinaciones de cumplimiento ni alertas públicas de retirada.
+- Solo soporta inglés; no se documenta rendimiento en otros idiomas.
+- Riesgo de alucinación no aplicable en sentido generativo (no produce texto libre), pero sí riesgo de clasificación errónea en casos ambiguos o con vocabulario fuera de distribución.
+- La licencia Apache 2.0 va acompañada de la obligación de cumplir la Gemma Prohibited Use Policy de Google.
+- El modelo no dispone de datos sobre sesgos demográficos o de dominio más allá de las advertencias de etiquetado anteriores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nicomanet/fda-recall-sorter-embeddinggemma-2
-- Modelo en Kaggle: https://www.kaggle.com/models/mwashington4/fda-recall-sorter-embeddinggemma-2
+- Hugging Face: https://huggingface.co/nicomanet/fda-recall-sorter-embeddinggemma-2
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Kaggle: `mwashington4/fda-recall-sorter-embeddinggemma-2` (referenciado en la model card; sin URL completa en la información disponible)
 - Licencia Gemma: https://ai.google.dev/gemma/docs/gemma_4_license
-- Política de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

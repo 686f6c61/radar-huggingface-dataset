@@ -5,7 +5,7 @@
   "author": "yyrgzn",
   "url": "https://huggingface.co/yyrgzn/Swift-Qwen4-35B-A3B-FP8-ninfer-v3",
   "created_at": "2026-12-12T09:40:17.000Z",
-  "updated_at": "2026-12-16T13:35:47.000Z",
+  "updated_at": "2026-12-19T12:05:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

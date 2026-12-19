@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RadixArk-NVFP4-Basalt es un pack cuantizado autocontenido en formato `.basalt` del modelo base Qwen/Qwen4-35B-A3B, un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos. Lo publica el usuario omkardamame y esta especificamente optimizado para GPUs NVIDIA Blackwell de 16 GB (RTX 5060 Ti, 5070 Ti y 5080), un objetivo poco habitual en modelos de este tamano.
+Qwen4-35B-A3B-RadixArk-NVFP4-Basalt es un empaquetado cuantizado del modelo Qwen/Qwen4-35B-A3B (arquitectura MoE de 35B parametros totales y 3B activos) distribuido en formato `.basalt`, un contenedor propio del motor de inferencia Basalt. Lo publica el usuario omkardamame y esta disenado especificamente para GPUs NVIDIA Blackwell de 16 GB (RTX 5060 Ti, 5070 Ti y 5080), con el objetivo de ejecutar un modelo de 35B con contexto de hasta 600K tokens y vision dinamica sin sacrificar precision en tool calling.
 
-El pack combina expertos enrutados en NVFP4, proyecciones densas en Q6_K/Q8_0, hiperconexiones en BF16 y una tabla de n-gramas por capa (PLE) de 20.500 millones de parametros en Q8_0 que se transmite desde SSD sin ocupar VRAM ni RAM. El resultado es un modelo multimodal (image-text-to-text) con ventana de contexto de 864K tokens, decodificacion especulativa DFlash 2 y vision dinamica, todo dentro de unos 13,5 GiB de VRAM mas 5,9 GiB de RAM de sistema.
+El pack combina expertos calibrados en NVFP4 (procedentes de RadixArk/Qwen4-35B-A3B-NVFP4, con 95,69% de top-1 y KLD de 0,0196), pesos densos en Q6_K, una tabla PLE (Per-Layer N-gram Table) de 20,5B en Q8_0 que se transmite desde NVMe por I/O directo sin consumir VRAM, y vision en BF16. Incluye scripts auxiliares para integrar un drafter DFlash2-v3 afinado con QAT y un shortlist de 24K, logrando decodificacion especulativa con velocidades medias de 557,8 tok/s en 308 prompts.
 
-Su relevancia radica en que demuestra que un MoE de 35B puede servirse con contexto extremadamente largo en hardware de consumo, manteniendo precision de tool calling (81,7% en BFCL v4) y velocidades de decodificacion superiores a 500 tok/s, a costa de un fichero de 46,2 GB que exige almacenamiento NVMe rapido.
+Es relevante porque demuestra una via practica para servir modelos MoE de gran tamano y contexto muy largo en hardware de consumo de gama media-alta, con un diseno explicito de compromisos entre precision, VRAM y rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (256 expertos, top-8) con hiperconexiones y tabla PLE de n-gramas por capa |
-| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo base) |
-| Parametros activos | 3.000 millones (aproximado, segun nombre del modelo base) |
-| Longitud de contexto | 864K tokens (884.736 con KV en int8) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q6_K/Q8_0 (proyecciones densas), BF16 (hiperconexiones y vision), Q8_0 (tabla PLE) |
-| Idiomas soportados | no disponible |
-| Licencia | other (heredada del modelo base) |
-| Formato de pesos | `.basalt` (pack propietario del motor Basalt, 46.176.597.864 bytes) |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) con tabla PLE de 20,5B parametros |
+| Parametros totales | 35B (base); PLE de 20,5B adicionales en Q8_0 |
+| Parametros activos | 3B (segun el nombre A3B del modelo base) |
+| Longitud de contexto | Hasta 600K tokens con KV en int8 (595,7K verificados en prueba needle) |
+| Tipos de cuantizacion | NVFP4 (expertos), Q6_K (densos), Q8_0 (PLE, fc.weight del drafter), BF16 (vision y drafter stock), int8 (KV cache) |
+| Idiomas soportados | No disponible |
+| Licencia | Other (heredada del modelo base Qwen/Qwen4-35B-A3B) |
+| Formato de pesos | `.basalt` (contenedor propio del motor Basalt), 46,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos y enrutamiento top-8, complementado con hiperconexiones y una tabla de n-gramas por capa (PLE) de 20.500 millones de parametros que actua como memoria de contexto. El pack de omkardamame no reentrena el modelo: cuantiza los pesos del checkpoint RadixArk/Qwen4-35B-A3B-NVFP4 y los empaqueta para el motor Basalt, manteniendo Q8_0 en la tabla PLE y BF16 en las hiperconexiones para preservar la precision en tool calling y esquemas estrictos.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE) de 35B parametros totales y 3B activos. Sobre esa base, este pack incorpora una tabla Per-Layer N-gram Table (PLE) de 20,5B parametros que se mantiene en Q8_0 y se transmite en streaming desde disco via I/O directo, de modo que no ocupa VRAM. Los expertos estan calibrados en NVFP4 a partir de RadixArk/Qwen4-35B-A3B-NVFP4 (95,69% top-1, KLD 0,0196), los pesos densos en Q6_K y la torre de vision en BF16.
 
-La innovacion principal del pack es la gestion de memoria: la tabla PLE (21,8 GB) se transmite desde NVMe mediante `--ple-io direct` sin consumir VRAM ni RAM, lo que permite cargar el modelo en 13,5 GiB de VRAM con 864K de contexto en KV int8. Ademas, integra un borrador de bloques DFlash 2 con decodificacion especulativa (`--spec 8 --suffix-draft 2`), MTP y vision en BF16 con modo dinamico. No se dispone de informacion sobre los datos de entrenamiento del modelo base (numero de tokens, composicion, RLHF/DPO) en la documentacion proporcionada.
+El pack se acompana de un drafter DFlash2-v3 (omkardamame/Qwen4-35B-A3B-DFlash2-v3) afinado con QAT para NVFP4_PLANES, con `fc.weight` en Q8_0, que habilita decodificacion especulativa. El script `splice_v080_df2.py` sustituye el vocabulario de draft por un shortlist de 24K y permite elegir entre drafter en NVFP4_PLANES (`--mode fp4_keepfc`, 431,5 MB, -118,5 MB de VRAM) o en Q8_0 (`--mode q8`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo de esfuerzo configurable (`reasoning_effort` con valores off, low, xhigh).
-- Generacion y depuracion de codigo, evaluada en HumanEval+, LiveCodeBench v6 y tareas de debugging.
-- Razonamiento matematico, evaluado en AIME 2025.
-- Tool calling y function calling con esquemas estrictos (BFCL v4, 81,7% de acierto).
-- Capacidades multimodales image-text-to-text con vision dinamica (hasta imagenes de 12 MP segun benchmarks).
-- Contexto largo de hasta 864K tokens con KV cache en int8.
-- Decodificacion especulativa integrada (DFlash 2 + MTP) para acelerar la inferencia.
-- Soporte de conversaciones multi-turno con cache de conversacion configurable (hasta 2048 MiB en RAM).
-- Idiomas soportados: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento, con resultados reportados en AIME 2025 y tareas de logica.
+- Generacion y depuracion de codigo (evaluado en HumanEval+ y tareas de debugging).
+- Tool calling y function calling, con evaluacion en BFCL v4 (106/120, 88,3% con DFlash2-v3).
+- Razonamiento multi-paso y soporte de agentes.
+- Capacidades de vision dinamica hasta 12 MP (4000x3000), con la torre de vision en BF16.
+- Contexto largo verificado hasta 595,7K tokens (prueba needle PASS).
+- Decodificacion especulativa mediante drafter DFlash2-v3 integrado en el pack.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno extensas gracias a su ventana de 864K tokens y al cache de conversacion de 2 GiB, manteniendo el historial completo sin truncar en sesiones largas.
-- Agentes autonomos con tool calling: su 81,7% en BFCL v4 y el soporte de esquemas JSON estrictos lo hacen adecuado para orquestar llamadas a APIs en flujos multi-paso, con la ventaja de correr en una GPU de 16 GB.
-- Asistente de programacion en local: con 43,3% en LiveCodeBench v6 y 54,2% en debugging, puede integrarse en editores o pipelines de CI/CD para revision de codigo y generacion de tests en entornos sin conexion a la nube.
-- Analisis de documentos e imagenes largas: la combinacion de vision dinamica (12 MP) y contexto de 864K permite procesar informes extensos con figuras y tablas en una sola pasada.
-- Razonamiento matematico asistido: con 83,3% en AIME 2025 en modo `reasoning_effort=xhigh`, es util para tutoria o verificacion de derivaciones en entornos educativos o de investigacion.
-- Procesamiento de logs y trazas de sistema: el contexto de 820K con decodificacion de 133 tok/s permite resumir y correlacionar eventos en ficheros de traza muy largos sin fragmentar.
-- Prototipado de agentes multimodales en estacion de trabajo: al caber en RTX 5070 Ti con 30 GiB de RAM DDR5, sirve para desarrollar y depurar agentes que combinan vision y herramientas antes de escalar a produccion.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 600K tokens, lo que permite mantener historiales largos y documentacion de producto en la misma ventana sin truncar.
+- Generacion de codigo en produccion: con soporte de tool calling y 88,3% en BFCL v4, puede integrarse en pipelines de CI/CD para generar parches, revisar codigo o invocar herramientas externas.
+- Agentes autonomos de varios pasos: el razonamiento multi-paso y el tool calling permiten encadenar llamadas a APIs y ejecutar tareas de planificacion en entornos controlados.
+- Analisis de documentos extensos: la ventana de 600K tokens y la prueba needle PASS a 595,7K lo hacen adecuado para resumir o consultar contratos, informes o bases de codigo completas.
+- Procesamiento de imagenes de alta resolucion: la vision dinamica hasta 12 MP permite inspeccionar capturas, planos o documentos escaneados en una sola pasada.
+- Asistente de depuracion en local: con 619,8 tok/s en tareas de debugging y despliegue en una RTX 5070 Ti de 16 GB, es viable como asistente interactivo de desarrollo sin GPU de datacenter.
+- Evaluacion de modelos en hardware de consumo: sirve como referencia para investigadores que quieran medir el impacto de cuantizacion NVFP4 y decodificacion especulativa en un MoE de 35B.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en RTX 5070 Ti 16 GB, temperatura 0, N=332 en 8 suites:
+Los datos publicados en la model card corresponden a una RTX 5070 Ti de 16 GB (30 GiB DDR5, relojes de stock, Swap 0B, sin flags con perdida) con Basalt v0.8.0, head_i8, shortlist de 24K y DFlash2-v3.
 
-| Setup | Overall (N=332) | BFCL v4 | LiveCodeBench v6 | AIME 2025 | Debugging | Decode medio | Aceptacion DFlash 2 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Basalt v0.6.2+QoL-072 + RadixArk (este repo) | 255/332 (76,8%) | 98/120 (81,7%) | 13/30 (43,3%) | 25/30 (83,3%) | 13/24 (54,2%) | 516,2 tok/s | 80,2% |
-| Basalt v0.6.2+QoL + RadixArk (baseline previo) | 258/332 (77,7%) | 99/120 (82,5%) | 13/30 (43,3%) | 26/30 (86,7%) | 14/24 (58,3%) | 515,8 tok/s | 79,9% |
-| Basalt v0.6.2+QoL + aktor-lab Pack B-Q6K | 256/332 (77,1%) | 98/120 (81,7%) | 12/30 (40,0%) | 22/30 (73,3%) | 17/24 (70,8%) | 512,7 tok/s | 80,0% |
-| Upstream Basalt v0.7.2 + RadixArk | 257/332 (77,4%) | 95/120 (79,2%) | 16/30 (53,3%) | 25/30 (83,3%) | 14/24 (58,3%) | 470,0 tok/s | 80,6% |
-| Upstream Basalt v0.7.2 + NVFP4 oficial (34,4 GB) | 252/332 (75,9%) | 91/120 (75,8%) | 14/30 (46,7%) | 27/30 (90,0%) | 12/24 (50,0%) | 518,9 tok/s | 80,4% |
+| Benchmark / Suite | Resultado | Notas |
+|---|---|---|
+| Media en 308 prompts / 7 suites | 557,8 tok/s | +11,9 tok/s sobre DFlash2-v2 (545,9 tok/s) |
+| BFCL v4 | 106/120 (88,3%) a 547,4 tok/s | Tool calling |
+| HumanEval+ | 735,4 tok/s | Generacion de codigo |
+| Debugging | 619,8 tok/s | Tarea de depuracion |
+| AIME 2025 | 572,9 tok/s | Razonamiento matematico |
+| Logica | 633,7 tok/s (16/16) | Tarea de logica |
+| Needle 595,7K | PASS en 63,7 s | Prefill 9.467 tok/s, Swap 0B |
+| Vision 12 MP (4000x3000) | PASS en 7,5 s | Vision dinamica |
 
-Rendimiento por longitud de contexto y vision:
-
-| Setup | Prompts cortos (codigo/mate/tool) | 128K (prefill/decode) | 820K (prefill/decode) | Vision 12 MP |
-|---|---|---|---|---|
-| Este repo | 411-437 / 563 / 426 tok/s | 9.026 tok/s prefill | 5.695 / 133,1 tok/s | PASS |
-| RadixArk baseline | 410-437 / 563 / 427 tok/s | 9.019 / 224,9 tok/s | 5.696 / 133,0 tok/s | 8.903 tok/s (PASS) |
-| aktor-lab Pack B-Q6K | 404-448 / 554 / 416 tok/s | 9.021 / 217,6 tok/s | 5.695 / 123,4 tok/s | PASS |
-| Upstream v0.7.2 + RadixArk | 365-383 / 516 / 347 tok/s | 11.290 / 181,1 tok/s | 8.979 / 148,2 tok/s | no disponible |
+Datos de la generacion previa DFlash2-v2 en el mismo stack: 425,05 tok/s de media en 6 tareas, 404,67 tok/s en 7 tareas (incluyendo contexto de 530K a 282,4 tok/s), 421,9 tok/s de media y 745,7 tok/s de pico en un prompt de sistemas de 4K tokens con cache fria, 96/120 (80,0%) en BFCL v4 a 545,2 tok/s, y needle PASS a 556,3K en 58,6 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,5 GiB en carga con contexto de 864K en KV int8, mas 5,9 GiB de RAM de sistema (19,4 GiB totales cargados).
-- GPU recomendadas: RTX 5060 Ti 16 GB, RTX 5070 Ti 16 GB y RTX 5080 16 GB (Blackwell). El autor probo en RTX 5070 Ti con 30 GiB DDR5, Ryzen 5 7600 y SSD NVMe.
-- Almacenamiento: fichero de 46,2 GB en NVMe; la tabla PLE de 21,8 GB se transmite desde SSD en tiempo de ejecucion, por lo que se requiere NVMe rapido para mantener el throughput.
-- Cabe en GPU de consumo: si, en las tres Blackwell de 16 GB citadas. No esta disenado para GPUs de 48-96 GB (para esas existe el pack MXFP8 de 61,9 GB).
-- Opciones de despliegue: motor Basalt (repo omkardamame/basalt-062-qol-072), con flags recomendados `--kv int8 --max-context 884736 --spec 8 --suffix-draft 2 --vision dynamic --ple-row-cache 4194304 --conversation-cache-mib 2048 --vram-reserve-mib 192 --max-running 1`. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 516,2 tok/s de decodificacion media, 411-437 tok/s en prompts cortos de codigo, 563 tok/s en matematicas, 426 tok/s en tool calling, 133,1 tok/s a 820K de contexto y prefill de 5.695 tok/s a 820K.
+- VRAM: disenado para 16 GB en GPUs NVIDIA Blackwell (RTX 5060 Ti, 5070 Ti, 5080 de 16 GB). La PLE en Q8_0 se transmite desde NVMe y no ocupa VRAM.
+- GPU recomendadas: RTX 5060 Ti 16 GB, RTX 5070 Ti 16 GB, RTX 5080 16 GB. No se documentan requisitos para A100, H100 u otras GPUs de datacenter.
+- Cabe en GPU de consumo: si, en las Blackwell de 16 GB citadas. Requiere CUDA 13.5 o superior.
+- Opciones de despliegue: motor Basalt v0.8.0 (stock, sin fork), con scripts auxiliares `splice_v080_df2.py`, `basalt_presets.json` y un drop-in de systemd opcional. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 557,8 tok/s de media en 308 prompts; 9.467 tok/s de prefill en la prueba needle; 63,7 s para needle a 595,7K; 7,5 s para vision de 12 MP.
+- Almacenamiento: el pack `.basalt` ocupa 46,2 GB; se recomienda NVMe para el streaming de la PLE.
+- Memoria del sistema: la configuracion de referencia usa 30 GiB de DDR5 con Swap 0B.
 
 ## Comparativa con modelos similares
 
-| Modelo / pack | Parametros | Contexto | Overall (N=332) | Decode | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este repo (RadixArk 46,2 GB) | 35B totales / 3B activos | 864K | 76,8% | 516,2 tok/s | other | Hugging Face |
-| NVFP4 oficial 34,4 GB | 35B / 3B | no disponible | 75,9% | 518,9 tok/s | other | Hugging Face |
-| aktor-lab Pack B-Q6K 46,2 GB | 35B / 3B | no disponible | 77,1% | 512,7 tok/s | other | Hugging Face |
-| MXFP8 pack 61,9 GB | 35B / 3B | no disponible | no disponible | 75-225 tok/s en 16 GB | other | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-RadixArk-NVFP4-Basalt (este) | 35B totales / 3B activos + PLE 20,5B | Hasta 600K (int8 KV) | 557,8 tok/s media; BFCL v4 88,3% | Other | Hugging Face, formato .basalt |
+| Qwen4-35B-A3B-DFlash2-v2 | 35B totales / 3B activos | Hasta 530K documentado | 425,05 tok/s media 6 tareas; BFCL v4 80,0% | Other | Hugging Face |
+| Qwen4-35B-A3B-DFlash2-v3 | 35B totales / 3B activos | No disponible | Drafter QAT para NVFP4_PLANES | Other | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | Other | Hugging Face |
 
-La comparativa se limita a variantes del mismo modelo base Qwen4-35B-A3B, ya que la informacion disponible no incluye otros modelos de la misma categoria para contrastar.
+No se dispone de datos de benchmarks de los modelos base ni de alternativas de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se detallan los terminos concretos, por lo que el uso comercial requiere revisar la licencia del modelo base Qwen/Qwen4-35B-A3B antes de desplegar.
-- Dependencia de hardware especifico: el pack esta calibrado para GPUs Blackwell de 16 GB y el motor Basalt; en otras GPUs o motores el rendimiento puede degradarse o no ser compatible.
-- Dependencia de NVMe: la tabla PLE se transmite desde SSD en cada inferencia, por lo que un almacenamiento lento reduce drasticamente el throughput.
-- Riesgo de alucinacion: no se han publicado tasas de alucinacion especificas; como cualquier LLM, puede generar contenido incorrecto, especialmente en contextos muy largos.
-- Idiomas soportados no documentados: no se especifica la cobertura multilingue del pack.
-- Precisión reducida en expertos: los expertos enrutados estan en NVFP4 (4 bits), lo que puede afectar a tareas de precision numerica fina, aunque el autor reporta 83,3% en AIME 2025.
-- Memoria de sistema: requiere al menos 30 GiB de RAM DDR5 en el setup probado; con menos RAM el rendimiento a contexto largo puede caer.
-- Contexto maximo con `--max-running 1`: la configuracion recomendada limita a una peticion concurrente, lo que restringe el throughput agregado en produccion.
-- Sin datos de sesgo: no se ha publicado informacion sobre sesgos del modelo base ni del pack.
+- Licencia "other" heredada del modelo base Qwen/Qwen4-35B-A3B: es necesario revisar los terminos exactos antes de uso comercial.
+- El pack esta atado al motor Basalt v0.8.0 y a CUDA 13.5+; no es portable a otros motores de inferencia sin conversion.
+- Los snapshots posteriores de `main` en Basalt regresaron la decodificacion a 128K en -45 a -80 tok/s en tarjetas de 16 GB, segun la model card; se recomienda fijar la version v0.8.0.
+- El rendimiento depende del streaming de la PLE desde NVMe; un disco lento o saturado puede degradar la latencia.
+- Los benchmarks se han medido en una unica configuracion (RTX 5070 Ti 16 GB, 30 GiB DDR5); no hay datos de otras GPUs.
+- No se documentan sesgos conocidos, idiomas soportados ni evaluaciones de alucinacion.
+- El proceso de replicacion requiere descargar un checkpoint BF16 adicional para anadir head_i8; omitir ese paso reduce la precision del shortlist.
+- Los scripts auxiliares (`splice_v080_df2.py`, `basalt_presets.json`) asumen rutas absolutas y permisos de escritura; las flags del motor no expanden `~`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/omkardamame/Qwen4-35B-A3B-RadixArk-NVFP4-Basalt
+- Hugging Face (este modelo): https://huggingface.co/omkardamame/Qwen4-35B-A3B-RadixArk-NVFP4-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Motor Basalt (fork con QoL): https://github.com/omkardamame/basalt-062-qol-072
+- Drafter DFlash2-v3: https://huggingface.co/omkardamame/Qwen4-35B-A3B-DFlash2-v3
+- Drafter DFlash2-v2: https://huggingface.co/omkardamame/Qwen4-35B-A3B-DFlash2-v2
+- Repositorio Basalt v0.8.0: https://github.com/jesdga95/basalt/releases/tag/v0.8.0

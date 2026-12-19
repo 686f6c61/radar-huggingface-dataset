@@ -2,103 +2,105 @@
 
 ## Resumen
 
-Nonian 1.0 Studio (MLX) es una requantización de `Qwen/Qwen4-35B-A3B` publicada por el autor philipjohnbasile bajo la marca Wisp Science Lab. Se distribuye en formato MLX con cuantización de 8 bits y un esquema propietario denominado `Fast-MixQ 4/4/4`, manteniendo el vocabulario completo de 248.320 filas del modelo base y el `model_type` `qwen4_exp`. No se reentrena ningún peso: el trabajo consiste en inferencia y reempaquetado de pesos para Apple Silicon.
+Nonian 1.0 Studio (MLX) es una compilación multilingüe derivada de Qwen/Qwen4-35B-A3B, publicada por philipjohnbasile (Wisp Science Lab). No es un modelo entrenado desde cero: se trata de una recuantización del modelo base a formato Fast-MixQ 4/4/4 para MLX, conservando el vocabulario completo de 248.320 filas y sin reentrenar los pesos originales. El repositorio ocupa 34,8 GB repartidos en nueve shards en safetensors.
 
-El modelo base es un transformer de tipo MoE (mixture of experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura `35B-A3B`. El repositorio ocupa 34,8 GB repartidos en nueve shards de safetensors. Su propuesta diferencial es corregir el comportamiento multilingüe de la versión cuantizada estándar: según las métricas autoinformadas por el autor, la tasa de respuestas en el idioma solicitado pasa de 24/31 a 31/31 en el subconjunto de restricciones de idioma de IFEval, y de 389/541 a 440/541 en el conjunto completo.
+El modelo está pensado para ejecutarse en Apple Silicon mediante MLX, con un enfoque específico en cargas de trabajo multilingües. Según la model card, la recuantización corrige problemas de seguimiento de instrucciones y de adherencia al idioma solicitado respecto a la versión estándar de Qwen4-35B-A3B en 4 bits: 31/31 en las pruebas de restricción de idioma de IFEval frente a 24/31, y 440/541 en el total de IFEval frente a 389/541. La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura A3B del modelo base.
 
-Es relevante ahora porque cubre un nicho concreto: despliegue local de un MoE grande en Macs con Apple Silicon y memoria unificada abundante, con énfasis en fidelidad de idioma en siete lenguas (inglés, chino, japonés, coreano, francés, alemán y español), algo poco habitual en builds cuantizados de este tamaño.
+Su relevancia radica en ofrecer una alternativa de inferencia local en Mac para tareas multilingües con memoria contenida (21,8 GiB en régimen estable, 33,3 GiB en carga en frío), bajo licencia Apache-2.0 y con un runtime propio que añade optimizaciones de decodificación especulativa opcional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`model_type` `qwen4_exp`) |
-| Parametros totales | 35B (según nomenclatura `Qwen4-35B-A3B`) |
-| Parametros activos | 3B (según nomenclatura `A3B`) |
+| Arquitectura | Transformer MoE (mezcla de expertos), formato MLX |
+| Parámetros totales | 35B (según el modelo base Qwen/Qwen4-35B-A3B) |
+| Parámetros activos | ~3B (nomenclatura A3B del modelo base) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8-bit, esquema `Fast-MixQ 4/4/4` |
+| Tipos de cuantización | Fast-MixQ 4/4/4 (8-bit según tags del repositorio) |
 | Idiomas soportados | en, zh, ja, ko, fr, de, es |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 9 shards, 34,8 GB |
+| Formato de pesos | safetensors (MLX), 9 shards, 34,88 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos derivada de `Qwen/Qwen4-35B-A3B`, con 35.000 millones de parámetros totales y 3.000 millones activos por token. La model card no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos pertenecen al modelo base y no se reproducen en esta ficha.
+El modelo hereda la arquitectura del base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Nonian 1.0 Studio no reentrena los pesos: la model card indica explícitamente que "the base weights are not retrained". El trabajo del autor consiste en una recuantización a Fast-MixQ 4/4/4 conservando el vocabulario completo de 248.320 filas, lo que permite mantener el rendimiento multilingüe del modelo original.
 
-La contribución técnica del autor es una requantización a 8 bits con el esquema `Fast-MixQ 4/4/4` que conserva el vocabulario íntegro de 248.320 filas, a diferencia de la variante Turbo del mismo proyecto, que lo poda a 129.657 IDs de salida. El runtime Nonian 1.0 incluye mejoras de servido medidas en un Apple M5 Max de 128 GB: sesiones de prefijo automáticas, continuidad de delta RoPE en caliente y admisión de snapshots previos al clonado, con aceleraciones de TTFT de 19,2x a 30,5x en prompts repetidos y de 8,8x a 10,3x en prompts extendidos. También existe un modo opcional `--wide-spec` de decodificación especulativa en cascada (Tier-0 de búsqueda de sufijos y Tier-1 de tramos forzados por gramática con respaldo autoregresivo).
+La innovación técnica principal está en el runtime asociado a la familia Nonian 1.0, no en los pesos. El runtime incluye sesiones de prefijo automáticas, continuidad de delta RoPE en caliente y admisión de snapshots previos al clonado, con mejoras de TTFT de 19,2x a 30,5x en prompts repetidos (chat_repeat 19,18x, fim_repeat 30,47x, con coincidencia bit-exacta). También soporta una cascada opcional Wide-Spec Tier-0/Tier-1 (--wide-spec) que en pruebas sobre Turbo alcanzó 2,64x con coincidencia SHA-256 bit-exacta en decodificación greedy. Para Studio 248K, Wide-Spec usa búsqueda de sufijos/ediciones Tier-0 y spans forzados por gramática Tier-1 con fallback autorregresivo. La decodificación especulativa DFlash2 solo está disponible en las builds Fovea-EN, no en esta compilación multilingüe.
 
 ## Capacidades
 
-- Generación de texto conversacional y de instrucciones en siete idiomas (inglés, chino, japonés, coreano, francés, alemán y español).
-- Cumplimiento de restricciones de formato e idioma: 31/31 en el subconjunto de restricciones de idioma de IFEval y 440/541 en el conjunto completo, según métricas autoinformadas.
-- Razonamiento y código en inglés, si bien el autor recomienda la variante Turbo para inglés y código por su decodificación especulativa DFlash2.
-- Decodificación autoregresiva voraz por defecto, sin decodificación especulativa activa en esta build.
-- Modo de decodificación especulativa opcional `--wide-spec` mediante el runtime Nonian 1.0.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generación de texto conversacional en siete idiomas (inglés, chino, japonés, coreano, francés, alemán y español).
+- Seguimiento de instrucciones: 440/541 en el conjunto completo de IFEval y 31/31 en los prompts de restricción de idioma.
+- Razonamiento y respuesta conversacional multiturno (pipeline text-generation).
+- Capacidad multilingüe reforzada mediante la conservación del vocabulario completo de 248.320 filas.
+- Inferencia local en Apple Silicon mediante MLX.
+- Soporte de decodificación greedy estándar por defecto; decodificación especulativa DFlash2 no disponible en esta build.
+- Soporte de Wide-Spec opcional (--wide-spec) mediante el runtime Nonian 1.0 actualizado.
+- No se documentan capacidades de tool calling, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistente multilingüe local en macOS: el modelo responde en el idioma solicitado con una tasa del 100% en el subconjunto de 31 prompts de restricción de idioma, lo que lo hace adecuado para usuarios que alternan entre español, francés, alemán y lenguas asiáticas en una misma sesión.
-- Servidor de inferencia privado en Apple Silicon: el runtime `nonian_cli.py mlx-serve` expone un endpoint en `127.0.0.1:8097`, apto para entornos donde los datos no pueden salir de la máquina.
-- Aplicaciones de escritorio con cliente de barra de menús: MetalBar.app actúa como cliente opcional sobre el servidor local, útil para prototipos de asistentes en macOS 15 o posterior.
-- Procesamiento por lotes de instrucciones con restricciones de formato: el 81,3% de cumplimiento en IFEval (541 prompts) permite usarlo en tareas de transformación de texto con plantillas y validación posterior.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de la poda de vocabulario frente al vocabulario completo en tareas multilingües.
-- Investigación sobre decodificación especulativa en MoE: el modo `--wide-spec` con cascada Tier-0/Tier-1 permite experimentar con aceleración de inferencia en hardware Apple.
-- Chat de contexto repetido con caché de prefijo: las mejoras de TTFT de 19x a 30x en prompts repetidos lo hacen viable para sesiones con system prompts largos y estables.
+- Atención al cliente multilingüe en local: el modelo mantiene la adherencia al idioma solicitado (31/31 en IFEval de restricción de idioma), lo que lo hace adecuado para asistencia en español, francés, alemán, chino, japonés o coreano sin cambiar de idioma a mitad de conversación.
+- Generación de contenido en varios idiomas desde un único despliegue: conservar el vocabulario completo de 248.320 filas evita la degradación típica de las recuantizaciones que recortan vocabulario, útil para equipos que publican contenido en siete mercados lingüísticos.
+- Procesamiento de documentos y resúmenes en Mac: con 21,8 GiB en régimen estable, cabe en Macs de 48 GB o más, lo que permite ejecutar tareas de resumen y extracción sin depender de la nube.
+- Prototipado e investigación en Apple Silicon: la integración nativa con MLX y el runtime Nonian permiten iterar sobre prompts con TTFT acelerado (hasta 30,5x en prompts repetidos), adecuado para desarrollo de aplicaciones conversacionales.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye recibos de evaluación (studio_248k_ifeval.json) y forma parte de una colección con builds alternativas (Fovea-EN, Turbo-MLX, DFlash2), lo que facilita comparar calidad frente a velocidad en el mismo hardware.
+- Despliegue de chat conversacional con instrucciones estrictas: la mejora en IFEval (440/541 frente a 389/541 del stock 4-bit) y la reducción de respuestas cortadas por límite de longitud (9 frente a 53) lo hacen apto para asistentes que deben respetar formatos y longitudes.
+- Tareas de generación de texto en entornos con requisitos de licencia permisiva: Apache-2.0 permite uso comercial sin restricciones adicionales.
 
 ## Benchmarks y rendimiento
 
-Métricas autoinformadas por el autor en un Apple M5 Max de 128 GB, con `langdetect 1.0.9` y comparación contra `mlx-community/Qwen4-35B-A3B-4bit-text` congelado:
+La model card incluye comparativas internas frente a la versión estándar de Qwen4-35B-A3B en 4 bits (mlx-community/Qwen4-35B-A3B-4bit-text) sobre MLX-LM, medidas en un Apple M5 Max con 128 GB:
 
-| Partición | Studio 248K | Stock 4-bit | Delta pp | McNemar p (exacto) |
-|---|---|---|---|---|
-| Restricción de idioma (31) | 31/31 (100,0%) | 24/31 (77,4%) | +22,6 | 0,016 |
-| IFEval completo (541) | 440/541 (81,3%) | 389/541 (71,9%) | +9,4 | 7,0e-6 |
-
-| Métrica | Studio | Stock 4-bit |
+| Métrica | Stock Qwen4-35B-A3B 4-bit | Nonian 1.0 Studio |
 |---|---|---|
-| Tiempo por respuesta correcta | 12,8 s | 51,46 s |
-| Respuestas cortadas por límite de longitud (541) | 9 | 53 |
-| Memoria pico RSS | 21,8 GiB estable, 33,3 GiB en carga en frío | 30,43 GiB |
+| Adherencia al idioma (31 prompts IFEval) | 24/31 | 31/31 |
+| Seguimiento de instrucciones (541 prompts IFEval) | 389/541 | 440/541 |
+| Tiempo por respuesta correcta (indicativo) | 51,46 s | 12,8 s (4,01x menos) |
+| Respuestas cortadas por límite de longitud | 53 | 9 |
+| Memoria pico en Mac | 30,43 GiB RSS | 21,8 GiB estable, 33,3 GiB en carga en frío |
 
-El autor advierte que la medición de velocidad se tomó en días distintos y con otra carga de CPU en ejecución, por lo que la ratio de 4,01x debe tratarse como indicativa. Además, la puerta de cualificación estricta exigía cero respuestas cortadas por longitud y se registra como FAIL, aunque las tres puertas de precisión sí pasaron. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota: la propia model card advierte que los tiempos se midieron en días distintos y son indicativos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 48 GB o más recomendados; el autor midió 21,8 GiB de RSS estable y 33,3 GiB de pico en carga en frío sobre un M5 Max de 128 GB.
-- GPU: exclusivamente Apple Silicon. Solo se ha medido en un Apple M5 Max de 128 GB; no hay datos para M1, M2, M3 ni M4.
-- No cabe en GPU de consumo con VRAM dedicada (RTX 4090, etc.): el formato es MLX y el tamaño del repositorio es de 34,8 GB.
-- Despliegue: runtime Nonian 1.0 (`nonian_cli.py mlx-serve`) sobre MLX; cliente opcional MetalBar.app para macOS 15 o posterior. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 12,8 s por respuesta correcta en IFEval con decodificación voraz; TTFT con caché de prefijo entre 19,18x y 30,47x más rápido en prompts repetidos; verificación de runtime con delta de swap de 0,0 MiB y puerta ABBA de 710,1 ms en cold-4k con oMLX v0.8.6rc2.
+- VRAM/memoria unificada: 21,8 GiB en régimen estable y 33,3 GiB en carga en frío según la model card; se recomienda un Mac con 48 GB o más. Solo se midió en un Mac de 128 GB.
+- GPU recomendadas: Apple Silicon (M5 Max medido). No hay datos para GPUs NVIDIA o AMD, ya que el formato es MLX.
+- Cabe en GPU de consumo: sí, en Apple Silicon con memoria unificada de 48 GB o superior.
+- Opciones de despliegue: runtime MLX-LM y el runtime Nonian 1.0 (servidor con build 3e0bffbf). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 12,8 s por respuesta correcta en la comparativa IFEval (frente a 51,46 s del stock). No se proporcionan cifras de tok/s para esta build multilingüe; las builds Fovea-EN y Turbo-MLX reportan 182-200 tok/s y 228-257 tok/s respectivamente con DFlash2, pero no son aplicables aquí.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | IFEval (541) | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nonian 1.0 Studio (MLX) | 35B totales / 3B activos | No disponible | 440/541 (81,3%) | Apache-2.0 | MLX safetensors 8-bit |
-| Nonian 1.0 Turbo (MLX) | 35B totales / 3B activos | No disponible | No disponible (9/31 en restricción de idioma) | Apache-2.0 | MLX safetensors |
-| Stock Qwen4-35B-A3B 4-bit | 35B totales / 3B activos | No disponible | 389/541 (71,9%) | Apache-2.0 | MLX safetensors 4-bit |
+| Nonian 1.0 Studio MLX (este) | 35B MoE (~3B activos) | No disponible | IFEval 440/541; idioma 31/31 | Apache-2.0 | Hugging Face, MLX |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE (~3B activos) | No disponible | Referencia del base | Apache-2.0 (según este repo) | Hugging Face |
+| mlx-community/Qwen4-35B-A3B-4bit-text | 35B MoE (~3B activos) | No disponible | IFEval 389/541; idioma 24/31 | Apache-2.0 (según este repo) | Hugging Face, MLX |
+| Nonian 1.0 Turbo-MLX | 35B MoE (~3B activos) | No disponible | 228-257 tok/s en coding con DFlash2; vocabulario Fovea-EN de 129.657 filas | Apache-2.0 | Hugging Face, MLX |
 
-La comparativa se limita a las tres variantes documentadas en la información disponible. Turbo prioriza inglés y código con vocabulario podado y decodificación especulativa DFlash2, mientras que Studio prioriza fidelidad multilingüe con vocabulario completo a costa de velocidad.
+La diferencia clave frente a Turbo-MLX y Fovea-EN es el vocabulario: Studio conserva las 248.320 filas para multilingüe, mientras que las builds inglesas lo recortan a 129.657 filas a cambio de velocidad con decodificación especulativa.
 
 ## Limitaciones y advertencias
 
-- Las métricas de IFEval y velocidad son autoinformadas por el autor y no han sido replicadas de forma independiente.
-- La comparativa de velocidad se realizó en días distintos y con carga de CPU concurrente; la ratio de 4,01x es indicativa.
-- La puerta estricta de cero respuestas cortadas por longitud se registra como FAIL (9 respuestas cortadas de 541).
-- No hay decodificación especulativa activa por defecto en esta build; el soporte completo de DFlash2 para 248K está pendiente de una futura actualización del runtime.
-- La variante Turbo no debe usarse para idiomas distintos del inglés: obtiene 9/31 en restricciones de idioma.
-- Solo se ha medido en un Apple M5 Max de 128 GB; el rendimiento en máquinas con menos memoria unificada es desconocido.
-- El lanzamiento de un servidor real desde la interfaz de MetalBar.app no ha sido verificado.
-- No se documentan sesgos, tasas de alucinación ni límites de contexto en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `Qwen/Qwen4-35B-A3B`.
+- No es un modelo reentrenado: todas las mejoras provienen de la recuantización y del runtime, no de ajuste de pesos. Los sesgos del base Qwen4-35B-A3B se heredan íntegramente.
+- Riesgo de alucinación: no se documentan evaluaciones de veracidad ni de tasas de alucinación en la información disponible.
+- Longitud de contexto no especificada en la model card; no se puede asumir un valor concreto.
+- Solo se ha medido en un Apple M5 Max de 128 GB; el comportamiento en Macs de 48 GB o en otros chips no está verificado.
+- La decodificación especulativa DFlash2 no está disponible en esta build; el rendimiento es menor que en las builds Fovea-EN y Turbo-MLX para cargas en inglés y código.
+- Dependencia del runtime Nonian 1.0 para las optimizaciones de TTFT y Wide-Spec; con MLX-LM estándar no se aplican esas mejoras.
+- El repositorio tiene 155 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/philipjohnbasile/Nonian-1.0-Studio-MLX
+- Hugging Face: https://huggingface.co/philipjohnbasile/Nonian-1.0-Studio-MLX
 - Colección Nonian 1.0: https://huggingface.co/collections/philipjohnbasile/nonian-10-6b1ea8660a6b14db7ff8f91f
-- Variante Turbo: https://huggingface.co/philipjohnbasile/Nonian-1.0-Turbo-MLX
+- Hub Nonian 1.0 (runtime y benchmarks): https://huggingface.co/philipjohnbasile/Nonian-1.0
+- Build Fovea-EN: https://huggingface.co/philipjohnbasile/Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN
+- Build Turbo-MLX: https://huggingface.co/philipjohnbasile/Nonian-1.0-Turbo-MLX
+- Modelo draft DFlash2: https://huggingface.co/philipjohnbasile/Nonian-1.0-DFlash2-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Referencia stock 4-bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
-- Recibo de evaluación IFEval: https://huggingface.co/philipjohnbasile/Nonian-1.0/blob/main/receipts/studio_248k_ifeval.json
+- Recibo IFEval: https://huggingface.co/philipjohnbasile/Nonian-1.0/blob/main/receipts/studio_248k_ifeval.json
 - Wisp Science Lab: https://wisp.science/

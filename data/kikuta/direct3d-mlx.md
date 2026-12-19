@@ -2,98 +2,104 @@
 
 ## Resumen
 
-Direct3D-mlx es un artefacto experimental de pesos publicado por el usuario kikuta sobre el modelo Direct3D-V3-1.1 de wushuang98. No se trata de un modelo completo ni de un LoRA, sino de seis tensores de reemplazo entrenados (153 parámetros en total, 137 modificados tras el redondeo a BF16) que actúan como parche sobre la etapa final de decodificación de un pipeline de reconstrucción 3D basado en campos de distancia con signo (SDF). El repositorio solo contiene el overlay entrenado, métricas sintéticas agregadas y los scripts de entrenamiento originales; no incluye pesos del modelo base ni del codificador.
+Direct3D-mlx es un artefacto experimental publicado por el usuario kikuta que contiene un ajuste fino (fine-tuning) de la capa final del decodificador del modelo Direct3D-V3-1.1 de wushuang98, orientado a la generacion de mallas 3D mediante campos de distancia con signo (SDF) y extraccion con marching cubes. No es un modelo completo ni un LoRA: se distribuyen unicamente seis tensores de reemplazo (153 parametros en total, 137 modificados tras redondeo BF16) que deben aplicarse sobre el checkpoint base de 512 etapas en el ultimo paso de muestreo. El repositorio incluye tambien un "overlay" experimental denominado Rollout v2 con 161 valores para una correccion de normales.
 
-El modelo base Direct3D-V3-1.1 es un sistema de generación de mallas 3D a partir de imágenes que emplea DINOv3 ViT-H/16+ de Meta como codificador visual (bajo licencia separada) y un decodificador por etapas que produce SDF y extrae geometría mediante marching cubes. Este overlay concreto se ha entrenado sobre formas CSG sintéticas (unión de esferas y geometrías cóncavas) y su objetivo declarado es mejorar marginalmente la precisión de la superficie generada en el último paso de muestreo.
+El modelo base Direct3D-V3-1.1 emplea un backbone congelado (DINOv3 ViT-H/16+ de Meta, bajo su propia licencia) y un decodificador entrenado para predecir SDF a partir de caracteristicas de imagen, con un proceso de difusion/flow matching de 15 pasos. El ajuste se entreno sobre formas procedurales sinteticas (uniones de esferas y CSG concavo) con 3.566.336 filas de caracteristicas muestreadas, usando MLX Adam durante 400 lotes de 16.384 con tasa de aprendizaje 0,0005.
 
-La relevancia de esta ficha es acotada: se trata de un experimento reproducible con métricas honestas y alcance limitado, no de una actualización de calidad geométrica consolidada. El propio autor advierte que no debe interpretarse como una mejora de producción, no hay compatibilidad con las etapas 1024/1536 y el runtime Swift completo aún no se ha publicado. Es útil para investigadores que quieran reproducir el experimento o entender cómo un ajuste mínimo de capas finales afecta a la extracción de mallas.
+La relevancia de esta publicacion es limitada y de caracter puramente investigador: se trata de un experimento reproducible sobre MLX (Apple Silicon) que documenta mejoras marginales en metricas SDF (RMSE de 0,037526 a 0,034236 en test independiente con teacher forcing, -8,77%) pero que el propio autor advierte explicitamente que no constituye una mejora establecida de calidad geometrica ni un checkpoint listo para produccion. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo es 0,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Overlay de 6 tensores sobre la etapa final de decodificación de Direct3D-V3-1.1 (pipeline de difusión/SDF con codificador DINOv3 ViT-H/16+) |
-| Parametros totales | 153 parámetros en el overlay (137 modificados tras BF16); el modelo base no se distribuye |
+| Arquitectura | Backbone congelado DINOv3 ViT-H/16+ con decodificador de SDF (modelo base Direct3D-V3-1.1); el artefacto distribuido es un ajuste de 6 tensores de la cola del decodificador |
+| Parametros totales | No disponible para el modelo base; el overlay distribuido contiene 153 parametros (137 modificados tras BF16) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | BF16 (entrenamiento e inferencia reportada); float32 para el cálculo de la corrección acotada |
-| Idiomas soportados | No disponible (modelo de visión 3D, no lingüístico) |
-| Licencia | MIT (con aviso de que DINOv3 tiene licencia y términos de acceso propios) |
-| Formato de pesos | safetensors (librería MLX) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (mencionado en los experimentos); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de vision/3D, no de texto) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El overlay se aplica sobre un backbone preentrenado congelado. La arquitectura subyacente es un pipeline de generación 3D por etapas que combina un codificador visual DINOv3 ViT-H/16+ con un decodificador que predice campos SDF y extrae mallas mediante marching cubes disperso. El ajuste consiste en seis tensores de reemplazo en la cola de decodificación de 512 etapas, cargados por nombre exacto en el último paso de muestreo (CFG 1), sin modificar el resto del modelo.
+El modelo base Direct3D-V3-1.1 es un sistema de generacion 3D basado en campos de distancia con signo (SDF) que combina un backbone visual congelado DINOv3 ViT-H/16+ (de Meta, con licencia y terminos de acceso separados) con un decodificador entrenado mediante flow matching y muestreo en 15 pasos. La extraccion de la malla se realiza con marching cubes disperso sobre el campo SDF resultante, con un isovalor de extraccion de 0,1.
 
-El entrenamiento utilizó formas procedurales originales de unión de esferas y CSG cóncava (3 de entrenamiento, 1 de validación, 1 de test independiente), con 3.566.336 filas de características muestreadas, optimizador MLX Adam, 400 lotes de 16.384 y tasa de aprendizaje 0,0005. La función de pérdida combina regresión TSDF ponderada, un margen de signo cerca de la superficie y regularización hacia los parámetros base. La selección de checkpoint se hizo por validación, dejando el test independiente fuera de la selección. No se usaron activos de personajes privados ni mallas externas. La innovación técnica es mínima por diseño: ajuste directo de capas pequeñas (no LoRA, aunque inspirado en LoRA, DiffFit y Flow Matching) y una corrección acotada posterior que mezcla los dos campos SDF finales con un 25% de corrección limitada al 10% de la distancia a cero y al isovalor de extracción (0,1).
+El ajuste publicado en este repositorio congela el backbone y entrena unicamente seis tensores de reemplazo en la cola del decodificador. Los datos de entrenamiento son formas procedurales sinteticas originales: uniones de esferas y CSG concavo, con 3 formas de entrenamiento, 1 de validacion y 1 de test independiente. Se muestrearon 3.566.336 filas de caracteristicas de entrenamiento. El entrenamiento uso MLX Adam, 400 lotes de 16.384, tasa de aprendizaje 0,0005, con regresion TSDF ponderada, margen de signo cerca de la superficie y regularizacion hacia los parametros base. La seleccion de checkpoint se hizo por validacion, sin usar el test independiente. No se emplearon activos de personajes privados ni mallas externas.
+
+La innovacion tecnica principal es el caracter de "overlay" quirurgico: en lugar de reentrenar el modelo, se sustituyen seis tensores solo en el ultimo paso de muestreo (CFG 1), evaluando el modelo base y una segunda pasada con los tensores de reemplazo cargados por nombre exacto. El autor indica explicitamente que el reemplazo en todos los pasos no esta recomendado y que un experimento previo de solo la primera cabeza fallo las pruebas de calidad de generacion y no se distribuye.
 
 ## Capacidades
 
-- Generación de mallas 3D a partir de imágenes, heredada del modelo base Direct3D-V3-1.1 (no del overlay).
-- Refinamiento marginal del SDF en el último paso de muestreo sobre formas sintéticas cóncavas y uniones de esferas.
-- Corrección acotada reproducible que preserva los índices de marching cubes y el recuento de vértices del baseline.
-- Compatibilidad exclusiva con implementaciones de inferencia de 512 etapas; no soporta 1024/1536.
-- No incluye capacidades de texto, código, matemáticas, tool calling, agentes ni multilingüismo.
-- No es un modelo de propósito general: no hay pipeline declarado ni demo pública.
+- Generacion de mallas 3D a partir de imagenes mediante campos de distancia con signo (SDF) y extraccion con marching cubes disperso.
+- Prediccion de SDF en 512 etapas de muestreo (el modelo base); el overlay solo actua en el ultimo paso.
+- Ajuste fino de la cola del decodificador para refinar la geometria cerca de la superficie (margen de signo y regresion TSDF ponderada).
+- Rollout v2: correccion dispersa de normales de triangulos mediante un overlay de 161 valores, aplicable con un adaptador PyTorch incluido.
+- No es un modelo de texto: no tiene capacidades de generacion de lenguaje, razonamiento simbolico, codigo, matematicas, tool calling ni agentes.
+- No dispone de capacidades multilingues en el sentido habitual (no procesa texto).
+- No incluye modo de razonamiento (thinking) ni capacidades de audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de ajuste fino de capas finales: investigadores pueden cargar los seis tensores por nombre exacto sobre el checkpoint base en la revisión indicada y comparar métricas SDF antes y después, usando los scripts incluidos.
-- Estudio de estabilidad de marching cubes: el overlay permite verificar que los índices y recuentos de vértices permanecen idénticos al baseline, útil para analizar sensibilidad de la extracción geométrica a perturbaciones mínimas del SDF.
-- Evaluación de correcciones acotadas en campos SDF: el snippet de corrección con clip al 10% sirve como referencia para diseñar esquemas de mezcla que no alteren la clasificación en cero y en el isovalor.
-- Docencia y divulgación sobre ajuste paramétrico mínimo: con 153 parámetros y métricas transparentes, es un caso didáctico de cómo un cambio ínfimo afecta a RMSE y a errores de signo cerca de la superficie.
-- Validación de pipelines MLX en Apple Silicon: el experimento se ejecutó en un M1 Max con BF16, por lo que sirve para probar flujos de inferencia MLX en hardware de Apple.
-- Investigación sobre generalización de parches 3D: el autor declara explícitamente que no hay claim de generalización, lo que permite usarlo como caso negativo controlado en estudios sobre sobreajuste a formas sintéticas.
+- Investigacion academica sobre refinamiento de decodificadores SDF: el artefacto permite reproducir el experimento de ajuste de 6 tensores sobre el checkpoint base de 512 etapas y comparar metricas SDF antes y despues, gracias a que se publican los scripts de entrenamiento originales y los informes JSON agregados.
+- Estudio de tecnicas de "overlay" o edicion de pesos en modelos generativos 3D: el enfoque de sustituir tensores solo en el ultimo paso de muestreo sirve como caso de estudio metodologico para investigar edicion localizada de decodificadores sin reentrenar el backbone.
+- Validacion de pipelines de marching cubes disperso: los scripts y metricas permiten verificar que los indices y conteos de vertices se mantienen identicos al baseline (maxima desplazamiento de vertices del 0,0103% de la extension), util para probar herramientas de extraccion de malla.
+- Pruebas de portabilidad a MLX en Apple Silicon: el entrenamiento se realizo con MLX Adam en un M1 Max, por lo que el repositorio es un ejemplo de flujo de trabajo de fine-tuning 3D en hardware Apple.
+- Evaluacion de correccion de normales mediante el adaptador PyTorch de Rollout v2: permite medir angulos de normales de triangulos en formas procedurales retenidas frente a un control de nivel cero.
+- Referencia para diseno de experimentos controlados: el autor documenta el uso de un control de nivel cero y de un test independiente no usado para seleccion, lo que lo convierte en un ejemplo metodologico de evaluacion rigurosa en generacion 3D.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en test independiente con teacher forcing y en inferencia completa de 15 pasos sobre la forma cóncava independiente (semilla 2028, M1 Max, 19.084 parches, BF16, reemplazo solo en el paso final):
+Los resultados publicados por el autor se refieren al test independiente con teacher forcing y a una inferencia completa de 15 pasos sobre una forma concava independiente (semilla 2028, M1 Max, 19.084 parches, BF16).
 
-| Metrica | Base | Paso final | Final acotado |
+| Metrica | Base | Final step | Bounded final |
 |---|---:|---:|---:|
-| SDF RMSE (teacher-forced) | 0,037526 | 0,034236 | No disponible |
-| Error de signo cerca de superficie | 3,8893% | 3,8212% | No disponible |
-| SDF RMSE (inferencia 15 pasos) | 1,026504 | 1,021794 | 1,025313 |
+| SDF RMSE | 1,026504 | 1,021794 | 1,025313 |
 | Aristas de frontera | 2667 | 2725 | 2667 |
 | Componentes | 74 | 64 | 74 |
-| Caras/aristas degeneradas o no manifold | 0 / 0 | 0 / 0 | 0 / 0 |
-| Distancia media generado-a-objetivo / extensión | 0,006188 | 0,006199 | 0,006189 |
+| Caras o aristas degeneradas / no manifold | 0 / 0 | 0 / 0 | 0 / 0 |
+| Distancia media generado-a-objetivo / extension | 0,006188 | 0,006199 | 0,006189 |
 
-El desplazamiento máximo de vértices fue del 0,0103% de la extensión. El autor subraya que estas métricas no miden la calidad de generación libre y que el resultado acotado mejora ligeramente el RMSE del SDF pero empeora ligeramente las distancias muestreadas a la superficie.
+Resultados adicionales en test independiente con teacher forcing: RMSE de 0,037526 a 0,034236 (-8,77%); error de signo cerca de la superficie de 3,8893% a 3,8212%. El autor advierte que estas metricas no miden la calidad de generacion libre y que el resultado acotado ("bounded") mejora ligeramente el RMSE del SDF pero empeora ligeramente las distancias de superficie muestreadas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El experimento se ejecutó en un Apple M1 Max con BF16 y 19.084 parches, por lo que hardware Apple Silicon con memoria unificada es suficiente para reproducir el caso reportado.
-- El modelo base Direct3D-V3-1.1 no se distribuye en este repositorio; sus requisitos de VRAM no están disponibles en la información proporcionada.
-- El overlay en sí ocupa 0,0 GB (153 parámetros), por lo que su carga no añade requisitos de memoria apreciables.
-- Opciones de despliegue: framework MLX y scripts de entrenamiento incluidos; se requiere una implementación compatible de inferencia de 512 etapas. El runtime Swift completo está en desarrollo en un repositorio privado y no se ha publicado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el autor ejecuto la inferencia completa de 15 pasos en un Apple M1 Max con BF16 y 19.084 parches.
+- GPU recomendadas: no disponibles; el flujo esta disenado para MLX, lo que implica Apple Silicon (M1 Max usado en los experimentos). No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en Apple Silicon de gama alta (M1 Max confirmado por el autor); no hay datos para GPUs NVIDIA de consumo.
+- Opciones de despliegue: MLX (framework principal). El autor menciona que la implementacion en Swift esta en desarrollo en un repositorio privado y que el runtime Swift publico completo aun no se ha publicado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo 3D).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Direct3D-mlx (este) | 153 (overlay) | No aplica | Ajuste de cola de decodificación SDF | MIT | Pesos del overlay en HF; base en repo separado |
-| Direct3D-V3-1.1 | No disponible | No aplica | Generación 3D completa con DINOv3 | MIT | Hugging Face |
-| DINOv3 ViT-H/16+ | No disponible | No aplica | Codificador visual | Licencia propia de Meta | Acceso separado |
+| Direct3D-mlx (este artefacto) | Overlay de 153 parametros sobre el decodificador de Direct3D-V3-1.1 | No disponible | RMSE SDF 0,034236 en test independiente (teacher forcing) | MIT | Publico en Hugging Face (0 descargas) |
+| Direct3D-V3-1.1 (modelo base) | No disponible | No disponible | Baseline del overlay; RMSE SDF 0,037526 en el mismo test | MIT | Publico en Hugging Face (wushuang98/Direct3D-V3-1.1) |
+| Direct3D-V3 (repositorio GitHub) | No disponible | No disponible | No disponible | MIT | Publico en GitHub (DreamTechAI/Direct3D-V3) |
 
-No se dispone de datos de benchmarks comparativos con otras alternativas de reconstrucción 3D en la información proporcionada, por lo que la comparación cuantitativa con modelos de la misma categoría no está disponible.
+No se dispone de datos de benchmarks comparativos con otros modelos de generacion 3D (por ejemplo, modelos de malla o de campos de radiancia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo completo ni un LoRA: solo contiene seis tensores de reemplazo; requiere el checkpoint base en la revisión exacta `3df0baaf29128ec512e878e4d630489aec72a85d`.
-- No incluye pesos del codificador ni del modelo base; DINOv3 tiene licencia y términos de acceso propios que deben respetarse por separado.
-- El autor declara explícitamente que no hay claim de generalización, ni preparación para producción de personajes, ni compatibilidad con 1024/1536.
-- El reemplazo en todos los pasos no está recomendado; el overlay solo debe aplicarse en el paso final (CFG 1).
-- La corrección acotada no garantiza ausencia de auto-intersecciones ni precisión anatómica.
-- Las métricas provienen de formas sintéticas (3 de entrenamiento, 1 de validación, 1 de test); no hay validación con mallas reales o activos externos.
-- El runtime Swift completo no está publicado; la implementación pública disponible es parcial.
-- Riesgo de sobreajuste a las formas CSG de entrenamiento y de degradación en geometrías fuera de distribución.
-- No hay información sobre sesgos, alucinación o comportamiento multilingüe porque no es un modelo lingüístico.
+- El artefacto no es un checkpoint completo ni un LoRA: solo contiene seis tensores de reemplazo (153 parametros) y requiere el checkpoint base Direct3D-V3-1.1 en la revision exacta `3df0baaf29128ec512e878e4d630489aec72a85d`.
+- No incluye pesos del encoder (DINOv3 ViT-H/16+), imagenes privadas, mallas ni estados de caracteristicas capturados. El encoder tiene su propia licencia y terminos de acceso, separados de la MIT del repositorio.
+- El propio autor advierte que no constituye una garantia de estanqueidad (watertightness) ni un resultado de calidad de personaje, y que no hay afirmacion de generalizacion ni compatibilidad con 1024/1536.
+- El reemplazo de todos los pasos no esta recomendado; el overlay debe aplicarse unicamente en el ultimo paso de muestreo (CFG 1).
+- El resultado "bounded" mejora ligeramente el RMSE del SDF pero empeora ligeramente las distancias de superficie muestreadas; no es una mejora establecida de calidad geometrica.
+- La correccion no garantiza ausencia de autointersecciones ni precision anatomica.
+- El entrenamiento se realizo sobre formas procedurales sinteticas (uniones de esferas y CSG concavo), no sobre activos de personajes reales, lo que limita la transferencia a dominios reales.
+- Las metricas publicadas son con teacher forcing y no miden la calidad de generacion libre.
+- El runtime Swift completo aun no esta publicado (en desarrollo en un repositorio privado).
+- El repositorio tiene 0 descargas y 0 likes, y el tamano es 0,0 GB, lo que refleja su caracter experimental y escasa validacion por la comunidad.
+- No se documentan sesgos conocidos ni riesgos de alucinacion en el sentido de modelos de lenguaje, pero al ser un modelo de vision/3D, la calidad geometrica depende de la distribucion de entrenamiento (formas procedurales).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kikuta/Direct3D-mlx
 - Modelo base en Hugging Face: https://huggingface.co/wushuang98/Direct3D-V3-1.1
-- Repositorio Direct3D-V3: https://github.com/DreamTechAI/Direct3D-V3
-- DINOv3 de Meta: no disponible en la información proporcionada (dependencia con licencia separada)
+- Repositorio Direct3D-V3 en GitHub: https://github.com/DreamTechAI/Direct3D-V3
+- Rollout v2 README (referenciado en la model card): rollout-v2/README.md (ruta relativa dentro del repositorio)
+- Overlay de normales v2: rollout-v2/decoder-normal-v2.safetensors (ruta relativa dentro del repositorio)
+- Adaptador PyTorch: rollout-v2/apply_surface_overlay.py (ruta relativa dentro del repositorio)
+- DINOv3 de Meta (dependencia separada, con su propia licencia): no se proporciona URL en la informacion disponible

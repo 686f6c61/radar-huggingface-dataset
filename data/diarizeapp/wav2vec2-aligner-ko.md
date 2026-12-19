@@ -2,97 +2,95 @@
 
 ## Resumen
 
-`diarizeapp/wav2vec2-aligner-ko` es un export ONNX del modelo `kresnik/wav2vec2-large-xlsr-korean`, preparado especificamente para alineamiento forzado (forced alignment) por tokenizacion CTC en coreano. Lo publica la organizacion diarizeapp como parte de la infraestructura del proyecto `diarize`, orientado a diarizacion y transcripcion de audio. No es un modelo entrenado desde cero: es una conversion verificada de pesos existentes a un grafo ONNX Runtime con cuantizacion INT8 limitada a las operaciones MatMul.
+`diarizeapp/wav2vec2-aligner-ko` es un export ONNX Runtime en INT8 del modelo `kresnik/wav2vec2-large-xlsr-korean`, preparado específicamente para la tarea de forced alignment (alineamiento forzado) con CTC sobre audio en coreano. Lo publica el usuario `diarizeapp` como parte del proyecto `diarize`, y su propósito es ofrecer una alternativa ligera y portable al checkpoint original de PyTorch para alinear transcripciones con marcas temporales a nivel de token o palabra.
 
-El problema que resuelve es concreto: obtener marcas temporales precisas a nivel de token sobre audio en coreano sin depender de PyTorch en produccion, con un artefacto unico de 361,5 MB que se puede ejecutar en CPU. La model card documenta paridad numerica frente a la referencia FP32 (coseno de logits 0,99951 y coincidencia de argmax del 100 % sobre una sonda de 5 segundos), lo que permite sustituir la inferencia original con garantias razonables.
+El modelo hereda la arquitectura Wav2Vec2-large de XLSR (representaciones de habla multilingües auto-supervisadas) y se distribuye en un único fichero ONNX cuantizado a INT8 de 361,5 MB, con un vocabulario de 1207 tokens (`blank_id=1204`, `word_sep_id=859`). El repositorio completo ocupa 4,2 GB, aunque el artefacto de inferencia principal es el ONNX INT8.
 
-Su relevancia es practica mas que arquitectonica: cubre el hueco de alineadores coreanos ligeros y desplegables en entornos sin GPU. La ficha se limita a lo documentado en la model card; el resto de campos se marca como no disponible.
+Su relevancia radica en que permite ejecutar alineamiento forzado en CPU ARM64 con una latencia mediana de 4,5 s para una sonda de 5,0 s de audio, manteniendo una coincidencia de argmax del 100 % respecto a la referencia FP32 en PyTorch. Está pensado para pipelines de diarización y subtitulado donde no se dispone de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2-large (transformer convolucional + encoder self-attention), exportado a ONNX con cabeza CTC |
-| Parametros totales | no disponible (modelo base: wav2vec2-large XLSR; el repo ocupa 0,4 GB) |
+| Arquitectura | Wav2Vec2-large XLSR (transformer convolucional + encoder, cabeza CTC) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de inferencia no documentada) |
-| Tipos de cuantizacion | INT8 solo en operaciones MatMul; referencia FP32 |
-| Idiomas soportados | coreano (derivado de `wav2vec2-large-xlsr-korean`); lista oficial no disponible |
+| Longitud de contexto | no disponible (ventana de audio dependiente de la arquitectura Wav2Vec2) |
+| Tipos de cuantizacion | INT8 (MatMul-only), FP32 de referencia |
+| Idiomas soportados | coreano (modelo base `wav2vec2-large-xlsr-korean`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`), mas `vocab.json` y `metadata.json` |
+| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`, 361,5 MB) |
+
+Detalles adicionales del bundle: `vocab.json` con 1207 tokens, `metadata.json` con el contrato de runtime y métricas de paridad. SHA-256 del ONNX: `f08a5e441325b82117c1d6ecf8b878c46bb27abe73af57498f046b6fe4a9d0cb`.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `wav2vec2-large-xlsr-korean`, un wav2vec2 de tipo large con preentrenamiento multilingue XLSR y ajuste fino supervisado para reconocimiento de habla en coreano. Sobre esa base, diarizeapp anade una cabeza CTC para alineamiento forzado: dado un audio y su transcripcion, el grafo calcula logits por frame y permite derivar fronteras temporales por token mediante programacion dinamica CTC.
+El modelo es un export de `kresnik/wav2vec2-large-xlsr-korean`, un Wav2Vec2-large preentrenado con el esquema XLSR (Cross-lingual Speech Representations) y ajustado para reconocimiento de habla en coreano. La arquitectura combina un extractor de características convolucional que convierte la forma de onda en representaciones latentes, seguido de un encoder transformer que produce estados ocultos, y una cabeza CTC para la clasificación de tokens.
 
-No se documento informacion sobre el proceso de entrenamiento original (numero de horas, composicion del corpus, uso de RLHF o DPO), por lo que esos datos se consideran no disponibles. La innovacion tecnica relevante esta en el export: cuantizacion INT8 restringida a MatMul para preservar la precision de las capas sensibles, verificacion de paridad logit a logit contra PyTorch FP32 y publicacion de un contrato de ejecucion en `metadata.json`. El vocabulario tiene 1207 tokens con `blank_id=1204` y `word_sep_id=859`.
+La innovación de este repositorio no está en el entrenamiento, sino en la exportación: se ha generado un grafo ONNX con cuantización INT8 restringida a las operaciones MatMul, verificando la paridad numérica frente a la referencia FP32 de PyTorch. Según la model card, el coseno de logits es 0,99951 y la coincidencia de argmax es del 100,00 %, lo que garantiza que la cuantización no degrada la salida de alineamiento. No se dispone de información sobre el dataset de entrenamiento, número de tokens vistos ni técnicas de ajuste (RLHF/DPO) en la documentación proporcionada.
 
 ## Capacidades
 
-- Alineamiento forzado CTC de audio a transcripcion en coreano, con marcas temporales a nivel de token.
-- Extraccion de logits por frame compatibles con decodificacion CTC (argmax y busqueda por prefijo).
-- Ejecucion en CPU via ONNX Runtime, sin dependencia de PyTorch en inferencia.
-- Integracion con pipelines de diarizacion: el identificador del repo lo vincula al proyecto `diarize`.
-- Vocabulario y separador de palabra expuestos en `vocab.json` para mapear tokens a texto.
-- No documenta tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponibles mas alla del coreano del modelo base.
+- Alineamiento forzado CTC sobre audio en coreano: dado un audio y su transcripción, devuelve marcas temporales por token o palabra.
+- Inferencia en CPU ARM64 mediante ONNX Runtime, sin dependencia de GPU.
+- Ejecución con cuantización INT8 MatMul-only, con paridad numérica verificada frente a FP32.
+- Integración en pipelines de diarización (el propio nombre del autor, `diarizeapp`, y el proyecto `diarize` lo indican).
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
+- No se documenta soporte multilingüe más allá del coreano.
 
 ## Casos de uso
 
-- Alineamiento de transcripciones en coreano para subtitulado: el modelo recibe audio y texto y devuelve fronteras por token, lo que permite generar subtitulos con tiempos por palabra sin GPU.
-- Diarizacion con marcas temporales: combinado con un motor de segmentacion de hablantes, el alineador asigna cada token a un intervalo y facilita atribuir frases a interlocutores.
-- Indexacion y busqueda en archivos de audio: al disponer de tiempos por token, se puede construir un indice que permita saltar al instante exacto donde se pronuncia una palabra.
-- Analisis forense o de cumplimiento: la paridad documentada frente a FP32 (coseno 0,99951, argmax 100 %) hace viable usar el export en auditorias donde se exige trazabilidad numerica.
-- Despliegue en dispositivos ARM64 sin GPU: el benchmark nativo reporta p50 de 3390,8 ms para una sonda de 5 s, adecuado para procesamiento por lotes en servidores de bajo coste.
-- Preprocesado de datasets de voz: alinear automaticamente horas de audio coreano con sus transcripciones para generar corpus etiquetados a nivel de token.
-- Prototipado rapido en Python con `onnxruntime`: al ser un unico artefacto de 361,5 MB con contrato en `metadata.json`, se integra en notebooks y servicios sin instalar el stack de Hugging Face.
+- Subtitulado automático en coreano: se transcribe el audio con un ASR y se pasa el texto junto con el audio a este aligner para obtener tiempos por palabra, lo que permite generar subtítulos SRT/VTT precisos sin GPU.
+- Diarización de hablantes con marcas temporales: al alinear transcripciones por segmento, se pueden atribuir palabras concretas a cada hablante identificado por el sistema de diarización, mejorando la precisión de la etiqueta de hablante.
+- Indexación y búsqueda de audio: generar un índice temporal token a token permite localizar fragmentos exactos de una grabación a partir de una consulta textual.
+- Evaluación de calidad de ASR: comparar la transcripción del sistema con la referencia alineada para medir errores a nivel de palabra y su localización temporal.
+- Edición de vídeo y podcast: localizar y cortar fragmentos concretos por palabra o frase en grabaciones largas en coreano.
+- Despliegue en dispositivos de borde o servidores ARM64: el formato ONNX INT8 y la latencia de 4,5 s para 5 s de audio lo hacen viable en entornos sin GPU dedicada.
+- Pipeline de datos para entrenamiento de ASR: alinear grandes corpus de audio-transcripción para generar etiquetas temporales de forma masiva y económica.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los de paridad y latencia del export, no benchmarks de calidad ASR:
+La model card incluye una tabla de paridad y benchmark nativo en ARM64 sobre una sonda de 5,0 s:
 
-| Build | Coseno de logits vs PyTorch FP32 | Coincidencia de argmax | p50 en CPU ARM64 (sonda 5 s) | Tamano |
+| Build | Coseno de logits vs PyTorch FP32 | Coincidencia de argmax | p50 en CPU ARM64 | Tamano |
 |---|---:|---:|---:|---:|
-| FP32 de referencia | 1.0 | 100,00 % | 6657,8 ms | no disponible |
-| INT8 solo MatMul | 0,99951 | 100,00 % | 3390,8 ms | 361,5 MB |
+| Referencia FP32 | 1,0 | 100,00 % | 8026,5 ms | no disponible |
+| INT8 MatMul-only (`wav2vec2_aligner_int8.onnx`) | 0,99951 | 100,00 % | 4542,4 ms | 361,5 MB |
 
-No se han publicado resultados de benchmarks estandar (WER, MMLU, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (WER, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el artefacto esta pensado para CPU via ONNX Runtime.
-- Memoria RAM estimada: no documentada; el fichero ONNX pesa 361,5 MB y el modelo base es wav2vec2-large, por lo que se espera un consumo de varios GB durante la inferencia.
-- GPU recomendadas: no aplica segun la model card; el benchmark publicado es de CPU ARM64.
-- Cabe en GPU de consumo: si, en teoria, al ejecutarse como grafo ONNX, aunque no se han publicado mediciones en GPU.
-- Opciones de despliegue: ONNX Runtime (unico runtime documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un alineador CTC.
-- Latencia: p50 de 3390,8 ms para una sonda de 5 s en CPU ARM64 con INT8, frente a 6657,8 ms en FP32.
-- Throughput: no disponible.
+- VRAM estimada: no aplica en el caso de inferencia en CPU; para ejecución en GPU con ONNX Runtime se requiere el espacio del grafo INT8 (361,5 MB) más buffers de activación, no cuantificados en la documentación.
+- GPU recomendadas: no disponibles en la información proporcionada; el benchmark publicado es en CPU ARM64.
+- Cabe en GPU de consumo: sí, por tamaño del artefacto (361,5 MB), aunque no hay datos de rendimiento en GPU.
+- Opciones de despliegue: ONNX Runtime (principal, con soporte ARM64 y x86), y en general cualquier runtime compatible con ONNX (por ejemplo, `onnxruntime` en Python, C++ o Java).
+- Latencia y throughput: p50 de 4542,4 ms para 5,0 s de audio en CPU ARM64 con INT8; p50 de 8026,5 ms con FP32. No se publica throughput agregado ni latencia en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `diarizeapp/wav2vec2-aligner-ko` | wav2vec2-large + CTC, ONNX INT8 | no disponible | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| `kresnik/wav2vec2-large-xlsr-korean` | wav2vec2-large ASR coreano | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Alineadores tipo MFA (Montreal Forced Aligner) | GMM-HMM clasico | no aplica | no aplica | MIT | Codigo abierto |
+| `diarizeapp/wav2vec2-aligner-ko` | no disponible (derivado de Wav2Vec2-large) | no disponible | p50 4542,4 ms (5 s audio, ARM64 INT8), coseno 0,99951 | Apache 2.0 | Hugging Face (ONNX) |
+| `kresnik/wav2vec2-large-xlsr-korean` | no disponible | no disponible | referencia FP32, p50 8026,5 ms | Apache 2.0 (según modelo base) | Hugging Face (PyTorch) |
+| Wav2Vec2-large XLSR genérico | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-La comparativa con alternativas de la misma categoria es limitada porque no se han publicado metricas de calidad (WER, precision de fronteras) para este export. Frente al modelo base, la diferencia es el formato ONNX INT8 y la verificacion de paridad; frente a MFA, la diferencia es el enfoque neuronal y la dependencia de un vocabulario CTC fijo.
+La comparativa directa más relevante es con el checkpoint original `kresnik/wav2vec2-large-xlsr-korean`: este export ONNX reduce el tamaño a 361,5 MB en INT8 y mejora la latencia en ARM64 en aproximadamente un 43 % respecto a FP32, manteniendo paridad de argmax. No se dispone de comparativas con otros aligners CTC (por ejemplo, MMS o Whisper-based aligners) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre coreano; no se documenta soporte para otros idiomas.
-- El vocabulario esta fijado a 1207 tokens con `blank_id=1204` y `word_sep_id=859`; cualquier transcripcion con caracteres fuera del vocabulario no podra alinearse correctamente.
-- La paridad se verifico sobre una unica sonda de 5 segundos; no hay garantia de que se mantenga en audio de mayor duracion, ruido o dominios distintos.
-- No hay benchmarks de calidad de alineamiento publicados, por lo que el rendimiento real en produccion es incierto.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero el argmax CTC puede producir alineamientos erroneos en segmentos con silencio o solapamiento de hablantes.
-- El repo tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia; no hay evidencia de uso en produccion por terceros.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `kresnik/wav2vec2-large-xlsr-korean` antes de redistribuir.
-- No se documentan sesgos especificos; al derivar de un corpus coreano, es probable que tenga peor rendimiento en variedades dialectales o speech espontaneo no representado.
+- Modelo especializado exclusivamente en coreano; no debe usarse para otros idiomas sin verificación previa.
+- La tarea es forced alignment: requiere una transcripción previa correcta; no realiza reconocimiento de habla por sí solo.
+- No se documentan sesgos específicos, pero al derivar de un modelo XLSR ajustado en coreano puede heredar sesgos de los datos de entrenamiento originales.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de alineamientos incorrectos si la transcripción no coincide con el audio (por ejemplo, ruido, solapamiento de hablantes o errores de ASR).
+- La cuantización INT8 MatMul-only mantiene paridad en la sonda publicada, pero no se han publicado métricas de paridad en dominios acústicos diversos (ruido, música, múltiples hablantes).
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del checkpoint base `kresnik/wav2vec2-large-xlsr-korean` y de los datos de entrenamiento originales.
+- El repositorio ocupa 4,2 GB aunque el artefacto de inferencia sea de 361,5 MB; hay que descargar solo el fichero ONNX y `vocab.json` para producción.
+- No hay información sobre el pipeline de Hugging Face ni sobre el formato de entrada exacto (frecuencia de muestreo, normalización), más allá de lo que indique `metadata.json`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/diarizeapp/wav2vec2-aligner-ko
+- Repositorio Hugging Face: https://huggingface.co/diarizeapp/wav2vec2-aligner-ko
 - Modelo base: https://huggingface.co/kresnik/wav2vec2-large-xlsr-korean
-- Proyecto diarize (referenciado en la model card): no disponible
-- Paper de wav2vec 2.0: no disponible en la informacion proporcionada
-- Documentacion de ONNX Runtime: no disponible en la informacion proporcionada
+- Proyecto `diarize`: no disponible (no se proporciona URL en la información)
+- Paper de Wav2Vec2 (referencia arquitectónica): no disponible en la información proporcionada

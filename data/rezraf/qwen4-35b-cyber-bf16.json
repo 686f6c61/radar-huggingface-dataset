@@ -5,7 +5,7 @@
   "author": "rezraf",
   "url": "https://huggingface.co/rezraf/qwen4-35b-cyber-bf16",
   "created_at": "2026-12-09T06:53:57.000Z",
-  "updated_at": "2026-12-14T13:58:00.000Z",
+  "updated_at": "2026-12-19T08:43:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -14,6 +14,7 @@
   "tags": [
     "transformers",
     "safetensors",
+    "gguf",
     "qwen4_moe",
     "image-text-to-text",
     "qwen4",
@@ -50,15 +51,16 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 350,
+  "downloads_30d": 398,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 257043800468,
-  "storage_human": "257.0 GB",
+  "storage_bytes": 308483070078,
+  "storage_human": "308.5 GB",
   "context_length": null,
   "base_model": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
   "formats": [
+    "gguf",
     "safetensors"
   ],
   "is_conversational": false,

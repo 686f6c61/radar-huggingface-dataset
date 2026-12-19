@@ -2,88 +2,99 @@
 
 ## Resumen
 
-ELEC5690-Group02-Docker-Submission es un artefacto publicado en Hugging Face por el usuario insomnia-ye que contiene una imagen Docker de inferencia offline para la tarea TriALS Task 1: segmentación de lesiones hepáticas en fase venosa. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un contenedor de despliegue que empaqueta el pipeline de segmentación desarrollado por el Grupo 02 (Runze Liu y Yuxiao Ye) para la asignatura ELEC5690 en el otoño de 2026.
+ELEC5690-Group02-Docker-Submission es un artefacto publicado en Hugging Face por el usuario insomnia-ye que contiene una solucion Docker offline para la Task 1 del reto TriALS (segmentacion de lesiones en TC venoso). No es un modelo de lenguaje: el repositorio empaqueta un ensamble de tres modelos de segmentacion 3D entrenados desde cero sobre 80 exploraciones CT publicas, junto con el codigo de inferencia y las reglas de postprocesado.
 
-El repositorio pesa 9,3 GB y aloja un archivo `finalproj-group02.tar.gz` que se carga con `docker load` y se ejecuta con un contrato de evaluación concreto (un CSV de test, un directorio de entradas y un directorio de predicciones) sin acceso a red (`--network none`). La model card está orientada a que el equipo docente pueda verificar y ejecutar la entrega de forma reproducible.
+El pipeline combina un ensamble especialista de 15 pliegues (pesos 0.35 / 0.45 / 0.20), una puerta fisica de tejido blando basada en unidades Hounsfield (rango [-150, 350] HU con atenuacion 0.05x de valores atipicos) y un postprocesado 3D de histeresis con umbrales tau_seed=0.70, tau_grow=0.15, volumen minimo 60 mm^3, cierre morfologico de 1 iteracion y densidad de 0.003. Todo el entrenamiento es "from scratch", sin pesos preentrenados ni datos externos.
 
-Por tanto, esta ficha describe un contenedor de segmentación médica, no un modelo generativo. Los datos sobre arquitectura interna, parámetros, contexto, cuantización o benchmarks no están disponibles en la información proporcionada, ya que la model card solo documenta el procedimiento de verificación y ejecución de la imagen.
+Su relevancia radica en que documenta metricas oficiales de validacion cruzada anidada de 5 pliegues sobre 80 casos (Mean6 = 0.6571, Dice por caso = 0.6255, LesionDice = 0.8180), lo que permite reproducir y comparar el resultado frente a una linea base (B1 raw, Mean6 = 0.4919). El repositorio ocupa 28.1 GB y se distribuye como imagen Docker `finalproj-group02:latest` para linux/amd64.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (contenedor Docker de segmentación de imágenes médicas; la red neuronal interna no se documenta) |
+| Arquitectura | Ensamble de 3 modelos de segmentacion 3D (M5L_mw_500, M5L_raw_500, M3_mw_250); arquitectura interna no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision 3D, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la tarea es de imagen, no de texto) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (se distribuye como imagen Docker en `finalproj-group02.tar.gz`) |
-| Tamano del repositorio | 9,3 GB |
-| Tarea | Segmentación de lesiones hepáticas en fase venosa (TriALS Task 1) |
-| Entrada del contenedor | `test.csv`, directorio `inputs` |
-| Salida del contenedor | directorio `predictions` |
-| Modo de ejecución | 100 % offline (`--network none`), requiere GPU (`--gpus all`) |
-| Checksum del archivo | `096a9c61773e0ec18b76d4b4da0b2a785e3021c9381f9fee90a9ab1c90f8ce8c` |
-| Etiqueta de imagen | `finalproj-group02:latest` |
+| Formato de pesos | Contenedor Docker `finalproj-group02:latest` (linux/amd64); formato interno de pesos no disponible |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura de la red neuronal empleada para la segmentación. La model card únicamente describe el empaquetado y el contrato de ejecución del contenedor, no la topología del modelo (por ejemplo, si se trata de una U-Net, nnU-Net, Swin-UNETR u otra variante), ni el número de parámetros, ni la estrategia de entrenamiento.
+El sistema es un ensamble de tres modelos especialistas ponderados: `M5L_mw_500` con peso 0.35, `M5L_raw_500` con peso 0.45 y `M3_mw_250` con peso 0.20. Cada componente se entrena con un esquema de 15 pliegues (15-fold), lo que da lugar a un ensamble de 15-fold specialist ensemble. La nomenclatura sugiere variantes con y sin normalizacion de intensidad ("mw" frente a "raw") y distintos tamanos o resoluciones (500 frente a 250), aunque los detalles arquitectonicos concretos no estan disponibles en la informacion proporcionada.
 
-Lo que sí se documenta es el flujo de inferencia: el contenedor recibe un CSV de test y un directorio de imágenes de entrada, y produce predicciones de segmentación en un directorio de salida, todo ello sin conexión a red y con acceso a GPU. No se indica composición del dataset de entrenamiento, número de épocas, técnicas de aumento de datos ni si hubo ajuste fino o validación cruzada.
+El entrenamiento es 100% from-scratch sobre las 80 exploraciones CT de fase venosa publicas del reto TriALS, sin datos externos ni pesos preentrenados. Sobre la salida del ensamble se aplica una puerta fisica de tejido blando en unidades Hounsfield ([-150, 350] HU) con atenuacion 0.05x para valores atipicos, seguida de un postprocesado 3D de histeresis con umbrales tau_seed=0.70 y tau_grow=0.15, volumen minimo de 60 mm^3, una iteracion de cierre morfologico y densidad rho=0.003. No se menciona uso de RLHF, DPO ni tecnicas de alineacion, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Segmentación de lesiones hepáticas en imágenes de fase venosa dentro del marco de la tarea TriALS Task 1.
-- Ejecución de inferencia por lotes a partir de un manifiesto CSV (`test.csv`) y un directorio de entradas.
-- Generación de máscaras o predicciones de segmentación en un directorio de salida predefinido.
-- Funcionamiento completamente offline, adecuado para entornos de evaluación aislados sin acceso a red.
-- Ejecución acelerada por GPU mediante el flag `--gpus all` de Docker.
-- Reproducibilidad verificable mediante checksum del archivo comprimido de la imagen.
-- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
+- Segmentacion 3D de lesiones en exploraciones CT de fase venosa (Task 1 del reto TriALS).
+- Inferencia completamente offline mediante contenedor Docker (linux/amd64), sin dependencias de red.
+- Entrenamiento from-scratch sin pesos preentrenados ni datos externos.
+- Postprocesado fisico integrado: filtrado por rango HU de tejido blando y atenuacion de valores atipicos.
+- Postprocesado morfologico 3D con histeresis y filtrado por volumen minimo.
+- Evaluacion reproducible con `evaluate.py` y validacion cruzada anidada de 5 pliegues.
+- No dispone de capacidades de generacion de texto, codigo, vision 2D general, tool calling ni agentes.
 
 ## Casos de uso
 
-- Evaluación académica reproducible: el equipo docente carga la imagen con `docker load` y ejecuta el contrato de evaluación sobre datos de test, obteniendo predicciones comparables entre grupos gracias al aislamiento de red y a la GPU dedicada.
-- Segmentación automática de lesiones hepáticas en fase venosa: el contenedor procesa un lote de imágenes y genera máscaras de lesión que pueden revisarse posteriormente por radiólogos en un flujo de asistencia al diagnóstico.
-- Investigación en imagen médica: sirve como línea base reproducible para comparar nuevas arquitecturas de segmentación frente a la solución del Grupo 02, al estar empaquetada con un contrato de entrada y salida fijo.
-- Despliegue en entornos clínicos aislados: al ejecutarse con `--network none`, puede integrarse en infraestructuras sin conectividad externa, como las habituales en hospitales con requisitos de seguridad estrictos.
-- Docencia y reproducción de resultados: permite a otros estudiantes o investigadores reproducir exactamente la inferencia de la entrega sin reinstalar dependencias, gracias al empaquetado Docker con checksum verificado.
-- Automatización de pipelines de evaluación: el contrato basado en CSV y directorios facilita su orquestación en scripts de evaluación por lotes o en sistemas de CI con runners con GPU.
-- Archivo y auditoría de entregas: el repositorio conserva una instantánea verificable de la solución presentada, útil para revisión posterior o replicación del experimento.
+- Segmentacion automatica de lesiones en TC venoso en entornos clinicos aislados: el contenedor Docker permite ejecutar la inferencia sin conexion a internet, algo necesario en hospitales con politicas de red restrictivas.
+- Reproduccion de resultados de investigacion: el repositorio incluye la imagen, la suma SHA-256 y las metricas oficiales, lo que facilita verificar el Mean6 = 0.6571 frente a la linea base B1 raw (0.4919).
+- Evaluacion comparativa de metodos de segmentacion: los umbrales de histeresis, la puerta HU y los pesos del ensamble son parametros explicitos que permiten estudiar su contribucion individual.
+- Prototipado de pipelines de analisis de imagen medica 3D: el artefacto sirve como punto de partida para equipos que necesiten un baseline entrenado desde cero sobre datos publicos.
+- Docencia y formacion en vision medica: el enfoque 100% from-scratch y la validacion cruzada anidada de 5 pliegues son un ejemplo reproducible de metodologia rigurosa.
+- Integracion en sistemas de apoyo al diagnostico: la salida de segmentacion con filtrado por volumen minimo (60 mm^3) reduce falsos positivos de pequeno tamano antes de pasar a revision clinica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Metricas oficiales de validacion cruzada anidada de 5 pliegues sobre 80 casos (`evaluate.py`):
+
+| Metrica | Valor |
+|---|---|
+| Mean6 | 0.6571 |
+| Delta vs Champ3 (0.6546) | +0.25% |
+| Delta vs B1 raw (0.4919) | +16.52% |
+| Dice por caso | 0.6255 |
+| LesionDice | 0.8180 |
+| Precision @ 0.5 | 0.6250 |
+| Precision > 0 | 0.8088 |
+| Recall @ 0.5 | 0.4645 |
+| Recall > 0 | 0.6011 |
+| Empty | 5/6 |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU requerida: el contenedor se ejecuta con `--gpus all`, por lo que necesita al menos una GPU compatible con el runtime NVIDIA Container Toolkit.
-- VRAM estimada: no disponible; la model card no especifica el consumo de memoria de la red de segmentación.
-- GPU recomendadas: no disponible; no se indica un modelo concreto (A100, H100, RTX 4090 u otros).
-- Compatibilidad con GPU de consumo: no disponible; no puede confirmarse si cabe en tarjetas consumer.
-- Almacenamiento: el repositorio ocupa 9,3 GB, por lo que se necesita espacio suficiente para el archivo comprimido y para la imagen Docker una vez cargada.
-- Opciones de despliegue: Docker con soporte GPU (`docker load` y `docker run --gpus all`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 28.1 GB, pero no se especifica el consumo de memoria en ejecucion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: contenedor Docker `finalproj-group02:latest` para linux/amd64; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentacion 3D).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros contenedores o modelos de segmentación hepática comparables, ni datos de rendimiento que permitan establecer una comparación cuantitativa.
+| Modelo | Tipo | Mean6 | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ELEC5690-Group02-Docker-Submission | Ensamble 3D from-scratch | 0.6571 | MIT | Hugging Face (Docker) |
+| Champ3 | Referencia del reto TriALS | 0.6546 | no disponible | no disponible |
+| B1 raw | Linea base del reto TriALS | 0.4919 | no disponible | no disponible |
+
+Los dos unicos terminos de comparacion disponibles son las referencias citadas en la propia model card (Champ3 y B1 raw). No se dispone de informacion sobre otros modelos comparables de segmentacion de lesiones en TC venoso.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la arquitectura interna, los parámetros ni el proceso de entrenamiento, lo que dificulta evaluar la solidez metodológica del modelo subyacente.
-- No se especifican métricas de validación (Dice, IoU u otras), por lo que no puede valorarse su precisión real en la tarea de segmentación.
-- El contenedor está diseñado para un contrato de evaluación concreto (CSV de test, directorio de entradas y directorio de predicciones); desviarse de ese formato puede provocar fallos de ejecución.
-- Requiere GPU y el runtime NVIDIA para Docker; sin ellos, la ejecución con `--gpus all` fallará.
-- El modo `--network none` impide cualquier descarga de dependencias en tiempo de ejecución, de modo que la imagen debe ser autosuficiente.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda verificar la procedencia de los datos y pesos incluidos en la imagen antes de reutilizarla fuera del ámbito académico.
-- Al tratarse de una entrega académica, no hay garantías de mantenimiento, soporte ni actualizaciones.
-- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas, al no ser un modelo de lenguaje.
+- El modelo esta entrenado exclusivamente sobre 80 exploraciones CT publicas; su generalizacion a otros escenarios, equipos o protocolos de adquisicion no esta validada.
+- El Recall @ 0.5 es de 0.4645, lo que indica que aproximadamente la mitad de las lesiones no se recuperan con ese umbral; el Recall > 0 sube a 0.6011.
+- El valor Empty = 5/6 sugiere que en 5 de 6 casos vacios el modelo produce una prediccion vacia correcta, pero no se detalla el comportamiento en el caso restante.
+- El artefacto se distribuye como imagen Docker para linux/amd64, lo que limita su ejecucion en arquitecturas ARM sin emulacion.
+- El tamano del repositorio (28.1 GB) exige espacio de almacenamiento y ancho de banda considerables.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no es un modelo de lenguaje; las limitaciones relevantes son de dominio clinico y de generalizacion.
+- La licencia MIT permite uso comercial, pero el uso clinico real requeriria validacion regulatoria adicional que no se menciona en la model card.
+- No se proporcionan detalles sobre la arquitectura interna de los tres modelos del ensamble ni sobre el consumo de recursos en inferencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/insomnia-ye/ELEC5690-Group02-Docker-Submission
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/insomnia-ye/ELEC5690-Group02-Docker-Submission
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

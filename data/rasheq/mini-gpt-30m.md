@@ -2,112 +2,114 @@
 
 ## Resumen
 
-mini-gpt-30m es un modelo de lenguaje causal de 29,9 millones de parámetros desarrollado por Mohamed Rasheq dentro del proyecto educativo mini-gpt, en el que el tokenizador, la arquitectura, el pipeline de datos y el bucle de entrenamiento se escriben desde cero en PyTorch. No es un modelo derivado de una familia existente ni un checkpoint ajustado: se entrena desde pesos aleatorios sobre 2.000 millones de tokens de inglés, con un diseño de transformer decoder-only de 8 capas, anchura 512 y 8 cabezas de atención.
+mini-gpt-30m (v2) es un modelo de lenguaje causal de 32 millones de parámetros desarrollado por Mohamed Rasheq, entrenado desde cero en PyTorch sobre 2.000 millones de tokens de inglés. Forma parte del proyecto mini-gpt, en el que el tokenizador, la arquitectura, el pipeline de datos, el bucle de entrenamiento y las pruebas están escritos íntegramente desde cero. Es un modelo base (no instruction-tuned): continúa texto, no sigue instrucciones.
 
-El modelo resuelve un problema muy concreto: proporcionar una base reproducible y de bajo coste para estudiar cómo se construye, entrena y evalúa un modelo de lenguaje pequeño, sin depender de frameworks de alto nivel. Su contexto es de solo 512 tokens, su tokenizador es un BPE a nivel de byte de 8.192 tokens entrenado también desde cero, y los pesos se distribuyen en float32 junto con una copia ONNX pensada para ejecutarse en el navegador mediante onnxruntime-web.
+La versión v2 incorpora dos mejoras de atención inspiradas en Qwen3.5 —QK-norm (RMSNorm sobre queries y keys antes de RoPE) y una compuerta de salida por cabeza (`sigmoid(gate(x))`)— manteniendo el mismo dataset y presupuesto de entrenamiento. Con ello reduce la pérdida de validación en FineWeb-Edu de 3,004 a 2,946 y en TinyStories de 1,382 a 1,342, alcanzando la pérdida final de v1 con aproximadamente un 31 % menos de tokens (1,37B frente a 2B).
 
-Es relevante ahora por dos motivos. Primero, porque sirve como referencia didáctica verificable: publica curvas de pérdida, hiperparámetros completos y resultados zero-shot en seis benchmarks estándar. Segundo, porque su tamaño (0,3 GB de repositorio, 137 MB en ONNX) permite ejecutarlo en hardware muy modesto e incluso en el navegador, lo que lo convierte en una pieza útil para docencia, prototipado de tokenizadores y experimentos de mezcla de datos. Es importante subrayar que es un modelo base: continúa texto, no sigue instrucciones.
+Su relevancia es fundamentalmente educativa y de investigación: es un baseline rápido, reproducible y de licencia MIT para experimentar con tokenizadores, mezclas de datos, diseños de atención y evaluación, con un contexto muy limitado de 512 tokens y sin capacidades de instrucción ni de hechos fiables.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (causal LM), entrenado desde cero |
-| Parámetros totales | 29.893.120 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only causal (GPT), entrenado desde pesos aleatorios |
+| Parametros totales | 31.991.296 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantización | float32 (safetensors y ONNX); el autor descarta int8 por degradación de perplejidad (≈14 a ≈16) |
-| Idiomas soportados | inglés |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32; no se documentan versiones cuantizadas) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32), ONNX (float32, 137 MB) |
-| Capas / anchura / cabezas | 8 / 512 / 8 |
-| Tokenizador | BPE a nivel de byte, 8.192 tokens, entrenado desde cero; id 8191 = `<|endoftext|>` |
-| Diseño adicional | RoPE, SwiGLU, RMSNorm, embeddings de entrada/salida atados, sin biases |
-| Datos de entrenamiento | 2,0B tokens (1,8B FineWeb-Edu sample-10BT + 0,2B TinyStories V2) |
-| Precisión de entrenamiento | bf16 con pesos maestros en fp32 |
-| Hardware de entrenamiento | una GPU |
+| Formato de pesos | safetensors (float32); el repo incluye además exportación ONNX |
+
+Detalles adicionales de arquitectura: 8 capas, ancho 512, 8 cabezas de atención; RoPE para posiciones, feed-forward SwiGLU, RMSNorm, QK-norm, compuerta de salida de atención, embeddings de entrada y salida compartidos (tied) y sin sesgos (no biases). Tokenizador byte-level BPE de 8.192 tokens (id 8191 = `<|endoftext|>`), entrenado desde cero. Tamaño del repo: 0,5 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only clásico con varias decisiones de diseño propias de los modelos modernos: codificación posicional rotatoria (RoPE), feed-forward con activación SwiGLU, normalización RMSNorm y embeddings de entrada y salida atados, todo ello sin términos de sesgo. El modelo tiene 8 capas, dimensión de modelo 512 y 8 cabezas de atención, lo que da 29.893.120 parámetros. El tokenizador es un BPE a nivel de byte de 8.192 tokens entrenado específicamente para este proyecto, con un token de fin de documento reservado.
+El modelo es un transformer decoder-only causal estándar con 8 capas de ancho 512 y 8 cabezas. Sobre la base de RoPE, SwiGLU, RMSNorm y embeddings compartidos, v2 añade QK-norm (normalización RMSNorm de queries y keys por cabeza antes de aplicar RoPE, para mantener las puntuaciones de atención en un rango estable) y una compuerta de salida por cabeza que multiplica la respuesta de cada cabeza por `sigmoid(gate(x))` antes de concatenarlas.
 
-El entrenamiento cubre 2.000 millones de tokens: 1.800 millones procedentes de FineWeb-Edu (subconjunto sample-10BT, ficheros 000-002) y 200 millones de TinyStories V2, este último inyectado en aproximadamente el 10 % de cada lote para mantener un inglés narrativo simple y fluido. Cada documento se codifica con el tokenizador de 8K y termina con el token de fin de documento; las secuencias de entrenamiento son ventanas de 512 tokens tomadas en posiciones aleatorias. Se realizaron 7.630 pasos con 262.144 tokens por paso (64 secuencias × 512 tokens × 8 pasos de acumulación), optimizador AdamW (β1 0,9, β2 0,95, weight decay 0,1 solo en pesos 2D), tasa de aprendizaje 1,5e-3 con 300 pasos de calentamiento y decaimiento coseno hasta 1,5e-4, recorte de gradiente 1,0 y precisión mixta bf16. La pérdida de validación final fue de 3,004 por token en FineWeb-Edu y 1,382 en TinyStories, sin signos de sobreajuste. No se aplicó RLHF, DPO ni ningún otro ajuste por preferencias.
+El entrenamiento se realizó sobre 2.000 millones de tokens de inglés procedentes de HuggingFaceFW/fineweb-edu y roneneldan/TinyStories. No se documenta RLHF, DPO ni ningún ajuste posterior: es un modelo base puro. La selección de diseño de v2 se hizo con ejecuciones cortas de 200M de tokens frente a un baseline propio, con una diferencia entre semillas de 0,006 tratada como ruido. QK-norm (0,038 de pérdida menor) y la compuerta de salida (0,041 de pérdida menor) se adoptaron; GQA (0,043 peor en solitario), RoPE parcial al 25 %, capas híbridas con Gated DeltaNet (0,038 peor y 38 % más lento a 512 tokens), atención totalmente lineal (0,210 peor) y predicción multi-token (0,008 mejor pero 17 % más lento) se descartaron.
 
 ## Capacidades
 
-- Generación de texto en inglés: continuación de texto libre, párrafos descriptivos y prosa narrativa sencilla.
-- Coherencia local: mantiene fluidez gramatical y de estilo dentro de ventanas cortas, especialmente en registros narrativos próximos a TinyStories.
-- Razonamiento lingüístico básico: obtiene 76,05 de accuracy en BLiMP, lo que indica cierto dominio de restricciones gramaticales del inglés.
-- Conocimiento factual muy limitado: el propio autor advierte que el inglés es fluido pero los hechos no son fiables.
+- Generación de texto en inglés por continuación de contexto (modelo base, sin instrucciones).
+- Razonamiento lingüístico básico: puntuación de 76,24 % de accuracy en BLiMP, lo que indica cierta sensibilidad a fenómenos gramaticales.
+- Comprensión de sentido común limitada: ARC-Easy 40,24 %, PIQA 58,54 %, HellaSwag 27,58 %, WinoGrande 51,46 % (accuracy normalizada o accuracy según el benchmark).
+- Predicción de la siguiente palabra en contexto: LAMBADA 24,01 % de accuracy.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-step.
-- No es multilingüe: solo inglés.
-- No dispone de modo de razonamiento ni etiquetas think.
-- No tiene visión, audio ni ninguna otra modalidad.
-- No está ajustado a instrucciones ni a seguridad: no sigue comandos.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo de razonamiento (thinking) ni etiquetas think.
+- No tiene capacidades de visión, audio ni multimodalidad.
+- Multilingüismo: únicamente inglés.
+- No incluye ajuste de instrucciones ni de seguridad.
 
 ## Casos de uso
 
-- Docencia sobre construcción de modelos de lenguaje: el repositorio incluye tokenizador, modelo, pipeline de datos, bucle de entrenamiento y tests, de modo que un curso puede recorrer el ciclo completo con un modelo que cabe en 0,3 GB y se entrena en una sola GPU.
-- Experimentación con tokenizadores: al ser un BPE de 8.192 tokens entrenado desde cero, sirve para comparar decisiones de vocabulario (tamaño, nivel de byte, token de fin de documento) contra el mismo corpus y la misma arquitectura.
-- Estudios de mezcla de datos: la combinación 90/10 de FineWeb-Edu y TinyStories es reproducible, lo que permite medir el efecto de variar esa proporción sobre la pérdida de validación en ambos dominios.
-- Baseline de investigación en evaluación: sus resultados zero-shot en BLiMP, ARC-Easy, PIQA, HellaSwag, LAMBADA y WinoGrande sirven como referencia inferior para comparar modelos pequeños en las mismas condiciones.
-- Punto de partida para fine-tuning: al ser un modelo base pequeño y con licencia MIT, es adecuado para experimentos de ajuste supervisado en dominios acotados (por ejemplo, texto narrativo simple o descripciones técnicas) sin coste de infraestructura.
-- Demostración en navegador: la copia ONNX de 137 MB y los scripts JavaScript del tokenizador y del bucle de generación permiten ejecutar el modelo en el cliente con onnxruntime-web, útil para demos interactivas y materiales docentes sin backend.
-- Generación de texto sintético de bajo coste: para aumentar datos de entrenamiento en registros narrativos simples, siempre que no se requiera corrección factual.
+- Docencia y aprendizaje de LLM: el proyecto permite seguir de principio a fin cómo se construye, entrena y evalúa un modelo desde cero (tokenizador, datos, bucle de entrenamiento y tests), con código abierto en GitHub.
+- Baseline de investigación en tokenizadores: al usar un BPE byte-level de 8.192 tokens entrenado desde cero, sirve para comparar el efecto de distintos vocabularios y reglas de tokenización sobre la pérdida de validación en FineWeb-Edu y TinyStories.
+- Experimentos de mezcla de datos: con 2B de tokens y pérdida de validación documentada (2,946 en FineWeb-Edu, 1,342 en TinyStories), es un punto de partida rápido para medir el impacto de cambiar proporciones de datasets.
+- Estudio de diseño de atención: la model card documenta comparativas controladas de QK-norm, compuerta de salida, GQA, RoPE parcial, capas híbridas y atención lineal a 200M de tokens, lo que lo convierte en una referencia reproducible para probar variantes arquitectónicas.
+- Punto de partida para fine-tuning: al ser un modelo base pequeño (32M parámetros) y con licencia MIT, se puede ajustar en una sola GPU consumer para tareas concretas de continuación de texto o clasificación.
+- Demostración en navegador: el Space oficial (huggingface.co/spaces/rasheq/mini-gpt) ejecuta el modelo en el navegador, útil para talleres y demostraciones sin infraestructura.
+- Evaluación rápida de pipelines: su tamaño reducido permite ejecutar benchmarks como BLiMP, ARC-Easy, PIQA, HellaSwag, LAMBADA o WinoGrande en minutos, como test de humo de un harness de evaluación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo, todos zero-shot y no verificados de forma independiente.
+Resultados declarados por el autor en el model-index de la model card (zero-shot, text generation; no verificados):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| BLiMP | accuracy | 76,05 |
-| ARC-Easy (test) | acc_norm | 39,90 |
-| PIQA (validation) | acc_norm | 58,22 |
-| HellaSwag (validation) | acc_norm | 27,91 |
-| LAMBADA (OpenAI, test) | accuracy | 22,10 |
-| WinoGrande (winogrande_xl, validation) | accuracy | 50,67 |
+| BLiMP | accuracy | 76,24 |
+| ARC-Easy (test) | acc_norm | 40,24 |
+| PIQA (validation) | acc_norm | 58,54 |
+| HellaSwag (validation) | acc_norm | 27,58 |
+| LAMBADA (OpenAI, test) | accuracy | 24,01 |
+| WinoGrande (validation) | accuracy | 51,46 |
 
-Además, el autor reporta una pérdida de validación de 3,004 por token en FineWeb-Edu y 1,382 por token en TinyStories. No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K.
+Comparativa v1 frente a v2 declarada por el autor:
+
+| Metrica | v1 (model 7) | v2 |
+|---|---:|---:|
+| Parametros | 29,9M | 32,0M |
+| Perdida de validacion, FineWeb-Edu | 3,004 | 2,946 |
+| Perdida de validacion, TinyStories | 1,382 | 1,342 |
+| LAMBADA | 22,1 % | 24,0 % |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de razonamiento, código o matemáticas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en float32 para los pesos (≈120 MB) más el estado de activaciones y caché KV para 512 tokens; en la práctica cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en GPUs de gama baja. Una RTX 4090 o A100 están muy por encima de lo necesario.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos 1-2 GB de memoria libre, incluidas GPUs integradas.
-- Despliegue: PyTorch con los scripts `model.py`, `tokenizer.py` y `generate.py` incluidos en el repositorio (no es compatible con `transformers`); ONNX con onnxruntime u onnxruntime-web para navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no seguir el formato de `transformers` no es directamente convertible sin trabajo adicional.
-- Latencia y throughput: no disponibles de forma medida; por el tamaño del modelo (30M parámetros, contexto 512) se espera una latencia muy baja en CPU y prácticamente instantánea en GPU, pero el autor no publica cifras.
+- VRAM estimada para inferencia: el modelo tiene 31.991.296 parámetros en float32, lo que supone aproximadamente 128 MB de pesos; con overhead de activaciones y contexto de 512 tokens, la inferencia cabe holgadamente en menos de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; no requiere A100, H100 ni RTX 4090. Funciona en CPU y en GPUs consumer de gama baja.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en iGPU o CPU.
+- Opciones de despliegue: PyTorch con safetensors y el script `generate.py` incluido en el repo; exportación ONNX disponible en el repo; no se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI (el formato publicado es safetensors float32, no GGUF).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mini-gpt-30m | 29,9M | 512 | inglés | MIT | Hugging Face + ONNX + demo en navegador |
-| GPT-2 small | 124M | 1.024 | inglés | MIT | Hugging Face, `transformers` |
-| TinyLlama-1.1B | 1,1B | 2.048 | inglés (principalmente) | Apache 2.0 | Hugging Face, `transformers` |
-| Pythia-70M | 70M | 2.048 | inglés | Apache 2.0 | Hugging Face, `transformers` |
+No se han proporcionado datos de modelos comparables en la información disponible. Por tamaño y naturaleza (modelo base pequeño entrenado desde cero en inglés), las alternativas habituales de la misma categoría serían modelos tipo GPT-2 pequeño o Pythia-70M, pero no se dispone de sus cifras en esta ficha para una comparación rigurosa.
 
-La comparación directa con estos modelos no es homogénea: mini-gpt-30m es entre 2 y 37 veces más pequeño que las alternativas citadas y su contexto es la mitad o menos, por lo que se espera un rendimiento inferior en tareas de conocimiento y razonamiento. Su ventaja relativa es la trazabilidad completa del pipeline y la posibilidad de ejecución en navegador. No se dispone de resultados de benchmarks de los modelos comparados en la información proporcionada para establecer una comparación numérica verificable.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mini-gpt-30m (v2) | 32,0M | 512 | MIT | Hugging Face (rasheq/mini-gpt-30m) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste a instrucciones: no sigue comandos, no mantiene diálogos y no tiene alineación de seguridad.
-- Riesgo alto de alucinación factual: el autor lo ejemplifica con texto fluido pero factualmente poco fiable sobre el ciclo del agua.
-- Contexto muy corto (512 tokens), insuficiente para documentos largos o conversaciones multi-turno.
-- Solo inglés; no hay soporte multilingüe.
-- Sin datos publicados sobre sesgos; al entrenarse sobre FineWeb-Edu y TinyStories es esperable que herede sesgos de esas fuentes, pero no se han medido.
-- El autor declara explícitamente fuera de alcance cualquier uso donde la corrección de los hechos importe, así como los sistemas en producción.
-- La cuantización a 8 bits degrada la calidad (perplejidad de ≈14 a ≈16 según el autor), por lo que la distribución en float32 es la recomendada.
-- No es compatible con `transformers`: requiere los scripts propios del repositorio, lo que limita su integración en pipelines estándar.
-- Licencia MIT: permite uso comercial, pero la ausencia de ajuste y de garantías hace desaconsejable su uso en producto sin un fine-tuning y una evaluación previos.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Es un modelo base sin ajuste de instrucciones: no sigue comandos ni mantiene conversaciones; solo continúa texto.
+- Riesgo alto de alucinación: el propio autor advierte que el inglés es fluido pero los hechos no son fiables; no debe usarse donde la corrección factual importe (respuestas, consejo, material educativo).
+- Contexto muy limitado: 512 tokens, insuficiente para documentos largos, conversaciones multi-turno o tareas de recuperación.
+- Solo inglés: no soporta castellano ni otros idiomas.
+- Rendimiento bajo en tareas de sentido común y comprensión: HellaSwag 27,58 %, LAMBADA 24,01 %, ARC-Easy 40,24 %.
+- Sin ajuste de seguridad: puede generar contenido inapropiado o sesgado; los sesgos concretos no están documentados.
+- No apto para sistemas en producción según el propio autor (out of scope).
+- Licencia MIT: permite uso comercial, pero la calidad del modelo hace inviable su uso comercial en la práctica.
+- Los benchmarks del model-index están declarados por el autor y marcados como no verificados.
+- No se documentan versiones cuantizadas (GGUF, int8, etc.) ni soporte en motores de inferencia optimizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasheq/mini-gpt-30m
-- Repositorio del proyecto (código de entrenamiento, datos y evaluación): https://github.com/Mohamedrasheq/mini-gpt
-- Demo en el navegador: https://huggingface.co/spaces/rasheq/mini-gpt
+- Repositorio de código (entrenamiento, datos y evaluación): https://github.com/Mohamedrasheq/mini-gpt
+- Demo en vivo (Space en el navegador): https://huggingface.co/spaces/rasheq/mini-gpt
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- onnxruntime-web: https://onnxruntime.ai/

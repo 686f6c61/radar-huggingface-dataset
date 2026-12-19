@@ -2,81 +2,80 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `AI-KSK/ksk-video-107-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 107 de la serie AI-KSK, titulado "Qwen-Image plus Qwen3-VL: reverse-prompted wash and upscale, with four-face groups". El autor, AI-KSK, publica las notas del episodio, los enlaces al walkthrough en vídeo y algunos fotogramas estáticos que sobrevivieron al proceso de prueba.
+Este repositorio de Hugging Face, identificado como `AI-KSK/ksk-video-107-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 107 de la serie AI-KSK. El episodio explora un flujo de trabajo de generación y edición de imagen y vídeo con ComfyUI que combina Qwen-Image y Qwen3-VL para realizar un "reverse-prompted wash and upscale" con grupos de cuatro caras. El repositorio recoge las notas del episodio, los ajustes utilizados, los puntos de fallo y los fotogramas fijos que sobrevivieron al proceso.
 
-El objetivo del episodio es documentar un flujo de trabajo reproducible sobre modelos de terceros (Qwen-Image y Qwen3-VL) dentro de ComfyUI, incluyendo los ajustes utilizados, los puntos de fallo y las limitaciones encontradas, en lugar de presentar una demo idealizada. El repositorio no redistribuye pesos de modelos ni grafos ejecutables de ComfyUI; solo contiene documentación y material estático redistribuible.
+El valor del repositorio es de carácter documental: registra qué pila de herramientas se empleó, cómo se cableó el pipeline y dónde dejó de funcionar, sin redistribuir grafos de ComfyUI ni pesos de modelos de terceros. Está etiquetado con los términos `comfyui`, `ai-video` y `episode-notes`, y se publica bajo licencia Apache-2.0 para el contenido propio (notas y fotogramas), mientras que los modelos y nodos mencionados pertenecen a terceros y se rigen por sus propias condiciones.
 
-Es relevante ahora como registro de trazabilidad para desarrolladores que experimentan con pipelines de imagen y vídeo en ComfyUI, ya que documenta explícitamente los puntos de ruptura y la deriva de versiones que suelen omitirse en las demos públicas. No obstante, al no incluir código ejecutable ni pesos, su utilidad práctica es limitada y depende enteramente de los enlaces externos al walkthrough.
+La relevancia actual del recurso es limitada para desarrolladores que busquen un modelo ejecutable: no hay pesos, no hay grafo y no hay benchmark. Su utilidad se circunscribe a quienes sigan la serie AI-KSK o quieran reproducir el flujo mostrado en el vídeo tutorial, asumiendo que las versiones de modelos y nodos pueden haber cambiado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio documental, no es un modelo entrenado) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en, zh (según los metadatos del repositorio) |
-| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
-| Formato de pesos | No disponible (no se redistribuyen pesos) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un flujo con Qwen-Image y Qwen3-VL) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
+| Licencia | Apache-2.0 (contenido del repositorio); los modelos de terceros se rigen por sus propias licencias |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo con arquitectura propia ni de un proceso de entrenamiento. El repositorio es un registro documental de un episodio de vídeo en el que se prueba un flujo de trabajo con modelos de terceros: Qwen-Image (modelo de generación de imagen) y Qwen3-VL (modelo de visión-lenguaje), ambos ejecutados sobre ComfyUI con nodos personalizados. El autor declara explícitamente que no ha entrenado estos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No aplica en sentido estricto: el repositorio no contiene un modelo entrenado ni pesos. La arquitectura descrita en la model card corresponde a la pila de terceros empleada en el episodio, que combina Qwen-Image (modelo de generación y edición de imagen) con Qwen3-VL (modelo de visión-lenguaje) dentro de ComfyUI, mediante nodos personalizados. El flujo realiza un "reverse-prompted wash and upscale" con grupos de cuatro caras, es decir, un proceso de lavado y reescalado guiado por prompts inversos sobre imágenes con cuatro rostros.
 
-La contribución del repositorio se limita a documentar qué stack se utilizó, cómo se cableó el pipeline y dónde dejó de funcionar. No se incluye ningún grafo de ComfyUI ejecutable, ni archivos de pesos, ni configuración de entrenamiento. Los archivos presentes son `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con vídeo, compañero en DEV y serie).
+No se proporcionan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque el autor no entrenó los modelos. Tampoco se documentan innovaciones técnicas propias del repositorio: su aportación es el registro del brief ejecutado, la pila utilizada y los puntos de fallo, con la advertencia explícita de que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo de imagen y vídeo con ComfyUI basado en Qwen-Image y Qwen3-VL.
-- Registro de ajustes, puntos de fallo y fotogramas estáticos del episodio.
-- Enlaces a walkthrough en vídeo (Bilibili y YouTube) y a un artículo complementario en DEV.to.
-- Metadatos legibles por máquina en `episode.json` (vídeo, DEV companion, serie).
-- No incluye capacidades de inferencia propias: no hay modelo ejecutable ni grafo redistribuido.
-- No soporta tool calling, agentes ni razonamiento multi-paso por sí mismo (depende de los modelos de terceros referenciados).
-- Soporte multilingüe limitado a la documentación en inglés y chino.
+- El repositorio no ofrece capacidades de inferencia propias; no es un modelo ejecutable.
+- Documenta un flujo de generación y edición de imagen con Qwen-Image y Qwen3-VL en ComfyUI.
+- El flujo mostrado incluye "reverse-prompted wash and upscale" y agrupación de cuatro caras.
+- No se declara soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se declara capacidad multilingüe del modelo; los idiomas `en` y `zh` se refieren a la documentación del repositorio.
+- No se declaran capacidades especiales como modo de pensamiento, visión o audio más allá del uso de Qwen3-VL en el flujo descrito.
 
 ## Casos de uso
 
-- Seguimiento de tutoriales de ComfyUI: el repositorio sirve como compañero escrito del walkthrough para localizar los pasos del episodio 107 sin tener que revisar el vídeo completo. Es adecuado porque enumera los activos del repositorio y su rol en el flujo.
-- Reproducción de pipelines de imagen con Qwen-Image: un desarrollador puede consultar qué stack se usó y reconstruir las partes necesarias en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos. Es útil porque el autor documenta explícitamente los puntos de fallo.
-- Diagnóstico de deriva de versiones: el repositorio advierte de que cualquier comportamiento distinto al del vídeo debe tratarse por defecto como deriva de versiones, lo que sirve como guía de depuración para quien reproduce el flujo.
-- Referencia para experimentos con Qwen3-VL en tareas de visión-lenguaje dentro de ComfyUI: el episodio cubre "reverse-prompted wash and upscale" con grupos de cuatro caras, un caso concreto de uso de modelos de visión en pipelines de imagen.
-- Documentación de series de vídeo técnicas: el formato de `episode.json` con anclas legibles por máquina puede reutilizarse como plantilla para indexar episodios de una serie técnica con enlaces a vídeo y artículo complementario.
-- Evaluación rápida de la idoneidad de un stack antes de invertir tiempo: al publicar los fallos y limitaciones en lugar de una demo limpia, el repositorio permite descartar o priorizar el stack Qwen-Image + Qwen3-VL en ComfyUI sin necesidad de reproducir el episodio completo.
+- Reproducción del episodio 107: seguir el vídeo tutorial y el acompañamiento escrito en DEV.to para reconstruir el flujo de Qwen-Image y Qwen3-VL en una instancia propia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Estudio de puntos de fallo: consultar la sección de problemas conocidos para anticipar dónde puede romperse un pipeline similar de lavado y reescalado con grupos de caras.
+- Referencia para documentación de experimentos: usar la estructura del repositorio (notas, `episode.json` con anclas legibles por máquina y fotogramas) como plantilla para registrar otros experimentos con ComfyUI.
+- Formación y divulgación: emplear los fotogramas fijos y las notas como material didáctico sobre flujos de imagen con modelos abiertos.
+- Seguimiento de la serie AI-KSK: localizar los enlaces a los vídeos en Bilibili y YouTube y al artículo de DEV.to para ver la ejecución completa.
+- Evaluación de la pila Qwen-Image más Qwen3-VL: usar el registro como punto de partida para decidir si merece la pena montar un flujo equivalente, sabiendo que no hay grafo redistribuido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El propio repositorio indica que no publica ningún benchmark de tiempo de reloj y que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, por lo que un número sin esos parámetros sería carente de sentido.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj porque el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload, y que un número sin esos parámetros carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se redistribuyen pesos ni grafo ejecutable).
-- GPU recomendadas: no disponible. El repositorio advierte de que cualquier resultado mostrado en el walkthrough depende del hardware y de las versiones.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con nodos personalizados, según el walkthrough; no se distribuye grafo ni configuración de despliegue.
-- Latencia y throughput estimados: no disponible. El autor declara explícitamente que no publica benchmark de tiempo de reloj.
+- VRAM estimada para inferencia: no disponible; el repositorio no incluye grafo ni pesos, y el autor no publica cifras.
+- GPU recomendadas: no disponible; la model card advierte que lo mostrado en el vídeo depende del hardware y de las versiones.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el vídeo; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo entrenado, sino documentación de un episodio sobre modelos de terceros (Qwen-Image y Qwen3-VL), por lo que no existe una comparativa directa con alternativas de la misma categoría en la información proporcionada.
+No disponible. El repositorio no es un modelo sino una nota de episodio, por lo que no hay alternativas directamente comparables en la misma categoría. Como referencia de la pila mencionada, el flujo emplea Qwen-Image y Qwen3-VL, pero el repositorio no aporta datos de parámetros, contexto, rendimiento ni licencia de esos modelos de terceros.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no puede ejecutarse ni compararse mediante diff con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones debe tratarse como explicación por defecto ante comportamientos distintos.
-- Las direcciones de vídeo, disco y espejo se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- El repositorio no redistribuye pesos de modelos ni reclama autoría sobre Qwen-Image, Qwen3-VL ni los nodos personalizados de ComfyUI, que se rigen por sus propios términos.
-- La licencia Apache-2.0 aplica únicamente al contenido del repositorio (notas y fotogramas estáticos), no a los modelos de terceros referenciados.
-- No hay datos de benchmarks, requisitos de hardware ni latencias publicados, lo que impide evaluar el rendimiento del stack a partir de este repositorio.
-- El contenido está orientado a un caso muy concreto ("reverse-prompted wash and upscale, with four-face groups") y no constituye una guía general de uso de Qwen-Image o Qwen3-VL.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión, lo que conviene tener en cuenta al evaluar su neutralidad.
+- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar con una instalación local.
+- Lo mostrado en el vídeo depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El repositorio no redistribuye pesos ni reclama autoría sobre los modelos de terceros; cada modelo y nodo se rige por sus propias condiciones.
+- La licencia Apache-2.0 cubre solo las notas y los fotogramas del repositorio, no los modelos discutidos.
+- No hay datos de sesgos, riesgo de alucinación ni limitaciones de contexto o idioma porque no hay modelo propio.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir comisión por compras elegibles.
+- No se publican benchmarks ni cifras de rendimiento medido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-107-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1VFK1BZEQC/
-- Walkthrough en YouTube: https://www.youtube.com/watch?v=VmuMBGNWc1I
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/qwen-image-plus-qwen3-vl-reverse-prompted-wash-and-upscale-with-four-face-groups-1409
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Vídeo tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1vfk1BZEQC/
+- Vídeo tutorial en YouTube: https://www.youtube.com/watch?v=VmuMBGNWc1I
+- Acompañamiento escrito en DEV.to: https://dev.to/ai-ksk/qwen-image-plus-qwen3-vl-reverse-prompted-wash-and-upscale-with-four-face-groups-1409
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

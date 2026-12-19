@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Agent-LoRA-GGUF es un paquete de adaptadores LoRA en formato GGUF publicados por el usuario verycoololiver para el modelo base Qwen/Qwen4-35B-A3B, un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos. El paquete convierte a GGUF siete adaptadores LoRA de la organizacion harness-hub, entrenados mediante RL para especializar el modelo en tareas de agente de programacion (coding-agent) sobre distintos harnesses: OpenCode, Codex CLI, Hermes Agent, Pi, Oh My Pi (omp) y DeepSeek Harness (dsh).
+`verycoololiver/Qwen4-35B-A3B-Agent-LoRA-GGUF` es un paquete de adaptadores LoRA en formato GGUF listos para usar con `llama.cpp` (`--lora`) sobre el modelo base Qwen4-35B-A3B, un modelo MoE de la familia Qwen4. Lo publica el usuario verycoololiver y recopila las conversiones de los siete adaptadores de RL para agentes de programación publicados por harness-hub para Qwen4-35B-A3B, cada uno orientado a un harness o CLI de agente concreto: OpenCode, Codex CLI, Hermes Agent, Pi, Oh My Pi (`omp`) y DeepSeek Harness (`dsh`).
 
-Cada adaptador pesa aproximadamente 13,13 MiB en precision F16, con rango r=32 y alpha=64, y se aplica dinamicamente sobre cualquier GGUF del modelo base Qwen4-35B-A3B mediante el flag `--lora` de llama.cpp, sin necesidad de fusionar pesos ni descargar de nuevo el modelo completo. El valor practico del paquete es que permite reducir el consumo de tokens de salida entre un 19% y un 57% en benchmarks de agentes (SWE-bench Pro y Terminal-Bench 2.1) y mejorar las tasas de exito en tareas de resolucion de issues y operaciones de terminal, manteniendo la licencia Apache-2.0.
+El valor del paquete es operativo: en lugar de descargar un modelo fusionado de 20-35 GB por cada adaptador, basta con aplicar un fichero LoRA de unos 13 MiB sobre cualquier GGUF de Qwen4-35B-A3B (unsloth, ggml-org, ISTA-DASLab GSQ-RCO, strata-engine o gr0010/TableFree). Los adaptadores se han convertido con `convert_lora_to_gguf.py` (commit `e985837fb173`, arquitectura `qwen4exp`, precisión F16) y verificados tensor a tensor frente al `adapter_model.safetensors` original con paridad numérica exacta.
 
-La relevancia actual radica en que los flujos de trabajo con agentes de codigo consumen grandes cantidades de tokens por tarea; estos adaptadores ofrecen una via ligera (menos de 14 MiB por adaptador) para especializar un modelo MoE abierto en harnesses concretos sin reentrenar ni redistribuir el modelo base.
+Es relevante ahora porque los harnesses de agentes de código (OpenCode, Codex CLI, etc.) tienen formatos de tool calling, plantillas de chat y presupuestos de esfuerzo de razonamiento distintos, y estos LoRA reducen de forma medible el consumo de tokens de salida (hasta un 57 % en SWE-bench Pro y un 54 % en Terminal-Bench en el caso de `omp`) manteniendo o mejorando la precisión. El paquete está publicado bajo licencia Apache-2.0 y solo declara inglés como idioma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (arquitectura `qwen4exp` en llama.cpp), transformer con expertos enrutados |
-| Parametros totales | 35.000 millones (indicado en el nombre del modelo base; no verificado) |
-| Parametros activos | 3.000 millones (indicado en el nombre del modelo base; no verificado) |
-| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de uso emplean `--ctx-size 65536`) |
-| Tipos de cuantizacion | Adaptadores en F16; el modelo base admite cuantizaciones GGUF como UD-Q4_K_XL |
-| Idiomas soportados | Ingles (segun la model card) |
+| Arquitectura | LoRA (adaptador) sobre Qwen4-35B-A3B, arquitectura `qwen4exp` (MoE según tags del repo) |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado y no debe usarse para inferir tamaño) |
+| Parametros activos | No disponible (el nombre del modelo base indica 35B totales y A3B activos, dato no verificado en la información proporcionada) |
+| Longitud de contexto | No disponible (los ejemplos de uso emplean `--ctx-size 65536`) |
+| Tipos de cuantizacion | Los adaptadores se distribuyen en F16; el modelo base admite cuantizaciones GGUF como UD-Q4_K_XL (referenciada en los ejemplos) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptadores LoRA para llama.cpp); el modelo base se distribuye en GGUF y safetensors |
+| Formato de pesos | GGUF (adaptador LoRA para `llama.cpp --lora`) |
+| Rango y alpha del LoRA | `r=32`, `alpha=64` (`adapter.lora.alpha=64.0`) |
+| Tamaño del repo | 0,1 GB (7 ficheros de 13,13 MiB cada uno) |
+| Tensores adaptados | 80 tensores de atención (`blk.{3,7,...,39}.attn_{q,k,v,output}.weight.lora_{a,b}`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Los adaptadores incluidos en este repositorio son LoRA de rango 32 y alpha 64, convertidos a GGUF con el script `convert_lora_to_gguf.py` de llama.cpp (commit `e985837fb173`) y verificados con `gguf.GGUFReader`: se comprobo `general.type=adapter`, `adapter.type=lora`, `adapter.lora.alpha=64.0` y la paridad numerica F16 de los 80 tensores de atencion (`blk.{3,7,...,39}.attn_{q,k,v,output}.weight.lora_{a,b}`) frente al `adapter_model.safetensors` original de PEFT, sin NaN ni Inf.
+El paquete no entrena un modelo nuevo: convierte a GGUF los adaptadores LoRA de RL publicados por harness-hub para el modelo base Qwen4-35B-A3B, que es un transformer MoE (según los tags `moe`, `qwen4_moe` y `qwen4exp`). Cada adaptador se ha entrenado con refuerzo (RL) para un harness de agente de programación específico y un nivel de esfuerzo de razonamiento (`low`, `high`, `xhigh`), con el objetivo de alinear el formato de tool calling, la plantilla de chat y la política de uso de herramientas con el harness destino.
 
-Los adaptadores fueron entrenados por harness-hub mediante aprendizaje por refuerzo (RL) para cada harness de agente de programacion, con variantes de esfuerzo de razonamiento (`low`, `high`, `xhigh`). Segun la model card, los LoRA no solapan con los expertos enrutados, la tabla PLE de n-gramas ni `lm_head`, por lo que pueden apilarse con otros adaptadores como `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` usando multiples flags `--lora`.
+La conversión se realizó con el script upstream `llama.cpp/convert_lora_to_gguf.py` (commit `e985837fb173`) en F16, y cada fichero se verificó con `gguf.GGUFReader` comprobando `general.type=adapter`, `adapter.type=lora`, `general.architecture=qwen4exp`, `adapter.lora.alpha=64.0` y la forma exacta y paridad numérica F16 de los 80 tensores LoRA frente al safetensors PEFT original, sin NaN ni Inf. Los adaptadores no solapan con los expertos enrutados, la tabla n-gram PLE ni `lm_head`, por lo que pueden apilarse con otros LoRA (por ejemplo, `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA`) mediante múltiples flags `--lora`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, con control de esfuerzo de razonamiento (`reasoning_effort`: `low`, `high`, `xhigh`).
-- Especializacion en tareas de agente de programacion: resolucion de issues (SWE-bench Pro) y operaciones de terminal (Terminal-Bench 2.1).
-- Soporte de tool calling y uso de herramientas dentro de harnesses de agente (OpenCode, Codex CLI, Hermes Agent, Pi, omp, dsh).
-- Razonamiento multi-paso y ejecucion de tareas agenticas con reduccion del numero de llamadas a herramientas (7-9% menos en el adaptador de Hermes).
-- Capacidades multilingues: no disponibles en estos adaptadores (idioma declarado: ingles); existe un LoRA separado de correccion multilingue para el modelo base.
-- Compatibilidad con llama.cpp (`llama-server` y `llama-cli`) mediante `--lora`, con soporte de plantilla Jinja (`--jinja`).
+- Generación de texto y razonamiento con modo de pensamiento activable (`enable_thinking`) y control de esfuerzo de razonamiento (`reasoning_effort`).
+- Agentes de programación de múltiples pasos: uso de herramientas, edición de código y ejecución en terminal, con adaptaciones específicas por harness (OpenCode, Codex CLI, Hermes Agent, Pi, omp, dsh).
+- Reducción del consumo de tokens de salida en tareas agénticas: entre un 19 % y un 57 % en SWE-bench Pro y entre un 9 % y un 54 % en Terminal-Bench según el adaptador.
+- Mejora de precisión en algunos adaptadores: Codex CLI sube SWE-bench Pro `avg@3` de 57,5 % a 60,1 % y `pass@3` de 82,4 % a 86,3 %; omp sube Terminal-Bench `pass@3` de 71,9 % a 78,7 %.
+- Soporte de tool calling y function calling a través de la plantilla Jinja (`--jinja`) y los `chat-template-kwargs` de `llama.cpp`.
+- Capacidades multilingües: no disponibles (el paquete declara solo inglés; existe un LoRA separado de corrección multilingüe compatible).
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Resolucion automatica de issues en repositorios: aplicar el adaptador de OpenCode o Codex sobre el modelo base y ejecutar el agente sobre un repositorio para generar parches; los datos de harness-hub reportan un `pass@3` de hasta el 94,1% en SWE-bench con el adaptador de OpenCode.
-- Automatizacion de tareas de terminal y DevOps: el adaptador de omp reduce un 54% los tokens de salida en Terminal-Bench 2.1 y mejora el `pass@3` de 71,9% a 78,7%, lo que lo hace adecuado para agentes que ejecutan comandos y diagnostican fallos en entornos de servidor.
-- Integracion en pipelines de CI/CD con Codex CLI: el adaptador de Codex mejora el `avg@3` en SWE-bench Pro de 57,5% a 60,1% y el `pass@3` en Terminal-Bench de 76,4% a 80,9%, con un 7% menos de tokens, util para revisiones y correcciones automaticas en integracion continua.
-- Agentes de codigo de bajo coste en produccion: al reducir entre un 19% y un 57% los tokens de salida segun el harness, estos adaptadores permiten desplegar agentes con presupuesto de tokens ajustado usando un GGUF cuantizado del modelo base en llama-server.
-- Despliegue local en estaciones de trabajo: al ser adaptadores de 13 MiB que se aplican sobre un GGUF existente, un equipo puede cambiar de harness (OpenCode, Pi, Hermes) sin descargar de nuevo el modelo de 20-35 GB fusionado.
-- Evaluacion comparativa de harnesses: el paquete permite probar el mismo modelo base con distintos adaptadores de harness en un entorno controlado, lo que facilita medir el efecto del harness sobre el consumo de tokens y la tasa de exito.
-- Combinacion con correcciones adicionales: al no solapar con expertos enrutados ni `lm_head`, los adaptadores pueden apilarse con otros LoRA (por ejemplo, el de correccion multilingue) mediante multiples flags `--lora` para agentes que necesiten varios idiomas.
+- Agente de programación en terminal con Codex CLI: aplicar `qwen4-35b-a3b-codex-xhigh-f16.gguf` sobre un GGUF Q4_K_XL de Qwen4-35B-A3B con `--ctx-size 65536` para obtener un agente local que mejora `pass@3` en SWE-bench Pro y Terminal-Bench respecto al modelo base sin reentrenar.
+- Automatización de tareas SWE-bench-style en CI/CD: usar el adaptador `omp` para reducir un 57 % los tokens de salida en SWE-bench Pro y un 54 % en Terminal-Bench, lo que abarata y acelera ejecuciones repetidas de agentes sobre repositorios.
+- Despliegue en entornos con ancho de banda limitado: al ser ficheros de 13 MiB, se puede cambiar de harness (OpenCode, Hermes, Pi, dsh) sin descargar modelos fusionados de 20-35 GB, aplicando el LoRA adecuado en cada `llama-server`.
+- Integración con OpenCode: cargar `qwen4-35b-a3b-opencode-xhigh-f16.gguf` para obtener SWE-bench `pass@3` del 94,1 % con un 36 % menos de tokens en SWE-bench Pro y un 35 % menos en Terminal-Bench.
+- Agentes de razonamiento con presupuesto de esfuerzo ajustable: el adaptador `pi-all-efforts-f16.gguf` cubre `low`, `high` y `xhigh` en un único fichero, útil para equilibrar coste y precisión según la tarea.
+- Apilado con LoRA multilingüe: combinar estos adaptadores con `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` mediante varios `--lora` para añadir soporte multilingüe sin perder la adaptación al harness, ya que los tensores no se solapan.
+- Evaluación comparativa de harnesses: servir el mismo modelo base con distintos adaptadores para medir el impacto del harness en tokens y precisión antes de elegir uno en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados citados por la model card, procedentes de las model cards de harness-hub (SWE-bench Pro hard-51 y Terminal-Bench 2.1):
+Resultados citados en la model card (procedentes de las model cards upstream de harness-hub, Apache-2.0). SWE-bench Pro hard-51 y Terminal-Bench 2.1:
 
-| Adaptador | Harness / esfuerzo | Metrica | Base | Con adaptador | Cambio en tokens de salida |
-|---|---|---|---|---|---|
-| opencode-xhigh | OpenCode (`xhigh`) | SWE-bench Pro `pass@3` | no disponible | 94,1% | -36% SWE-bench Pro; -35% Terminal-Bench (63,2k a 41,7k / 42,3k a 27,5k) |
-| codex-xhigh | Codex CLI (`xhigh`) | SWE-bench Pro `avg@3` / `pass@3` | 57,5% / 82,4% | 60,1% / 86,3% | -7% Terminal-Bench |
-| codex-xhigh | Codex CLI (`xhigh`) | Terminal-Bench `pass@3` | 76,4% | 80,9% | -7% |
-| hermes-xhigh | Hermes Agent (`xhigh`) | SWE-bench Pro / Terminal-Bench | no disponible | no disponible | -19% SWE-bench Pro (60,5k a 50,4k); -22% Terminal-Bench (39,7k a 32,1k); 7-9% menos llamadas a herramientas |
-| pi-all-efforts | Pi (`low` / `high` / `xhigh`) | SWE-bench Pro `avg@3` low / high | 69,3% / 68,6% | 74,5% / 71,2% | 2-13% menos tokens |
-| pi-all-efforts | Pi (`xhigh`) | Terminal-Bench `pass^3` | 58,2% | 64,6% | 2-13% menos tokens |
-| pi-xhigh | Pi (`xhigh`) | SWE-bench Pro / Terminal-Bench | no disponible | no disponible | -36% SWE-bench Pro (48,3k a 30,1k); -47% Terminal-Bench (38,3k a 22,1k); ~2x mas rapido en tiempo de pared en Terminal-Bench |
-| omp-xhigh | Oh My Pi (`xhigh`) | SWE-bench Pro `avg@3` | 64,7% | 68,0% | -57% SWE-bench Pro; -54% Terminal-Bench |
-| omp-xhigh | Oh My Pi (`xhigh`) | Terminal-Bench `pass@3` | 71,9% | 78,7% | -54% Terminal-Bench |
-| dsh-xhigh | DeepSeek Harness (`xhigh`) | SWE-bench Pro / Terminal-Bench | no disponible | no disponible | -41% SWE-bench Pro (65,3k a 42,0k); -44% Terminal-Bench (51,3k a 30,0k) |
+| Adaptador | SWE-bench Pro | Terminal-Bench 2.1 | Reducción de tokens |
+|---|---|---|---|
+| OpenCode `xhigh` | `pass@3` 94,1 % | No disponible | -36 % SWE-bench Pro, -35 % Terminal-Bench (63,2k→41,7k / 42,3k→27,5k) |
+| Codex CLI `xhigh` | `avg@3` 57,5 %→60,1 %, `pass@3` 82,4 %→86,3 % | `pass@3` 76,4 %→80,9 % | -7 % Terminal-Bench |
+| Hermes Agent `xhigh` | No disponible | No disponible | -19 % SWE-bench Pro (60,5k→50,4k), -22 % Terminal-Bench (39,7k→32,1k), 7-9 % menos llamadas a herramientas |
+| Pi (low/high/xhigh) | No disponible | No disponible | -19 % a -33 % SWE-bench Pro, -9 % a -11 % Terminal-Bench a igual precisión |
+| Pi `xhigh` preview | No disponible | No disponible | -36 % SWE-bench Pro (48,3k→30,1k), -47 % Terminal-Bench (38,3k→22,1k), ~2× más rápido en Terminal-Bench |
+| omp `xhigh` | `avg@3` 64,7 %→68,0 % | `pass@3` 71,9 %→78,7 % | -57 % SWE-bench Pro, -54 % Terminal-Bench |
+| dsh `xhigh` | No disponible | No disponible | -41 % SWE-bench Pro (65,3k→42,0k), -44 % Terminal-Bench (51,3k→30,0k) |
 
-Nota de harness-hub: si el unico objetivo es reducir el consumo de tokens en `xhigh`, conviene probar primero el modelo base Qwen/Qwen4-35B-A3B con `reasoning_effort="low"` o `"high"`.
+Nota de los autores upstream: si el único objetivo es reducir tokens en `xhigh`, probar primero el Qwen4-35B-A3B original con `reasoning_effort="low"` o `"high"`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada para el modelo base; los adaptadores LoRA anaden solo ~13 MiB por adaptador en F16.
-- GPU recomendadas: no disponible. Los ejemplos de la model card usan `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL` con `--ctx-size 65536`, lo que implica un GGUF cuantizado en Q4; no se especifica GPU concreta.
-- Cabe en GPU consumer: no disponible; depende de la cuantizacion del GGUF base y del contexto configurado.
-- Opciones de despliegue: llama.cpp (`llama-server` y `llama-cli`) con soporte para la arquitectura `qwen4exp` (PR `#33626` o posterior), flag `--lora`, `--jinja` y `--chat-template-kwargs` para activar thinking y `reasoning_effort`. No se mencionan vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: no se publican cifras absolutas; la model card cita un tiempo de pared aproximadamente 2x mas rapido en Terminal-Bench con el adaptador de Pi `xhigh` respecto al modelo base.
+- VRAM: no disponible en la información proporcionada (depende del GGUF base elegido; los adaptadores suman solo ~13 MiB).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible (el modelo base Qwen4-35B-A3B con cuantización Q4_K_XL se usa en los ejemplos de la model card, pero no se especifican requisitos de VRAM).
+- Opciones de despliegue: `llama.cpp` (`llama-server` / `llama-cli`) con soporte `qwen4exp` (PR #33626 o posterior), flag `--lora`, `--jinja` y `--ctx-size 65536` en los ejemplos; el modelo base se referencia desde `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL`.
+- Latencia y throughput: no disponibles; se cita un ~2× de mejora en tiempo de ejecución de Terminal-Bench con el adaptador Pi `xhigh` preview.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Agent-LoRA-GGUF (este) | 35B totales / 3B activos (modelo base) | no disponible | Adaptadores LoRA GGUF para agentes de codigo | Apache-2.0 | Hugging Face, 625 descargas, 1 like |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Modelo MoE generalista | no disponible | Hugging Face |
-| harness-hub/Qwen4-35B-A3B-*-adapted (originales) | 35B totales / 3B activos | no disponible | Adaptadores PEFT originales antes de conversion a GGUF | Apache-2.0 | Hugging Face |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | 35B totales / 3B activos | no disponible | LoRA de correccion multilingue | no disponible | Hugging Face |
+| verycoololiver/Qwen4-35B-A3B-Agent-LoRA-GGUF | LoRA GGUF para agentes de código | 13,13 MiB por adaptador | No disponible | Apache-2.0 | 7 adaptadores de harness-hub para Qwen4-35B-A3B; reducción de tokens del 19-57 % |
+| harness-hub/Qwen4-35B-A3B-*-adapted-* | Adaptadores LoRA PEFT originales | No disponible | No disponible | Apache-2.0 | Versión fuente en safetensors; requieren fusión o conversión a GGUF |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA de corrección multilingüe | No disponible | No disponible | No disponible | Solo actúa sobre `output.weight`; compatible con este paquete vía `--lora` múltiple |
 
-La ventaja de este paquete frente a los adaptadores originales de harness-hub es el formato GGUF compatible con llama.cpp y su tamano reducido (13,13 MiB), que evita fusionar y redistribuir el modelo completo. Frente al modelo base, aporta especializacion en harnesses concretos con menor consumo de tokens.
+No se dispone de datos comparativos de otros paquetes de adaptadores LoRA GGUF para Qwen4-35B-A3B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta; al tratarse de un modelo de codigo y agentes, los parches y comandos generados deben validarse en ejecucion (tests, revision).
-- Limitaciones de contexto o idioma: los adaptadores estan orientados a ingles; el contexto maximo del modelo base no se especifica en la informacion disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial; los resultados de benchmarks se citan de las model cards de harness-hub y deben verificarse en el uso concreto.
-- Requiere una version de llama.cpp con soporte para la arquitectura `qwen4exp` (PR `#33626` o posterior); versiones anteriores no cargaran los adaptadores.
-- Los datos de parametros (35B totales / 3B activos) provienen del nombre del modelo y no estan verificados; el recuento de parametros del repositorio no debe usarse para inferir tamano de pesos ni VRAM.
-- Los adaptadores estan especializados por harness: aplicar el adaptador de un harness con otro distinto puede degradar el rendimiento.
-- El repositorio tiene un tamano de 0,1 GB y solo 1 like; es un paquete de conversion de terceros, no oficial de Qwen.
+- El modelo solo declara inglés; para otros idiomas se requiere un LoRA adicional como el de corrección multilingüe.
+- Los adaptadores están entrenados para un harness concreto: aplicar el LoRA de OpenCode en Codex CLI o viceversa puede degradar el formato de tool calling.
+- Requiere una compilación de `llama.cpp` con soporte `qwen4exp` (PR #33626 o posterior); versiones anteriores no cargan la arquitectura.
+- El recuento de parámetros del repo no está verificado y no debe usarse para estimar tamaño de pesos ni VRAM.
+- Los benchmarks citados provienen de las model cards upstream de harness-hub y no se han reproducido de forma independiente en esta ficha.
+- Riesgo de alucinación y sesgos: no disponibles (no se documentan en la información proporcionada).
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B y de los adaptadores upstream.
+- La model card recomienda probar primero el modelo base con `reasoning_effort="low"` o `"high"` antes de usar los adaptadores si el objetivo es solo reducir tokens.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/verycoololiver/Qwen4-35B-A3B-Agent-LoRA-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Organizacion harness-hub: https://huggingface.co/harness-hub
-- Adaptador OpenCode: https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview
-- Adaptador Codex: https://huggingface.co/harness-hub/Qwen4-35B-A3B-codex-adapted-xhigh-preview
-- Adaptador Hermes: https://huggingface.co/harness-hub/Qwen4-35B-A3B-hermes-adapted-xhigh-preview
-- Adaptador Pi: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
-- Adaptador Pi xhigh: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted-xhigh-preview
-- Adaptador omp: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview
-- Adaptador dsh: https://huggingface.co/harness-hub/Qwen4-35B-A3B-dsh-adapted-xhigh-preview
-- LoRA multilingue compatible: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Organización harness-hub: https://huggingface.co/harness-hub
 - OpenCode: https://opencode.ai
 - Codex CLI: https://github.com/openai/codex
 - Pi: https://github.com/earendil-works/pi
-- DeepSeek Harness (dsh): https://www.npmjs.com/package/@deepseek-ai/dsh
+- DeepSeek Harness (`dsh`): https://www.npmjs.com/package/@deepseek-ai/dsh
+- Blog de adaptadores Qwen4 harness: https://huggingface.co/blog/qwen4-harness-adapters
+- LoRA multilingüe compatible: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- GGUF base de referencia (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

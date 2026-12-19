@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Refraction 1.7B-1bit es un modelo de lenguaje de 1.700 millones de parámetros publicado por FuryLogic-Labs como vista previa de investigación, en la que todos los pesos entrenables se almacenan y entrenan con un único bit de signo por parámetro (1,25 bits por peso incluyendo escalas). Se basa en LiquidAI/LFM2-1.2B (etiquetado como LFM3 en la model card) y aplica una cuantización post-entrenamiento a 1 bit seguida de un ajuste completo a 1 bit con un optimizador MuonClip de estado de 1 bit, sin Adam ni AdamW.
+Refraction-1.7B-1bit es un modelo de lenguaje de 1,7 mil millones de parámetros derivado de LiquidAI/LFM3-1.7B y publicado por FuryLogic-Labs como vista previa de investigación. Su particularidad es que no se trata de una cuantización posterior a la inferencia, sino de un modelo entrenado íntegramente en 1 bit: cada peso se almacena como un signo (±1) más una escala fp16 compartida por grupos de 64 valores, lo que da 1,25 bits por peso y reduce el fichero de pesos de 3,3 GiB en fp16 a 718 MiB.
 
-El interés técnico está en el método, no en el rendimiento: demuestra que es posible entrenar de extremo a extremo un modelo de este tamaño con todos sus pesos en estado binario dentro de una única GPU de 8 GB (pico de 2,1-2,6 GiB de VRAM), reduciendo el fichero de pesos de 3,3 GiB en fp16 a 718 MiB. El propio autor advierte de que el modelo es inestable y no produce inglés coherente: la entropía cruzada fuera de corpus es 8,01 frente a 4,18 del modelo base en fp16, y las salidas codiciosas son fragmentos con forma de palabra.
+El modelo emplea la arquitectura LFM3 de Liquid AI (transformer con proyecciones de convolución corta) y se distribuye con código personalizado de carga y generación. El autor lo etiqueta explícitamente como experimental e inestable: el modelo no produce inglés coherente y emite fragmentos con forma de palabra en lugar de frases, con una entropía cruzada fuera de corpus de 8,01 frente a 4,18 del modelo base en fp16.
 
-Por tanto, es relevante ahora como artefacto reproducible para estudiar los modos de fallo del entrenamiento a 1 bit y la viabilidad de modelos binarios de bajo consumo, no como candidato de despliegue en producción.
+Su relevancia es metodológica más que práctica: demuestra que es posible entrenar de extremo a extremo todos los 1,466 B de signos con un optimizador de estado en 1 bit (MuonClip sin Adam) dentro de una única GPU de 8 GB, con un pico de VRAM de 2,1 a 2,6 GiB. Se publica para inspeccionar el método y sus modos de fallo, no para desplegarlo ante usuarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo LiquidAI LFM (etiquetado lfm3 en la model card), con proyecciones de atención, FFN y convolución corta; matriz de pesos en formato de signo empaquetado |
-| Parametros totales | 1,7 B (1.466 B de pesos en forma 1-bit) |
+| Arquitectura | LFM3 (transformer con proyecciones de convolución corta), base LiquidAI/LFM3-1.7B |
+| Parametros totales | 1.700 millones (1,466 B en forma de 1 bit; el resto en fp16: embeddings, norms y conv) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 1-bit por signo con una escala fp16 por grupo de 64 pesos (1,25 bpw en pesos); controles de 8-bit y 4-bit usados solo en la evaluación |
-| Idiomas soportados | inglés y código (según la model card; en la práctica el modelo no genera inglés utilizable) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (718 MiB) y GGUF (718 MiB, bit-idéntico al safetensors) |
-| Matrices cuantizadas | 153 (todas las de atención, FFN y convolución corta) |
-| Estado del optimizador | 1 bit por parámetro (momento con signo) |
-| Tamaño del repositorio | 1,5 GB |
+| Tipos de cuantizacion | 1 bit (signo + escala fp16 por grupo de 64, 1,25 bpw); controles de 4 y 8 bits usados solo en evaluación |
+| Idiomas soportados | en, code (declarados; en la práctica no genera lenguaje utilizable) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (718 MiB) y GGUF (718 MiB, contenedor autodescriptivo, bit a bit idéntico) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM2-1.2B y comprime 153 matrices a un signo por peso agrupando cada matriz en bloques de 64 elementos, con una escala fp16 α ajustada por mínimos cuadrados (que converge a la media de |W| en lugar de max|W|). El error relativo de pesos medido sobre las 153 matrices es 0,6147, frente al suelo teórico de 0,60296 para α·sign(w) sobre una gaussiana, es decir, el codificador queda a un 1,9 % del óptimo posible con un signo por peso.
+El modelo parte de LiquidAI/LFM3-1.7B y comprime 153 matrices (todas las proyecciones de atención, FFN y convolución corta) a un signo por peso. Cada matriz se aplana y se corta en grupos de 64; por grupo se guarda una escala fp16 α ajustada por mínimos cuadrados (que converge a mean|W| en un código binario) y un signo por peso, de modo que W ≈ q·α con q ∈ {−1,+1}. El error relativo de pesos medido sobre las 153 matrices es 0,6147, frente a un suelo teórico de 0,60296 para α·sign(w) sobre una gaussiana: el codificador queda a un 1,9 % del óptimo posible con un signo por peso.
 
-El entrenamiento a 1 bit introduce varias técnicas: gradientes exactos para la escala α sin straight-through estimator (la ruta del signo sí lo usa, matriz a matriz); una función de autograd personalizada que decodifica, multiplica y libera las matrices sin dejarlas en el grafo, bajando el pico de memoria de un OOM a 7578 MiB hasta 2212 MiB; un optimizador MuonClip con momento de 1 bit y sin Adam, con paso polar de Muon para matrices y SGD-momentum para parámetros 1-D, más feedback de error de 1 bit amortiguado (ganancia 0,5, recortado a la escala del momento); flips de signo estocásticos con probabilidad 0,01 para evitar memorizar el corpus; y activaciones de 1 bit mediante rotación de Hadamard con escala por mínimos cuadrados en forma cerrada.
+El entrenamiento a 1 bit es la aportación técnica. La escala α es lineal en el forward, por lo que su gradiente ∂L/∂α = Σ(dL/dW·q) es exacto y solo la ruta del signo necesita estimador, aplicado matriz a matriz. Una función de autograd personalizada decodifica, multiplica y libera en el forward, y calcula dx = dy·Ŵ y dα_g analíticamente en el backward, con lo que las matrices decodificadas son locales y no nodos del grafo; el pico de memoria bajó de un OOM a 7578 MiB hasta 2212 MiB. El optimizador es MuonClip con estado de 1 bit (momentum como buffer de signos, sin Adam en ningún punto): paso polar de Muon para matrices, SGD-momentum para parámetros 1-D, feedback de error amortiguado con ganancia 0,5 y flips de signo estocásticos con probabilidad 0,01 para evitar memorizar el corpus en 20 pasos. Las activaciones también se cuantizan a 1 bit mediante rotación de Hadamard y escala por mínimos cuadrados en forma cerrada.
 
-El ajuste se realizó sobre 4000 secuencias de 64 tokens procedentes de 8 corpus, durante 800 pasos, con todos los 1.466 B de signos entrenables. La entropía cruzada fuera de corpus cae de forma monótona (10,22 → 9,44 → 8,43 → 8,01), lo que el autor presenta como evidencia de aprendizaje y no de memorización; una ejecución previa de 800 pasos sobre 8 secuencias colapsó a CE de corpus 0,28 y produjo basura a nivel de byte.
+El entrenamiento usó 800 pasos sobre 4000 secuencias de 64 tokens procedentes de 8 corpus (256 K tokens en total), con todos los 1,466 B de signos entrenables y 2,1–2,6 GiB de VRAM. La entropía cruzada fuera de corpus cae de forma monótona (10,22 → 9,44 → 8,43 → 8,01), lo que indica aprendizaje y no memorización; una ejecución anterior de 800 pasos sobre 8 secuencias colapsó a CE de corpus 0,28 y produjo basura de bytes.
 
 ## Capacidades
 
-- Generación de texto: nominalmente, pero el modelo emite fragmentos con forma de palabra, no frases; el autor lo declara no utilizable como lenguaje.
-- Razonamiento y matemáticas: no disponible; no hay evidencia de ninguna capacidad de este tipo.
-- Generación de código: el vocabulario incluye código y la salida de ejemplo contiene fragmentos como `def quicksort(arr):`, pero sin sintaxis ni semántica válida.
+- Generación de texto: formalmente soportada por la interfaz (`generate()` en `refraction.py`), pero el modelo no produce lenguaje utilizable; emite fragmentos con forma de palabra.
+- Razonamiento, matemáticas y código: no operativos en la práctica; el ejemplo de salida del autor para una función `quicksort` es ruido.
 - Tool calling / function calling: no disponible.
 - Agentes y razonamiento multi-paso: no disponible.
-- Multilingüe: no disponible; la model card declara inglés y código, y ni siquiera el inglés es funcional.
-- Capacidades especiales: no dispone de modo de razonamiento, visión ni audio. Su rasgo distintivo es el formato de pesos de 1 bit entrenable, no una capacidad de inferencia.
+- Capacidades multilingües: no disponible; el modelo declara en y code, pero no genera inglés coherente.
+- Capacidades especiales: ninguna. El interés está en el método de cuantización y entrenamiento a 1 bit, no en las capacidades del modelo.
+- Carga en dos formatos: safetensors y GGUF, con salida bit a bit idéntica (max|diff| = 0).
+- Implementación de referencia del optimizador en numpy puro (`muonclip_1bit_ref.py`), con autotests que verifican cada una de las cuatro correcciones.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento de precisión extrema: reproducir el bucle de entrenamiento a 1 bit con el optimizador MuonClip de referencia (`muonclip_1bit_ref.py`, solo numpy) en una GPU de 8 GB para estudiar la dinámica de los flips de signo y el feedback de error.
-- Estudio de cuantización post-entrenamiento: comparar los controles publicados (8-bit con CE 4,1743, 4-bit con CE 4,5662, 1-bit sin entrenar con CE 10,1846) para validar empíricamente la pérdida de capacidad por bit en matrices de transformer.
-- Análisis de modos de fallo: inspeccionar las salidas codiciosas documentadas para caracterizar cómo degrada un modelo cuando se le fuerza a un signo por peso sin datos suficientes de reentrenamiento.
-- Docencia y divulgación: explicar de forma práctica por qué un modelo de 1 bit necesita del orden de 10¹² tokens para reaprender lenguaje (caso BitNet) frente a los 256 K tokens usados aquí.
-- Validación de infraestructura de carga: usar los ficheros safetensors y GGUF bit-idénticos (diferencia máxima 0) para probar cargadores de formatos empaquetados y verificar la consistencia entre backends.
-- Prototipado de memoria reducida: medir el ahorro real de 3,3 GiB (fp16) a 718 MiB y el pico de 2,1-2,6 GiB en entrenamiento como referencia para diseñar experimentos de bajo presupuesto en GPUs de consumo.
+- Investigación sobre entrenamiento de precisión extrema: el modelo sirve como banco de pruebas reproducible para estudiar si un transformer puede aprender con todos sus pesos en 1 bit y estado de optimizador en 1 bit, partiendo de un presupuesto de 256 K tokens y una sola GPU de 8 GB.
+- Validación de optimizadores de 1 bit: `muonclip_1bit_ref.py` permite verificar en numpy, sin dependencias del proyecto, el paso polar de Muon, el feedback de error amortiguado y los flips estocásticos de signo antes de portarlos a otros modelos.
+- Estudio de la curva de compresión: los controles publicados (8 bits con CE 4,1743, 4 bits con 4,5662, 1 bit sin entrenar con 10,1846) permiten reproducir el análisis de cuánto degrada cada nivel de cuantización sobre LFM3-1.7B.
+- Análisis de modos de fallo de la cuantización a 1 bit: la brecha de 3,8 nats frente a fp16 y las salidas documentadas sirven para caracterizar qué se pierde al pasar a un signo por peso y cuántos tokens hacen falta para recuperarlo.
+- Docencia y divulgación sobre cuantización: el contenedor GGUF autodescriptivo y el `config.json` con bloque `quantization` permiten inspeccionar el formato de 1 bit sin herramientas propietarias.
+- Pruebas de infraestructura de carga: los dos formatos (safetensors y GGUF) con contenido idéntico son útiles para validar cargadores y pipelines de conversión antes de aplicarlos a modelos en producción.
+- No es adecuado para atención al cliente, generación de código en producción, agentes ni ningún escenario orientado a usuarios finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card únicamente reporta entropía cruzada fuera de corpus:
+El autor publica entropía cruzada (CE) fuera de corpus en lugar de benchmarks estándar:
 
-| Etapa | Entropía cruzada (fuera de corpus) |
+| Etapa | CE |
 |---|---|
 | Base fp16 (LFM3-1.7B) | 4,1763 |
-| Pesos 8-bit (control) | 4,1743 |
-| Pesos 4-bit (control) | 4,5662 |
-| Pesos 1-bit sin entrenamiento | 10,1846 |
-| Pesos 1-bit, 800 pasos, 4000 secuencias | 8,0132 |
-| Pesos 1-bit, CE de corpus tras la ejecución | 3,8862 |
+| Pesos de 8 bits (control) | 4,1743 |
+| Pesos de 4 bits (control) | 4,5662 |
+| Pesos de 1 bit, sin entrenar | 10,1846 |
+| Pesos de 1 bit, 800 pasos, 4000 secuencias | 8,0132 |
+| Pesos de 1 bit, CE de corpus tras la ejecución | 3,8862 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el fichero de pesos ocupa 718 MiB en safetensors y 718 MiB en GGUF, frente a 3,3 GiB del modelo base en fp16; el pico de memoria en entrenamiento medido es de 2,1-2,6 GiB para el modelo completo de 1,7 B.
-- GPU recomendadas: cualquier GPU con 8 GB o más para entrenamiento (el pipeline se diseñó para una única GPU de 8 GB); para inferencia basta con una GPU de consumo con unos 2 GB libres.
-- GPU de consumo: sí, cabe con holgura en tarjetas de 8 GB (por ejemplo, RTX 3060, RTX 4060, RTX 3070) e incluso en GPUs con menos memoria para inferencia.
-- Opciones de despliegue: carga mediante el cargador propio `refraction.py` (soporta safetensors y GGUF con `load` y `load_gguf`); también se puede cargar con la librería transformers usando `trust_remote_code` por la etiqueta custom_code. No hay integración documentada con vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM de inferencia: el fichero de pesos ocupa 718 MiB en safetensors y 718 MiB en GGUF, frente a 3,3 GiB del base en fp16; el pico medido durante el entrenamiento es de 2,1–2,6 GiB para el modelo completo de 1,7 B.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para entrenamiento (el pipeline se entrenó de extremo a extremo en una sola GPU de 8 GB); para inferencia basta con el espacio de los pesos más las activaciones.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o superiores (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores).
+- Opciones de despliegue: carga mediante `refraction.py` (safetensors o GGUF) con transformers como librería declarada; no hay confirmación de soporte en vLLM, llama.cpp, Ollama o TGI más allá de la disponibilidad del fichero GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Precisión de pesos | Contexto | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Refraction 1.7B-1bit | 1,7 B (1,466 B en 1 bit) | 1-bit (1,25 bpw) | no disponible | Apache 2.0 | Vista previa inestable, no usable como lenguaje |
-| LiquidAI/LFM2-1.2B (base) | 1,2 B | fp16 | no disponible | no disponible en la información | Modelo base de referencia, CE 4,18 |
-| BitNet (referencia citada en la model card) | no disponible | 1-bit | no disponible | no disponible | Requiere ~10¹² tokens de entrenamiento para reaprender lenguaje |
+| Refraction-1.7B-1bit | 1,7 B (1,466 B en 1 bit) | no disponible | CE fuera de corpus 8,01; no genera lenguaje utilizable | apache-2.0 | Hugging Face, safetensors y GGUF |
+| LiquidAI/LFM3-1.7B (base) | 1,7 B | no disponible | CE fuera de corpus 4,18 | no disponible | Hugging Face |
+| BitNet (referencia del autor) | no disponible | no disponible | requiere del orden de 10¹² tokens para reaprender lenguaje | no disponible | no disponible |
+
+El propio autor señala que un signo por peso no puede preservar un modelo preentrenado: 8 bits es sin pérdida, 4 bits cuesta +0,39 de CE y 1 bit cuesta +5,8, por lo que los modelos de 1 bit deben reaprender el lenguaje, algo que BitNet hace con unos 10¹² tokens frente a los 256 K usados aquí.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo es inestable y no habla inglés: emite fragmentos con forma de palabra, no oraciones.
-- No debe ponerse delante de usuarios ni usarse en producción de ningún tipo.
-- Riesgo de alucinación extremo: la salida codiciosa documentada incluye texto sin sentido con tokens dispersos (`The capital of France is a get 1 1`, `Once upon a time, there was a oso Suc...`).
-- La brecha de 3,8 nats frente al fp16 (CE 8,01 frente a 4,18) es un problema de datos, no un defecto del método: un signo por peso no puede preservar un modelo preentrenado, y aquí solo se usaron 256 K tokens frente a los ~10¹² de BitNet.
-- Sesgos conocidos: no hay evaluación de sesgos en la información disponible; el modelo no genera texto evaluable.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no es funcionalmente apto para ello.
-- Caveat de producción: la carga requiere código personalizado (`trust_remote_code`), lo que implica ejecutar código del repositorio; conviene revisar `refraction.py` antes de usarlo.
-- El recuento de parámetros está marcado en la información de Hugging Face como no verificado.
+- El modelo es inestable y no habla inglés: emite fragmentos con forma de palabra, no frases. No debe ponerse delante de usuarios.
+- Brecha de 3,8 nats de CE frente al base fp16; el autor la atribuye a datos insuficientes (256 K tokens), no a un defecto del método.
+- Riesgo de alucinación y de salida degenerada muy alto: la salida codiciosa documentada incluye texto sin sentido y tokens de control.
+- Sesgos conocidos: no documentados; el modelo no genera texto evaluable.
+- Limitaciones de contexto e idioma: la longitud de contexto no está disponible y el modelo declara en y code sin cumplir ninguno de los dos.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el estado experimental e inestable del modelo lo desaconseja en producción.
+- El modelo base es LiquidAI/LFM3-1.7B; cualquier restricción adicional de ese modelo debe comprobarse por separado.
+- Requiere código personalizado (`trust_remote_code`): el cargador `refraction.py` y el bloque `quantization` de `config.json` no son estándar de transformers.
+- El recuento de parámetros de la plataforma no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- Publicado el 16 de diciembre de 2026 y actualizado el 17 de diciembre de 2026; 435 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FuryLogic-Labs/Refraction-1.7B-1bit
-- Modelo base: https://huggingface.co/LiquidAI/LFM2-1.2B
-- Optimizador de referencia incluido en el repositorio: `muonclip_1bit_ref.py` (en el propio repositorio de Hugging Face)
-- Cargador incluido en el repositorio: `refraction.py` (en el propio repositorio de Hugging Face)
-- No se han encontrado otros enlaces (papers, blogs o demos) en la información proporcionada.
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Implementación de referencia del optimizador 1-bit MuonClip (en el repo): `muonclip_1bit_ref.py`
+- Cargador y generador (en el repo): `refraction.py`
+- Ficheros de pesos (en el repo): `model.safetensors`, `refraction-b1.gguf`, `config.json`
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

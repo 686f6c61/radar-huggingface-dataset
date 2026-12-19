@@ -1,111 +1,89 @@
 # xThr45hx/LFM2.5-8B-A1B-Tensor_G6
 
 ## Resumen
+LFM2.5-8B-A1B-Tensor_G6 es un paquete GGUF del modelo base LiquidAI/LFM2.5-8B-A1B, una arquitectura Mixture-of-Experts (MoE) de 8.467.856.832 parametros totales y 1B activos (denominacion A1B), adaptado por xThr45hx para ejecutarse en la NPU del Google Tensor G6 de dispositivos Pixel 11. El modelo resuelve la inferencia local de un LLM de 8B en un movil, descargando en la NPU las matmul de pesos (expertos MoE, capas densas, cabeza de vocabulario de 128k y atencion) mientras el KV cache, normas, conv corta y router permanecen en CPU.
 
-LFM2.5-8B-A1B-Tensor_G6 es un empaquetado del modelo LFM2.5-8B-A1B de LiquidAI, adaptado por el usuario xThr45hx para ejecutarse sobre la NPU del SoC Google Tensor G6 (presente en el Pixel 11). No se trata de un modelo nuevo, sino de una redistribucion de los pesos originales en formato GGUF con una cuantizacion especifica (expertos MoE en int4 por canal, con rotacion de Hadamard y GPTQ) y un conjunto de plantillas de kernels compiladas con el Tensor SDK de Google que permiten descargar las matmuls del modelo en la NPU del telefono.
-
-El modelo base es un transformer con mezcla de expertos (MoE) de 8.467.856.832 parametros totales y aproximadamente 1.000 millones de parametros activos por token (de ahi el sufijo A1B), lo que lo situa en la categoria de modelos eficientes para inferencia en dispositivo. El empaquetado anade soporte para ejecutar en la NPU los expertos MoE, las capas densas, la cabeza de vocabulario de 128k tokens y, desde diciembre de 2026, parte de la atencion, manteniendo en CPU el KV cache, las normas, la convolucion corta, el router y la atencion de contexto corto.
-
-Su relevancia es practica: demuestra que un modelo de ~8.5B parametros con ventana de contexto de 128k puede correr en un telefono con velocidades de decodificacion de 15-18 tokens por segundo y un consumo de CPU de aproximadamente 0,45 W, abriendo la puerta a asistentes locales sin conexion con privacidad total. La licencia es la LFM Open License v1.0 de LiquidAI, con umbral de uso comercial.
+La relevancia radica en que el paquete incluye kernels y programas NPU (`Tensor_G6_kernels/`) que, segun el autor, permiten alcanzar 30.8-33.6 tok/s en decodificacion con contexto corto y sostener 128k de contexto en Pixel 11 Pro XL, frente a 0.6 tok/s en CPU llama.cpp en pruebas de needle-in-a-haystack. Es un artefacto especializado: los expertos estan rotados (Hadamard + GPTQ, int4 per-channel), por lo que llama.cpp estandar en CPU produce salidas incorrectas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), base LFM2.5 de LiquidAI |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer; base LiquidAI/LFM2.5-8B-A1B |
 | Parametros totales | 8.467.856.832 |
-| Parametros activos | Aproximadamente 1.000 millones (sufijo A1B; valor exacto no disponible) |
-| Longitud de contexto | 128.000 tokens (vocabulario de 128k; contexto de entrenamiento del modelo base no disponible) |
-| Tipos de cuantizacion | Expertos MoE en int4 por canal (Hadamard + GPTQ, almacenados como tensores Q4_0); resto de pesos y embeddings en BF16, cuantizados a int8 por canal en carga por el runtime |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (LiquidAI), con umbral de uso comercial |
-| Formato de pesos | GGUF (5,8 GB), especifico para el backend NPU `ggml-g6npu` |
+| Parametros activos | 1B (A1B) |
+| Longitud de contexto | 128k (gestionado como segmentos de 4.096 celdas en el motor one-call) |
+| Tipos de cuantizacion | Expertos int4 per-channel (Q4_0, Hadamard-rotated + GPTQ); resto de pesos y embeddings en BF16 (cuantizados a int8 per-channel en carga); KV cache int8 K + uint4 V con `turbo3` |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (LiquidAI) |
+| Formato de pesos | GGUF (5.8 GB) + programas NPU en `Tensor_G6_kernels/` (22 MB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un Mixture-of-Experts de LiquidAI con 8.467.856.832 parametros totales y 1B activos, disenado para inferencia eficiente. La variante Tensor_G6 conserva la arquitectura pero reorganiza los pesos: los expertos MoE se almacenan como tensores Q4_0 tras rotacion Hadamard y GPTQ int4 per-channel, y el resto de matmul y el embedding de tokens en BF16, que el runtime convierte a int8 per-channel al cargar. El runtime `ggml-g6npu` de llama.cpp ejecuta en la NPU del Tensor G6 todas las matmul de pesos, incluida la atencion (desde 2026-12-09) para prompts de 1.024 tokens en adelante; KV cache, normas, conv corta, router y atencion de contexto corto quedan en CPU.
 
-El modelo base LFM2.5-8B-A1B es un transformer con mezcla de expertos desarrollado por LiquidAI. La arquitectura combina capas densas con capas MoE en las que solo se activan un subconjunto de expertos por token (cuatro expertos por token segun la model card del empaquetado), lo que reduce el coste computacional por token a pesar de los 8.467 millones de parametros totales. Incluye una cabeza de vocabulario de 128.000 tokens y seis capas de atencion segun los resultados publicados en el repositorio del runtime.
-
-El empaquetado Tensor_G6 no reentrena el modelo: re-cuantiza los expertos con rotacion de Hadamard y GPTQ a int4 por canal y los almacena rotados, mantiene los pesos no expertos y los embeddings en BF16 desde los safetensors originales, y anade plantillas de programas NPU compiladas con el Tensor SDK de Google. El runtime (`pixel-tensor-npu`) es una extension de llama.cpp con backend `ggml-g6npu` que empaqueta los pesos en los layouts de la NPU en tiempo de carga. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO en el modelo base.
+El paquete incluye programas NPU por op, forma y bucket de filas, con un bucle DIVE (`exprot_m16_loop`) que ejecuta los 4 expertos de un token en una sola llamada (de 88 a 22 llamadas por token), y programas de atencion en chunks (`C1_B*`, `C64_B*`, `L1_B1024`, `L1_B2048`). Los programas incorporan los ajustes de pesos del interruptor de think de la build desplegada (capas 6, 9 y 23). No se dispone de datos de entrenamiento, composicion del dataset ni uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
-
-- Generacion de texto conversacional y de un solo turno, con pipeline `text-generation`.
-- Razonamiento multi-paso y conversacion multi-turno gracias a la ventana de contexto de 128k tokens.
-- Ejecucion de los expertos MoE, capas densas y cabeza de vocabulario en la NPU del Tensor G6; atencion parcialmente descargada a NPU desde el 9 de diciembre de 2026.
-- Soporte de plantillas Jinja (`--jinja`) en el servidor llama.cpp, lo que habilita tool calling y function calling si la plantilla del modelo base lo incluye.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles; el empaquetado es solo de texto.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y modo think mediante etiquetas think, con pesos ajustados en las capas 6, 9 y 23 de la build desplegada.
+- Contexto largo de hasta 128k tokens, con atencion segmentada en bloques de 4.096 celdas fusionados en la NPU.
+- Ejecucion de agentes y tool calling: el autor reporta 14 de 18 pruebas de herramientas de agente superadas.
+- Inferencia on-device en NPU de movil compatible con llama.cpp (`ggml-g6npu`) y con el motor one-call (`lfm_serve`, servidor compatible con OpenAI).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
-
-- Asistente personal offline en Pixel 11: el modelo corre integramente en el dispositivo con la NPU y la CPU, sin enviar datos a la nube, lo que permite conversaciones privadas con contexto largo (hasta 128k tokens) y un consumo de CPU de aproximadamente 0,45 W en decodificacion.
-- Resumen y analisis de documentos largos en el telefono: con 128k tokens de contexto y atencion parcialmente descargada a NPU (prefill de 211,5 t/s en prompt de 4.136 tokens), se pueden procesar articulos, contratos o hilos de correo completos localmente.
-- Busqueda semantica y respuesta sobre bases de conocimiento personales: el modelo puede indexar y consultar notas, correos o transcripciones almacenadas en el dispositivo, manteniendo los datos fuera de servidores externos.
-- Prototipado de agentes locales: la integracion con llama-server y plantillas Jinja permite definir herramientas y flujos multi-paso que se ejecutan sin latencia de red, util para demos de asistentes que controlan apps del telefono.
-- Investigacion en eficiencia de inferencia en edge: el empaquetado sirve como banco de pruebas para medir tecnicas de cuantizacion (Hadamard + GPTQ int4), descarga de atencion a NPU y gestion de energia en SoCs moviles.
-- Generacion de texto asistida en aplicaciones Android: mediante el servidor llama.cpp expuesto localmente, apps de terceros pueden consumir el modelo para autocompletar, reescribir o traducir texto sin depender de APIs externas.
-- Evaluacion de modelos MoE en hardware movil: investigadores pueden comparar el rendimiento del mismo modelo base en CPU estandar (LFM2.5-8B-A1B-GGUF de LiquidAI) frente a la version optimizada para NPU, con metricas de throughput y precision publicadas.
+- Asistentes conversacionales on-device en Pixel 11: el modelo mantiene conversaciones multi-turno con contexto de hasta 128k tokens sin salir del dispositivo, con 30.8-33.6 tok/s en contexto corto y 13.8 tok/s a 104k tokens.
+- Agentes locales con tool calling: las pruebas del autor muestran 14 de 18 tareas de herramientas resueltas, adecuado para automatizaciones personales en el movil sin conexion a la nube.
+- Analisis de documentos largos en el dispositivo: con 449 tok/s de prefill a 16.384 tokens y busqueda needle correcta a 17k y 65k, sirve para consultar contratos, informes o correos extensos localmente.
+- Privacidad y cumplimiento: al ejecutarse en NPU local con licencia LFM Open v1.0, permite procesar datos sensibles sin enviarlos a servidores externos.
+- Prototipado de inferencia en hardware movil: util para investigadores que evaluan el backend `ggml-g6npu` y comparan llama.cpp frente al motor one-call (739 tok/s de prefill a 897 tokens).
+- Servidor local compatible con OpenAI: `lfm_serve` expone el modelo mediante API compatible con OpenAI en el propio telefono, integrable en aplicaciones de escritorio o scripts de automatizacion.
+- Razonamiento con modo think: las ediciones de pesos en las capas 6, 9 y 23 habilitan el interruptor de think para tareas que requieren cadena de razonamiento antes de responder.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor en Pixel 11 Pro XL (2026-12-12 a 2026-12-17), mismo GGUF:
 
-Los datos disponibles corresponden a mediciones del empaquetado en un Pixel 11 Pro XL, no a benchmarks academicos estandar del modelo base.
+| Metrica | Motor one-call | llama.cpp + ggml-g6npu |
+|---|---|---|
+| Decodificacion, contexto corto | 30.8-33.6 tok/s (26-31 en tareas de agente) | 11.5-11.6 tok/s (11-12 en las mismas tareas) |
+| Prompt de 897 tokens | 739 tok/s (808 con `--pf-fused`) | 268 tok/s |
+| Prompt de 3.000 / 16.384 tokens | 748 / 449 tok/s | no disponible |
+| Primer prompt de 33.9k tokens | 88.9 s | 232 s |
+| Decodificacion a 34k / 66k / 104k de contexto | 21.8 / 17.3 / 13.8 tok/s | 7-9 / 6.2 / 4.3 tok/s |
+| Suite de comportamiento (22 prompts) | 15-16 de 22 | 15 de 22 |
+| Pruebas de herramientas de agente | 14 de 18 | 14 de 18 |
 
-| Prueba | Resultado |
-|---|---|
-| `llama-bench` pp512 (app uid sin privilegios, SELinux enforcing) | 259,8 t/s |
-| `llama-bench` tg32 | 17,35 t/s |
-| Needle-in-a-haystack de 4.136 tokens (NPU) | prompt 211,5 t/s / generacion 13,7 t/s |
-| Needle-in-a-haystack de 4.136 tokens (CPU estandar) | prompt 83,8 t/s / generacion 0,6 t/s |
-| Decodificacion con `-t 1` y floor de frecuencia | 15,3-18,2 t/s, mediana 0,45 W de CPU |
-| Decodificacion con `-t 4` | 14-15 t/s, 1,4-2,1 W |
-| Prefill de prompt de 16k tokens con atencion en NPU | 87 s (frente a 232 s con atencion en CPU, 2,65x) |
-| Decodificacion con atencion en NPU (16k tokens) | 66 ms/token (frente a 90 ms/token en CPU) |
-| Precision de atencion en NPU | peor fila 0,991 de similitud coseno frente a atencion exacta |
-| Programa de expertos en bucle | 4 expertos en una llamada NPU (88 a 22 llamadas por token), MoE -13 a -16 % en decodificacion y -13 a -36 % en prefill |
-| Programas de atencion por lanes (un token, menos de 4.096 celdas) | 0,33 / 0,37 ms por llamada frente a 0,57 / 0,69 ms |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Otras mediciones del autor: `llama-bench` como app uid sin privilegios con SELinux enforcing: pp512 259.8 t/s, tg32 17.35 t/s. Needle-in-a-haystack de 4.136 tokens: NPU 211.5 t/s de prompt y 13.7 t/s de generacion frente a 83.8 / 0.6 t/s en CPU llama.cpp. Atencion en NPU con prompt de 16k: prefill 87 s frente a 232 s con atencion en CPU (2.65x), decodificacion 66 frente a 90 ms/token, cosine 0.991 en la peor fila. Atencion frente a atencion float sobre el mismo cache int8: cosine >= 0.99986 entre 8k y 122k tokens. Bucle de expertos: de 88 a 22 llamadas NPU por token, -13 a -16 % en decodificacion y -13 a -36 % en prefill. Needles encontrados a 17k (profundidad 10 % y 90 %) y 65k; en un prompt de 122k se encuentra uno a ~12k pero se pierden los de ~61k y ~91k por limitacion del modelo, no de la numerica.
 
 ## Requisitos de hardware
-
-- VRAM/dispositivo: el GGUF pesa 5,8 GB; requiere un dispositivo con Google Tensor G6 (Pixel 11) y acceso a la NPU mediante root o una app uid en la allowlist de EdgeTPU.
-- GPU recomendadas: no aplica; el empaquetado esta disenado exclusivamente para la NPU del Tensor G6. No funciona correctamente en llama.cpp estandar de CPU porque los expertos estan rotados.
-- Cabe en GPU consumer: no; esta pensado para movil. Para uso en escritorio o servidor debe usarse el GGUF oficial de LiquidAI.
-- Opciones de despliegue: llama.cpp compilado con el backend `ggml-g6npu` (script `llama/wire_g6npu.sh`, flag `-DGGML_G6NPU=ON`) y el runtime `pixel-tensor-npu`; servidor mediante `llama-server` con plantillas Jinja.
-- Latencia y throughput: prefill de 259,8 t/s (pp512) y decodificacion de 17,35 t/s (tg32) en `llama-bench`; 15,3-18,2 t/s en decodificacion real con un hilo de CPU y floor de frecuencia; 13,7 t/s en generacion con needle-in-a-haystack de 4.136 tokens.
-- Variables de entorno relevantes: `G6NPU_EXPERTS=rot`, `G6NPU_ATTN=1`, `G6NPU_KERNELS`, `G6_MPS`, `G6_WL_TPU`, `G6_WL_MEM`, `LLAMA_MMAP_NO_PREFETCH=1`, `GGML_CPU_TASKS_SMALL`, `OMP_WAIT_POLICY=passive`.
-- Flags de ejecucion: `-t 1 -tb 4 -C 0x3c --cpu-strict 1 --no-repack -fa on -ctk turbo3 -ctv turbo3 --jinja`.
+- Hardware objetivo: NPU del Google Tensor G6 en dispositivos Pixel 11 (probado en Pixel 11 Pro XL); no es ejecutable en GPU convencionales.
+- VRAM: no disponible; el GGUF ocupa 5.8 GB en almacenamiento y los programas NPU 22 MB.
+- Acceso al dispositivo: root, o un app uid incluido en la allowlist de EdgeTPU (sin root en tiempo de ejecucion).
+- Despliegue: llama.cpp con backend `ggml-g6npu` (`-DGGML_G6NPU=ON`, script `llama/wire_g6npu.sh`) o el motor one-call `lfm_serve` incluido en el repositorio GitHub del autor.
+- Rendimiento: 30.8-33.6 tok/s en decodificacion y 739 tok/s de prefill con el motor one-call; 11.5-11.6 tok/s y 268 tok/s con llama.cpp + `ggml-g6npu`.
+- Consumo: con `-t 1` y suelo de frecuencia uclamp.min 850, 15.3-18.2 t/s con mediana de 0.45 W de CPU; con `-t 4`, 14-15 t/s a 1.4-2.1 W (desde frio arranca cerca de 19 t/s y luego hace throttling).
+- No cabe en GPU de consumo: el formato rotado de expertos impide su uso en llama.cpp CPU estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2.5-8B-A1B-Tensor_G6 (este) | 8,47B totales, ~1B activos | 128k | LFM Open License v1.0 | Hugging Face, solo NPU Tensor G6 | Cuantizado int4 por canal, kernels NPU propietarios |
-| LiquidAI/LFM2.5-8B-A1B | 8,47B totales, ~1B activos | 128k | LFM Open License v1.0 | Hugging Face (safetensors) | Modelo base original, uso general en GPU/CPU |
-| LiquidAI/LFM2.5-8B-A1B-GGUF | 8,47B totales, ~1B activos | 128k | LFM Open License v1.0 | Hugging Face (GGUF) | Version GGUF oficial para CPU con llama.cpp |
-
-No se dispone de datos de benchmarks academicos del modelo base en la informacion proporcionada, por lo que no es posible comparar rendimiento numerico con alternativas de otros fabricantes.
+| LFM2.5-8B-A1B-Tensor_G6 | 8.47B totales, 1B activos | 128k | 30.8-33.6 tok/s en Pixel 11 Pro XL (motor one-call) | LFM Open v1.0 | GGUF + kernels NPU en Hugging Face |
+| LiquidAI/LFM2.5-8B-A1B-GGUF | 8.47B totales, 1B activos | no disponible | no disponible | LFM Open v1.0 | GGUF para CPU en Hugging Face |
+| LiquidAI/LFM2.5-8B-A1B | 8.47B totales, 1B activos | no disponible | no disponible | LFM Open v1.0 | Pesos originales en Hugging Face |
 
 ## Limitaciones y advertencias
-
-- El GGUF esta disenado exclusivamente para el backend NPU `ggml-g6npu`; con llama.cpp estandar de CPU produce salidas incorrectas porque los expertos estan rotados con Hadamard.
-- Requiere un Google Pixel 11 con Tensor G6 y acceso a la NPU mediante root o una app uid en la allowlist de EdgeTPU; no es portable a otros dispositivos.
-- Las plantillas de kernels NPU fueron compiladas con el Tensor SDK de Google y no estan cubiertas por la licencia MIT del runtime, lo que puede restringir su redistribucion o uso comercial.
-- La licencia LFM Open License v1.0 incluye un umbral de uso comercial; debe revisarse antes de desplegar en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- Sesgos conocidos del modelo base no documentados en la informacion proporcionada.
-- Idiomas soportados no especificados; el rendimiento fuera del ingles puede degradarse.
-- El KV cache, las normas, la convolucion corta, el router y la atencion de contexto corto permanecen en CPU, lo que limita el throughput maximo y consume ciclos de CPU.
-- En ejecucion con `-t 4` sin floor de frecuencia, los workers de OpenMP consumen 1,4-2,1 W adicionales; en frio el rendimiento arranca cerca de 19 t/s y luego se degrada por throttling termico.
-- El modelo no incluye vision ni audio; es exclusivamente de texto.
-- La fecha de creacion del repositorio (2026-12-08) y las actualizaciones posteriores indican un proyecto muy reciente, con posible inestabilidad en el runtime.
+- Este GGUF es exclusivo del backend NPU: los expertos estan rotados y llama.cpp CPU estandar produce salida incorrecta; para CPU debe usarse LiquidAI/LFM2.5-8B-A1B-GGUF.
+- Requiere hardware Tensor G6 (Pixel 11) y acceso root o app uid en la allowlist de EdgeTPU.
+- La atencion en NPU necesita los parches de llama.cpp que aplica `wire_g6npu.sh` (`sched-fa-offload`, `cpu-split-thread-cap`).
+- En prompts de 122k tokens el modelo pierde needles situados a ~61k y ~91k de distancia: es una limitacion del modelo, no de la numerica.
+- Licencia LFM Open v1.0 con restricciones comerciales segun sus terminos; revisar el archivo LICENSE antes de uso en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; en tareas de agente supera 14 de 18 pruebas, por lo que requiere validacion en flujos criticos.
+- Idiomas soportados no disponibles.
+- El rendimiento depende del estado termico del dispositivo: desde frio el modo `-t 4` arranca cerca de 19 t/s y luego hace throttling.
 
 ## Enlaces
-
-- Hugging Face del empaquetado: https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G6
-- Modelo base en Hugging Face: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
-- GGUF oficial de LiquidAI para CPU: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF
-- Runtime NPU (GitHub): https://github.com/xThr45hx-npu/pixel-tensor-npu
-- Documentacion de resultados del runtime: `docs/RESULTS.md` en el repositorio de GitHub
-- Licencia LFM Open License v1.0: archivo `LICENSE` en el repositorio de Hugging Face
+- Modelo en Hugging Face: https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G6
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
+- GGUF para CPU de LiquidAI: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF
+- Runtime NPU y motor one-call: https://github.com/xThr45hx-npu/pixel-tensor-npu

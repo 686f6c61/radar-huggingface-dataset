@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "MercanAI/mercan-0.8",
+  "slug": "mercanai-mercan-0-8",
+  "author": "MercanAI",
+  "url": "https://huggingface.co/MercanAI/mercan-0.8",
+  "created_at": "2026-12-06T18:23:57.000Z",
+  "updated_at": "2026-12-19T19:04:08.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "safetensors",
+    "mercan",
+    "turkish",
+    "custom-code",
+    "text-generation",
+    "tr",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 823702080,
+  "parameters_human": "823.7M",
+  "storage_bytes": 3314175775,
+  "storage_human": "3.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

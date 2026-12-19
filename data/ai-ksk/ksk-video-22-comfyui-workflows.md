@@ -2,80 +2,80 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de inteligencia artificial, sino la documentación escrita del episodio 22 de la serie AI-KSK, titulado "Nunchaku Kontext: 2.5x acceleration, mask limits and LatentSync 1.6". Se trata de un registro de notas de un tutorial sobre un stack abierto de generación de vídeo e imagen en ComfyUI, con los ajustes utilizados, los puntos de fallo y algunos fotogramas estáticos del proceso.
+AI-KSK/ksk-video-22-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion que actua como cuaderno de notas del episodio 22 de la serie AI-KSK, titulado "Nunchaku Kontext: 2.5x acceleration, mask limits and LatentSync 1.6". El repositorio recoge el brief que se ejecuto, las notas del proceso, los enlaces a los videos y los fotogramas que se conservaron, sin redistribuir pesos ni grafos de ComfyUI.
 
-El autor, AI-KSK, no ha entrenado ningún modelo ni redistribuye pesos: el repositorio solo incluye el `README.md` y un fichero `episode.json` con anclas legibles por máquina (vídeo, artículo complementario en DEV.to y serie). No se publica ningún grafo de ComfyUI ejecutable ni se incrustan nombres de ficheros de pesos.
+El contenido se centra en un flujo de trabajo de video e imagen generativa construido sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. AI-KSK no entrena ni redistribuye esos modelos; solo documenta que stack se uso, como se cableo el pipeline y donde dejo de funcionar. El repositorio incluye un README.md y un fichero episode.json con anclas legibles por maquina (video, companion en DEV y serie).
 
-Es relevante para desarrolladores que siguen tutoriales de generación de vídeo con modelos abiertos (Kontext, LatentSync) y quieren reproducir el flujo de trabajo con expectativas realistas sobre versiones, hardware y límites de máscara, en lugar de una demo idealizada.
+Es relevante para desarrolladores e investigadores que quieran reproducir o auditar un pipeline concreto de video generativo con ComfyUI, pero conviene tener claro que no contiene un grafo ejecutable ni resultados de benchmark medidos. Su utilidad es documental: sirve como punto de partida para reconstruir el flujo a partir del walkthrough en video.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene un modelo; es documentación de un tutorial sobre modelos de terceros) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) y chino (zh) en la documentación |
-| Licencia | Apache-2.0 (sobre los contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | No disponible (no se redistribuyen pesos) |
+| Arquitectura | no disponible (repositorio de documentacion, no es un modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no define ni entrena ningún modelo. La documentación describe un flujo de trabajo construido sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, en concreto los relacionados con Nunchaku Kontext (aceleración de inferencia) y LatentSync 1.6 (sincronización labial). El autor indica explícitamente que no reclama autoría sobre esos modelos y que no redistribuye sus pesos.
+No aplica: este repositorio no contiene un modelo entrenado. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI que AI-KSK no entrena, no redistribuye y sobre los que no reclama autoria. Lo que el repositorio aporta es el registro del proceso: que stack se uso, como se cableo el pipeline y en que punto se rompio.
 
-El único contenido técnico propio es la estructura del episodio: el brief ejecutado, la pila de herramientas nombrada en el título, los puntos donde el pipeline dejó de funcionar y los fotogramas estáticos que sobrevivieron al proceso. No se publican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque no hay modelo entrenado en este repositorio.
+El repositorio se limita a documentacion y fotogramas. No se distribuye ningun grafo de ComfyUI; la construccion ejecutable se muestra en el walkthrough en video. Los ficheros incluidos son `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por maquina: video, companion en DEV y serie). No hay pesos, checkpoints ni ficheros de configuracion de inferencia.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo de generación de vídeo e imagen en ComfyUI.
-- Registro de ajustes, puntos de fallo y fotogramas estáticos del episodio 22 de la serie AI-KSK.
-- Anclas legibles por máquina en `episode.json` (vídeo, artículo complementario en DEV.to y serie).
-- Enlaces a tutoriales en Bilibili (chino) y YouTube, además de un artículo escrito en DEV.to.
-- No incluye grafo de ComfyUI ejecutable, pesos, checkpoints ni nodos personalizados.
-- No ofrece generación de texto, razonamiento, código, tool calling, agentes ni capacidades multimodales propias.
+- Documentacion de un flujo de trabajo de video e imagen generativa con ComfyUI.
+- Registro de los ajustes usados, los puntos de fallo y los fotogramas resultantes.
+- Enlaces a walkthroughs en video (Bilibili en chino y YouTube) y a un companion escrito en DEV.to.
+- Fichero `episode.json` con anclas legibles por maquina para automatizar el seguimiento del episodio.
+- No incluye generacion de texto, codigo, matematicas, vision, tool calling ni capacidades de agente: no es un modelo.
+- No se redistribuye ningun grafo ejecutable de ComfyUI.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de vídeo con Nunchaku Kontext: el lector puede seguir el walkthrough para reconstruir el grafo en su propia instancia de ComfyUI, usando las notas como referencia de ajustes y versiones.
-- Depuración de límites de máscara: el episodio documenta explícitamente los puntos donde el flujo de trabajo falla, lo que sirve como lista de comprobación para quien se enfrente a errores similares.
-- Integración de LatentSync 1.6 en un flujo de sincronización labial: las notas indican cómo se conectó con el resto del stack y qué versiones se usaron.
-- Evaluación de expectativas de rendimiento: al no publicarse benchmarks de reloj de pared, el material ayuda a entender qué parámetros (GPU, resolución, pasos, offload) condicionan el tiempo de ejecución antes de comprometer recursos.
-- Formación y divulgación técnica: el repositorio sirve como material complementario de un tutorial en vídeo, con enlaces a Bilibili, YouTube y DEV.to para distintos públicos.
-- Referencia de procedencia y licencias: aclara que los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios términos, útil para equipos que necesitan documentar el origen de las dependencias de un pipeline.
-- Seguimiento de deriva de versiones: el autor advierte de que las diferencias de comportamiento al reconstruir el flujo suelen deberse a cambios de versión en modelos o nodos, lo que ayuda a diagnosticar discrepancias.
+- Reproduccion de un pipeline de video generativo: un desarrollador puede seguir el walkthrough y reconstruir en su instancia de ComfyUI las partes que necesite, ajustando rutas de modelos y versiones de nodos. El repositorio sirve como guia escrita del proceso.
+- Auditoria de un stack concreto: el registro permite ver que modelos, checkpoints y packs de nodos se usaron en el episodio, util para comparar con el propio entorno antes de invertir tiempo en montar el flujo.
+- Aprendizaje de los limites de una tecnica: la seccion de problemas conocidos documenta donde fallo el pipeline, lo que ayuda a evitar los mismos errores al reconstruirlo.
+- Referencia para documentar experimentos propios: el formato del repositorio (README mas episode.json con anclas) sirve como plantilla para publicar notas de experimentos de video generativo sin redistribuir pesos.
+- Seguimiento de la serie AI-KSK: el fichero episode.json permite enlazar automaticamente el episodio con su video, companion y serie, util para construir un indice de episodios.
+- Punto de entrada para estudiar Nunchaku Kontext y LatentSync 1.6: el episodio cubre la aceleracion de 2.5x de Nunchaku Kontext, los limites de mascara y LatentSync 1.6, y los enlaces permiten profundizar en cada componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ningún benchmark de reloj de pared y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj con el repositorio, porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload; un numero sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se redistribuyen pesos ni se publica un grafo ejecutable).
-- GPU recomendadas: no disponible; el rendimiento depende de la GPU, la resolución, el número de pasos y el offload según el propio autor.
+- VRAM estimada para inferencia: no disponible (no se distribuye grafo ni pesos).
+- GPU recomendadas: no disponible; la model card indica que todo lo mostrado en el walkthrough depende del hardware y de las versiones.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con nodos personalizados, según el walkthrough; no se documentan vLLM, llama.cpp, Ollama ni TGI porque no hay modelo ni pesos en el repositorio.
-- Latencia y throughput: no disponible; el autor señala que un número sin los parámetros de ejecución carecería de sentido.
+- Opciones de despliegue: no aplica; el repositorio no es ejecutable. Para seguir el episodio se usa la build de ComfyUI y los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput estimados: no disponible; no se publica benchmark de tiempo de reloj.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, sino documentación de un tutorial, por lo que no hay parámetros, contexto, rendimiento ni licencia de pesos que comparar con alternativas de la misma categoría.
+No disponible. El repositorio no es un modelo y no se han identificado alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no se puede ejecutar ni comparar directamente con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas de modelos y nodos utilizados.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- No se incrustan nombres de ficheros de pesos, de modo que la reconstrucción exige consultar el vídeo para conocer checkpoints y packs de nodos.
-- La licencia Apache-2.0 cubre únicamente las notas y los fotogramas del repositorio; los modelos y herramientas de terceros se rigen por sus propios términos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación explícita de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
-- No hay datos de sesgos, alucinación ni limitaciones de idioma del modelo porque no hay modelo propio; la documentación está en inglés y chino.
+- No es un modelo: no contiene pesos, arquitectura ni capacidades de inferencia.
+- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar con un entorno local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones; la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- Los modelos y herramientas comentados son lanzamientos de terceros bajo sus propios terminos; el repositorio no redistribuye pesos ni reclama autoria sobre ellos.
+- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos de terceros discutidos.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API; conviene tenerlo en cuenta al evaluar su neutralidad.
+- Idiomas del repositorio: ingles y chino; no hay version en castellano.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-22-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV18E37ZVESK/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV18e37zVEsk/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=1yXBsNqQaHs
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/nunchaku-kontext-25x-acceleration-mask-limits-and-latentsync-16-1ej0
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Companion escrito en DEV.to: https://dev.to/ai-ksk/nunchaku-kontext-25x-acceleration-mask-limits-and-latentsync-16-1ej0
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

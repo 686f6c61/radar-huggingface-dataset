@@ -2,106 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Gizlang-NV4 es una cuantizacion empaquetada del modelo Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos por token) publicada por el usuario gizai en Hugging Face. Se distribuye como paquete del formato gizstack, con la rama `fp4` en `main` (34,15 GB) y una rama `fp8` (49,79 GB), y se sirve mediante la herramienta `giz serve` de GizStack, construida sobre el proyecto de codigo abierto Gizlang.
+Qwen4-35B-A3B-Gizlang-NV4 es un paquete de pesos cuantizados del modelo Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos por token, arquitectura MoE) publicado por el usuario gizai en Hugging Face. El modelo base es propiedad de Qwen y se distribuye bajo licencia Apache-2.0; esta variante lo empaqueta en el formato propietario gizstack, con cuantizacion FP4 en la rama principal y ramas alternativas en cb3 (3 bits con codebook) y FP8.
 
-El modelo base es un transformer de mezcla de expertos (MoE) multimodal de Qwen, con soporte de vision y video, tool calling y APIs compatibles con OpenAI, Anthropic y MCP. La cuantizacion a FP4 (valores E2M1 con escalas de bloque E4M3) permite ejecutarlo desde portatiles con 8 GB de VRAM hasta configuraciones multi-GPU, con decodificacion especulativa incluida (DFlash 2 y MTP nativo de Qwen4).
+La relevancia de esta ficha es doble: por un lado, ofrece una via de despliegue local de un modelo MoE multimodal de 35B en GPUs de consumo (desde 8 GB de VRAM en portatiles hasta 32 GB o multi-GPU), con decodificacion especulativa incluida (DFlash 2 y MTP nativo de Qwen4) y soporte de vision, video, tool calling y APIs compatibles con OpenAI, Anthropic y MCP. Por otro, introduce una advertencia importante: no es un checkpoint estandar y no se carga con vLLM, Transformers ni llama.cpp, sino exclusivamente mediante el runtime `giz serve` de GizStack.
 
-Su relevancia actual reside en que demuestra una via de despliegue local de un MoE de 35B con contexto largo (hasta 262K en H100) y rendimiento verificado entre motores (114,5 tok/s en un portatil de 8 GB y 439,1 tok/s en una RTX 5090). La advertencia principal es que no es un checkpoint estandar: ni vLLM, ni Transformers, ni llama.cpp pueden cargarlo directamente.
+El paquete pesa 34,15 GB en la rama `fp4` y requiere al menos 32 GB de RAM de sistema. La model card reporta velocidades de 114,5 tok/s en un portatil con 8 GB hasta 439,1 tok/s en una RTX 5090 en solitario y 9.170 tok/s con 32 peticiones concurrentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision-language) |
+| Arquitectura | MoE (mixture of experts) basada en transformer, con vision-language y decodificacion especulativa |
 | Parametros totales | 35B (35.000 millones) |
 | Parametros activos | 3B (3.000 millones) por token |
-| Longitud de contexto | Hasta 262K en H100; 77K verificado en NIAH; configurable por presets (8192 en portatil de 8 GB) |
-| Tipos de cuantizacion | FP4 (E2M1 + escalas de bloque E4M3, rama `main`) y FP8 E4M3 (rama `fp8`); KV seleccionable `--kv 16\|8\|4\|2\|nv4` |
-| Idiomas soportados | en, zh, ko, ja, multilingue |
-| Licencia | Apache-2.0 (pesos); `@giz/llm` es binario cerrado gratuito bajo GizStack Inference Free License |
-| Formato de pesos | safetensors en formato gizstack (`quant_method: gizstack`), no compatible con vLLM, Transformers ni llama.cpp |
+| Longitud de contexto | Hasta 262K en H100 (segun model card); 77K con NIAH en cache caliente |
+| Tipos de cuantizacion | FP4 (E2M1 + escalas de bloque E4M3), cb3 (3 bits con codebook), FP8 E4M3; KV seleccionable en 16, 8, 4, 2 y nv4 |
+| Idiomas soportados | en, zh, ko, ja, multilingual |
+| Licencia | Apache-2.0 (pesos); el binario `@giz/llm` es closed-source con licencia gratuita de GizStack Inference |
+| Formato de pesos | gizstack safetensors (no compatible con vLLM, Transformers ni llama.cpp); `quant_method: gizstack` en config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Incluye un modulo visual (`visual.safetensors`) para entradas de imagen y video multifotograma, y soporta decodificacion especulativa mediante dos borradores incluidos en el paquete: DFlash 2 (396 MB, por defecto) y el MTP nativo de Qwen4 (503 MB, con `--draft mtp`). Tambien ofrece modo autoregresivo puro (`--drafts 0`) y drafting por recuperacion de contexto.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que permite un coste computacional por token comparable a un modelo denso de 3B. Esta variante anade capacidades multimodales (image-text-to-text) con entradas de imagen y video multi-frame bajo demanda, y soporte de decodificacion especulativa mediante dos drafters incluidos en el paquete: DFlash 2 (396 MB) y el MTP nativo de Qwen4 (503 MB), ademas de modo autoregresivo puro (`--drafts 0`) y drafting por recall de contexto.
 
-La cuantizacion gizstack aplica FP4 con valores E2M1 y escalas de bloque E4M3 en un orden de carriles propio, con una escala por fila. El paquete incluye `ngrams.safetensors` en Q4_0 y una gestion automatica de memoria VRAM/RAM entre 8 GB y 32 GB+, con soporte para NVIDIA CUDA, AMD ROCm/HIP, Apple Silicon Metal, CPU y multi-GPU. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantizacion es el eje tecnico de esta publicacion. La rama `fp4` (main, 34,15 GB) usa valores E2M1 con escalas de bloque E4M3 en el orden de carriles propio de gizstack y una escala por fila; la rama `cb3` (20,3 GB) usa expertos de 3 bits con codebook, backbone FP4, cabeza F8 y n-gramas Q2_0 (6,4 GB); la rama `fp8` (49,79 GB) usa lineales y cabeza en FP8 E4M3. Las tres ramas comparten el drafter DFlash 2, el modulo MTP, los n-gramas Q4_0 y el modulo visual, y solo difieren en `model.safetensors` y `mtp/model.safetensors`.
+
+La model card no proporciona datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base. Si se menciona una innovacion destacable: el `--script-guard`, activado por defecto, que reduce las fugas de caracteres chinos entre scripts (de 6/11 a 0/11 en Radeon 8060S con NVFP4) sin coste de velocidad, preservando el modo thinking, kanji, hanja entre parentesis y codigo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo conversacional, con etiquetas think para razonamiento interno.
-- Capacidades multimodales de vision y video: entradas de imagen bajo demanda y video multifotograma.
-- Tool calling y function calling, con endpoints compatibles con OpenAI, Anthropic (Claude Code) y MCP.
-- Soporte de agentes y razonamiento multi-paso mediante las APIs de agente integradas.
-- Capacidades multilingues en ingles, chino, coreano, japones y otros idiomas.
-- Prevencion integrada de fuga de caracteres chinos (`--script-guard`, activada por defecto), que reduce los deslizamientos entre escrituras de 6/11 a 0/11 sin coste de velocidad.
-- Decodificacion especulativa con DFlash 2 y MTP nativo de Qwen4.
-- Contexto largo con cache de prefijo compartido en RAM/disco (77K NIAH en caliente en 251 ms).
-- Endpoint `/monitor` local y `/v1/models` con informacion de capacidades; sin telemetria.
+- Generacion de texto conversacional y razonamiento multi-turno con contexto largo (hasta 262K en H100).
+- Capacidades multimodales de vision e imagen: entradas image-text-to-text con imagenes y video multi-frame bajo demanda.
+- Soporte multilingue: ingles, chino, coreano, japones y otros idiomas (etiqueta `multilingual`).
+- Tool calling y function calling, con endpoints compatibles con OpenAI y Anthropic (incluido Claude Code).
+- Soporte de agentes y razonamiento multi-paso mediante MCP (Model Context Protocol) y APIs compatibles.
+- Modo thinking (etiquetas think) preservado durante el `--script-guard`.
+- Decodificacion especulativa con DFlash 2 y MTP nativo, mas modo autoregresivo puro.
+- Cache de prefijo compartida en RAM y disco con reutilizacion de KV paged.
+- Gestion automatica de VRAM/RAM entre CUDA, ROCm/HIP, Metal, CPU y multi-GPU.
+- Liberacion instantanea de VRAM (sleep/unload) y monitorizacion local en `/monitor`.
+- Cero telemetria y ejecucion verificable offline.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo (hasta 262K en H100) y soporta APIs compatibles con OpenAI y Anthropic, lo que facilita integrarlo en backends existentes sin reescribir clientes.
-- Generacion de codigo en produccion: el tool calling y los endpoints MCP permiten conectarlo a pipelines de CI/CD y a agentes de codigo como Claude Code, con decodificacion especulativa para reducir latencia.
-- Analisis de imagenes y video en local: el modulo visual (`visual.safetensors`) permite procesar imagenes y video multifotograma sin enviar datos a la nube, util en entornos con requisitos de privacidad.
-- Despliegue en portatiles y equipos de gama media: el preset para 8 GB de VRAM (RTX 4060 Laptop) con contexto 8192 y 2 slots hace viable ejecutar un MoE de 35B en hardware consumer.
-- Asistentes de agentes con razonamiento multi-paso: las etiquetas think y el soporte de tool calling permiten construir flujos de agente que planifican y ejecutan acciones encadenadas.
-- Servicio multiusuario en una sola GPU: con `--slots 64` en una RTX 5090 se alcanzan 9.170 tok/s a 32x concurrencia, adecuado para equipos internos o demos.
-- Traduccion y procesamiento multilingue: el soporte de en, zh, ko, ja y multilingue, junto con la proteccion `--script-guard`, lo hace adecuado para tareas entre escrituras latinas y CJK.
+- Atencion al cliente automatizada multilingue: el modelo gestiona conversaciones multi-turno en ingles, chino, coreano y japones con contexto de hasta 262K tokens, y su cache de prefijo reutilizable reduce la latencia en dialogos largos repetitivos.
+- Generacion de codigo en produccion con tool calling: los endpoints compatibles con OpenAI y Anthropic permiten integrarlo en pipelines de CI/CD y agentes de codigo que invocan funciones externas mediante MCP.
+- Analisis de documentos con imagenes y video: la entrada image-text-to-text y multi-frame permite procesar capturas, diagramas o fotogramas de video en flujos de extraccion de informacion y resumen.
+- Despliegue local en portatiles y estaciones de trabajo: con la rama `cb3` (20,3 GB) o `fp4` (34,15 GB) y 32 GB de RAM de sistema, se puede servir el modelo en GPUs de 8 a 32 GB sin conversion previa.
+- Asistentes de programacion integrados en IDE: la compatibilidad con Claude Code y las APIs Anthropic/OpenAI permite sustituir el backend de asistentes existentes por un modelo local sin telemetria.
+- Investigacion con modelos MoE cuantizados: el paquete permite comparar FP4, cb3 y FP8 sobre el mismo modelo base con decodificacion especulativa activada o desactivada, y medir impacto de cuantizacion en calidad y throughput.
+- Servicio de inferencia de alta concurrencia: en una RTX 5090 con 32 slots y KV en 8 bits, la model card reporta 9.170 tok/s agregados a 32 peticiones concurrentes, adecuado para entornos de prototipado con muchos usuarios.
+- Filtrado de codigo y texto con proteccion de scripts: el `--script-guard` evita fugas de caracteres chinos en respuestas en otros idiomas, util en pipelines de generacion de codigo y documentacion tecnica.
 
 ## Benchmarks y rendimiento
 
-Datos de GizBench publicados en la model card:
+La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros). Solo se reportan metricas de rendimiento de inferencia de GizBench:
 
-| Escenario | Rendimiento |
+| Metrica | Valor |
 |---|---|
-| Portatil de 8 GB (RTX 4060 Laptop) | 114,5 tok/s |
-| RTX 5090 en solitario | 439,1 tok/s |
-| RTX 5090 a 32x concurrencia | 9.170 tok/s |
-| NIAH 77K en caliente | 251 ms |
+| Throughput en portatil 8 GB (RTX 4060 Laptop) | 114,5 tok/s |
+| Throughput en RTX 5090 (solo) | 439,1 tok/s |
+| Throughput en RTX 5090 (32x concurrencia) | 9.170 tok/s |
+| NIAH 77K con cache caliente | 251 ms |
 | Contexto maximo en H100 | 262K |
+| Reduccion de fugas de scripts con `--script-guard` | 6/11 a 0/11 (Radeon 8060S, NVFP4) |
 
-La model card indica que el rendimiento se ha comparado con Basalt, llama.cpp, vLLM, SGLang, Strata y MLX. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (razonamiento, codigo, matematicas) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM del sistema: 32 GB+ como minimo.
-- Descarga: 34,15 GB (31,8 GiB) para la rama `fp4`; 49,79 GB para `fp8`.
-- VRAM: desde 8 GB (RTX 4060 Laptop) con `--context 8192 --kv 4 --rows 512 --reserve 0`; 16 GB (RTX 4070 Ti SUPER, 5080) con `--kv 4`; 24 GB (RTX 4090) con `--kv 8`; 32 GB (RTX 5090) con `--slots 64 --kv 8`.
-- GPUs recomendadas: RTX 4060 Laptop, RTX 4070 Ti SUPER, RTX 5080, RTX 4090, RTX 5090; AMD Strix Halo (ROCm UMA); Apple Silicon M4 Pro 48 GB (Metal); multi-GPU (por ejemplo, 2x 16 GB). La rama `fp8` esta pensada para 48-96 GB (RTX PRO 6000, H100/H200, L40S, multi-GPU).
-- Opciones de despliegue: exclusivamente `giz serve` de GizStack (binario `@giz/llm`, gratuito pero cerrado). No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: 114,5 tok/s en 8 GB, 439,1 tok/s en RTX 5090 en solitario y 9.170 tok/s a 32x concurrencia; 77K NIAH en 251 ms.
+- RAM de sistema: minimo 32 GB segun la model card; la rama `cb3` requiere 16-24 GB de RAM.
+- VRAM estimada: 16-32 GB+ para `fp4` (34,15 GB de descarga); 12-16 GB para `cb3` (20,3 GB); 48-96 GB para `fp8` (49,79 GB).
+- GPUs recomendadas: RTX 5090 (32 GB) con `--slots 64 --kv 8`; RTX 4090 (24 GB) con `--slots 4 --kv 8`; RTX 4070 Ti SUPER o 5080 (16 GB) con `--slots 32 --kv 4`; RTX 4060 Laptop (8 GB) como caso minimo.
+- GPUs de datacenter: H100/H200, RTX PRO 6000 y L40S para la rama `fp8`; multi-GPU soportado.
+- Aceleradores alternativos: AMD ROCm/HIP (Radeon 8060S), Apple Silicon Metal, CPU y DGX Spark (ARM64).
+- Despliegue: exclusivamente mediante `giz serve` de GizStack (binario `@giz/llm`, closed-source). No es compatible con vLLM, Transformers ni llama.cpp.
+- Latencia y throughput: ver tabla de benchmarks; el NIAH 77K en cache caliente es de 251 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Gizlang-NV4 (fp4) | 35B totales, 3B activos | Hasta 262K (H100) | gizstack / `giz serve` | Apache-2.0 (pesos) | Hugging Face, rama `main` |
-| Qwen4-35B-A3B-Gizlang-NV4 (fp8) | 35B totales, 3B activos | Hasta 262K (H100) | gizstack / `giz serve` | Apache-2.0 (pesos) | Hugging Face, rama `fp8` |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | No disponible | safetensors estandar | Apache-2.0 | Hugging Face |
-| Motores comparados en GizBench (Basalt, llama.cpp, vLLM, SGLang, Strata, MLX) | No disponible | No disponible | Formatos propios | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Gizlang-NV4 (esta ficha) | 35B totales / 3B activos | Hasta 262K (H100) | Apache-2.0 (pesos); runtime closed-source | Solo GizStack `giz serve` |
+| Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | No disponible en la informacion | Apache-2.0 | Hugging Face, formatos estandar |
+| Alternativas MoE de ~30-40B | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los motores comparados en la informacion proporcionada.
+La comparativa con modelos de la misma categoria no esta disponible en la informacion proporcionada. El unico comparable directo identificado es el modelo base Qwen/Qwen4-35B-A3B, del que esta ficha es una cuantizacion empaquetada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint estandar: vLLM, Transformers y llama.cpp no pueden cargarlo; `config.json` declara `quant_method: gizstack`.
-- Dependencia de un binario cerrado: `@giz/llm` es gratuito pero no es codigo abierto (GizStack Inference Free License), aunque la herramienta `giz` si es Apache-2.0.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o tasas de alucinacion en la informacion disponible.
-- Sesgos conocidos: no se han documentado sesgos especificos en la model card.
-- Limitaciones de contexto: el contexto maximo depende del hardware (8192 en 8 GB, hasta 262K en H100).
-- Fuga de caracteres chinos: es un problema conocido del modelo base que se mitiga con `--script-guard`, activado por defecto, pero que conviene verificar en produccion.
-- Descarga y RAM elevadas: 34,15 GB de descarga y 32 GB+ de RAM del sistema como minimo, incluso para la rama FP4.
-- Restricciones de licencia: los pesos son Apache-2.0, pero el uso del binario `@giz/llm` esta sujeto a la GizStack Inference Free License; revisar sus terminos antes de uso comercial.
+- No es un checkpoint estandar: vLLM, Transformers y llama.cpp no lo cargan; requiere el runtime `giz serve` de GizStack, cuyo binario `@giz/llm` es closed-source bajo la GizStack Inference Free License.
+- La licencia Apache-2.0 aplica a los pesos; el uso del binario de inferencia tiene su propia licencia gratuita que debe revisarse para uso comercial.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de calidad publicados en la informacion disponible.
+- Sesgos conocidos no documentados en la model card.
+- El `--script-guard` mitiga fugas de caracteres chinos, pero solo se han reportado resultados en una configuracion concreta (Radeon 8060S, NVFP4); su eficacia en otras combinaciones no esta verificada.
+- La cuantizacion FP4 y cb3 puede degradar la calidad frente al modelo base en tareas sensibles; no se aportan datos de evaluacion.
+- Requiere 32 GB de RAM de sistema como minimo para la rama principal, lo que excluye equipos con menos memoria aunque tengan GPU adecuada.
+- El contexto maximo de 262K solo se reporta en H100; en GPUs de consumo el contexto efectivo depende de la configuracion de KV y de la VRAM disponible.
+- El modelo esta etiquetado como multimodal, pero no se detallan limitaciones de resolucion de imagen ni de numero de frames de video.
+- La fecha de creacion del repositorio (2026-12-07) y el modelo base Qwen4 son posteriores al conocimiento disponible; los datos proceden exclusivamente de la model card y los metadatos de Hugging Face.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4
-- Rama fp4: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4/tree/fp4
+- Rama fp4 (main): https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4/tree/fp4
+- Rama cb3: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4/tree/cb3
 - Rama fp8: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4/tree/fp8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Documentacion de formatos GizStack: https://gizstack.com/docs/platform/llm-formats
-- Inferencia GizStack: https://gizstack.com/inference
+- GizStack Inference: https://gizstack.com/inference
 - Repositorio Gizlang: https://github.com/gizai/gizlang
 - GizBench: https://bench.gizstack.com/models/qwen4-35b-a3b
 - Licencia GizStack Inference: https://gizstack.com/license#gizstack-inference

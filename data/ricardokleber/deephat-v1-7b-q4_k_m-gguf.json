@@ -5,7 +5,7 @@
   "author": "ricardokleber",
   "url": "https://huggingface.co/ricardokleber/DeepHat-V1-7B-Q4_K_M-GGUF",
   "created_at": "2026-12-16T18:16:41.000Z",
-  "updated_at": "2026-12-18T13:10:50.000Z",
+  "updated_at": "2026-12-18T17:22:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,10 +28,11 @@
     "base_model:quantized:DeepHat/DeepHat-V1-7B",
     "license:apache-2.0",
     "endpoints_compatible",
-    "region:us"
+    "region:us",
+    "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 363,
+  "downloads_30d": 905,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",
@@ -42,14 +43,14 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ricardokleber/RK-DeepHat-V1-7B-Q4-GGUF",
+  "renamed_at": "2026-12-19T13:24:22.464Z",
   "benchmarks": [],
   "sources": []
 }

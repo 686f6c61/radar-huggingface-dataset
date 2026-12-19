@@ -2,83 +2,109 @@
 
 ## Resumen
 
-Tiny-LM es un modelo de lenguaje publicado en Hugging Face por el usuario delfinodjaja123 bajo licencia Apache 2.0. La model card asociada es prácticamente vacía: únicamente contiene la declaración de licencia, sin información sobre arquitectura, datos de entrenamiento, tokenizador, contexto ni capacidades. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no tiene pipeline declarado.
+Tiny-LM es un modelo de lenguaje de ~50 millones de parametros (52,1M exactamente) desarrollado por el usuario delfinodjaja123 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo base entrenado desde cero con arquitectura xLSTM (bloques mLSTM), una alternativa recurrente a los transformers clasicos, sobre aproximadamente 1.000 millones de tokens del corpus SmolLM-Corpus. El entrenamiento se realizo en una unica GPU de portatil RTX 5050, lo que lo convierte en un ejemplo de modelo pequeno reproducible con recursos muy limitados.
 
-Por el nombre ("Tiny-LM") cabe inferir que se trata de un modelo de pequeña escala, probablemente orientado a experimentación o a servir como punto de partida educativo, pero no hay ningún dato publicado que permita confirmar parámetros, arquitectura ni contexto. Cualquier cifra concreta sobre su funcionamiento debe considerarse no disponible hasta que el autor publique documentación.
+El modelo esta disenado exclusivamente para generacion de texto en ingles y no ha recibido ajuste por instrucciones, por lo que funciona como modelo base de continuacion de texto. Su relevancia radica en dos aspectos: por un lado, sirve como referencia educativa y experimental para estudiar arquitecturas xLSTM a escala reducida; por otro, permite explorar el comportamiento de modelos de menos de 100M de parametros con un contexto corto de 512 tokens y sin cache KV.
 
-La relevancia actual del modelo es, por tanto, limitada: sin model card técnica ni resultados de evaluación, no es posible recomendarlo para uso en producción ni compararlo de forma rigurosa con alternativas. Esta ficha recoge la información disponible y marca explícitamente como "no disponible" todo aquello que el autor no ha documentado.
+La ficha se publica con fecha de actualizacion de diciembre de 2026 y el repositorio ocupa 0,2 GB. No consta ningun uso ni descarga en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | xLSTM (bloques mLSTM), 10 bloques, 4 cabezas, dimension de embedding 640 |
+| Parametros totales | 52,1M |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
+| Vocabulario | 16.384 (+1) con tokenizador propio |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer decoder-only, un modelo MoE, una arquitectura híbrida o cualquier otra variante, así como el número de capas, dimensiones ocultas o mecanismo de atención empleado.
+El modelo emplea una arquitectura xLSTM con bloques mLSTM (matrix LSTM), una variante recurrente disenada para competir con transformers en tareas de lenguaje. Consta de 10 bloques, 4 cabezas y una dimension de embedding de 640, con un vocabulario de 16.384 tokens mas un token adicional y un tokenizador propio. No utiliza atencion clasica ni cache KV, de modo que cada token generado reprocesa todo el contexto, lo que penaliza la velocidad de inferencia.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas destacables. Toda esta sección queda como no disponible a la espera de que el autor publique documentación técnica.
+El entrenamiento se realizo desde cero sobre aproximadamente 1.000 millones de tokens procedentes del dataset ecreeth/1b-smollm-corpus, en una GPU RTX 5050 de portatil. La model card indica que el modelo de 50M comparte datos, tokenizador y configuracion de entrenamiento con una variante de 21M, lo que permite comparar el efecto del escalado. No se documenta el uso de RLHF, DPO ni ajuste por instrucciones; el modelo es puramente base.
 
 ## Capacidades
 
-- No hay información publicada sobre las capacidades del modelo.
-- No se puede confirmar soporte de generación de texto, razonamiento, código o matemáticas.
-- No se puede confirmar soporte de tool calling ni function calling.
-- No se puede confirmar soporte de agentes o razonamiento multi-paso.
-- No se puede confirmar capacidades multilingües.
-- No se puede confirmar la existencia de modo de razonamiento, visión o audio.
+- Generacion de texto autoregresiva en ingles mediante continuacion de prompt.
+- Razonamiento basico y conocimiento factual muy limitado, con alta tasa de afirmaciones falsas segun la propia model card.
+- Capacidad de modelado de lenguaje medible en tareas como BLiMP (75,0% de precision), PIQA (60,7%) y SciQ (73,4%).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo de pensamiento (etiquetas think) ni capacidades multimodales (vision, audio).
+- Capacidad multilingue: solo ingles.
+- No es un modelo de chat: no esta ajustado por instrucciones.
 
 ## Casos de uso
 
-- Experimentación educativa: dado el nombre "Tiny-LM" y la ausencia de documentación, el uso más razonable sería como banco de pruebas para aprender a cargar y ejecutar modelos desde Hugging Face, siempre verificando previamente los ficheros del repositorio.
-- Prototipado interno no crítico: podría emplearse para validar pipelines de inferencia (tokenización, generación, despliegue) antes de sustituirlo por un modelo documentado y evaluado.
-- Pruebas de integración con librerías: útil para comprobar la compatibilidad de herramientas como transformers o llama.cpp con un checkpoint concreto, sin garantías de calidad de salida.
-- Docencia sobre licencias y publicación de modelos: sirve como ejemplo de repositorio con licencia Apache 2.0 pero sin model card técnica, para discutir buenas prácticas de documentación.
-- Evaluación comparativa de infraestructura: si el modelo es realmente pequeño, podría usarse para medir latencia y throughput de un entorno de despliegue concreto antes de escalar a modelos mayores.
-- Investigación sobre reproducibilidad: permite estudiar qué información mínima debe acompañar a un checkpoint para que sea reproducible, dado que este repositorio carece de ella.
-
-En ningún caso se recomienda su uso en atención al cliente, generación de código en producción ni tareas con requisitos de calidad, al no existir evidencia documentada de su rendimiento.
+- Experimentacion academica con arquitecturas xLSTM: el modelo permite reproducir y analizar el comportamiento de bloques mLSTM a escala de 50M de parametros en una GPU de consumo, sirviendo como banco de pruebas para comparar con transformers pequenos.
+- Generacion de texto de continuacion en prototipos: util para tareas de autocompletado o continuacion de frases en ingles dentro de demos y cuadernos de investigacion, siempre con prompts cortos (menos de 512 tokens en total).
+- Evaluacion de tecnicas de decodificacion: al no tener cache KV y ser sensible a bucles repetitivos, es un caso de estudio para probar estrategias de sampling (temperatura, top-k, repetition penalty) y medir su impacto.
+- Ensenanza de tokenizacion y preentrenamiento: su tokenizador propio de 16.384 tokens y su pipeline de entrenamiento documentado lo hacen adecuado para practicas de formacion sobre entrenamiento de modelos de lenguaje desde cero.
+- Benchmarking de infraestructura ligera: permite medir latencia y throughput de inferencia en GPUs de consumo (por ejemplo, RTX 5050) y comparar con implementaciones de referencia.
+- Generacion de datos sinteticos de baja calidad para pruebas de pipelines: puede usarse para validar flujos de datos en etapas tempranas de desarrollo, sin expectativas de correccion factual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados zero-shot con lm-eval y un wrapper personalizado, comparando las variantes de 21M y 50M con los mismos datos, tokenizador y configuracion de entrenamiento:
+
+| Tarea (accuracy, %) | 21M | 50M |
+|---|---|---|
+| BLiMP | 72,0 | 75,0 |
+| HellaSwag | 27,5 | 27,7 |
+| PIQA | 57,8 | 60,7 |
+| ARC-Easy | 41,1 | 47,1 |
+| WinoGrande | 50,2 | 50,8 |
+| LAMBADA | 12,7 | 20,1 |
+| BoolQ | 49,4 | 56,7 |
+| SciQ | 67,0 | 73,4 |
+
+| Otras metricas | 21M | 50M |
+|---|---|---|
+| HellaSwag acc_norm | 27,8 | 29,2 |
+| PIQA acc_norm | 57,9 | 60,0 |
+| ARC-Easy acc_norm | 38,0 | 41,7 |
+| SciQ acc_norm | 58,2 | 62,7 |
+| LAMBADA perplexity (menor es mejor) | 420,0 | 148,4 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 0,2 GB, por lo que el modelo en precision completa cabe holgadamente en cualquier GPU con 1 GB o mas de VRAM; en cuantizacion int8 o int4 el consumo seria inferior a 0,1 GB.
+- GPU recomendadas: cualquier GPU de consumo moderna, incluidas RTX 3050, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria; el autor lo entreno en una RTX 5050 de portatil.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU actuales.
+- Opciones de despliegue: transformers 5 con `trust_remote_code=True` (metodo documentado por el autor); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la ausencia de formatos GGUF impide su uso directo en llama.cpp.
+- Latencia y throughput estimados: no disponibles. La model card advierte de que, al no existir cache KV, cada token reprocesa el contexto completo, lo que ralentiza la generacion de forma significativa.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer parámetros, contexto ni licencia efectiva de uso comercial más allá de la declaración Apache 2.0. Se indica "no disponible" para las alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tiny-LM (50M) | 52,1M | 512 | xLSTM (mLSTM) | Apache 2.0 | Hugging Face |
+| Tiny-LM (21M) | no disponible | no disponible | xLSTM (mLSTM) | Apache 2.0 | Hugging Face (mismo autor) |
+| SmolLM-135M | 135M | 2.048 | Transformer | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124M | 1.024 | Transformer | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Tiny-LM (delfinodjaja123) | no disponible | no disponible | apache-2.0 | solo licencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas directas con estos modelos en la informacion disponible; la tabla recoge solo datos conocidos de cada uno y no resultados de benchmarks cruzados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no se documentan arquitectura, datos de entrenamiento ni evaluación, lo que impide valorar sesgos o fiabilidad.
-- Riesgo de alucinación desconocido: sin benchmarks ni evaluación, no hay forma de estimar la tasa de errores factuales.
-- Limitaciones de contexto e idioma no disponibles: se desconoce la ventana de contexto y los idiomas cubiertos.
-- Licencia Apache 2.0 declarada, lo que en principio permite uso comercial, pero sin garantías del autor sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
-- Repositorio sin descargas ni interacciones: no hay evidencia de uso comunitario ni de mantenimiento por parte del autor.
-- Fecha de creación registrada en 2026-12-14, posterior a la fecha habitual de consulta; conviene verificar la integridad del repositorio antes de descargar pesos.
-- Para producción se recomienda sustituirlo por un modelo con model card completa, benchmarks publicados y comunidad activa.
+- Alta tasa de alucinacion: la model card advierte de que el modelo afirma cosas falsas con frecuencia y no debe usarse para hechos.
+- Bucles repetitivos: puede entrar en repeticiones, especialmente con decodificacion greedy.
+- Rendimiento cercano al azar en HellaSwag y WinoGrande, y BoolQ por debajo de la linea base de responder siempre "si".
+- Solo ingles y sin ajuste por instrucciones: no responde a ordenes ni mantiene conversaciones.
+- Sin pruebas de seguridad: no se ha evaluado frente a usos daninos ni sesgos.
+- Sin cache KV: la generacion es lenta porque reprocesa el contexto en cada token.
+- Contexto muy corto (512 tokens): el metodo `model.generate()` no limita el contexto, por lo que hay que controlar manualmente que prompt mas tokens generados no superen ese limite.
+- Requiere `trust_remote_code=True`, lo que ejecuta codigo del repositorio; debe revisarse antes de usarlo en produccion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; no obstante, la calidad del modelo lo hace inadecuado para aplicaciones comerciales reales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/delfinodjaja123/Tiny-LM
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web.
+- Modelo en Hugging Face: https://huggingface.co/delfinodjaja123/Tiny-LM
+- Dataset de entrenamiento: https://huggingface.co/datasets/ecreeth/1b-smollm-corpus
+- Variante de 21M mencionada en la model card: https://huggingface.co/delfinodjaja123/Tiny-LM-xLSTM-21M-base
+- Repositorio de la variante de 50M mencionada en la model card: https://huggingface.co/delfinodjaja123/Tiny-LM-xLSTM-50M-base

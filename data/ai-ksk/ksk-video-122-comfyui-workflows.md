@@ -2,79 +2,78 @@
 
 ## Resumen
 
-Este repositorio, `AI-KSK/ksk-video-122-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 122 de la serie AI-KSK, titulado "FLUX.2 quantised to Q6: running and editing on low VRAM". Se trata de un registro de notas, enlaces y fotogramas fijos que documenta cómo se ejecutó y editó el modelo FLUX.2 cuantizado a Q6 en un entorno de baja VRAM usando ComfyUI.
+Este repositorio no contiene un modelo de IA, sino la documentación escrita del episodio 122 de la serie AI-KSK, titulado "FLUX.2 quantised to Q6: running and editing on low VRAM". El autor, AI-KSK, publica aquí las notas, enlaces y fotogramas supervivientes de un flujo de trabajo con ComfyUI y modelos de terceros, sin redistribuir pesos ni grafos ejecutables. El objetivo declarado es documentar qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar, en lugar de presentar una demo limpia.
 
-El repositorio no redistribuye pesos de modelos ni grafos de ComfyUI ejecutables. Su propósito es servir como acompañamiento escrito de un tutorial en vídeo (disponible en Bilibili y YouTube) y de un artículo en DEV.to, donde se muestra el flujo de trabajo paso a paso. Los modelos mencionados (FLUX.2 y los nodos personalizados de ComfyUI) son desarrollos de terceros sobre los que el autor no reclama autoría.
-
-Es relevante ahora porque documenta una técnica concreta de reducción de requisitos de hardware (cuantización Q6) para ejecutar modelos de generación de imagen/vídeo en GPUs con poca VRAM, un problema práctico habitual entre desarrolladores que quieren experimentar con estos modelos sin acceso a hardware de gama alta. La licencia del repositorio es Apache-2.0 y los idiomas declarados son inglés y chino.
+El repositorio es relevante para desarrolladores e investigadores que siguen la serie AI-KSK o que necesitan referencias prácticas sobre ejecución de modelos de imagen y vídeo cuantizados en VRAM reducida. No incluye checkpoints, nodos personalizados ni archivos de pesos: solo un `README.md` y un `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to y serie). No hay información sobre arquitectura, parámetros ni contexto porque no es un modelo entrenado, sino un registro documental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta el uso de FLUX.2, de terceros) |
+| Arquitectura | no disponible (no es un modelo; es documentación de un episodio) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6 (mencionado en el título del episodio, aplicado a FLUX.2) |
+| Tipos de cuantizacion | no disponible (el título menciona Q6 para FLUX.2, pero el repositorio no distribuye pesos) |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
+| Licencia | Apache-2.0 (solo para el contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se incluyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado ni pesos. Es un registro documental de un episodio de la serie AI-KSK que explora el uso de FLUX.2 cuantizado a Q6 dentro de ComfyUI. El autor declara explícitamente que no ha entrenado los modelos de terceros utilizados, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No aplica: el repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que se añade es el registro del episodio: qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar.
 
-La información técnica disponible se limita a la descripción del flujo de trabajo: qué stack se utilizó, cómo se cableó el pipeline y en qué puntos falló. No se publican detalles sobre datos de entrenamiento, número de tokens, técnicas de alineación (RLHF/DPO) ni innovaciones arquitectónicas, porque el repositorio no describe el entrenamiento de ningún modelo.
+No se documentan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste (RLHF, DPO) porque el repositorio no entrena ningún modelo. Tampoco se describen innovaciones técnicas propias más allá de la estructura documental del episodio (notas, enlaces y fotogramas).
 
 ## Capacidades
 
-- El repositorio no es un modelo ejecutable, por lo que no tiene capacidades de inferencia propias.
-- Documenta el uso de FLUX.2 (modelo de terceros) cuantizado a Q6 para generación y edición de imagen/vídeo en ComfyUI.
-- Publica notas del episodio, enlaces y fotogramas fijos resultantes de la ejecución.
-- Incluye un archivo `episode.json` con anclas legibles por máquina (vídeo, acompañamiento en DEV, serie).
-- No incluye grafos de ComfyUI ejecutables ni archivos de pesos.
-- No soporta tool calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
+- Documentación de un flujo de trabajo con ComfyUI y modelos de terceros para imagen y vídeo.
+- Registro de la configuración usada, los puntos de fallo y los fotogramas supervivientes.
+- Publicación de anclas legibles por máquina en `episode.json` (vídeo, companion en DEV.to, serie).
+- Enlaces a tutoriales en Bilibili (chino) y YouTube, y a un artículo companion en DEV.to.
+- No se distribuye ningún grafo ejecutable ni nodos personalizados.
+- No se incluyen pesos, checkpoints ni archivos de modelo.
+- No hay capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes, porque no es un modelo.
 
 ## Casos de uso
 
-- Seguimiento de tutoriales de ComfyUI: un desarrollador puede leer el registro del episodio para entender qué stack se usó y qué problemas surgieron antes de ver el vídeo, ahorrando tiempo de depuración.
-- Reconstrucción de pipelines de baja VRAM: las notas sirven como referencia para quienes quieren reproducir un flujo con FLUX.2 cuantizado a Q6 en GPUs con memoria limitada.
-- Documentación de experimentos fallidos: el repositorio conserva los puntos de fallo en lugar de presentar solo un demo limpio, lo que es útil para aprender de errores ajenos.
-- Comparación de versiones de nodos personalizados: al señalar que la deriva de versiones es la explicación por defecto ante comportamientos distintos, ayuda a diagnosticar discrepancias al reconstruir el flujo.
-- Punto de partida para artículos técnicos: el `episode.json` y el README pueden citarse como anclas en documentación propia sobre cuantización Q6 y ComfyUI.
-- Localización de recursos externos: los enlaces a Bilibili, YouTube y DEV.to permiten acceder al walkthrough completo en inglés y chino para profundizar en el flujo paso a paso.
+- Seguimiento del episodio 122 de AI-KSK: leer el `README.md` y el `episode.json` para localizar el vídeo, el companion en DEV.to y los fotogramas del episodio, y reconstruir el flujo en una instancia propia de ComfyUI.
+- Referencia para reproducir un pipeline de FLUX.2 cuantizado a Q6 en VRAM reducida: usar las notas del episodio como guía de configuración y los puntos de fallo documentados como atajos de depuración.
+- Formación y documentación interna: citar el episodio como caso práctico de ejecución de modelos de imagen y vídeo cuantizados en hardware limitado, con enlaces verificables a los tutoriales.
+- Comparación de stacks de ComfyUI: consultar qué checkpoints y packs de nodos se muestran en el walkthrough para contrastar versiones y detectar deriva de versiones.
+- Archivo de referencia de la serie AI-KSK: mantener el `episode.json` como índice legible por máquina de los episodios y sus recursos asociados.
+- Punto de partida para experimentación con cuantización Q6: usar el episodio como inspiración para probar configuraciones similares en un entorno propio, asumiendo que los resultados dependen del hardware y de las versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio indica explícitamente que no publica benchmarks de tiempo de reloj porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y que un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con este repositorio, porque el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload, y un número sin esos parámetros sería engañoso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el episodio se centra en ejecución en baja VRAM con cuantización Q6, pero no se publican cifras concretas).
+- VRAM estimada para inferencia: no disponible. El título menciona ejecución en VRAM reducida con FLUX.2 cuantizado a Q6, pero no se publican cifras concretas.
 - GPU recomendadas: no disponible.
-- Cabe en consumer GPU: el título del episodio indica que el flujo está pensado para baja VRAM, pero no se especifican modelos de GPU concretos.
-- Opciones de despliegue: ComfyUI con nodos personalizados (según el walkthrough); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles; el autor declara que dependen de GPU, resolución, pasos y offload.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica al repositorio (no hay grafo ejecutable). El episodio muestra ComfyUI y nodos personalizados en el walkthrough.
+- Latencia y throughput estimados: no disponible; la model card descarta publicar números sin parámetros de contexto.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, sino documentación de un episodio, por lo que no hay alternativas comparables en la misma categoría. Los modelos de terceros mencionados (FLUX.2) se rigen por sus propias licencias y condiciones, que no se detallan en la información proporcionada.
+No disponible. El repositorio no es un modelo, sino documentación de un episodio, por lo que no hay alternativas comparables en la misma categoría (parámetros, contexto, rendimiento, licencia y disponibilidad de pesos).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un grafo ejecutable ni pesos, por lo que no puede ejecutarse ni compararse directamente con un entorno local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de los nodos; la deriva de versiones es la explicación por defecto ante comportamientos distintos.
-- Las direcciones de vídeo, drive y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- Los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos de terceros mencionados.
-- El contenido está disponible solo en inglés y chino; no hay versión en castellano.
-- No se publican benchmarks de rendimiento ni requisitos de hardware cuantificados, lo que limita la evaluación objetiva del flujo.
+- No se distribuye ningún grafo, por lo que la página no se puede ejecutar ni comparar con un entorno local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos personalizados; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- Las direcciones de vídeo, disco y espejo se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre solo el contenido del repositorio (notas y fotogramas); los modelos y herramientas comentados son lanzamientos de terceros bajo sus propios términos.
+- El repositorio no redistribuye pesos ni reclama autoría sobre los modelos de terceros.
+- La model card incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; no forma parte del contenido técnico.
+- No hay información sobre sesgos, alucinación, limitaciones de contexto o idioma, porque no es un modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-122-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1D9SQBYEC9/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1D9SqByEc9/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=YnljtAxqnjg
-- Acompañamiento escrito en DEV.to: https://dev.to/ai-ksk/flux2-quantised-to-q6-running-and-editing-on-low-vram-2jeg
-- Plataforma de API opcional 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Companion escrito en DEV.to: https://dev.to/ai-ksk/flux2-quantised-to-q6-running-and-editing-on-low-vram-2jeg
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

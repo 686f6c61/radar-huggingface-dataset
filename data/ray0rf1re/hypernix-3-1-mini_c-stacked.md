@@ -2,57 +2,46 @@
 
 ## Resumen
 
-hyperNix-3.1-mini_c-stacked es un modelo de lenguaje de pequeno tamano (SLM) desarrollado por el usuario ray0rf1re, construido a partir de hyperNix-3.1-mini_c mediante una tecnica de "depth stacking" (duplicacion de capas) y una extension del contexto posicional hasta 2048 tokens. El modelo cuenta con 81.027.584 parametros reales almacenados en safetensors y esta pensado para tareas de chat, segun los tags de la model card. La libreria de referencia es `hypernix`, un framework propio del autor, y se distribuye bajo licencia Apache 2.0.
+hyperNix-3.1-mini_c-stacked es un modelo de lenguaje pequeno (SLM) de 81.027.584 parametros entrenado desde cero por el usuario ray0rf1re, publicado bajo licencia Apache 2.0 en Hugging Face. Se trata de una variante "stacked" del modelo base hyperNix-3.1-mini_c, en la que se ha duplicado la profundidad (depth stacking x2) y se ha extendido la longitud de contexto hasta 2048 tokens mediante escalado NTK de RoPE (theta = 418294), seguido de un ajuste breve de 10 pasos sobre secuencias de chat empaquetadas a 2048 tokens.
 
-El modelo parte de una familia de SLM entrenados desde cero (from-scratch) por el mismo autor. La variante "_c" parece ser una iteracion intermedia dentro de la serie hyperNix 3.1-mini. Sobre esa base se aplico una duplicacion de profundidad (repeticion de capas) y una extension de RoPE con escalado NTK hasta 2048 tokens, seguida de un ajuste breve de 10 pasos sobre secuencias de chat empaquetadas a 2048 tokens. El propio autor advierte que la calidad en contexto largo es limitada.
-
-La relevancia de este modelo es principalmente experimental: documenta un flujo de trabajo de modificacion post-hoc de un SLM (stacking de capas y extension de contexto) con un coste de computo minimo, y sirve como referencia para quienes investigan tecnicas de adaptacion de modelos pequenos sin reentrenamiento completo. No obstante, el modelo tiene cero descargas y cero likes en el momento de la ficha, y no se han publicado benchmarks.
+El modelo emplea una arquitectura transformer con 16 capas, dimension de modelo 512, 8 cabezas de atencion y 2 cabezas KV (GQA), con un vocabulario de 32.000 tokens. Utiliza la libreria propia `hypernix` (no es compatible directamente con transformers de Hugging Face) y un formato de prompt especifico `User: <texto>\nAssistant: <texto>`. Su relevancia radica en ser un ejemplo de modelo from-scratch de muy bajo coste computacional, orientado a experimentacion educativa y despliegue en entornos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (BrewerModel, framework hypernix) |
+| Arquitectura | Transformer (decoder-only), depth-stacked x2 sobre hyperNix-3.1-mini_c |
 | Parametros totales | 81.027.584 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Capas | 16 |
-| d_model | 512 |
-| Cabezas de atencion | 8 |
-| Cabezas KV | 2 (GQA) |
-| RoPE theta | 418294 |
-| Vocabulario | 32000 |
-| Modelo base | hyperNix-3.1-mini_c |
-| Tamano del repo | 0.3 GB |
+| Formato de pesos | safetensors (lm_head atado, no almacenado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con 16 capas, dimension de modelo 512, 8 cabezas de atencion y 2 cabezas KV (atencion con query grouping, GQA), con un vocabulario de 32000 tokens. El lm_head esta atado (tied) a los embeddings y no se almacena por separado en el checkpoint, lo que explica que la carga requiera `strict=False`. La construccion parte de hyperNix-3.1-mini_c: se aplico un "depth stacking" x2 (repeticion de capas) para aumentar la profundidad, y se extendio RoPE a 2048 tokens mediante escalado NTK del theta (418294). Posteriormente se realizo un "healing" breve de 10 pasos sobre secuencias de chat empaquetadas a 2048 tokens.
+La arquitectura es un transformer decoder-only con 16 capas, d_model = 512, 8 cabezas de atencion y 2 cabezas KV (GQA), vocabulario de 32.000 tokens y RoPE con theta = 418294. El proceso de construccion parte del modelo base hyperNix-3.1-mini_c, al que se aplica depth stacking x2 (repeticion de capas) para duplicar la profundidad, y se extiende el contexto a 2048 tokens mediante escalado NTK de RoPE. Posteriormente se realiza un ajuste ("healing") de 10 pasos sobre secuencias de chat empaquetadas a 2048 tokens.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset, ni si hubo fases de RLHF o DPO. El autor indica explicitamente que las capas adicionales aportan profundidad y que el contexto extendido proviene de `max_seq_len`/`rope_theta` mas el run de healing, por lo que la calidad en rangos largos esta limitada. El formato de prompt es `User: <text>\nAssistant: <text>`, con EOS como terminador de turno.
+No se especifica el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El propio autor advierte que la calidad en contexto largo es limitada, ya que la extension de contexto procede del max_seq_len y rope_theta junto con el breve ajuste de healing, no de un entrenamiento extensivo a esa longitud. La libreria de inferencia es `hypernix` (clase `BrewerModel` con `BrewerConfig`), no estandar de Hugging Face.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat con el esquema `User:`/`Assistant:`.
-- Modelo de tipo SLM orientado a tareas de chat de proposito general, segun los tags de la model card.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto en formato de chat con el esquema `User: <texto>\nAssistant: <texto>` (EOS termina el turno).
+- Razonamiento basico y conversacion multi-turno de corta longitud (hasta 2048 tokens).
+- Capacidad multilingue: no disponible (no se especifican idiomas).
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Contexto de 2048 tokens, adecuado para conversaciones cortas y prompts de una sola interaccion.
+- Capacidades de vision, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de chatbots ligeros: el modelo puede gestionar conversaciones de pocos turnos con el formato `User:`/`Assistant:` y un contexto de 2048 tokens, suficiente para dialogos acotados en entornos de desarrollo.
-- Experimentacion con tecnicas de modificacion de SLM: sirve como caso de estudio reproducible de depth stacking y extension de RoPE con healing breve, util para investigadores que quieran replicar el flujo con el framework `hypernix`.
-- Generacion de texto en dispositivos con recursos muy limitados: con 81M de parametros y un repo de 0.3 GB, puede ejecutarse en CPU o en GPUs de gama baja para tareas de generacion corta.
-- Educacion y demos de inferencia local: su tamano reducido permite cargarlo en cuadernos y entornos docentes para ilustrar el funcionamiento de un transformer decoder-only con GQA.
-- Pruebas de integracion del framework hypernix: valido para verificar el pipeline de carga (`BrewerModel` + `load_file` con `strict=False`) y el formato de prompt en aplicaciones propias.
-- Base para fine-tuning ligero: al estar bajo Apache 2.0 y tener un checkpoint pequeno, puede servir como punto de partida para ajustes especificos de dominio con coste minimo.
+- Experimentacion educativa con modelos from-scratch: permite estudiar el efecto del depth stacking y del escalado NTK de RoPE en un modelo de 81 M de parametros, cargandolo via `hypernix` y safetensors en una GPU de gama baja.
+- Prototipado rapido de chatbots de dominio acotado: el formato de prompt `User:/Assistant:` y el contexto de 2048 tokens permiten construir dialogos sencillos para pruebas de concepto en entornos de desarrollo.
+- Investigacion sobre tecnicas de extension de contexto: el modelo sirve como banco de pruebas para comparar el impacto de NTK scaling y healing runs frente al modelo base hyperNix-3.1-mini_c.
+- Inferencia en dispositivos con recursos muy limitados: con 81 M de parametros y 0,3 GB de repo, es viable ejecutarlo en CPU o en GPUs consumer de gama entrada para tareas de generacion de texto corto.
+- Generacion de datos sinteticos de bajo coste: puede emplearse para producir textos de entrenamiento o aumentacion de datasets en pipelines academicos donde el coste computacional es critico.
+- Evaluacion comparativa de librerias de inferencia: al no usar transformers, permite probar la integracion de la libreria `hypernix` en pipelines propios y medir latencias en hardware modesto.
 
 ## Benchmarks y rendimiento
 
@@ -60,36 +49,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (81M de parametros, ~324 MB de pesos) y en torno a 0.5-1 GB considerando overhead de activaciones y cache KV para 2048 tokens.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada; el modelo cabe holgadamente en GPUs integradas y en CPU.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: el modelo requiere la libreria `hypernix` (framework propio del autor) para cargar `BrewerModel`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y el formato safetensors con lm_head atado complica la conversion directa a GGUF sin trabajo adicional.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB en FP32 (81 M de parametros), inferior a 0,2 GB en FP16/BF16; cuantizaciones no documentadas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien viable en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: la libreria propia `hypernix` (`BrewerModel` + `BrewerConfig` + `safetensors.torch.load_file`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| hyperNix-3.1-mini_c-stacked | 81M | 2048 | Apache 2.0 | Hugging Face (0 descargas) |
-| hyperNix-3.1-mini_c (base) | no disponible | no disponible | no disponible | Hugging Face |
-| HyperNix.3-mini | no disponible | no disponible | no disponible | Hugging Face |
-| hypernix-3.1-mini (Compactbot) | no disponible | no disponible | no disponible | Hugging Face |
+| hyperNix-3.1-mini_c-stacked | 81 M | 2048 | Apache 2.0 | Hugging Face (libreria hypernix) |
+| hyperNix-3.1-mini_c (base) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| SmolLM-135M | 135 M | 2048 | Apache 2.0 | Hugging Face (transformers) |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache 2.0 | Hugging Face (transformers) |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la informacion proporcionada. La comparativa se limita a la disponibilidad y a la relacion de derivacion entre los checkpoints de la misma familia.
+Los modelos comparables de la misma categoria (SLM sub-1B) suelen ofrecer soporte nativo en transformers, tokenizadores estandar y benchmarks publicados, mientras que hyperNix-3.1-mini_c-stacked depende de una libreria propia y carece de evaluaciones publicadas.
 
 ## Limitaciones y advertencias
 
-- Calidad en contexto largo limitada: el propio autor advierte que la extension a 2048 tokens se logro con RoPE NTK y solo 10 pasos de healing, por lo que el rendimiento en rangos largos no esta garantizado.
-- Riesgo de alucinacion: al ser un SLM de 81M de parametros entrenado desde cero, la coherencia factual y la robustez seran limitadas en comparacion con modelos mayores.
-- Sesgos conocidos: no disponible; no se documenta evaluacion de sesgos.
-- Idiomas: no se declaran idiomas soportados, por lo que no se puede asumir un rendimiento multilingue fiable.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo depende de la libreria `hypernix` para su carga, cuyo estado de mantenimiento y licencia no se detalla en la informacion disponible.
-- Caveat de produccion: cero descargas y cero likes, sin benchmarks ni evaluaciones publicadas; no es recomendable para despliegues en produccion sin una evaluacion propia previa.
-- Carga no estandar: el lm_head atado y la necesidad de `strict=False` implican que las herramientas de conversion e inferencia habituales pueden no funcionar sin adaptaciones.
+- Calidad en contexto largo limitada: el propio autor advierte que la extension a 2048 tokens proviene de max_seq_len/rope_theta y un healing de solo 10 pasos, no de entrenamiento extensivo.
+- Riesgo de alucinacion elevado por el tamano reducido (81 M de parametros) y la ausencia de datos de evaluacion.
+- Sesgos conocidos: no disponibles; al ser un modelo from-scratch sin documentacion de dataset, no se puede evaluar su sesgo.
+- Idiomas soportados no documentados; el formato de prompt esta en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y de soporte en herramientas estandar supone un riesgo para produccion.
+- Compatibilidad limitada: requiere la libreria `hypernix` y no es directamente cargable con transformers, vLLM, llama.cpp ni Ollama.
+- `lm_head` atado y no almacenado: es necesario cargar con `strict=False` y asegurar el atado correcto.
+- Modelo con muy pocas descargas (34) y sin likes: ecosistema y validacion comunitaria practicamente inexistentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ray0rf1re/hyperNix-3.1-mini_c-stacked
-- Modelo base hyperNix-3.1-mini_c: no disponible enlace directo
-- HyperNix.3-mini (ray0rf1re): https://huggingface.co/ray0rf1re/HyperNix.3-mini
-- hypernix-3.1-mini (Compactbot): https://huggingface.co/Compactbot/hypernix-3.1-mini
+- Modelo base: https://huggingface.co/ray0rf1re/hyperNix-3.1-mini_c
+- Space del autor (banner): https://huggingface.co/spaces/ray0rf1re/HyperNix

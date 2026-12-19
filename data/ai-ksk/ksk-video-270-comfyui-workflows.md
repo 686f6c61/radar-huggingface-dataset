@@ -2,96 +2,87 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-270-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de acompanamiento de un tutorial en video sobre flujos de trabajo (workflows) de ComfyUI para el modelo de generacion de imagenes Ideogram 4. El autor, AI-KSK, publica aqui la referencia al episodio 270 de su serie de videos, en el que compara dos configuraciones: una variante acelerada con TurboTime de 8 pasos (la portada menciona incluso 2 pasos) pensada para iteracion rapida, y un grafo no acelerado destinado a la imagen final entregada.
+AI-KSK/ksk-video-270-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como parte del episodio 270 de la serie AI-KSK. Contiene dos grafos orientados a la generacion de imagenes con Ideogram 4: uno con aceleracion TurboTime de 8 pasos, pensado para iteracion rapida, y otro sin acelerar, destinado a la imagen final entregada. El repositorio no incluye pesos de modelo ni JSON de workflow adicionales; solo los grafos exportados y seis imagenes de portada.
 
-El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no incluye pesos de modelo ni, segun la propia model card, los archivos JSON de los workflows. Su funcion es documental y de enlace: apunta a los videos originales en Bilibili y YouTube, a los flujos alojados en la plataforma RunningHub, a una coleccion en Quark y a espejos de los workflows en ModelScope y Civitai.
+El valor del repositorio reside en la configuracion concreta de nodos (106 en total, con 6 cargadores de LoRA, nodos de extraccion JSON, conversiones numericas y expresiones matematicas) y en el registro de los ajustes que se ejecutaron realmente. Los modelos subyacentes son de terceros: Ideogram 4 (modelo de imagen), la familia FLUX (VAE) y Qwen3-VL 8B en cuantizacion fp8, entre otros.
 
-Por tanto, esta ficha describe un artefacto de contenido educativo y no un modelo entrenado. No hay parametros, arquitectura de red ni datos de entrenamiento propios que evaluar; el interes tecnico esta en el uso de tecnicas de aceleracion (destilacion de pasos tipo TurboTime) aplicadas a Ideogram 4 dentro de ComfyUI. La licencia figura como "other" y el idioma declarado es el ingles.
+Es relevante ahora porque documenta una ruta practica de aceleracion (TurboTime) frente a una ruta de calidad final sobre la misma pila de modelos, algo util para quienes montan pipelines de generacion de imagen en ComfyUI y necesitan equilibrar coste de iteracion y calidad de salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows de ComfyUI para Ideogram 4; no contiene pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos del repositorio) |
-| Licencia | other |
-| Formato de pesos | no disponible (no se distribuyen pesos; la model card indica que no se incluye el JSON de los workflows) |
+| Arquitectura | No disponible (repositorio de workflows sobre modelos de difusion de terceros: Ideogram 4 y familia FLUX) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp8 scaled (referenciado en los nombres de fichero de los pesos) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | other (contenidos del repositorio: Apache-2.0; modelos referenciados: terminos propios de terceros) |
+| Formato de pesos | safetensors (pesos de terceros referenciados, no redistribuidos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre arquitectura de red ni sobre entrenamiento, porque el repositorio no aloja un modelo. El contenido tecnico se refiere a Ideogram 4, un modelo de generacion de imagenes texto-a-imagen de terceros, y a su ejecucion dentro de ComfyUI mediante grafos de nodos. La aportacion del repositorio es la comparacion entre un flujo acelerado (TurboTime, 8 pasos, con mencion a configuraciones de hasta 2 pasos) y un flujo no acelerado para la imagen final.
+El repositorio no contiene un modelo entrenado por AI-KSK. Se trata de dos grafos de ComfyUI que orquestan modelos de generacion de imagen de terceros: Ideogram 4 (con variantes `ideogram4_fp8_scaled.safetensors` e `ideogram4_unconditional_fp8_scaled.safetensors`), el VAE `flux2-vae.safetensors`, el adaptador `ideogram_4_turbotime_v1.safetensors`, el modelo `qwen3vl_8b_fp8_scaled.safetensors` (presumiblemente como codificador de texto/vision) y un LoRA de estilo `vintage-anime-ideogram_v3.safetensors`.
 
-La aceleracion por destilacion de pasos (el enfoque que sugiere el termino TurboTime) reduce el numero de evaluaciones del modelo de difusion necesarias por imagen, a costa de cierta perdida de calidad o detalle frente al muestreo completo. La model card no aporta cifras de pasos, scheduler, CFG ni sampler concretos, ni datos sobre el dataset o el proceso de entrenamiento de Ideogram 4. No hay innovaciones tecnicas documentadas por el autor mas alla de la propia comparativa de flujos.
+El grafo principal tiene 51 nodos y el grafo acelerado 55. La composicion de nodos incluye 26 `MarkdownNote`, 13 `JsonExtractString`, 11 `ComfyNumberConvert`, 6 `LoraLoaderModelOnly`, 4 `PrimitiveInt` y 4 `ComfyMathExpression`. No hay datos sobre entrenamiento, dataset, RLHF ni innovaciones de arquitectura propias, ya que el autor no entrena los modelos base. La innovacion practica es la propia configuracion: una ruta TurboTime de 8 pasos (el titulo menciona incluso 2 pasos) para iteracion y una ruta sin acelerar para la imagen final.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen mediante Ideogram 4 ejecutado en ComfyUI (capacidad del modelo subyacente, no del repositorio).
-- Comparacion de dos configuraciones de inferencia: acelerada (TurboTime, 8 pasos, mencion a 2 pasos) y no acelerada para la salida final.
-- Referencia a flujos de trabajo publicados en RunningHub (version China e internacional) y a espejos en ModelScope y Civitai.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idioma declarado: en).
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el ambito es generacion de imagenes.
+- Generacion de imagenes a partir de texto (text-to-image) mediante Ideogram 4 en ComfyUI.
+- Aceleracion de inferencia con el adaptador TurboTime (`ideogram_4_turbotime_v1.safetensors`), con configuracion de 8 pasos y referencia a 2 pasos en el titulo.
+- Carga y combinacion de LoRA de estilo (por ejemplo, `vintage-anime-ideogram_v3.safetensors`) sin recablear el grafo, gracias a los 6 nodos `LoraLoaderModelOnly`.
+- Extraccion y manipulacion de parametros dentro del grafo mediante nodos `JsonExtractString`, `ComfyNumberConvert` y `ComfyMathExpression`.
+- Ejecucion por etapas con nodos de previsualizacion intermedios, segun el procedimiento descrito en la model card.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni multilingue mas alla del ingles declarado.
 
 ## Casos de uso
 
-- Iteracion rapida de prompts de imagen: usar el grafo TurboTime de 8 pasos para generar borradores con menor coste computacional y ajustar la descripcion antes de lanzar la version final.
-- Produccion de imagen final de calidad: emplear el grafo no acelerado para la entrega definitiva, reservando el flujo acelerado solo para exploracion.
-- Aprendizaje de ComfyUI: seguir el tutorial para entender como se estructuran grafos con nodos de aceleracion y comparar resultados entre configuraciones.
-- Evaluacion de tecnicas de destilacion de pasos: medir la diferencia cualitativa entre 8 pasos acelerados y muestreo completo sobre un mismo prompt.
-- Reproduccion de un caso de estudio: recrear los flujos en RunningHub a partir de los enlaces proporcionados para verificar el comportamiento descrito en el video.
-- Documentacion interna de pipelines de imagen: tomar la comparativa como referencia al decidir si incorporar aceleracion en un flujo de generacion de imagenes en produccion.
-- Formacion de equipos: usar el material como ejemplo practico de compromiso entre velocidad y calidad en difusion.
+- Iteracion rapida de prompts: usar el grafo TurboTime de 8 pasos para explorar variaciones de prompt y semilla con un coste de computo bajo antes de lanzar la renderizacion final.
+- Renderizado final de calidad: ejecutar el grafo sin acelerar una vez fijado el prompt y la semilla, para obtener la imagen entregada con la configuracion completa.
+- Integracion de estilos personalizados: sustituir el LoRA `vintage-anime-ideogram_v3.safetensors` por otro adaptador en los nodos `LoraLoaderModelOnly` para cambiar el estilo sin modificar la topologia del grafo.
+- Reproduccion de resultados: cargar la semilla registrada y los mismos pesos con nombres exactos para reproducir la ejecucion documentada en las seis imagenes de portada.
+- Diagnostico de fallos en pipelines ComfyUI: reejecutar solo la etapa que falla aprovechando que los grafos estan encadenados y que la model card documenta que re-renderizar todo oculta que etapa se rompio.
+- Despliegue en plataformas gestionadas: las copias en RunningHub permiten ejecutar los mismos grafos sin montar el entorno local de ComfyUI.
+- Base para tutoriales y formacion: los grafos exportados con su disposicion original de nodos sirven como material didactico para explicar la diferencia entre una ruta acelerada y una ruta de calidad final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, tiempos por imagen ni comparativas numericas) entre el flujo acelerado y el no acelerado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ninguna medicion de tiempo de ejecucion (wall-clock) porque depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende de Ideogram 4 y de la configuracion de ComfyUI, no documentada en el repositorio).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI como entorno de ejecucion de los grafos; los flujos tambien se pueden ejecutar en la plataforma RunningHub segun los enlaces de la model card.
-- Latencia y throughput estimados: no disponible; la unica indicacion cualitativa es que la variante TurboTime de 8 pasos esta pensada para iteracion mas rapida que el flujo no acelerado.
+- VRAM estimada para inferencia: no disponible. Depende de los modelos de terceros referenciados (Ideogram 4 en fp8, VAE FLUX, Qwen3-VL 8B en fp8) y de la resolucion y el offload configurados.
+- GPU recomendadas: no disponible. La model card no especifica GPU concretas.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; el uso de pesos en fp8 scaled sugiere que el autor ejecuto en hardware con soporte de fp8, pero no se confirma el modelo de GPU.
+- Opciones de despliegue: ComfyUI (build reciente) con las extensiones ComfyUI-KJNodes y ComfyMath/JSON extract nodes; copias ejecutables en RunningHub.
+- Latencia y throughput estimados: no disponible. La model card descarta publicar cifras sin los parametros de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-| Aspecto | AI-KSK/ksk-video-270-comfyui-workflows | Repositorios de workflows ComfyUI tipicos | Modelos de imagen publicados (p. ej. familia Ideogram) |
-|---|---|---|---|
-| Tipo de artefacto | Repositorio documental de tutorial | Grafos JSON y assets | Pesos del modelo |
-| Parametros | no disponible | no aplica | no disponible en esta informacion |
-| Contexto | no disponible | no aplica | no disponible |
-| Licencia | other | variable | no disponible |
-| Disponibilidad | Enlaces a videos, RunningHub, ModelScope, Civitai | Variable | no disponible |
-
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas concretas.
+No disponible. El repositorio no es un modelo comparable con otros modelos de lenguaje o de imagen; es un conjunto de grafos de ComfyUI sobre modelos de terceros. Como referencia de categoria, se podrian comparar los propios modelos base (Ideogram 4 frente a otras familias de generacion de imagen), pero la informacion proporcionada no incluye datos de rendimiento de esos modelos.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni los archivos JSON de los workflows, segun declara la propia model card; su valor es exclusivamente de referencia y enlace.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validacion por parte de la comunidad.
-- La licencia "other" no especifica terminos; es necesario consultar las condiciones del autor antes de cualquier uso comercial.
-- Los enlaces de RunningHub y de la plataforma 88API son de afiliado y pueden generar comision al autor, segun se declara en la model card.
-- El material esta en ingles y vinculado a plataformas externas (Bilibili, RunningHub, Quark) cuya disponibilidad puede variar por region.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones del modelo subyacente (Ideogram 4) en la informacion proporcionada.
-- Cualquier evaluacion de calidad o rendimiento debe hacerse sobre Ideogram 4 y ComfyUI, no sobre este repositorio.
+- Los grafos resuelven los pesos por nombre de fichero exacto; si los ficheros se renombran o se colocan en otra subcarpeta, los cargadores fallan, de forma silenciosa o ruidosa segun el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; la model card recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- La model card advierte de que no se incluye el JSON de workflow ("No workflow JSON shipped") pese a que el repositorio contiene dos ficheros de workflow; conviene verificar el contenido real del repositorio antes de usarlo.
+- Los modelos referenciados son de terceros y se rigen por sus propios terminos; el repositorio no redistribuye pesos, por lo que el usuario debe obtenerlos por su cuenta.
+- La licencia del repositorio es "other" en los metadatos de Hugging Face, mientras que la model card declara Apache-2.0 para los contenidos propios (grafos y notas); hay que revisar la discrepancia antes de un uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso comunitario.
+- El idioma declarado es solo ingles; no hay soporte multilingue documentado.
+- La model card incluye un enlace de afiliado (88API) con divulgacion de comision; no afecta al contenido tecnico pero conviene tenerlo en cuenta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-270-comfyui-workflows
-- Tutorial original en Bilibili: https://www.bilibili.com/video/BV1XV7v6wEtS/
-- Tutorial original en YouTube: https://youtu.be/GdOw18pB1vc
-- RunningHub (China): https://www.runninghub.cn/post/2070104035256000514/?inviteCode=rh-v1111
-- RunningHub (internacional): https://www.runninghub.ai/post/2072998806071058432?inviteCode=rh-v1111
-- Flujo 8 pasos: https://www.runninghub.ai/post/2070104035256000514/?inviteCode=rh-v1111
-- Flujo final: https://www.runninghub.ai/post/2070104029690159105/?inviteCode=rh-v1111
-- Coleccion Quark del autor: https://pan.quark.cn/s/f164655b23f4?pwd=HE1X
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-270-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1XV7v6wEtS/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=GdOw18pB1vc
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2070104029690159105?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2070104035256000514?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072998806071058432?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/f164655b23f4
 - Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-270-comfyui-workflows
 - Civitai, Ideogram 4 Text-to-Image Optimal (episodio 270): https://civitai.com/models/3051782
 - Civitai, Ideogram 4 Text-to-Image 8-Step Accelerated (episodio 270): https://civitai.com/models/3051783
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

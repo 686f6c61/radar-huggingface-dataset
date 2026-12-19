@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "alexdev404/cutlery-act-combined",
+  "slug": "alexdev404-cutlery-act-combined",
+  "author": "alexdev404",
+  "url": "https://huggingface.co/alexdev404/cutlery-act-combined",
+  "created_at": "2026-12-19T19:16:29.000Z",
+  "updated_at": "2026-12-19T19:16:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "act",
+    "dataset:alexdev404/cutlery-combined",
+    "arxiv:2304.13705",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51673736,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206732536,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "\"What if forks were spoons? Cutlery.ai.\" ⁠ ⁠ NYC ...",
+      "url": "http://go/v1/AYqwITeEgNK4aybZWAG66Xm0zRl5qYLHeAB4-tdriowkXZw3iW4m7lHeBCs-X_9J8_vhxDH2tGEvbol20ntzq1LRazpia1pE_O09F7Hwo1nR5pqgONtU8pg62MRYbx2qbeJ-h-0_aPL8L7kRJ9rMoxDF8gdI3tWBB9a97T_kXE-HMur3pNNCVR_ARVW149wAy2T7aQAGbq_otAk",
+      "snippet": "Create an account or log in to Instagram - Share what you're into with the people who get you."
+    }
+  ]
+}

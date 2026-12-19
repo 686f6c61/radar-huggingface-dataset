@@ -5,7 +5,7 @@
   "author": "qualcomm",
   "url": "https://huggingface.co/qualcomm/TrOCR",
   "created_at": "2024-02-25T22:49:56.000Z",
-  "updated_at": "2026-12-16T00:50:43.000Z",
+  "updated_at": "2026-12-18T23:54:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 17,
-  "downloads_30d": 428,
+  "downloads_30d": 429,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,23 +46,23 @@
     },
     {
       "title": "Qualcomm - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Qualcomm",
+      "url": "https://en.m.wikipedia.org/wiki/Qualcomm",
       "snippet": "Qualcomm Incorporated (/ ˈkwɒlkɒm /) [2] is an American multinational technology corporation headquartered in San Diego, …Read more"
+    },
+    {
+      "title": "Qualcomm — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm est une entreprise américaine active dans le domaine de la technologie mobile. Elle est spécialisée dans la conception …Read more"
     },
     {
       "title": "About Qualcomm | Company Information & History | Qualcomm",
       "url": "https://www.qualcomm.com/company",
-      "snippet": "Qualcomm is a company of inventors with diverse skills and backgrounds, who are driven to improve communication around the …Read more"
+      "snippet": "Review Qualcomm's corporate history, values, and history of innovation. Qualcomm helps transform industries, create new …Read more"
     },
     {
-      "title": "Qualcomm - Wikipedia",
-      "url": "https://it.wikipedia.org/wiki/Qualcomm",
-      "snippet": "Qualcomm è una società statunitense di ricerca e sviluppo nel campo delle telecomunicazioni con sede a San Diego, in California …Read more"
-    },
-    {
-      "title": "My Account - Qualcomm",
-      "url": "https://myaccount.qualcomm.com/login",
-      "snippet": "Qualcomm ID With a Qualcomm ID, you can access product information, such as documentation, tools, software, support …Read more"
+      "title": "Qualcomm® Software Center",
+      "url": "https://softwarecenter.qualcomm.com/",
+      "snippet": "Qualcomm Technologies, Inc., a wholly-owned subsidiary of Qualcomm Incorporated, operates, along with its subsidiaries, …Read more"
     }
   ]
 }

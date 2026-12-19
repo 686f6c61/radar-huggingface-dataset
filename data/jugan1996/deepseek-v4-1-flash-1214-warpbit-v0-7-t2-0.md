@@ -2,95 +2,110 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-WarpBit-v0.7-T2.0 es un checkpoint cuantizado de forma agresiva del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario Jugan1996. Se trata de una cuantizacion "data-free" (sin conjunto de calibracion ni destilacion KL) que aplica el formato propietario WarpBit v0.7 para comprimir un modelo MoE de aproximadamente 763.000 millones de parametros totales desde 475,2 GiB en su formato nativo MXFP4+MXFP8 hasta 134,798 GiB de pesos en GPU, mas 97,278 GiB de memoria Engram en CPU.
+DeepSeek-V4.1-Flash-1214-WarpBit-v0.7-T2.0 es una cuantización de 2 bits por peso (2,0031 b/w) del modelo base DeepSeek-V4.1-Flash-1214 (763B parámetros, arquitectura MoE de 40 capas y 288 expertos), publicada por el usuario Jugan1996 sobre el runtime WarpBit v0.7 de Lishu-Technologies. El objetivo es reducir el peso del backbone en GPU de 276,1 GiB (formato nativo MXFP4+MXFP8) a 134,80 GiB, y trasladar la memoria Engram de 204B de 188,8 GiB a 97,28 GiB en INT4-G64 mapeada en `/dev/shm` de CPU, sin ocupar VRAM.
 
-El modelo base combina 40 capas de expertos MoE con 384 expertos y top-6 de enrutamiento, tres cabezas MTP (multi-token prediction) y unos 204.000 millones de parametros de memoria Engram. La innovacion principal de esta ficha es la cuantizacion a ~2 bits por peso en los expertos enrutados, con rotacion ortogonal Rand-Sign H_128 y TCQ de 1024 estados con escala FP16 por fila, lo que permite ejecutar un modelo de esta escala en una unica GPU H200 de 141 GB o en configuraciones multi-GPU de gama profesional.
+La cuantización es data-free y el checkpoint se distribuye en safetensors con licencia MIT, aunque el runtime necesario (WarpBit v0.7) tiene licencia AGPL-3.0 con opción comercial. La relevancia práctica es que permite ejecutar un modelo MoE de 763B en clústeres multi-GPU moderados (2x80/96 GiB, 4x48 GiB u 8x64 GiB) y en aceleradores domésticos (Hygon DCU, Huawei Ascend, MetaX, Iluvatar, Moore Threads, Enflame), algo inviable con el formato nativo.
 
-Es relevante ahora porque demuestra que un MoE de casi 800.000 millones de parametros puede caber en hardware de centro de datos de una o dos GPU mediante cuantizacion extrema, a costa de una perdida de calidad medible (SQNR de 11,11 dB en expertos). El runtime de inferencia es open source, pero el cuantizador es cerrado.
+El checkpoint tiene un problema conocido: falta el tensor `layers.29.ffn.experts.w3.f2_sc_row` (1,77 MiB de 232,09 GiB), omitido en un límite de reanudación durante la conversión; el runtime aplica un fallback determinista de escala de fila por experto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deepseek_v41) con 40 capas, 384 expertos enrutados top-6, 3 cabezas MTP y memoria Engram |
-| Parametros totales | ~763B (~557B MoE 40L x 384E top-6 + 3x MTP + ~204B Engram) |
+| Arquitectura | Transformer MoE (deepseek_v41), 40 capas, 288 expertos |
+| Parametros totales | 763B (backbone) + 204B (Engram) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | WarpBit v0.7: ~2,00 b/w en expertos enrutados (int32 empaquetado), WarpBit-H4 4,125 b/w en atencion/shared experts/vision/aligner/LM head/embeddings, INT4-G64 4,25 b/w en Engram; BF16/FP32 sin perdida en routers, norms, hyper-connections y gates |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (repo de 249,2 GB), mas shards CPU `mmap` para Engram (`engram_cpu_shards/`) |
+| Tipos de cuantizacion | WarpBit v0.7 T2.0: 2,0031 b/w @ K=5120, 2,0104 b/w @ K=1536; Engram en INT4-G64 |
+| Idiomas soportados | no disponible (la model card muestra salidas en inglés, chino y Python) |
+| Licencia | MIT (pesos); runtime AGPL-3.0 / comercial |
+| Formato de pesos | safetensors (249,2 GB de repo) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Huella GPU | 134,80 GiB (sin KV cache ni activaciones) |
+| Huella CPU (Engram) | 97,28 GiB en `/dev/shm` mmap, 0 GiB VRAM |
+| RAM de host requerida | >= 110 GiB para `/dev/shm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de tipo DeepSeek V4.1 con 40 capas, 384 expertos enrutados con top-6, tres cabezas de prediccion multi-token (MTP 0-2) y una memoria Engram de ~204.000 millones de parametros distribuida en `layers.1` y `layers.14`. El checkpoint nativo ocupa 475,2 GiB en MXFP4+MXFP8 (276,1 GiB de backbone MoE y 188,8 GiB de Engram).
+El modelo base es un transformer MoE de 40 capas con 288 expertos y un módulo Engram de 204B parámetros. La cuantización WarpBit v0.7 T2.0 es data-free (no requiere calibración con dataset) y comprime el backbone a ~2 bits por peso, mientras que el Engram se almacena en INT4 con grupo de 64 y se mapea en memoria de CPU vía `/dev/shm`, liberando por completo la VRAM para esa parte.
 
-La cuantizacion WarpBit v0.7 se aplica sin datos de calibracion ni destilacion KL, con un cuantizador cerrado. En los expertos enrutados usa una rotacion ortogonal de soporte completo Rand-Sign H_128 (`R = diag(s_v7) @ H_128`) en una sola pasada FWHT de 7 etapas, TCQ de 1024 estados sin `s0` y escala FP16 por fila (`sc_row`), lo que da una tasa efectiva de 2,0031 b/w para K=5120 y 2,0104 b/w para K=1536, con SQNR de 11,11 dB. Atencion, expertos compartidos, vision, aligner, LM head y embeddings usan WarpBit-H4 (4,125 b/w efectivos, rotacion H_128, H4-QR sin rotar para `embed.weight`) con SQNR de 19,861 dB. La memoria Engram se cuantiza a INT4-G64 (4,25 b/w, SQNR 19,717 dB) y se reparte en 24 shards `mmap` en CPU de ~4,05 GiB cada uno, con 0 GiB de VRAM. Routers, norms, hyper-connections y gates permanecen en BF16/FP32 sin perdida. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
+El runtime WarpBit v0.7 implementa kernels de expert parallelism (`warpbit.v7_ep`) con soporte para CUDA, ROCm/HIP y pilas nativas de aceleradores domésticos (Ascend C, MACA, MUSA, Triton-GCU). Los checkpoints son agnósticos al hardware: los mismos pesos cuantizados se ejecutan sin recuantizar en distintas plataformas (verificado con Qwen3-8B WT2, delta de PPL < 0,003 entre MetaX, Moore Threads, Enflame y NVIDIA). No se dispone de información sobre datos de entrenamiento, RLHF/DPO ni innovaciones del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base DeepSeek-V4.1-Flash-1214; no se documentan capacidades especificas en la informacion disponible.
-- Prediccion multi-token mediante tres cabezas MTP, lo que habilita decodificacion especulativa nativa en el backbone.
-- Memoria Engram de ~204.000 millones de parametros con acceso desde CPU, pensada para ampliar conocimiento sin consumir VRAM.
-- Componentes de vision y aligner presentes en el checkpoint (cuantizados a WarpBit-H4), lo que sugiere soporte multimodal heredado del base, aunque no se detalla en la model card.
-- Soporte de tool calling, agentes, capacidades multilingues y modo thinking: no disponible en la informacion proporcionada.
-- Ejecucion en CUDA y ROCm/HIP mediante el runtime WarpBit, con kernels especificos para MoE de ~2 bits y rotacion RandSign-H128.
+- Generación de texto conversacional (pipeline `text-generation`).
+- Generación de código: la model card muestra una implementación correcta de Fibonacci en Python.
+- Razonamiento técnico en inglés y chino (ejemplos de explicación de MoE en ambos idiomas).
+- Salidas coherentes verificadas en 8x Hygon DCU con 0 NaN.
+- Capacidades multilingües: no disponibles de forma explícita; solo se evidencian inglés y chino.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Inferencia de un MoE de ~763B en una unica H200 de 141 GB: el checkpoint T2.0 ocupa 134,798 GiB en GPU, por lo que cabe en una sola tarjeta de 141 GB con el Engram en CPU, evitando el coste de un cluster multi-nodo para servir un modelo de esta escala.
-- Despliegue en configuraciones de 2x H100/A100 80 GB o 2x RTX PRO 6000 96 GB: el reparto de ~16,8 GiB por tarjeta en 8x Hygon DCU 64 GB o la distribucion en dos GPU de 80 GB permite servir el modelo en infraestructura de gama profesional con tensor parallelism.
-- Investigacion sobre cuantizacion extrema de MoE: el checkpoint sirve como referencia reproducible de cuantizacion data-free a ~2 b/w con metricas SQNR publicadas (11,11 dB expertos, 19,861 dB H4, 19,717 dB Engram) para comparar con tecnicas como GPTQ, AWQ o MXFP4 nativo.
-- Evaluacion de decodificacion especulativa con MTP: las tres cabezas MTP incluidas en el checkpoint permiten medir aceleracion de generacion en el runtime WarpBit frente a decodificacion autoregresiva estandar.
-- Servicio de generacion de texto de alta capacidad en entornos con restricciones de HBM: la reduccion de ~11% en huella de pesos y ancho de banda HBM respecto a WarpBit v0.6 hace viable el despliegue en GPUs con menos memoria que las requeridas por el checkpoint nativo de 475,2 GiB.
-- Prototipado de pipelines con memoria Engram en CPU: los 24 shards `mmap` de 97,278 GiB permiten experimentar con recuperacion de conocimiento desde CPU sin penalizar la VRAM disponible para el backbone.
-- Benchmarking de kernels CUDA/ROCm para pesos de 2 bits: el repositorio WarpBit incluye kernels v0.7 RandSign-H128 y MoE zero-s0, utiles para validar rendimiento en NVIDIA y AMD/HIP.
+- Inferencia de un MoE de 763B en clústeres pequeños: con 134,80 GiB de pesos, el modelo cabe en 2x80/96 GiB o 4x48 GiB, permitiendo servir un modelo de frontera sin acceso a nodos de 8xH100.
+- Despliegue en aceleradores domésticos: los checkpoints WarpBit son agnósticos al hardware, por lo que el mismo checkpoint se ejecuta en Hygon DCU, Huawei Ascend 910B2, MetaX C550, Iluvatar BI-V150, Moore Threads MTT S4000 o Enflame S60 sin recuantizar.
+- Servicio de alta concurrencia: en 8x DCU con `EP=8`, el decode escala de 16,89 tok/s (B=1) a 160,82 tok/s (B=128), lo que lo hace apto para cargas batch con muchas peticiones simultáneas.
+- Co-servicio de dos modelos de frontera: con topología `DP2xEP4` se ejecutan dos réplicas de 763B (1,526T en total) o se co-sirve DeepSeek-V4.1-Flash junto con GLM-5.3 328B en el mismo nodo de 8 DCU.
+- Investigación en cuantización de bajo bit: el checkpoint sirve como referencia reproducible de cuantización data-free a ~2 b/w con métricas publicadas (PPL WikiText-2 = 4,5309).
+- Generación de código y asistencia técnica en entornos con restricciones de hardware: el modelo produce código Python y explicaciones técnicas coherentes con 0 NaN en pruebas en vivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de calidad de cuantizacion:
+| Metrica | Upstream nativo (MXFP4+MXFP8) | WarpBit v0.7 T2.0 |
+|---|---|---|
+| WikiText-2 Test PPL (no estándar: 16.352 tok, ctx=512) | No medido localmente (>480 GiB requeridos) | 4,5309 (0 NaN, 8x DCU EP=8) |
+| Pesos backbone en GPU | 276,1 GiB | 134,80 GiB |
+| Engram (204B) | 188,8 GiB | 97,28 GiB INT4-G64 en CPU (0 GiB VRAM) |
+| Decode 8x DCU EP=8, B=1 | — | 16,89 tok/s GPU / 15,72 E2E (IQR 0,06) |
+| Decode 8x DCU EP=8, B=32 | — | 114,29 tok/s (+76,6%) |
+| Decode 8x DCU EP=8, B=128 | — | 160,82 tok/s GPU / 157,87 E2E |
+| Decode 8x DCU DP2xEP4, B=1/réplica | — | 15,57 tok/s GPU / 15,19 E2E (IQR 0,01) |
+| Decode 8x DCU DP2xEP4, 128 usuarios | — | 212,73 tok/s GPU / 210,30 E2E |
 
-| Metrica | Valor medido |
-|---|---|
-| Tamano original del checkpoint | 475,2 GiB (276,1 GiB MoE/backbone + 188,8 GiB Engram) |
-| Pesos GPU WarpBit v0.7 (T2.0) | 134,798 GiB (~16,8 GiB/tarjeta en 8x 64 GB, o una H200 141 GB) |
-| Bitrate efectivo de expertos | 2,0031 b/w (K=5120) / 2,0104 b/w (K=1536) |
-| Engram en CPU (INT4-G64) | 97,278 GiB en 24 shards `mmap` de ~4,05 GiB |
-| SQNR expertos / H4 / Engram | 11,11 dB / 19,861 dB / 19,717 dB |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 134,798 GiB para los pesos GPU en T2.0, mas overhead de activaciones y KV cache no cuantificado en la informacion disponible.
-- GPU recomendadas segun la model card: 1x NVIDIA H200 141 GB + CPU para Engram; 2x NVIDIA H100/A100 80 GB; 2x RTX PRO 6000 96 GB; 4x AMD W7900D 48 GB; 8x Hygon DCU 64 GB (~16,8 GiB por tarjeta).
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola tarjeta de menos de 141 GB.
-- Opciones de despliegue: runtime WarpBit (https://github.com/Lishu-Technologies/WarpBit) con deteccion automatica de CUDA o ROCm/HIP; los tags incluyen vLLM, pero no se detalla la integracion. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM: 134,80 GiB para pesos GPU, más KV cache y activaciones. Una GPU de 141 GB solo ofrece ~131,3 GiB utilizables, por lo que no cabe en una sola tarjeta.
+- Configuraciones mínimas: 2x80 GiB (160 GiB+), 2x96 GiB, 4x48 GiB u 8x64 GiB.
+- RAM de host: >= 110 GiB para el mmap de `/dev/shm` del Engram en CPU.
+- GPU recomendadas: NVIDIA A100/H100 80 GiB en pares, AMD MI300X o similares de 96 GiB, Hygon DCU BW de 64 GiB en nodos de 8.
+- Consumer GPU: no cabe en tarjetas de consumo (RTX 4090 de 24 GiB).
+- Despliegue: runtime WarpBit v0.7 con kernels EP (`warpbit.v7_ep`) para CUDA, ROCm/HIP y pilas nativas domésticas. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 15,72–157,87 tok/s E2E en 8x DCU según batch y topología (ver tabla de benchmarks).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Huella GPU | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-WarpBit-v0.7-T2.0 | ~763B totales (MoE 40L x 384E top-6 + 3x MTP + ~204B Engram) | no disponible | Solo SQNR de cuantizacion (11,11 dB expertos) | MIT | Hugging Face, runtime WarpBit open source, cuantizador cerrado |
-| DeepSeek-V4.1-Flash-1214 (base) | ~763B totales, mismo backbone | no disponible | no disponible | MIT | Hugging Face, 475,2 GiB en MXFP4+MXFP8 |
-| WarpBit v0.6 (version anterior del mismo linaje) | Mismo base | no disponible | 2,25 b/w efectivo en expertos | MIT | No se referencia enlace directo en la informacion disponible |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+| DeepSeek-V4.1-Flash-1214 (nativo) | 763B + 204B Engram | no disponible | 276,1 GiB + 188,8 GiB Engram | MIT | Requiere >480 GiB para medir PPL localmente |
+| DeepSeek-V4.1-Flash-1214-WarpBit v0.7 T2.0 | 763B + 204B Engram | no disponible | 134,80 GiB + 97,28 GiB CPU | MIT (pesos) / AGPL-3.0 (runtime) | Cuantización 2 b/w data-free |
+| Qwen3-8B (referencia de compatibilidad WarpBit) | 8B | no disponible | no disponible | no disponible | Usado para validar delta de PPL < 0,003 entre plataformas |
+| GLM-5.3 328B | 328B | no disponible | no disponible | no disponible | Co-sirve junto a DeepSeek-V4.1 en 8x DCU |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a ~2 b/w en expertos enrutados degrada notablemente la fidelidad de pesos (SQNR de 11,11 dB), con riesgo de perdida de calidad en tareas sensibles a precision numerica como matematicas o codigo.
-- El cuantizador WarpBit v0.7 es cerrado, lo que impide reproducir el proceso de cuantizacion a partir de los pesos publicados.
-- El binding `VaultKey` en `warpbit/v6/f2_fastreg.py` ofrece ofuscacion determinista de codebook, no DRM criptografico autonomo; no debe considerarse proteccion de propiedad intelectual.
-- La memoria Engram reside en CPU mediante `mmap` (97,278 GiB en 24 shards), por lo que el rendimiento depende del ancho de banda de memoria del host y de la latencia de acceso a disco/RAM.
-- Requiere el runtime WarpBit para cargar los pesos; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI pese a que el tag `vllm` aparece en el repositorio.
-- No se documentan idiomas soportados, longitud de contexto, sesgos, riesgo de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- El modelo base y este derivado tienen licencia MIT, pero el uso comercial del cuantizador y del portal de licencias empresariales (github.lishudijun.com) puede estar sujeto a condiciones adicionales no detalladas.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion comunitaria publica del checkpoint.
+- Checkpoint incompleto: falta `layers.29.ffn.experts.w3.f2_sc_row` (1,77 MiB de 232,09 GiB); el runtime aplica un fallback determinista de mediana por experto, pero el shard se corregirá en una actualización posterior.
+- No cabe en una sola GPU de 141 GB (134,80 GiB > 131,3 GiB utilizables); requiere sharding multi-GPU.
+- Requiere >= 110 GiB de RAM de host para el Engram en `/dev/shm`.
+- El runtime completo de 40 capas para GPUs NVIDIA/AMD en la edición open source necesita un loader personalizado; el pipeline E2E completo está verificado en la edición comercial de clúster (8x Hygon DCU).
+- Licencia dual: pesos MIT, pero el runtime WarpBit es AGPL-3.0 con licencia comercial separada; el uso en producción puede requerir la edición comercial.
+- La PPL publicada (4,5309) se midió con una configuración no estándar (16.352 tokens, contexto 512), por lo que no es directamente comparable con evaluaciones estándar.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados no declarados; solo se evidencian inglés y chino.
+- Longitud de contexto no disponible.
+- Solo 75 descargas y 0 likes en el momento de la consulta; el modelo es reciente (creado el 16-12-2026) y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jugan1996/DeepSeek-V4.1-Flash-1214-WarpBit-v0.7-T2.0
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Runtime WarpBit (GitHub): https://github.com/Lishu-Technologies/WarpBit
-- Portal y licencias empresariales: https://github.lishudijun.com
-- Contacto: founder@lishudijun.com
+- Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Licencia comercial del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Telemetría v0.7: https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.7/README.md
+- Kernel EP: https://github.com/Lishu-Technologies/WarpBit/blob/main/warpbit/v7_ep.py
+- Documentación multi-GPU EP: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/MULTI_GPU_EP.md
+- Matriz de hardware: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/HARDWARE.md
+- Mirror en ModelScope: https://modelscope.cn/models/jugan96/DeepSeek-V4.1-Flash-1214-WarpBit-v0.7-T2.0

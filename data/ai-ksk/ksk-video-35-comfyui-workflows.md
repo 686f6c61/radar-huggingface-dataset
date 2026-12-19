@@ -2,83 +2,74 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-35-comfyui-workflows es un repositorio de documentación publicado por el usuario AI-KSK en Hugging Face, no un modelo de pesos. Corresponde al episodio 35 de la serie AI-KSK y recoge la documentación escrita de una ejecución en ComfyUI de Echo Shot, un modelo basado en Wan ajustado para mantener la consistencia del sujeto entre planos (cross-shot subject consistency) en secuencias de tres y cuatro planos. La segunda mitad del episodio compara 13 presets entre Kontext y HiDream E1-1.
+AI-KSK/ksk-video-35-comfyui-workflows no es un modelo de pesos, sino un repositorio de documentacion publicado por el creador AI-KSK como complemento escrito del episodio 35 de su serie sobre flujos de trabajo en ComfyUI. El repositorio describe una ejecucion con Echo Shot, un modelo basado en Wan ajustado (fine-tuned) para mantener consistencia de sujeto entre planos en secuencias de tres y cuatro tomas, y una comparativa de 13 presets entre Kontext y HiDream E1-1.
 
-El repositorio no distribuye grafos de ComfyUI ejecutables ni pesos de modelos: solo contiene metadatos de repositorio, el README y una imagen de portada (`cover.jpg`). El tamaño declarado del repo es de 0,0 GB, con 0 descargas y 0 likes en el momento de la consulta. La fecha de creación indicada es 2026-12-05 y la de actualización 2026-12-14.
+El repositorio tiene un tamano de 0.0 GB y su contenido se limita a metadatos, un README descriptivo y una imagen fija (`cover.jpg`). No incluye ningun grafo de ComfyUI ejecutable ni pesos de modelo: es material de documentacion que acompana a un videotutorial en Bilibili y YouTube. Por tanto, no debe evaluarse como un modelo entrenado por AI-KSK, sino como una ficha tecnica de una receta reproducible de terceros.
 
-Su relevancia es, por tanto, documental y educativa: sirve como registro de una técnica de generación de vídeo multi-plano con ComfyUI y como referencia de comparación entre dos familias de modelos de edición/condicionamiento de imagen. No es un artefacto para desplegar en producción ni para integrar en pipelines de inferencia.
+Su relevancia es limitada para desarrolladores que buscan un modelo listo para produccion: sirve como referencia de configuracion y de puntos de fallo documentados de un stack concreto (ComfyUI + Wan + nodos personalizados), no como artefacto desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de documentación; el modelo subyacente citado es Echo Shot, basado en Wan) |
+| Arquitectura | no disponible (no es un modelo; documenta un flujo con Echo Shot, basado en Wan) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh) e inglés (en) |
-| Licencia | no disponible (el autor indica que no hay fichero de licencia separado para los contenidos del repositorio) |
-| Formato de pesos | no disponible (el repositorio no incluye pesos; solo `.gitattributes`, `README.md` y `cover.jpg`) |
+| Idiomas soportados | zh, en |
+| Licencia | Apache-2.0 para el contenido del repositorio (notas e imagenes); los modelos de terceros discutidos se rigen por sus propias licencias |
+| Formato de pesos | no disponible (el repositorio no redistribuye pesos; solo README.md, .gitattributes y cover.jpg) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del modelo subyacente. La model card indica que Echo Shot es un modelo basado en Wan ajustado (fine-tuned) para consistencia del sujeto entre planos, y que se ejecuta en ComfyUI sobre secuencias de tres y cuatro planos. Los grafos del episodio se ensamblan a partir de nodos y modelos de terceros de ComfyUI; AI-KSK declara explícitamente que no entrenó los modelos subyacentes ni redistribuye sus pesos.
+El repositorio no contiene ningun modelo entrenado por AI-KSK. La model card indica explicitamente que el episodio trabaja sobre modelos de terceros y nodos personalizados de ComfyUI que AI-KSK no ha entrenado, no redistribuye y sobre los que no reclama autoria. El modelo central mencionado es Echo Shot, descrito como un Wan ajustado para consistencia de sujeto entre planos (cross-shot subject consistency), ejecutado en ComfyUI sobre secuencias de tres y cuatro tomas.
 
-No se proporcionan datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) ni innovaciones técnicas del modelo base. La parte comparativa del episodio confronta 13 presets entre Kontext y HiDream E1-1, pero el repositorio no incluye los grafos ni los resultados numéricos de esa comparación.
+No se proporcionan datos de entrenamiento (tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO) ni innovaciones tecnicas propias. La segunda mitad del episodio documenta una comparativa de 13 presets entre Kontext y HiDream E1-1, pero sin detallar hiperparametros, versiones exactas de checkpoints ni configuracion de nodos: la model card remite al videotutorial para ver el stack y las versiones en pantalla.
 
 ## Capacidades
 
-- Generación de vídeo texto-a-vídeo (pipeline declarado: `text-to-video`), mediante flujos de ComfyUI.
-- Consistencia del sujeto entre planos (cross-shot subject consistency) en secuencias de tres y cuatro planos, según la descripción de Echo Shot.
-- Comparación de presets de condicionamiento/edición entre Kontext y HiDream E1-1 (13 presets documentados en el episodio).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: documentación en chino e inglés; el alcance multilingüe del modelo subyacente no está especificado.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- El repositorio no expone capacidades de inferencia propias; no hay grafo ejecutable ni pesos.
+- Documenta una receta de generacion de video texto-a-video (pipeline `text-to-video`) basada en Wan/Echo Shot para consistencia de sujeto entre planos.
+- Registra el brief ejecutado, el stack nombrado en el titulo del episodio y los puntos donde el flujo fallo.
+- Incluye una comparativa de 13 presets entre Kontext y HiDream E1-1 (sin resultados numericos publicados).
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible (no aplica a este artefacto).
+- Capacidades multilingues: solo a nivel de documentacion (zh, en).
 
 ## Casos de uso
 
-- Estudio de flujos multi-plano en ComfyUI: el repositorio sirve como guía para reproducir una secuencia de tres o cuatro planos con Echo Shot, siguiendo los pasos descritos en el walkthrough en vídeo.
-- Formación y documentación técnica: útil para quien quiera entender cómo se estructura una ejecución real de ComfyUI con nodos de terceros y pares HIGH/LOW de modelos.
-- Comparación de estrategias de condicionamiento: la sección de 13 presets entre Kontext y HiDream E1-1 puede usarse como punto de partida para evaluar qué enfoque conviene en un proyecto de edición de imagen.
-- Depuración de grafos encadenados: la model card recomienda re-ejecutar solo la etapa que falla, lo que resulta útil como práctica para pipelines de render largo.
-- Referencia de provenance y licencias: el repositorio documenta qué modelos de terceros se usan sin redistribuirlos, lo que ayuda a auditar dependencias en un proyecto.
-- Material para tutoriales: los enlaces a Bilibili y YouTube permiten seguir la ejecución paso a paso sin necesidad de disponer de los grafos.
+- Reproduccion de un flujo texto-a-video en ComfyUI: el repositorio sirve como guia escrita para reconstruir en una instancia local el stack mostrado en el videotutorial (Echo Shot sobre Wan, secuencias de tres y cuatro tomas), ajustando rutas de modelos y versiones de nodos.
+- Estudio de puntos de fallo en pipelines de video generativo: la model card documenta explicitamente donde rompio el flujo, lo que permite anticipar problemas de compatibilidad de nodos y checkpoints antes de invertir tiempo en el montaje.
+- Comparativa de presets de edicion de imagen: la segunda mitad del episodio ofrece una referencia cualitativa de 13 presets entre Kontext y HiDream E1-1, util para disenar pruebas propias de ajuste de estilo y consistencia.
+- Formacion y divulgacion tecnica: el material sirve como companion escrito de un tutorial en video, adecuado para quienes siguen el episodio y necesitan el brief y el contexto en texto.
+- Evaluacion de stacks de terceros: permite identificar que modelos (Wan/Echo Shot, Kontext, HiDream E1-1) y que nodos personalizados de ComfyUI se usaron, como punto de partida para auditar licencias y dependencias antes de adoptarlos.
+- Referencia de licenciamiento y procedencia: el repositorio separa explicitamente el contenido propio (Apache-2.0) de los modelos de terceros, lo que facilita tareas de cumplimiento en proyectos que reutilicen el stack.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de wall-clock y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ningun benchmark de tiempo de ejecucion porque el rendimiento depende de GPU, resolucion, numero de pasos y configuracion de offload, y que cualquier cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible (el repositorio no incluye pesos ni grafo; el consumo depende del stack de terceros mostrado en el video).
+- GPU recomendadas: no disponible; la model card remite al videotutorial para ver el hardware empleado.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (build reciente) con los nodos personalizados nombrados en los grafos; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card señala que dependerían de GPU, resolución, pasos y offload.
+- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no se distribuye grafo ejecutable.
+- Latencia y throughput: no disponibles; la model card descarta publicar cifras sin parametros de resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AI-KSK/ksk-video-35-comfyui-workflows | Repositorio de documentación (no modelo) | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
-| Echo Shot (basado en Wan) | Modelo de vídeo ajustado para consistencia entre planos | no disponible | no disponible | no disponible | citado en la documentación, no redistribuido |
-| Kontext | Modelo de condicionamiento/edición comparado en el episodio | no disponible | no disponible | no disponible | terceros |
-| HiDream E1-1 | Modelo de edición comparado en el episodio | no disponible | no disponible | no disponible | terceros |
-
-No se dispone de datos suficientes para una comparativa cuantitativa de parámetros, contexto o rendimiento.
+No disponible. El repositorio no es un modelo sino documentacion de un flujo, por lo que no hay parametros, contexto ni rendimiento que comparar con alternativas de la misma categoria. Como referencia del ecosistema mencionado, el propio material cita Wan (base de Echo Shot), Kontext y HiDream E1-1 como modelos de terceros, pero sin datos comparativos publicados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, grafos ejecutables ni código de inferencia; no puede desplegarse.
-- El repositorio solo incluye `.gitattributes`, `README.md` y `cover.jpg`; el tamaño declarado es de 0,0 GB.
-- La licencia no está disponible y el autor no incluye fichero de licencia separado para los contenidos del repositorio.
-- Los modelos referenciados son de terceros y están sujetos a sus propias condiciones; el repositorio no redistribuye pesos.
-- Los resultados son dependientes del hardware y de la versión de ComfyUI: un grafo puede fallar en otra build sin cambios en el JSON.
-- Riesgo de alucinación y sesgos: no aplica directamente al repositorio, pero no se documentan evaluaciones de sesgo del modelo subyacente.
-- El contenido del episodio incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir comisión.
-- No se publican resultados medidos ni tiempos de ejecución reproducibles.
+- No se distribuye ningun grafo de ComfyUI: la pagina no se puede ejecutar ni comparar (diff) contra una configuracion local.
+- Todo lo mostrado en el videotutorial depende del hardware y de las versiones de ComfyUI y nodos; una reconstruccion en otra build puede comportarse de forma distinta.
+- Los enlaces al video, al bundle de Drive y al espejo se mantienen de forma dinamica y pueden cambiar entre episodios.
+- AI-KSK no ha entrenado los modelos discutidos ni redistribuye sus pesos; no reclama autoria sobre ellos.
+- Las licencias de los modelos de terceros (Wan/Echo Shot, Kontext, HiDream E1-1) no se detallan en el repositorio y deben verificarse en sus fuentes originales antes de uso comercial.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; no es un recurso tecnico neutral.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque el artefacto no es un modelo desplegable.
 
 ## Enlaces
 

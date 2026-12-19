@@ -5,7 +5,7 @@
   "author": "stealth-model",
   "url": "https://huggingface.co/stealth-model/pixel-canary",
   "created_at": "2026-09-27T18:02:10.000Z",
-  "updated_at": "2026-11-04T22:35:56.000Z",
+  "updated_at": "2026-12-19T05:06:25.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

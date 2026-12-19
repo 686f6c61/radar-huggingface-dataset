@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kelexine/moonshine-streaming-tiny-q8",
+  "slug": "kelexine-moonshine-streaming-tiny-q8",
+  "author": "kelexine",
+  "url": "https://huggingface.co/kelexine/moonshine-streaming-tiny-q8",
+  "created_at": "2026-12-19T19:00:34.000Z",
+  "updated_at": "2026-12-19T19:02:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "moonshine_streaming",
+    "automatic-speech-recognition",
+    "speech-to-text",
+    "streaming",
+    "q8_0",
+    "quantized",
+    "on-device",
+    "en",
+    "base_model:moonshine-ai/moonshine-streaming-tiny",
+    "base_model:quantized:moonshine-ai/moonshine-streaming-tiny",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 44054721,
+  "parameters_human": "44.1M",
+  "storage_bytes": 87676320,
+  "storage_human": "88 MB",
+  "context_length": null,
+  "base_model": "moonshine-ai/moonshine-streaming-tiny",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

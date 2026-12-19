@@ -5,7 +5,7 @@
   "author": "shinmegamiboson",
   "url": "https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-24GB",
   "created_at": "2026-12-18T14:02:56.000Z",
-  "updated_at": "2026-12-18T14:09:20.000Z",
+  "updated_at": "2026-12-18T15:28:23.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

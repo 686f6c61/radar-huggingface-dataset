@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`subtitleking/ihnatov-whisper-turbo-uk-onnx` es una conversión a ONNX del checkpoint `ihnatov-yuri/whisper-large-v3-turbo-uk`, un ajuste fino de Whisper large-v3-turbo para reconocimiento automático del habla (ASR) en ucraniano. El modelo original fue entrenado por el usuario de Hugging Face ihnatov-yuri sobre 617 horas de audio mayoritariamente conversacional en ucraniano. Esta versión, publicada por subtitleking, no modifica los pesos ni el entrenamiento: solo cambia el formato de los ficheros para permitir inferencia en el navegador mediante Transformers.js y WebGPU, que es el uso que le da la aplicación SubtitleKing.
+`subtitleking/ihnatov-whisper-turbo-uk-onnx` es una conversión a ONNX del modelo de reconocimiento automático del habla (ASR) `ihnatov-yuri/whisper-large-v3-turbo-uk`, un fine-tuning de Whisper large-v3-turbo sobre 617 horas de audio en ucraniano, mayoritariamente conversacional. El modelo original fue entrenado por `ihnatov-yuri` y este repositorio, mantenido por `subtitleking`, únicamente cambia el formato de los pesos para permitir la inferencia en el navegador con Transformers.js sobre WebGPU.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso concreto de ASR de baja latencia para un idioma con menos recursos (ucraniano) sobre la arquitectura Whisper large-v3-turbo, con un encoder en fp16 y un decoder cuantizado a 4 bits. Por otro, ilustra el patrón de despliegue "modelo en el cliente": el paquete completo ocupa 1,6 GB en el repositorio y está pensado para ejecutarse en GPU del navegador, sin servidor de inferencia.
+La relevancia práctica del modelo radica en su combinación de precisión (parte de la arquitectura Whisper large-v3-turbo, de aproximadamente 809 millones de parámetros) con un despliegue completamente local: el audio no sale del dispositivo del usuario. Está pensado para aplicaciones de subtitulado en el navegador, como el generador de subtítulos Wolfcaps, que lo utiliza en producción para transcripción de ucraniano.
 
-El modelo hereda la licencia MIT del checkpoint base y está etiquetado únicamente para el idioma `uk`. No se han publicado resultados de benchmarks en la información disponible, y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+El repositorio ocupa 1,6 GB e incluye un encoder en fp16 y un decoder fusionado cuantizado a 4 bits con past key values, junto con el tokenizer y las configuraciones del modelo fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), exportado a ONNX |
-| Parametros totales | no disponible (el repositorio ocupa 1,6 GB en total) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio de 30 s por segmento (característica de Whisper); contexto textual no disponible |
-| Tipos de cuantizacion | encoder fp16 (I/O fp32) y decoder merged a 4 bits (MatMul, bloque 32, simétrico) |
-| Idiomas soportados | ucraniano (`uk`) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
+| Parametros totales | No disponible en la informacion (el modelo base Whisper large-v3-turbo tiene ~809 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 s por segmento (estandar en Whisper) |
+| Tipos de cuantizacion | Encoder fp16 con I/O fp32; decoder fusionado 4-bit (MatMul, bloque 32, simetrico) |
+| Idiomas soportados | Ucraniano (uk) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`encoder_model_fp16.onnx`, `decoder_model_merged_q4.onnx`) |
+| Formato de pesos | ONNX (encoder_model_fp16.onnx, decoder_model_merged_q4.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Whisper large-v3-turbo, un transformer encoder-decoder para ASR con atención estándar y decodificación autorregresiva. El checkpoint base fue ajustado por ihnatov-yuri sobre 617 horas de audio en ucraniano, con predominio de habla conversacional. No se dispone en la información proporcionada de detalles sobre la composición exacta del dataset, el número de tokens de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO; el autor del ajuste fino no los documenta en esta ficha.
+El modelo sigue la arquitectura estándar de Whisper large-v3-turbo: un transformer encoder-decoder con atención completa, donde el encoder procesa espectrogramas Mel de 30 segundos y el decoder genera tokens de texto autorregresivamente. El fine-tuning se realizó sobre 617 horas de audio en ucraniano, en su mayoría conversacional, partiendo del checkpoint Whisper large-v3-turbo.
 
-La innovación técnica de esta publicación es exclusivamente de empaquetado. La conversión se realizó con Optimum ONNX en modo `automatic-speech-recognition-with-past`, es decir, con caché de claves y valores para acelerar la decodificación. El encoder se exporta en fp16 con entradas y salidas en fp32, y el decoder se cuantiza a 4 bits con cuantización simétrica por bloques de 32 en las operaciones MatMul. El tokenizer y el preprocesador son los de Whisper large-v3-turbo estándar, porque el checkpoint original mantiene el vocabulario sin cambios y sus ficheros de tokenizer usan un formato que Transformers.js no lee. El proceso es reproducible con las herramientas de `tools/convert-whisper/` del repositorio de SubtitleKing.
+El modelo fue entrenado sin timestamps (etiqueta `<|notimestamps|>`), por lo que no genera marcas temporales dentro de una ventana de 30 segundos. La conversión a ONNX se realizó con Optimum (exportación `automatic-speech-recognition-with-past`), manteniendo el encoder en fp16 con entradas y salidas en fp32 y cuantizando el decoder a 4 bits mediante MatMul con bloque de 32 y cuantización simétrica. El tokenizer y el preprocesador son los estándar de Whisper large-v3-turbo, ya que el modelo fuente conserva su vocabulario sin cambios.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en ucraniano sobre ventanas de 30 segundos.
-- Transcripción sin marcas de tiempo: el modelo se entrenó con `<|notimestamps|>` y no genera timestamps dentro de la ventana.
-- Inferencia en navegador mediante Transformers.js con backend WebGPU.
-- Decodificación con caché de claves y valores (`with-past`), lo que reduce el coste por token generado.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio más allá del propio ASR.
-- Capacidad multilingüe: no disponible; el modelo está etiquetado solo para `uk`.
+- Reconocimiento automático del habla en ucraniano, con salida de texto plano.
+- Inferencia en el navegador mediante Transformers.js y WebGPU, sin envío de audio a servidores externos.
+- Procesamiento de segmentos de audio de hasta 30 segundos por ventana.
+- Ejecución local en el dispositivo del usuario, adecuada para aplicaciones de privacidad estricta.
+- No genera timestamps dentro de la ventana de 30 s (entrenado con la etiqueta `<|notimestamps|>`).
+- No dispone de soporte de tool calling, agentes, visión ni audio más allá de la transcripción ASR.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real en el navegador: la aplicación SubtitleKing usa este paquete para transcribir audio ucraniano en el cliente con WebGPU, sin enviar el audio a un servidor. El encoder fp16 y el decoder 4 bits reducen el peso lo suficiente para cargarlo en una pestaña.
-- Herramientas de accesibilidad para contenido en ucraniano: transcripción de vídeos, clases o reuniones directamente en la máquina del usuario, con la ventana de 30 s de Whisper como unidad de segmentación.
-- Edición de subtítulos en aplicaciones web: al no emitir timestamps internos, encaja en flujos donde el segmentado temporal lo aporta la aplicación (por ejemplo, cortes fijos o VAD externo) y el modelo solo aporta el texto.
-- Procesamiento por lotes en local para archivos de audio ucranianos: conversión de entrevistas o podcasts a texto con un pipeline ONNX ejecutado en GPU consumer, sin coste de API.
-- Prototipado de ASR para investigación en lenguas eslavas: sirve como referencia de un ajuste fino de Whisper large-v3-turbo sobre habla conversacional en ucraniano, con pesos accesibles y licencia MIT.
-- Integración en extensiones o aplicaciones Electron: el formato ONNX y la librería Transformers.js permiten empaquetar el modelo en aplicaciones de escritorio multiplataforma con backend WebGPU.
+- Subtitulado en el navegador: integración directa en aplicaciones web que generan subtítulos de vídeo sin subir el archivo a un servidor, como hace Wolfcaps; el modelo transcribe cada segmento de 30 s en el dispositivo mediante WebGPU.
+- Transcripción de reuniones y entrevistas en ucraniano: el modelo puede procesar grabaciones conversacionales (su dominio de entrenamiento principal) y devolver texto plano para actas o búsqueda posterior.
+- Herramientas de accesibilidad: generación de subtítulos en tiempo casi real para contenido en ucraniano en páginas web, aprovechando la inferencia local para evitar latencia de red y costes de API.
+- Aplicaciones de dictado por voz: entrada de texto por voz en ucraniano dentro de editores o formularios web, con privacidad total al no salir el audio del dispositivo.
+- Archivado y búsqueda de contenido audiovisual: transcripción por lotes de vídeos en ucraniano para indexar y buscar por texto, ejecutada en el cliente o en un servidor con ONNX Runtime.
+- Prototipado de ASR ucraniano sin infraestructura GPU: al ser ONNX y estar cuantizado a 4 bits el decoder, permite pruebas en equipos modestos o incluso en navegador antes de escalar a un despliegue mayor.
+- Educación y aprendizaje de idiomas: transcripción de material audiovisual en ucraniano para generar ejercicios o transcripciones de apoyo, con la ventaja de que el modelo cabe en un repositorio de 1,6 GB y se ejecuta localmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 1,6 GB; el encoder fp16 y el decoder 4 bits permiten estimar una huella en memoria del orden de 1-2 GB durante la inferencia, pero no hay medición publicada.
-- GPU recomendadas: no disponible. El caso de uso declarado es WebGPU en el navegador, por lo que se apoya en la GPU del equipo cliente.
-- GPU consumer: no hay lista oficial de compatibilidad. Al estar pensado para WebGPU, debería funcionar en GPUs integradas y dedicadas que expongan WebGPU en el navegador, pero no se documentan modelos concretos.
-- Opciones de despliegue: Transformers.js con ONNX Runtime Web y WebGPU; también es posible ejecutar los ficheros ONNX con otros runtimes compatibles, aunque no se documenta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 1,6 GB; el encoder fp16 y el decoder 4-bit permiten ejecución con aproximadamente 1-2 GB de memoria disponible, aunque no se proporcionan cifras oficiales.
+- GPU recomendadas: no disponible en la informacion; al estar orientado a WebGPU, funciona en GPUs integradas y dedicadas compatibles con WebGPU en navegadores modernos.
+- Cabe en GPU de consumo: sí, por el tamaño del repositorio (1,6 GB) y la cuantización 4-bit del decoder; no se especifican modelos concretos.
+- Opciones de despliegue: Transformers.js con WebGPU (objetivo principal), ONNX Runtime en servidor o escritorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a Whisper ONNX).
+- Latencia y throughput estimados: no disponible en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| subtitleking/ihnatov-whisper-turbo-uk-onnx | no disponible (repo 1,6 GB) | 30 s por segmento | uk | MIT | ONNX (fp16 + q4) |
-| ihnatov-yuri/whisper-large-v3-turbo-uk (modelo base) | no disponible | 30 s por segmento | uk | MIT | safetensors (formato original) |
-| openai/whisper-large-v3-turbo | no disponible en la información proporcionada | 30 s por segmento | multilingüe | MIT | safetensors, ONNX en conversiones de la comunidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| subtitleking/ihnatov-whisper-turbo-uk-onnx | ~809 M (base Whisper large-v3-turbo) | 30 s por ventana | Ucraniano | MIT | ONNX (fp16 + 4-bit) | Hugging Face, Transformers.js/WebGPU |
+| ihnatov-yuri/whisper-large-v3-turbo-uk | ~809 M | 30 s por ventana | Ucraniano | MIT | Checkpoint original (safetensors/PyTorch, no especificado) | Hugging Face |
+| openai/whisper-large-v3-turbo | ~809 M | 30 s por ventana | Multilingue (99 idiomas) | MIT | Safetensors/PyTorch | Hugging Face, OpenAI |
 
-La comparación se limita a estos tres por la información disponible; no se han encontrado en la búsqueda otros ajustes finos de Whisper para ucraniano con datos verificables.
+La diferencia principal frente al checkpoint fuente es el formato (ONNX cuantizado para navegador) y frente a Whisper large-v3-turbo original, el fine-tuning específico en ucraniano conversacional. No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está etiquetado para ucraniano; no se garantiza un comportamiento correcto en otros idiomas.
-- No genera timestamps dentro de la ventana de 30 s, lo que limita su uso directo en subtitulado con alineación temporal fina sin un componente externo.
-- El decoder está cuantizado a 4 bits; la cuantización puede introducir degradación en la calidad de transcripción respecto al checkpoint original en fp16 o fp32, aunque no se han publicado mediciones.
-- Riesgo de alucinación: como todo modelo Whisper, puede inventar texto en segmentos con silencio, ruido o habla no ucraniana; no se documentan mitigaciones específicas.
-- Sesgos: no se documentan análisis de sesgos por acento, género o registro; el entrenamiento sobre 617 horas "mayoritariamente conversacionales" puede no cubrir bien el habla formal, técnica o con acentos regionales.
-- Licencia MIT: permite uso comercial, pero conviene citar el trabajo de ihnatov-yuri, tal como pide el autor de la conversión.
-- El paquete depende de Transformers.js y WebGPU; en navegadores sin soporte de WebGPU la inferencia puede no funcionar o caer a un backend más lento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación por terceros.
+- Entrenado sin timestamps: no genera marcas temporales dentro de la ventana de 30 s, lo que limita su uso en aplicaciones que requieran alineación temporal fina.
+- Dominio de entrenamiento mayoritariamente conversacional: el rendimiento en otros registros (lectura formal, acentos muy marcados, ruido de fondo) no está documentado.
+- Solo ucraniano: no es un modelo multilingüe; el vocabulario se mantiene del Whisper large-v3-turbo original, pero el fine-tuning está orientado a un único idioma.
+- Riesgo de alucinación: como todo modelo ASR generativo, puede producir texto plausible en segmentos con silencio o ruido; no se documentan mitigaciones específicas.
+- Restricciones de licencia: licencia MIT, permite uso comercial con atribución; el autor pide citar el trabajo de `ihnatov-yuri`.
+- Caveat de producción: el tokenizer y el preprocesador son los de Whisper large-v3-turbo estándar porque el modelo fuente usa un layout más nuevo que Transformers.js no lee; conviene verificar compatibilidad si se cambia de runtime.
+- La cuantización 4-bit del decoder puede introducir pequeñas pérdidas de precisión frente al checkpoint original; no se han publicado métricas comparativas.
+- Dependencia de WebGPU para la inferencia en navegador: navegadores o dispositivos sin soporte WebGPU no podrán ejecutar el modelo en el cliente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/subtitleking/ihnatov-whisper-turbo-uk-onnx
 - Modelo base: https://huggingface.co/ihnatov-yuri/whisper-large-v3-turbo-uk
 - Transformers.js: https://github.com/huggingface/transformers.js
-- Optimum ONNX: no disponible en la información proporcionada
-- Repositorio de SubtitleKing (herramientas de conversión): no disponible en la información proporcionada
+- Aplicación Wolfcaps: https://wolfcaps.com
+- Demo de transcripción en ucraniano: https://wolfcaps.com/ukrainian-speech-to-text

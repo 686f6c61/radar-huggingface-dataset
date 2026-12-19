@@ -2,101 +2,102 @@
 
 ## Resumen
 
-DiscoverLM-70M es un modelo de lenguaje causal de 69,1 millones de parametros desarrollado por el usuario reaperdoesntknow y publicado en Hugging Face. Su propuesta principal es sustituir la atencion estandar por producto escalar (Q·Kᵀ) por una atencion basada en distancia de Mahalanobis negativa al cuadrado, con una penalizacion que fuerza el cumplimiento de la desigualdad triangular durante el entrenamiento. El modelo se presenta como una implementacion de referencia de la arquitectura Mixture-of-Attentions (MoA), con enrutado top-2 entre cuatro caminos de atencion por token.
+DiscoverLM-70M es un modelo de lenguaje causal de 69,1 millones de parámetros desarrollado por el usuario reaperdoesntknow y publicado en Hugging Face. Su propuesta principal es sustituir la atención estándar por producto escalar (Q·Kᵀ) por una arquitectura denominada Mixture-of-Attentions (MoA), basada en atención métrica por distancia de Mahalanobis negativa al cuadrado, con regularización explícita de la desigualdad triangular durante el entrenamiento.
 
-El modelo tiene 69,1 M de parametros totales, un vocabulario de 48.000 tokens con tokenizador propio y una longitud de contexto de 1.024 tokens. Se ha entrenado con SFT (TRL) sobre tres conjuntos de datos: Opus-4.6-Reasoning-3000x-filtered, UltraData-Math y alpaca-cleaned, con un total de 262.144 tokens vistos en 512 pasos. Esta orientado exclusivamente al ingles y se distribuye bajo licencia CC.
+El modelo se presenta como una prueba de concepto de investigación más que como un modelo de producción: se ha entrenado durante 512 pasos y 8 épocas sobre unos 262.144 tokens en fp32, con una longitud máxima de secuencia de 1.024 tokens. Incorpora componentes propietarios como BlackHoleRoPE (RoPE con perturbaciones de fase aprendidas), HyperFFN de tres ramas enrutadas y una cabeza de lenguaje que también aplica mezcla de atenciones antes de proyectar a logits.
 
-Su relevancia es principalmente experimental: no compite en capacidad con modelos de su misma escala entrenados de forma convencional, sino que sirve para validar si una atencion con garantias geometricas explicitas (desigualdad triangular regularizada) puede aprender enrutados estables y reducir la varianza de la perdida. La varianza de la perdida se reduce a la mitad a lo largo del entrenamiento (sigma de 0,291 a 0,142).
+Es relevante ahora porque explora una línea alternativa a la atención bilineal estándar, con garantías geométricas explícitas y enrutado disperso por token, en un momento en que la comunidad investiga variantes de atención más eficientes y estructuradas. Su tamaño reducido y su licencia CC lo hacen útil como banco de pruebas reproducible, no como sustituto de modelos de mayor escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Attentions (MoA): 4 bloques MoA con 4 caminos de atencion enrutados top-2, HyperFFN de 3 ramas, BlackHoleRoPE y cabeza LM con mezcla MoA propia |
-| Parametros totales | 69.130.608 (69,1 M) |
-| Parametros activos | No es MoE; el enrutado top-2 opera sobre caminos de atencion y ramas de FFN, no sobre expertos con parametros separados |
-| Longitud de contexto | 1.024 tokens (longitud maxima de secuencia en entrenamiento) |
-| Tipos de cuantizacion | No disponible (el autor no publica variantes cuantizadas; los pesos se distribuyen en safetensors) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | CC |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer causal con Mixture-of-Attentions (MoA): 4 bloques MoA, HyperFFN de 3 ramas enrutadas, BlackHoleRoPE y MoA LM head |
+| Parametros totales | 69.130.608 (69,1M) |
+| Parametros activos | No es MoE de FFN; el enrutado top-2 de 4 rutas es por token dentro de cada bloque MoA y del HyperFFN |
+| Longitud de contexto | 1.024 tokens (longitud máxima de secuencia durante el entrenamiento) |
+| Tipos de cuantizacion | No disponible (solo se documenta entrenamiento en fp32; pesos en safetensors) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | cc |
+| Formato de pesos | safetensors (librería transformers); tamaño del repo 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en cuatro bloques MoA. Cada bloque combina cuatro caminos paralelos: convolucion local depthwise, atencion metrica global multi-cabeza (64 cabezas), mezcla de canales con compuertas y atencion metrica multi-query (64 consultas). Un router aprendido selecciona los dos caminos principales por posicion de token y unas compuertas de caracteristicas escalan la salida de cada camino antes de la mezcla, seguida de conexion residual y DropPath. La atencion metrica calcula pesos a partir de la distancia de Mahalanobis negativa al cuadrado con una metrica diagonal aprendida por cabeza (espacio de cabeza de 8 dimensiones), con origen de bola aprendible y radio adaptativo para poda dispersa; los pares fuera de la bola se enmascaran antes del softmax. La desigualdad triangular se impone mediante un regularizador sobre ternas aleatorias muestreadas durante el entrenamiento (lambda = 0,01, 64 muestras por lote).
+La arquitectura se organiza en cuatro bloques MoA. Cada bloque combina cuatro rutas paralelas: convolución local depthwise, atención métrica global multi-cabeza (64 cabezas, espacio de cabeza de 8 dimensiones con escalado diagonal aprendido, origen de bola aprendible y radio adaptativo para poda dispersa), mezcla de canales con compuertas y atención métrica multi-query (64 consultas). Un router aprendido selecciona las dos rutas top-2 por posición de token, y unas compuertas de características escalan la salida de cada ruta antes de mezclarlas. La atención se calcula como distancia de Mahalanobis negativa al cuadrado en lugar de producto escalar, con un regularizador de desigualdad triangular (λ=0,01, 64 muestras por lote) aplicado sobre tripletas aleatorias.
 
-El bloque de alimentacion hacia delante, HyperFFN, tiene tres ramas: MLP de canales SwiGLU, convolucion causal depthwise separable y cuello de botella de bajo rango con compuertas, tambien enrutadas top-2 por token. La codificacion posicional BlackHoleRoPE aplica perturbaciones de fase aprendidas desde una base de Fourier compacta, manteniendo rotaciones unitarias en Q y K y una compuerta de energia acotada en [0,5; 2,0] sobre las amplitudes de V. La cabeza LM ejecuta su propia mezcla MoA (32 cabezas, head_dim = 16) antes de proyectar a logits con una transformacion SwiGLU y pesos atados al embedding de entrada. El reparto de parametros es: embedding (24,6 M, 35,5 %), bloques MoA (28,9 M, 41,8 %), HyperFFN (4,2 M, 6,1 %), cabeza LM MoA (10,8 M, 15,6 %) y RoPE y normalizaciones (0,6 M, 0,9 %).
+El bloque HyperFFN tiene tres ramas (SwiGLU, convolución causal depthwise separable y cuello de botella low-rank con compuertas), también con selección top-2 por token. La cabeza de lenguaje aplica su propia mezcla de atenciones (32 cabezas, head_dim=16) antes de proyectar a logits mediante una transformación SwiGLU, con pesos atados a la embedding de entrada. BlackHoleRoPE añade perturbaciones de fase aprendidas desde una base de Fourier compacta, manteniendo rotaciones unitarias en Q/K y una compuerta de energía acotada en [0,5; 2,0] sobre las amplitudes de V.
 
-El entrenamiento se realizo con SFT mediante TRL, optimizador AdamW, tasa de aprendizaje de 3e-4 con decaimiento coseno hasta 0, tamano de lote 4, longitud maxima de 1.024 tokens, 512 pasos, 8 epocas y 262.144 tokens vistos, en precision fp32 sobre una NVIDIA H100 (Colab). Los datos provienen de Opus-4.6-Reasoning-3000x-filtered (razonamiento multi-paso), UltraData-Math (problemas matematicos) y alpaca-cleaned (seguimiento de instrucciones general). No se menciona RLHF ni DPO.
+El entrenamiento usó SFT con TRL sobre tres datasets: Opus-4.6-Reasoning-3000x-filtered (razonamiento multi-paso), UltraData-Math (problemas matemáticos) y alpaca-cleaned (seguimiento de instrucciones general). Hiperparámetros: AdamW, learning rate 3e-4 con decaimiento coseno hasta 0, batch size 4, 512 pasos, 8 épocas, 262.144 tokens vistos, precisión fp32 y hardware NVIDIA H100 (Colab). El reparto de parámetros es: embedding atada 24,6M (35,5%), bloques MoA 28,9M (41,8%), HyperFFN 4,2M (6,1%), MoA LM head 10,8M (15,6%) y RoPE más normalizaciones 0,6M (0,9%).
 
 ## Capacidades
 
-- Generacion de texto causal en ingles con vocabulario de 48.000 tokens.
-- Razonamiento multi-paso basico, condicionado por el conjunto Opus-4.6-Reasoning-3000x-filtered.
-- Resolucion de problemas matematicos elementales, condicionada por UltraData-Math.
-- Seguimiento de instrucciones generales, condicionada por alpaca-cleaned.
-- Atencion dispersa mediante poda por bola y enrutado top-2 de caminos, con coste computacional reducido frente a atencion densa completa.
-- Capacidades de tool calling y function calling: no disponibles.
-- Soporte de agentes y razonamiento multi-paso autonomo: no disponible como caracteristica declarada.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto causal en inglés con vocabulario de 48.000 tokens y tokenizador propio.
+- Razonamiento multi-paso y resolución de problemas matemáticos, según los datasets de entrenamiento (Opus-4.6-Reasoning y UltraData-Math).
+- Seguimiento de instrucciones generales (alpaca-cleaned).
+- Enrutado disperso por token (top-2 de 4 rutas) en atención y en el FFN, que reduce el cómputo efectivo por posición.
+- Atención métrica con poda por bola y garantía regularizada de desigualdad triangular.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso autónomo: no disponible como capacidad documentada más allá del entrenamiento en datos de razonamiento.
+- Capacidades multilingües: solo inglés.
+- Modo de pensamiento (etiquetas think): no disponible.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre atencion geometrica: el modelo sirve como banco de pruebas para validar si la regularizacion de la desigualdad triangular produce enrutados estables. Su tamano de 69 M permite iterar rapido en una sola GPU y comparar curvas de perdida y varianza frente a un transformer estandar equivalente.
-- Experimentos academicos de interpretabilidad: las 64 cabezas con espacio de 8 dimensiones y origen de bola aprendible permiten analizar como se distribuyen las distancias entre tokens y que pares quedan fuera de la bola, algo dificil de estudiar en modelos de miles de millones de parametros.
-- Prototipado de enrutado top-2 en FFN y atencion: HyperFFN y la mezcla MoA permiten estudiar el comportamiento de routers dispersos y compuertas de caracteristicas en un modelo pequeno, antes de escalar la idea a arquitecturas mayores.
-- Generacion de texto en ingles para tareas muy acotadas y de baja exigencia: con 262.144 tokens de entrenamiento y 80,8 % de precision de token, puede usarse en demos de generacion condicionada por instrucciones simples, siempre con expectativas limitadas.
-- Educacion y divulgacion tecnica: el modelo y su model card documentan de forma explicita una alternativa a la atencion por producto escalar, por lo que es util como ejemplo didactico de arquitecturas experimentales.
-- Evaluacion de despliegue en entornos con recursos muy limitados: al tener 69,1 M de parametros y pesos en safetensors, cabe en CPU y en GPU de gama baja para pruebas de integracion con transformers y endpoints compatibles.
+- Investigación en mecanismos de atención alternativos: el modelo sirve como banco de pruebas para comparar atención métrica con garantía de desigualdad triangular frente a atención por producto escalar en tareas controladas de corta longitud.
+- Experimentos de enrutado disperso: permite estudiar el comportamiento del router top-2 de 4 rutas y de las compuertas de características con un modelo pequeño y entrenable en una sola GPU.
+- Evaluación de codificación posicional: BlackHoleRoPE con perturbaciones de fase aprendidas y compuerta de energía acotada en V se puede analizar de forma aislada en tareas de modelado de lenguaje de hasta 1.024 tokens.
+- Prototipado académico de SFT: con 512 pasos y 262.144 tokens, el pipeline completo (TRL, safetensors, transformers) es reproducible en un entorno tipo Colab con H100 para validar recetas de ajuste supervisado.
+- Generación de texto breve en inglés en entornos con restricciones de memoria: 69,1M de parámetros y un repo de 0,6 GB permiten cargarlo en GPU de consumo para demos de inferencia.
+- Estudio de estabilidad del entrenamiento: la varianza de la pérdida se reduce a la mitad (σ de 0,291 a 0,142) entre la época 1 y la 8, lo que lo hace útil para analizar la convergencia del enrutado.
+- Análisis de la cabeza de lenguaje con mezcla de atenciones: la MoA LM head (32 cabezas, head_dim=16) con pesos atados es un componente aislable para estudiar proyecciones de vocabulario no lineales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de entrenamiento:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son las métricas de entrenamiento por época:
 
-| Epoca | Perdida media | Perdida minima | Desviacion tipica | Precision de token |
+| Epoca | Avg Loss | Min Loss | σ | Token Accuracy |
 |---|---|---|---|---|
-| 1 | 2,887 | 2,285 | 0,291 | 59,2 % |
-| 2 | 2,324 | 1,651 | 0,259 | 63,4 % |
-| 3 | 1,931 | 1,232 | 0,211 | 68,4 % |
-| 4 | 1,616 | 1,012 | 0,201 | 74,4 % |
-| 5 | 1,432 | 0,954 | 0,169 | 77,0 % |
-| 6 | 1,211 | 0,677 | 0,180 | 79,0 % |
-| 7 | 1,075 | 0,599 | 0,151 | 80,1 % |
-| 8 | 1,014 | 0,718 | 0,142 | 80,8 % |
+| 1 | 2.887 | 2.285 | 0.291 | 59,2% |
+| 2 | 2.324 | 1.651 | 0.259 | 63,4% |
+| 3 | 1.931 | 1.232 | 0.211 | 68,4% |
+| 4 | 1.616 | 1.012 | 0.201 | 74,4% |
+| 5 | 1.432 | 0.954 | 0.169 | 77,0% |
+| 6 | 1.211 | 0.677 | 0.180 | 79,0% |
+| 7 | 1.075 | 0.599 | 0.151 | 80,1% |
+| 8 | 1.014 | 0.718 | 0.142 | 80,8% |
 
-Mejor paso individual: paso 393, con perdida 0,599 y precision de token 88,4 %. La desviacion tipica de la perdida se reduce de 0,291 a 0,142 a lo largo del entrenamiento.
+Mejor paso individual: paso 393, pérdida 0,599 y precisión de token del 88,4%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, aproximadamente 0,28 GB solo para pesos (69,1 M x 4 bytes), mas activaciones y cache KV; en fp16/bf16, unos 0,14 GB de pesos. El repositorio ocupa 0,6 GB, lo que sugiere pesos en fp32 junto con otros artefactos.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; el autor entreno en una NVIDIA H100, pero por tamano el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles segun los tags del Hub; no se declara soporte de vLLM, llama.cpp, Ollama ni TGI, y no hay variantes GGUF publicadas.
-- Latencia y throughput estimados: no disponibles. Con 1.024 tokens de contexto y 69,1 M de parametros, el coste por token es bajo, pero el autor no publica mediciones.
+- VRAM estimada para inferencia: el modelo tiene 69,1M de parámetros; en fp32 ocupa aproximadamente 0,28 GB de pesos, en fp16/bf16 unos 0,14 GB y en cuantización de 8 bits o 4 bits menos de 0,1 GB. Con caché KV y overhead de activaciones, cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU moderna sirve; el autor entrenó en NVIDIA H100 (Colab), pero la inferencia es viable en RTX 3060, RTX 4090, A100 o H100 sin problema.
+- Cabe en GPU de consumo: sí, en prácticamente todas las GPU de consumo actuales, incluidas integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers (librería declarada en la model card); vLLM, llama.cpp, Ollama y TGI no están documentados como soportados, y la arquitectura MoA personalizada probablemente requiera código de modelo propio antes de funcionar en esos motores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DiscoverLM-70M | 69,1 M | 1.024 | MoA con atencion metrica y HyperFFN | CC | Hugging Face (reaperdoesntknow/DiscoverLM-70M) |
-| GPT-2 small | 124 M | 1.024 | Transformer decoder clasico | MIT | Hugging Face (openai-community/gpt2) |
-| SmolLM2-135M | 135 M | 2.048 | Transformer decoder | Apache 2.0 | Hugging Face (HuggingFaceTB/SmolLM2-135M) |
-| Qwen2.5-0.5B | 494 M | 32.768 | Transformer decoder con GQA | Apache 2.0 | Hugging Face (Qwen/Qwen2.5-0.5B) |
+| DiscoverLM-70M | 69,1M | 1.024 tokens | MoA (atención métrica) + HyperFFN | cc | Hugging Face |
+| GPT-2 small | 124M | 1.024 tokens | Transformer estándar | MIT | Hugging Face |
+| SmolLM2-135M | 135M | 2.048 tokens | Transformer estándar | Apache 2.0 | Hugging Face |
+| Pythia-70M | 70M | 2.048 tokens | Transformer estándar | Apache 2.0 | Hugging Face |
 
-No hay datos de benchmarks publicados para DiscoverLM-70M que permitan comparar rendimiento numericamente con estos modelos. La comparativa se limita a parametros, contexto, licencia y disponibilidad.
+La comparativa de rendimiento con estos modelos no está disponible porque DiscoverLM-70M no publica resultados de benchmarks estandar. Frente a Pythia-70M, de tamaño casi idéntico, DiscoverLM-70M destaca por su arquitectura experimental y su contexto más corto (1.024 frente a 2.048 tokens).
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy corto: 262.144 tokens vistos y 512 pasos con lote 4. La calidad resultante sera muy inferior a la de modelos del mismo tamano entrenados con miles de millones de tokens.
-- Precision de token del 80,8 % al final del entrenamiento, insuficiente para la mayoria de aplicaciones en produccion.
-- Contexto limitado a 1.024 tokens, lo que restringe conversaciones multi-turno y documentos largos.
-- Solo ingles; no hay soporte multilingue declarado.
-- Riesgo alto de alucinacion y de incoherencia en tareas fuera del dominio de los datos de SFT (razonamiento, matematicas basicas e instrucciones generales).
-- Licencia CC: no se especifica la variante exacta (CC BY, CC BY-NC, etc.) en la informacion disponible, por lo que debe verificarse antes de cualquier uso comercial.
-- Arquitectura experimental: la atencion metrica con regularizacion de la desigualdad triangular no cuenta con validacion externa ni con comparativas publicadas frente a transformers estandar.
-- El tokenizador es propio (48.000 tokens) y no se documenta su compatibilidad con herramientas del ecosistema, lo que puede complicar la integracion en pipelines existentes.
-- El modelo se publica con fines de investigacion; no hay garantias de estabilidad, soporte ni mantenimiento por parte del autor.
+- Entrenamiento muy limitado: 262.144 tokens vistos y 512 pasos, lo que implica un riesgo alto de alucinación y una calidad de generación muy inferior a la de modelos con presupuestos de entrenamiento estándar.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Contexto de 1.024 tokens: insuficiente para conversaciones largas, documentos extensos o razonamiento multi-paso profundo.
+- Arquitectura no estándar: los componentes MoA, BlackHoleRoPE, HyperFFN y MoA LM head requieren código de modelo personalizado; no se garantiza compatibilidad con motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
+- Licencia CC sin especificar variante: la model card indica únicamente "cc", sin aclarar si es CC-BY, CC-BY-NC o similar; conviene verificar las restricciones de uso comercial antes de desplegarlo en producción.
+- Sin datos de benchmarks: no hay evidencia publicada de rendimiento en tareas estándar que permita compararlo con alternativas.
+- Sesgos conocidos: no disponibles, pero los datasets de entrenamiento (razonamiento, matemáticas e instrucciones generales en inglés) condicionan el dominio y pueden introducir sesgos propios de esas fuentes.
+- Modelo de investigación: no se recomienda su uso en producción sin una evaluación propia y sin confirmar la licencia y el soporte de la arquitectura.
 
 ## Enlaces
 

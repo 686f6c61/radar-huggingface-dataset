@@ -2,95 +2,106 @@
 
 ## Resumen
 
-Nanbeige4.3-3B Opus-4.7 Reasoning Distill (GGUF) es una destilación de razonamiento publicada por el usuario verycoololiver sobre el modelo base Nanbeige/Nanbeige4.3-3B, un transformer de 3B parámetros con arquitectura "looped" (`num_loops=2`) y soporte nativo de etiquetas think. El autor transfiere cadenas de razonamiento completas generadas por Claude Opus 4.6 y 4.7 Max a este modelo pequeño mediante LoRA, con el objetivo de mejorar la precisión en tareas de razonamiento matemático y la tasa de cierre correcto de las etiquetas think.
+Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-GGUF es una destilación de razonamiento de un modelo base de 3B parámetros (Nanbeige/Nanbeige4.3-3B) realizada por el autor verycoololiver. El objetivo es transferir las cadenas de razonamiento (etiquetas think) de Claude Opus 4.6 y 4.7 a un modelo pequeño de código abierto, de modo que un Transformer de 3B con arquitectura "looped" (num_loops=2) pueda producir trazas de razonamiento más limpias y cerradas. Se distribuye exclusivamente en formato GGUF cuantizado para su uso con llama.cpp, Ollama y LM Studio.
 
-El resultado se distribuye exclusivamente en formato GGUF cuantizado (de IQ4_XS a Q8_0), lo que permite ejecutarlo en equipos de consumo, portátiles e incluso móviles mediante llama.cpp, Ollama, LM Studio o PocketPal. La relevancia actual radica en que demuestra que un modelo de 3B parámetros puede absorber trazas de razonamiento de un modelo frontera cerrado y mejorar de forma medible en GSM8K (+10 puntos porcentuales en un subconjunto de 20 problemas) con un coste de entrenamiento de menos de 3 horas en una Tesla T4.
+El modelo es relevante porque demuestra que la destilación de trazas de razonamiento de un modelo propietario grande sobre un modelo base pequeño y con licencia Apache-2.0 puede mejorar métricas concretas (exactitud en GSM8K, tasa de cierre de la etiqueta think y pérdida de evaluación) sin necesidad de entrenar desde cero. El autor reporta mejoras medibles antes/después sobre un subconjunto retenido de GSM8K (de 70,0% a 80,0%) y una reducción de la pérdida de evaluación de razonamiento de 2,0170 a 1,4887.
 
-La licencia es Apache-2.0 y el modelo está orientado a generación de texto conversacional en inglés y chino, aunque la model card declara únicamente inglés en los metadatos de idioma.
+El repositorio ocupa 15,9 GB e incluye múltiples cuantizaciones (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0), además de un adaptador LoRA PEFT separado y un archivo eval_results.json con la auditoría de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" (num_loops=2) con soporte nativo de etiquetas think |
-| Parametros totales | 4.169.800.704 (según metadatos del Hub; el nombre comercial indica 3B) |
+| Arquitectura | Transformer "looped" (num_loops=2, 22 capas iteradas dos veces) |
+| Parametros totales | 4.169.800.704 (según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (la configuración de ejemplo de Ollama usa num_ctx 8192) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | Inglés y chino según la model card; los metadatos del Hub listan solo inglés |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
+| Idiomas soportados | Inglés (en) y chino (zh) según la model card; el Hub lista solo en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cuantizado con llama.cpp, commit 1f48d0c2dfbd) |
+| Formato de pesos | GGUF (cuantizado con llama.cpp); adaptador LoRA PEFT disponible por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Nanbeige/Nanbeige4.3-3B, un transformer de 3B parámetros con una innovación estructural denominada "looped": el bloque se aplica dos veces (`num_loops=2`), lo que incrementa la profundidad efectiva sin aumentar el número de parámetros. El modelo base incorpora además soporte nativo para etiquetas think en su plantilla de chat, lo que facilita el ajuste con trazas de razonamiento.
+El modelo base es Nanbeige/Nanbeige4.3-3B, un Transformer de 3B parámetros con una innovación estructural: sus 22 capas se ejecutan dos veces (num_loops=2), lo que implica 44 "slots" de KV por token y un soporte nativo de la plantilla de razonamiento con etiquetas think. Sobre este base se aplicó un ajuste fino con LoRA de rango 16 y alpha 32, tasa de aprendizaje 2e-5, una época, durante 173,6 minutos en una Tesla T4. El adaptador se fusionó en FP16 y después se cuantizó con llama.cpp (commit 1f48d0c2dfbd).
 
-La destilación se realizó con un adaptador LoRA de rango 16 y alpha 32, tasa de aprendizaje 2e-5, una época y 1.350 trazas completas de razonamiento de Claude Opus 4.6 y 4.7 Max, todas ellas no truncadas y con longitud menor o igual a 2048 tokens. El entrenamiento duró 173,6 minutos en una Tesla T4. Las trazas se mapearon byte a byte a la plantilla nativa de pensamiento de Nanbeige4.3. Los datasets utilizados son lordx64/reasoning-distill-claude-opus-4-7-max (4.962 trazas), angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k (4.948 trazas) y nohurry/Opus-4.6-Reasoning-3000x-filtered, todos bajo Apache-2.0. Tras el entrenamiento, el adaptador se fusionó en FP16 y se cuantizó con llama.cpp.
+Los datos de entrenamiento consisten en 1.350 trazas de razonamiento completas y no truncadas (≤2048 tokens) extraídas de Claude Opus 4.6 y 4.7 Max, procedentes de tres datasets del Hub: lordx64/reasoning-distill-claude-opus-4-7-max, angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k y nohurry/Opus-4.6-Reasoning-3000x-filtered. Las trazas se mapearon byte a byte a la plantilla nativa de pensamiento de Nanbeige4.3. No se menciona el uso de RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional con modo de razonamiento explícito mediante etiquetas think.
-- Razonamiento matemático de varios pasos (aritmética, conversión de unidades, problemas verbales tipo GSM8K).
-- Cadena de pensamiento comprimida: el ajuste enseña al modelo a evitar reformular el enunciado y pasar directamente al cálculo.
-- Cierre limpio de las etiquetas think en la mayoría de las generaciones (70% medido con max_new_tokens=1024).
-- Soporte multilingüe limitado a inglés y chino según la model card.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni decodificación especulativa en la información disponible.
+- Generación de texto y razonamiento paso a paso mediante cadenas de pensamiento (etiquetas think).
+- Razonamiento matemático de nivel escolar (aritmética, conversión de unidades, problemas de varios pasos), con mejora medida en GSM8K.
+- Producción de trazas de razonamiento más concisas y con mayor tasa de cierre limpio de la etiqueta think que el modelo base.
+- Soporte multilingüe limitado a inglés y chino según la model card (el Hub solo declara inglés).
+- Compatible con endpoints y flujos conversacionales (pipeline text-generation, tag conversational).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking adicional distinto del nativo del modelo base.
 
 ## Casos de uso
 
-- Razonamiento matemático en dispositivos de bajos recursos: con la cuantización IQ4_XS (2,24 GB) el modelo cabe en móviles y equipos con poca RAM, permitiendo resolver problemas aritméticos y verbales sin conexión a la nube.
-- Asistente educativo local: el modelo puede explicar paso a paso la resolución de problemas de matemáticas de nivel escolar, mostrando la cadena de razonamiento en las etiquetas think antes de dar la respuesta final.
-- Prototipado de pipelines de razonamiento en portátiles: la cuantización Q4_K_M (2,40 GB) permite ejecutar el modelo en Ollama o LM Studio en un portátil sin GPU dedicada para validar flujos de chain-of-thought antes de escalar a modelos mayores.
-- Evaluación de técnicas de destilación: investigadores pueden reproducir el experimento comparando el modelo base con el destilado usando el archivo eval_results.json incluido, que documenta predicciones por problema y pérdidas de evaluación.
-- Generación de datos sintéticos de razonamiento: el modelo puede producir trazas de pensamiento en inglés que sirvan como material de entrenamiento para otros modelos pequeños, aprovechando su licencia Apache-2.0.
-- Integración en aplicaciones de chat offline: mediante la etiqueta conversacional y el formato GGUF, se puede desplegar en PocketPal o LM Studio para asistentes personales sin conexión con moderación de costes.
-- Análisis de problemas de conversión de unidades y cálculo de diferencias temporales: el ejemplo documentado (GSM8K idx 7) muestra que el destilado corrige errores del base en problemas de comparación de tiempos de viaje.
+- Resolución de problemas matemáticos de varios pasos en local: el modelo puede usarse para generar soluciones razonadas de aritmética y conversión de unidades, aprovechando la mejora medida en GSM8K (80,0% frente al 70,0% del base) en un subconjunto retenido de 20 problemas.
+- Inferencia en dispositivos con poca memoria: las cuantizaciones IQ4_XS (2,24 GiB) y Q4_K_M (2,40 GiB) permiten ejecutar el modelo en portátiles, móviles con PocketPal o equipos con 4-8 GB de RAM/VRAM.
+- Despliegue con Ollama o LM Studio: el repositorio está pensado para carga directa en estas herramientas, lo que facilita prototipado rápido de asistentes conversacionales con razonamiento visible.
+- Integración en pipelines de llama.cpp: el formato GGUF y los benchmarks de llama-bench permiten incorporar el modelo a aplicaciones de escritorio o servidores ligeros con control fino de cuantización y caché KV.
+- Evaluación comparativa de técnicas de destilación: el archivo eval_results.json y el adaptador LoRA separado permiten reproducir y auditar el efecto de la destilación de trazas de Opus sobre un modelo base pequeño.
+- Aplicaciones educativas de razonamiento guiado: la producción de trazas think concisas y con cierre limpio puede servir para mostrar a estudiantes cómo descomponer un problema, aunque requiere supervisión por el riesgo de alucinación.
+- Experimentación con ajuste fino adicional: al existir un adaptador LoRA PEFT (r=16, alpha=32) y un base Apache-2.0, se puede continuar el ajuste sobre el modelo para dominios concretos.
 
 ## Benchmarks y rendimiento
 
+Evaluación antes/después reportada por el autor:
+
 | Metrica | Base (Nanbeige4.3-3B) | Opus-4.7 Distill | Delta |
 |---|---:|---:|---:|
-| Precisión exact-match en GSM8K (subconjunto de 20 problemas) | 70,0% (14/20) | 80,0% (16/20) | +10,0% |
-| Tasa de cierre limpio de etiquetas think (max_new_tokens=1024) | 65,0% | 70,0% | +5,0% |
-| Pérdida de evaluación en razonamiento Opus 4.6/4.7 (81 filas) | 2,0170 | 1,4887 | -0,5283 |
+| Exactitud GSM8K (subconjunto retenido de 20 problemas) | 70,0% (14/20) | 80,0% (16/20) | +10,0% |
+| Tasa de cierre limpio de la etiqueta think (max_new_tokens=1024) | 65,0% | 70,0% | +5,0% |
+| Pérdida de evaluación de razonamiento Opus 4.6/4.7 (81 filas) | 2,0170 | 1,4887 | -0,5283 |
 
-No se han publicado resultados de MMLU, HumanEval, HellaSwag ni otros benchmarks estándar en la información disponible. Las métricas anteriores provienen del archivo eval_results.json del propio repositorio y se basan en subconjuntos pequeños (20 problemas para GSM8K, 81 filas para la pérdida de evaluación), por lo que deben interpretarse con cautela.
+Rendimiento en hardware (1× NVIDIA Tesla T4, 16 GB VRAM, llama-bench con llama.cpp b13467, CUDA 12.8, -ngl 99 -fa 1 -r 3):
+
+| Cuantizacion | Tamano | Prefill pp512 | Decode tg128 |
+|---|---:|---:|---:|
+| IQ4_XS | 2,24 GiB | 1.286,5 ± 7,7 tok/s | 40,64 ± 0,88 tok/s |
+| Q4_K_M | 2,40 GiB | 1.158,2 ± 5,7 tok/s | 28,85 ± 1,03 tok/s |
+| Q8_0 | 4,13 GiB | 1.180,6 ± 0,9 tok/s | 21,51 ± 0,96 tok/s |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 2,24 GB (IQ4_XS) y 4,13 GB (Q8_0) solo para los pesos; hay que añadir el espacio del contexto KV, que crece con num_ctx (la configuración de ejemplo usa 8192 tokens).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones 4-bit; una Tesla T4 (16 GB) fue la GPU usada para el entrenamiento y es suficiente para inferencia holgada. GPU de gama alta como A100 o H100 no son necesarias.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 y similares; también en Apple Silicon con memoria unificada de 8 GB o más.
-- Opciones de despliegue: llama.cpp (llama-cli con -hf), Ollama (ollama run hf.co/verycoololiver/...:Q4_K_M), LM Studio y PocketPal. No se documenta soporte de vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El tiempo de entrenamiento fue de 173,6 minutos en una Tesla T4, pero no se reportan cifras de inferencia.
+- VRAM estimada para inferencia: entre 2,24 GiB (IQ4_XS) y 4,13 GiB (Q8_0) solo para los pesos; hay que añadir la caché KV, que con num_loops=2 ocupa el doble de slots por token.
+- GPU recomendadas: el autor midió en una Tesla T4 de 16 GB; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4-8 GB de VRAM usando IQ4_XS o Q4_K_M; el autor recomienda -fa on -ctk q8_0 -ctv q8_0 para reducir a la mitad la caché KV en GPUs de 4-8 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, PocketPal y endpoints compatibles; también se puede cargar el adaptador LoRA GGUF de minicx (46 MiB) sobre un GGUF base existente.
+- Latencia y throughput estimados: en Tesla T4, decodificación de 40,64 tok/s con IQ4_XS, 28,85 tok/s con Q4_K_M y 21,51 tok/s con Q8_0; prefill de 1.158-1.286 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B (base) | ~3B (4,17B en metadatos) | No disponible | Apache-2.0 | Safetensors y GGUF | Modelo base sin destilación; 70% en GSM8K (20 problemas) |
-| Nanbeige4.3-3B Opus-4.7 Distill (este) | ~3B (4,17B en metadatos) | No disponible | Apache-2.0 | GGUF | 80% en GSM8K (20 problemas); cierre de etiquetas think 70% |
-| Qwen2.5-3B | 3,09B | 32.768 tokens | Apache-2.0 | Safetensors, GGUF | Alternativa popular de 3B; sin datos de comparación directa en la información disponible |
-| Llama 3.2 3B | 3,21B | 128.000 tokens | Llama 3.2 Community License | Safetensors, GGUF | Alternativa de 3B con contexto muy largo; licencia no Apache-2.0 |
+| Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill (este) | ~4,17B (base 3B, looped) | No disponible | GSM8K 80,0% (20 problemas); cierre think 70,0% | Apache-2.0 | GGUF en Hugging Face; LoRA separado |
+| Nanbeige/Nanbeige4.3-3B (base) | ~4,17B (base 3B, looped) | No disponible | GSM8K 70,0% (20 problemas); cierre think 65,0% | Apache-2.0 | Pesos base en Hugging Face |
+| verycoololiver/Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-LoRA | Adaptador LoRA (r=16, alpha=32) | No disponible | Mismo efecto que el GGUF fusionado | Apache-2.0 | Adaptador PEFT en Hugging Face |
+| minicx/Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-lora-GGUF | Adaptador LoRA en GGUF (46 MiB) | No disponible | Verificado bit a bit frente al LoRA original | No disponible | GGUF LoRA en Hugging Face |
 
-La comparación con Qwen2.5-3B y Llama 3.2 3B se ofrece como referencia de categoría; no se dispone de resultados de benchmarks directos entre estos modelos y el destilado en la información proporcionada.
+No se dispone de comparativas con otros modelos de 3B de la misma categoría (por ejemplo, Qwen, Llama o Phi de tamaño similar) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las métricas de evaluación se basan en subconjuntos muy pequeños (20 problemas de GSM8K, 81 filas de pérdida de evaluación), por lo que la mejora de +10 puntos porcentuales tiene alta varianza y no es extrapolable sin validación adicional.
-- La tasa de cierre limpio de etiquetas think es solo del 70%; un 30% de las generaciones no cierran correctamente la etiqueta dentro de 1024 tokens, lo que puede romper parsers en producción.
-- El modelo está ajustado específicamente para razonamiento matemático y trazas de estilo Opus; su rendimiento en otras tareas (código, razonamiento general, conversación abierta) no está documentado y podría degradarse respecto al base.
-- Sesgos conocidos: no se documentan sesgos específicos, pero al ser un modelo pequeño destilado de un modelo frontera cerrado, puede heredar sesgos de los datos de destilación y presentar alucinaciones en temas fuera de su dominio de ajuste.
-- Limitaciones de idioma: la model card declara inglés y chino, pero los metadatos del Hub listan solo inglés; no hay evaluación multilingüe publicada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo destila trazas de Claude Opus, un modelo propietario de Anthropic; el usuario debe evaluar si los términos de uso de Anthropic permiten este tipo de destilación en su jurisdicción y contexto.
-- El repositorio ocupa 15,9 GB por incluir múltiples cuantizaciones; descargar solo el archivo GGUF deseado evita consumir espacio innecesario.
-- No se documenta soporte de tool calling, agentes ni contexto largo verificado; la configuración de ejemplo de Ollama usa num_ctx 8192, pero no se confirma la longitud máxima real.
+- Las métricas reportadas se basan en un subconjunto retenido muy pequeño de GSM8K (20 problemas), por lo que la mejora de +10 puntos porcentuales tiene alta incertidumbre estadística.
+- La tasa de cierre limpio de la etiqueta think es solo del 70,0% con max_new_tokens=1024, lo que implica que en un 30% de los casos la traza de razonamiento puede quedar truncada o mal cerrada.
+- Riesgo de alucinación propio de un modelo de 3B parámetros: no se han publicado evaluaciones de fidelidad factual ni de seguridad.
+- El soporte de idiomas es limitado (inglés y chino según la model card; el Hub solo declara inglés); no hay datos sobre rendimiento en castellano.
+- La arquitectura looped (num_loops=2) duplica los slots de KV por token, lo que incrementa el consumo de memoria de la caché KV si no se aplican opciones de cuantización (-ctk q8_0 -ctv q8_0) o flash attention.
+- Aunque la licencia es Apache-2.0, las trazas de entrenamiento provienen de Claude Opus 4.6/4.7 (modelo propietario); el uso comercial de un modelo destilado a partir de salidas de un modelo propietario puede estar sujeto a las condiciones de uso de Anthropic, no evaluadas en la información disponible.
+- No se documentan capacidades de tool calling, agentes ni visión, por lo que no es adecuado para flujos que requieran esas funciones sin desarrollo adicional.
+- El repositorio ocupa 15,9 GB por incluir múltiples cuantizaciones; conviene descargar solo el archivo GGUF necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-GGUF
+- Repositorio GGUF: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Adaptador LoRA: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-LoRA
+- Adaptador LoRA PEFT: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-LoRA
+- Adaptador LoRA en GGUF (minicx): https://huggingface.co/minicx/Nanbeige4.3-3B-Opus-4.7-Reasoning-Distill-lora-GGUF
 - Dataset lordx64/reasoning-distill-claude-opus-4-7-max: https://huggingface.co/datasets/lordx64/reasoning-distill-claude-opus-4-7-max
 - Dataset angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k: https://huggingface.co/datasets/angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k
 - Dataset nohurry/Opus-4.6-Reasoning-3000x-filtered: https://huggingface.co/datasets/nohurry/Opus-4.6-Reasoning-3000x-filtered

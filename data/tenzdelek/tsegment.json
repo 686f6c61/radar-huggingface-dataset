@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "tenzdelek/tsegment",
+  "slug": "tenzdelek-tsegment",
+  "author": "tenzdelek",
+  "url": "https://huggingface.co/tenzdelek/tsegment",
+  "created_at": "2026-12-19T14:34:39.000Z",
+  "updated_at": "2026-12-19T14:46:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "bo"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "token-classification",
+    "tibetan",
+    "word-segmentation",
+    "tokenizer",
+    "bo",
+    "base_model:KoichiYasuoka/bert-base-tibetan",
+    "base_model:finetune:KoichiYasuoka/bert-base-tibetan",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 108377860,
+  "parameters_human": "108.4M",
+  "storage_bytes": 433534776,
+  "storage_human": "434 MB",
+  "context_length": null,
+  "base_model": "KoichiYasuoka/bert-base-tibetan",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

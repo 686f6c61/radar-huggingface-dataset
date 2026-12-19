@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-context-7b-merged",
+  "slug": "nanthasit-sakthai-context-7b-merged",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-context-7b-merged",
+  "created_at": "2026-07-06T09:37:05.000Z",
+  "updated_at": "2026-12-19T16:22:41.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen2",
+    "text-generation",
+    "qwen2.5",
+    "tool-calling",
+    "function-calling",
+    "merged",
+    "long-context",
+    "conversational",
+    "agent",
+    "sakthai",
+    "house-of-sak",
+    "benchmark",
+    "eval",
+    "en",
+    "ollama",
+    "cpu-inference",
+    "local-ai",
+    "dataset:Nanthasit/sakthai-combined-v6",
+    "dataset:Nanthasit/sakthai-combined-v7",
+    "dataset:Nanthasit/sakthai-combined-v8",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-7B-Instruct",
+    "license:mit",
+    "model-index",
+    "eval-results",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 947,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 23329798968,
+  "storage_human": "23.3 GB",
+  "context_length": 32768,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool-Calling",
+      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
+      "metric": "Selection Accuracy",
+      "value": 56.4
+    },
+    {
+      "task": "Tool-Calling",
+      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
+      "metric": "Arguments Accuracy",
+      "value": 12.3
+    },
+    {
+      "task": "Tool-Calling",
+      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
+      "metric": "Strict Accuracy",
+      "value": 12.3
+    },
+    {
+      "task": "Tool-Calling",
+      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
+      "metric": "Held-Out Tool Accuracy",
+      "value": 53.7
+    },
+    {
+      "task": "Tool-Calling",
+      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
+      "metric": "Degenerate Outputs",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

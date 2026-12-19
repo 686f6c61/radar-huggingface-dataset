@@ -2,89 +2,88 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-328-comfyui-workflows` no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicado por el autor independiente AI-KSK dentro de su serie de pruebas "AI-KSK". Corresponde al episodio 328 de la serie, titulado "FLUX.3 Klein x Qwen-Image 2.1 - Pose x Outfit Matrix", y agrupa seis ficheros JSON de ComfyUI (numerados del 01 al 06) orientados a la generación por lotes de cambios de pose, cambios de vestuario y matrices combinadas de pose x vestuario sobre dos stacks de edición de imagen: FLUX.3 Klein y Qwen-Image 2.1.
+AI-KSK/ksk-video-328-comfyui-workflows no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el creador AI-KSK dentro de su serie "Episode 328". El paquete contiene seis grafos orientados a la edición de imagen por lotes: cambio de pose, cambio de vestuario y generación de matrices pose x outfit, construidos sobre dos stacks de edición de imagen de terceros: FLUX.3 Klein y Qwen-Image 2.1.
 
-El repositorio no contiene pesos de modelo: el tamaño del repo es de 0,0 GB y la model card indica explícitamente que no se redistribuyen pesos, solo los ficheros de workflow, las imágenes de portada y las notas del autor. Su función es servir como registro reproducible de un episodio de pruebas, documentando qué modelos se usaron, en qué paso fallaron y bajo qué condiciones se obtuvieron los resultados. La model card advierte de que los resultados dependen del hardware, de la versión de ComfyUI y de la calidad de la imagen de referencia.
+El valor del repositorio está en la configuración de los grafos y en el registro de ajustes que funcionaron, no en pesos entrenados: el autor declara explícitamente que no ha entrenado los modelos base ni redistribuye sus pesos. Es relevante para desarrolladores que quieran reproducir pipelines de edición de imagen controlada en ComfyUI sin partir de cero, aunque el repositorio no incluye el vídeo de salida ni benchmarks de rendimiento.
 
-Es relevante ahora porque la edición de imagen controlada por pose y vestuario ha pasado a ser una tarea habitual en pipelines creativos con modelos abiertos (FLUX, Qwen-Image), y este tipo de repositorios sirven como punto de partida editable para quien quiera comparar stacks o adaptar un grafo existente en lugar de empezar desde cero. No obstante, conviene señalar que los ficheros publicados corresponden, según la propia model card, a "subtítulos/segmentos y middleware" y no a workflows directamente importables en ComfyUI.
+El tamaño del repositorio es de 0.0 GB, tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia declarada en Hugging Face es "other", con el contenido propio (grafos y notas) bajo Apache-2.0 según la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: repositorio de workflows de ComfyUI, no un modelo. Los stacks referenciados son FLUX.3 Klein y Qwen-Image 2.1 (arquitecturas no detalladas en la información disponible) |
-| Parametros totales | No disponible (no se incluyen pesos) |
+| Arquitectura | No aplica: repositorio de workflows de ComfyUI sobre modelos de edición de imagen de terceros (FLUX.3 Klein y Qwen-Image 2.1) |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (etiqueta `language: en` en la model card) |
-| Licencia | `other` (licencia no especificada; los assets de terceros y los pesos de los modelos mantienen sus propias licencias) |
-| Formato de pesos | No aplica: el repositorio contiene ficheros JSON de workflow, imágenes de portada y documentación; no incluye safetensors, GGUF ni ningún otro formato de pesos |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
+| Licencia | "other" en Hugging Face; contenido del repositorio bajo Apache-2.0 según la model card; los modelos referenciados tienen sus propios términos |
+| Formato de pesos | No aplica: el repositorio contiene 6 archivos de workflow (JSON de ComfyUI); no se redistribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-No procede hablar de arquitectura de red neuronal ni de entrenamiento, porque el repositorio no es un modelo entrenado. Lo que contiene es un conjunto de seis grafos de ComfyUI que orquestan dos stacks de edición de imagen distintos: FLUX.3 Klein (ficheros 04, 05 y 06) y Qwen-Image 2.1 (ficheros 01, 02 y 03). Cada stack cubre tres modos de operación: cambio de pose por lotes, cambio de vestuario por lotes y generación de matriz pose x vestuario.
+El repositorio no entrena ningún modelo. Los grafos se construyen sobre dos familias de modelos de edición de imagen de terceros: Qwen-Image (Qwen-Image-Edit) y FLUX (familia FLUX, en concreto FLUX.3 Klein según el título del episodio). El autor indica que no ha entrenado estos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos; lo que aporta es el cableado de nodos, los ajustes y el registro de lo que falló.
 
-Los workflows dependen de nodos personalizados del propio autor (repositorio `AI-KSK/KSK-Nodes` en GitHub), de galerías de poses y vestuario de la comunidad con licencias separadas, y de los ficheros de modelo referenciados dentro de cada JSON. La model card indica que los JSON se distribuyen sin modificar y que los resultados dependen del prompt, de la calidad de la referencia y de los ajustes del sampler. No se documenta en la información disponible ningún proceso de entrenamiento, ajuste fino, RLHF ni innovación técnica a nivel de arquitectura.
+Los seis workflows cubren tres rutas funcionales: cambio de pose por lotes, cambio de vestuario por lotes y generación de matrices pose x outfit. Los grafos son encadenados, de modo que el autor recomienda reejecutar solo la etapa que falla en lugar de re-renderizar todo el pipeline. No se especifican en la información disponible los nombres concretos de los archivos de pesos, porque algunos grafos cargan modelos a través de nodos personalizados que resuelven rutas internamente.
 
 ## Capacidades
 
-- Generación de imágenes por lotes con cambio de pose controlado, mediante los workflows 01 (Qwen-Image 2.1) y 04 (FLUX.3 Klein).
-- Generación de imágenes por lotes con cambio de vestuario controlado, mediante los workflows 02 y 05.
-- Generación de matrices combinadas pose x vestuario, es decir, producto cartesiano de poses y prendas sobre una misma imagen de referencia, mediante los workflows 03 y 06.
-- Edición de imagen condicionada por una imagen de referencia de personaje, según el procedimiento descrito en la sección "Run it" de la model card.
-- Ejecución en ComfyUI con nodos personalizados AI-KSK.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes, modo de razonamiento extendido ni audio.
+- Edición de imagen controlada por pose: cambio de pose por lotes sobre imágenes de entrada.
+- Transferencia de vestuario (outfit transfer) por lotes.
+- Generación de matrices pose x outfit: combinación sistemática de poses y conjuntos de ropa en una misma ejecución.
+- Procesamiento por lotes (batch generation) integrado en los grafos.
+- Ejecución reproducible mediante semilla (seed) para repetir una corrida registrada.
+- Inspección de nodos de previsualización intermedios antes de lanzar un render largo.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión general, tool calling ni agentes; el repositorio es exclusivamente de edición de imagen en ComfyUI.
+- No se documenta soporte multilingüe más allá de la etiqueta `en`.
 
 ## Casos de uso
 
-- Prototipado de catálogos de moda: usar los workflows de cambio de vestuario (02 y 05) para generar, a partir de una única imagen de referencia de personaje, variantes con distintas prendas y comparar el resultado entre los stacks Qwen-Image 2.1 y FLUX.3 Klein antes de elegir uno para producción.
-- Exploración de poses para ilustración o cómic: aplicar los workflows de cambio de pose (01 y 04) sobre un personaje fijo para obtener un abanico de posturas coherentes con la misma identidad visual, reduciendo el trabajo manual de redibujado.
-- Generación de hojas de personaje (character sheets): emplear los workflows de matriz (03 y 06) para producir una rejilla completa de poses x vestuarios en una sola ejecución por lotes, útil como material de referencia para animadores o diseñadores de personajes.
-- Comparativa de stacks de edición de imagen: cargar el mismo brief creativo en los seis grafos y registrar diferencias de calidad, coherencia de identidad y fallos, que es precisamente el propósito declarado de la serie AI-KSK.
-- Punto de partida para pipelines propios: partir de los JSON publicados y sustituir los nodos o los modelos referenciados para adaptar el flujo a un caso concreto, aprovechando que el repositorio documenta los puntos de fallo observados por el autor.
-- Formación y divulgación técnica: usar los grafos y las notas asociadas como material didáctico para explicar cómo se estructura un flujo de edición condicionada por pose y vestuario en ComfyUI, incluyendo la dependencia de nodos personalizados.
+- Producción de catálogos de moda: generar variaciones de una misma prenda sobre distintas poses mediante la ruta de outfit transfer y la matriz pose x outfit, reduciendo sesiones de fotografía.
+- Cambio de pose en postproducción: reutilizar una imagen aprobada y ajustar la pose por lotes cuando el cliente pide variantes sin volver a rodar.
+- Pruebas de concepto de personajes: combinar poses y vestuarios en una matriz para explorar direcciones visuales antes de un render final.
+- Automatización de pipelines de edición en estudio: encadenar los grafos de ComfyUI dentro de un flujo interno, reejecutando solo la etapa fallida gracias a la estructura encadenada.
+- Reproducción de resultados de tutoriales: usar los grafos tal como se ejecutaron, con los ajustes "incómodos" incluidos, para validar el comportamiento de FLUX.3 Klein y Qwen-Image 2.1 en una build concreta de ComfyUI.
+- Formación y documentación interna: servir de referencia de cableado de nodos y configuración para equipos que adoptan ComfyUI como herramienta de edición.
+- Evaluación de stacks de edición: comparar en la práctica las rutas basadas en FLUX.3 Klein frente a las basadas en Qwen-Image 2.1 sobre las mismas entradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (ni FID, ni CLIP score, ni evaluaciones de coherencia de identidad) y se limita a señalar que los resultados dependen del prompt, de la calidad de la referencia y de los ajustes del sampler.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj (wall-clock) con el repositorio, y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende enteramente de los modelos referenciados (FLUX.3 Klein o Qwen-Image 2.1) y de la cuantización que se cargue en cada grafo, datos que no se detallan.
-- GPU recomendadas: no disponible. La model card no especifica GPU objetivo ni memoria mínima.
-- Compatibilidad con GPU de consumo: no confirmada. La model card advierte explícitamente de que no se garantiza que los grafos funcionen sin cambios en otras tarjetas gráficas.
-- Opciones de despliegue: ComfyUI con los nodos personalizados `AI-KSK/KSK-Nodes`. El autor ofrece además una imagen preconfigurada en UCloud CompShare mediante enlace de referido.
-- Latencia y throughput estimados: no disponible.
-- Nota operativa: los workflows hacen referencia a galerías de poses y vestuario de la comunidad y a ficheros de modelo que el usuario debe obtener por su cuenta; no se incluyen en el repositorio.
+- VRAM estimada: no disponible en la información proporcionada; depende de los modelos base (FLUX.3 Klein y Qwen-Image 2.1), la resolución y los ajustes de offload.
+- GPU recomendadas: no disponibles; la model card no especifica modelos de GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (build reciente) con los nodos personalizados nombrados dentro de los grafos; ComfyUI listará cualquier clase faltante al cargar.
+- Latencia y throughput: no disponibles; el autor señala que cualquier cifra sin GPU, resolución, pasos y offload sería engañosa.
+- Dependencias: ComfyUI reciente, los nodos personalizados referenciados en los grafos y los archivos de pesos correspondientes (no incluidos en el repositorio).
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han identificado en la información proporcionada repositorios comparables de workflows de ComfyUI para pose x vestuario con los que establecer una comparación cuantitativa.
+No disponible. El repositorio no es un modelo con parámetros comparables, sino un conjunto de workflows; la comparación relevante sería entre stacks de edición de imagen (FLUX.3 Klein frente a Qwen-Image 2.1), pero no se aportan datos de rendimiento en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni puede ejecutarse por sí solo; requiere descargar FLUX.3 Klein o Qwen-Image 2.1 y los nodos personalizados.
-- Los ficheros JSON publicados no son workflows directamente importables en ComfyUI según la propia model card, que los describe como "subtítulos/segmentos y middleware".
-- Dependencia de nodos personalizados de terceros (`AI-KSK/KSK-Nodes`), lo que introduce un riesgo de mantenimiento si el repositorio de nodos deja de actualizarse.
-- Dependencia de galerías de poses y vestuario de la comunidad con licencias separadas, lo que puede condicionar el uso comercial de los resultados.
-- La licencia del repositorio es `other` sin texto de licencia explícito en la información disponible; es necesario consultar el repositorio para conocer las condiciones reales de uso comercial.
-- Resultados sensibles al hardware, a la versión de ComfyUI, al prompt, a la calidad de la imagen de referencia y a los ajustes del sampler; no hay garantía de reproducibilidad entre máquinas.
-- La model card incluye enlaces de afiliado (UCloud CompShare y 88API) y el autor declara que puede obtener comisión por su uso; conviene tenerlo en cuenta al evaluar la independencia de las recomendaciones.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
-- Parte de la documentación está redactada en chino, lo que puede dificultar el seguimiento a usuarios que solo lean inglés o castellano.
+- No es un modelo: no contiene pesos ni parámetros; requiere descargar por separado FLUX.3 Klein y Qwen-Image 2.1 bajo sus propios términos.
+- Resultados dependientes del hardware y de la versión: un grafo que funciona en una build de ComfyUI puede fallar en otra sin cambios en el JSON.
+- Los nombres de archivo de pesos no están embebidos en los grafos parseados; algunos se cargan mediante nodos personalizados que resuelven rutas internamente, lo que complica la reproducibilidad directa.
+- El repositorio no incluye el vídeo de salida; la corrida registrada se documenta en los tutoriales enlazados.
+- Licencia "other" en Hugging Face: el contenido propio se declara Apache-2.0 en la model card, pero los modelos referenciados tienen términos propios que deben revisarse antes de uso comercial.
+- Sin benchmarks de rendimiento publicados; no hay cifras de latencia ni throughput.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; no afecta al contenido técnico pero conviene tenerlo en cuenta.
+- Sin descargas ni likes registrados en el momento de la consulta; no hay evidencia comunitaria de validación independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-328-comfyui-workflows
-- Nodos personalizados AI-KSK: https://github.com/AI-KSK/KSK-Nodes
-- Imagen en UCloud CompShare (enlace de referido): https://www.compshare.cn/images/fFwdv0x1vlhz?referral_code=A7fTQUYY9lCDFJwA6MMvoq
-- Vídeo en inglés: https://youtu.be/YYsbOE1PoB4
-- Vídeo en chino: https://youtu.be/KtYimd16ApM
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1yC4Y6KEPF/
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/flux3-klein-qwen21-pose-outfit-matrix-328
-- Civitai, workflow FLUX3 Klein Matrix UI: https://civitai.com/models/3060611
-- Civitai, workflow FLUX3 Klein costume UI: https://civitai.com/models/3060615
-- Civitai, episodios adicionales: https://civitai.com/models/3060612, https://civitai.com/models/3060613, https://civitai.com/models/3060610, https://civitai.com/models/3060614, https://civitai.com/models/3039585, https://civitai.com/models/3039586
-- Colección de recursos en Quark: https://pan.quark.cn/s/20e19307e8ef
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-328-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1yC4Y6KEPF/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=KtYimd16ApM
+- Tutorial en YouTube: https://www.youtube.com/watch?v=YYsbOE1PoB4
+- Paquete en Quark drive: https://pan.quark.cn/s/20e19307e8ef
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/flux3-klein-qwen21-pose-outfit-matrix-328
+- Civitai (matriz pose x outfit, FLUX3 Klein): https://civitai.com/models/3060611
+- Civitai (control de vestuario, FLUX3 Klein): https://civitai.com/models/3060615
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

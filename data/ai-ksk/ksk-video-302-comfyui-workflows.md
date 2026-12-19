@@ -2,80 +2,79 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `AI-KSK/ksk-video-302-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación de acompañamiento del episodio 302 de la serie AI-KSK, titulado "MiniMax H3 VDN in ComfyUI: Hybrid Attention Acceleration, 8-Step Sampling and Consumer-GPU Reality". El autor, AI-KSK, publica aqui las notas del episodio, enlaces y fotogramas estáticos que ilustran una prueba de extremo a extremo de un flujo de generación de vídeo e imagen en ComfyUI.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-302-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 302 de la serie AI-KSK, titulado "MiniMax H3 VDN in ComfyUI: Hybrid Attention Acceleration, 8-Step Sampling and Consumer-GPU Reality". El autor, AI-KSK, publica aquí las notas del episodio, los enlaces al walkthrough en vídeo y las capturas de fotogramas que sobrevivieron al proceso, pero no redistribuye ningún grafo de ComfyUI ejecutable ni pesos de modelos.
 
-El repositorio no redistribuye pesos, grafos de ComfyUI ni código ejecutable. Su función es dejar constancia reproducible de qué stack se usó, cómo se conectó el pipeline y dónde falló, en lugar de presentar una demo depurada. Los modelos y nodos personalizados mencionados (MiniMax H3 VDN, ComfyUI y sus custom nodes) son releases de terceros con sus propias licencias, y el autor declara explícitamente que no reclama autoría sobre ellos.
+El propósito del repositorio es servir de compañero de lectura para el vídeo: documenta qué stack se probó (MiniMax H3 VDN en ComfyUI, con aceleración de atención híbrida y muestreo en 8 pasos), dónde falló el pipeline y qué ajustes se usaron, sin presentar un resultado limpio de demo. El tamaño del repositorio es de 0,0 GB, lo que confirma que solo contiene documentación y material gráfico, no pesos ni código ejecutable.
 
-Es relevante ahora porque documenta un caso real de aceleración de atención híbrida y muestreo en 8 pasos sobre GPU de consumo, un tema de interés para desarrolladores que quieren desplegar generación de vídeo en hardware asequible. Sin embargo, al no existir grafo ejecutable ni benchmarks publicados, su valor es informativo y de referencia, no operativo.
+Es relevante ahora porque documenta la realidad de ejecutar modelos de vídeo de tercera generación en GPUs de consumo, un caso de uso creciente entre desarrolladores que quieren evaluar si un stack concreto es viable en su hardware antes de invertir tiempo en montarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentación, no de pesos) |
-| Parametros totales | No disponible |
+| Arquitectura | No aplica: el repositorio no contiene un modelo, solo documentación de un episodio sobre MiniMax H3 VDN en ComfyUI |
+| Parametros totales | No disponible (no se redistribuyen pesos) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Idiomas soportados | Inglés (en) y chino (zh), según los metadatos del repositorio |
 | Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
-| Formato de pesos | No aplica (no se redistribuyen pesos) |
+| Formato de pesos | No disponible (no hay pesos en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo que describir: el repositorio contiene únicamente `README.md` y `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV y serie). El episodio documentado trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, concretamente un flujo de generación de vídeo con MiniMax H3 VDN, aceleración de atención híbrida y muestreo en 8 pasos.
+El repositorio no describe ni entrena ningún modelo. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que añade el repositorio es el registro del proceso: qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar.
 
-No se especifican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque el repositorio no entrena ningún modelo. La innovación técnica que se documenta es la configuración del pipeline (atención híbrida y reducción del número de pasos de muestreo), pero el detalle está en el vídeo tutorial y no en el repositorio.
+El título del episodio menciona "MiniMax H3 VDN", "Hybrid Attention Acceleration" y "8-Step Sampling", lo que sugiere que el walkthrough cubre un modelo de generación de vídeo de MiniMax con mecanismos de atención híbrida y muestreo reducido a 8 pasos, pero el repositorio no proporciona detalles técnicos sobre la arquitectura de ese modelo, sus datos de entrenamiento ni sus innovaciones internas. No hay información sobre tokens de entrenamiento, composición del dataset ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- No aplica como modelo: el repositorio no ofrece inferencia ni API.
-- Documenta el brief original del episodio, el stack empleado y los puntos de fallo encontrados.
-- Conserva el encuadre original del episodio en lugar de reescribirlo como caso de éxito.
-- Publica únicamente material redistribuible: notas, enlaces y fotogramas estáticos.
-- Referencia el flujo de ComfyUI mostrado en pantalla, sin incluirlo como grafo ejecutable.
-- Incluye `episode.json` como anclas legibles por máquina para el vídeo, el compañero en DEV y la serie.
-- Bilingüe en la documentación: inglés y chino (el tutorial en vídeo está en chino, en Bilibili).
+- El repositorio no contiene un modelo con capacidades de inferencia propias; su contenido son notas, enlaces y fotogramas estáticos.
+- Documenta un flujo de trabajo de generación de vídeo e imagen en ComfyUI con el stack MiniMax H3 VDN.
+- Registra los puntos de fallo del pipeline y los ajustes usados (configuración de atención híbrida, muestreo en 8 pasos, gestión de memoria en GPU de consumo).
+- Publica enlaces a un walkthrough en vídeo (Bilibili, en chino) y a un artículo complementario en DEV.to (en inglés).
+- Los idiomas del contenido son inglés y chino.
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni visión más allá de lo que implica el propio flujo de generación de vídeo.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de vídeo en ComfyUI: un desarrollador puede seguir el walkthrough para reconstruir el flujo de MiniMax H3 VDN con atención híbrida y muestreo en 8 pasos, ajustando rutas de modelos y versiones de nodos a su instancia local.
-- Evaluación de viabilidad en GPU de consumo: las notas y los puntos de fallo documentados sirven para anticipar limitaciones de VRAM, resolución y offload antes de invertir tiempo en montar el pipeline.
-- Referencia de depuración de version drift: el repositorio advierte de que cualquier diferencia al reconstruir el flujo suele deberse a cambios de versión en checkpoints o node packs, lo que ayuda a diagnosticar fallos.
-- Aprendizaje de configuración de aceleración de atención: el episodio explica cómo se conecta la atención híbrida en ComfyUI, útil para quien quiera aplicar la técnica a otros modelos de vídeo.
-- Documentación de series técnicas: el formato de notas más `episode.json` sirve como plantilla para publicar registros reproducibles de experimentos con modelos abiertos.
-- Punto de entrada a recursos complementarios: los enlaces al vídeo en Bilibili y al artículo en DEV.to permiten profundizar en el stack sin depender del repositorio.
+- Evaluar la viabilidad de MiniMax H3 VDN en GPU de consumo: el repositorio documenta los ajustes y los límites encontrados al ejecutar el stack en hardware doméstico, útil para quien quiera decidir si merece la pena montarlo antes de invertir horas.
+- Reproducir el pipeline del episodio 302: las notas y la tabla de activos (`README.md`, `episode.json`) sirven de guía para seguir el walkthrough nodo a nodo y reconstruir las partes necesarias en una instancia propia de ComfyUI.
+- Aprender a documentar fallos en flujos de ComfyUI: el repositorio es un ejemplo de cómo registrar puntos de rotura, versiones y dependencias en lugar de publicar solo demos limpias.
+- Referencia para generación de vídeo con muestreo en 8 pasos: el episodio cubre la configuración de muestreo reducido, relevante para quienes optimizan tiempos de inferencia en modelos de vídeo.
+- Punto de partida para experimentos con atención híbrida: el título indica que se probó aceleración de atención híbrida, lo que puede orientar a desarrolladores que investiguen técnicas de atención eficiente en difusión de vídeo.
+- Consulta de enlaces y recursos: el repositorio centraliza el vídeo de Bilibili y el artículo de DEV.to, útil como índice de material complementario sobre el stack.
+- Auditoría de procedencia y licencias: la model card detalla que los modelos de terceros tienen sus propios términos y que el repositorio no redistribuye pesos, lo que ayuda a quien necesite verificar qué se puede reutilizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ningún benchmark de tiempo de reloj, ya que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con el repositorio, porque el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload, y un número sin esos parámetros sería engañoso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en el repositorio; depende del modelo MiniMax H3 VDN, la resolución y el offload empleados en el walkthrough.
-- GPU recomendadas: no disponibles; el episodio se centra en la realidad de GPU de consumo, pero no enumera modelos concretos en el repositorio.
-- Compatibilidad con GPU de consumo: el título del episodio sugiere que se probó en GPU de consumo, pero no se detallan modelos ni resultados en la documentación.
-- Opciones de despliegue: ComfyUI con nodos personalizados, según el walkthrough; no se distribuye grafo ejecutable.
-- Latencia y throughput estimados: no disponibles; el autor descarta publicar cifras sin parámetros de contexto.
+- VRAM estimada: no disponible. El repositorio no publica cifras de memoria; el título del episodio menciona "Consumer-GPU Reality", lo que indica que se probó en GPU de consumo, pero sin datos concretos.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la información proporcionada.
+- Compatibilidad con GPU de consumo: el episodio se centra en esa realidad, pero no se detalla qué tarjetas concretas funcionaron ni con qué configuración.
+- Opciones de despliegue: ComfyUI con nodos personalizados, según el walkthrough. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de flujo.
+- Latencia y throughput: no disponibles; la model card descarta publicar cifras sin parámetros de contexto.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no presenta comparativas con alternativas de la misma categoría.
+No disponible. El repositorio no contiene un modelo propio y no ofrece datos de rendimiento comparables con otras alternativas. La única referencia es el stack MiniMax H3 VDN mencionado en el título, del que no se proporcionan especificaciones en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No se distribuye grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar con un entorno local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints; el version drift es la explicación por defecto ante comportamientos distintos.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- La licencia Apache-2.0 cubre únicamente las notas y fotogramas del repositorio; los modelos y herramientas discutidos son releases de terceros con sus propios términos.
-- El repositorio no redistribuye pesos ni reclama autoría sobre los modelos de terceros.
-- El contenido está en inglés y chino; no hay documentación en castellano.
-- Incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión, que no forma parte del contenido técnico.
-- Riesgo de alucinación y sesgos: no aplica al repositorio, pero sí a los modelos de terceros que documenta, cuyas características no se detallan aquí.
+- El repositorio no distribuye ningún grafo de ComfyUI ejecutable; no se puede ejecutar ni comparar con una instalación local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de los nodos y modelos; la model card advierte que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- No se incrustan nombres de archivo de pesos porque no se empaqueta ningún grafo; el stack, los checkpoints y los paquetes de nodos son los que aparecen en pantalla en el vídeo.
+- Las direcciones de vídeo, drive y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre el contenido del repositorio (notas y fotogramas), no los modelos y herramientas de terceros discutidos, que tienen sus propios términos.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de idioma del modelo subyacente, porque el repositorio no describe un modelo propio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-302-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1FVBX6JEUV/
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/minimax-h3-vdn-in-comfyui-hybrid-attention-acceleration-8-step-sampling-and-consumer-gpu-reality-5bkg
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1Fvbx6jEuv/
+- Artículo complementario en DEV.to: https://dev.to/ai-ksk/minimax-h3-vdn-in-comfyui-hybrid-attention-acceleration-8-step-sampling-and-consumer-gpu-reality-5bkg
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Styx-2B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Styx-2B, publicada por el usuario mradermacher en Hugging Face. El modelo original (rrchat/Styx-2B) es un modelo de lenguaje de 2.000 millones de parametros, segun se deduce de su nombre, orientado presumiblemente a tareas de generacion de texto y conversacion. Esta ficha se centra en la version cuantizada, que es la que se distribuye en este repositorio.
+Styx-2B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo Styx-2B, publicada por el usuario mradermacher. El modelo original, desarrollado por rrchat, es un modelo de lenguaje de 2.516.756.480 parametros (aproximadamente 2,5 mil millones) orientado a casos de uso de agente, tool calling, function calling y despliegue en el borde (edge), con un enfoque en baja latencia y respuesta directa. Los tags de la model card lo vinculan a la familia MiniCPM (minicpm5, minicpm5-2b) y lo describen como bilingue ingles-ruso.
 
-La relevancia de esta publicacion radica en que ofrece versiones optimizadas para inferencia local en hardware de consumo mediante llama.cpp y derivados (Ollama, LM Studio, etc.). El autor proporciona un conjunto amplio de cuantizaciones (desde Q2_K hasta Q8_0, incluyendo F16 e IQ4_XS), lo que permite ajustar el equilibrio entre calidad y huella de memoria.
-
-La informacion disponible es muy limitada: no se especifican arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks. Esta ficha documenta lo que se sabe y marca explicitamente como "no disponible" todo aquello que no se ha podido confirmar.
+La relevancia de esta publicacion reside en que facilita el despliegue del modelo en hardware modesto mediante cuantizaciones que van desde 1,1 GB (Q2_K) hasta 5,1 GB (f16), lo que permite ejecutarlo en GPUs de consumo, portatiles y dispositivos edge. El modelo esta publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas. La informacion disponible no detalla la longitud de contexto, la arquitectura exacta ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 2B (inferido del nombre del modelo; no confirmado en la model card) |
+| Arquitectura | no disponible (los tags sugieren familia MiniCPM5, sin confirmar) |
+| Parametros totales | 2.516.756.480 (aproximadamente 2,5B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en, ru (segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo original Styx-2B en la model card disponible. El nombre sugiere un transformer de 2.000 millones de parametros, pero no se confirma tipo de atencion, numero de capas, dimensiones ocultas ni si emplea tecnicas como GQA o atencion lineal.
+No se dispone de informacion detallada sobre la arquitectura del modelo en la documentacion proporcionada. Los tags de la model card (minicpm, minicpm5, minicpm5-2b) apuntan a que Styx-2B deriva de la familia MiniCPM5, pero no se confirma oficialmente ni se especifica si emplea un transformer denso, atencion lineal u otra variante. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF/DPO, ni innovaciones tecnicas. La unica informacion tecnica presente en la model card son los metadatos del proceso de cuantizacion (quantize_version 2, output_tensor_quantised 1, convert_type hf), que indican que las cuantizaciones se generaron a partir de pesos en formato Hugging Face con una herramienta de conversion a GGUF.
+La model card del repositorio de cuantizaciones no incluye informacion sobre el proceso de entrenamiento del modelo base. El tag "unsloth" sugiere que el ajuste fino pudo realizarse con las herramientas de Unsloth, pero se trata de una inferencia a partir de las etiquetas y no de un dato confirmado. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion especiales.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica esperada en un modelo de lenguaje de 2B, no confirmada explicitamente.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional e instruccional (tags: instruction-following, conversational, direct-response).
+- Soporte de tool calling y function calling, segun los tags del repositorio.
+- Capacidades de agente y uso de herramientas, con mencion explicita a MCP (Model Context Protocol) en los tags.
+- Generacion de codigo (tag: code).
+- Razonamiento multi-paso orientado a agentes (tag: agent).
+- Capacidades bilingues en ingles y ruso (tags: bilingual, russian, en, ru).
+- Optimizado para baja latencia y respuesta directa (tags: low-latency, fast-inference, direct-response).
+- Posible uso como router (tag: router), aunque no se detalla el mecanismo.
+- No se mencionan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: al tratarse de un modelo de 2B en GGUF, puede ejecutarse en CPU o en GPU de gama media mediante llama.cpp, lo que permite prototipar aplicaciones de generacion de texto sin depender de la nube.
-- Integracion en aplicaciones de escritorio: las cuantizaciones Q4_K_M y Q5_K_M ofrecen un equilibrio razonable entre calidad y tamano (del orden de 1,2 a 1,5 GB), adecuadas para asistentes locales embebidos en herramientas de escritorio.
-- Despliegue en dispositivos con memoria limitada: las cuantizaciones Q2_K y Q3_K permiten ejecutar el modelo en entornos con menos de 2 GB de RAM/VRAM, aunque con perdida de calidad.
-- Experimentacion educativa: util para estudiar el efecto de distintas cuantizaciones sobre la calidad de salida en un modelo de 2B, comparando Q2_K frente a Q8_0.
-- Servidores de bajo coste: puede desplegarse con llama.cpp server o Ollama en instancias CPU-only para tareas de generacion de texto de baja latencia exigida.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes, lo que facilita estudios empiricos sobre degradacion de calidad por cuantizacion.
+- Agentes locales en dispositivos edge: el modelo, con cuantizaciones de 1,1 a 1,7 GB, puede ejecutarse en dispositivos con recursos limitados (Raspberry Pi, mini-PCs, moviles de gama alta) para tareas de agente con tool calling, aprovechando su orientacion a baja latencia.
+- Asistentes de atencion al cliente bilingues (ingles-ruso): su soporte para en y ru y su enfoque conversacional lo hacen adecuado para chatbots de soporte en mercados rusohablantes, siempre que se valide la calidad en contexto real.
+- Enrutamiento de consultas (router): el tag "router" sugiere su uso para clasificar o dirigir peticiones hacia modelos mayores, reduciendo coste computacional en pipelines multi-modelo.
+- Automatizacion de flujos con MCP: su soporte declarado de MCP y function calling permite integrarlo en entornos de agentes que invocan herramientas externas mediante este protocolo.
+- Generacion de codigo asistida en IDE o pipelines ligeros: el tag "code" indica capacidad de generacion de codigo, adecuada para autocompletado o generacion de snippets en entornos con restricciones de recursos.
+- Prototipado rapido de aplicaciones conversacionales: la licencia Apache 2.0 y el formato GGUF permiten desplegar rapidamente con llama.cpp u Ollama para validar ideas sin infraestructura dedicada.
+- Ejecucion en portatiles sin GPU dedicada: las cuantizaciones Q4_K_S (1,6 GB) y Q4_K_M (1,7 GB) caben en memoria RAM de portatiles convencionales y permiten inferencia en CPU con latencia aceptable para tareas interactivas.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orientativa, basada en el tamano de 2B y el formato GGUF):
-  - Q2_K: aproximadamente 1,0-1,2 GB.
-  - Q4_K_M: aproximadamente 1,3-1,6 GB.
-  - Q8_0: aproximadamente 2,2-2,5 GB.
-  - F16: aproximadamente 4,0-4,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para F16; GTX 1650, RTX 3050, RTX 4060 o superiores para cuantizaciones Q4/Q5. Tambien puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM para cuantizaciones Q4 y Q5; en GPUs integradas o con 2-3 GB solo caben Q2/Q3.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, kobold.cpp. No se indica soporte para vLLM o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 1,5 y 2,5 GB para cuantizaciones Q4_K_S/Q4_K_M (1,6-1,7 GB de pesos mas overhead de contexto y KV cache); hasta aproximadamente 6 GB para f16 (5,1 GB de pesos).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradas para este tamano. Para f16 se recomienda al menos 8 GB de VRAM.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1660 6GB en adelante) con cuantizaciones Q4 o Q5; las cuantizaciones Q2/Q3 caben incluso en GPUs de 2-3 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF como llama-cpp-python. El tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. El modelo esta etiquetado como low-latency y fast-inference, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Styx-2B-GGUF | 2B (inferido) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct (GGUF) | 1,5B | 32K | Apache 2.0 | GGUF | Hugging Face |
-| Llama-3.2-1B-Instruct (GGUF) | 1,2B | 128K | Llama 3.2 Community | GGUF | Hugging Face |
-| Gemma-2-2B (GGUF) | 2,6B | 8K | Gemma Terms | GGUF | Hugging Face |
+| Styx-2B (este) | ~2,5B | no disponible | Apache 2.0 | GGUF, HF | Bilingue en/ru, orientado a agentes y tool calling |
+| Qwen2.5-3B | ~3B | 32K (segun documentacion publica del modelo) | Apache 2.0 | GGUF, HF | Alternativa multilingue con soporte amplio de idiomas |
+| Llama 3.2 3B | ~3B | 128K (segun documentacion publica del modelo) | Llama 3.2 Community License | GGUF, HF | Contexto largo, licencia con restricciones comerciales |
+| Phi-3.5-mini | ~3,8B | 128K (segun documentacion publica del modelo) | MIT | GGUF, HF | Enfoque en razonamiento y codigo |
 
-La comparativa es orientativa: los modelos alternativos tienen licencias y contextos documentados publicamente, mientras que para Styx-2B no se dispone de esa informacion.
+Nota: los datos de contexto y licencia de los modelos comparativos provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda; se incluyen como referencia orientativa. No se dispone de benchmarks comparativos directos con Styx-2B.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en modelos de 2B es habitual un riesgo elevado, pero no se confirma para este caso.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada, por lo que no puede asumirse uso comercial sin consultar al autor del modelo original (rrchat/Styx-2B).
-- Caveats para produccion: la model card no documenta evaluaciones, ni datos de entrenamiento, ni condiciones de uso; se recomienda precaucion antes de desplegar en entornos productivos.
-- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad de salida en un modelo de 2B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion comunitaria.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo bilingue en/ru, el rendimiento en otros idiomas (incluido el espanol) puede ser degradado.
+- Riesgo de alucinacion: no cuantificado; como modelo de 2,5B, cabe esperar mayor propension a alucinaciones que modelos de mayor tamano, especialmente en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte se limita a ingles y ruso segun la model card, sin garantias en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad (la propia model card marca Q3_K_M como "lower quality"); se recomienda Q4_K_M o superior para produccion. La ausencia de benchmarks publicados obliga a validar el modelo en el caso de uso concreto antes de desplegarlo.
+- El repositorio tiene un tamano de 22,8 GB porque incluye todas las cuantizaciones; descargar solo el archivo GGUF necesario.
+- No se confirma oficialmente la arquitectura ni el contexto maximo; conviene consultar el repositorio del modelo base (rrchat/Styx-2B) para datos definitivos.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Styx-2B-GGUF
-- Modelo original: https://huggingface.co/rrchat/Styx-2B
+- Repositorio Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/Styx-2B-GGUF
+- Modelo base: https://huggingface.co/rrchat/Styx-2B
+- Cuantizaciones con imatrix (i1): https://huggingface.co/mradermacher/Styx-2B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Styx-2B-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor de las cuantizaciones: https://www.nethype.de/

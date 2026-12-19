@@ -2,78 +2,77 @@
 
 ## Resumen
 
-Este repositorio, publicado por AI-KSK bajo el identificador `AI-KSK/ksk-video-129-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 129 de la serie AI-KSK, titulado "SteadyDancer multi-person: style-consistent redraw with skeleton alignment". Se trata de un registro de notas, enlaces y fotogramas fijos que documenta una prueba de extremo a extremo de un flujo de trabajo de vídeo generativo construido sobre modelos abiertos de terceros y nodos personalizados de ComfyUI.
+AI-KSK/ksk-video-129-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion publicado por el autor AI-KSK como cuaderno escrito del episodio 129 de su serie sobre pipelines abiertos de video e imagen. El episodio se titula "SteadyDancer multi-person: style-consistent redraw with skeleton alignment" y documenta el uso de modelos abiertos de terceros y nodos personalizados de ComfyUI para redibujar personas manteniendo consistencia de estilo y alineacion de esqueletos.
 
-El repositorio no redistribuye pesos de modelos ni grafos ejecutables de ComfyUI. Su función es servir como acompañamiento escrito del tutorial en vídeo, detallando la pila tecnológica empleada, el cableado del pipeline y los puntos donde el flujo falló. El autor declara explícitamente que no ha entrenado los modelos subyacentes ni reclama autoría sobre ellos.
-
-La relevancia de este recurso es documental más que técnica: ofrece a desarrolladores e investigadores un caso práctico de integración de modelos de vídeo abiertos en ComfyUI, con transparencia sobre los fallos encontrados, algo poco habitual en demos de vídeo generativo. La licencia Apache-2.0 se aplica únicamente a los contenidos del repositorio (notas y fotogramas), no a los modelos de terceros mencionados.
+El repositorio no contiene pesos, grafos ejecutables ni checkpoints: solo notas, enlaces y fotogramas fijos que sobrevivieron a la ejecucion. Su relevancia es documental, no tecnica: sirve como registro reproducible de que stack se uso, como se conecto el pipeline y donde fallo, en lugar de presentar una demo limpia. No redistribuye modelos de terceros ni reclama autoria sobre ellos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio documental, no es un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (`en`), chino (`zh`) |
-| Licencia | Apache-2.0 (solo contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | No disponible (no se redistribuyen pesos) |
+| Arquitectura | no disponible (no es un modelo; es un repositorio de documentacion) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentacion) |
+| Licencia | apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo ni proceso de entrenamiento asociado a este repositorio. El contenido es la documentación de un episodio de la serie AI-KSK en el que se probó el flujo "SteadyDancer multi-person: style-consistent redraw with skeleton alignment" sobre una pila de modelos abiertos de terceros y nodos personalizados de ComfyUI. El autor no entrenó esos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No aplica: el repositorio no contiene un modelo entrenado. La model card indica explicitamente que AI-KSK no entreno los modelos utilizados, no redistribuye sus pesos y no reclama autoria sobre ellos. El material consiste en la documentacion del episodio, un fichero `episode.json` con anclas legibles por maquina (video, companero en DEV, serie) y fotogramas fijos.
 
-El repositorio incluye únicamente dos activos: `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina para vídeo, compañero en DEV y serie). No se incluye ningún grafo de ComfyUI ejecutable; el montaje nodo a nodo se muestra en el tutorial en vídeo. El autor advierte que la deriva de versiones de checkpoints y paquetes de nodos es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+La parte tecnica del episodio se apoya en modelos abiertos de terceros y nodos personalizados de ComfyUI. La model card no incluye nombres de ficheros de pesos ni versiones concretas de checkpoints, porque no se empaqueta ningun grafo; el stack, los checkpoints y los paquetes de nodos son los que aparecen en pantalla en el walkthrough. El autor advierte que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- Documentación de un flujo de redibujado de vídeo con consistencia de estilo y alineación de esqueleto para múltiples personas (SteadyDancer).
-- Registro de la pila técnica empleada, el cableado del pipeline y los puntos de fallo observados.
-- Publicación de notas, enlaces y fotogramas fijos que pueden redistribuirse.
-- Anclas legibles por máquina en `episode.json` para localizar el vídeo, el compañero en DEV y la serie.
-- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de pensamiento, porque no es un modelo.
-- No se distribuye grafo ejecutable, por lo que no hay entradas ni salidas declaradas que cablear.
+- Registro documental del brief ejecutado en el episodio 129: "SteadyDancer multi-person: style-consistent redraw with skeleton alignment".
+- Documentacion de que stack se uso, como se cableo el pipeline y donde dejo de funcionar.
+- Publicacion de notas, enlaces y fotogramas fijos redistribuibles.
+- Fichero `episode.json` con anclas legibles por maquina.
+- No incluye grafo ejecutable, pesos, checkpoints ni nodos personalizados.
+- No ofrece generacion de texto, codigo, vision, tool calling ni capacidades de agente: no es un modelo.
 
 ## Casos de uso
 
-- Reconstrucción de un pipeline de vídeo generativo en ComfyUI: un desarrollador puede seguir el tutorial en vídeo y las notas del repositorio para reproducir el flujo SteadyDancer multi-person en su propia instancia, ajustando rutas de modelos y versiones de nodos.
-- Estudio de fallos en flujos de vídeo abiertos: el repositorio documenta explícitamente dónde dejó de funcionar el pipeline, lo que sirve como referencia para diagnosticar problemas similares en montajes propios.
-- Formación y documentación interna: equipos que integran modelos de vídeo abiertos pueden usar este episodio como caso práctico de cableado de nodos y gestión de dependencias en ComfyUI.
-- Evaluación de deriva de versiones: las advertencias sobre checkpoints y paquetes de nodos permiten anticipar incompatibilidades al reconstruir flujos documentados con meses de antelación.
-- Referencia para creadores de contenido técnico: el formato de registro (brief, pila, fallos, fotogramas) sirve como plantilla para documentar experimentos con modelos abiertos de forma reproducible.
-- Punto de partida para experimentos de redibujado con alineación de esqueleto: investigadores interesados en consistencia de estilo en vídeo multi-persona pueden localizar la pila concreta empleada y reproducirla con sus propios checkpoints.
+- Seguimiento del episodio 129: un lector puede leer el brief y consultar las notas para entender que se intento y que fallo antes de ver el walkthrough en video.
+- Reconstruccion parcial en ComfyUI: partiendo de las notas y de los fotogramas, un desarrollador puede rehacer las partes que necesite en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Referencia de problemas conocidos: la seccion de known issues sirve como atajo para evitar los mismos fallos al montar un pipeline similar de redibujado con alineacion de esqueletos.
+- Documentacion de deriva de versiones: util para equipos que necesiten justificar por que una reconstruccion de un pipeline de video difiere del original.
+- Base para comparar resultados visuales: los fotogramas fijos publicados permiten contrastar el resultado del episodio con reconstrucciones propias.
+- Punto de entrada a recursos externos: los enlaces a Bilibili, YouTube y DEV.to permiten seguir el procedimiento completo paso a paso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no publica ninguna medición de tiempo de reloj porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ningun benchmark de tiempo de reloj porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y una cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
 - VRAM estimada para inferencia: no disponible (no se distribuye modelo ni grafo).
-- GPU recomendadas: no disponible; el autor señala que el rendimiento depende de la GPU, la resolución, el número de pasos y el offload.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el flujo se muestra sobre ComfyUI con nodos personalizados; no se documentan vLLM, llama.cpp, Ollama ni TGI porque no aplica a un repositorio documental.
-- Latencia y throughput estimados: no disponibles; el autor descarta publicar cifras sin los parámetros de ejecución asociados.
+- Opciones de despliegue: no aplica; el repositorio no es ejecutable. Para seguir el episodio se usa una instalacion de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput: no disponibles; la model card indica que dependen de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no existe una categoría comparable de "repositorios documentales de episodios" con la que establecer una comparación técnica de parámetros, contexto o licencia.
+No disponible. El repositorio no es un modelo y no se han identificado alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que la página no puede ejecutarse ni compararse mediante diff con una configuración local.
-- Todo lo mostrado en el tutorial depende del hardware y de las versiones de checkpoints y nodos empleados; la deriva de versiones es la causa por defecto de comportamientos distintos al reconstruir.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- La licencia Apache-2.0 cubre solo las notas y los fotogramas del repositorio; los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios términos y este repositorio no redistribuye pesos.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión; debe considerarse contenido promocional.
-- No hay datos de sesgos, alucinación ni limitaciones de idioma porque no es un modelo; los idiomas `en` y `zh` reflejan el idioma de la documentación y del tutorial.
+- No se distribuye ningun grafo, por lo que la pagina no se puede ejecutar ni comparar con una instalacion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- No se redistribuyen pesos de terceros; los modelos y herramientas discutidos estan bajo sus propios terminos.
+- La licencia Apache-2.0 cubre solo los contenidos del repositorio (notas y fotogramas), no los modelos de terceros.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No es un modelo: no debe usarse como sustituto de ningun checkpoint o pipeline de generacion de video.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-129-comfyui-workflows
-- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV13WMNBBENU/
-- Tutorial en YouTube: https://www.youtube.com/watch?v=4nUVRWjfc3w
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/steadydancer-multi-person-style-consistent-redraw-with-skeleton-alignment-16fi
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-129-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV13wmnBbEnu/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=4nUVRWjfc3w
+- Companero escrito en DEV.to: https://dev.to/ai-ksk/steadydancer-multi-person-style-consistent-redraw-with-skeleton-alignment-16fi
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

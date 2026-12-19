@@ -1,70 +1,79 @@
 # AI-KSK/ksk-video-126-comfyui-workflows
 
 ## Resumen
-Este repositorio, `AI-KSK/ksk-video-126-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 126 de la serie AI-KSK, dedicado al entrenamiento de LoRAs de estilo Z-Image con AI Toolkit. Publicado por el usuario AI-KSK bajo licencia Apache-2.0, recoge las notas del episodio, los ajustes empleados, los puntos de fallo y algunos fotogramas estáticos, pero no redistribuye ningún grafo de ComfyUI ni pesos de modelos.
 
-El interés del repositorio es documental: sirve como acompañamiento escrito de un tutorial en vídeo (alojado en Bilibili) y de un artículo en DEV.to. No se publican parámetros, arquitectura ni contexto porque no hay un modelo propio; los modelos y nodos mencionados son de terceros y se rigen por sus propias licencias.
+AI-KSK/ksk-video-126-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio de documentacion publicado por el autor AI-KSK como cuaderno de notas del episodio 126 de su serie sobre flujos de trabajo con ComfyUI. El contenido se centra en el entrenamiento de un LoRA de estilo Z-Image mediante AI Toolkit, cubriendo el conjunto de datos, los ajustes de entrenamiento y las razones por las que una arquitectura DiT de flujo unico (single-stream DiT) resulta ventajosa en este contexto.
 
-Para desarrolladores e investigadores, este recurso es relevante únicamente como referencia de flujo de trabajo para entrenamiento de LoRAs en ComfyUI, no como un modelo evaluable ni desplegable.
+El repositorio no incluye pesos, grafos ejecutables de ComfyUI ni resultados de benchmarks: solo contiene notas, enlaces y fotogramas fijos que acompanan al video tutorial. No se redistribuyen modelos de terceros y el autor declara explicitamente que no reclama autoria sobre los modelos y nodos personalizados comentados.
+
+Su relevancia es documental: sirve como referencia escrita para quienes quieran reproducir el flujo de entrenamiento de LoRA mostrado en el video, con advertencias sobre la deriva de versiones y la dependencia del hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un flujo con modelos de terceros) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se distribuyen pesos; solo `README.md` y `episode.json`) |
+| Arquitectura | No aplica (repositorio de documentacion; el episodio trata sobre LoRA de estilo Z-Image y DiT de flujo unico) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles y chino (idiomas de la documentacion y del video) |
+| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | No disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
-No aplica: el repositorio no define ni entrena un modelo propio. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK declara explícitamente que no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. El contenido se limita a notas, enlaces y fotogramas estáticos.
 
-El tema técnico del episodio es el entrenamiento de LoRAs de estilo Z-Image con AI Toolkit, incluyendo la preparación del dataset, el ajuste de hiperparámetros y una discusión sobre por qué la arquitectura DiT de flujo único (single-stream DiT) resulta ventajosa en este contexto. No se proporcionan detalles cuantitativos sobre el dataset, el número de pasos, la tasa de aprendizaje ni la composición de los datos.
+El repositorio no contiene ningun modelo entrenado. El episodio documenta el entrenamiento de un LoRA de estilo sobre Z-Image utilizando AI Toolkit, un conjunto de herramientas para ajuste fino de modelos de difusion. La model card menciona que el episodio explora por que una arquitectura DiT de flujo unico (single-stream DiT) resulta beneficiosa en este tipo de entrenamiento, pero no se proporcionan detalles tecnicos sobre la arquitectura interna del modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO.
+
+La model card indica que el autor no entreno los modelos de terceros utilizados, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que aporta el repositorio es el registro del flujo: que stack se uso, como se conecto el pipeline y donde dejo de funcionar.
 
 ## Capacidades
-- Documentación de un flujo de entrenamiento de LoRAs de estilo Z-Image con AI Toolkit.
-- Registro de ajustes, puntos de fallo y fotogramas estáticos del episodio.
-- Anclas legibles por máquina en `episode.json` (vídeo, compañero en DEV, serie).
-- No incluye grafo ejecutable de ComfyUI ni nodos personalizados.
-- No incluye pesos de modelos ni checkpoints.
-- No ofrece inferencia, generación de texto, código, visión ni tool calling.
+
+- Documentacion de un flujo de entrenamiento de LoRA de estilo con AI Toolkit.
+- Notas sobre seleccion y preparacion del dataset de entrenamiento.
+- Registro de ajustes de entrenamiento (tuning) y puntos de fallo encontrados.
+- Explicacion de las ventajas de una arquitectura DiT de flujo unico en el contexto del episodio.
+- Enlaces a un tutorial en video (Bilibili, en chino) y a un articulo complementario en DEV.to (en ingles).
+- Fotogramas fijos del episodio como material de referencia visual.
+- No incluye grafos de ComfyUI ejecutables, pesos ni capacidades de inferencia.
 
 ## Casos de uso
-- Reproducción de un flujo de entrenamiento de LoRAs: un desarrollador puede seguir el vídeo de Bilibili y el artículo de DEV.to para reconstruir el pipeline de AI Toolkit en su propia instancia de ComfyUI, usando las notas del repositorio como referencia de ajustes y errores conocidos.
-- Estudio de la arquitectura DiT de flujo único: el episodio discute por qué este tipo de DiT facilita el entrenamiento de LoRAs de estilo, lo que puede servir como material de aprendizaje para investigadores interesados en arquitecturas de difusión.
-- Diagnóstico de fallos en pipelines de ComfyUI: la sección de problemas conocidos documenta puntos de ruptura concretos (dependencias de versión, rutas de modelos, nodos personalizados), útil para depurar reconstrucciones.
-- Referencia documental para series de tutoriales: el formato de notas más anclas JSON puede replicarse para otras series técnicas.
-- Punto de partida para experimentos de ajuste fino de estilo: aunque no se distribuyen pesos, las notas indican qué stack y qué checkpoints se usaron en pantalla, lo que orienta la selección de modelos de terceros.
-- Material de formación interna: equipos que quieran introducir a sus miembros en ComfyUI y AI Toolkit pueden usar el episodio y sus notas como guía estructurada.
+
+- Reproduccion del entrenamiento de un LoRA de estilo: un desarrollador puede seguir las notas del repositorio y el video complementario para replicar el flujo de ajuste fino con AI Toolkit en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Referencia para depurar fallos en pipelines de ComfyUI: la model card documenta explicitamente los puntos donde el flujo dejo de funcionar, lo que permite a otros usuarios anticipar problemas similares en sus propios montajes.
+- Estudio de arquitecturas DiT de flujo unico: el episodio explica por que este tipo de arquitectura resulta ventajosa para el entrenamiento de LoRA, lo que puede servir como material de aprendizaje para investigadores interesados en modelos de difusion.
+- Documentacion de deriva de versiones: el repositorio advierte de que los resultados dependen del hardware y de las versiones de los nodos personalizados, lo que ayuda a otros equipos a planificar sus propios registros de reproducibilidad.
+- Material de formacion en comunidades de habla hispana o anglosajona: las notas y el articulo en DEV.to pueden servir como base para explicar flujos de entrenamiento de LoRA a audiencias tecnicas.
+- Punto de partida para crear registros propios de episodios o experimentos: la estructura del repositorio (README, episode.json, notas y fotogramas) puede servir de plantilla para documentar otros flujos de ComfyUI.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no se publica ningun benchmark de tiempo de ejecucion porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y que un numero sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible (no hay modelo propio ni grafo ejecutable).
-- GPU recomendadas: no disponible; la model card señala que el rendimiento depende de la GPU, la resolución, el número de pasos y el offload.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica; el repositorio no es desplegable. Para seguir el tutorial se requiere una instalación de ComfyUI con los nodos personalizados mostrados en el vídeo.
-- Latencia y throughput: no disponible; la model card descarta publicar cifras sin los parámetros de ejecución.
+
+- No aplica para el repositorio en si: solo contiene documentacion y fotogramas, no requiere instalacion ni ejecucion.
+- Para reproducir el flujo del episodio, se necesita una instancia de ComfyUI con los nodos personalizados mostrados en el video; los requisitos de VRAM dependen del modelo base Z-Image y de la configuracion de entrenamiento, datos no disponibles en la informacion proporcionada.
+- La model card advierte de que cualquier resultado mostrado en el video depende del hardware y de las versiones utilizadas.
+- No se proporcionan estimaciones de latencia ni throughput.
 
 ## Comparativa con modelos similares
-No disponible. Este repositorio no es un modelo, sino documentación de un episodio tutorial; no hay modelos comparables de la misma categoría porque la categoría (notas de episodio con anclas JSON) no es la de un modelo de IA.
+
+No disponible. Este repositorio no es un modelo de IA, por lo que no existe una comparativa directa con otros modelos. Como referencia documental, podria compararse con otros repositorios de notas de episodios de la serie AI-KSK o con tutoriales de entrenamiento de LoRA en ComfyUI, pero no se dispone de datos sobre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no se puede ejecutar ni comparar directamente con una instalación local.
-- Todo lo mostrado en el vídeo depende del hardware y de las versiones de software; la model card advierte que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- Los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios términos; este repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- La licencia Apache-2.0 se aplica únicamente al contenido del repositorio (notas y fotogramas estáticos), no a los modelos de terceros mencionados.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
-- No hay datos de sesgos, alucinación ni limitaciones de idioma porque no hay modelo; los idiomas en y zh se refieren a la documentación.
+
+- El repositorio no contiene ningun grafo de ComfyUI ejecutable, por lo que no puede ejecutarse ni compararse directamente con un entorno local.
+- Todo lo mostrado en el video depende del hardware y de las versiones de los nodos y modelos utilizados; la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El autor no redistribuye pesos de modelos de terceros ni reclama autoria sobre ellos; los modelos y herramientas comentados estan sujetos a sus propias licencias.
+- La licencia Apache-2.0 se aplica unicamente al contenido del repositorio (notas y fotogramas), no a los modelos de terceros mencionados.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; debe tenerse en cuenta al evaluar la independencia del contenido.
+- No se proporcionan datos tecnicos sobre el modelo base Z-Image, el dataset ni los hiperparametros de entrenamiento, lo que limita la reproducibilidad completa del flujo.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-126-comfyui-workflows
-- Vídeo en Bilibili (chino): https://www.bilibili.com/video/BV1NA2EBPEIZ/
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/z-image-style-lora-training-with-ai-toolkit-dataset-tuning-and-why-single-stream-dit-helps-20ol
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-126-comfyui-workflows
+- Tutorial en video (Bilibili, en chino): https://www.bilibili.com/video/BV1Na2eBpEiZ/
+- Articulo complementario en DEV.to: https://dev.to/ai-ksk/z-image-style-lora-training-with-ai-toolkit-dataset-tuning-and-why-single-stream-dit-helps-20ol
+- Plataforma de API mencionada (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

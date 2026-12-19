@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "prakash4946/question-answering-system",
+  "slug": "prakash4946-question-answering-system",
+  "author": "prakash4946",
+  "url": "https://huggingface.co/prakash4946/question-answering-system",
+  "created_at": "2026-12-19T20:14:53.000Z",
+  "updated_at": "2026-08-12T21:40:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "question-answering",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "qa",
+    "question-answering",
+    "nlp",
+    "pytorch",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "如何在经济学top期刊上发表论文? - 知乎",
+      "url": "https://www.zhihu.com/question/490400903",
+      "snippet": "请分享一下top5或A+-期刊的发表过程中每个阶段的经验和注意事项American Economic ReviewEconometricaJou…Read more"
+    },
+    {
+      "title": "如何将整个wikipedia导出成一个纯文本文件?",
+      "url": "https://www.zhihu.com/question/21425170",
+      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …Read more"
+    },
+    {
+      "title": "《阴阳师》孟婆哪里多 孟婆悬赏封印位置 - 百度知道",
+      "url": "https://zhidao.baidu.com/question/1972253417850010020.html",
+      "snippet": "Apr 24, 2025 · 《阴阳师》中孟婆分布最多的位置以及悬赏封印的对应线索如下： 一、章节 第九章：首领关卡有1只孟婆，同时在第二 …Read more"
+    },
+    {
+      "title": "6个简单步骤注册Wikipedia账号 - 百度知道",
+      "url": "https://zhidao.baidu.com/question/2215483994157458188.html",
+      "snippet": "Feb 13, 2025 · 6个简单步骤注册Wikipedia账号步骤如下:1.在网页浏览器中访问维基百科的账户创建页面。您可以使用台式机或移动浏 …Read more"
+    }
+  ]
+}

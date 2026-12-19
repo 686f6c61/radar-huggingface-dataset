@@ -2,101 +2,91 @@
 
 ## Resumen
 
-PlanktoScope multi-task U-Net (v1) es un modelo de visión por computador desarrollado por el usuario Cyrex567 para la plataforma PlanktoScope, un instrumento de bajo coste para el análisis de muestras de plancton. El modelo combina segmentación de imagen y clasificación en una sola red: recibe un recorte de un organismo individual y devuelve tanto una máscara de píxeles que delimita el organismo como una etiqueta entre 279 clases de plancton (incluyendo categorías no biológicas como "artefacto", "burbuja", "mal enfoque" y "detrito"). La máscara se utiliza para calcular el biovolumen del organismo.
+PlanktoScope multi-task U-Net (v1.1) es un modelo de vision por computador desarrollado por el usuario Cyrex567 que resuelve dos tareas simultaneas sobre recortes de organismos planctonicos: clasificacion en 279 clases (incluyendo categorias no biologicas como "artefact", "bubble", "bad focus" y "detritus") y segmentacion binaria mediante una mascara de pixeles que se usa para estimar el biovolumen. El modelo se integra en el dispositivo PlanktoScope, un microscopio de bajo coste basado en una placa Rock 5B con NPU RK3588, donde un detector localiza organismos en cada fotograma y este modelo procesa un recorte por organismo.
 
-Arquitectónicamente es una U-Net con codificador EfficientNet-Lite0 preentrenado en ImageNet, un decodificador de segmentación y una cabeza de clasificación conectada a las características más profundas. Trabaja con entradas de 224 x 224 píxeles y se distribuye en tres formatos: ONNX float32 (21 MB), RKNN INT8 para la NPU RK3588 del dispositivo Rock 5B, y pesos PyTorch para reentrenamiento. La relevancia del modelo radica en su orientación a despliegue en hardware de borde de bajo consumo dentro de un instrumento científico abierto.
-
-El modelo está pensado para ejecutarse en la propia caja PlanktoScope: un detector localiza organismos en cada fotograma y este modelo procesa un recorte por organismo. Incluye un mecanismo de rechazo calibrado que marca como "unclassified" los recortes con confianza inferior a 0,7532, lo que en validación retiene el 90 % de los recortes y eleva su precisión del 94,8 % al 98,1 %.
+La arquitectura combina un encoder EfficientNet-Lite0 preentrenado en ImageNet con un decoder U-Net para la mascara y una cabeza de clasificacion sobre las caracteristicas mas profundas. La entrada es de 224 x 224 pixeles en formato uint8 RGB y el modelo se distribuye en tres formatos: ONNX float32 (21 MB), RKNN INT8 para la NPU RK3588 y pesos PyTorch para reentrenamiento. Su relevancia radica en que demuestra un flujo completo de despliegue en hardware embebido para analisis de plancton, con cuantizacion INT8 que mantiene el 99 % de coincidencia en la clase predicha frente al modelo float.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net con codificador EfficientNet-Lite0 (timm tf_efficientnet_lite0), decodificador de segmentación y cabeza de clasificación |
+| Arquitectura | EfficientNet-Lite0 (encoder) + U-Net decoder + cabeza de clasificacion |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 224 x 224 x 3) |
-| Tipos de cuantizacion | float32 (ONNX) e INT8 (RKNN) |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | other (los conjuntos de datos de entrenamiento tienen sus propias licencias) |
-| Formato de pesos | ONNX (opset 13), RKNN, PyTorch state_dict (.pt) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 224 x 224 x 3) |
+| Tipos de cuantizacion | float32 (ONNX y PyTorch), INT8 (RKNN) |
+| Idiomas soportados | no aplica (modelo de vision) |
+| Licencia | other (los datasets de origen tienen licencias propias) |
+| Formato de pesos | ONNX, RKNN, PyTorch state_dict |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una U-Net multitarea construida con `segmentation-models-pytorch`. El codificador es `tf_efficientnet_lite0` inicializado con pesos de ImageNet; el decodificador U-Net produce la máscara de segmentación y una cabeza de clasificación opera sobre las características más profundas para generar los 279 logits de clase. La entrada es de 224 x 224 x 3 en RGB, normalizada con media (123.675, 116.28, 103.53) y desviación (58.395, 57.12, 57.375) de ImageNet. El modelo ONNX exportado (opset 13) reproduce las salidas de PyTorch con una diferencia máxima de 0,00002.
+El modelo es una red multi-tarea con encoder `tf_efficientnet_lite0` de `timm` inicializado con pesos de ImageNet, un decoder U-Net que produce la mascara de segmentacion y una cabeza de clasificacion conectada a las caracteristicas mas profundas del encoder. La entrada es de 224 x 224 pixeles con normalizacion ImageNet integrada en los ficheros ONNX y RKNN (media 123.675, 116.28, 103.53; desviacion 58.395, 57.12, 57.375). El entrenamiento se realizo durante 20 epocas con batch 256, optimizador AdamW (lr 0.001, weight decay 0.0001) y una funcion de perdida compuesta: entropia cruzada con label smoothing 0.1 para la clasificacion mas 0.5 veces (BCE + Dice) para la mascara.
 
-El entrenamiento se realizó durante 20 épocas con batch de 256, optimizador AdamW (lr 0,001, weight decay 0,0001). La función de pérdida combina entropía cruzada con label smoothing 0,1 para la clasificación y 0,5 veces (BCE + Dice) para la máscara. Los datos provienen de una compilación de conjuntos públicos de imágenes de plancton (FlowCamNet, WHOI, SYKE IFCB 2022, MedPlanktonSet, un conjunto sin lentes e imágenes de PlanktoScope), conservando clases con al menos 80 imágenes. Las máscaras de entrenamiento no fueron anotadas manualmente: se generaron mediante umbralización por diferencia de fondo, excluyendo del cálculo de la pérdida de máscara aquellos recortes donde la regla no funcionaba bien.
+Los datos provienen de una compilacion de conjuntos publicos de imagenes de plancton (FlowCamNet, WHOI, SYKE IFCB 2022, MedPlanktonSet, un conjunto sin lentes e imagenes de PlanktoScope), filtrando clases con al menos 80 imagenes. Las mascaras de entrenamiento son automaticas, no dibujadas a mano, lo que condiciona la interpretacion del IoU reportado. No se menciona el numero total de tokens ni el volumen exacto de imagenes de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de imágenes de plancton en 279 clases, incluyendo categorías de rechazo como artefacto, burbuja, mal enfoque y detrito.
-- Segmentación de instancias a nivel de píxel: genera una máscara binaria del organismo para el cálculo de biovolumen.
-- Clasificación multitarea en una sola pasada: máscara y etiqueta se obtienen simultáneamente del mismo forward.
-- Mecanismo de rechazo calibrado: devuelve "unclassified" cuando la probabilidad máxima es inferior a 0,7532.
-- Salida top-5 con probabilidades para inspección o ensembles posteriores.
-- Inferencia en NPU RK3588 (Rock 5B) mediante el formato RKNN INT8, con normalización integrada.
-- Exportación a ONNX ejecutable en onnxruntime, OpenCV DNN o TensorRT.
-- Pesos PyTorch reentrenables para ajuste fino de la cabeza de clasificación con imágenes propias.
+- Clasificacion de recortes de organismos planctonicos en 279 clases, incluyendo categorias de artefactos ("artefact", "bubble", "bad focus", "detritus").
+- Segmentacion binaria por pixel que produce una mascara utilizable para estimar biovolumen.
+- Gestion de incertidumbre mediante umbral de rechazo: si la probabilidad top es inferior a 0.7532, el modelo devuelve "unclassified" junto con la mejor conjetura y la confianza.
+- Salida con top-5 de clases y probabilidades.
+- Inferencia por lotes en ONNX (cualquier tamano de batch) y por lotes de 16 en el envoltorio `predict.py`.
+- Ejecucion en NPU RK3588 mediante `rknn-toolkit-lite2` con el fichero RKNN INT8 (batch 1).
+- Verificacion de integridad: `PlanktonUNet` comprueba los hashes SHA-256 de `classes.json` y del modelo contra `model_info.json` antes de arrancar.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo puramente de vision).
 
 ## Casos de uso
 
-- Monitorización automatizada de plancton en campo: el modelo se ejecuta en la NPU del Rock 5B dentro de la caja PlanktoScope, clasificando y segmentando organismos en tiempo de captura sin necesidad de conexión a la nube.
-- Cálculo de biovolumen y biomasa: la máscara de segmentación permite estimar el área del organismo en píxeles, que combinada con la escala óptica da el biovolumen, un parámetro clave en estudios de ecología marina.
-- Control de calidad de imágenes de instrumentos ópticos: las clases "artefacto", "burbuja", "mal enfoque" y "detrito" permiten filtrar automáticamente recortes no válidos antes del análisis biológico.
-- Investigación en ecosistemas acuáticos: clasificación de muestras de FlowCam, IFCB y otros instrumentos para estudios de biodiversidad y floraciones algales.
-- Despliegue en hardware de borde de bajo consumo: el formato RKNN INT8 permite inferencia local en dispositivos con NPU, útil en boyas o estaciones remotas sin infraestructura de cómputo.
-- Ajuste fino con datos locales: los pesos PyTorch y el script `finetune_classifier.py` permiten reentrenar la cabeza de clasificación con unas pocas centenas de imágenes anotadas de una cámara concreta, adaptando el modelo a condiciones de iluminación y contraste específicas.
-- Integración en pipelines de análisis con ONNX: el modelo puede incorporarse en flujos de procesamiento por lotes con onnxruntime o OpenCV DNN para analizar archivos históricos de imágenes.
+- Monitorizacion automatica de plancton en campo: el modelo se ejecuta en la NPU RK3588 de una Rock 5B integrada en un PlanktoScope, clasificando cada organismo detectado en tiempo real sin necesidad de conexion a la nube, lo que permite desplegar estaciones de muestreo autonomo en entornos marinos o de agua dulce.
+- Estimacion de biovolumen y biomasa: la mascara de segmentacion por pixel permite calcular el area proyectada del organismo, que combinada con la escala del microscopio da una estimacion de biovolumen; es util para estudios de productividad primaria y floraciones algales.
+- Control de calidad de imagenes de microscopia: las clases "bad focus", "bubble" y "artefact" permiten filtrar automaticamente fotogramas o recortes defectuosos antes de analisis posteriores, reduciendo falsos positivos en pipelines de investigacion.
+- Clasificacion de muestras en laboratorio con ONNX Runtime: el fichero ONNX float32 de 21 MB se ejecuta en cualquier entorno con `onnxruntime` o OpenCV DNN, lo que facilita integrar el modelo en scripts de analisis de datos existentes en un portatil o servidor sin GPU.
+- Reentrenamiento con imagenes propias: los pesos PyTorch (`unet_multitask.pt`) y el script `finetune_classifier.py` del codigo del PlanktoScope permiten ajustar la cabeza de clasificacion con unas pocas centenas de recortes etiquetados de una camara concreta, corrigiendo la perdida de confianza observada con camaras de menor contraste.
+- Deteccion de especies indicadoras o toxicas: al clasificar en 279 clases con top-5 y umbral de rechazo, el modelo puede marcar posibles especies de interes (por ejemplo, cianobacterias o dinoflagelados) para revision humana, enviando a "unclassified" los casos dudosos.
+- Educacion y ciencia ciudadana: el modelo y el script `predict.py` permiten a usuarios sin experiencia en vision por computador clasificar recortes de plancton desde un portatil, facilitando talleres y proyectos de ciencia ciudadana.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de validación (10 % de cada clase, máximo 300 recortes por clase):
+Resultados reportados en la model card sobre el split de validacion (10 % de cada clase, maximo 300 recortes por clase):
 
 | Metrica | Valor |
 |---|---|
-| Top-1 accuracy | 94,8 % |
-| Top-5 accuracy | 99,6 % |
-| Macro F1 (279 clases) | 0,935 |
-| Macro F1 (recortes con confianza) | 0,974 |
-| Mask IoU | 0,875 |
+| Top-1 accuracy | 94.8 % |
+| Top-5 accuracy | 99.6 % |
+| Macro F1 (279 clases) | 0.935 |
+| Macro F1 en recortes con confianza | 0.974 |
+| Mask IoU (frente a mascaras automaticas) | 0.875 |
+| Coincidencia top-1 RKNN INT8 vs float (300 recortes) | 99 % |
+| IoU de mascaras RKNN INT8 vs float | 0.976 |
 
-Comparación float32 vs INT8 en NPU (300 recortes de test):
-
-| Metrica | Valor |
-|---|---|
-| Coincidencia de clase top-1 | 99 % |
-| IoU entre máscaras | 0,976 |
-
-Con el umbral de rechazo de 0,7532, se retiene el 90 % de los recortes, la precisión sube del 94,8 % al 98,1 % y el 68 % de los errores quedan en el 10 % rechazado.
+Con el umbral de rechazo de 0.7532, el modelo conserva el 90 % de los recortes, sube la accuracy de ese subconjunto del 94.8 % al 98.1 % y concentra el 68 % de los errores en el 10 % rechazado. No se han publicado comparaciones con otros modelos de clasificacion de plancton en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el archivo ONNX float32 ocupa 21 MB, por lo que la inferencia cabe en cualquier GPU con más de ~1 GB de memoria.
-- GPU recomendadas: cualquier GPU moderna sirve; para producción en servidor, A100, H100 o RTX 4090 son sobredimensionadas para este modelo. El destino principal es la NPU RK3588 del Rock 5B.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer (GTX 1050, RTX 3060, etc.) e incluso en CPU.
-- Opciones de despliegue: onnxruntime, OpenCV DNN, TensorRT, rknn-toolkit-lite2 (NPU RK3588), PyTorch con segmentation-models-pytorch y timm.
-- Latencia y throughput: no disponible en la información proporcionada. El modelo está diseñado para ejecutarse por recorte individual en la caja PlanktoScope.
+- VRAM estimada para inferencia: no disponible de forma explicita; el fichero ONNX float32 ocupa 21 MB, por lo que la huella en memoria es muy reducida (del orden de decenas de MB incluyendo activaciones a 224 x 224).
+- GPU recomendadas: no se especifican; el modelo esta pensado para ejecutarse en CPU via ONNX Runtime, en NPU RK3588 via RKNN o en cualquier GPU compatible con ONNX Runtime, OpenCV DNN o TensorRT.
+- Cabe en GPU consumer: si, con enorme margen; cualquier GPU con soporte ONNX Runtime o TensorRT puede ejecutarlo, aunque el modelo no esta optimizado para GPU de escritorio.
+- Opciones de despliegue: ONNX Runtime, OpenCV DNN, TensorRT (via exportacion desde ONNX), RKNN Toolkit Lite 2 en Rock 5B / RK3588, y PyTorch para reentrenamiento.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es específico del dominio del plancton y de la plataforma PlanktoScope; no se han identificado alternativas directas con las que comparar parámetros, contexto o rendimiento en la información disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| PlanktoScope U-Net (v1) | no disponible | no aplica (visión) | other | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables de clasificacion de plancton en la informacion proporcionada. Como referencia estructural, el modelo se apoya en EfficientNet-Lite0, un backbone ligero disenado para dispositivos moviles, pero no se han encontrado en la model card comparaciones con alternativas como clasificadores especificos de plancton o backbones genericos tipo ResNet o MobileNet.
 
 ## Limitaciones y advertencias
 
-- Dominio de entrenamiento restringido: los resultados de validación corresponden a recortes de los instrumentos presentes en los datos de entrenamiento. En la cámara propia de la caja PlanktoScope, la mayoría de recortes salen como "unclassified" porque las imágenes son más suaves y tienen aproximadamente la mitad de contraste que las de entrenamiento.
-- Las máscaras de entrenamiento no fueron anotadas manualmente, sino generadas por umbralización de diferencia de fondo; esto puede introducir sesgos en la segmentación para organismos con bordes poco definidos o fondos no uniformes.
-- Riesgo de confusión entre clases visualmente similares: con 279 clases, la precisión top-1 del 94,8 % implica errores en aproximadamente 1 de cada 20 recortes; el umbral de rechazo mitiga pero no elimina este riesgo.
-- Licencia "other": los conjuntos de datos de entrenamiento tienen sus propias licencias, lo que impide determinar a priori las restricciones de uso comercial. Es necesario revisar las licencias de cada conjunto de origen.
-- El modelo no procesa texto ni lenguaje; no dispone de capacidades multilingües ni de tool calling.
-- El rendimiento en nuevos instrumentos o condiciones de iluminación no está garantizado sin reentrenamiento de la cabeza de clasificación.
-- No se han publicado datos de latencia ni throughput en la información disponible, lo que dificulta planificar despliegues a gran escala.
+- Sesgos y dominio: las metricas de validacion corresponden a recortes de los instrumentos presentes en los datos de entrenamiento; en la camara propia del PlanktoScope la mayoria de recortes salen como "unclassified" porque las imagenes son mas blandas y con aproximadamente la mitad de contraste.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de clasificacion erronea en clases poco representadas; el umbral de rechazo mitiga parcialmente este riesgo.
+- Mascaras de entrenamiento automaticas: el IoU de 0.875 se mide frente a mascaras automaticas, no frente a contornos dibujados a mano; no se ha medido la fidelidad de esas mascaras respecto al contorno real del organismo.
+- Licencia: el modelo se publica como `other` porque los conjuntos de datos de origen tienen sus propias licencias; es necesario revisar las condiciones de cada dataset antes de uso comercial o redistribucion.
+- Contexto y formato: la entrada esta fija a 224 x 224 con letterbox; recortes mal encuadrados o con margenes inadecuados pueden degradar la clasificacion.
+- Integridad de versiones: el envoltorio `PlanktonUNet` rechaza arrancar si los hashes no coinciden con `model_info.json`, lo que obliga a mantener juntos modelo y ficheros de clases de la misma version.
+- Sin soporte multilingue ni de texto: es un modelo exclusivamente de vision; no debe usarse para tareas fuera de clasificacion y segmentacion de recortes de plancton.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Cyrex567/planktoscope-unet
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Repositorio del proyecto PlanktoScope (mencionado en la model card, sin URL explicita): no disponible
+- Paper o publicacion asociada: no disponible
+- Demo o espacio interactivo: no disponible

@@ -2,80 +2,82 @@
 
 ## Resumen
 
-`robhp/leaf-classifier` es un clasificador de imágenes basado en MobileNetV2, desarrollado por el usuario robhp como material docente para el programa MK:U *AI for Strategic Impact*. El modelo se ha obtenido mediante aprendizaje por transferencia a partir de `google/mobilenet_v2_1.0_224`, ajustado sobre el conjunto de datos `AI-Lab-Makerere/beans` para distinguir tres clases de hojas de judía: `angular_leaf_spot`, `bean_rust` y `healthy`.
+Leaf-classifier es un modelo de clasificación de imágenes basado en MobileNetV2, desarrollado por el usuario robhp y publicado en Hugging Face bajo licencia MIT. Su propósito es distinguir entre distintas clases de hojas de judía (bean leaf) en fotografías, con una versión v2 reentrenada específicamente para mejorar el rendimiento en condiciones de poca luz, tras detectar una caída de precisión en fotos otoñales más oscuras.
 
-Se trata de un modelo pequeño (2.261.827 parámetros) con licencia MIT, orientado a la enseñanza de flujos de trabajo de clasificación de imágenes con transferencia de aprendizaje. El propio autor advierte explícitamente de que no debe utilizarse para decisiones reales sobre cultivos. Su relevancia es, por tanto, formativa y de demostración, no de producción agrícola.
+El modelo cuenta con 2.261.827 parámetros totales y se distribuye en formatos ONNX y safetensors. La model card lo describe explícitamente como un modelo docente ("teaching model"), no apto para decisiones agrícolas reales. Su relevancia es limitada: se trata de un ejemplo práctico de clasificación de imágenes ligeras con augmentation específico para condiciones de iluminación adversas, útil como referencia educativa más que como herramienta de producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV2 (base `google/mobilenet_v2_1.0_224`) |
-| Parámetros totales | 2.261.827 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
-| Tipos de cuantización | no disponible (se distribuye en ONNX y safetensors; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente textual) |
+| Arquitectura | MobileNetV2 |
+| Parametros totales | 2.261.827 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red convolucional MobileNetV2 con factor de ancho 1.0 y resolución de entrada de 224×224 píxeles, partiendo de los pesos preentrenados `google/mobilenet_v2_1.0_224`. El ajuste se realizó mediante transferencia de aprendizaje sobre el dataset `AI-Lab-Makerere/beans`, que contiene imágenes etiquetadas de hojas de judía con tres clases: mancha angular de la hoja (`angular_leaf_spot`), roya de la judía (`bean_rust`) y hoja sana (`healthy`).
+La arquitectura es MobileNetV2, una red convolucional ligera diseñada para inferencia eficiente en dispositivos con recursos limitados, mediante convoluciones separables en profundidad y bloques invertidos con conexiones residuales. El modelo está orientado a clasificación de imágenes (pipeline `image-classification`) y su tamaño reducido (2,26 millones de parámetros) lo hace adecuado para despliegue en entornos con poca capacidad de cómputo.
 
-La ejecución de entrenamiento documentada es la denominada `baseline`, con 3 épocas y una tasa de aprendizaje de 0,0003. La precisión de validación reportada por el autor es de 0,985. No se documentan detalles sobre aumento de datos, función de pérdida, tamaño del lote ni composición exacta del conjunto de entrenamiento más allá del dataset de origen.
+La model card indica que la versión v2 se reentrenó con augmentation para condiciones de poca luz ("poor-light augmentation") después de que la precisión cayera en fotografías más oscuras de otoño. Se reporta una precisión de 0,914 en fotos de test de verano y 0,914 en fotos con poca luz. No se especifican el número de tokens de entrenamiento (no aplica), la composición del dataset, ni si se emplearon técnicas de regularización específicas más allá del augmentation mencionado.
 
 ## Capacidades
 
-- Clasificación de imágenes de hojas de judía en tres categorías: `angular_leaf_spot`, `bean_rust` y `healthy`.
-- Inferencia de imagen a etiqueta mediante pipeline `image-classification`.
-- Exportación en dos formatos: safetensors (para frameworks de Python como PyTorch o Transformers) y ONNX (para despliegue con ONNX Runtime).
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de razonamiento ni de capacidades de visión general más allá de la clasificación entrenada.
+- Clasificación de imágenes de hojas de judía (bean leaf) en fotografías.
+- Rendimiento reportado de 0,914 de precisión tanto en fotos de verano como en condiciones de poca luz (según la model card).
+- Inferencia ligera gracias a MobileNetV2 y disponibilidad en formato ONNX para despliegue optimizado.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes, multilingüismo ni modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Docencia de transferencia de aprendizaje: el modelo sirve como ejemplo completo de ajuste fino de MobileNetV2 sobre un dataset pequeño, con una ejecución de entrenamiento reproducible (`baseline`, 3 épocas, lr 0,0003) que los estudiantes pueden replicar.
-- Práctica de despliegue con ONNX Runtime: al incluir pesos en ONNX, permite demostrar el flujo de exportación y ejecución de un clasificador de imágenes en entornos ligeros o en el navegador.
-- Ejercicios de evaluación de modelos: la precisión de validación de 0,985 sobre un único dataset permite discutir la diferencia entre métricas de validación y generalización real, dado que el autor advierte de que no se ha probado con fotos oscuras, borrosas, de otros cultivos o de otras regiones.
-- Prototipado de interfaces de clasificación de imágenes: puede integrarse en una demo web o notebook para ilustrar el pipeline `image-classification` de Hugging Face.
-- Comparación de arquitecturas ligeras: con 2,26 millones de parámetros, es un punto de referencia para comparar coste computacional y precisión frente a modelos mayores en ejercicios académicos.
-- Estudio de sesgos de dataset: al estar entrenado con fotos bien iluminadas de un único dataset, sirve para analizar cómo la distribución de entrenamiento condiciona el rendimiento fuera de dominio.
+- Clasificación educativa de hojas en aulas o talleres: el modelo puede usarse como ejemplo práctico para enseñar conceptos de transfer learning, augmentation y evaluación de modelos de visión en un contexto agrícola sencillo.
+- Prototipado de pipelines de clasificación de imágenes: sirve como punto de partida para validar infraestructura de inferencia (ONNX Runtime, servidores de modelos) antes de escalar a modelos mayores.
+- Demostración de robustez ante cambios de iluminación: el reentrenamiento con augmentation para poca luz permite ilustrar cómo mejorar la generalización en condiciones adversas de captura.
+- Aplicaciones de bajo consumo en dispositivos edge: con 2,26 millones de parámetros y formato ONNX, puede ejecutarse en Raspberry Pi o móviles para pruebas de concepto de clasificación foliar.
+- Benchmark interno de comparación: puede emplearse como línea base ligera frente a modelos mayores en tareas de clasificación de hojas, midiendo el coste/beneficio de aumentar parámetros.
+- Ejercicio de documentación y reproducibilidad: el repositorio incluye metadatos de entrenamiento y versionado (v1, v2), útil como caso de estudio sobre iteración de modelos y control de versiones en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es una precisión de validación de 0,985 sobre el dataset `AI-Lab-Makerere/beans`, sin comparativa con otros modelos.
+| Metrica | Valor |
+|---|---|
+| Precision en fotos de test (verano) | 0,914 |
+| Precision en fotos de test (poca luz) | 0,914 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, ImageNet, etc.) en la información disponible. Los únicos datos de rendimiento son las precisiones reportadas por el autor en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en precisión completa, dado que el modelo tiene 2.261.827 parámetros (aproximadamente 9 MB en float32) más el coste de activaciones para una imagen de 224×224.
-- GPU recomendadas: cualquier GPU consumer es suficiente; el modelo cabe holgadamente en tarjetas como GTX 1650, RTX 3060 o RTX 4090, así como en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna y también en CPU.
-- Opciones de despliegue: ONNX Runtime (formato ONNX incluido), PyTorch o Transformers (formato safetensors), y servidores de inferencia ligeros compatibles con ONNX.
-- Latencia y throughput estimados: no disponible; no se documentan mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (2,26 M de parámetros equivalen a unos 9 MB de pesos); en la práctica, el consumo vendrá dominado por el tamaño de las imágenes de entrada y el runtime.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; también funciona en CPU.
+- Cabe en cualquier GPU consumer y en dispositivos edge (Raspberry Pi, móviles) gracias a su tamaño reducido y formato ONNX.
+- Opciones de despliegue: ONNX Runtime, Transformers (con soporte de safetensors), y servidores de inferencia genéricos compatibles con modelos de visión; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (no aplicables a un clasificador de imágenes).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `robhp/leaf-classifier` | 2.261.827 | Imagen 224×224 | Precisión de validación 0,985 en `AI-Lab-Makerere/beans` | MIT | Hugging Face (safetensors y ONNX) |
-| `google/mobilenet_v2_1.0_224` | ~3,5 millones (referencia de la base) | Imagen 224×224 | Clasificación ImageNet; no especializado en hojas | Apache 2.0 (según el modelo base) | Hugging Face / TensorFlow Hub |
-| `AI-Lab-Makerere/beans` (dataset) | no aplica | Imágenes de hojas | Conjunto de entrenamiento y evaluación del modelo | no disponible | Hugging Face Datasets |
+| robhp/leaf-classifier | 2,26 M | no aplica | 0,914 en test (verano y poca luz) | MIT | Hugging Face, ONNX y safetensors |
+| MobileNetV2 (ImageNet) | ~3,4 M | no aplica | no disponible en esta ficha | Apache 2.0 (referencia) | Amplia |
+| EfficientNet-B0 | ~5,3 M | no aplica | no disponible en esta ficha | Apache 2.0 (referencia) | Amplia |
 
-No se dispone de datos de benchmarks comparativos publicados para este modelo frente a alternativas especializadas en clasificación de enfermedades de hojas.
+No se dispone de comparativas publicadas específicas para clasificación de hojas de judía en la información proporcionada. La comparación con MobileNetV2 y EfficientNet-B0 es orientativa por categoría (clasificadores ligeros de imágenes) y no por tarea exacta.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que es un modelo docente y que no debe usarse para decisiones reales sobre cultivos.
-- Entrenado con fotos bien iluminadas de un único dataset; no se ha probado con fotos oscuras, borrosas, de otros cultivos ni de otras regiones.
-- Riesgo de alucinación de clase: al ser un clasificador cerrado de tres clases, asignará siempre una de ellas aunque la imagen no corresponda a una hoja de judía.
-- No hay información sobre sesgos demográficos, geográficos o de condiciones de captura más allá de la advertencia del autor.
-- La licencia MIT permite uso comercial, pero el aviso del autor desaconseja su uso en producción agrícola.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación externa.
-- No se documentan variantes cuantizadas ni métricas de latencia.
+- La model card advierte explícitamente que es un "teaching model, not for real crop decisions": no debe usarse para decisiones agrícolas reales.
+- Sesgos conocidos: no documentados; el entrenamiento con augmentation para poca luz sugiere una distribución de datos limitada a condiciones de verano y otoño, sin cobertura de otras estaciones o especies.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de clasificación errónea fuera de la distribución de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica (modelo de visión); no se documentan idiomas soportados.
+- Restricciones de licencia: MIT permite uso comercial, pero la advertencia de "no para decisiones reales de cultivo" debe respetarse como caveat ético y de responsabilidad.
+- Caveats para producción: precisión de 0,914 reportada solo en el conjunto de test del autor, sin validación independiente; sin datos de matriz de confusión, clases soportadas ni tamaño del dataset; el repositorio tiene 0,0 GB de tamaño reportado y solo 50 descargas, lo que indica escasa validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/robhp/leaf-classifier
-- Dataset de entrenamiento: https://huggingface.co/datasets/AI-Lab-Makerere/beans
-- Modelo base: https://huggingface.co/google/mobilenet_v2_1.0_224
+- Hugging Face: https://huggingface.co/robhp/leaf-classifier
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

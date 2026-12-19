@@ -2,82 +2,79 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, identificado como `AI-KSK/ksk-video-25-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 25 de la serie AI-KSK, titulado "VACE long redraw in batches: 73 new frames, eight-frame overlap and one loop". El autor, AI-KSK, publica las notas, enlaces y fotogramas estáticos de un flujo de trabajo de generación de vídeo con IA construido sobre ComfyUI y modelos de terceros, sin redistribuir pesos ni grafos ejecutables.
+AI-KSK/ksk-video-25-comfyui-workflows no es un modelo de IA, sino un repositorio de documentacion que recoge las notas del episodio 25 de la serie AI-KSK, titulado "VACE long redraw in batches: 73 new frames, eight-frame overlap and one loop". El repositorio documenta un flujo de trabajo experimental de redibujado de video largo por lotes empleando VACE (un modelo de video de terceros) dentro de ComfyUI, con solapamiento de ocho fotogramas entre lotes y un bucle final.
 
-El problema que aborda es la trazabilidad y reproducibilidad de experimentos con pilas de vídeo abiertas: en lugar de presentar una demo limpia, el repositorio documenta la configuración real, los puntos de fallo y los fotogramas que sobrevivieron al proceso. Es relevante para desarrolladores que quieran seguir el tutorial y reconstruir el pipeline en su propia instancia de ComfyUI, entendiendo que las versiones de nodos y modelos pueden derivar.
+El valor del repositorio es de caracter divulgativo y de trazabilidad: registra el brief ejecutado, las configuraciones empleadas, los puntos de fallo y los fotogramas resultantes, en lugar de presentar una demo depurada. No redistribuye pesos de modelos ni grafos ejecutables de ComfyUI; el autor declara explicitamente que no entrena los modelos subyacentes ni reclama autoria sobre ellos.
 
-Al no tratarse de un modelo, no existen parámetros, arquitectura de red ni longitud de contexto asociados al repositorio. La licencia del contenido (notas y fotogramas) es Apache-2.0, y los idiomas de la documentación son inglés y chino.
+Su relevancia radica en documentar los problemas practicos de la generacion de video largo por lotes con modelos abiertos (deriva de versiones, dependencia de hardware, enlaces dinamicos), un area donde la documentacion reproducible escasea. La licencia del repositorio es Apache-2.0 y los idiomas de la documentacion son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un flujo de trabajo sobre modelos de terceros) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación) |
-| Licencia | apache-2.0 (contenido del repositorio; los modelos de terceros tienen sus propias licencias) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
+| Arquitectura | No aplica: repositorio de documentacion, no un modelo |
+| Parametros totales | No disponible (no es un modelo con pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) y chino (zh) para la documentacion |
+| Licencia | Apache-2.0 (contenidos: notas y fotogramas) |
+| Formato de pesos | No disponible: no se redistribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define ni entrena ninguna arquitectura. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK declara explícitamente que no los ha entrenado, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que el repositorio aporta es el registro del experimento: qué pila se utilizó, cómo se cableó el pipeline y dónde dejó de funcionar.
+No existe arquitectura de modelo ni proceso de entrenamiento asociado a este repositorio. El contenido se limita a documentacion (README.md) y anclas legibles por maquina (episode.json) que enlazan el video del episodio, el articulo complementario en DEV.to y la serie.
 
-No se proporcionan datos sobre tokens de entrenamiento, composición del dataset ni técnicas de ajuste como RLHF o DPO, porque no hay un modelo entrenado en este repositorio. Tampoco se documentan innovaciones técnicas propias; el título del episodio menciona un redibujado largo en lotes con 73 fotogramas nuevos, solapamiento de ocho fotogramas y un bucle, pero esos detalles pertenecen al flujo de trabajo descrito en el tutorial, no a una arquitectura de red.
+El flujo tecnico descrito en el episodio se apoya en modelos de video de terceros (el titulo menciona VACE) y nodos personalizados de ComfyUI. El autor no distribuye el grafo ejecutable ni los checkpoints: la reconstruccion del flujo se realiza siguiendo el walkthrough en video, con la advertencia de que la deriva de versiones de modelos y nodos es la causa por defecto de comportamientos distintos al reproducir. El episodio documenta un redibujado por lotes de 73 fotogramas nuevos con solapamiento de ocho fotogramas entre lotes y un bucle.
 
 ## Capacidades
 
-- El repositorio no expone capacidades de inferencia propias: no hay modelo, grafo ejecutable ni pesos.
-- Documenta un flujo de trabajo de generación de vídeo con IA basado en ComfyUI y modelos de terceros (VACE, según el título del episodio).
-- Publica notas del episodio, enlaces y fotogramas estáticos como registro del experimento.
-- Incluye un archivo `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV, serie).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo.
-- No ofrece capacidades multilingües de inferencia; los idiomas en, zh se refieren a la documentación.
-- No incluye modo de pensamiento, visión ni audio como capacidades del repositorio.
+- Documentacion de un flujo de redibujado de video largo por lotes en ComfyUI (73 fotogramas nuevos, solapamiento de ocho fotogramas, un bucle).
+- Registro de configuraciones, puntos de fallo y fotogramas supervivientes del episodio.
+- Anclas legibles por maquina en `episode.json` (video, companero en DEV.to, serie).
+- Enlaces a walkthroughs en video (Bilibili en chino y YouTube) y a un articulo escrito en DEV.to.
+- No incluye capacidades de generacion de texto, codigo, vision, tool calling ni agentes: no es un modelo.
+- No incluye grafo ejecutable ni pesos: no es un paquete listo para ejecutar.
 
 ## Casos de uso
 
-- Reproducción de tutoriales de vídeo con IA: un desarrollador puede leer las notas del episodio 25 y seguir el walkthrough para reconstruir el pipeline de redibujado largo en lotes en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Estudio de puntos de fallo en pipelines de ComfyUI: el repositorio documenta dónde se rompió el flujo, lo que sirve para anticipar problemas de versiones o de configuración antes de invertir tiempo en un montaje propio.
-- Referencia para experimentos de solapamiento de fotogramas: el episodio describe 73 fotogramas nuevos con ocho fotogramas de solapamiento y un bucle, un patrón útil para quien diseñe generación de vídeo por lotes con continuidad entre segmentos.
-- Material didáctico para formación en vídeo generativo: las notas y los fotogramas estáticos permiten explicar el proceso en clase o en talleres sin depender de una demo en vivo.
-- Punto de partida para comparar pilas de vídeo abiertas: al nombrar la pila, los checkpoints y los paquetes de nodos mostrados en pantalla, sirve como referencia para evaluar alternativas.
-- Documentación de trazabilidad para equipos de investigación: el formato de registro (brief, configuración, fallos, fotogramas) puede adoptarse como plantilla para documentar experimentos internos con modelos de terceros.
-- Consulta de enlaces mantenidos dinámicamente: el repositorio advierte de que las direcciones de vídeo, disco y espejo pueden cambiar, lo que ayuda a interpretar enlaces ausentes sin confundirlos con errores.
+- Estudio de tecnicas de generacion de video largo por lotes: el episodio documenta el uso de solapamiento de ocho fotogramas entre lotes para mantener coherencia temporal al generar 73 fotogramas nuevos; sirve como referencia para quien disene pipelines similares en ComfyUI.
+- Reproduccion guiada de un pipeline VACE: un desarrollador puede seguir el walkthrough y reconstruir el flujo en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos, usando las notas como guia de los puntos donde falla.
+- Diagnostico de deriva de versiones: las notas documentan explicitamente que la deriva de versiones de modelos y nodos es la explicacion por defecto cuando una reconstruccion se comporta distinto, lo que ayuda a depurar reproducciones.
+- Referencia de documentacion reproducible en IA generativa: el repositorio ejemplifica un formato de notas de episodio con brief, configuraciones, fallos y fotogramas, util para equipos que quieran documentar experimentos de forma verificable.
+- Material de formacion sobre ComfyUI y modelos de video abiertos: los enlaces a Bilibili y YouTube permiten seguir el montaje nodo a nodo del grafo sin necesidad de distribuir el grafo.
+- Base para comparar stacks de video abiertos: al nombrar el stack empleado (VACE y nodos personalizados de ComfyUI), sirve como punto de partida para evaluar alternativas, siempre con la cautela de la dependencia de hardware y versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj con este repositorio, y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload, por lo que una cifra sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explicitamente que no publica benchmarks de tiempo de reloj porque el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y que un numero sin esos parametros carece de significado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no incluye modelo ni grafo ejecutable).
-- GPU recomendadas: no disponible; el rendimiento del flujo de trabajo descrito en el walkthrough depende del hardware y de las versiones empleadas.
+- VRAM estimada para inferencia: no disponible; depende de los modelos de video de terceros empleados en el walkthrough y de la resolucion y configuracion de offload.
+- GPU recomendadas: no disponible; el repositorio no especifica hardware concreto.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio; para seguir el tutorial se requiere una instalación de ComfyUI con los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput estimados: no disponible; la model card descarta publicar cifras sin parámetros de GPU, resolución, pasos y offload.
+- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no se distribuye grafo ejecutable.
+- Latencia y throughput estimados: no disponible; el autor declara que el tiempo de ejecucion depende de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, sino la documentación de un episodio sobre modelos de terceros, por lo que no existe una categoría de modelos comparables directa. Como referencia de formato, podría compararse con otros repositorios de notas de episodios de la serie AI-KSK, pero no se proporcionan datos de esos repositorios en la información disponible.
+No disponible: el repositorio no es un modelo y no se han identificado alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no distribuye ningún grafo de ComfyUI, por lo que no puede ejecutarse ni compararse directamente con una instalación local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
-- Las direcciones de vídeo, disco y espejo se mantienen dinámicamente y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- No se redistribuyen pesos de modelos de terceros; cada modelo y herramienta discutida se rige por sus propios términos, y AI-KSK no reclama autoría sobre ellos.
-- La licencia Apache-2.0 cubre únicamente el contenido del repositorio (notas y fotogramas), no los modelos de terceros referenciados.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe considerarse contenido promocional.
-- No hay datos de sesgos, alucinación ni limitaciones de contexto o idioma del modelo, porque el repositorio no contiene un modelo.
-- No se publican resultados de rendimiento ni benchmarks, lo que impide evaluar el flujo de trabajo con cifras objetivas.
+- No es un modelo: no contiene pesos, arquitectura ni capacidades de inferencia; no debe evaluarse como tal.
+- No se distribuye el grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar por diferencias con una instalacion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la causa por defecto de discrepancias al reconstruir.
+- Los modelos y herramientas discutidos son releases de terceros con sus propios terminos; el repositorio no redistribuye pesos ni reclama autoria sobre ellos.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El repositorio incluye una seccion promocional con un enlace de afiliado a una plataforma de API (88API); el autor declara que puede recibir comision por compras realizadas a traves de ese enlace.
+- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos de terceros referenciados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-25-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1OWGNZSEDR/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1oWGNzsEDr/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=YMC1hd5ynxE
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/vace-long-redraw-in-batches-73-new-frames-eight-frame-overlap-and-one-loop-5fa5
-- Plataforma de API opcional 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Articulo complementario en DEV.to: https://dev.to/ai-ksk/vace-long-redraw-in-batches-73-new-frames-eight-frame-overlap-and-one-loop-5fa5
+- Plataforma de API 88API (enlace de afiliado, mencionado en la model card): https://88api.ai/sign-up?aff=usx3

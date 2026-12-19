@@ -2,49 +2,46 @@
 
 ## Resumen
 
-shitMoE-weights es un repositorio de solo pesos publicado por CastIronMind que contiene checkpoints intermedios de la familia LissaMoE, en concreto de la ejecución base `e16d`. Se trata de un modelo de mezcla de expertos (MoE) con enrutamiento top-2, 1.6B parámetros totales y 251M parámetros activos, entrenado desde cero sobre 46.5B tokens de un corpus mixto público en inglés (CastIronMind/shitmoe-data). La ejecución arrancó desde el punto de 0.52B tokens de un intento anterior y continúa a partir de ahí.
+CastIronMind/shitMoE-weights es un repositorio de pesos publicado en Hugging Face por el usuario CastIronMind el 14 de diciembre de 2026 y actualizado al día siguiente. Por el nombre del repositorio y su tamaño (38,6 GB), se trata presumiblemente de los pesos de un modelo de tipo Mixture of Experts (MoE), aunque el autor no ha publicado model card, pipeline ni descripción técnica alguna. El repositorio únicamente declara la licencia Apache 2.0 y la región "us" en sus metadatos.
 
-El repositorio no incluye código de inferencia, estados del optimizador ni el tokenizador, que se distribuye por separado en `CastIronMind/shitmoe-data/tokenizer` (tokenizador de Mistral-7B-v0.3, vocabulario de 32768). Cada archivo `.tokens.txt` registra el contador de tokens en el momento del snapshot. Solo se conservan los cinco snapshots más recientes; los anteriores se eliminan al subir nuevos.
+No hay información pública sobre la arquitectura concreta, el número de parámetros, la longitud de contexto, los idiomas soportados ni el proceso de entrenamiento. El tamaño del repositorio sugiere un modelo del orden de decenas de miles de millones de parámetros en precisión de 16 bits, pero esta estimación es especulativa y no está confirmada por el autor. El repositorio registra cero descargas y cero "likes" en el momento de la consulta, lo que indica que no existe validación comunitaria ni uso documentado.
 
-Es relevante como material de investigación sobre entrenamiento de MoE pequeños desde cero, pero no es un modelo listo para producción: no hay pipeline declarado, no se documentan idiomas soportados y no se publican benchmarks. El tamaño del repositorio es de 25.7 GB, coherente con varios snapshots de pesos en precisión alta.
+En su estado actual, el repositorio no es evaluable para uso en producción: carece de documentación, de resultados de benchmarks y de cualquier indicación sobre cómo cargar o ejecutar los pesos. Se recomienda precaución antes de descargar 38,6 GB de pesos sin model card ni verificación de procedencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con enrutamiento top-2 |
-| Parametros totales | 1.6B |
-| Parametros activos | 251M |
+| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (corpus de entrenamiento mixto en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (snapshots de solo pesos; el repo ocupa 25.7 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (el repositorio ocupa 38,6 GB; no se especifica safetensors, GGUF ni otro formato) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de tipo Mixture-of-Experts con enrutamiento top-2: de los 1.6B parámetros totales, 251M están activos por token. El entrenamiento se realizó desde cero sobre 46.5B tokens de un corpus mixto público en inglés denominado CastIronMind/shitmoe-data. La ejecución `e16d` partió del checkpoint de 0.52B tokens de un intento previo y continuó desde ese punto.
+No se ha publicado información sobre la arquitectura del modelo. El nombre del repositorio, "shitMoE-weights", sugiere un diseño de mezcla de expertos (Mixture of Experts), pero no hay confirmación en los metadatos. Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
-Los snapshots se nombran por el número de tokens vistos en el momento de guardarse y cada uno incluye un archivo `.tokens.txt` con el contador correspondiente. El tokenizador es el de Mistral-7B-v0.3 (vocabulario de 32768) y no está incluido en este repositorio. No se documenta en la información disponible si hubo RLHF, DPO u otras fases de ajuste, ni innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El tamaño del repositorio (38,6 GB) es el único dato cuantitativo disponible. A modo orientativo, unos pesos en bf16/fp16 de ese tamaño corresponderían a aproximadamente 19.000 millones de parámetros, pero esta cifra es una estimación derivada del tamaño en disco y no un dato declarado por el autor.
 
 ## Capacidades
 
-- Generación de texto en inglés (corpus de entrenamiento mixto en inglés; no se documentan otros idiomas).
-- Razonamiento y procesamiento de lenguaje general, derivados de un entrenamiento desde cero sobre 46.5B tokens.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe.
-- No se documentan capacidades especiales (modo thinking, visión, audio).
-- Al ser checkpoints intermedios de solo pesos, la capacidad real depende del código de inferencia, que no se incluye en el repositorio.
+No se han documentado capacidades del modelo en la información disponible. No consta soporte confirmado de:
+
+- Generación de texto, razonamiento, código o matemáticas.
+- Tool calling o function calling.
+- Uso como agente o razonamiento multi-paso.
+- Capacidades multilingües.
+- Modo de razonamiento extendido (etiquetas think), visión o audio.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento de MoE desde cero: los snapshots permiten estudiar la evolución de la pérdida y del comportamiento del enrutamiento a lo largo de 46.5B tokens, comparando checkpoints intermedios.
-- Estudio de dinámicas de enrutamiento top-2: con 1.6B parámetros totales y 251M activos, el modelo es manejable para analizar el balance de carga entre expertos en distintos puntos del entrenamiento.
-- Reproducción y continuación de la ejecución: el contador de tokens por snapshot (`.tokens.txt`) facilita reanudar el entrenamiento o validar curvas de aprendizaje frente a otras ejecuciones.
-- Experimentos de escalado de datos: al partir de un checkpoint de 0.52B tokens de un intento anterior, sirve para comparar el efecto de continuar el entrenamiento frente a reiniciarlo.
-- Benchmarking de eficiencia MoE: la relación 1.6B totales / 251M activos (ratio de activación de aproximadamente 15.7 %) lo hace adecuado para medir coste de inferencia por token frente a modelos densos de tamaño comparable.
-- Docencia y prototipado: un MoE de este tamaño es práctico para demostrar conceptos de mezcla de expertos en entornos académicos, siempre que se disponga del código de inferencia y del tokenizador por separado.
+No es posible proponer casos de uso concretos y realistas con la información disponible, ya que el repositorio no documenta la arquitectura, el formato de los pesos, el tokenizador ni las capacidades del modelo. Cualquier escenario de despliegue (atención al cliente, generación de código, resumen documental, etc.) sería especulativo y no verificable.
+
+Antes de plantear un caso de uso, sería necesario que el autor publicase una model card con, como mínimo: arquitectura, número de parámetros, tokenizador, longitud de contexto, formato de los pesos e instrucciones de carga.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +49,27 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia orientativa, 1.6B parámetros en fp16 requieren del orden de 3.2 GB solo para pesos, y en cuantización de 8 bits alrededor de 1.6 GB, sin contar caché KV ni activaciones (estimación orientativa, no confirmada por el autor).
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 38,6 GB en disco, lo que como referencia exigiría al menos esa cantidad de memoria para cargar los pesos sin cuantizar, pero no se conoce el formato ni la precisión.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño de parámetros sería viable en GPU de consumo con VRAM suficiente, pero no hay datos del autor.
-- Opciones de despliegue: no disponible; el repositorio no incluye código de inferencia ni pipeline declarado, por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se especifica el formato de los pesos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| shitMoE (LissaMoE e16d) | 1.6B | 251M | no disponible | Apache 2.0 | Solo pesos en HF, sin código de inferencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes en la información proporcionada para establecer una comparativa con alternativas concretas de la misma categoría.
+No disponible. No se dispone de información suficiente sobre este modelo (arquitectura, parámetros, contexto) para establecer una comparativa rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Son checkpoints intermedios, no un modelo final: el rendimiento puede ser inferior al de un modelo entrenado hasta convergencia.
-- No se incluye el código de inferencia ni los estados del optimizador (están en un repositorio privado), lo que dificulta la reproducción completa.
-- El tokenizador no está incluido; debe obtenerse de `CastIronMind/shitmoe-data/tokenizer`.
-- Solo se conservan los cinco snapshots más recientes; los anteriores se eliminan, lo que impide reproducir puntos intermedios antiguos.
-- No hay benchmarks publicados, por lo que no se puede evaluar la calidad del modelo.
-- El corpus de entrenamiento es en inglés; no se documentan capacidades multilingües.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados por el autor.
-- Licencia Apache 2.0: permite uso comercial, pero al carecer de código de inferencia y de evaluación de calidad, no es recomendable para producción sin validación propia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin señales de uso o mantenimiento comunitario.
+- Ausencia total de model card: no hay documentación sobre arquitectura, entrenamiento, datos ni uso previsto.
+- Sin benchmarks ni evaluación publicada: no hay evidencia de rendimiento en ninguna tarea.
+- Procedencia no verificada: el autor no aporta información sobre el origen de los pesos ni sobre el proceso de entrenamiento.
+- Riesgo de sesgos y alucinaciones: no evaluable por falta de documentación.
+- Licencia Apache 2.0 declarada en los metadatos, pero sin documentación que aclare las condiciones de uso comercial ni las obligaciones de atribución asociadas a los datos de entrenamiento.
+- Cero descargas y cero "likes": sin validación comunitaria ni señales de uso real.
+- El tamaño de 38,6 GB implica una descarga considerable y requisitos de almacenamiento y memoria que conviene verificar antes de intentar su despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CastIronMind/shitMoE-weights
-- Tokenizador y datos: CastIronMind/shitmoe-data (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Repositorio en Hugging Face: https://huggingface.co/CastIronMind/shitMoE-weights
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

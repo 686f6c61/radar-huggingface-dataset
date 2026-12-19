@@ -25,8 +25,8 @@
     "base_model:finetune:q-future/Q-ReAlign-Mini-0.8B",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 47,
+  "likes": 1,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 340342500,
   "parameters_human": "340.3M",

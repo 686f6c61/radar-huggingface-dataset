@@ -2,89 +2,95 @@
 
 ## Resumen
 
-MiMo-V2.6-Flash-REAP50-GGUF es una conversión a formato GGUF de un checkpoint podado de MiMo-V2.6-Flash-RL, el modelo multimodal de Xiaomi con arquitectura Mixture-of-Experts (MoE). El autor, patrickbdevaney, ha aplicado una técnica de poda de expertos (REAP) que reduce de 256 a 128 los expertos enrutados por capa MoE, manteniendo aproximadamente 157.000 millones de parámetros totales en el modelo de lenguaje y unos 15.000 millones activos por token. El resultado se distribuye en archivos GGUF para llama.cpp, con una variante principal MXFP4 de 86,06 GiB y una variante Q2_K mixta de 61,64 GiB.
+MiMo-V2.6-Flash-REAP50-GGUF es una conversion a GGUF, realizada por el usuario patrickbdevaney, del checkpoint MiMo-V2.6-Flash-REAP50, que a su vez deriva del modelo original XiaomiMiMo/MiMo-V2.6-Flash-RL de Xiaomi (licencia MIT). Se trata de un modelo MoE multimodal (texto, imagen y audio) de aproximadamente 157.000 millones de parametros tras aplicar una poda del 50 % de los expertos enrutados: de los 256 expertos originales por capa se conservan 128, con 8 activos por token y unos 15.000 millones de parametros activos.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de gran escala (visión y audio, además de texto) en máquinas con memoria unificada grande o múltiples GPU, algo imposible con el checkpoint original en safetensors. Sin embargo, el propio autor advierte explícitamente de que los archivos nunca se han cargado, servido ni evaluado: no hay mediciones de calidad, velocidad ni perplejidad. Es, por tanto, material experimental para usuarios avanzados de llama.cpp, no un modelo listo para producción.
+La propuesta es ofrecer una version "omni" de un MoE de gran tamano que quepa en maquinas con memoria unificada de 128 GB o configuraciones multi-GPU, mediante ficheros de 66-92 GB en cuantizacion MXFP4 y Q2_K. La innovacion tecnica principal es que los expertos de la variante MXFP4_MOE son un reempaquetado directo de los bloques MXFP4 del checkpoint fuente, no una recuantizacion, lo que evita una segunda perdida de precision.
 
-## Especificaciones técnicas
+Es relevante ahora porque permite experimentar con un modelo multimodal de contexto de 1.048.576 tokens en llama.cpp, pero con una advertencia critica: el autor indica explicitamente que estos ficheros nunca se han cargado, servido ni evaluado, por lo que no existen datos de calidad ni de velocidad medidos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (`mimo2`), 48 capas: capa 0 densa, capas 1-47 MoE; 9 capas de atención completa y 39 de ventana deslizante (ventana 128) |
-| Parámetros totales | ~157.356.536.128 (metadatos del Hub) |
-| Parámetros activos | ~15.000 millones por token (estimación del autor) |
-| Longitud de contexto | 1.048.576 tokens declarados (`mimo2.context_length`); no probado, la calibración no superó 4.095 tokens |
-| Tipos de cuantización | MXFP4 (expertos repackados de bloques MXFP4 originales), Q2_K mixto (gate/up en Q2_K, down en MXFP4, atención y embedding en Q8_0, head en Q6_K, 3,36 BPW); mmproj y MTP en BF16 y Q8_0 |
+| Arquitectura | MoE multimodal (arquitectura `mimo2` en GGUF), transformer con atencion completa y sliding-window |
+| Parametros totales | ~157.000 millones tras la poda (157.356.536.128 segun metadatos del Hub) |
+| Parametros activos | ~15.000 millones por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | MXFP4_MOE (reempaquetado), Q2_K mixto; proyectores mmproj en BF16 y Q8_0; capas MTP en BF16 y Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), archivos separados de tronco, `mmproj` y `mtp` |
+| Formato de pesos | GGUF (llama.cpp), con ficheros auxiliares mmproj y MTP |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo Mixture-of-Experts con 48 capas, donde la primera capa es densa y las 47 restantes son MoE. Tras la poda REAP, cada capa MoE conserva 128 expertos enrutados con top-8 activos por token, activación sigmoide y sin experto compartido. La atención combina 9 capas de atención completa con 39 capas de ventana deslizante de 128 tokens, lo que reduce el coste de la caché KV en contexto largo. El checkpoint original incluye tres capas MTP (multi-token prediction) que se distribuyen como archivos GGUF separados para decodificación especulativa, aunque el autor no ha verificado cómo cargarlas en llama.cpp.
+El modelo sigue una arquitectura MoE de 48 capas: la capa 0 es densa y las capas 1-47 son MoE. Incluye 9 capas de atencion completa y 39 capas de sliding-window con ventana de 128 tokens. Cada capa MoE conserva 128 expertos enrutados (frente a los 256 originales), con top-8 activos por token, gating sigmoide y sin experto compartido. El checkpoint fuente es MiMo-V2.6-Flash-RL, del que no se dispone en esta informacion de detalles sobre volumen de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO; el sufijo "RL" del nombre original sugiere entrenamiento con refuerzo, pero no se confirma en los datos disponibles.
 
-El modelo base es MiMo-V2.6-Flash-RL de Xiaomi, con licencia MIT. La poda REAP elimina la mitad de los expertos enrutados por capa, lo que reduce el tamaño del checkpoint a cambio de un coste de calidad no medido. Los expertos del archivo MXFP4 son un repack directo de los bloques MXFP4 del checkpoint fuente, no una recuantización; en cambio, el archivo Q2_K sí recuantiza los expertos gate/up de 4 a 2 bits sin matriz de importancia. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La poda se realizo mediante la tecnica REAP (expert pruning), conservando el 50 % de los expertos por capa. Los proxies de seleccion reportados por el autor son masa enrutada retenida de 0,9935 en el peor dominio y 0,9964 de media, cifras que el propio autor aclara que no son resultados de calidad. Ademas, el modelo incorpora 3 capas MTP (multi-token prediction) como borrador para decodificacion especulativa, aunque el autor indica que no ha resuelto como cargarlas en llama.cpp. La parte multimodal se sirve mediante un proyector `mmproj` que declara un codificador de vision (imagen) y un codificador de audio.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno.
-- Procesamiento de imagen a texto (pipeline `image-text-to-text`) mediante el proyector multimodal `mmproj` con codificador de visión de 28 bloques.
-- Procesamiento de audio mediante codificador de audio de 24 bloques con RVQ de 20 codebooks.
-- Soporte de tool calling y function calling (heredado del modelo base, no verificado en esta conversión).
-- Capacidades de agente y razonamiento multi-paso (heredadas, no verificadas).
-- Decodificación especulativa mediante las capas MTP incluidas como archivos separados (no verificada su carga en llama.cpp).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Entrada de vídeo: no soportada en la ruta GGUF; requiere el checkpoint safetensors y un runtime que implemente la ruta de vídeo de MiMo.
+- Generacion de texto conversacional y razonamiento general.
+- Entrada de imagen (image-text-to-text) mediante el proyector mmproj en BF16 o Q8_0.
+- Entrada de audio mediante el mismo proyector multimodal.
+- Contexto largo de hasta 1.048.576 tokens (con coste de KV cache de ~22,5 GiB en F16 o ~11,25 GiB en FP8 a 1M tokens).
+- Arquitectura MoE con 8 expertos activos por token, pensada para inferencia eficiente en memoria.
+- Capas MTP incluidas como borrador para decodificacion especulativa (carga no resuelta en llama.cpp).
+- Video: no disponible por la ruta GGUF; `libmtmd` no tiene modalidad de video en su nucleo y el mmproj solo declara vision y audio.
+- Tool calling, function calling y comportamiento de agente: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en estación de trabajo: con 86 GiB de pesos MXFP4 más caché KV, el modelo puede atender conversaciones con imágenes y audio en máquinas con memoria unificada grande (por ejemplo, Apple Silicon de gama alta o DGX Spark), ofreciendo privacidad total al no requerir servicios en la nube.
-- Análisis de documentos con imágenes: el codificador de visión permite extraer información de capturas, diagramas o documentos escaneados en un flujo de texto e imagen, útil para automatizar la revisión de informes técnicos.
-- Transcripción y comprensión de audio: el codificador de audio con RVQ de 20 codebooks permite procesar grabaciones y responder preguntas sobre su contenido, adecuado para resúmenes de reuniones o análisis de llamadas.
-- Investigación en poda de expertos: el repositorio sirve como material de estudio para evaluar el impacto de REAP en modelos MoE de gran escala, comparando el archivo MXFP4 (fiel al original) con el Q2_K (recuantizado).
-- Experimentación con decodificación especulativa: los archivos MTP separados permiten investigar la aceleración por predicción multi-token en llama.cpp, aunque el autor no ha verificado su carga.
-- Servidor compatible con OpenAI: llama-server puede exponer el modelo con endpoint compatible, integrándolo en aplicaciones existentes que consuman la API de OpenAI, siempre que se acepte que el rendimiento no está medido.
-- Evaluación de hardware alternativo: el repositorio incluye recetas de portabilidad para DGX Spark, RTX 50/40/30, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct e Intel Arc, lo que lo convierte en banco de pruebas para despliegues MoE en hardware diverso.
+- Experimentacion con modelos omni en llama.cpp: cargar el fichero MXFP4_MOE (86,06 GiB) junto al mmproj Q8_0 en una maquina con 128 GB de memoria unificada para probar entradas de imagen y audio en un MoE de ~157B, asumiendo que el usuario debe realizar su propia evaluacion al no existir datos medidos.
+- Analisis de imagenes en local: usar el proyector de vision para tareas de image-text-to-text (descripcion, preguntas sobre imagenes) en entornos con GPU de gran memoria, sin depender de APIs externas.
+- Procesamiento de audio en local: transcribir o interpretar audio mediante el codificador de audio del mmproj, integrado en el mismo servidor llama-server.
+- Evaluacion de tecnicas de poda de expertos: comparar la calidad del modelo podado al 50 % frente al checkpoint original sin podar, para estudiar el impacto de REAP en conocimiento general e instrucciones.
+- Despliegue en estaciones multi-GPU o DGX Spark: el autor publica recetas de portabilidad (no probadas) para DGX Spark, RTX 50/40/30, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct e Intel Arc, utiles para equipos que quieran servir el modelo en hardware heterogeneo.
+- Investigacion sobre contexto largo: probar ventanas de hasta 1M tokens en tareas de recuperacion de informacion, teniendo en cuenta el coste de KV cache y que no se ha ejecutado ninguna prueba needle-in-a-haystack.
+- Prototipado de decodificacion especulativa con MTP: experimentar con las 3 capas MTP incluidas como borrador, una vez se determine el mecanismo de carga en llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que los archivos nunca se han cargado, servido ni evaluado: no hay perplejidad, KL, prueba de aguja en pajar ni velocidad medida. Cualquier cifra de "~5 tok/s" asociada a la publicación es aritmética de ancho de banda de memoria, no una medición.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no existe ninguna medicion de calidad, velocidad, memoria ni contexto largo sobre estos ficheros ni sobre su checkpoint fuente; las unicas cifras son proxies de seleccion de expertos (masa retenida 0,9935 en el peor dominio y 0,9964 de media), que no constituyen resultados de calidad. Cualquier cifra de "~5 tok/s" asociada a esta publicacion era aritmetica de ancho de banda de memoria, no una medicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~86 GiB para pesos en MXFP4 antes de caché KV; ~61,64 GiB para Q2_K; añadir ~2,56 GiB (mmproj BF16) o ~1,46 GiB (mmproj Q8_0) si se usa multimodalidad; ~4,17 GiB (MTP BF16) o ~2,22 GiB (MTP Q8_0) si se usa decodificación especulativa.
-- GPU recomendadas: H100/H200/B200 para el archivo MXFP4; configuraciones multi-GPU o memoria unificada grande para ambos archivos.
-- Cabe en GPU de consumo: no en una sola RTX 4090 (24 GB) ni en RTX 50/40/30 de gama alta individuales; el autor menciona recetas multi-GPU para estas series, no probadas.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) con arquitectura `mimo2`; el checkpoint safetensors para otros runtimes; no hay soporte documentado para vLLM, TGI u Ollama en esta conversión.
-- Latencia y throughput estimados: no disponibles; no hay mediciones.
+- VRAM/RAM estimada (nunca cargado, segun el autor): ~97 GB de RAM+VRAM para MXFP4_MOE a 32K de contexto (pensado para 128 GB unificados); ~71 GB para Q2_K a 32K de contexto. Las estimaciones suman tamano de fichero, mmproj Q8_0 y ~3 GB de KV cache F16 a 32K mas buffers de computo.
+- KV cache a contexto largo: ~22,5 GiB en F16 a 1M tokens, o ~11,25 GiB en FP8.
+- Ficheros: MXFP4_MOE 92,4 GB (86,06 GiB), Q2_K 66,2 GB, mmproj BF16 2,7 GB, mmproj Q8_0 1,6 GB, MTP BF16 4,5 GB, MTP Q8_0 2,4 GB. Tamano total del repo: 169,8 GB.
+- GPU recomendadas: no hay datos medidos; el autor publica recetas de portabilidad (no probadas) para DGX Spark, RTX 50/40/30-series, multi-GPU, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU.
+- GPU de consumo: no cabe en consumer GPU de gama alta individual; el objetivo es memoria unificada de 128 GB o configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp con la arquitectura `mimo2` (runtime previsto, no probado) y `libmtmd` para el proyector multimodal. No se da linea de LM Studio ni Ollama.
+- Latencia y throughput: no disponible; no se ha medido ninguna velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Flash-REAP50-GGUF (este) | ~157B totales, ~15B activos | 1.048.576 | MIT | GGUF en Hub | Poda REAP a 128 expertos; sin evaluar |
-| MiMo-V2.6-Flash-REAP50 (safetensors) | ~157B totales, ~15B activos | 1.048.576 | MIT | Safetensors en Hub | Checkpoint fuente; soporta ruta de vídeo |
-| XiaomiMiMo/MiMo-V2.6-Flash-RL | no disponible | no disponible | MIT | Hub | Modelo original sin podar (256 expertos) |
+| MiMo-V2.6-Flash-REAP50-GGUF (este) | ~157B totales, ~15B activos (poda 50 %) | 1.048.576 | texto, imagen, audio (video no disponible en GGUF) | MIT | GGUF en Hugging Face; nunca cargado ni evaluado |
+| XiaomiMiMo/MiMo-V2.6-Flash-RL (original) | ~309B totales (256 expertos por capa) | no disponible en esta informacion | omni (incluye video en safetensors) | MIT | safetensors en Hugging Face |
+| patrickbdevaney/MiMo-V2.6-Flash-REAP50 (safetensors) | ~157B totales tras poda | no disponible en esta informacion | omni, con ruta de video | MIT | safetensors en Hugging Face |
+| patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF | no disponible | no disponible | texto | no disponible | GGUF en Hugging Face (mencionado como lanzamiento mas reciente del autor) |
 
-No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con alternativas de la misma categoría.
+El autor cita tambien un estudio propio sobre GLM-5.3-Flash con poda del 50 % de expertos, donde se conservo codigo pero fallaron entre el 44 % y el 72 % de los prompts de conocimiento general e instrucciones; no se ha medido si MiMo se comporta igual.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: los archivos nunca se han cargado, servido ni evaluado; no hay medición de calidad, velocidad ni perplejidad. No se recomienda su uso en producción sin validación propia.
-- Coste de calidad desconocido: la poda REAP elimina la mitad de los expertos enrutados y el archivo Q2_K recuantiza gate/up de 4 a 2 bits sin matriz de importancia; el impacto en calidad no se ha medido.
-- Contexto declarado de 1.048.576 tokens no probado: la calibración nunca superó 4.095 tokens, por lo que el comportamiento en contexto largo es incierto.
-- Sin entrada de vídeo en GGUF: `libmtmd` de llama.cpp no tiene modalidad de vídeo en su núcleo; el helper opcional con ffmpeg no se ha probado con este modelo.
-- Carga de MTP no verificada: no se ha comprobado cómo debe cargar llama.cpp los archivos `mtp-*.gguf` para decodificación especulativa.
-- Idiomas soportados no disponibles: no se puede garantizar el comportamiento multilingüe.
-- Riesgo de alucinación: inherente a modelos de lenguaje de gran escala; sin evaluación, no hay datos sobre su magnitud.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo.
-- Requisitos de memoria muy elevados: 86 GiB en MXFP4 excluye la mayoría de equipos de consumo individuales.
+- Estado experimental: los ficheros nunca se han cargado, servido ni evaluado; no hay log de servicio, evaluacion de calidad, prueba needle-in-a-haystack ni velocidad medida.
+- Perdida esperada de conocimiento general por la poda del 50 % de expertos; en un modelo distinto (GLM-5.3-Flash) la misma poda fallo en el 44-72 % de prompts de conocimiento general e instrucciones, y no se sabe si MiMo se comporta igual.
+- Sin video en la ruta GGUF: `libmtmd` no soporta video de forma nativa y el mmproj solo declara vision y audio; el helper opcional de muestreo de frames con ffmpeg no se ha probado con este modelo.
+- Carga de las capas MTP no resuelta: no se ha determinado como cargarlas en llama.cpp.
+- Requisitos de memoria muy altos: ~97 GB para MXFP4_MOE a 32K de contexto; no apto para consumer GPU individuales.
+- Idiomas soportados no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion no cuantificado: al no existir evaluaciones, no hay datos sobre sesgos ni tasa de alucinacion.
+- Licencia MIT: permite uso comercial, pero el autor recomienda usar el checkpoint original sin podar si hay memoria para todos los 256 expertos, para evitar la perdida de la poda.
+- Las recetas de portabilidad a otro hardware estan investigadas pero no probadas.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/patrickbdevaney/MiMo-V2.6-Flash-REAP50-GGUF
-- Checkpoint fuente safetensors: https://huggingface.co/patrickbdevaney/MiMo-V2.6-Flash-REAP50
+- Modelo en Hugging Face: https://huggingface.co/patrickbdevaney/MiMo-V2.6-Flash-REAP50-GGUF
+- Checkpoint fuente (safetensors): https://huggingface.co/patrickbdevaney/MiMo-V2.6-Flash-REAP50
 - Modelo original de Xiaomi: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL
-- Recetas de portabilidad y contrato de verificación: https://github.com/patrickbdevaney/xiaomi-2.6-flash-REAP/tree/main/PORTING
-- Paper referenciado (arXiv): https://arxiv.org/abs/2510.13999
+- Repositorio de portabilidad: https://github.com/patrickbdevaney/xiaomi-2.6-flash-REAP/tree/main/PORTING
+- Estudio de poda vs cuantizacion (GLM-5.3-Flash): https://huggingface.co/patrickbdevaney/GLM-5.3-Flash-prune-vs-quant-matched-bytes
+- Lanzamiento mas reciente del autor: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF
+- Paper referenciado en tags: arxiv:2510.13999

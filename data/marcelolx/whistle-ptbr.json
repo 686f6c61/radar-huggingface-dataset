@@ -60,25 +60,25 @@
       "task": null,
       "dataset": "FLEURS pt_br (test, 909 clips)",
       "metric": null,
-      "value": 19.01
+      "value": 16.26
     },
     {
       "task": null,
       "dataset": "FLEURS pt_br (test, 909 clips)",
       "metric": null,
-      "value": 7.94
+      "value": 6.99
     },
     {
       "task": null,
       "dataset": "Common Voice 17 pt (test, 300 clips)",
       "metric": null,
-      "value": 22.49
+      "value": 20.67
     },
     {
       "task": null,
       "dataset": "Common Voice 17 pt (test, 300 clips)",
       "metric": null,
-      "value": 8.38
+      "value": 7.7
     }
   ],
   "sources": []

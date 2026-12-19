@@ -2,78 +2,80 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `AI-KSK/ksk-video-18-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 18 de la serie AI-KSK, titulado "Kontext Dev in ComfyUI: open-model consistency versus Pro and Max". El autor, AI-KSK, publica aqui las notas, enlaces y fotogramas fijos que sobrevivieron a una prueba end-to-end de un flujo de trabajo de generacion de video e imagen con modelos abiertos de terceros en ComfyUI.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-18-comfyui-workflows`, no contiene un modelo de IA entrenado, sino el registro documental del episodio 18 de la serie AI-KSK, titulado "Kontext Dev in ComfyUI: open-model consistency versus Pro and Max". El autor, AI-KSK, publica las notas del episodio, los enlaces a los videos y algunos fotogramas fijos, pero no redistribuye ningun grafo de ComfyUI ejecutable ni pesos de modelos.
 
-El valor del repositorio es documental: registra el brief original, el stack empleado, los puntos de fallo y las configuraciones reales, en lugar de presentar una demo limpia. No se redistribuye ningun grafo de ComfyUI ni pesos de modelos; el autor declara explicitamente que no entreno los modelos discutidos ni reclama autoria sobre ellos.
+El material gira en torno a la evaluacion practica de un flujo de trabajo de generacion y edicion de video/imagen en ComfyUI usando modelos abiertos de terceros, comparandolos con servicios propietarios (Pro y Max). El repositorio actua como acompanamiento escrito de los videos de Bilibili y YouTube, y su valor es documentar los ajustes, los puntos de fallo y los resultados reales del experimento.
 
-Es relevante ahora porque documenta de forma honesta las diferencias de consistencia entre un modelo abierto (Kontext Dev) y alternativas propietarias (Pro y Max) en un pipeline real de ComfyUI, un tema de interes creciente para desarrolladores que evaluan si un stack abierto es suficiente para produccion de video e imagen.
+No se trata, por tanto, de un modelo con arquitectura, parametros o contexto definidos, sino de un artefacto de documentacion con licencia Apache-2.0. Cualquier dato tecnico sobre el modelo subyacente (Kontext Dev) debe consultarse en el repositorio original del modelo, no en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio documental, no es un modelo) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
+| Idiomas soportados | en, zh (idiomas de la documentacion del repositorio) |
+| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. AI-KSK no entreno esos modelos, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que el repositorio aporta es el registro: que stack se uso, como se cableo el pipeline y donde dejo de funcionar.
+No aplica. El repositorio no contiene un modelo entrenado ni pesos. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entrena, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que el repositorio anade es el registro del flujo: que stack se uso, como se cableo el pipeline y donde dejo de funcionar.
 
-No se proporcionan datos sobre arquitectura interna, numero de tokens de entrenamiento, composicion del dataset ni tecnicas de ajuste (RLHF, DPO, etc.) de los modelos discutidos, porque el repositorio no los entrena ni los describe en detalle. Tampoco se incluyen nombres de ficheros de pesos, ya que no se empaqueta ningun grafo; el stack, los checkpoints y los paquetes de nodos son los que aparecen en pantalla en el walkthrough.
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO), porque el objeto de este repositorio no es un modelo.
 
 ## Capacidades
 
-- Documentacion de un flujo de trabajo de generacion de video e imagen en ComfyUI con modelos abiertos de terceros.
-- Registro del brief original ejecutado, el stack nombrado en el titulo y los puntos donde el pipeline fallo.
-- Publicacion de notas, enlaces y fotogramas fijos que pueden redistribuirse, dejando el grafo para el walkthrough en video.
-- Anclas legibles por maquina en `episode.json` (video, companero en DEV, serie).
-- No incluye capacidades de inferencia propias: no hay grafo ejecutable, ni entradas ni salidas declaradas para cablear.
-- El contenido esta disponible en ingles y chino, segun los metadatos del repositorio.
+- Documentacion del episodio 18 de la serie AI-KSK sobre Kontext Dev en ComfyUI.
+- Registro del brief ejecutado, el stack empleado y los puntos de fallo del pipeline.
+- Publicacion de notas, enlaces y fotogramas fijos que pueden redistribuirse.
+- No incluye grafo de ComfyUI ejecutable ni pesos de modelos.
+- No incluye resultados de video embebidos; el run grabado se documenta en el walkthrough enlazado.
+- No ofrece tool calling, agentes, razonamiento multi-paso ni capacidades multilingues propias, al no ser un modelo.
 
 ## Casos de uso
 
-- Seguimiento del walkthrough en video: un desarrollador puede leer el brief y las notas del repositorio mientras ve el video de Bilibili o YouTube, usando la pagina como companero escrito y no como sustituto.
-- Reconstruccion parcial del pipeline en una instancia propia de ComfyUI: el lector puede rehacer las partes que necesite, ajustando rutas de modelos y versiones de nodos, tal como sugiere la model card.
-- Diagnostico de puntos de fallo: la seccion de problemas conocidos sirve como atajo para identificar por que una reconstruccion se comporta de forma distinta (deriva de versiones, dependencia de hardware).
-- Evaluacion de consistencia entre modelo abierto y alternativas propietarias: el episodio compara Kontext Dev con Pro y Max sobre un brief fijo, lo que ayuda a decidir si un stack abierto es suficiente para un caso concreto.
-- Referencia para documentacion tecnica honesta: el repositorio ejemplifica como publicar notas de un episodio sin presentar una demo limpia ni redistribuir grafos ejecutables.
-- Punto de entrada a recursos relacionados: los enlaces al walkthrough en Bilibili, YouTube y DEV.to permiten acceder a la explicacion completa y a la version en chino.
+- Reproduccion guiada de un pipeline de video/imagen en ComfyUI: un desarrollador puede seguir el walkthrough y reconstruir las partes que necesite en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Aprendizaje de los puntos de fallo tipicos: las notas documentan donde se rompio el flujo, lo que sirve como lista de comprobacion para evitar los mismos errores al montar un pipeline similar.
+- Comparacion de modelos abiertos frente a servicios propietarios: el episodio contrasta la consistencia de Kontext Dev con Pro y Max, util para decidir que stack usar en produccion.
+- Referencia de versiones y drift: la model card advierte de que el drift de versiones es la explicacion por defecto cuando una reconstruccion se comporta distinto, lo que ayuda a diagnosticar diferencias entre entornos.
+- Material de formacion para equipos: las notas y fotogramas fijos sirven como base para sesiones internas sobre ComfyUI y modelos abiertos de video.
+- Punto de entrada a recursos externos: el repositorio enlaza al walkthrough en Bilibili, YouTube y DEV.to, util para localizar la documentacion original del stack.
+- Integracion en documentacion de proyecto: al estar bajo Apache-2.0, las notas y fotogramas pueden reutilizarse en documentacion interna con atribucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj con el repositorio, y que el rendimiento en ejecucion depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload; un numero sin esos parametros seria carente de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de wall-clock con este repositorio, ya que el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, y una cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay grafo ejecutable ni pesos redistribuidos).
-- GPU recomendadas: no disponible; la model card indica que cualquier resultado mostrado en el walkthrough depende del hardware y de las versiones.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene un modelo ni un grafo ejecutable).
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio en si; para seguir el episodio se usa la build de ComfyUI y los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput estimados: no disponible; la model card descarta publicar cifras sin parametros de ejecucion.
+- Opciones de despliegue: no aplica al repositorio; el walkthrough muestra el build de ComfyUI y los nodos personalizados empleados.
+- Latencia y throughput: no disponible; la model card senala que dependen de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han proporcionado datos de modelos comparables en la informacion disponible. El episodio compara Kontext Dev con Pro y Max sobre un brief fijo, pero los resultados numericos de esa comparacion no se incluyen en el repositorio, sino en el walkthrough enlazado.
+No disponible. El repositorio no es un modelo, por lo que no hay parametros, contexto ni rendimiento que comparar con alternativas. La comparativa que si aborda el episodio es la de Kontext Dev (modelo abierto) frente a los servicios Pro y Max, pero esa comparacion se documenta en el walkthrough y no se reproduce con cifras en el repositorio.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningun grafo, por lo que la pagina no puede ejecutarse ni compararse por diff con una configuracion local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones; la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
-- Las direcciones de video, disco y espejo se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- El repositorio no redistribuye pesos de modelos ni reclama autoria sobre los modelos y herramientas de terceros discutidos, que se rigen por sus propios terminos.
-- Los contenidos del repositorio (notas y fotogramas) estan bajo Apache-2.0; el uso comercial de los modelos de terceros mencionados depende de sus licencias respectivas, no disponibles en esta informacion.
-- La model card incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; debe tratarse como contenido promocional, no como recomendacion tecnica.
+- El repositorio no contiene un grafo de ComfyUI ejecutable, por lo que no puede ejecutarse ni compararse por diff con un entorno local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI, nodos y checkpoints.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El repositorio no redistribuye pesos de modelos ni reclama autoria sobre los modelos y herramientas de terceros discutidos, que se rigen por sus propias condiciones.
+- La licencia Apache-2.0 cubre el contenido del repositorio (notas y fotogramas), no los modelos de terceros.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no se trata de un modelo.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; debe tenerse en cuenta al evaluar su contenido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-18-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1FBKBZBE6C/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1fbKBzBE6c/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=gyYMspO_K-A
-- Companero escrito en DEV.to: https://dev.to/ai-ksk/kontext-dev-in-comfyui-open-model-consistency-versus-pro-and-max-21aj
-- Plataforma de API opcional (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Acompanamiento escrito en DEV.to: https://dev.to/ai-ksk/kontext-dev-in-comfyui-open-model-consistency-versus-pro-and-max-21aj
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/NeuralLlama-3-8B-Instruct-abliterated-GGUF",
+  "slug": "mradermacher-neuralllama-3-8b-instruct-abliterated-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/NeuralLlama-3-8B-Instruct-abliterated-GGUF",
+  "created_at": "2025-01-19T11:00:57.000Z",
+  "updated_at": "2026-12-19T18:07:09.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "abliterated",
+    "en",
+    "dataset:mlabonne/orpo-dpo-mix-40k",
+    "base_model:mlabonne/NeuralLlama-3-8B-Instruct-abliterated",
+    "base_model:quantized:mlabonne/NeuralLlama-3-8B-Instruct-abliterated",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 269,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820231552,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "mlabonne/NeuralLlama-3-8B-Instruct-abliterated",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

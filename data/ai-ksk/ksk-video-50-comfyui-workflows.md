@@ -2,78 +2,76 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-50-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación publicado en Hugging Face por el autor AI-KSK. Contiene las notas escritas y los fotogramas del episodio 50 de su serie sobre flujos de trabajo de vídeo e imagen generativa con ComfyUI, titulado "Qwen-Image control models: Canny, depth, repaint and union pose ControlNet". El repositorio no incluye pesos, grafos ejecutables ni código de inferencia.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-50-comfyui-workflows`, no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 50 de la serie AI-KSK, dedicado a los modelos de control de Qwen-Image (Canny, depth, repaint y union pose ControlNet) dentro de ComfyUI. El autor, AI-KSK, publica las notas del episodio, los enlaces al walkthrough en vídeo y los fotogramas que sobrevivieron al proceso, sin redistribuir pesos ni grafos ejecutables de ComfyUI.
 
-El material documenta cómo se encadenó un stack de modelos abiertos de terceros (modelos de control Qwen-Image y nodos personalizados de ComfyUI) para una prueba de extremo a extremo, incluyendo los ajustes empleados, los puntos de fallo y los fotogramas resultantes. El autor declara explícitamente que no ha entrenado ninguno de los modelos, que no redistribuye sus pesos y que no reclama autoría sobre ellos.
+El valor del repositorio es documental: registra qué stack se usó, cómo se cableó el pipeline y en qué puntos falló, en lugar de presentar una demo limpia. No se trata, por tanto, de un modelo desplegable, y todas las especificaciones de arquitectura, parámetros o contexto de un modelo de IA no aplican a este artefacto.
 
-Por tanto, esta ficha no describe un modelo con parámetros, arquitectura o benchmarks propios, sino un registro de episodio publicado bajo licencia Apache-2.0. Su relevancia es la de una fuente de referencia práctica para quien quiera reproducir un pipeline de control de imagen con Qwen-Image en ComfyUI, no la de un artefacto de inferencia.
+La relevancia actual es limitada y acotada al seguimiento de la serie AI-KSK y a la documentación de flujos de trabajo con los modelos de control de Qwen-Image en ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; repositorio de documentación de un episodio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
+| Arquitectura | No aplica: el repositorio contiene documentación y fotogramas, no un modelo |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) y chino (zh), según los metadatos del repositorio |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | No disponible: no se distribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y el autor no los ha entrenado ni redistribuye sus pesos. No se publican datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO.
+No aplica. El repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK declara explícitamente que no los entrenó, que no redistribuye sus pesos y que no reclama autoría sobre ellos. Lo que añade el repositorio es el registro del episodio: qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar.
 
-El repositorio incluye únicamente `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con enlaces al vídeo, al companion en DEV.to y a la serie). No se distribuye ningún grafo de ComfyUI; el build ejecutable se muestra en el walkthrough en vídeo.
+El repositorio incluye únicamente `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina con vídeo, companion en DEV y serie). No se incluye ningún grafo de ComfyUI ejecutable, por lo que no hay entradas ni salidas declaradas que cablear.
 
 ## Capacidades
 
-- Documentar el brief concreto ejecutado en el episodio y el stack nombrado en el título.
-- Registrar los ajustes, los puntos de fallo y los fotogramas que se conservaron.
-- Servir como companion escrito del walkthrough en vídeo, con orden de lectura definido.
-- Proporcionar anclas legibles por máquina (`episode.json`) para el vídeo, el artículo de DEV.to y la serie.
-- Publicar solo material redistribuible: notas, enlaces y fotogramas; el grafo queda en el walkthrough.
-- No ofrece generación de texto, código, visión ni tool calling: no es un modelo.
+- Documentación del episodio 50 de AI-KSK sobre modelos de control de Qwen-Image: Canny, depth, repaint y union pose ControlNet.
+- Registro de la configuración utilizada en el walkthrough, los puntos de fallo y los fotogramas resultantes.
+- Enlaces al vídeo tutorial (Bilibili, en chino) y al companion escrito en DEV.to.
+- No incluye grafo ejecutable, pesos, checkpoints ni nodos personalizados redistribuidos.
+- No ofrece generación de texto, código, visión ni ninguna capacidad de inferencia por sí mismo.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de control de imagen con Qwen-Image: el lector usa las notas y el walkthrough para reconstruir en su propia instancia de ComfyUI los pasos de Canny, depth, repaint y union pose ControlNet, ajustando rutas de modelos y versiones de nodos.
-- Estudio de fallos en flujos de ComfyUI: la sección de problemas conocidos documenta dónde dejó de funcionar el stack, útil para anticipar errores de versiones o de hardware antes de invertir tiempo en un build propio.
-- Referencia de compatibilidad entre nodos y checkpoints: el episodio nombra el stack y los node packs mostrados en pantalla, lo que ayuda a fijar versiones al replicar el entorno.
-- Material docente sobre ControlNet: los fotogramas conservados y la descripción del brief sirven para explicar qué hace cada tipo de control (Canny, profundidad, repintado, pose) en un pipeline real.
-- Documentación de decisiones de ingeniería: el registro del brief ejecutado y los puntos de rotura es útil para equipos que documentan pruebas de extremo a extremo con modelos de terceros.
-- Punto de entrada a la serie AI-KSK: `episode.json` enlaza con el vídeo y el companion, lo que permite seguir episodios relacionados sin buscar manualmente.
+- Seguimiento de la serie AI-KSK: consultar el registro del episodio 50 para conocer qué stack se probó y con qué resultados, antes de reproducir el flujo en una instancia propia de ComfyUI.
+- Documentación de referencia sobre modelos de control de Qwen-Image: usar las notas y los fotogramas como guía para entender cómo se integran Canny, depth, repaint y union pose ControlNet en un pipeline de imagen/vídeo.
+- Reproducción manual del walkthrough: seguir el vídeo de Bilibili y ajustar rutas de modelos y versiones de nodos en un ComfyUI local, usando las notas del repositorio como acompañamiento.
+- Diagnóstico de fallos conocidos: consultar la sección de known issues para anticipar problemas de deriva de versiones y dependencias de hardware antes de montar el pipeline.
+- Referencia para documentar experimentos propios: adoptar el formato de registro (brief, stack, puntos de fallo, fotogramas supervivientes) para documentar pruebas con modelos de terceros.
+- Punto de entrada a recursos relacionados: acceder al companion en DEV.to y al vídeo tutorial para profundizar en el flujo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no se publica ningún benchmark de wall-clock y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de wall-clock con el repositorio, ya que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload, y un número sin esos parámetros sería carente de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no distribuye ni ejecuta modelos).
-- GPU recomendadas: no disponible; la model card solo señala que el rendimiento depende de la GPU, la resolución, el step count y el offload.
+- VRAM estimada para inferencia: no disponible; el repositorio no contiene un modelo ni un grafo ejecutable.
+- GPU recomendadas: no disponible; el rendimiento depende del hardware y de las versiones empleadas en el walkthrough.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio; para reproducir el episodio se requiere una instancia de ComfyUI con los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: no aplica; no hay grafo ejecutable. Para reproducir el flujo debe usarse una instancia propia de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput: no disponible; la model card descarta publicar cifras sin los parámetros de ejecución.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el repositorio no es un modelo, sino un registro de episodio. Como referencia de categoría, podría compararse con otros repositorios de notas y companions de tutoriales de ComfyUI, pero no se dispone de datos de esos repositorios en la información proporcionada.
+No disponible. El repositorio no es un modelo, sino documentación de un episodio, por lo que no existen alternativas comparables en la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo, por lo que la página no se puede ejecutar ni comparar por diff con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas; el drift de versiones es la explicación por defecto cuando un rebuild se comporta distinto.
-- Las direcciones de vídeo, disco y mirrors se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El autor no reclama autoría sobre los modelos y herramientas de terceros discutidos, que se rigen por sus propias licencias; este repositorio no redistribuye pesos.
-- La licencia Apache-2.0 cubre únicamente las notas y los fotogramas del repositorio, no los modelos de terceros empleados en el episodio.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API); el autor declara que puede recibir comisión por compras realizadas tras el registro.
-- No hay datos de sesgos, alucinación ni rendimiento lingüístico porque no hay modelo subyacente en este repositorio.
+- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar con una configuración local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de los nodos y modelos.
+- Las direcciones de vídeo, drive y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son lanzamientos de terceros bajo sus propios términos.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión; debe tenerse en cuenta al evaluar su independencia.
+- No hay pesos, checkpoints ni nodos personalizados redistribuidos, por lo que no es posible la inferencia directa desde este repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-50-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1TSEBZBEWV/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1TsebzbEwV/
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/qwen-image-control-models-canny-depth-repaint-and-union-pose-controlnet-215a
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Plataforma 88API (enlace de afiliado, con divulgación de comisión): https://88api.ai/sign-up?aff=usx3

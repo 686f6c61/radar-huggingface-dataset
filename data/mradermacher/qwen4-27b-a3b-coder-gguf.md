@@ -2,76 +2,86 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-27B-A3B-Coder-GGUF` es un repositorio de cuantizaciones estáticas en formato GGUF del modelo `ManniX-ITA/Qwen4-27B-A3B-Coder`, publicado por el usuario mradermacher en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversión y cuantización de un modelo base ya existente, orientada a su ejecución en entornos con recursos limitados mediante llama.cpp y derivados.
+Qwen4-27B-A3B-Coder-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo ManniX-ITA/Qwen4-27B-A3B-Coder, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) especializado en programacion y flujos de trabajo agenticos. El modelo base deriva de la familia Qwen4 y ha sido sometido a una poda de expertos (expert pruning), lo que reduce el numero de parametros activos a aproximadamente 3.000 millones por token pese a contar con unos 48.100 millones de parametros totales en los pesos. Esta publicado por mradermacher, un conocido autor de cuantizaciones GGUF para llama.cpp, bajo licencia Apache 2.0.
 
-El nombre del modelo sugiere una arquitectura de mezcla de expertos (MoE) con 27B de parámetros totales y aproximadamente 3B activos por token, aunque esta interpretación procede únicamente de la nomenclatura y no está confirmada en la información disponible. Los metadatos del Hub indican 48.116.926.336 parámetros totales en los pesos, lo que no coincide con la cifra de 27B del nombre, por lo que la cifra real no puede darse por verificada.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo mediante cuantizaciones que van desde Q2_K (22,7 GB) hasta Q8_0 (51,6 GB), manteniendo un coste computacional por token bajo gracias a su naturaleza de expertos dispersos. El modelo esta orientado a tareas de generacion de codigo, razonamiento agentico y conversacion tecnica, con soporte para ingles y chino segun los metadatos de la model card.
 
-Su relevancia es limitada: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, no incluye model card descriptiva más allá de metadatos de cuantización, y no se dispone de información sobre licencia, idiomas, arquitectura, entrenamiento ni benchmarks. Debe tratarse como un artefacto de cuantización sin documentación sustantiva.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la nomenclatura "A3B" sugiere MoE, sin confirmar) |
-| Parámetros totales | 48.116.926.336 según metadatos del Hub (el nombre indica 27B; discrepancia sin resolver) |
-| Parámetros activos | No disponible (la nomenclatura sugiere ~3B activos, sin confirmar) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | F16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas, `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`) |
+| Arquitectura | Mixture of Experts (MoE) con poda de expertos, basada en transformer |
+| Parametros totales | 48.116.926.336 (aproximadamente 48,1 mil millones) |
+| Parametros activos | A3B, aproximadamente 3.000 millones por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (y safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. Los metadatos de cuantización (`convert_type: hf`, `quantize_version: 2`) indican únicamente que el artefacto se generó a partir de un checkpoint en formato Hugging Face convertido a GGUF y cuantizado de forma estática.
+El modelo emplea una arquitectura de tipo Mixture of Experts (MoE) con poda de expertos, segun las etiquetas de la model card (`moe`, `pruned`, `expert-pruning`). Esto implica que, partiendo de una arquitectura MoE de mayor tamano, se han eliminado expertos menos relevantes para reducir el numero de parametros activos a unos 3.000 millones por token, manteniendo un total de aproximadamente 48.100 millones de parametros en los pesos. El resultado es un modelo con alta capacidad de representacion pero con un coste de inferencia por token propio de un modelo de 3B, lo que facilita su despliegue en hardware limitado.
 
-No hay datos sobre el número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas. Tampoco se documenta si el modelo base `ManniX-ITA/Qwen4-27B-A3B-Coder` es un fine-tune de un modelo Qwen o un entrenamiento propio, aunque el nombre apunta a la familia Qwen.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card del modelo base no esta incluida en la informacion proporcionada, y las etiquetas indican especializacion en codigo y programacion agentica (`agentic-coding`, `coding`). Tampoco se detallan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La presencia de ficheros `mmproj` (multi-modal supplement) sugiere capacidades multimodales, aunque no se especifica el tipo de modalidad soportada.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` está presente en los metadatos del Hub.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que el repositorio puede servirse mediante la infraestructura de endpoints de Hugging Face.
-- Capacidades de código: el sufijo "Coder" del nombre del modelo base sugiere especialización en generación de código, aunque no hay documentación que lo confirme.
-- Razonamiento, matemáticas, visión, audio, tool calling, function calling, agentes y modo thinking: no disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de codigo y asistencia a la programacion, segun las etiquetas `coding` y `agentic-coding`.
+- Razonamiento agentico y flujos de trabajo multi-paso, orientado a tareas de agentes autonomos.
+- Conversacion tecnica multi-turno (etiqueta `conversational`).
+- Capacidades multimodales inferidas por la presencia de ficheros `mmproj` (Q8_0 y f16), aunque no se detalla la modalidad concreta.
+- Soporte multilingue limitado a ingles y chino.
+- No se dispone de informacion explicita sobre soporte de tool calling, function calling ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Ejecución local en estaciones de trabajo: las cuantizaciones Q4_K_M, Q5_K_M y Q6_K permiten cargar el modelo en GPUs de consumo o en CPU con llama.cpp, algo inviable con los pesos F16 completos.
-- Despliegue en servidores sin GPU dedicada: las variantes Q2_K y Q3_K reducen el tamaño del repositorio (54,6 GB en total para todas las variantes) lo suficiente para entornos con memoria limitada, a costa de pérdida de calidad.
-- Evaluación comparativa de cuantizaciones: al ofrecer 12 variantes del mismo modelo, el repositorio sirve para medir el impacto de la cuantización en tareas de generación de código.
-- Integración en pipelines de desarrollo con Ollama o llama.cpp: el formato GGUF es el estándar de estos runners, lo que facilita su uso como asistente de código local.
-- Servicio mediante endpoints compatibles: el tag `endpoints_compatible` permite exponer el modelo a través de la infraestructura de Hugging Face sin gestionar la inferencia.
-- Experimentación en investigación sobre modelos MoE cuantizados: si se confirma la arquitectura MoE, el repositorio permite estudiar el comportamiento de expertos bajo cuantización agresiva (Q2_K, Q3_K).
+- Asistencia a la programacion en local: el modelo puede generar y completar codigo en entornos de desarrollo integrados (IDE) que consuman GGUF via llama.cpp, aprovechando que solo activa unos 3.000 millones de parametros por token para mantener latencia baja en GPUs de consumo.
+- Agentes de codigo autonomos: gracias a su especializacion en `agentic-coding`, puede emplearse en pipelines que requieran descomposicion de tareas, edicion de ficheros y ejecucion de comandos en bucle, con la ventaja de un coste por token reducido.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: las cuantizaciones Q4_K_M (31,7 GB) o IQ4_XS (27,3 GB) permiten ejecutar el modelo en GPUs de consumo de gama alta o en configuraciones multi-GPU modestas.
+- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, los datos no salen del entorno, lo que resulta adecuado para empresas que no pueden enviar codigo a APIs externas.
+- Prototipado de asistentes tecnicos bilingues (ingles-chino): el soporte de ambos idiomas permite construir herramientas de documentacion o soporte tecnico para equipos con presencia en ambos mercados.
+- Evaluacion e investigacion de tecnicas de poda de expertos: el modelo sirve como caso de estudio para comparar el rendimiento de un MoE podado frente al modelo original, utilizando las distintas cuantizaciones disponibles para analizar el impacto de la precision en tareas de codigo.
+- Integracion en pipelines de CI/CD para revision de codigo: puede desplegarse mediante servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`) para analizar diffs y sugerir correcciones de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repositorio (54,6 GB para el conjunto de cuantizaciones), las variantes Q4_K_M y Q5_K_M requerirían del orden de 15-30 GB de memoria según el tamaño real de cada fichero, dato que no se detalla en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño de cada fichero GGUF, no especificado.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; endpoints de Hugging Face por el tag `endpoints_compatible`. vLLM y TGI no están confirmados.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion (tamano del fichero GGUF): Q2_K 22,7 GB; Q3_K_S 24,4 GB; Q3_K_M 25,6 GB; Q3_K_L 26,7 GB; IQ4_XS 27,3 GB; Q4_K_S 30,6 GB; Q4_K_M 31,7 GB; Q5_K_S 35,1 GB; Q5_K_M 35,7 GB; Q6_K 45,0 GB; Q8_0 51,6 GB. A estos valores hay que anadir la memoria para el contexto KV cache y los ficheros mmproj (0,7-1,0 GB) si se usa la parte multimodal.
+- GPU recomendadas: para Q4_K_M (31,7 GB) se requiere al menos una GPU con 32-40 GB de VRAM (A100 40GB, RTX A6000, o dos RTX 4090 de 24 GB en configuracion multi-GPU). Para Q8_0 (51,6 GB) se necesita una A100 80GB, H100 o configuracion multi-GPU.
+- Cabe en GPU de consumo: si, en configuraciones multi-GPU. Con dos RTX 4090 (48 GB combinados) se pueden ejecutar cuantizaciones hasta Q6_K (45,0 GB) con contexto limitado; una sola RTX 4090 (24 GB) no es suficiente para ninguna cuantizacion de este modelo.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (a partir de GGUF), y servidores compatibles con la API de OpenAI segun la etiqueta `endpoints_compatible`. vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un MoE con aproximadamente 3.000 millones de parametros activos, el throughput por token deberia ser comparable al de un modelo denso de 3B, pero no se proporcionan mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre modelos comparables en la documentación proporcionada.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-27B-A3B-Coder-GGUF (este) | 48,1B | ~3B (A3B) | no disponible | Apache 2.0 | GGUF |
+| Modelo base ManniX-ITA/Qwen4-27B-A3B-Coder | 48,1B | ~3B (A3B) | no disponible | Apache 2.0 | safetensors |
+| mradermacher/Qwen4-27B-A3B-Coder-i1-GGUF | 48,1B | ~3B (A3B) | no disponible | Apache 2.0 | GGUF (imatrix) |
+
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de benchmarks ni de especificaciones de modelos alternativos de la misma categoria en la informacion proporcionada. La diferencia principal entre este repositorio y el modelo base es el formato (GGUF cuantizado frente a safetensors) y la disponibilidad de cuantizaciones con imatrix en el repositorio `i1-GGUF`.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay información sobre licencia, idiomas, arquitectura, entrenamiento ni evaluación, lo que impide valorar su idoneidad para producción.
-- Discrepancia en el número de parámetros: el nombre indica 27B y los metadatos del Hub registran 48.116.926.336 parámetros; debe verificarse antes de planificar recursos.
-- Licencia desconocida: no se puede confirmar si el uso comercial está permitido. Es un riesgo legal relevante para cualquier despliegue empresarial.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni documentación no puede estimarse.
-- Sesgos conocidos: no disponible.
-- Cuantizaciones agresivas (Q2_K, Q3_K): degradan la calidad de forma significativa en tareas de código y razonamiento; no se recomiendan para producción.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin señales de uso o validación por la comunidad.
-- El modelo base (`ManniX-ITA/Qwen4-27B-A3B-Coder`) no está documentado en la información proporcionada; conviene revisar su ficha antes de adoptar esta cuantización.
+- Sesgos conocidos: no se dispone de informacion sobre sesgos especificos del modelo. Al estar entrenado principalmente en ingles y chino, el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como todo modelo de lenguaje, puede generar codigo o afirmaciones incorrectas, especialmente en cuantizaciones de baja precision (Q2_K, Q3_K).
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible en la informacion proporcionada. El soporte de idiomas se limita a ingles y chino segun los metadatos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y distribucion, con la obligacion de incluir el aviso de licencia y la atribucion correspondiente.
+- Caveats para produccion: las cuantizaciones de baja precision (Q2_K, Q3_K_S, Q3_K_M) pueden degradar la calidad del codigo generado; se recomienda Q4_K_M o superior para tareas de programacion en produccion. El modelo ha sufrido poda de expertos, lo que puede afectar a su rendimiento frente al modelo original sin podar. La parte multimodal (mmproj) requiere ficheros adicionales y su soporte depende de la version de llama.cpp utilizada. No se dispone de informacion sobre el modelo base (datos de entrenamiento, contexto, benchmarks) en la documentacion proporcionada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-27B-A3B-Coder-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-27B-A3B-Coder-GGUF
 - Modelo base: https://huggingface.co/ManniX-ITA/Qwen4-27B-A3B-Coder
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Qwen4-27B-A3B-Coder-i1-GGUF
+- Pagina de resumen y descargas: https://hf.tst.eu/model#Qwen4-27B-A3B-Coder-GGUF
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

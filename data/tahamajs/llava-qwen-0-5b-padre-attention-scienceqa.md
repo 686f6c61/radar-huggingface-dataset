@@ -2,98 +2,99 @@
 
 ## Resumen
 
-`llava-qwen-0.5b-padre-attention-scienceqa` es un checkpoint experimental publicado por el usuario `tahamajs` dentro del ecosistema NeuralOps, un proyecto de "cirugía de atención" (attention surgery) que sustituye mecanismos estándar de atención por operadores alternativos en modelos preentrenados. En este caso, el modelo parte de `llava-hf/llava-interleave-qwen-0.5b-hf`, un VLM compacto de LLaVA con torre visual SigLIP congelada, proyector MLP de dos capas y decodificador Qwen2 de 24 capas (D=1024, H=16, head_dim=64), y reemplaza la atención softmax por PADReAttention (Polynomial Attention with Dropout Regularization) en 18 de las 24 capas.
+`llava-qwen-0.5b-padre-attention-scienceqa` es un checkpoint multimodal de tipo vision-language derivado de `llava-hf/llava-interleave-qwen-0.5b-hf`, publicado por el autor `tahamajs` dentro del proyecto NeuralOps. Se trata de un experimento de "attention surgery": se sustituye la atencion softmax estandar por PADReAttention (Polynomial Attention with Dropout Regularization), un kernel polinomico centrado y numericamente estable, en 18 de las 24 capas del decoder, manteniendo 6 capas cuadraticas como anclas.
 
-El objetivo declarado no es producir un modelo de propósito general, sino demostrar que una operación de sustitución de atención combinada con destilación de conocimiento desde el modelo profesor puede recuperar e incluso superar ligeramente el rendimiento del original en una tarea concreta: ScienceQA en su subconjunto con imágenes de validación. El autor reporta 65,62 % de accuracy y perplejidad 2,16 tras la destilación, frente a 63,75 % y 2,45 del profesor, partiendo de un 43,12 % en zero-shot antes de la destilación.
+El modelo esta ajustado sobre el subconjunto con imagenes de ScienceQA (STEM multimodal, split de validacion) mediante destilacion de conocimiento offline, y se distribuye como un artefacto quirurgico de solo pesos de atencion en FP16 (`attention_weights.safetensors`, 259,12 MB), lo que supone una reduccion del 84,8 % frente al checkpoint base completo de 1,66 GB. Su relevancia es fundamentalmente de investigacion: sirve como banco de pruebas reproducible para evaluar operadores de atencion alternativos en VLMs pequenos (0,5B) sobre una GPU de consumo (RTX 3090).
 
-La relevancia es por tanto metodológica y de investigación: muestra un pipeline reproducible de "attention zoo" con artefactos quirúrgicos de solo 259,12 MB (frente a 1,66 GB del base en FP16, un 84,8 % menos), entrenado en una única RTX 3090 en 120 segundos y 250 pasos. No es un modelo listo para producción general, sino una pieza de evaluación para estudiar variantes de atención eficientes en VLMs pequeños.
+El modelo no es un producto generalista: es un artefacto de investigacion con licencia MIT, soporte exclusivo de ingles y un pipeline `image-text-to-text` orientado a preguntas visuales de tipo STEM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLaVA (SigLIP vision tower congelada + proyector MLP 2 capas + decodificador Qwen2 de 24 capas, D=1024, H=16, head_dim=64) con atencion PADRe en 18/24 capas |
-| Parametros totales | Aproximadamente 0,5B (heredados del base `llava-interleave-qwen-0.5b-hf`); el checkpoint quirurgico guarda 498 tensores de atencion, 271.703.152 bytes en FP16 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en FP16 safetensors; el autor no documenta GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | MIT |
-| Formato de pesos | `attention_weights.safetensors` (FP16, solo atencion y layernorms entrenados) + `surgical_manifest.json` (schema `neuralops.surgery/v2`) |
+| Arquitectura | VLM LLaVA-Interleave: torre de vision SigLIP congelada (27 capas) + proyector MLP de 2 capas + decoder Qwen2 de 24 capas (D=1024, H=16, head_dim=64); atencion PADRe en 18/24 capas |
+| Parametros totales | 0,5B (heredados del base `llava-interleave-qwen-0.5b-hf`); el artefacto guardado contiene 498 tensores (solo atencion modificada + layernorms del decoder) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en FP16; no se documentan variantes GGUF/INT8/INT4) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | MIT (enlace a `github.com/tahamajs/NeuralOps/blob/main/LICENSE`) |
+| Formato de pesos | safetensors FP16 (`attention_weights.safetensors`, 259,12 MB) + manifiesto `surgical_manifest.json` (`schema_version=neuralops.surgery/v2`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLM tipo LLaVA interleaved: una torre visual SigLIP de 27 capas permanece completamente congelada, un proyector multimodal MLP de dos capas conecta vision y lenguaje, y el decodificador Qwen2 de 24 capas procesa la secuencia multimodal. La intervención quirúrgica sustituye la atención softmax por PADReAttention (Polynomial Attention with Dropout Regularization), que reemplaza el softmax por un kernel polinómico centrado y numéricamente estable de la forma `(1 + S/order)^order`, clasificado por el autor en la familia `sparse`. La sustitución se aplica en 18 de las 24 capas (esquema `hybrid_3_1`), manteniendo 6 capas ancla con atención cuadrática estándar en los índices `[3, 7, 11, 15, 19, 23]`.
+La arquitectura base es LLaVA-Interleave con Qwen2-0.5B como decoder: torre de vision SigLIP congelada, proyector multimodal de dos capas MLP y un decoder transformer de 24 capas con dimension 1024, 16 cabezas y `head_dim` 64. La modificacion quirurgica reemplaza la atencion softmax por PADReAttention (familia `sparse` en el registro de NeuralOps), un kernel polinomico centrado `(1 + S/order)^order` con regularizacion por dropout, aplicado a 18 de las 24 capas segun el esquema `hybrid_3_1`. Se conservan 6 capas cuadraticas ancla en los indices `[3, 7, 11, 15, 19, 23]`. Permanecen congelados la torre de vision completa, el proyector, los MLP del decoder y los embeddings; solo se entrenan y guardan las atenciones modificadas y las layernorms del decoder.
 
-El entrenamiento se limita a las atenciones modificadas y a los layernorms del decodificador; MLPs, embeddings, proyector y torre visual quedan congelados. Se usa destilación de conocimiento desde el modelo profesor en dos etapas (106 + 144 pasos, 250 en total) sobre ScienceQA, con una RTX 3090 (24 GB), 18.520 MB de VRAM pico y 120,2 segundos de duración total. El resultado es un delta de pesos de 259,12 MB que debe combinarse con el modelo base para su uso, no un modelo autónomo completo.
+El ajuste se realizo mediante destilacion de conocimiento offline con la arquitectura de cache de representaciones de NeuralOps, en una NVIDIA GeForce RTX 3090 de 24 GB, con 0 MB de VRAM dedicada al profesor. Se ejecutaron 250 pasos de optimizacion (106 en la etapa 1 y 144 en la etapa 2) en 120,2 segundos, con un pico de VRAM de 18.520 MB. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta visual a preguntas (VQA) sobre imágenes con contenido STEM (ciencias, matemáticas, tecnología).
-- Razonamiento multimodal de una sola imagen con pregunta y opciones de respuesta múltiple (formato ScienceQA).
-- Generación de texto conversacional en inglés con plantilla de chat incluida (`chat_template.json`).
-- Procesamiento de imagen y texto de forma intercalada, heredado de LLaVA Interleave.
+- Generacion de texto condicionada por imagen (pipeline `image-text-to-text`).
+- Razonamiento visual sobre preguntas de tipo STEM (ScienceQA), con respuestas conversacionales.
+- Formato conversacional con plantilla de chat incluida (`chat_template.json`).
+- Capacidad de respuesta a preguntas visuales de un solo turno y multi-turno basica, segun el formato de chat del modelo base.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá de la respuesta directa.
-- Capacidad multilingüe limitada al inglés según la model card.
-- No se documenta modo thinking, audio ni vídeo.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- Soporte multilingue limitado al ingles.
+- No se documentan modos especiales como thinking mode, audio ni otras modalidades adicionales a imagen y texto.
 
 ## Casos de uso
 
-- Investigación en eficiencia de atención: comparar PADReAttention frente a softmax en un VLM pequeño con un pipeline reproducible, usando el checkpoint como variante controlada del base.
-- Evaluación de destilación de conocimiento: reproducir el experimento de recuperar accuracy tras sustituir atención (43,12 % → 65,62 %) y medir la contribución de cada etapa (106 + 144 pasos).
-- Benchmark de VQA científico en inglés: usar el modelo como baseline de 0,5B en ScienceQA con imágenes, útil para calibrar modelos mayores en la misma tarea.
-- Estudio de compresión de artefactos: analizar cómo un delta de 259,12 MB (frente a 1,66 GB del base) preserva el comportamiento del profesor, relevante para despliegues con almacenamiento restringido.
-- Reproducibilidad en hardware de consumo: validar pipelines de entrenamiento multimodal en una única RTX 3090 con 18,5 GB de VRAM pico, como referencia para laboratorios con recursos limitados.
-- Docencia y prototipado de "attention surgery": servir de ejemplo didáctico de sustitución de operadores en transformers multimodales con manifiesto quirúrgico verificable (`surgical_manifest.json`).
+- Investigacion de operadores de atencion: el checkpoint permite comparar PADReAttention frente a softmax estandar en un VLM de 0,5B bajo condiciones controladas (mismo dataset, mismo presupuesto de pasos), usando el manifiesto quirurgico para reproducir la cirugia.
+- Evaluacion de tecnicas de compresion de artefactos: al guardar solo 259,12 MB de pesos de atencion frente a 1,66 GB del base, sirve para estudiar estrategias de distribucion diferencial de checkpoints y su impacto en precision.
+- Destilacion offline con VRAM reducida: el flujo de cache de representaciones con 0 MB de VRAM de profesor es replicable en GPUs de consumo para otros pares profesor-alumno.
+- Prototipado de asistentes educativos STEM: con 65,62 % de accuracy en ScienceQA, puede usarse como base para experimentos de tutoria visual en asignaturas cientificas en ingles.
+- Benchmark de referencia para VLMs pequenos: util como linea base en estudios comparativos de modelos de 0,5B en tareas de razonamiento visual con imagenes.
+- Docencia y formacion: el artefacto compacto y la telemetria completa (pasos, VRAM, duracion) lo hacen adecuado para demostrar en aula el ciclo completo de cirugia de atencion y destilacion.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados, `verified: false`). Evaluación sobre ScienceQA, subconjunto con imágenes STEM, split de validación.
+Resultados declarados por el autor en ScienceQA (subconjunto STEM con imagenes, split de validacion). No estan verificados de forma independiente (`verified: false`).
 
-| Metrica | Profesor (base) | Zero-shot pre-KD | Final post-KD | Delta |
+| Metrica | Base (profesor) | Pre-KD / zero-shot | Post-KD / final | Delta |
 |---|---:|---:|---:|---:|
 | Accuracy (%) | 63,75 | 43,12 | 65,62 | +22,50 |
-| Perplejidad | 2,45 | 2,96 | 2,16 | -0,80 |
+| Perplejidad (PPL) | 2,45 | 2,96 | 2,16 | -0,80 |
 
-Telemetría de entrenamiento declarada: 250 pasos totales (106 etapa 1, 144 etapa 2), 120,2 s, RTX 3090, 18.520 MB de VRAM pico.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint quirúrgico (259,12 MB) debe combinarse con el base `llava-interleave-qwen-0.5b-hf` (1,66 GB en FP16), por lo que el requisito real ronda el del modelo base completo más overhead del framework NeuralOps.
-- GPU recomendadas: RTX 3090 (24 GB) es la GPU usada por el autor para entrenamiento; para inferencia del base de 0,5B en FP16 cualquier GPU con 8 GB o más debería ser suficiente, aunque no se documenta.
-- Cabe en GPU de consumo: sí, el entrenamiento se realizó íntegramente en una RTX 3090; el modelo base en FP16 ocupa 1,66 GB.
-- Opciones de despliegue: el autor solo documenta `neuralops.hub.load_surgeried_model` desde el Hub de NeuralOps; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint base de 0,5B en FP16 ocupa 1,66 GB, y el artefacto quirurgico 259,12 MB, por lo que la inferencia completa en FP16 deberia caber holgadamente en GPUs de consumo de 8 GB o menos.
+- GPU recomendadas: el autor entreno y evaluo en una NVIDIA GeForce RTX 3090 (24 GB, pico de 18.520 MB durante la destilacion). Para inferencia, cualquier GPU con al menos 4-6 GB de VRAM es suficiente segun el tamano del modelo base.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y equivalentes; no se proporcionan mediciones especificas por GPU.
+- Opciones de despliegue: el modelo usa la libreria `neuralops` y su API `load_surgeried_model`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La unica telemetria publicada es de entrenamiento (120,2 s para 250 pasos en RTX 3090).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScienceQA (img, val) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento ScienceQA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/llava-qwen-0.5b-padre-attention-scienceqa` | ~0,5B | No disponible | 65,62 % accuracy / 2,16 PPL (declarado) | MIT | Hugging Face (repo 0,3 GB) |
-| `llava-hf/llava-interleave-qwen-0.5b-hf` (profesor) | ~0,5B | No disponible | 63,75 % accuracy / 2,45 PPL (declarado por el autor) | No disponible en esta ficha | Hugging Face |
-| Otros VLM de ~0,5B (p. ej. variantes Qwen-VL pequeñas) | ~0,5B | No disponible | No disponible | No disponible | No disponible |
+| `tahamajs/llava-qwen-0.5b-padre-attention-scienceqa` | 0,5B | no disponible | 65,62 % accuracy (validacion, no verificado) | MIT | Hugging Face, libreria `neuralops` |
+| `llava-hf/llava-interleave-qwen-0.5b-hf` (base) | 0,5B | no disponible | 63,75 % accuracy (linea base del autor) | no disponible en la informacion | Hugging Face |
+| Otros VLMs de ~0,5B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base porque la información proporcionada no incluye resultados de terceros en el mismo split. No se han publicado en esta ficha resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) para este checkpoint.
+La unica comparativa con datos es frente al modelo base: el checkpoint quirurgico mejora en +1,87 puntos porcentuales la accuracy y reduce la perplejidad de 2,45 a 2,16, con un artefacto 6,57 veces mas pequeno.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigación: no es un modelo de propósito general y su uso previsto es el estudio de variantes de atención y destilación.
-- Solo se evalúa en ScienceQA (subconjunto con imágenes STEM, validación); no hay evidencia de generalización a otras tareas o dominios.
-- Los resultados (65,62 % accuracy, 2,16 PPL) están declarados por el autor y marcados como `verified: false`; no han sido reproducidos de forma independiente.
-- Idioma limitado al inglés; no se documenta rendimiento en castellano ni en otros idiomas.
-- Longitud de contexto no documentada; no se recomienda asumir ventanas largas.
-- Dependencia del framework NeuralOps y del modelo base: el checkpoint no es autónomo y requiere `load_surgeried_model` para reconstruirse.
-- Riesgo de alucinación inherente a un VLM de 0,5B, agravado por el dominio científico donde las respuestas incorrectas pueden parecer plausibles.
-- Sesgos no documentados por el autor; al entrenarse sobre ScienceQA, puede heredar sesgos del dataset y del profesor.
-- Licencia MIT permite uso comercial, pero la ausencia de benchmarks fuera de ScienceQA desaconseja su uso en producción sin validación adicional.
-- Sin soporte documentado de tool calling, agentes o cuantización, lo que limita su integración en pipelines estándar.
+- Los resultados de benchmark son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
+- El modelo solo soporta ingles; no hay capacidades multilingues documentadas.
+- La longitud de contexto no esta documentada, lo que impide planificar aplicaciones con ventanas largas.
+- El checkpoint es un artefacto quirurgico parcial: contiene unicamente los pesos de atencion modificados y las layernorms del decoder, por lo que requiere cargar el modelo base `llava-hf/llava-interleave-qwen-0.5b-hf` y la libreria `neuralops` para funcionar.
+- El ajuste se limita a ScienceQA (subconjunto STEM con imagenes); el rendimiento fuera de ese dominio no esta evaluado y es probable que degrade.
+- Riesgo de alucinacion: no se documenta ningun mecanismo de mitigacion; en un modelo de 0,5B el riesgo es inherentemente alto en preguntas abiertas.
+- Sesgos conocidos: no disponibles; no hay analisis de sesgos publicado.
+- Restricciones de licencia: MIT permite uso comercial, pero la licencia del modelo base y de la torre SigLIP no se detalla en la informacion disponible y debe verificarse antes de produccion.
+- La dependencia de la libreria `neuralops` y de su formato de manifiesto limita la portabilidad a stacks de despliegue estandar.
+- El modelo no es adecuado como producto generalista: es un artefacto de investigacion con 50 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/llava-qwen-0.5b-padre-attention-scienceqa
+- Hugging Face: https://huggingface.co/tahamajs/llava-qwen-0.5b-padre-attention-scienceqa
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación de PADReAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/sparse/padre_attention.py
-- Licencia MIT del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion de PADReAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/sparse/padre_attention.py
 - Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA
+- Referencia de carga en la model card: `Hooshaai/llava-qwen-0.5b-padre-attention-scienceqa` (identificador citado en el ejemplo de codigo del autor, distinto del ID del repositorio)

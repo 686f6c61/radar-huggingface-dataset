@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Megumi-Chat-7B-v1.4-GGUF",
+  "slug": "mradermacher-megumi-chat-7b-v1-4-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Megumi-Chat-7B-v1.4-GGUF",
+  "created_at": "2024-12-30T12:55:34.000Z",
+  "updated_at": "2026-12-19T20:23:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:megumi21/Megumi-Chat-7B-v1.4",
+    "base_model:quantized:megumi21/Megumi-Chat-7B-v1.4",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 156,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929813888,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "megumi21/Megumi-Chat-7B-v1.4",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

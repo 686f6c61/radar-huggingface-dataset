@@ -2,87 +2,112 @@
 
 ## Resumen
 
-`CKL/agent-armageddon-t2-sft-ckpts` es una colección de checkpoints de investigación publicados por el usuario CKL, correspondientes a la etapa `T2_sft` de un linaje de modelos pequeños orientado a la competición Halo. El modelo parte de `mistralai/Ministral-3-3B-Base-2512` (revisión `6f9c4b12a95b139af68670a6713616b757923735`) y se entrena mediante una receta que combina imitación de movimientos de profesores (SFT) y autoaprendizaje con GRPO ambiental sobre un juego de artillería por turnos llamado Crater.
+CKL/agent-armageddon-t2-sft-ckpts es un repositorio de checkpoints de ajuste supervisado (SFT) construidos sobre mistralai/Ministral-3-3B-Base-2512, un modelo de 3.000 millones de parametros. El autor, CKL, entrena estos checkpoints como parte de un experimento de investigacion denominado Agent Armageddon: ensenar a un modelo pequeno a jugar a un juego de artilleria 2D por turnos inspirado en Worms Armageddon, usando como profesor a Mistral Small 4 (119B) y tecnicas de self-play con recompensas verificables (GRPO estilo SPIRAL).
 
-El objetivo declarado no es un modelo de propósito general, sino un artefacto de investigación: cada carpeta `ckpt/step-NNNN/` contiene un paso de optimizador guardado, y el autor indica explícitamente que la carpeta con el step más alto corresponde al modelo SFT final. No se publican estados del optimizador, logs, datos ni ítems de evaluación, por lo que la reproducibilidad es limitada.
+El repositorio contiene unicamente los checkpoints de la primera fase (SFT con movimientos del profesor), desde el paso 25 hasta el paso 207, en incrementos de 25 pasos. El modelo final de la investigacion (Ministral-3B-Armageddon-0.1) se publica en otro repositorio y corresponde al checkpoint step-0120 tras la fase de self-play. Este repo no esta tuneado para uso general: es material de investigacion para reproducir la evaluacion y continuar el entrenamiento.
 
-Por su naturaleza (checkpoints de investigación sobre una base de 3B, repositorio de 69,3 GB y cero descargas), la ficha debe leerse como una evaluación de un artefacto experimental, no de un modelo listo para producción. La relevancia actual es acotada: sirve para estudiar recetas de SFT + GRPO sobre juegos y para inspeccionar checkpoints intermedios de un entrenamiento de agentes.
+La relevancia del experimento radica en la pregunta de investigacion: si el aprendizaje por refuerzo con recompensas verificables y self-play en un juego de fisica transfiere capacidades a benchmarks de razonamiento. Los resultados reportados indican que no hay transferencia positiva (la puntuacion de transferencia baja de 0,368 a 0,321), aunque la habilidad en el juego si mejora notablemente respecto al modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Ministral 3 3B Base 2512); detalles internos no disponibles |
-| Parámetros totales | 3B (según el nombre del modelo base); recuento exacto no disponible |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer (heredada de Ministral 3 3B Base; detalles de capas no disponibles) |
+| Parametros totales | 3B (modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo se publican pesos en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | mistralai/Ministral-3-3B-Base-2512 (revision 6f9c4b12a95b139af68670a6713616b757923735) |
+| Tamano del repositorio | 69,3 GB |
+| Checkpoints incluidos | ckpt/step-0025 a ckpt/step-0207, cada 25 pasos |
+| Metadatos | MANIFEST.json con tamano y sha256 por fichero |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de `Ministral-3-3B-Base-2512`, un transformer decoder-only de aproximadamente 3.000 millones de parámetros. El autor no documenta en la model card detalles internos (número de capas, dimensión oculta, cabezas de atención ni longitud de contexto), por lo que esos datos deben consultarse en la model card del modelo base.
+La arquitectura subyacente es la del modelo base Ministral 3 3B Base, sobre el que se aplica un ajuste supervisado (SFT) en dos etapas documentadas. La primera etapa genera 2.180 muestras de turnos del profesor Mistral Small 4 (119B, con razonamiento desactivado) jugando contra si mismo durante 712 partidas en 8 tipos de mapa. Se descartan los empates, se conservan solo los movimientos del ganador y se eliminan los disparos que causan mas dano al tirador que al enemigo. Existe un segundo conjunto de datos con prompt de fisica que contiene 259 movimientos.
 
-El entrenamiento sigue una receta por etapas sobre el juego Crater (artillería por turnos) con un prompt de completación simple. La etapa `T2_sft` imita movimientos de profesores; las etapas de autoaprendizaje usan GRPO ambiental de Halo con una recompensa de payoff; y existe una etapa de control entrenada contra una recompensa aleatoria. El repositorio contiene únicamente pesos por paso de optimizador, con un `MANIFEST.json` que lista cada archivo con tamaño, sha256 y el padre correspondiente. No se publican datos, logs ni ítems de evaluación, lo que impide auditar la composición del dataset o el número de tokens vistos.
+El entrenamiento SFT usa batch size 32, learning rate 1e-5 y guarda checkpoints cada 25 pasos hasta el paso 207. Cada actualizacion equivale a 2 pasos de optimizador. El paso 25 es el punto de partida de la fase de self-play GRPO: es el checkpoint con menor perdida de transferencia tras haber aprendido ya el formato del juego. El paso 207 juega mejor contra el bot (0,215 frente a 0,123) pero pierde mas transferencia (0,233 frente a 0,296).
+
+La fase posterior de self-play (no incluida en este repositorio, sino en Ministral-3B-Armageddon-0.1) adapta SPIRAL y GameSmith: el modelo juega contra si mismo en mapas nuevos, se entrena un asiento y cada mapa se juega dos veces (una desde cada asiento). La recompensa es por partida: +1 victoria, 0 empate, -1 derrota y -1,5 si el movimiento es invalido. Los turnos se resuelven en paralelo para eliminar la ventaja del primer jugador.
 
 ## Capacidades
 
-- Generación de texto por completación: el prompt de entrenamiento es de completación simple, orientado a producir movimientos en el juego Crater.
-- Toma de decisiones secuencial en un entorno de juego por turnos (artillería), incluyendo selección de acciones bajo una recompensa de payoff.
-- Aprendizaje por imitación de profesores (SFT) y por refuerzo con GRPO ambiental, según la receta declarada.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes multi-paso fuera del bucle de juego.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de texto en el dominio especifico del juego de artilleria 2D (seleccion de potencia y angulo, movimiento, salto).
+- Razonamiento multi-turno dentro de partidas de hasta 8,7 rondas en los checkpoints finales.
+- Aprendizaje de formato estructurado: los movimientos invalidos caen del 77 % en el modelo base al 0,9 % en el checkpoint final con self-play.
+- Capacidades de transferencia general (matematicas, fisica, conocimiento general, planificacion, razonamiento espacial) medidas con 1.275 items de 12 benchmarks publicos, aunque sin mejora respecto al base.
+- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Las etiquetas think no aparecen mencionadas en la model card.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo sobre juegos: usar los checkpoints intermedios para estudiar la evolución de la política a lo largo de los pasos de optimizador en Crater, comparando etapas SFT frente a etapas GRPO.
-- Estudio de recetas SFT + GRPO: replicar o contrastar la receta declarada (imitación de profesores seguida de GRPO ambiental con recompensa de payoff) sobre una base de 3B y medir el efecto de cada etapa.
-- Análisis de checkpoints intermedios: inspeccionar diferencias de pesos entre `ckpt/step-NNNN/` usando el `MANIFEST.json` (sha256 por archivo) para trazar la dinámica de entrenamiento.
-- Control experimental con recompensa aleatoria: utilizar la etapa de control como línea base para aislar el efecto de la señal de recompensa frente al entrenamiento con payoff real.
-- Punto de partida para fine-tuning específico de dominio: al ser un checkpoint SFT sobre una base de 3B con licencia Apache 2.0, puede servir como inicialización para tareas de completación acotadas, siempre con validación propia.
-- Docencia y divulgación: ilustrar el ciclo completo de un entrenamiento de agentes (SFT, self-play, GRPO, control) con artefactos reales y verificables por hash.
+- Investigacion en RLVR y self-play: el repositorio permite reproducir la curva de SFT y continuar el entrenamiento GRPO desde el paso 25, el punto de partida documentado de la fase de self-play.
+- Evaluacion controlada de transferencia: los checkpoints intermedios permiten medir como evoluciona la puntuacion de transferencia (0,296 en el paso 25 frente a 0,233 en el paso 207) a medida que el modelo aprende el juego.
+- Benchmark de agentes en juegos de fisica: sirve como linea base para comparar metodos de RL con recompensas verificables en dominios donde el resultado es verificable de forma automatica.
+- Estudio de formatos de salida: los datos de movimientos invalidos (77 % base, 4,7 % paso 25, 1,1 % paso 207) permiten analizar la adquisicion de formatos estructurados mediante SFT.
+- Reproduccion de experimentos: el MANIFEST.json con sha256 por fichero y la instruccion de evaluacion (eval_fresh.py con semilla fija) facilitan la replicacion exacta.
+- Analisis de colapso de diversidad: la metrica de respuestas en bucle (43 % en el base, 12 % en el modelo final segun el juez de White Circle) permite estudiar degeneracion en modelos pequenos.
+- Demostracion interactiva: el Space agent-armageddon-play permite a terceros jugar contra el modelo final para inspeccion cualitativa del comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados reportados en la model card (240 partidas contra el bot, 1.275 items de transferencia):
+
+| Metrica | Base | SFT 25 pasos | SFT 207 pasos | SFT 25 + self-play 60 updates | Profesor (119B) |
+|---|---|---|---|---|---|
+| Puntuacion vs bot | 0,004 | 0,123 | 0,215 | 0,167 | 0,129 |
+| Respuestas invalidas | 77 % | 4,7 % | 1,1 % | 0,9 % | 4,2 % |
+| Tasa de acierto | 1,2 % | 7,9 % | 9,0 % | 7,4 % | 11,2 % |
+| Duracion de partida, rondas | 0,3 | 6,5 | 8,1 | 8,7 | 6,0 |
+| Longitud de respuesta, tokens | 2.498 | 1.038 | 925 | 937 | 1.060 |
+| Transferencia | 0,368 | 0,296 | 0,233 | 0,321 | no disponible |
+| Game QA, 200 preguntas | 1,5 % | 3,4 % | no medido | 3,3 % | 7,5 % |
+| Respuestas en bucle (juez, 100 respuestas) | 43 % | no disponible | no disponible | 12 % | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para una base de 3B en fp16 se estiman del orden de 6-7 GB de pesos, y en cuantización de 4 bits del orden de 2-3 GB, pero son estimaciones generales no verificadas para este checkpoint.
-- GPU recomendadas: no disponibles; por tamaño, una GPU con 16 GB o más permitiría fp16 con margen para contexto.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8-16 GB en cuantización, aunque no se documenta ningún formato cuantizado publicado.
-- Opciones de despliegue: no documentadas; al publicarse solo safetensors, requeriría conversión a GGUF para llama.cpp/Ollama o carga directa en vLLM/TGI, sin garantías de compatibilidad con la arquitectura exacta del base.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, un modelo de 3B en precision completa (fp16) requiere aproximadamente 6 GB de VRAM mas memoria para el contexto; en cuantizacion de 8 bits o 4 bits el requisito baja, pero no se documentan cuantizaciones publicadas para este repositorio.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: no confirmado; el modelo base de 3B es compatible en teoria con GPUs de consumo de 8 GB o mas en cuantizacion, pero este repositorio no publica pesos cuantizados.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. La evaluacion se realiza con el script eval_fresh.py del repositorio de codigo crater-live/tools/.
 - Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el repositorio ocupa 69,3 GB por contener multiples checkpoints en safetensors; descargar un solo checkpoint (ckpt/step-NNNN) reduce el espacio necesario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el juego (score vs bot) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CKL/agent-armageddon-t2-sft-ckpts | 3B (base) | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face, 0 descargas |
-| mistralai/Ministral-3-3B-Base-2512 | 3B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (modelo base) |
-| Alternativas de 3B de propósito general | ~3B | variable | benchmarks públicos habituales | variable | amplia disponibilidad |
+| CKL/agent-armageddon-t2-sft-ckpts (step 207) | 3B | no disponible | 0,215 | apache-2.0 | Hugging Face |
+| CKL/Ministral-3B-Armageddon-0.1 | 3B | no disponible | 0,167 | apache-2.0 | Hugging Face |
+| mistralai/Ministral-3-3B-Base-2512 | 3B | no disponible | 0,004 | no disponible en la informacion proporcionada | Hugging Face |
+| Profesor Mistral Small 4 | 119B | no disponible | 0,129 | no disponible en la informacion proporcionada | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+La comparativa con modelos de proposito general de 3B no es significativa porque estos checkpoints no estan tuneados para uso general y no se han medido en benchmarks estandar.
 
 ## Limitaciones y advertencias
 
-- Checkpoints de investigación: el autor indica explícitamente que no están ajustados para uso general.
-- Sin datos de entrenamiento, logs ni ítems de evaluación publicados, lo que impide auditar sesgos, calidad o comportamiento.
-- Riesgo de alucinación no evaluado; el prompt de completación simple puede producir salidas no alineadas fuera del dominio del juego.
-- Idiomas soportados no declarados; el comportamiento multilingüe es desconocido.
-- Longitud de contexto no documentada; no debe asumirse la del modelo base sin verificarla.
-- Solo se publican pesos en safetensors; no hay cuantizaciones oficiales ni pipeline declarado, lo que complica el despliegue directo.
-- Licencia Apache 2.0 heredada del base, pero la ausencia de evaluación impide garantizar idoneidad para uso comercial en producción.
-- Repositorio de 69,3 GB con múltiples checkpoints; conviene verificar el `MANIFEST.json` (sha256) antes de usar cualquier archivo.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
+- No tuneado para uso general: la model card lo indica explicitamente. No debe usarse como modelo conversacional ni para tareas fuera del juego.
+- Sin transferencia positiva: la puntuacion de transferencia cae de 0,368 (base) a 0,321 (modelo final), por lo que el entrenamiento en el juego no mejora capacidades de razonamiento general.
+- Riesgo de alucinacion y respuestas en bucle: el 12 % de respuestas del modelo final fueron clasificadas como bucles por el juez de White Circle, frente al 43 % del base.
+- Idiomas no documentados: la model card no especifica idiomas soportados.
+- Longitud de contexto no documentada: no se puede asumir el contexto del modelo base sin verificacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que debe revisarse antes de redistribuir.
+- Repositorio de investigacion: el contenido son checkpoints intermedios con proposito de reproducibilidad; no se garantiza estabilidad de la API ni soporte.
+- Game QA muy debil: el modelo acierta entre el 1,5 % y el 3,4 % de las 200 preguntas retenidas sobre el juego, muy por debajo del 7,5 % del profesor.
+- Evaluacion dependiente del entorno: las metricas de juego requieren el simulador y el bot del repositorio crater-live; no son comparables fuera de ese entorno.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CKL/agent-armageddon-t2-sft-ckpts
+- Repositorio en Hugging Face: https://huggingface.co/CKL/agent-armageddon-t2-sft-ckpts
+- Modelo final: https://huggingface.co/CKL/Ministral-3B-Armageddon-0.1
+- Informe interactivo y demo: https://huggingface.co/spaces/CKL/agent-armageddon-report
+- Jugar contra el modelo: https://huggingface.co/spaces/CKL/agent-armageddon-play
+- Activos del proyecto: https://huggingface.co/datasets/CKL/agent-armageddon-assets
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
-- Revisión del base citada: `6f9c4b12a95b139af68670a6713616b757923735`
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Referencias citadas en la model card: arxiv:2506.24119, arxiv:2610.13995, arxiv:2506.08011, arxiv:2604.17696, arxiv:2505.19914, arxiv:2604.11805, arxiv:2505.24760, arxiv:2609.34214, arxiv:2510.15414, arxiv:2610.06204, arxiv:2601.16276, arxiv:2601.08584
+- Video de referencia del juego: https://www.youtube.com/watch?v=05SbgPklysM

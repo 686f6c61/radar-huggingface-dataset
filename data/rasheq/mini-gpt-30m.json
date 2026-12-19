@@ -5,7 +5,7 @@
   "author": "rasheq",
   "url": "https://huggingface.co/rasheq/mini-gpt-30m",
   "created_at": "2026-11-21T08:38:59.000Z",
-  "updated_at": "2026-12-01T12:58:29.000Z",
+  "updated_at": "2026-12-18T17:43:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,8 @@
     "rope",
     "swiglu",
     "rmsnorm",
-    "small-language-model",
+    "qk-norm",
+    "gated-attention",
     "text-generation",
     "en",
     "dataset:HuggingFaceFW/fineweb-edu",
@@ -33,12 +34,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 240,
+  "downloads_30d": 284,
   "trending_score": 0,
-  "parameters": 29893120,
-  "parameters_human": "29.9M",
-  "storage_bytes": 256251524,
-  "storage_human": "256 MB",
+  "parameters": 31991296,
+  "parameters_human": "32.0M",
+  "storage_bytes": 529327019,
+  "storage_human": "529 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -58,37 +59,37 @@
       "task": "Text generation (zero-shot)",
       "dataset": "BLiMP",
       "metric": "accuracy",
-      "value": 76.05
+      "value": 76.24
     },
     {
       "task": "Text generation (zero-shot)",
       "dataset": "ARC-Easy",
       "metric": "normalized accuracy",
-      "value": 39.9
+      "value": 40.24
     },
     {
       "task": "Text generation (zero-shot)",
       "dataset": "PIQA",
       "metric": "normalized accuracy",
-      "value": 58.22
+      "value": 58.54
     },
     {
       "task": "Text generation (zero-shot)",
       "dataset": "HellaSwag",
       "metric": "normalized accuracy",
-      "value": 27.91
+      "value": 27.58
     },
     {
       "task": "Text generation (zero-shot)",
       "dataset": "LAMBADA (OpenAI)",
       "metric": "accuracy",
-      "value": 22.1
+      "value": 24.01
     },
     {
       "task": "Text generation (zero-shot)",
       "dataset": "WinoGrande",
       "metric": "accuracy",
-      "value": 50.67
+      "value": 51.46
     }
   ],
   "sources": []

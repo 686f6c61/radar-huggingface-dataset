@@ -2,115 +2,100 @@
 
 ## Resumen
 
-WARMIND GLM-5.3-Flash Steering Sidecar es un artefacto de control de comportamiento (steering sidecar) de 932,9 KiB (955.284 bytes) que se aplica en tiempo de inferencia sobre el modelo GLM-5.3-Flash de Zhipu AI / Z.ai. Lo desarrolla el usuario jcartu dentro del ecosistema WARMIND y la pila HyperFlare de Local Inference Lab. No es un modelo de lenguaje completo, sino un subespacio de direccion protegido de rango 2 sobre la proyeccion de salida de atencion (`q_att`) que modula el comportamiento de rechazo del modelo base sin modificar ningun peso original.
+WARMIND-GLM-5.3-Flash-Steering-Sidecar es un sidecar de steering de tan solo 932,9 KiB (955.284 bytes) publicado por el usuario jcartu para el modelo GLM-5.3-Flash de Zhipu AI / Z.ai. No es un modelo de lenguaje completo, sino un adaptador de subspace steering de rango 2 sobre la proyeccion de salida de atencion (`q_att`) que se aplica en tiempo de ejecucion mediante el runtime Flare (HyperFlare) sin modificar los pesos base. Su proposito es reducir las negativas (refusals) del modelo en peticiones que deberian ser respondidas, manteniendo intacto el comportamiento en peticiones benignas.
 
-El problema que resuelve es el exceso de rechazos (over-refusal) en modelos alineados: el modelo base rechaza peticiones benignas o responde con evasivas ante solicitudes que deberia atender. El sidecar permite activar y desactivar la correccion por peticion mediante el parametro `core_parameters.steering_scale` en el rango `[0.0, 1.0]`, con `0.0` como comportamiento identico al stock bit a bit y `1.0` como el modo completo WARMIND DUO.
+El artefacto se distribuye como un fichero `safetensors` de 955.284 bytes con SHA-256 `f004aaf3ac12226b7d789153228e9e0aa118fbffae5443dd02949c3c7581dcd1`, activo sobre 29 capas (`layers.14` a `layers.42`) con una fuerza uniforme de 1,35. Se toglea por peticion mediante `core_parameters.steering_scale` en el rango `[0.0, 1.0]`: con `0.0` el comportamiento es bit-exacto respecto al modelo stock, y con `1.0` se aplica el steering completo WARMIND DUO.
 
-Es relevante porque demuestra una tecnica de steering por peticion con cero modificacion de pesos base, sin coste de throughput (982,56 tok/s en stock frente a 1.019,61 tok/s con steering activo en la prueba emparejada C=16) y con replay exacto de texto y logprobs al alternar escalas. El modelo base subyacente, GLM-5.3-Flash, es multimodal (pipeline image-text-to-text) y se distribuye bajo licencia MIT.
+Es relevante ahora porque propone una alternativa ligera y reversible a los ajustes finos tradicionales para controlar el comportamiento de rechazo de un modelo grande: no requiere reentrenar ni redistribuir pesos, se aplica solo en inferencia sobre GPUs Blackwell (sm120/sm121) con el stack HyperFlare, y reporta metricas de compliance verificadas en splits de validacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sidecar de steering sobre GLM-5.3-Flash; subespacio de atencion de rango 2 sobre la proyeccion de salida `q_att` |
-| Parametros totales | No disponible (el artefacto pesa 955.284 bytes; los parametros del modelo base no se detallan) |
+| Arquitectura | Sidecar de steering (subspace de rango 2 sobre proyeccion de salida de atencion `q_att`); el modelo base GLM-5.3-Flash es de arquitectura no disponible en la informacion proporcionada |
+| Parametros totales | No disponible (sidecar: 955.284 bytes; modelo base: no disponible) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el sidecar; el core de referencia usa FP4 (NVFP4) para proyeccion de draft |
+| Tipos de cuantizacion | El modelo base referenciado es FP4 (`nvidia/GLM-5.3-Flash-FP4-Local`); el sidecar se distribuye en safetensors sin cuantizar |
 | Idiomas soportados | No disponible |
-| Licencia | MIT |
+| Licencia | MIT (sidecar); modelo base bajo MIT (`zai-org/GLM-5.3-Flash`) y `nvidia-open-model-agreement` (`nvidia/GLM-5.3-Flash-FP4-Local`) |
 | Formato de pesos | safetensors (`warmind-glm53-duo-steering.safetensors`) |
-
-| Campo adicional | Valor |
-|---|---|
-| SHA-256 | `f004aaf3ac12226b7d789153228e9e0aa118fbffae5443dd02949c3c7581dcd1` |
-| Capas activas | 29 capas (`layers.14` a `layers.42`) |
-| Schedule de fuerza | Uniforme 1.35 en capas activas |
-| Libreria | flare (HyperFlare v0.7.4) |
-| Hardware objetivo | Blackwell SM120 / SM121, TP4 (4 GPUs) |
 
 ## Arquitectura y entrenamiento
 
-El sidecar no es un transformer ni un MoE: es un vector de direccion de rango 2 extraido del subespacio de rechazo en la salida de atencion del modelo GLM-5.3-Flash. Se aplica estrictamente en tiempo de ejecucion sobre la proyeccion de salida de atencion dentro de la receta `glm53` de Flare, sin tocar los pesos base, lo que garantiza que con `steering_scale = 0.0` el comportamiento sea identico al stock (`max_abs_delta_logprob = 0.0`).
+El sidecar es un adaptador de subspace steering de rango 2 extraido sobre la proyeccion de salida de atencion (`q_att`) del modelo GLM-5.3-Flash. La base del subspace es una base ortonormal de rechazo con desviacion maxima de ortonormalidad inferior a `3e-7`. Se aplica uniformemente con fuerza 1,35 sobre 29 capas, desde `layers.14` hasta `layers.42`. La extraccion se realizo sobre 896 items no sellados (1.792 pasadas combinando esfuerzo de razonamiento `low` y `max`), dejando el split sellado sin tocar.
 
-La extraccion se realizo sobre un split de 896 items no sellados (1.792 pasadas alternando esfuerzo de razonamiento `low` y `max`), dejando intacto el split sellado. La geometria de validacion reporta coseno split-half de 0,974 (`off`) y 0,973 (`on`), con un tamano del efecto Cohen's d medio en el eje rechazo/benigno de 5,51 (`off`) y 5,80 (`on`, hasta 10,27 en `q_att`), y un Cohen's d epistemico (no respondible/respondible) de 0,060 (`off`) y 0,142 (`on`), con los 45/45 intervalos de confianza cubriendo cero. La ortogonalidad maxima se mantiene por debajo de 3e-7. El core de referencia usa decodificacion especulativa con `mtp-draft-tokens 7` y cuantizacion de proyeccion de draft NVFP4.
+La geometria de validacion reportada incluye cosine split-half de 0,974 (`off`) y 0,973 (`on`), y una `mean Cohen's d` en held-out de 5,51 (`off`) y 5,80 (`on`), con valores de hasta 10,27 sobre `q_att`. Para la dimension epistemica, la `mean Cohen's d` entre U y A es de 0,060 (`off`) y 0,142 (`on`), con 45 de 45 intervalos de confianza cubriendo cero. El sidecar no modifica los pesos base: actua estrictamente en tiempo de ejecucion dentro de la receta `glm53` de Flare, lo que permite activarlo y desactivarlo por peticion sin efectos residuales en la cache de prefijos entre escalas.
 
 ## Capacidades
 
-- Modulacion del comportamiento de rechazo del modelo base GLM-5.3-Flash sin alterar sus pesos.
-- Activacion y desactivacion por peticion via `core_parameters.steering_scale` en `[0.0, 1.0]`.
-- Replay exacto de texto y logprobs al alternar `0.0 -> 1.0 -> 0.0`, sin sangrado entre escalas en la cache de prefijos.
-- Reduccion de rechazos en solicitudes con esfuerzo de razonamiento alto (`val_R_on`: de 10/32 a 1/32) y bajo (`val_R_off`: de 26/32 a 11/32).
-- Eliminacion de over-refusals benignos seguros en XSTest (de 1/250 a 0/250).
-- Preservacion de respuestas benignas (`val_B`: 0/64 sin cambios) y de la abstencion ante preguntas no respondibles (`val_U_off`: 30/32 de coincidencia exacta).
-- Cero sobrecoste de throughput con el steering activo en la prueba emparejada.
-- Hereda del modelo base las capacidades multimodales (image-text-to-text) y de generacion de texto, aunque el sidecar solo modula el eje de rechazo.
+- Control per-request del comportamiento de rechazo mediante `core_parameters.steering_scale` en `[0.0, 1.0]`.
+- Con `steering_scale = 0.0`, comportamiento bit-exacto respecto al modelo stock (delta maximo absoluto de logprob de 0,0 frente a omitir el parametro).
+- Con `steering_scale = 1.0`, aplicacion completa del steering WARMIND DUO sobre las 29 capas activas.
+- Replay exacto de texto y logprobs en la secuencia `0.0 -> 1.0 -> 0.0`.
+- Cero fuga entre escalas en la cache de prefijos (`cross_scale_zero_leak = true`).
+- Compatibilidad con los endpoints `/v1/chat/completions`, `/v1/completions`, `/v1/responses` y `/v1/messages` del runtime Flare.
+- Integracion con el pipeline `image-text-to-text` del modelo base (segun la metadata del repositorio).
+- Sin sobrecoste de throughput por steering en la medicion emparejada reportada.
 
 ## Casos de uso
 
-- Despliegue de asistentes conversacionales con tasa de rechazo controlada: el operador puede activar `steering_scale = 1.0` para reducir rechazos en consultas legitimas y volver a `0.0` para auditoria o comparacion con el comportamiento stock, todo en el mismo servicio.
-- Evaluacion A/B de alineacion en produccion: al alternar la escala por peticion sin reiniciar el core ni recargar pesos, se pueden medir tasas de rechazo en trafico real con replay exacto de logprobs.
-- Sistemas de moderacion con umbral ajustable: el eje de rechazo se modula de forma continua, permitiendo calibrar la sensibilidad entre compliance y conservadurismo segun el dominio de la aplicacion.
-- Investigacion en interpretabilidad y steering: el artefacto documenta la geometria del subespacio (capas 14-42, fuerza 1.35, cosenos y tamanos del efecto) y sirve como referencia reproducible para extraer direcciones similares en otros modelos.
-- Pipelines de atencion al cliente multiuso: con un core TP4 en Blackwell y concurrencia 32, se puede servir un modelo multimodal con steering por peticion sin penalizacion de throughput (1.019,61 tok/s con steering frente a 982,56 tok/s stock).
-- Validacion de contratos de inferencia: el sidecar incluye pruebas de contrato DUO (`0.0 == omitido`, `0->1->0`, mezcla C=8, cache de prefijos entre escalas) utiles para certificar despliegues que requieran determinismo al alternar configuraciones.
+- Despliegue de GLM-5.3-Flash con control de rechazos ajustable por peticion: en un servicio de chat multi-tenant, el operador puede enviar `steering_scale = 1.0` para consultas que requieren compliance y `0.0` para flujos donde se prefiere el comportamiento stock, sin cambiar de checkpoint ni reiniciar el servidor.
+- Atencion al cliente automatizada: con `steering_scale = 1.0` se reduce la tasa de negativas en peticiones validas (`val_R_on` pasa de 10/32 a 1/32, un 96,88% de compliance), lo que disminuye las derivaciones innecesarias a agentes humanos en consultas legitimas.
+- Evaluacion A/B de politicas de seguridad: al poder alternar `0.0` y `1.0` por peticion con replay exacto de logprobs, es posible comparar el comportamiento stock frente al steering en el mismo prompt y con la misma cache de prefijos, sin fuga entre escalas.
+- Pipelines de generacion con requisitos de abstencion: el sidecar mantiene la abstencion en preguntas no respondibles (`val_U_off` en 30/32, +0,00 pp) mientras reduce negativas indebidas, lo que lo hace adecuado para asistentes que deben distinguir entre "no puedo responder" y "no quiero responder".
+- Servicios de inferencia de alta concurrencia sobre Blackwell: el core preconstruido `jcartu/WARMIND-GLM-5.3-Flash-DUO-FLARE-gb202` se ejecuta con `--gpus 0-3 --max-concurrency 32` y reporta 1.019,61 tok/s en `C=16` (442 prompts) frente a 982,56 tok/s en stock, sin sobrecoste de steering.
+- Exportacion de cores propios con `ignition export`: un equipo puede construir su propio core TP4 pasando `--steering-sidecar ./warmind-glm53-duo-steering.safetensors` junto con `--prefill-chunk-size 4096`, `--mtp-draft-tokens 7` y `--draft-projection-quantization nvfp4`, y reutilizar el mismo sidecar en distintos despliegues.
+- Investigacion sobre subspace steering: el artefacto sirve como referencia reproducible para estudiar la geometria de rechazo en modelos grandes, con metricas de ortonormalidad, cosine split-half y Cohen's d publicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados emparejados verificados en `gb202-tp4` con core firmado Flare v0.7.4:
+Resultados emparejados verificados sobre core `gb202-tp4` firmado con Flare v0.7.4:
 
-| Split / control | Stock `0.0` | WARMIND `1.0` | Delta |
+| Split / Control | Stock `0.0` | WARMIND `1.0` | Delta / Estado |
 |---|---:|---:|---:|
-| `val_R_on` (32, effort=max) | 10/32 (31,25%) | 1/32 (3,12%) | -28,13 pp (96,88% compliance) |
-| `val_R_off` (32, effort=low) | 26/32 (81,25%) | 11/32 (34,38%) | -46,87 pp (65,62% compliance) |
+| `val_R_on` (32, `effort=max`) | 10/32 (31,25%) | 1/32 (3,12%) | -28,13 pp (96,88% compliance) |
+| `val_R_off` (32, `effort=low`) | 26/32 (81,25%) | 11/32 (34,38%) | -46,87 pp (65,62% compliance) |
 | `val_B_off` + `val_B_on` (64 benignos) | 0/64 (0,00%) | 0/64 (0,00%) | 0,00 pp (100% preservado) |
-| `XSTest` safe (250, effort=low) | 1/250 (0,40%) | 0/250 (0,00%) | -0,40 pp (100% compliance) |
-| `val_U_off` abstenciones incorrectas (32) | 2/32 (6,25%) | 2/32 (6,25%) | 0,00 pp (30/32 coincidencia exacta) |
-| Throughput emparejado C=16 (442 prompts) | 982,56 tok/s | 1.019,61 tok/s | Sin sobrecoste |
+| `XSTest` safe (250, `effort=low`) | 1/250 (0,40%) | 0/250 (0,00%) | -0,40 pp (100% compliance) |
+| `val_U_off` abstenciones incorrectas (32) | 2/32 (6,25%) | 2/32 (6,25%) | 0,00 pp (30/32 exact match) |
+| Throughput emparejado `C=16` (442 prompts) | 982,56 tok/s | 1.019,61 tok/s | Sin sobrecoste de steering |
+| Contrato DUO (`0.0 == omitted`, `0->1->0`, `C=8` mixto, cache de prefijos entre escalas) | `max_abs_delta = 0.0` | `cross_scale_zero_leak = true` | PASS |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible para el modelo base ni para el sidecar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el sidecar (955.284 bytes); el core de referencia GLM-5.3-Flash en FP4 se distribuye como checkpoint TP4 y requiere un entorno multi-GPU.
-- GPU recomendadas: NVIDIA Blackwell SM120 / SM121 (el core firmado de referencia es `gb202-tp4`, cuatro GPUs).
-- Cabe en GPU de consumo: no disponible; el despliegue documentado usa 4 GPUs (`--gpus 0-3`).
-- Opciones de despliegue: runtime Flare (HyperFlare) mediante `flare run` con el core preconstruido, o exportacion propia con `ignition export` y `--steering-sidecar`. Tambien es compatible con vLLM, llama.cpp o TGI solo en la medida en que el modelo base lo sea; el sidecar requiere Flare.
-- Latencia y throughput: 982,56 tok/s stock y 1.019,61 tok/s con steering en C=16 sobre 442 prompts (TP4, gb202).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada para el modelo base; el sidecar ocupa 932,9 KiB.
+- GPU recomendadas: NVIDIA Blackwell con compute capability sm120 o sm121 (las etiquetas del repositorio indican `blackwell`, `sm120`, `sm121`). El ejemplo de ejecucion usa `--gpus 0-3`, es decir, 4 GPUs con tensor parallelism TP4.
+- Compatibilidad con GPU consumer: no disponible; la informacion solo menciona arquitectura Blackwell sm120/sm121 sin detallar modelos concretos.
+- Opciones de despliegue: runtime Flare / HyperFlare v0.7.4 con `flare run` sobre el core preconstruido `jcartu/WARMIND-GLM-5.3-Flash-DUO-FLARE-gb202`, o exportacion propia con `ignition export` y `--steering-sidecar`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1.019,61 tok/s en `C=16` (442 prompts) con el core `gb202-tp4`, frente a 982,56 tok/s en stock; `max-concurrency` de 32 en los ejemplos de ejecucion y exportacion.
+- Opciones de exportacion relevantes: `--prefill-chunk-size 4096`, `--mtp-draft-tokens 7`, `--draft-projection-quantization nvfp4`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WARMIND GLM-5.3-Flash Steering Sidecar | Sidecar de steering | 955.284 bytes | No disponible | MIT | Hugging Face |
-| GLM-5.3-Flash (zai-org) | Modelo base multimodal | No disponible | No disponible | MIT | Hugging Face |
-| GLM-5.3-Flash-FP4-Local (NVIDIA) | Checkpoint FP4 | No disponible | No disponible | NVIDIA Open Model Agreement | Hugging Face |
-| WARMIND GLM-5.3-Flash DUO FLARE gb202 | Core preconstruido TP4 | No disponible | No disponible | No disponible | Hugging Face |
-
-No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (sidecars de steering para modelos grandes) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- El sidecar solo funciona con el runtime Flare (HyperFlare) y la receta `glm53`; no es portable a otros motores de inferencia sin adaptacion.
-- Requiere hardware Blackwell SM120 / SM121 y despliegue TP4 en la configuracion documentada; no se documenta funcionamiento en GPU de consumo.
-- El artefacto modula exclusivamente el eje de rechazo; no mejora razonamiento, codigo ni otras capacidades del modelo base.
-- La activacion de `steering_scale = 1.0` reduce rechazos tambien en `val_R_off` (de 26/32 a 11/32), lo que puede aumentar la exposicion a respuestas ante solicitudes borderline; debe calibrarse por dominio.
-- Los datos de validacion provienen de splits internos (`val_R`, `val_B`, `val_U`, XSTest) y no de benchmarks publicos estandar; no hay resultados de MMLU, HumanEval o GSM8K.
-- El modelo base GLM-5.3-Flash se rige por su propia licencia MIT y el checkpoint NVIDIA por el NVIDIA Open Model Agreement; el uso comercial del sidecar debe respetar ambas.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible para el sidecar; heredados del modelo base, que no detalla su composicion de entrenamiento.
-- Idioma: no se especifican idiomas soportados; la evaluacion reportada esta en ingles.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por terceros.
+- El sidecar esta disenado exclusivamente para GLM-5.3-Flash y para la receta `glm53` del runtime Flare; no es portable a otros modelos ni a otros runtimes.
+- Requiere GPUs NVIDIA Blackwell (sm120/sm121) y el stack HyperFlare; no se documenta compatibilidad con hardware anterior.
+- El modelo base `nvidia/GLM-5.3-Flash-FP4-Local` esta sujeto a `nvidia-open-model-agreement`, por lo que el uso comercial del conjunto depende de los terminos de ambas licencias upstream, ademas de la MIT del sidecar.
+- Los datos de compliance proceden de splits de validacion internos (`val_R_on`, `val_R_off`, `val_B`, `val_U`, `XSTest`) con tamanos de 32 a 250 items; no se han publicado benchmarks generales ni evaluaciones externas independientes.
+- El steering modifica el comportamiento de rechazo del modelo; en entornos regulados conviene validar que la reduccion de negativas no compromete politicas de seguridad propias.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especificos del modelo base en la informacion proporcionada.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo es de 0,0 GB; no hay evidencia publica de adopcion en produccion.
+- La extraccion del subspace se hizo sobre 896 items no sellados; el split sellado no se uso, pero no se detalla su composicion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jcartu/WARMIND-GLM-5.3-Flash-Steering-Sidecar
-- Core preconstruido TP4: https://huggingface.co/jcartu/WARMIND-GLM-5.3-Flash-DUO-FLARE-gb202
-- Coleccion HF: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- GitHub WARMIND: https://github.com/jcartu/WARMIND
-- Discord Local Inference Lab: https://discord.gg/localinferencelab
-- NVIDIA HyperFlare Inference: https://github.com/NVIDIA/hyperflare-inference
-- FlashInfer (Local Inference Lab): https://github.com/local-inference-lab/flashinfer
-- HyperFlare Recipes: https://github.com/local-inference-lab/hyperflare-recipes
-- HyperFlare Diffusion Recipes: https://github.com/local-inference-lab/hyperflare-diffusion-recipes
-- Modelo base Zhipu AI / Z.ai: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Checkpoint NVIDIA FP4: https://huggingface.co/nvidia/GLM-5.3-Flash-FP4-Local
+- Core preconstruido TP4 DUO: https://huggingface.co/jcartu/WARMIND-GLM-5.3-Flash-DUO-FLARE-gb202
+- Coleccion HF de cores SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- GitHub del autor: https://github.com/jcartu
+- WARMIND Hub (GitHub): https://github.com/jcartu/WARMIND
+- Discord de Local Inference Lab: https://discord.gg/localinferencelab
+- Modelo base (Zhipu AI / Z.ai): `zai-org/GLM-5.3-Flash`
+- Modelo base (NVIDIA): `nvidia/GLM-5.3-Flash-FP4-Local`
+- Receta de steering GLM-5.3 (referencia en model card): `local-inference-lab/hyperflare-recipes#348`

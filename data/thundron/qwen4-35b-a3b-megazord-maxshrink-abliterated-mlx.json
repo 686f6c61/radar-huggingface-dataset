@@ -73,9 +73,9 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": false,
-  "removed_at": null,
-  "removal_pattern": null,
+  "removed": true,
+  "removed_at": "2026-12-19T14:26:19.483Z",
+  "removal_pattern": "short_lived",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [

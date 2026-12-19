@@ -2,91 +2,79 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, identificado como `AI-KSK/ksk-video-100-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 100 de la serie AI-KSK, titulado "SVI-LoRA on Wan 2.1: long video without window decay". El autor, AI-KSK, publica aquí las notas, los enlaces y los fotogramas supervivientes de un flujo de trabajo de generación de vídeo con IA construido sobre modelos de terceros y nodos personalizados de ComfyUI.
+Este repositorio de Hugging Face, identificado como `AI-KSK/ksk-video-100-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 100 de la serie AI-KSK, titulado "SVI-LoRA on Wan 2.1: long video without window decay". El autor, AI-KSK, publica en este espacio las notas, enlaces y fotogramas supervivientes de un experimento realizado con modelos de terceros (Wan 2.1 y nodos personalizados de ComfyUI), sin redistribuir pesos ni grafos ejecutables.
 
-El repositorio no redistribuye pesos, grafos ejecutables ni checkpoints: únicamente incluye `README.md` y `episode.json` como anclas legibles por máquina (vídeo, companion en DEV y serie). La licencia Apache-2.0 se aplica exclusivamente a las notas y fotogramas publicados, no a los modelos de terceros discutidos (Wan 2.1, SVI-LoRA y los nodos de ComfyUI), que mantienen sus propias condiciones.
+El propósito del repositorio es servir como registro reproducible de un flujo de trabajo de generación de vídeo con IA, documentando la configuración utilizada, los puntos de fallo y los resultados obtenidos, en lugar de presentar una demostración limpia. Es relevante para desarrolladores e investigadores que quieran seguir el tutorial y reconstruir el pipeline por su cuenta, aunque el propio autor advierte de que no se incluye ningún grafo de ComfyUI ejecutable.
 
-Su relevancia es documental más que técnica: sirve como registro reproducible de un flujo de generación de vídeo largo con LoRA sobre Wan 2.1, incluyendo los puntos de fallo encontrados, en lugar de presentar una demo limpia. No es, por tanto, un modelo evaluable en términos de parámetros, contexto o benchmarks.
+Dado que no se trata de un modelo con pesos, parámetros ni arquitectura propia, las secciones técnicas de esta ficha reflejan la ausencia de dichos datos y se centran en describir el contenido real del repositorio: documentación, notas de episodio y enlaces a tutoriales en vídeo y texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene un modelo; documenta un flujo sobre Wan 2.1 y SVI-LoRA) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) y chino (zh), según los metadatos del repositorio |
-| Licencia | Apache-2.0 (solo para notas y fotogramas del repositorio) |
-| Formato de pesos | No disponible (no se distribuyen pesos; el repositorio contiene `README.md` y `episode.json`) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta el uso de Wan 2.1 y SVI-LoRA de terceros) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentación y de los tutoriales) |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en sentido estricto: este repositorio no entrena ni publica un modelo. Documenta un episodio de la serie AI-KSK en el que se ejecuta un flujo de generación de vídeo con IA sobre modelos abiertos de terceros (Wan 2.1) y un LoRA denominado SVI-LoRA, integrados mediante nodos personalizados de ComfyUI. El objetivo declarado del episodio es probar un brief fijo de principio a fin y conservar los ajustes, los puntos de fallo y los fotogramas resultantes.
+No aplica. El repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que el repositorio añade es el registro: qué stack se utilizó, cómo se cableó el pipeline y dónde dejó de funcionar.
 
-El autor indica explícitamente que no ha entrenado los modelos subyacentes, no redistribuye sus pesos y no reclama autoría sobre ellos. Tampoco se publica información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO) porque el repositorio no cubre esa capa del stack. Cualquier innovación técnica relevante pertenece a Wan 2.1 y SVI-LoRA, no a este repositorio.
+El contenido redistribuible se limita a notas, enlaces y fotogramas. No se incluye ningún grafo de ComfyUI ejecutable, y el autor indica explícitamente que la construcción ejecutable se muestra en el walkthrough en vídeo. Tampoco se embeben nombres de ficheros de pesos, ya que no se empaqueta ningún grafo; los checkpoints y paquetes de nodos son los que aparecen en pantalla durante el tutorial.
 
 ## Capacidades
 
-- Registro documental de un flujo de generación de vídeo largo con LoRA sobre Wan 2.1 en ComfyUI.
-- Publicación de notas del episodio, enlaces al walkthrough y fotogramas supervivientes.
-- Archivo `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to, serie).
-- No incluye grafo ejecutable, checkpoints, pesos ni nodos personalizados redistribuidos.
-- No ofrece generación de texto, razonamiento, código, matemáticas, visión ni tool calling por sí mismo.
-- No soporta agentes ni razonamiento multi-paso: es un repositorio de documentación.
-- Idiomas de los contenidos: inglés y chino (en, zh), según los metadatos.
+- Documentación de un flujo de trabajo de generación de vídeo con IA basado en Wan 2.1 y SVI-LoRA.
+- Registro de la configuración utilizada, los puntos de fallo y los fotogramas resultantes del episodio.
+- Publicación de anclas legibles por máquina (`episode.json`) con referencias al vídeo, al companion en DEV.to y a la serie.
+- Enlaces a tutoriales en vídeo (Bilibili en chino y YouTube) y a un artículo escrito en DEV.to.
+- No incluye capacidades de inferencia, generación de texto, código, visión, tool calling ni agentes, al no contener un modelo.
+- No redistribuye grafos ejecutables ni pesos de modelos de terceros.
 
 ## Casos de uso
 
-- Reproducción de un flujo de vídeo largo en ComfyUI: un desarrollador puede seguir el walkthrough (Bilibili o YouTube) para reconstruir el pipeline con Wan 2.1 y SVI-LoRA en su propia instancia, ajustando rutas de modelos y versiones de nodos.
-- Estudio de puntos de fallo en pipelines de vídeo con LoRA: el repositorio documenta dónde se rompió el flujo, lo que resulta útil para anticipar problemas de deriva de versiones y de configuración de nodos.
-- Referencia para integración de SVI-LoRA sobre Wan 2.1: las notas describen cómo se cableó el stack, lo que sirve como guía de partida antes de consultar la documentación oficial de cada componente.
-- Material didáctico para formación en ComfyUI: el companion escrito en DEV.to y los fotogramas permiten seguir el episodio sin depender solo del vídeo.
-- Auditoría de procedencia y licencias: el repositorio separa explícitamente lo que es contenido propio (notas y fotogramas, Apache-2.0) de los modelos de terceros, útil para equipos que necesitan trazabilidad legal antes de adoptar un stack.
-- Punto de entrada a la serie AI-KSK: `episode.json` enlaza con el vídeo, el companion y la serie, facilitando localizar episodios relacionados sobre el mismo stack.
-- Comparación de configuraciones de generación de vídeo: los ajustes registrados permiten contrastar decisiones de parámetros (resolución, pasos, offload) con otras ejecuciones propias.
+- Seguimiento de un tutorial de generación de vídeo con IA: un desarrollador puede leer las notas del episodio y ver el walkthrough para reconstruir el pipeline de SVI-LoRA sobre Wan 2.1 en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
+- Diagnóstico de fallos en pipelines de vídeo: el repositorio documenta los puntos donde el flujo dejó de funcionar, lo que sirve como referencia para identificar problemas similares (deriva de versiones, dependencias de hardware) antes de invertir tiempo en depuración.
+- Estudio de reproducibilidad en flujos de IA generativa: al publicar solo notas y fotogramas y no grafos, el repositorio ejemplifica una práctica de documentación que separa el registro del artefacto ejecutable, útil para investigadores que analizan cómo se documentan experimentos con modelos de terceros.
+- Referencia para creadores de contenido técnico: el formato de episodio con brief fijo, notas de fallo y fotogramas supervivientes puede servir de plantilla para documentar pruebas propias con stacks de vídeo.
+- Consulta de enlaces y recursos: el repositorio centraliza los enlaces al walkthrough en Bilibili, YouTube y DEV.to, útil para lectores que quieren acceder al material original sin buscar en varias plataformas.
+- Punto de partida para experimentos con SVI-LoRA y Wan 2.1: aunque no se distribuye el grafo, las notas indican qué stack se probó y con qué configuración, lo que orienta a quien quiera replicar o variar el experimento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no publica mediciones de wall-clock porque el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, y que un número sin esos parámetros carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de pared con el repositorio, y que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload; un número sin esos parámetros sería carente de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en el repositorio. Depende del modelo subyacente (Wan 2.1) y de la configuración de resolución, pasos y offload empleada en el episodio.
-- GPU recomendadas: no disponible. El autor señala que el comportamiento es dependiente del hardware y de las versiones.
-- Compatibilidad con GPU de consumo: no disponible; debe consultarse la documentación de Wan 2.1 y de ComfyUI para el modelo concreto.
-- Opciones de despliegue: ComfyUI con nodos personalizados, según el walkthrough. No se documentan vLLM, llama.cpp, Ollama ni TGI porque no aplica a un repositorio de notas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible (el repositorio no incluye un modelo ni un grafo ejecutable).
+- GPU recomendadas: no disponible; el autor señala que el rendimiento depende de la GPU, la resolución, el número de pasos y el offload.
+- Compatibilidad con GPU de consumo: no disponible; cualquier resultado mostrado en el walkthrough es dependiente del hardware y de las versiones.
+- Opciones de despliegue: no aplica al repositorio en sí; para seguir el tutorial se utiliza una instalación de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput estimados: no disponible; no se publica benchmark de tiempo de pared.
 
 ## Comparativa con modelos similares
 
-| Aspecto | AI-KSK/ksk-video-100-comfyui-workflows | Wan 2.1 (modelo subyacente) | SVI-LoRA (LoRA subyacente) |
-|---|---|---|---|
-| Tipo | Repositorio de documentación | Modelo de generación de vídeo | LoRA sobre Wan 2.1 |
-| Parámetros | No disponible | No disponible en esta ficha | No disponible en esta ficha |
-| Contexto | No aplica | No disponible | No disponible |
-| Licencia | Apache-2.0 (solo notas y fotogramas) | Términos propios del autor | Términos propios del autor |
-| Disponibilidad | Hugging Face, 0 descargas, 0 likes | Terceros | Terceros |
-| Ejecutable | No | Sí, vía ComfyUI y nodos | Sí, vía ComfyUI y nodos |
-
-No se dispone de datos suficientes para comparar con alternativas de la misma categoría (otros repositorios de notas de episodios o workflows de vídeo en ComfyUI); se indica "no disponible".
+No disponible. El repositorio no es un modelo, sino documentación de un episodio sobre modelos de terceros (Wan 2.1, SVI-LoRA), por lo que no existe una comparativa directa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede ejecutarse, evaluarse ni compararse en términos de parámetros, contexto o benchmarks.
-- No se distribuye grafo ejecutable, por lo que la página no puede ejecutarse ni compararse (`diff`) contra una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos personalizados; la deriva de versiones es la explicación por defecto ante comportamientos distintos al reconstruir.
-- Las direcciones de vídeo, disco y espejos se mantienen dinámicamente y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- La licencia Apache-2.0 cubre solo las notas y fotogramas del repositorio; los modelos y herramientas de terceros (Wan 2.1, SVI-LoRA, nodos de ComfyUI) se rigen por sus propios términos, que deben verificarse antes de uso comercial.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; no forma parte del contenido técnico.
-- No se publican mediciones de rendimiento ni resultados reproducibles más allá de los fotogramas y notas del episodio.
-- Sesgos conocidos y riesgo de alucinación: no aplica al repositorio en sí; deben evaluarse en los modelos subyacentes según su documentación.
+- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar directamente con una configuración local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de los nodos y modelos; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- El repositorio no redistribuye pesos de modelos de terceros y no reclama autoría sobre ellos; los modelos y herramientas comentados se rigen por sus propias licencias.
+- La licencia Apache-2.0 se aplica a los contenidos del repositorio (notas y fotogramas), no a los modelos de terceros discutidos.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación explícita de comisión; conviene tenerlo en cuenta al evaluar el material.
+- No hay datos de rendimiento, benchmarks ni requisitos de hardware publicados, lo que limita la evaluación cuantitativa del flujo descrito.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-100-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1J3YYBCEP2/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1j3yYBcEP2/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=S2ct81UIXT4
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/svi-lora-on-wan-21-long-video-without-window-decay-3dji
-- Plataforma de API enlazada como afiliado (divulgado en el README): https://88api.ai/sign-up?aff=usx3
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

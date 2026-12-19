@@ -5,7 +5,7 @@
   "author": "tyfsadik",
   "url": "https://huggingface.co/tyfsadik/Kimi-K3.1-Pro-Max-Abliterated",
   "created_at": "2026-12-16T21:11:53.000Z",
-  "updated_at": "2026-12-17T23:36:13.000Z",
+  "updated_at": "2026-12-19T00:09:44.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 2780110363392,
   "parameters_human": "2780.11B",

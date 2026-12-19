@@ -2,115 +2,112 @@
 
 ## Resumen
 
-3D-Deep-BOX es un modelo de visión por computador para detección de objetos en 3D que predice cajas delimitadoras tridimensionales y la clase de cada objeto a partir de una imagen RGB. Qualcomm publica en su repositorio de Hugging Face una versión pre-exportada y optimizada para dispositivos con chipsets Snapdragon y Dragonwing, derivada de la implementación original de 3D-Deep-BOX (skhadem/3D-BoundingBox) y del paper arXiv:1612.00496.
+3D-Deep-BOX es un modelo de vision por computador para deteccion de objetos con estimacion de cajas delimitadoras en 3D. Lo distribuye Qualcomm a traves de su repositorio oficial en Hugging Face, como parte de Qualcomm AI Hub Models, y esta optimizado para ejecutarse en dispositivos con chipsets Snapdragon y aceleradores NPU de Qualcomm. El modelo original procede de la implementacion publica de 3D-Deep-BOX (skhadem/3D-BoundingBox), asociada al paper arXiv:1612.00496.
 
-El modelo combina un detector 2D (YOLOv3 preentrenado en COCO) con una cabeza de regresión 3D basada en VGG que estima orientación, dimensiones y posición en profundidad. Qualcomm distribuye artefactos compilados en ONNX, QNN_DLC y TFLite, con cuantización w8a16 opcional, para ejecución en NPU con latencias de entre 1,4 y 9,8 ms en los chipsets más recientes.
+La arquitectura combina un detector 2D (YOLOv3 preentrenado en COCO en esta version) con una cabeza 3D basada en VGG que predice la orientacion, dimensiones y posicion 3D de los objetos detectados. El repositorio incluye pesos preexportados en ONNX, QNN_DLC y TFLite, tanto en precision float como cuantizados w8a16, listos para desplegar en dispositivos Qualcomm.
 
-Es relevante para desarrolladores que necesitan percepción 3D en tiempo real en dispositivos móviles, automoción o robótica embebida, sin depender de GPU de servidor. La licencia Apache 2.0 facilita su integración comercial.
+Su relevancia actual radica en que permite ejecutar deteccion 3D en tiempo real en movil y edge con latencias de entre 1,4 y 9,8 ms en NPU, algo relevante para realidad aumentada, conduccion asistida y robotica embebida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector 2D YOLOv3 + cabeza 3D VGG (dos etapas) |
-| Parametros totales | 46,1 M (vgg_3d_detection); 61,9 M (yolo_2d_detection) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
+| Arquitectura | Detector 2D (YOLOv3) + cabeza 3D (VGG) |
+| Parametros totales | 46,1 M (vgg_3d_detection) / 61,9 M (yolo_2d_detection) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision) |
 | Tipos de cuantizacion | float y w8a16 |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, QNN_DLC, TFLite (artefactos pre-exportados); PyTorch en el repo |
-| Resolucion de entrada | 224x224 (VGG) y 416x416 (YOLO) |
-| Tamano del modelo | 176 MB (vgg_3d_detection, float); 236 MB (yolo_2d_detection, float) |
-| Pipeline | object-detection |
-| Tamano del repositorio | 11,7 GB |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (y PyTorch en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de dos etapas: un detector 2D (YOLOv3 preentrenado en COCO en esta versión de Qualcomm, frente al MS-CNN entrenado en KITTI del paper original) localiza objetos en la imagen y una cabeza 3D basada en VGG, con pesos idénticos a los del paper, regresa la caja 3D (dimensiones, orientación y posición). La resolución de entrada es de 224x224 para la rama VGG y 416x416 para la rama YOLO.
+El modelo sigue un esquema de dos etapas: un detector 2D localiza los objetos en la imagen y una red troncal VGG con cabeza de regresion 3D estima, para cada objeto, su orientacion (azimut), sus dimensiones fisicas y su posicion en el espacio 3D. La version distribuida por Qualcomm utiliza YOLOv3 preentrenado en COCO como detector 2D, mientras que el paper original empleaba MS-CNN entrenado en KITTI. Segun la model card, los pesos de la cabeza 3D VGG son identicos a los del paper; la diferencia de precision (2D AP ~73/59/45 con YOLOv3 frente a 92,98/89,04/77,17 con MS-CNN en facil/medio/dificil) se atribuye exclusivamente al detector 2D.
 
-La precisión 2D reportada en la model card es de aproximadamente 73/59/45 (AP E/M/H) con YOLOv3 en COCO, frente a 92,98/89,04/77,17 del MS-CNN del paper. La propia model card atribuye la brecha únicamente al detector 2D, ya que la cabeza 3D VGG mantiene los pesos originales. No se detallan en la información disponible el número de tokens ni la composición del dataset de entrenamiento, ni si hubo etapas de refinamiento adicionales.
+Las resoluciones de entrada son 224x224 para la rama VGG y 416x416 para la rama YOLO. No se detallan en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un modelo de vision). La innovacion principal del repositorio de Qualcomm es la exportacion y compilacion del modelo para NPU de Qualcomm mediante Qualcomm AI Hub Workbench, con variantes cuantizadas w8a16 que reducen la latencia aproximadamente a la mitad respecto a float.
 
 ## Capacidades
 
-- Detección de objetos en 2D con cajas delimitadoras y clases.
-- Regresión de cajas delimitadoras 3D: dimensiones, orientación y posición en profundidad.
-- Inferencia en tiempo real sobre NPU de Qualcomm (Snapdragon y Dragonwing).
-- Ejecución en dispositivos móviles y embebidos con cuantización w8a16.
-- Exportación a ONNX, QNN_DLC y TFLite para distintos runtimes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo de razonamiento ni de procesamiento de audio.
+- Deteccion de objetos en 2D con clases COCO (via YOLOv3).
+- Prediccion de cajas delimitadoras 3D: orientacion, dimensiones y posicion espacial de cada objeto detectado.
+- Inferencia en tiempo real en dispositivos moviles y edge con NPU Qualcomm.
+- Ejecucion en ONNX Runtime, QNN (Qualcomm Neural Network) y TFLite.
+- Exportacion con configuraciones personalizadas: pesos fine-tuned, formas de entrada a medida y configuraciones de dispositivo/runtime.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo puramente de vision).
 
 ## Casos de uso
 
-- Percepción 3D en automoción embebida: el modelo estima orientación y dimensiones de vehículos y peatones a partir de una sola cámara RGB, con latencias de 2-3 ms en Snapdragon 8 Elite, adecuado para sistemas ADAS de bajo coste sin LiDAR.
-- Robótica móvil en interiores: un robot con SoC Qualcomm puede localizar obstáculos y objetos en 3D en tiempo real para planificación de trayectorias, gracias a la ejecución en NPU con consumo reducido.
-- Realidad aumentada en móvil: inserción de objetos virtuales coherentes con la escena requiere estimar la caja 3D de objetos reales; el modelo corre a más de 300 FPS en chipsets de gama alta.
-- Logística y conteo de inventario: detección y localización 3D de paquetes en cintas transportadoras mediante cámaras fijas conectadas a dispositivos Dragonwing IQ-8275.
-- Drones de inspección: estimación de distancia y orientación de estructuras en vuelo con presupuesto de cómputo y energía limitado.
-- Wearables y gafas inteligentes: percepción 3D para asistencia visual o interacción gestual, aprovechando la cuantización w8a16 para reducir memoria a 44-63 MB en chipsets Snapdragon X Elite y 8 Elite.
-- Análisis de aforo y tráfico urbano: conteo y seguimiento de vehículos con cajas 3D para estimar dirección y tamaño en cámaras de vigilancia.
+- Realidad aumentada en movil: el modelo estima la pose 3D de objetos en la escena para anclar contenido virtual sobre ellos, con latencias de 1,4 a 3 ms en chipsets Snapdragon 8 Elite y X Elite.
+- Conduccion asistida embebida: deteccion de vehiculos y peatones con caja 3D para estimar distancia y orientacion en sistemas ADAS de bajo consumo.
+- Robotica de interior: localizacion de objetos y estimacion de pose 3D para manipulacion en robots con SoC Qualcomm Dragonwing.
+- Inventario y logistica: conteo y medicion aproximada de cajas y palets en imagenes capturadas por camaras industriales.
+- Seguridad y videovigilancia en edge: deteccion de intrusiones y seguimiento con informacion de profundidad estimada sin depender de nube.
+- Prototipado rapido en Android: integracion via TFLite u ONNX Runtime en aplicaciones Android para validar casos de uso de vision 3D antes de invertir en modelos propios.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona latencias de inferencia por chipset con runtime ONNX, precisión float y w8a16, unidad de cómputo NPU:
+Precision 2D (AP en facil/medio/dificil):
 
-| Chipset | Precision | Inferencia (ms) | Memoria pico (MB) |
+| Detector 2D | AP E / M / H |
+|---|---|
+| YOLOv3 (COCO, version distribuida) | ~73 / 59 / 45 |
+| MS-CNN (KITTI, paper original) | 92,98 / 89,04 / 77,17 |
+
+Latencia de inferencia (vgg_3d_detection, runtime ONNX, NPU):
+
+| Chipset | Precision | Tiempo (ms) | Memoria pico (MB) |
 |---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | float | 2,169 | 0-90 |
-| Snapdragon 8 Elite Gen 6 Mobile | float | 2,248 | 0-197 |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 2,534 | 0-198 |
-| Snapdragon X2 Elite | float | 2,622 | 2-2 |
-| Snapdragon 8 Elite For Galaxy Mobile | float | 3,075 | 0-196 |
-| Snapdragon 8 Gen 3 Mobile | float | 3,692 | 0-274 |
-| Snapdragon X Elite | float | 4,81 | 89-89 |
-| Snapdragon 8 Gen 1 Mobile | float | 8,426 | 0-207 |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a16 | 1,379 | 0-63 |
-| Snapdragon 8 Elite For Galaxy Mobile | w8a16 | 1,691 | 0-58 |
-| Snapdragon X2 Elite | w8a16 | 1,642 | 1-1 |
-| Snapdragon X Elite | w8a16 | 2,724 | 44-44 |
-| Snapdragon 8 Gen 3 Mobile | w8a16 | 2,08 | 0-103 |
-| Snapdragon 8 Gen 1 Mobile | w8a16 | 3,272 | 0-104 |
-| Dragonwing IQ-8275 | w8a16 | 3,237 | 1-5 |
-| Dragonwing QCS6490 | w8a16 | 1085,201 | 1-4 |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | float | 2,169 | 0 - 90 |
+| Snapdragon 8 Elite Gen 6 Mobile | float | 2,248 | 0 - 197 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 2,534 | 0 - 198 |
+| Snapdragon X2 Elite | float | 2,622 | 2 - 2 |
+| Snapdragon 8 Elite For Galaxy Mobile | float | 3,075 | 0 - 196 |
+| Snapdragon X Elite | float | 4,81 | 89 - 89 |
+| Snapdragon 8 Gen 1 Mobile | float | 8,426 | 0 - 207 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a16 | 1,379 | 0 - 63 |
+| Snapdragon 8 Elite For Galaxy Mobile | w8a16 | 1,691 | 0 - 58 |
+| Snapdragon X2 Elite | w8a16 | 1,642 | 1 - 1 |
+| Snapdragon X Elite | w8a16 | 2,724 | 44 - 44 |
+| Snapdragon 8 Gen 1 Mobile | w8a16 | 3,272 | 0 - 104 |
+| Dragonwing QCS6490 | w8a16 | 1085,201 | 1 - 4 |
 
-Precisión 2D reportada: AP E/M/H de aproximadamente 73/59/45 con YOLOv3 en COCO, frente a 92,98/89,04/77,17 del MS-CNN del paper. No se han publicado resultados de benchmarks 3D (por ejemplo, AP 3D en KITTI) en la información disponible.
+No se han publicado resultados de benchmarks de precision 3D (por ejemplo, AP 3D en KITTI) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido de GPU de servidor; el modelo está pensado para NPU de Qualcomm. En memoria del dispositivo, el pico reportado va de 44 MB (w8a16 en Snapdragon X Elite) a 274 MB (float en Snapdragon 8 Gen 3).
-- GPU recomendadas: no se indican GPU de escritorio; el despliegue objetivo son chipsets Snapdragon 8 Gen 1/3, 8 Elite, X Elite, X2 Elite y Dragonwing IQ-8275, IQ-9075, QCS6490, QCS8450, Q-8750, IQ-X7181.
-- Cabe en consumer GPU: sí, por tamaño (176 MB en float la rama VGG, 236 MB la rama YOLO), aunque no es el escenario optimizado por Qualcomm.
-- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, QNN_DLC con QAIRT 2.51, TFLite; exportación personalizada mediante la librería Qualcomm AI Hub Models.
-- Latencia y throughput estimados: entre 1,4 y 3,7 ms por inferencia en chipsets de gama alta (w8a16 y float), lo que equivale a más de 250 FPS; en QCS6490 con w8a16 la latencia sube a 1085 ms, lo que descarta ese chipset para tiempo real.
+- VRAM/RAM: el modelo float ocupa 176 MB (vgg_3d_detection) y 236 MB (yolo_2d_detection); la variante w8a16 reduce el peso aproximadamente a la mitad. La memoria pico en NPU oscila entre 44 y 207 MB segun chipset y precision.
+- GPU recomendadas: no aplica; el modelo esta optimizado para NPU de Qualcomm (Snapdragon 8 Gen 1, 8 Elite, X Elite, X2 Elite, Dragonwing QCS6490/QCS8550/IQ-8275/IQ-9075/IQ-X7181/Q-8750).
+- Cabe en dispositivos moviles y edge; no esta pensado para GPU de servidor, aunque las variantes ONNX pueden ejecutarse en CPU/GPU con ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime 1.30.0, Qualcomm QAIRT 2.51 (QNN_DLC), TFLite, y exportacion personalizada via Qualcomm AI Hub Models.
+- Latencia: entre 1,4 y 9,8 ms en NPU de gama alta; 1085 ms en Dragonwing QCS6490 con w8a16 (valor atipico). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Licencia | Enfoque |
 |---|---|---|---|---|
-| 3D-Deep-BOX (Qualcomm) | 46,1 M + 61,9 M | 224x224 y 416x416 | Apache 2.0 | Hugging Face + AI Hub |
-| 3D-Deep-BOX original (skhadem) | no disponible | no disponible | no disponible | GitHub |
-| Detectores 3D basados en LiDAR (p. ej. PointPillars) | no disponible | nube de puntos | varía | múltiples repositorios |
-| YOLOv3 (detector 2D) | 61,9 M | 416x416 | varía | múltiples repositorios |
+| 3D-Deep-BOX (Qualcomm) | 46,1 M + 61,9 M | 224x224 / 416x416 | Apache 2.0 | Deteccion 3D via 2D + cabeza VGG |
+| 3D-Deep-BOX original (skhadem) | No disponible | No disponible | No disponible | Deteccion 3D con MS-CNN + VGG |
+| Detectores 3D monocular (p. ej. Mono3D, SMOKE) | No disponible | No disponible | No disponible | Deteccion 3D monocular |
 
-La comparativa con alternativas de la misma categoría (detección 3D monocular optimizada para NPU) no está disponible en la información proporcionada. La ventaja diferencial de esta versión es la disponibilidad de artefactos precompilados para NPU de Qualcomm con métricas de latencia por chipset.
+No se dispone en la informacion proporcionada de datos comparativos de parametros, contexto ni rendimiento de alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- La precisión 2D es notablemente inferior a la del paper original (73/59/45 frente a 92,98/89,04/77,17) por el uso de YOLOv3 en lugar de MS-CNN; la precisión 3D depende directamente de la calidad del detector 2D.
-- No se han publicado métricas de precisión 3D (AP 3D) en la información disponible; la evaluación debe hacerse en el dominio objetivo antes de producción.
-- El modelo está optimizado para NPU de Qualcomm; en otros hardware el rendimiento puede degradarse o requerir conversión adicional.
-- La latencia en Dragonwing QCS6490 (1085 ms en w8a16) lo hace inadecuado para aplicaciones en tiempo real en ese chipset.
-- No se documentan sesgos conocidos, idiomas ni restricciones de uso comercial más allá de la licencia Apache 2.0, que permite uso comercial con atribución.
-- Al ser un detector monocular, la estimación de profundidad y orientación puede ser imprecisa en oclusiones, objetos truncados o condiciones de iluminación adversas.
-- El repositorio ocupa 11,7 GB, por lo que la descarga y el almacenamiento requieren planificación.
+- La precision 2D de esta version (YOLOv3 COCO) es notablemente inferior a la del paper original (MS-CNN KITTI): caida de ~20 puntos en AP facil y ~32 en AP dificil.
+- La precision 3D depende directamente de la calidad del detector 2D; objetos pequenos o parcialmente ocluidos degradan la estimacion de caja 3D.
+- No se han publicado metricas de precision 3D en la informacion disponible, por lo que el rendimiento 3D real no esta cuantificado.
+- Modelo entrenado sobre datos de conduccion (KITTI en el paper original) y COCO para 2D; puede generalizar mal a dominios muy distintos (interiores, objetos no vistos).
+- Riesgo de alucinacion de cajas 3D en escenas con poca textura o iluminacion adversa.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias.
+- Las latencias publicadas corresponden a NPU Qualcomm; en otros hardware el rendimiento puede diferir sustancialmente (caso QCS6490 con 1085 ms).
+- El repositorio pesa 11,7 GB por incluir multiples formatos y variantes; conviene descargar solo el asset necesario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/3D-Deep-BOX
 - Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/deepbox
-- Repositorio GitHub de Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/deepbox
-- Implementación original 3D-Deep-BOX: https://github.com/skhadem/3D-BoundingBox/
-- Paper arXiv:1612.00496: https://arxiv.org/abs/1612.00496
+- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/deepbox
+- Implementacion original 3D-Deep-BOX: https://github.com/skhadem/3D-BoundingBox/
+- Paper arXiv: https://arxiv.org/abs/1612.00496
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

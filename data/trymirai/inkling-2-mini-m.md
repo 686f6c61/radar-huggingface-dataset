@@ -2,87 +2,82 @@
 
 ## Resumen
 
-Inkling-2-Mini-M es una cuantización de tamano medio del modelo base thinkingmachines/Inkling-2-Mini, publicada por Mirai Labs bajo el identificador trymirai/Inkling-2-Mini-M. El modelo original lo desarrolla Thinking Machines y este artefacto es una versión optimizada para inferencia local, especialmente en Apple silicon, según la metodología descrita por Mirai. El repositorio contiene 14.800.960.094 parámetros en formato safetensors con un tamano total de 15,1 GB, lo que sitúa al modelo en la franja de los 15B.
+Inkling-2-Mini-M es una cuantización de tamano medio del modelo base thinkingmachines/Inkling-2-Mini, publicada por Mirai Labs (usuario trymirai) bajo licencia Apache 2.0. El modelo esta disenado para inferencia local, en particular en Apple silicon, y emplea una mezcla de cuantización NVFP4 e INT4 con atencion en INT8, ademas de incluir un especulador de bloque de tamano 8 para decodificacion especulativa.
 
-La relevancia de esta ficha radica en que se trata de una cuantización mixta NVFP4/INT4 con atención en INT8, orientada a reducir el coste de memoria y aumentar el throughput sin degradar en exceso la calidad respecto al checkpoint original. Incluye además un speculator de decodificación especulativa con block-size 8, lo que permite acelerar la generación en hardware con poca memoria. La licencia es Apache 2.0, lo que facilita su uso comercial.
+El checkpoint cuenta con 14.801.160.152 parametros en los metadatos del Hub y un repositorio de 45,4 GB. La model card indica que el modelo se situa en la frontera de Pareto tamano-divergencia KL frente a otros checkpoints comparados, medido con la herramienta romakl sobre el dataset KL-mixture. La carga se realiza mediante la libreria uzu (Lalamo 0.20), no mediante transformers ni llama.cpp.
 
-El modelo es solo de texto: el encoder de visión del modelo original no está incluido en este paquete. Se carga mediante la librería uzu (Lalamo 0.20) y está pensado para despliegues locales en equipos de consumo y estaciones de trabajo con GPU de gama alta o Apple silicon.
+Es relevante porque propone una alternativa de cuantizacion agresiva pero de baja perdida para ejecutar un modelo de ~14,8 mil millones de parametros en hardware local, con soporte de vision encoder cuantizado en INT8 simetrico. No obstante, la informacion publicada sobre el modelo base (contexto, idiomas, benchmarks) no esta disponible en la ficha proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (hereda la del modelo base thinkingmachines/Inkling-2-Mini; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 14.800.960.094 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta NVFP4 e INT4, con atencion INT8; tags indican 4-bit y 8-bit |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base: thinkingmachines/Inkling-2-Mini; incluye vision encoder) |
+| Parametros totales | 14.801.160.152 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Mixta NVFP4 + INT4; atencion INT8; vision encoder INT8 simetrico (grupos de 64, Hadamard-32 en ambos ejes); patch projection en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria uzu) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo base thinkingmachines/Inkling-2-Mini, del que esta ficha no reproduce detalles estructurales porque la model card remite a la del original. Lo que sí está documentado es el proceso de cuantizacion: Mirai Medium aplica una mezcla de NVFP4 e INT4 en los pesos y mantiene la atención en INT8, con un speculator de block-size 8 para decodificación especulativa. El objetivo declarado es situarse en la frontera de Pareto tamano-divergencia KL, medida con la herramienta romakl sobre el dataset KL-mixture.
+La ficha no detalla la arquitectura interna del modelo base, mas alla de que es un modelo de generacion de texto con componente de vision (la model card menciona un vision encoder y una patch projection). El checkpoint es una cuantizacion del modelo original, no un entrenamiento nuevo: emplea cuantizacion mixta NVFP4 e INT4 con atencion en INT8, y el vision encoder usa INT8 simetrico con grupos de 64 y Hadamard-32 en ambos ejes, mientras que la patch projection se mantiene en BF16.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original dentro de la información proporcionada. Tampoco se detalla si el modelo base emplea técnicas como atención lineal o arquitecturas híbridas; esos datos deben consultarse en la model card de thinkingmachines/Inkling-2-Mini.
+Se incluye un especulador de bloque de tamano 8 (block-size-8 speculator), lo que habilita decodificacion especulativa para acelerar la generacion. Los detalles de datos de entrenamiento, numero de tokens, composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada; se remite a la model card del modelo original thinkingmachines/Inkling-2-Mini.
 
 ## Capacidades
 
-- Generación de texto en modo texto únicamente; el encoder de visión del modelo original no está incluido en este paquete.
-- Razonamiento y generación de código heredados del modelo base (no verificables en esta ficha).
-- Decodificación especulativa mediante speculator de block-size 8, que acelera la generación.
-- Cuantizacion mixta NVFP4/INT4 con atención INT8 para reducir huella de memoria.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva (pipeline: text-generation).
+- Capacidades de vision: el checkpoint incluye un vision encoder cuantizado en INT8, lo que indica soporte de entrada de imagenes.
+- Decodificacion especulativa mediante un especulador de bloque de tamano 8 incluido en el checkpoint.
+- Inferencia local optimizada para Apple silicon, segun el titulo de la publicacion de Mirai Quantization.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo de razonamiento (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple silicon: el modelo está optimizado por Mirai para equipos con memoria unificada, de modo que un Mac con 32-64 GB puede ejecutar el checkpoint cuantizado sin depender de la nube.
-- Despliegue en estaciones de trabajo con una sola GPU: con 15,1 GB de pesos en 4-bit, cabe en GPUs de 24 GB como la RTX 4090, lo que permite prototipado rápido y pipelines de generación de texto en local.
-- Generación de texto por lotes en entornos con restricciones de privacidad: al ejecutarse en hardware propio, los datos no salen del perímetro, lo que encaja en sectores regulados.
-- Evaluación comparativa de cuantizaciones: al publicar curvas de divergencia KL frente a tamano, sirve para estudiar el equilibrio calidad-velocidad en la frontera de Pareto.
-- Investigación sobre decodificación especulativa: el speculator incluido permite medir ganancias de throughput en distintos hardwares.
-- Base para fine-tuning ligero: la licencia Apache 2.0 y el formato safetensors facilitan adaptaciones posteriores con LoRA o QLoRA, siempre que se respete la licencia del modelo base.
+- Inferencia local en Apple silicon: el modelo esta disenado explicitamente para ejecutarse en hardware local de Apple, con cuantizacion NVFP4/INT4 que reduce el peso de los 14,8 mil millones de parametros y un especulador que acelera la generacion en equipos con memoria unificada.
+- Asistentes de escritorio con entrada de imagen: al incluir un vision encoder cuantizado, puede integrarse en aplicaciones de escritorio que reciben capturas de pantalla o imagenes y generan descripciones o respuestas de texto sin depender de la nube.
+- Prototipado de pipelines de generacion de texto con uzu/Lalamo: la libreria uzu (Lalamo 0.20) permite cargar el modelo con `LanguageModel.load` y `ShardingConfig.replicated()`, util para experimentar con configuraciones de sharding y cuantizacion en entornos de investigacion.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia en la frontera tamano-KL para comparar metodos de cuantizacion (NVFP4, INT4, INT8) usando romakl y KL-mixture sobre modelos de ~14,8 mil millones de parametros.
+- Generacion de texto en entornos con memoria limitada: la reduccion de precision permite ejecutar un modelo de este tamano en GPUs de consumo o equipos con 16-24 GB de memoria unificada, aunque el requisito exacto no esta publicado.
+- Despliegue experimental con decodificacion especulativa: el especulador de bloque de tamano 8 incluido permite medir ganancias de latencia en tareas de generacion larga, comparando con el modelo base sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card únicamente incluye una comparación de divergencia KL frente al tamano del checkpoint (gráfico kl-vs-size.svg), sin cifras numéricas en el texto.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica mencionada es la posicion en la frontera de Pareto tamano-divergencia KL frente a otros checkpoints, estimada con romakl sobre KL-mixture, pero sin valores numericos en la ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 15,1 GB solo para pesos en 4-bit; con overhead de activaciones y KV cache, se recomienda al menos 20-24 GB para contextos moderados.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100 80 GB para despliegues con contexto largo o concurrencia.
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090; en GPUs de 16 GB probablemente no sin cuantizacion adicional u offloading.
-- Apple silicon: el modelo está optimizado para esta plataforma según Mirai; se recomienda memoria unificada de 32 GB o más.
-- Opciones de despliegue: librería uzu (Lalamo 0.20) según la model card; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada; el speculator de block-size 8 está pensado para mejorar la velocidad de decodificación.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 45,4 GB en disco, pero con cuantizacion NVFP4/INT4 el peso efectivo en memoria es menor (no se indica la cifra exacta).
+- GPU recomendadas: no disponibles en la informacion proporcionada; el modelo esta orientado a Apple silicon segun la publicacion de Mirai Quantization.
+- Compatibilidad con GPU de consumo: no confirmada en la ficha; el diseno para inferencia local sugiere que cabe en equipos con memoria unificada de gama alta, pero no se especifica el minimo.
+- Opciones de despliegue: libreria uzu / Lalamo 0.20 (unico runtime documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; se incluye un especulador de bloque de tamano 8 para decodificacion especulativa, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos verificables de parámetros, contexto o rendimiento.
+No disponible. La informacion proporcionada no incluye modelos comparables con datos de parametros, contexto, rendimiento o licencia. Como referencia, el unico modelo relacionado citado es el modelo base thinkingmachines/Inkling-2-Mini, del que este checkpoint es una cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Modelo solo de texto: el encoder de visión del modelo original no está incluido, por lo que no admite entradas de imagen.
-- Al ser una cuantización, puede presentar degradación de calidad frente al checkpoint original; la model card solo reporta la posición en la frontera de Pareto, sin cifras absolutas.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas en esta ficha.
-- Sesgos conocidos: no disponibles en la información proporcionada; deben consultarse en la model card del modelo base.
-- Idiomas soportados: no disponibles; no se garantiza un rendimiento uniforme fuera de los idiomas del modelo original.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini antes de producción.
-- Dependencia de la librería uzu/Lalamo 0.20: no hay soporte documentado para otros runners, lo que limita la portabilidad.
-- Fecha de creación del repositorio: 2026-12-04, según los metadatos; verificar vigencia y mantenimiento.
+- Al ser una cuantizacion mixta NVFP4/INT4, es esperable cierta perdida de calidad frente al modelo base; la ficha no cuantifica esa perdida mas alla de la posicion en la frontera tamano-KL.
+- La longitud de contexto, los idiomas soportados y las capacidades de tool calling o agentes no estan documentados en la informacion disponible, lo que impide garantizar su comportamiento en produccion.
+- El runtime documentado es uzu/Lalamo 0.20; no hay soporte confirmado en ecosistemas habituales como transformers, vLLM o llama.cpp, lo que limita la portabilidad.
+- El modelo base es de terceros (thinkingmachines); las limitaciones, sesgos y riesgos de alucinacion del modelo original deben consultarse en su model card, que no se incluye en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes incluidos (especulador, vision encoder).
+- No hay datos publicados de benchmarks que permitan validar el rendimiento en tareas concretas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/trymirai/Inkling-2-Mini-M
+- Hugging Face: https://huggingface.co/trymirai/Inkling-2-Mini-M
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Model card del base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/README.md
+- Model card del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/README.md
 - Blog de cuantizacion de Mirai: https://trymirai.com/blog/quantization
-- Herramienta romakl: https://github.com/trymirai/romakl
+- Repositorio romakl: https://github.com/trymirai/romakl
 - Dataset KL-mixture: https://huggingface.co/datasets/trymirai/kl-mixture
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

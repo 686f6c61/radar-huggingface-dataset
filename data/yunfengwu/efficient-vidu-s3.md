@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Efficient-Vidu-s3 es un repositorio que contiene Tiny-SR4X, un modelo de superresolución de vídeo e imagen de 4 aumentos (4×) desarrollado por Yunfeng Wu. A pesar del nombre del repositorio, no se trata de un modelo de lenguaje ni de un modelo generativo de vídeo: es un módulo de superresolución pensado para integrarse en el pipeline de generación de avatares digitales de Vidu S3 Avatar Mini. El modelo toma fotogramas RGB de baja resolución y devuelve versiones ampliadas 4× en cada eje, con el objetivo de reducir el aspecto "ceroso" o excesivamente suavizado de las caras generadas y recuperar textura de piel y cabello.
+Efficient-Vidu-s3 es un repositorio de Hugging Face publicado por el usuario yunfengWu que contiene Tiny-SR4X, un modelo generador de superresolucion nativa 4x para imagenes RGB y fotogramas de video, orientado especificamente a mejorar la calidad de los videos de avatares digitales generados con Vidu S3 Avatar Mini. El modelo se distribuye como un unico fichero de pesos safetensors de 4,86 MB en FP32, lo que lo convierte en una solucion extremadamente ligera que puede ejecutarse en CPU.
 
-Técnicamente es un modelo de imagen a imagen (pipeline `image-to-image`) implementado en PyTorch, con pesos en formato safetensors. Su rasgo más destacable es el tamaño: solo 4,86 MB de pesos en FP32 para el generador completo, lo que permite inferencia en tiempo real incluso en CPU. Deriva de Real-ESRGAN General como inicialización y se destila a partir de FlashVSR v1.1 Full como profesor ×4.
+El problema que resuelve es el aspecto "ceroso" o excesivamente suavizado de los rostros generados por los modelos de avatar, aportando textura de piel y cabello mas natural. El repositorio forma parte de un proyecto mayor (Efficient-Vidu-s3) que describe un runtime de inferencia en tiempo real para Vidu S3 Avatar Mini sobre NVIDIA GB10 y RTX 5090, con un planificador en Rust que solapa denoising con decodificacion y codificacion de video mediante dos streams CUDA, kernels CUDA personalizados, pruning de backbone y cuantizacion NVFP4.
 
-El repositorio también documenta un runtime de inferencia en Rust con dos streams CUDA para solapar denoising con decodificación y codificación de vídeo, kernels CUDA propios, poda de backbone y cuantización NVFP4, orientado a GPUs NVIDIA GB10 y RTX 5090. Es relevante para quienes construyan pipelines de vídeo generativo de avatares y necesiten un paso de superresolución barato y desacoplado del modelo principal.
+La relevancia actual radica en su enfoque de eficiencia: un modelo de superresolucion de menos de 5 MB que procesa fotogramas individuales sin estado temporal, lo que facilita su integracion en pipelines de video existentes sin necesidad de GPU de gama alta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red de superresolución derivada de Real-ESRGAN (generador), sin estado temporal, procesamiento fotograma a fotograma |
-| Parámetros totales | No disponible (pesos FP32 de 4,86 MB; el número exacto de parámetros no se indica) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen/vídeo, no de texto) |
-| Tipos de cuantización | FP32 (pesos publicados); el runtime soporta NVFP4 según la model card |
-| Idiomas soportados | No disponible (no procesa texto) |
-| Licencia | No disponible en los metadatos; el repo incluye un aviso `LICENSE-Real-ESRGAN` de la licencia upstream |
-| Formato de pesos | safetensors (`tiny_sr4x.safetensors`), más script Python `tiny_sr4x.py` |
+| Arquitectura | No disponible (generador de superresolucion basado en Real-ESRGAN, segun las etiquetas del repositorio) |
+| Parametros totales | No disponible en numero; los pesos FP32 ocupan 4,86 MB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen/video, no de lenguaje) |
+| Tipos de cuantizacion | FP32 (pesos publicados); el runtime del proyecto soporta NVFP4 |
+| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | No disponible en los metadatos; el repositorio incluye una nota de licencia upstream de Real-ESRGAN (LICENSE-Real-ESRGAN) |
+| Formato de pesos | safetensors (tiny_sr4x.safetensors), con codigo PyTorch en tiny_sr4x.py |
 
 ## Arquitectura y entrenamiento
 
-Tiny-SR4X es un generador de superresolución que escala la resolución espacial 4× en cada dimensión (por ejemplo, 288 × 512 pasa a 1152 × 2048). Se inicializa desde Real-ESRGAN General y se entrena por destilación usando FlashVSR v1.1 Full como profesor ×4: el profesor recibe una secuencia de baja resolución limpia y redimensionada, mientras el estudiante recibe una secuencia degradada del mismo origen y recorte. El estudiante procesa cada fotograma de forma independiente, sin estado temporal, de modo que no explota coherencia entre fotogramas consecutivos.
+La informacion disponible indica que Tiny-SR4X es un generador de superresolucion basado en Real-ESRGAN, segun las etiquetas del repositorio y la presencia del fichero LICENSE-Real-ESRGAN. El modelo realiza superresolucion nativa 4x sobre imagenes RGB y fotogramas de video decodificados, aceptando dimensiones espaciales arbitrarias dentro de la memoria disponible. Por ejemplo, un fotograma vertical de 288 x 512 se convierte en 1152 x 2048. El modelo opera fotograma a fotograma sin estado temporal.
 
-El modelo acepta dimensiones espaciales arbitrarias dentro de la memoria disponible y trabaja sobre tensores float32 de forma `[N, 3, H, W]` con valores RGB en `[0, 1]`. La model card menciona además un runtime de inferencia en Rust con dos streams CUDA para solapar denoising con decodificación/codificación de vídeo, kernels CUDA personalizados, poda de backbone y cuantización NVFP4, orientado a NVIDIA GB10 y RTX 5090. El timing de fotogramas y el audio los gestiona el pipeline de vídeo circundante, no el modelo.
+No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO (no aplicables a un modelo de vision). El proyecto asociado menciona innovaciones en el runtime de inferencia (planificador en Rust con dos streams CUDA, kernels CUDA personalizados, pruning de backbone y cuantizacion NVFP4), pero no se detalla la arquitectura interna de la red generadora ni su proceso de entrenamiento.
 
 ## Capacidades
 
-- Superresolución nativa 4× de imágenes RGB y de fotogramas de vídeo decodificados.
-- Procesamiento por lotes de fotogramas: acepta tensores `[N, 3, H, W]` y devuelve `[N, 3, 4H, 4W]`.
-- Soporte de dimensiones espaciales arbitrarias limitadas solo por la memoria disponible.
-- Mejora de textura en caras generadas: reduce el aspecto plástico o excesivamente suavizado y realza piel y cabello.
-- Inferencia en CPU o GPU (el ejemplo de la model card usa `--device cpu`).
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: no es un modelo de lenguaje.
-- No tiene modo de pensamiento, visión de alto nivel, audio ni comprensión semántica; solo transforma píxeles.
+- Superresolucion nativa 4x de imagenes RGB y fotogramas de video decodificados.
+- Procesamiento por lotes de fotogramas: la API Python acepta tensores float32 de forma [N, 3, H, W] con valores RGB en [0, 1].
+- Acepta dimensiones espaciales arbitrarias dentro de la memoria disponible.
+- Ejecucion en CPU y GPU (el ejemplo de inicio rapido usa --device cpu).
+- Mejora de textura en rostros generados por avatares digitales, reduciendo el aspecto plastico o excesivamente suavizado.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues, al ser un modelo de vision puro.
+- El modelo no mantiene estado temporal entre fotogramas; el timing de video y el audio los gestiona el pipeline de video circundante.
 
 ## Casos de uso
 
-- Postprocesado de avatares digitales generados con Vidu S3 Avatar Mini: aplicar Tiny-SR4X a cada fotograma del vídeo generado para recuperar detalle de piel y cabello antes de la codificación final, reduciendo el aspecto ceroso de los rostros sobresuavizados.
-- Superresolución de vídeo en pipelines de producción: procesar lotes de fotogramas decodificados en orden de presentación, reencodificar a los timestamps originales y remultiplexar el audio fuente, tal como describe la model card.
-- Restauración de imágenes fijas de baja resolución: usar la API `upscale` con un tensor `[1, 3, H, W]` para obtener una versión 4× de una imagen, útil en previsualizaciones o thumbnails.
-- Previsualización rápida en CPU: al pesar solo 4,86 MB en FP32, permite generar versiones ampliadas en entornos sin GPU para validar pipelines antes de escalar a producción.
-- Integración en herramientas de edición de vídeo: como paso opcional de mejora de calidad sobre clips de avatares antes de la entrega al usuario final.
-- Prototipado de investigación en destilación de superresolución: el par estudiante/profesor (Real-ESRGAN → FlashVSR) sirve como referencia para experimentos de compresión de modelos de SR.
+- Postprocesado de videos de avatares digitales: aplicar Tiny-SR4X fotograma a fotograma a la salida de Vidu S3 Avatar Mini para pasar de 576 x 1024 a 1152 x 2048 y recuperar textura de piel y cabello, reduciendo el aspecto ceroso de los rostros generados.
+- Mejora de retratos y fotos de producto: superresolver imagenes RGB de baja resolucion (por ejemplo, 288 x 512) a 4x en entornos con recursos limitados, gracias a que el modelo pesa solo 4,86 MB y puede ejecutarse en CPU.
+- Pipelines de video en produccion: integrar el modelo en un flujo que decodifica fotogramas RGB en orden de presentacion, aplica upscale por lotes y recodifica la salida con las marcas de tiempo originales y el audio original multiplexado.
+- Restauracion de material de archivo o comprimido: al aceptar dimensiones arbitrarias y funcionar sobre fotogramas individuales, puede aplicarse a videos con blur, compresion o movimiento para aumentar su resolucion antes de publicacion.
+- Prototipado en equipos sin GPU: el ejemplo oficial funciona en CPU con dependencias minimas (torch, safetensors, pillow, numpy), lo que permite validar el efecto de la superresolucion en un portatil antes de desplegar en produccion.
+- Preprocesado para modelos de vision posteriores: aumentar la resolucion de imagenes de entrada a 4x para alimentar detectores, modelos de segmentacion o generadores que se benefician de mayor detalle espacial.
+- Evaluacion comparativa de refinadores: el repositorio incluye un video demo con nueve clips de avatar que compara el refinador oficial Vidu x2 a 576 x 1024 con Tiny-SR4X a 1152 x 2048, util como referencia para decidir que refinador usar en un pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye una demo de vídeo comparativa (Vidu oficial ×2 Refiner frente a superresolución general ×4 en seis clips de avatar) y menciona inferencia en tiempo real en NVIDIA GB10 y RTX 5090, pero no aporta métricas cuantitativas como PSNR, SSIM o LPIPS.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un video demo comparativo (nueve clips de avatar entre el refinador oficial Vidu x2 a 576 x 1024 y Tiny-SR4X a 1152 x 2048), pero no se aportan metricas cuantitativas como PSNR, SSIM o LPIPS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los pesos del generador ocupan 4,86 MB en FP32. La memoria real depende de la resolución de entrada y del tamaño del lote.
-- GPU recomendadas: NVIDIA GB10 y RTX 5090 según la model card para el runtime en tiempo real; cualquier GPU con CUDA sirve para inferencia básica.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna; también funciona en CPU (el quickstart usa `--device cpu`).
-- Opciones de despliegue: script Python propio (`tiny_sr4x.py`) con PyTorch y safetensors; runtime en Rust con CUDA para producción en vídeo. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no se proporcionan cifras concretas; la model card afirma inferencia en tiempo real en GB10 y RTX 5090 con el runtime descrito.
+- VRAM estimada para inferencia: no disponible de forma explicita; los pesos FP32 ocupan 4,86 MB, por lo que el consumo de memoria vendra dominado por los tensores de activacion, que dependen de la resolucion de entrada y del tamano de lote.
+- GPU recomendadas: no se especifican requisitos minimos. El proyecto asociado menciona NVIDIA GB10 y RTX 5090 para el runtime completo de Vidu S3 Avatar Mini, no para Tiny-SR4X en si.
+- Cabe en GPU consumer: si, cualquier GPU consumer actual puede alojar los pesos; el ejemplo oficial incluso se ejecuta en CPU.
+- Opciones de despliegue: script Python propio (tiny_sr4x.py) con PyTorch y safetensors; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Escala | Pesos | Licencia | Disponibilidad |
+| Modelo | Parametros | Escala | Contexto temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tiny-SR4X (Efficient-Vidu-s3) | SR de imagen/vídeo | 4× | 4,86 MB FP32 | No disponible (aviso Real-ESRGAN) | Hugging Face, ModelScope |
-| Real-ESRGAN General | SR de imagen | 4× (general) | No disponible en la información | Licencia Real-ESRGAN (BSD-3-Clause según upstream) | GitHub, pesos públicos |
-| FlashVSR v1.1 Full | SR de vídeo | 4× | No disponible en la información | No disponible en la información | GitHub (OpenImagingLab) |
+| Tiny-SR4X (Efficient-Vidu-s3) | Pesos FP32 de 4,86 MB (numero no disponible) | 4x nativa | Sin estado temporal (fotograma a fotograma) | No disponible; incluye aviso LICENSE-Real-ESRGAN | Hugging Face y ModelScope |
+| Real-ESRGAN | No disponible en la informacion | 4x (segun etiquetas) | No disponible | Upstream Real-ESRGAN (referenciada en el repo) | No disponible en la informacion |
+| Refinador oficial Vidu x2 | No disponible | 2x (576 x 1024 en la demo) | No disponible | No disponible | No disponible |
 
-Tiny-SR4X se posiciona como una versión extremadamente ligera destilada de FlashVSR, inicializada desde Real-ESRGAN. No se dispone de datos de rendimiento comparativo cuantitativo en la información proporcionada.
+No se dispone de datos suficientes para comparar parametros, contexto o rendimiento con alternativas concretas; la unica comparacion documentada es cualitativa, mediante el video demo frente al refinador oficial Vidu x2.
 
 ## Limitaciones y advertencias
 
-- El estudiante procesa fotograma a fotograma sin estado temporal, por lo que puede haber inconsistencias de textura entre fotogramas consecutivos en vídeo.
-- La textura fina puede reconstruirse de forma distinta a la fuente; los resultados varían con desenfoque, compresión o movimiento.
-- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento, código ni tool calling.
-- Licencia no declarada en los metadatos; el repo incluye únicamente el aviso `LICENSE-Real-ESRGAN` de la licencia upstream. Verificar los términos antes de uso comercial.
-- Riesgo de artefactos en escenas con movimiento rápido o compresión agresiva, dado que no modela información temporal.
-- El ejemplo publicado usa solo los pesos del generador; no se documenta el discriminador ni otros componentes de entrenamiento.
-- El runtime en Rust con CUDA, poda de backbone y NVFP4 se describe en la model card pero no se detalla su disponibilidad ni su licencia.
+- Al operar fotograma a fotograma sin estado temporal, la textura fina puede reconstruirse de forma distinta a la fuente y aparecer variaciones entre fotogramas consecutivos.
+- Los resultados pueden variar segun el blur, la compresion o el movimiento del material de entrada.
+- El ejemplo publicado utiliza unicamente los pesos del generador; no se describe el uso de discriminadores ni de otros componentes.
+- La licencia no esta declarada en los metadatos de Hugging Face; el repositorio incluye una nota de licencia upstream de Real-ESRGAN (LICENSE-Real-ESRGAN), por lo que las condiciones de uso comercial deben verificarse antes de desplegar en produccion.
+- Riesgo de artefactos o alucinacion visual en texturas finas reconstruidas, especialmente en material muy comprimido o con movimiento.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- El timing de video y el audio no los gestiona el modelo; deben ser tratados por el pipeline circundante.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, lo que indica un proyecto reciente y con validacion comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yunfengWu/Efficient-Vidu-s3
-- Repositorio GitHub del proyecto: https://github.com/aaaaxiaoxu/Efficient-Vidu-s3
-- ModelScope: https://www.modelscope.cn/models/WillWu111/Efficient-Vidu-s3/files
-- Demo de vídeo: https://huggingface.co/yunfengWu/Efficient-Vidu-s3/resolve/main/demo/vidu_vs_general_6cases_new_dialogues.mp4
-- Real-ESRGAN (upstream): https://github.com/xinntao/Real-ESRGAN
-- FlashVSR (profesor): https://github.com/OpenImagingLab/FlashVSR
+- Repositorio en Hugging Face: https://huggingface.co/yunfengWu/Efficient-Vidu-s3
+- Ficheros del repositorio: https://huggingface.co/yunfengWu/Efficient-Vidu-s3/tree/main
+- Repositorio en ModelScope: https://www.modelscope.cn/models/WillWu111/Efficient-Vidu-s3/files
+- Proyecto Efficient-Vidu-s3 en GitHub: https://github.com/aaaaxiaoxu/Efficient-Vidu-s3
+- Video demo completo: https://huggingface.co/yunfengWu/Efficient-Vidu-s3/resolve/main/demo/vidu_vs_tiny_sr4x_9cases_resolution_badges.mp4
+- Poster del video demo: https://huggingface.co/yunfengWu/Efficient-Vidu-s3/resolve/main/demo/preview_9cases_resolution_badges.jpg

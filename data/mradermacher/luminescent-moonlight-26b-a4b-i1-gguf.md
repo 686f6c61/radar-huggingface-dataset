@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Luminescent-Moonlight-26B-A4B-i1-GGUF es una cuantizacion en formato GGUF del modelo Luminescent-Moonlight-26B-A4B, publicada por el usuario mradermacher en Hugging Face. El nombre del modelo indica una arquitectura de tipo Mixture of Experts (MoE) con aproximadamente 26.000 millones de parametros totales y 4.000 millones de parametros activos por token, aunque estos datos no estan confirmados en los metadatos disponibles. El repositorio se creo el 16 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+Luminescent-Moonlight-26B-A4B-i1-GGUF es la version cuantizada en formato GGUF del modelo Luminescent-Moonlight-26B-A4B, un modelo de lenguaje de tipo mezcla de expertos (MoE) con 25.971.339.550 parametros totales y aproximadamente 4.000 millones de parametros activos por token (segun la nomenclatura A4B del nombre). El modelo base fue creado por Sorihon mediante tecnicas de fusion (mergekit) y esta version ha sido cuantizada por mradermacher usando cuantizacion con matriz de importancia (imatrix).
 
-El valor principal de esta publicacion es que ofrece el modelo original en multiples niveles de cuantizacion GGUF (desde IQ1_S hasta Q6_K), lo que facilita su despliegue en hardware con recursos limitados mediante llama.cpp, Ollama u otros motores compatibles con GGUF. La model card indica que se trata de cuantizaciones con imatrix ("weighted/imatrix quants") generadas a partir del modelo base Sorihon/Luminescent-Moonlight-26B-A4B.
+El modelo esta disenado para inferencia local y despliegue en entornos con recursos limitados, ofreciendo una amplia gama de niveles de cuantizacion que van desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB). Es relevante porque permite ejecutar un modelo de ~26.000 millones de parametros en hardware de consumo, manteniendo un rendimiento razonable gracias a la arquitectura MoE que solo activa una fraccion de los parametros en cada paso de generacion.
 
-No se dispone de informacion sobre la licencia, los idiomas soportados, la longitud de contexto ni los datos de entrenamiento en la informacion proporcionada, por lo que estos apartados se marcan como no disponibles.
+La model card indica que se trata de un modelo con capacidades de vision (se mencionan archivos mmproj), aunque no se proporcionan detalles sobre la arquitectura exacta, los datos de entrenamiento ni los idiomas soportados mas alla del ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 28.444.095 (metadatos del Hub; el nombre indica ~26B, discrepancia no aclarada) |
-| Parametros activos | no disponible (el nombre sugiere ~4B, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Arquitectura | Mezcla de expertos (MoE), transformador (detalles no disponibles) |
+| Parametros totales | 25.971.339.550 (~26B) |
+| Parametros activos | ~4B (segun nomenclatura A4B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizacion imatrix) |
+| Tamano del repositorio | 309,0 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo en la informacion proporcionada. El nombre "Luminescent-Moonlight-26B-A4B" sugiere una arquitectura Mixture of Experts con aproximadamente 26.000 millones de parametros totales y 4.000 millones activos, pero este dato no esta confirmado por la model card ni por los metadatos del Hub. Los metadatos del Hub indican 28.444.095 parametros de pesos completos, cifra que no coincide con el "26B" del nombre y cuya causa no se explica.
+El modelo base Luminescent-Moonlight-26B-A4B fue creado mediante mergekit, una herramienta de fusion de modelos, por el autor Sorihon. La arquitectura es de tipo mezcla de expertos (MoE) con aproximadamente 26.000 millones de parametros totales y alrededor de 4.000 millones de parametros activos por token, lo que permite un equilibrio entre capacidad y eficiencia computacional. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La model card solo documenta el proceso de cuantizacion: se trata de cuantizaciones ponderadas con matriz de importancia (imatrix) generadas a partir del modelo base Sorihon/Luminescent-Moonlight-26B-A4B, con `quantize_version: 2` y `output_tensor_quantised: 1`. No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas.
+La cuantizacion ha sido realizada por mradermacher utilizando el metodo i1 (imatrix), que emplea una matriz de importancia para preservar mejor la calidad de los pesos durante la compresion. Se ofrecen tanto cuantizaciones estaticas (en el repositorio Luminescent-Moonlight-26B-A4B-GGUF) como cuantizaciones ponderadas con imatrix (en este repositorio). La model card menciona que el modelo tiene capacidades de vision, con archivos mmproj disponibles en el repositorio estatico.
 
 ## Capacidades
 
-No se dispone de informacion detallada sobre las capacidades del modelo en la informacion proporcionada. A partir del nombre y del formato se puede inferir lo siguiente, siempre con caracter orientativo:
-
-- Generacion de texto en formato GGUF, ejecutable con llama.cpp y motores compatibles.
-- Posible soporte de razonamiento y generacion de codigo, no confirmado.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en ingles.
+- Capacidades de vision (se mencionan archivos mmproj, aunque no se detallan las tareas especificas).
+- Razonamiento y generacion de codigo (no se proporcionan detalles especificos).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Modo de pensamiento (thinking mode): no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que no se dispone de informacion sobre las capacidades reales del modelo, los siguientes casos de uso son orientativos y se basan en el formato GGUF y en el posible caracter MoE del modelo:
-
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo en GPUs consumer con 16-24 GB de VRAM mediante llama.cpp u Ollama, sin necesidad de infraestructura en la nube.
-- Prototipado rapido de aplicaciones de texto: la disponibilidad de cuantizaciones desde IQ1_S hasta Q6_K permite ajustar el equilibrio entre calidad y consumo de memoria segun el hardware disponible.
-- Integracion en pipelines de inferencia con llama.cpp: el formato GGUF es compatible con servidores ligeros y permite servir el modelo en entornos con restricciones de recursos.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 24 variantes de cuantizacion, lo que facilita medir el impacto de la cuantizacion en la calidad de salida para un mismo modelo base.
-- Uso en entornos aislados o sin conexion: al ser un unico archivo GGUF, el modelo puede distribuirse y ejecutarse en maquinas sin acceso a internet.
-- Experimentacion academica con modelos MoE: si se confirma la arquitectura MoE con ~4B parametros activos, el modelo seria adecuado para estudiar el comportamiento de modelos dispersos en tareas de generacion de texto.
+- Inferencia local en estaciones de trabajo con GPU de consumo: el modelo puede ejecutarse en GPUs como la RTX 4090 (24 GB de VRAM) utilizando cuantizaciones como Q4_K_M (17,3 GB) o Q5_K_M (19,7 GB), lo que permite generar texto y procesar imagenes sin necesidad de infraestructura en la nube.
+- Prototipado rapido de aplicaciones de vision por computador: gracias a las capacidades de vision y a la disponibilidad de archivos mmproj, el modelo puede utilizarse para tareas de descripcion de imagenes o respuesta a preguntas visuales en entornos de desarrollo.
+- Despliegue en servidores con recursos moderados: la arquitectura MoE con ~4B parametros activos reduce el coste computacional por token, lo que permite servir el modelo en instancias con una sola GPU A100 o H100 para aplicaciones de generacion de texto en ingles.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio ofrece 23 niveles de cuantizacion diferentes, lo que permite a investigadores y desarrolladores medir el impacto de la compresion en la calidad de las respuestas para un modelo MoE de ~26B.
+- Integracion en pipelines de generacion aumentada por recuperacion (RAG): el modelo puede utilizarse como generador en sistemas RAG para responder preguntas basadas en documentos en ingles, aprovechando su capacidad de procesamiento de contexto (longitud no especificada).
+- Experimentacion con modelos fusionados: al estar basado en un merge de modelos, puede servir como punto de partida para estudiar el comportamiento de modelos fusionados y su robustez tras la cuantizacion.
+- Uso educativo y de investigacion: el modelo permite a estudiantes e investigadores experimentar con arquitecturas MoE de gran tamano en hardware asequible, sin necesidad de acceso a clusters de computacion.
 
 ## Benchmarks y rendimiento
 
@@ -55,29 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el nombre (26B totales, 4B activos) y en el formato GGUF, las cuantizaciones Q4_K_M ocuparian aproximadamente 15-16 GB y las Q2_K alrededor de 9-10 GB, aunque estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar ejecucion en GPUs con 24 GB o mas (RTX 3090, RTX 4090, A5000) para cuantizaciones Q4 o superiores, y en GPUs de 16 GB para cuantizaciones mas agresivas (Q2, IQ2, IQ3).
-- Cabe en GPU consumer: probablemente si en RTX 3090/4090 con cuantizaciones Q4 o inferiores, segun el calculo orientativo anterior; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier motor compatible con GGUF (koboldcpp, LM Studio, text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: depende de la cuantizacion elegida. Desde 8,6 GB (i1-IQ1_S) hasta 23,3 GB (i1-Q6_K). La cuantizacion recomendada i1-Q4_K_M ocupa 17,3 GB.
+- GPU recomendadas: RTX 4090 (24 GB) puede ejecutar cuantizaciones hasta Q5_K_M o Q6_K; A100 (40/80 GB) y H100 (80 GB) permiten ejecutar cualquier cuantizacion con margen para contexto adicional.
+- Compatibilidad con GPU de consumo: si, en GPUs con al menos 12 GB de VRAM para cuantizaciones bajas (IQ3_S, Q3_K_M) y 24 GB para cuantizaciones de mayor calidad (Q5_K_M, Q6_K).
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. No se menciona soporte para vLLM o TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos similares. El modelo base es Sorihon/Luminescent-Moonlight-26B-A4B, que seria el punto de referencia natural, pero no se han proporcionado datos de rendimiento, contexto ni licencia de ninguno de los dos. Como alternativas de la misma categoria (modelos MoE de ~26B totales con ~4B activos en formato GGUF) podrian considerarse familias como Qwen3-30B-A3B o Mixtral-8x7B, pero no se dispone de datos comparativos en la informacion proporcionada, por lo que la comparativa se marca como no disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Luminescent-Moonlight-26B-A4B-i1-GGUF | ~26B (MoE, ~4B activos) | No disponible | No disponible | GGUF | Hugging Face |
+| Alternativas de ~26B MoE | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion suficiente para establecer una comparativa con modelos similares en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; no hay evaluaciones publicadas.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base Sorihon/Luminescent-Moonlight-26B-A4B antes de cualquier uso en produccion.
-- Las cuantizaciones de baja precision (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS) pueden degradar notablemente la calidad de salida; se recomienda validar el comportamiento en la tarea concreta antes de usarlas.
-- El repositorio no registra descargas ni likes, y la model card es minima: no hay garantia de mantenimiento ni de soporte del autor.
-- La discrepancia entre el nombre (26B) y los metadatos del Hub (28.444.095 parametros) no esta explicada y conviene verificarla antes de dimensionar el hardware.
-- No se dispone de informacion sobre el pipeline de la tarea ni sobre los idiomas soportados, lo que limita la evaluacion de su idoneidad para aplicaciones multilingues.
+- Sesgos conocidos: no se dispone de informacion sobre sesgos en la model card.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas; como modelo de lenguaje, existe riesgo de generar informacion incorrecta.
+- Limitaciones de contexto o idioma: el modelo esta entrenado principalmente en ingles; no se especifica la longitud de contexto soportada.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide determinar si se permite el uso comercial. Se recomienda consultar con el autor del modelo base antes de utilizarlo en produccion.
+- Caveats para produccion: las cuantizaciones de baja calidad (IQ1, IQ2, Q2_K) pueden degradar significativamente el rendimiento; se recomienda usar cuantizaciones Q4_K_M o superiores para aplicaciones en produccion. La ausencia de datos de benchmarks y de informacion sobre tool calling o agentes limita la evaluacion de su idoneidad para tareas complejas.
+- El modelo es una fusion (merge) de otros modelos, lo que puede introducir comportamientos impredecibles o inconsistencias no documentadas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Luminescent-Moonlight-26B-A4B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Luminescent-Moonlight-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/Sorihon/Luminescent-Moonlight-26B-A4B
-- Perfil del autor: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Luminescent-Moonlight-26B-A4B-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Luminescent-Moonlight-26B-A4B-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

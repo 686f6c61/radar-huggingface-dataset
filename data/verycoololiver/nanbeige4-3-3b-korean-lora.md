@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Korean-LoRA es un adaptador LoRA de PEFT publicado por el usuario verycoololiver (obstudio.org) sobre el modelo base Nanbeige/Nanbeige4.3-3B. Su objetivo es adaptar el modelo base, originalmente orientado a chino e ingles, para mejorar su rendimiento y su consistencia en coreano, un idioma con menor cobertura en los modelos abiertos de 3.000 millones de parametros.
+Nanbeige4.3-3B-Korean-LoRA es un adaptador LoRA (PEFT) desarrollado por Oliver (`obstudio.org`, usuario `verycoololiver`) sobre el modelo base Nanbeige/Nanbeige4.3-3B, orientado a mejorar el rendimiento del modelo en coreano. El adaptador se ha entrenado con datasets coreanos específicos (`MarkrAI/KoCommercial-Dataset`, `heegyu/open-korean-instructions` y `coastral/korean-writing-style-instruct`) y se acompaña de un tokenizador con coreano como idioma por defecto.
 
-El adaptador se entrena con tres conjuntos de datos en coreano (MarkrAI/KoCommercial-Dataset, heegyu/open-korean-instructions y coastral/korean-writing-style-instruct) y se distribuye como pesos LoRA en formato safetensors junto con un tokenizador con coreano como idioma por defecto. El repositorio ocupa aproximadamente 0,1 GB, lo que refleja que solo contiene los pesos del adaptador y no el modelo completo.
+Su relevancia radica en que demuestra una mejora medible en tareas coreanas con un adaptador de apenas 45,74 MiB (formato GGUF F16) que puede aplicarse en caliente sobre el GGUF del modelo base sin necesidad de fusionar ni redistribuir los 2,4 GB del modelo completo. El autor reporta mejoras en KMMLU de 36,7% a 46,7%, en Korean GSM8K de 28,0% a 40,0% y una reducción de la pérdida de evaluación en coreano de 2,2483 a 1,6225.
 
-Es relevante porque demuestra una via de bajo coste para incorporar coreano a modelos multilingues pequenos sin reentrenar desde cero: con un LoRA de rango 16 y alpha 32 se obtienen mejoras medibles en KMMLU, GSM8K en coreano y tasa de respuesta en coreano puro sobre el modelo base.
+El adaptador es compatible con la librería PEFT y se distribuye también como LoRA GGUF para `llama.cpp`, LM Studio y Ollama, lo que facilita su despliegue en entornos de inferencia locales. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Nanbeige4.3-3B) con adaptador LoRA PEFT |
-| Parametros totales | No disponible (el adaptador LoRA ocupa ~0,1 GB; los parametros del base no se detallan) |
+| Arquitectura | Adaptador LoRA sobre transformer (modelo base Nanbeige4.3-3B) |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 3B (según el nombre del ID) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en el adaptador; existe un repo GGUF companion (verycoololiver/Nanbeige4.3-3B-Korean-GGUF) |
-| Idiomas soportados | Coreano (ko), ingles (en), chino (zh) segun la model card |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA PEFT) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de uso con `llama.cpp` emplea `-c 4096`) |
+| Tipos de cuantizacion | Adaptador en safetensors (PEFT) y GGUF F16; el modelo base dispone de GGUF Q4_K_M |
+| Idiomas soportados | Coreano (ko), inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors), GGUF LoRA (`nanbeige4.3-3b-korean-lora-f16.gguf`) |
+| Rango LoRA | r=16, alpha=32 |
+| Tamano del adaptador GGUF | 45,74 MiB (F16, 308 tensores, 23.969.792 valores) |
+| Libreria | peft |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT) de rango r=16 y alpha=32 montado sobre Nanbeige/Nanbeige4.3-3B, un transformer de 3.000 millones de parametros. El adaptador modifica las capas del modelo base para especializarlo en coreano, e incluye un tokenizador con coreano como idioma por defecto. La libreria declarada es peft y el pipeline es text-generation.
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre el modelo base Nanbeige/Nanbeige4.3-3B. No se especifica en la información disponible la arquitectura interna del modelo base (tipo de transformer, mecanismo de atención, etc.), más allá de que se trata de un modelo de generación de texto de 3B parámetros según su identificador.
 
-El entrenamiento se realizo sobre tres datasets en coreano: MarkrAI/KoCommercial-Dataset, heegyu/open-korean-instructions y coastral/korean-writing-style-instruct. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card reporta una reduccion de la perdida de evaluacion en coreano en datos held-out de 2,2483 a 1,6225.
+El entrenamiento se realizó sobre tres datasets coreanos: `MarkrAI/KoCommercial-Dataset`, `heegyu/open-korean-instructions` y `coastral/korean-writing-style-instruct`. No se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El adaptador incluye además un tokenizador con coreano como idioma por defecto. El autor verificó la conversión a GGUF bit a bit sobre los 308 tensores, incluyendo la permutación de pares RoPE en las matrices B de `attn_q`/`attn_k`, y validó la inferencia en CUDA con `llama.cpp b13467` sobre el GGUF Q4_K_M del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano, ingles y chino.
-- Razonamiento y resolucion de problemas matematicos en coreano (evaluado con Korean GSM8K).
-- Conocimiento de materias en coreano (evaluado con KMMLU de 6 asignaturas).
-- Mejora de la consistencia idiomatica: mayor tasa de respuesta integramente en coreano.
-- Estilo de escritura en coreano (entrenado con un dataset de estilo de escritura).
-- Compatible con el ecosistema PEFT y con el repo GGUF companion para LM Studio, Ollama y llama.cpp.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking.
+- Generación de texto conversacional en coreano, inglés y chino.
+- Razonamiento y matemáticas en coreano (evaluado con Korean GSM8K).
+- Conocimiento general en coreano (evaluado con KMMLU de 6 materias).
+- Estilo de escritura coreano mejorado gracias al dataset `coastral/korean-writing-style-instruct`.
+- Compatibilidad con PEFT para carga sobre el modelo base en frameworks de Hugging Face.
+- Compatibilidad con LoRA GGUF de `llama.cpp`, LM Studio y Ollama para inferencia local.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano: el adaptador mejora la tasa de respuesta en coreano puro (de 48,0% a 52,0%), lo que reduce las respuestas mezcladas con ingles o chino en conversaciones multi-turno con usuarios coreanos.
-- Asistente de escritura en coreano: entrenado con coastral/korean-writing-style-instruct, puede emplearse para reescribir o mejorar textos con un estilo de escritura coreano consistente.
-- Tutoria educativa en coreano: la mejora en KMMLU de 6 asignaturas (de 36,7% a 46,7%) lo hace util para responder preguntas academicas basicas en coreano.
-- Resolucion de problemas matematicos escolares en coreano: la mejora en Korean GSM8K (de 28,0% a 40,0%) permite usarlo como apoyo en ejercicios de aritmetica y problemas verbales.
-- Despliegue local en equipos modestos: al ser un LoRA sobre un modelo de 3.000 millones de parametros, puede ejecutarse con cuantizacion GGUF en GPU de consumo mediante llama.cpp, Ollama o LM Studio.
-- Prototipado de chatbots multilingues: al soportar coreano, ingles y chino, sirve para aplicaciones que atienden a usuarios de los tres idiomas con un unico modelo pequeno.
-- Investigacion sobre adaptacion linguistica de bajo coste: el adaptador es un caso reproducible de especializacion en un idioma con LoRA de rango 16.
+- Asistentes conversacionales en coreano: el adaptador mejora la tasa de respuesta íntegramente en coreano (del 48,0% al 52,0%) y reduce la pérdida de evaluación en coreano, lo que lo hace adecuado para chatbots orientados a usuarios coreanófonos sobre el modelo base de 3B.
+- Generación de contenido en coreano con estilo controlado: el dataset de estilo de escritura permite ajustar el registro de las respuestas en aplicaciones de redacción o copywriting en coreano.
+- Razonamiento matemático en coreano: la mejora en Korean GSM8K (de 28,0% a 40,0%) lo hace útil para tutores o asistentes educativos que resuelvan problemas aritméticos en coreano.
+- Evaluación de conocimiento general en coreano: la mejora en KMMLU (de 36,7% a 46,7%) lo hace apto para QA de conocimiento general en coreano en entornos con recursos limitados.
+- Despliegue local con intercambio en caliente de LoRA: al cargar el LoRA GGUF de 45,74 MiB sobre el GGUF Q4_K_M del modelo base con `llama.cpp`, se puede alternar entre el modelo base y la versión coreana sin duplicar los 2,4 GB del modelo fusionado, útil en estaciones de trabajo con VRAM limitada.
+- Integración en pipelines de Hugging Face con PEFT: al ser un adaptador PEFT estándar, puede cargarse mediante `PeftModel` sobre `Nanbeige/Nanbeige4.3-3B` para fine-tuning adicional o evaluación comparativa.
+- Prototipado rápido en LM Studio u Ollama: el repositorio GGUF complementario permite probar el adaptador en interfaces de escritorio sin escribir código.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modelo base | Adaptador LoRA | Diferencia |
+| Benchmark | Modelo base | Con LoRA | Diferencia |
 |---|---|---|---|
-| KMMLU 6 asignaturas (60 preguntas) | 36,7% | 46,7% | +10,0% |
+| KMMLU 6 materias (60 preguntas) | 36,7% | 46,7% | +10,0% |
 | Korean GSM8K (25 problemas) | 28,0% | 40,0% | +12,0% |
-| Tasa de respuesta en coreano puro | 48,0% | 52,0% | +4,0% |
-| Perdida de evaluacion en coreano (held-out) | 2,2483 | 1,6225 | -0,6258 |
+| Tasa de respuesta íntegramente en coreano | 48,0% | 52,0% | +4,0% |
+| Pérdida de evaluación en coreano (held-out) | 2,2483 | 1,6225 | -0,6258 |
 
-Los resultados provienen de la model card del autor. Las muestras son pequenas (60 preguntas en KMMLU y 25 problemas en GSM8K), por lo que las cifras deben interpretarse con cautela.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible. Las evaluaciones reportadas emplean muestras pequeñas (60 preguntas en KMMLU y 25 problemas en GSM8K), por lo que deben interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Para un modelo base de 3.000 millones de parametros, la VRAM depende de la cuantizacion empleada; el adaptador LoRA anade una sobrecarga minima.
-- GPU recomendadas: no disponible. El repo GGUF companion esta pensado para LM Studio, Ollama y llama.cpp, lo que sugiere despliegue en GPU de consumo.
-- Cabe en GPU de consumo: no confirmado explicitamente, pero el formato GGUF del repo companion apunta a ese escenario.
-- Opciones de despliegue: PEFT (carga del adaptador sobre el modelo base), llama.cpp, Ollama y LM Studio mediante el repo GGUF companion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada para el adaptador ni para el modelo base. El adaptador GGUF F16 ocupa 45,74 MiB adicionales sobre el modelo base.
+- GPU recomendadas: no disponible. El autor valida la inferencia en CUDA con `llama.cpp b13467` sobre el GGUF Q4_K_M del modelo base, pero no especifica GPU concretas.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; por el tamaño del modelo base (3B) y el uso de GGUF Q4_K_M, es plausible en GPUs de consumo, pero no se confirma en la información.
+- Opciones de despliegue: `llama.cpp` (con `llama-cli` y carga de LoRA en caliente), LM Studio, Ollama (mediante el repositorio GGUF complementario), y PEFT sobre Hugging Face.
+- Latencia y throughput: no disponibles.
+- Comando de ejemplo documentado por el autor: `llama-cli -hf Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M --lora ./nanbeige4.3-3b-korean-lora-f16.gguf -ngl 99 -fa on -c 4096 -cnv`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Nanbeige4.3-3B-Korean-LoRA | Base 3B + LoRA | No disponible | Apache-2.0 | Especializado en coreano via LoRA |
-| Nanbeige/Nanbeige4.3-3B (base) | 3B | No disponible | Apache-2.0 | Modelo base sin adaptacion a coreano |
-| verycoololiver/Nanbeige4.3-3B-Korean-GGUF | Base 3B + LoRA | No disponible | Apache-2.0 | Version GGUF del mismo adaptador |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoría (adaptadores LoRA coreanos sobre modelos de 3B). Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Los benchmarks se basan en muestras muy pequenas (60 preguntas y 25 problemas), por lo que la variabilidad estadistica es alta.
-- La tasa de respuesta en coreano puro sigue siendo del 52,0%, de modo que cerca de la mitad de las respuestas pueden mezclar idiomas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Riesgo de alucinacion inherente a un modelo de 3.000 millones de parametros; no se han publicado evaluaciones especificas.
-- No se especifica la longitud de contexto del modelo base ni del adaptador.
-- El adaptador requiere cargar el modelo base Nanbeige/Nanbeige4.3-3B; no es un modelo autonomo.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los datasets de entrenamiento citados.
-- No hay informacion sobre el proceso de entrenamiento (tokens, hiperparametros completos, RLHF/DPO).
+- Las evaluaciones reportadas se basan en muestras muy pequeñas (60 preguntas en KMMLU y 25 problemas en GSM8K), lo que reduce la fiabilidad estadística de las mejoras.
+- El adaptador no modifica el modelo base más allá de lo aprendido en los datasets coreanos; los sesgos y alucinaciones del modelo base Nanbeige4.3-3B persisten.
+- No se documentan sesgos conocidos específicos del adaptador ni del modelo base en la información disponible.
+- La tasa de respuesta íntegramente en coreano sigue siendo del 52,0% tras el ajuste, por lo que el modelo aún mezcla idiomas en casi la mitad de los casos evaluados.
+- La longitud de contexto del modelo base no se especifica en la información proporcionada; el ejemplo de uso emplea 4096 tokens.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los datasets de entrenamiento (especialmente `MarkrAI/KoCommercial-Dataset`, cuyo nombre sugiere restricciones comerciales) antes de un despliegue comercial.
+- El adaptador se distribuye como LoRA, no como modelo fusionado; requiere cargar el modelo base por separado.
+- No se documentan capacidades de tool calling, agentes ni visión, por lo que no debe asumirse su disponibilidad en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face del adaptador: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Korean-LoRA
-- Repo GGUF companion: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Korean-GGUF
+- Repositorio GGUF complementario: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Korean-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Dataset MarkrAI/KoCommercial-Dataset: https://huggingface.co/datasets/MarkrAI/KoCommercial-Dataset
-- Dataset heegyu/open-korean-instructions: https://huggingface.co/datasets/heegyu/open-korean-instructions
-- Dataset coastral/korean-writing-style-instruct: https://huggingface.co/datasets/coastral/korean-writing-style-instruct
-- Sitio del autor: https://obstudio.org
+- GGUF del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF
+- Script de verificación del LoRA GGUF: https://huggingface.co/verycoololiver/Nanbeige4.3-3B-Korean-LoRA/blob/main/tools/verify_gguf_lora.py
+- Datasets de entrenamiento:
+  - https://huggingface.co/datasets/MarkrAI/KoCommercial-Dataset
+  - https://huggingface.co/datasets/heegyu/open-korean-instructions
+  - https://huggingface.co/datasets/coastral/korean-writing-style-instruct

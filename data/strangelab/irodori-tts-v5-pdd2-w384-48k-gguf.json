@@ -1,0 +1,173 @@
+{
+  "schema": 2,
+  "id": "strangelab/Irodori-TTS-v5-PDD2-w384-48k-GGUF",
+  "slug": "strangelab-irodori-tts-v5-pdd2-w384-48k-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Irodori-TTS-v5-PDD2-w384-48k-GGUF",
+  "created_at": "2026-12-19T15:31:20.000Z",
+  "updated_at": "2026-12-19T15:36:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "speech.cpp",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "speech.cpp",
+    "gguf",
+    "irodori-tts",
+    "japanese",
+    "text-to-speech",
+    "apple-silicon",
+    "ja",
+    "base_model:dena-ai/Irodori-TTS-v5-Small-PDD-2step",
+    "base_model:quantized:dena-ai/Irodori-TTS-v5-Small-PDD-2step",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1220483476,
+  "parameters_human": "1.22B",
+  "storage_bytes": 877933888,
+  "storage_human": "878 MB",
+  "context_length": null,
+  "base_model": "dena-ai/Irodori-TTS-v5-Small-PDD-2step, sakasegawa/Irodori-TTS-v5-Small-PDD-2step-GGUF, dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Compact file bytes",
+      "value": 877933888
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Selected source file bytes",
+      "value": 1215816864
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Bytes saved at matched decoder",
+      "value": 337882976
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Identical PCM outputs to source Q4_K w384 out of 96",
+      "value": 96
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Reference kana characters in 96 requests",
+      "value": 2736
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Compact PDD2 Q4_K w384 · Median time to first audio in ms",
+      "value": 106.11
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Compact PDD2 Q4_K w384 · Median total time in ms",
+      "value": 272.1
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Compact PDD2 Q4_K w384 · ASR kana edits against 2736 characters",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Source PDD2 Q4_K w384 · Median time to first audio in ms",
+      "value": 104.23
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Source PDD2 Q4_K w384 · Median total time in ms",
+      "value": 272.36
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Source PDD2 Q4_K w384 · ASR kana edits against 2736 characters",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Source PDD2 Q4_K original decoder · Median time to first audio in ms",
+      "value": 168.31
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Source PDD2 Q4_K original decoder · Median total time in ms",
+      "value": 698.72
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Source PDD2 Q4_K original decoder · ASR kana edits against 2736 characters",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Catalog PDD2 Q8_0 original decoder · Median time to first audio in ms",
+      "value": 162.46
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Catalog PDD2 Q8_0 original decoder · Median total time in ms",
+      "value": 696.72
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Catalog PDD2 Q8_0 original decoder · ASR kana edits against 2736 characters",
+      "value": 23
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Compact PDD4 Q4_K w384 · Median time to first audio in ms",
+      "value": 173.27
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Compact PDD4 Q4_K w384 · Median total time in ms",
+      "value": 342.97
+    },
+    {
+      "task": null,
+      "dataset": "48 short JSUT BASIC5000 lines with two seeds each. Apple M4 speech.cpp 0.20.0 Metal. Warm timings. ASR proxy only.",
+      "metric": "Compact PDD4 Q4_K w384 · ASR kana edits against 2736 characters",
+      "value": 23
+    }
+  ],
+  "sources": []
+}

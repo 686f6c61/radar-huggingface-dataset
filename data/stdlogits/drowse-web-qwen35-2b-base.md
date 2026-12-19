@@ -2,93 +2,88 @@
 
 ## Resumen
 
-drowse-web-qwen35-2b-base es un artefacto de inferencia en navegador derivado de Qwen/Qwen3.5-2B-Base, publicado por stdlogits para el proyecto drowse.ai. No es un checkpoint de Transformers al uso: el repositorio contiene los pesos convertidos a MLC LLM (cuantización `q4f32_1`, 4 bits con cómputo en float32), el tokenizador, una biblioteca de modelo en WebAssembly con los hooks de drowse compilados y el paquete de geometría base (estadísticas neutras y variedades de conceptos por defecto). El objetivo es ejecutar el modelo en el dispositivo mediante WebGPU y leer o dirigir su estado interno durante la generación, en el flujo residual.
+`stdlogits/drowse-web-qwen35-2b-base` es un artefacto derivado de Qwen 3.5 2B Base (modelo base de Qwen) empaquetado por stdlogits para drowse.ai, una aplicación de interpretabilidad en navegador que ejecuta el modelo en el dispositivo mediante WebGPU. No es un checkpoint estándar de Transformers: el repositorio contiene pesos cuantizados en 4 bits (formato `q4f32_1` de MLC LLM), el tokenizador y un "core geometry pack" con estadísticas neutras y variedades de conceptos por contexto, que drowse utiliza para leer y dirigir el modelo en el residual stream durante la generación.
 
-El modelo subyacente es un transformer denso de 2.000 millones de parámetros con una ventana de contexto limitada a 2048 tokens en esta conversión. La propuesta diferencial no es el rendimiento bruto, sino la interpretabilidad en el navegador: drowse accede al residual stream y permite inspeccionar y modular representaciones internas mientras el modelo completa texto. Por eso se distribuye como modelo base de completación cruda, sin post-entrenamiento conversacional.
+El modelo es un base model de 2B parámetros orientado a completación cruda (*raw completion*), sin ajuste conversacional ni de instrucciones. Su relevancia radica en que demuestra un flujo de despliegue alternativo: inferencia local en navegador con WebGPU, verificación de integridad por SHA-256 y trazabilidad de artefactos, pensado para investigación en interpretabilidad más que para uso productivo general.
 
-Es relevante para desarrolladores e investigadores que quieran experimentar con interpretabilidad mecanicista sin infraestructura de GPU: todo el cómputo ocurre en el cliente vía WebGPU, con artefactos firmados y verificados por SHA-256 desde el catálogo de drowse.ai. La contrapartida es una licencia compuesta por componentes (`mixed-artifact-licenses`), un contexto corto y la ausencia de datos publicados de benchmarks.
+Al ser un artefacto específico de una aplicación (no un checkpoint reutilizable), su contexto efectivo está fijado en 2048 tokens y su licencia es mixta por componente, con los pesos derivados de Qwen 3.5 2B Base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5-2B-Base); runtime MLC LLM con hooks de interpretabilidad |
-| Parametros totales | 2B (según el modelo base Qwen3.5-2B-Base) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer (heredada de Qwen 3.5 2B Base; detalles de atención no disponibles) |
+| Parametros totales | 2B (según el modelo base Qwen 3.5 2B Base) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | `q4f32_1`: pesos de 4 bits, cómputo en float32 |
-| Idiomas soportados | no disponible (la model card no los declara; hereda los del modelo base) |
-| Licencia | `mixed-artifact-licenses` (por componente, ver LICENSES.md) |
-| Formato de pesos | Artefactos MLC LLM (WebAssembly + pesos convertidos), no safetensors ni GGUF |
+| Tipos de cuantizacion | 4 bits en pesos (`q4f32_1`), cómputo en float32, cuantización MLC LLM |
+| Idiomas soportados | No disponible |
+| Licencia | Mixta por componente (`mixed-artifact-licenses`), ver LICENSES.md |
+| Formato de pesos | MLC LLM (artefacto de navegador para el motor melatonin/WebGPU), no safetensors/GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3.5-2B-Base: un transformer denso de aproximadamente 2.000 millones de parámetros. Esta publicación no entrena el modelo; lo convierte y lo empaqueta para el runtime `drowse-web-runtime-v2`, con ABI de hooks `block-sites-v5` y perfil `standard-v4-residual`. La conversión se realiza con MLC LLM, fijando la revisión base y aplicando los parches de drowse a TVM, MLC LLM y WebLLM según la receta de `browser-runtime/` en el repositorio stdlogits/drowse.ai.
+El modelo subyacente es Qwen 3.5 2B Base, un transformer de 2B parámetros. El artefacto publicado no aporta detalles sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO): esa información corresponde a la model card de Qwen y no está incluida en la información disponible.
 
-Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no se recogen en la información disponible; corresponden a la model card de Qwen/Qwen3.5-2B-Base. La innovación técnica de este artefacto es la instrumentación: el modelo se lee en el flujo residual y se expone a través de hooks compilados en WebAssembly, con estadísticas neutrales y variedades de conceptos por defecto por contexto. No incluye lens ni units packs. La reproducibilidad se documenta en `drowse-build.json` (ficheros fuente, commit base de MLC LLM y hashes de cada overlay) y en `hosted-artifacts.json` / `hosted-pack-artifacts.json` (digests de cada fichero).
+Lo distintivo de este repositorio es el pipeline de empaquetado: los pesos son la cuantización de 4 bits de MLC LLM (`q4f32_1`, pesos en 4 bits con cómputo en float32), leídos tal cual por el motor melatonin. Además, incluye un "core geometry pack" cuyas variedades (manifolds) se ajustan en melatonin mediante el script `webui/scripts/build-hosted-whitener.mjs` del repositorio `stdlogits/drowse.ai`, con digests listados en `hosted-pack-artifacts.json`. Este pack permite a drowse leer el residual stream y dirigir la generación; el repositorio no incluye lens ni units packs. El tamaño del repo es de 1.2 GB.
 
 ## Capacidades
 
-- Generación de texto por completación cruda (modelo base, sin ajuste conversacional).
-- Lectura y direccionamiento del estado interno durante la generación en el flujo residual.
-- Ejecución en el dispositivo mediante WebGPU, sin servidor de inferencia.
-- Uso de estadísticas neutrales y variedades de conceptos por defecto para análisis de representaciones.
-- Integración con el runtime `drowse-web-runtime-v2` y el ABI de hooks `block-sites-v5`.
-- Verificación de integridad de artefactos mediante SHA-256 desde el catálogo firmado de drowse.ai.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generación de texto en modo completación cruda (base model, sin instrucciones ni chat).
+- Lectura y direccionamiento del residual stream mediante el core geometry pack (estadísticas neutras y variedades de conceptos por contexto), orientado a interpretabilidad.
+- Ejecución en dispositivo vía WebGPU con el motor melatonin.
+- Verificación de integridad: descargas fijadas a una revisión inmutable con comprobación de SHA-256 por archivo.
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista en el navegador: cargar el modelo en drowse.ai y leer el residual stream durante la generación para estudiar cómo se codifican conceptos, sin necesidad de GPU local ni de infraestructura de servidor.
-- Docencia y talleres sobre representaciones internas: al ejecutarse íntegramente en el cliente vía WebGPU, los asistentes pueden inspeccionar y modular el modelo desde su propio navegador con artefactos verificados por digest.
-- Prototipado de técnicas de steering: usar las variedades de conceptos por defecto y las estadísticas neutrales para experimentar con direcciones de activación y medir su efecto en la completación.
-- Completación de texto ligera en aplicaciones web: con 2048 tokens de contexto y cuantización de 4 bits, sirve para autocompletado o generación corta en el cliente sin enviar datos a un servidor.
-- Validación de pipelines de conversión MLC LLM: el repositorio documenta ficheros fuente, commit base y hashes de overlays, lo que permite reproducir la build y auditar la cadena de compilación.
-- Experimentos de privacidad por diseño: al no requerir backend, los prompts y las activaciones permanecen en el dispositivo del usuario, útil para estudios con datos sensibles.
-- Evaluación comparativa de cuantización 4 bits con cómputo float32: permite medir la degradación de la completación frente al modelo base en tareas controladas.
+- Investigación en interpretabilidad en navegador: cargar el artefacto en drowse.ai para inspeccionar el residual stream y las variedades de conceptos mientras el modelo genera, sin necesidad de infraestructura GPU propia.
+- Experimentos de direccionamiento (*steering*) de la generación: usar el core geometry pack para modificar conceptos en tiempo de inferencia y observar el efecto en las completaciones.
+- Demos educativas de mecánica interna de transformers: mostrar en un navegador cómo se representan conceptos en el residual stream de un modelo de 2B parámetros con contexto de 2048 tokens.
+- Evaluación de despliegue WebGPU: medir latencia y viabilidad de inferencia local en navegador con pesos de 4 bits y cómputo float32 usando melatonin.
+- Reproducibilidad de artefactos: servir como ejemplo de cadena de suministro verificable (revisión inmutable, digests SHA-256, licencias por componente) para publicar modelos derivados.
+- Prototipado de completación de texto sin servidor: integrar el artefacto en flujos de drowse.ai para tareas de completación corta (hasta 2048 tokens) completamente en cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 2B parámetros en 4 bits, el peso ronda 1-1,5 GB, y el repositorio completo ocupa 1,2 GB.
-- GPU recomendadas: no disponibles; el requisito real es un navegador con soporte de WebGPU.
-- Compatibilidad con GPU de consumo: previsiblemente sí en GPUs integradas y dedicadas recientes con WebGPU, aunque no se documentan modelos concretos.
-- Opciones de despliegue: runtime propietario de drowse.ai (`drowse-web-runtime-v2`, WebAssembly + WebGPU); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo pesa 1.2 GB; los pesos en 4 bits de un modelo de 2B ocupan aproximadamente 1-1.5 GB, más overhead de cómputo float32 y del geometry pack.
+- GPU recomendadas: no disponible específicamente; el requisito es un navegador con soporte WebGPU.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con WebGPU y al menos ~2 GB de memoria disponible; no se especifican modelos concretos.
+- Opciones de despliegue: motor melatonin (WebGPU) a través de drowse.ai; no es un checkpoint de Transformers, por lo que vLLM, llama.cpp, Ollama o TGI no aplican tal cual.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drowse-web-qwen35-2b-base | 2B | 2048 | Artefactos MLC LLM / WebAssembly | mixed-artifact-licenses | Solo vía drowse.ai |
-| Qwen/Qwen3.5-2B-Base | 2B | no disponible en esta ficha | Checkpoint Transformers | según Qwen | Hugging Face |
-| Alternativas comparables de 2B para navegador | no disponible | no disponible | no disponible | no disponible | no disponible |
+| stdlogits/drowse-web-qwen35-2b-base | 2B | 2048 | MLC LLM 4-bit (WebGPU) | Mixta por componente | Hugging Face + drowse.ai |
+| Qwen/Qwen3.5-2B-Base | 2B | No disponible en esta ficha | Transformers (safetensors) | Licencia de Qwen | Hugging Face |
+| Otros artefactos WebGPU de 2B | No disponible | No disponible | MLC LLM / WebGPU | Variable | No disponible |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con otras alternativas.
+El modelo base Qwen 3.5 2B Base es la alternativa directa si se necesita un checkpoint estándar para fine-tuning o despliegue en servidor; este artefacto está optimizado exclusivamente para el runtime de drowse.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste conversacional: no está alineado para diálogo ni sigue instrucciones de forma fiable.
-- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Riesgo de alucinación propio de un modelo base de 2B; no se han publicado evaluaciones que lo acoten.
-- Sesgos: no documentados en la información disponible; hereda los del modelo base y de sus datos de entrenamiento.
-- Idiomas soportados no declarados; el rendimiento fuera del inglés podría degradarse.
-- Licencia compuesta por componentes (`mixed-artifact-licenses`): es obligatorio revisar LICENSES.md antes de cualquier uso comercial, ya que las condiciones pueden variar entre pesos, runtime y paquetes.
-- No es un checkpoint de Transformers: no puede cargarse con `transformers`, vLLM ni llama.cpp; solo funciona con el runtime de drowse.
-- Dependencia de un catálogo firmado y de un runtime propietario, lo que limita la portabilidad y la reproducibilidad fuera de drowse.ai.
-- El repositorio no incluye lens ni units packs, por lo que ciertas funciones de análisis pueden requerir artefactos adicionales.
+- Es un base model: no sigue instrucciones ni mantiene formato conversacional; produce completaciones crudas.
+- Contexto limitado a 2048 tokens, insuficiente para tareas de contexto largo.
+- No es un checkpoint de Transformers: no se puede cargar con `AutoModelForCausalLM`; requiere el motor melatonin o el flujo de drowse.ai.
+- Licencia mixta por componente (`mixed-artifact-licenses`): es obligatorio revisar LICENSES.md antes de cualquier uso, incluido el comercial; las condiciones de Qwen 3.5 2B Base se heredan para los pesos.
+- Sesgos y riesgo de alucinación: no documentados en la información disponible; al ser un base model de 2B, cabe esperar alucinación y errores factuales.
+- Idiomas soportados no documentados.
+- El repositorio tiene 5 descargas y 0 likes: ecosistema mínimo, sin validación comunitaria.
+- Depende de un ecosistema propietario/de proyecto concreto (drowse/melatonin); la continuidad del soporte no está garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen35-2b-base
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base/tree/b1485b2fa6dfa1287294f269f5fb618e03d52d7c
-- Aplicación: https://drowse.ai
+- Aplicación drowse.ai: https://drowse.ai
+- Motor melatonin: https://github.com/stdlogits/melatonin
 - Repositorio drowse: https://github.com/stdlogits/drowse
 - Repositorio drowse.ai: https://github.com/stdlogits/drowse.ai
-- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-qwen35-2b-base/blob/main/LICENSES.md
+- Licencias: https://huggingface.co/stdlogits/drowse-web-qwen35-2b-base/blob/main/LICENSES.md

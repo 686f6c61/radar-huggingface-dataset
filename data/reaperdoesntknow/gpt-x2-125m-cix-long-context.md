@@ -2,88 +2,110 @@
 
 ## Resumen
 
-GPT-X2-125M-CIx-Long-Context es un checkpoint experimental de generacion de texto derivado de AxiomicLabs/GPT-X2-125M, publicado por el usuario reaperdoesntknow. Se trata de un modelo causal decoder-only de 126 millones de parametros orientado a la investigacion en contexto largo, codificacion posicional y optimizacion de entrenamiento. Su interes radica en que incorpora mecanismos poco habituales en modelos de este tamano: atencion con grouped-query attention (GQA), RoPE con soporte opcional de escalado YaRN, un modulo experimental denominado Symplectic Metric-RoPE Governor y un optimizador heterogeneo propio llamado CIxOpt.
+GPT-X2-125M-CIx-Long-Context es un checkpoint experimental de generacion de texto derivado de AxiomicLabs/GPT-X2-125M, publicado por el usuario reaperdoesntknow. Se trata de un modelo causal decoder-only de 126 millones de parametros, orientado a investigacion en contexto largo, codificaciones posicionales (RoPE, YaRN y un mecanismo propio denominado Symplectic Metric-RoPE Governor) y experimentacion con un optimizador heterogeneo llamado CIxOpt.
 
-El modelo usa una arquitectura compacta de 30 bloques transformer con 576 dimensiones ocultas, 9 cabezas de consulta y 3 cabezas clave/valor, con una ventana maxima declarada de 32.768 tokens. Esta pensado como checkpoint de investigacion para experimentos de generacion con contexto largo, ablaciones de arquitectura, pruebas de optimizadores y fine-tuning continuado, no como modelo de produccion. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+El modelo emplea una arquitectura GPT-X2 compacta con 30 bloques transformer, atencion con query agrupada (GQA, 9 cabezas de query y 3 de key/value), RMSNorm, SwiGLU, embeddings de entrada y salida compartidos y una longitud maxima de posiciones de 32768 tokens. Su relevancia actual reside en que sirve como banco de pruebas reproducible para estudiar tecnicas de extension de contexto y rutado de parametros por tipo en modelos pequenos, no como un modelo de produccion.
+
+La licencia es Apache 2.0 y el idioma declarado es unicamente ingles. El repositorio ocupa 1,5 GB e incluye codigo personalizado compatible con Transformers, por lo que requiere `trust_remote_code` para su carga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (familia GPT-X2, codigo personalizado) |
+| Arquitectura | Decoder-only transformer GPT-X2 (causal LM) |
 | Parametros totales | 126.006.398 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (max_position_embeddings) |
-| Tipos de cuantizacion | No disponible (el repo publica safetensors; no se documentan variantes GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32768 tokens (max_position_embeddings) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,5 GB) |
+| Formato de pesos | safetensors |
 
-Datos adicionales de configuracion: vocab_size 32.768, hidden_size 576, num_hidden_layers 30, num_attention_heads 9, num_key_value_heads 3, head_dim 64, intermediate_size 1.536, rope_theta 100.000,0, rms_norm_eps 1e-6, tie_word_embeddings true.
+Configuracion por defecto declarada en la model card:
+
+| Campo | Valor |
+|---|---|
+| vocab_size | 32768 |
+| hidden_size | 576 |
+| num_hidden_layers | 30 |
+| num_attention_heads | 9 |
+| num_key_value_heads | 3 |
+| head_dim | 64 |
+| intermediate_size | 1536 |
+| rope_theta | 100000.0 |
+| rms_norm_eps | 1e-6 |
+| tie_word_embeddings | true |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only de 30 bloques, con GQA (9 cabezas de consulta frente a 3 de clave/valor), RMSNorm, capas MLP SwiGLU, embeddings de entrada y salida compartidos y embeddings posicionales rotatorios (RoPE) con soporte opcional de escalado estilo YaRN. La implementacion incluye cache dinamica para generacion, manejo de position IDs con left-padding y comportamiento seguro de la perdida cuando las etiquetas estan enmascaradas.
+El modelo es un transformer causal decoder-only de 30 capas con dimension oculta de 576 y MLP SwiGLU de dimension intermedia 1536. La atencion usa GQA con 9 cabezas de query y 3 de key/value, head_dim de 64, RMSNorm con epsilon 1e-6 y embeddings de entrada y salida compartidos. Incorpora cache dinamico para generacion, manejo de position IDs consciente de left-padding y comportamiento seguro de la perdida cuando las etiquetas estan enmascaradas.
 
-El checkpoint anade un mecanismo experimental llamado Symplectic Metric-RoPE Governor, que modula las frecuencias rotatorias mediante un estado de reloj global tipo hamiltoniano, relojes simplecticos locales por capa, modulos de proyeccion metrica y deltas de masa y espin. Las proyecciones se inicializan de forma que el gobernador arranca desde el comportamiento estandar de RoPE y solo se desvia al aprender. El entrenamiento se diseno alrededor de CIxOpt, un optimizador heterogeneo que enruta distintos tipos de parametros a actualizaciones de estilo AdamW, Lion, AdaMax o ASGD, con centralizacion de gradiente, weight decay desacoplado y estado en fp32. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Sobre la base se anaden dos innovaciones experimentales. La primera es el Symplectic Metric-RoPE Governor, una capa opcional de control en espacio de fases que modula las frecuencias rotacionales mediante estado de reloj global tipo Hamiltoniano, reloj local simplectico por capa, proyecciones metricas y deltas de masa y espin; sus proyecciones se inicializan a cero para partir del comportamiento RoPE estandar y reordenan el estado de reloj de forma segura para beam search. La segunda es CIxOpt, un optimizador heterogeneo que enruta actualizaciones segun el tipo de parametro: momento con signo estilo Lion para matrices de proyeccion grandes, AdamW para normalizacion y parametros sensibles, rutado compatible con AdaMax para embeddings y lm-head, y actualizacion adaptativa precisa para los parametros del governor. CIxOpt incluye centralizacion de gradiente, weight decay desacoplado, filtrado de cautela en actualizaciones de signo, hooks de decaimiento conscientes de activaciones y estado del optimizador en fp32 para seguridad con fp16/bf16.
+
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El modelo se presenta como checkpoint de investigacion y fine-tuning continuado, no como modelo final alineado.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles con ventana declarada de hasta 32.768 tokens.
-- Razonamiento y generacion de codigo basicos, limitados por el tamano de 126M parametros.
-- Soporte de cache dinamica para generacion autoregresiva eficiente.
-- Codificacion posicional configurable: RoPE estandar, escalado YaRN opcional y gobernador simplectico experimental.
-- Compatible con Hugging Face Transformers mediante codigo personalizado (trust_remote_code).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto autoregresiva en ingles con contexto de hasta 32768 tokens.
+- Modelado de lenguaje causal con soporte de enmascarado de etiquetas.
+- Atencion con query agrupada (GQA) para reducir el coste de la cache KV.
+- Codificacion posicional RoPE con soporte opcional de escalado estilo YaRN.
+- Mecanismo experimental Symplectic Metric-RoPE Governor activable por configuracion, con diagnostico de reloj y terminos opcionales de regularizacion.
+- Generacion con cache dinamico y compatibilidad con beam search (reordenacion segura del estado de reloj).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento con etiquetas think.
+- Capacidad multilingue limitada al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Investigacion en codificacion posicional: el modelo permite comparar RoPE estandar frente a escalado YaRN y frente al gobernador simetrico en tareas de contexto largo, gracias a que el gobernador se inicializa como identidad y puede desactivarse.
-- Experimentos de optimizacion: sirve como banco de pruebas para CIxOpt, comparando rutas de actualizacion heterogeneas frente a AdamW en una arquitectura pequena y controlable.
-- Ablaciones de arquitectura: con 30 capas y 576 dimensiones ocultas, es viable entrenar variantes desde cero o por fine-tuning continuado en una sola GPU consumer.
-- Fine-tuning instruccional ligero: el checkpoint puede adaptarse con datasets pequenos para prototipos de generacion de texto local, dado su tamano reducido y su licencia Apache 2.0.
-- Prototipos de generacion en local: cabe en GPUs de gama media y permite probar pipelines de Transformers con codigo personalizado antes de escalar a modelos mayores.
-- Estudio de degradacion en contexto largo: util para medir hasta que distancia el modelo mantiene coherencia, ya que la ventana declarada de 32.768 tokens no garantiza razonamiento preciso a larga distancia.
+- Investigacion en codificaciones posicionales: el checkpoint permite comparar RoPE estandar frente a YaRN y frente al governor simplectico en tareas de modelado de lenguaje con secuencias largas, manteniendo el resto de la arquitectura fija.
+- Experimentos de extension de contexto: con 32768 posiciones maximas y atencion GQA, es adecuado para probar tecnicas de escalado de RoPE y medir degradacion de perplejidad por longitud.
+- Evaluacion de optimizadores: CIxOpt enruta actualizaciones por tipo de parametro, por lo que el modelo sirve para estudiar convergencia y estabilidad frente a AdamW en arquitecturas compactas.
+- Fine-tuning continuado e instruccional: al ser un checkpoint base pequeno (126 M), cabe en una unica GPU consumer para experimentos de ajuste supervisado y ablaciones de arquitectura.
+- Prototipos locales de generacion de texto: con 126 millones de parametros y pesos safetensors de 1,5 GB en el repositorio, es viable ejecutarlo en entornos de desarrollo sin infraestructura dedicada.
+- Ablaciones de arquitectura: permite aislar el efecto de GQA, RMSNorm, SwiGLU y embeddings compartidos en modelos de escala reducida antes de escalar disenos.
+- Estudio de comportamiento de reloj y estado interno: las diagnosticos de reloj del governor permiten analizar como evoluciona el estado de fase a lo largo de una secuencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que los resultados de benchmarks aun no se incluyen.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica explicitamente que los resultados de benchmark aun no estan incluidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,5 GB en fp16/bf16 para los 126M parametros, mas overhead de cache KV; en fp32, alrededor de 0,5 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta claramente sobredimensionado para GPUs de datacenter.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU para inferencia lenta.
-- Opciones de despliegue: Transformers con trust_remote_code (requerido por el codigo personalizado); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF publicados limita el despliegue en llama.cpp sin conversion previa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB solo de pesos (126 M parametros x 4 bytes), mas cache KV y overhead; en fp16/bf16 alrededor de 0,25 GB de pesos.
+- La cache KV con GQA (3 cabezas KV, head_dim 64) es reducida: por token y por capa ocupa 2 x 3 x 64 valores, lo que a 32768 tokens supone del orden de cientos de MB en fp16, manejable en GPU consumer.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien A100/H100 si se integra en infraestructura existente, aunque el modelo no las aprovecha por tamano.
+- Cabe holgadamente en GPU consumer de 8 GB o menos, e incluso en CPU para inferencia lenta.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` es la via documentada; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF publicados limita el despliegue en llama.cpp sin conversion previa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| GPT-X2-125M-CIx-Long-Context | 126M | 32.768 | Apache 2.0 | Checkpoint experimental con gobernador simetrico y CIxOpt |
-| AxiomicLabs/GPT-X2-125M | 125M (familia) | No disponible | No disponible | Modelo base del que deriva |
-| GPT-2 (124M) | 124M | 1.024 | MIT | Referencia clasica de la categoria; contexto mucho menor |
-| GPT-Neo (125M) | 125M | 2.048 | MIT | Alternativa open source de tamano comparable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| GPT-X2-125M-CIx-Long-Context | 126 M | 32768 | Apache 2.0 | Hugging Face, transformers con codigo custom | Checkpoint experimental con governor RoPE y CIxOpt |
+| AxiomicLabs/GPT-X2-125M (base) | 125 M (aprox.) | no disponible | no disponible | Hugging Face | Modelo base del que deriva este checkpoint |
+| GPT-2 124M | 124 M | 1024 | MIT | Hugging Face, ampliamente soportado | Referencia clasica de misma escala; contexto mucho menor |
+| SmolLM-135M | 135 M | 2048 | Apache 2.0 | Hugging Face, transformers | Modelo pequeno moderno con soporte estandar |
 
-La ventaja diferencial de este checkpoint frente a GPT-2 o GPT-Neo es la ventana de contexto declarada de 32.768 tokens y los mecanismos experimentales de codificacion posicional; la contrapartida es que no hay benchmarks publicados que respalden su calidad frente a esas alternativas.
+La comparativa se basa en datos publicos generales de los modelos citados; no se dispone de resultados de benchmark del modelo analizado para comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: la model card advierte explicitamente de que puede inventar hechos, fechas, citas y detalles tecnicos.
-- Hereda las limitaciones del modelo base AxiomicLabs/GPT-X2-125M.
-- Sensibilidad al formato del prompt: el rendimiento puede variar segun el formato de entrada.
+- Riesgo de alucinacion: la model card advierte que puede inventar hechos, fechas, citas o detalles tecnicos.
+- Puede heredar limitaciones del modelo base AxiomicLabs/GPT-X2-125M.
+- Sensibilidad al formato del prompt: el rendimiento puede variar con cambios de plantilla.
 - El soporte de contexto largo no garantiza razonamiento preciso a larga distancia.
-- El comportamiento del Symplectic Metric-RoPE Governor es experimental y no esta validado.
-- El entrenamiento con CIxOpt puede producir comportamientos distintos a los de baselines entrenados con AdamW.
-- La seguridad no ha sido evaluada en profundidad.
-- Solo ingles; no hay soporte multilingue declarado.
-- Uso comercial permitido por Apache 2.0, salvo restricciones que pudieran derivarse del modelo base o de los datasets de entrenamiento.
-- No debe usarse como unica autoridad en contextos de alto riesgo: consejo medico, legal, financiero, respuesta a emergencias, seleccion de personal, infraestructura critica, vigilancia u operaciones ciberneticas autonomas.
-- Requiere codigo personalizado (trust_remote_code) en Transformers, lo que implica revisar el codigo antes de ejecutarlo en produccion.
+- El comportamiento del Symplectic Metric-RoPE Governor es experimental y no esta validado a escala.
+- El entrenamiento con CIxOpt puede producir comportamientos distintos a los de lineas base entrenadas con AdamW.
+- El comportamiento de seguridad no ha sido evaluado en profundidad.
+- No hay resultados de benchmark publicados que respalden afirmaciones de rendimiento.
+- Uso fuera de alcance: no debe usarse como autoridad unica ni como decisor autonomo en contextos de alto riesgo (medicina, legal, finanzas, emergencias, seleccion de personal, infraestructura critica, vigilancia, operaciones ciberneticas autonomos o cualquier ambito que exija exactitud factual verificada).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la propia model card indica que pueden aplicar restricciones del modelo base o de los datasets upstream.
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta garantizado.
+- Requiere `trust_remote_code=True` por el codigo personalizado, lo que implica ejecutar codigo del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/GPT-X2-125M-CIx-Long-Context
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/GPT-X2-125M-CIx-Long-Context
 - Modelo base: https://huggingface.co/AxiomicLabs/GPT-X2-125M
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

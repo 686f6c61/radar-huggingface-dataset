@@ -1,0 +1,160 @@
+{
+  "schema": 2,
+  "id": "strangelab/Kreflux-Reward-9B-GGUF",
+  "slug": "strangelab-kreflux-reward-9b-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Kreflux-Reward-9B-GGUF",
+  "created_at": "2026-12-19T19:18:19.000Z",
+  "updated_at": "2026-12-19T20:10:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "reward-model",
+    "preference-ranking",
+    "dpo",
+    "rlhf",
+    "qwen3_5",
+    "kreflux",
+    "text-classification",
+    "en",
+    "base_model:Kreflux-AI/Kreflux-Reward-9B",
+    "base_model:quantized:Kreflux-AI/Kreflux-Reward-9B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7936688640,
+  "parameters_human": "7.94B",
+  "storage_bytes": 8446826432,
+  "storage_human": "8.4 GB",
+  "context_length": 262144,
+  "base_model": "Kreflux-AI/Kreflux-Reward-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Original BF16 weight size in bytes",
+      "value": 15873433624
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Original BF16 preferred choices out of 48",
+      "value": 41
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Original BF16 gaps of at least 1 across 16 equal pairs",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 raw weight size in bytes",
+      "value": 8446826432
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 raw preferred choices out of 48",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 raw gaps of at least 1 across 16 equal pairs",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 raw matches with BF16 out of 64 at 0.5",
+      "value": 62
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 raw matches with BF16 out of 64 at 1.0",
+      "value": 63
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 default normalization preferred choices out of 48",
+      "value": 25
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 default normalization gaps of at least 1 across 16 equal pairs",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 default normalization matches with BF16 out of 64 at 0.5",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "Q8 default normalization matches with BF16 out of 64 at 1.0",
+      "value": 36
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "MLX 4-bit weight size in bytes",
+      "value": 4466025747
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "MLX 4-bit preferred choices out of 48",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "MLX 4-bit gaps of at least 1 across 16 equal pairs",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "MLX 4-bit matches with BF16 out of 64 at 0.5",
+      "value": 55
+    },
+    {
+      "task": null,
+      "dataset": "RewardBench 2 short English sample, 64 prompts. Choices at two cutoffs compared with BF16. Human preferences on 48. Two accepted answers on 16.",
+      "metric": "MLX 4-bit matches with BF16 out of 64 at 1.0",
+      "value": 56
+    }
+  ],
+  "sources": []
+}

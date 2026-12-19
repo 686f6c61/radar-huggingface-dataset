@@ -2,99 +2,91 @@
 
 ## Resumen
 
-FVF-REF/S es un modelo de generación de fuentes vectoriales desarrollado por Takumu Fujioka y Gouhei Tanaka (fjktkm), presentado en el artículo arXiv 2611.32327 bajo el título "FlowVecFont: Scalable Vector Font Generation via Latent Flow Matching". El modelo aborda la tarea de generar el contorno vectorial de un glifo a partir de referencias de estilo y de carácter, es decir, dado un conjunto de glifos de una fuente objetivo y ejemplos del carácter que se quiere sintetizar, produce el trazado vectorial correspondiente. No es un modelo de lenguaje: es un modelo generativo específico de dominio para tipografía vectorial.
+FVF-REF/S (FlowVecFont Reference Small) es un modelo de generacion de glifos vectoriales mediante flow matching latente, desarrollado por Takumu Fujioka y Gouhei Tanaka y publicado bajo el identificador `fjktkm/flowvecfont-ref-s` en Hugging Face. Dado un conjunto de glifos de referencia de estilo (4 glifos de la fuente objetivo) y glifos de referencia del caracter objetivo (4 glifos del caracter), el modelo genera un latente que, decodificado por el VAE incluido (FVF-VAE), produce contornos vectoriales en formato de fuente. Resuelve el problema de generar fuentes vectoriales nuevas a partir de pocas referencias, una tarea relevante para diseno tipografico automatizado y pipelines de creacion de fuentes.
 
-Técnicamente se trata de un modelo de flow matching latente construido sobre un transformer de 12 capas con anchura 384, 6 cabezas de atención y FFN de 1536 dimensiones. Los latentes generados se decodifican a contornos vectoriales mediante el FVF-VAE asociado. El modelo completo declara 47M de parámetros, incluyendo el VAE congelado de 14M. El repositorio ocupa 0,2 GB y se distribuye con licencia MIT.
-
-Su relevancia radica en que propone un enfoque escalable para la generación de fuentes vectoriales mediante flow matching latente, una alternativa a los métodos basados en difusión o en redes generativas adversariales en el espacio de contornos. Es una variante "small" (S) de la familia FlowVecFont, orientada a la evaluación sobre los splits del conjunto de datos descrito en el paper.
+El modelo tiene 47 millones de parametros en total, incluyendo un VAE congelado de 14 millones, y emplea un transformer de 12 capas con anchura 384, 6 cabezas de atencion y FFN de 1536. Se entreno durante 1 millon de pasos sobre Google Fonts (commit `47d54ca1`). Su licencia es MIT y el repositorio ocupa 0,2 GB, lo que lo hace ligero para despliegue en entornos de investigacion. La relevancia actual radica en que propone un enfoque de flow matching latente para generacion de fuentes vectoriales escalable, con resultados publicados en el paper arXiv 2611.32327.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (flow matching latente) con VAE de decodificación a contornos vectoriales |
+| Arquitectura | Transformer (12 capas, anchura 384, 6 cabezas, FFN 1536) con flow matching latente y VAE decodificador congelado (FVF-VAE) |
 | Parametros totales | 47M (incluye VAE congelado de 14M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; condicionado por 4 glifos de estilo y 4 de carácter) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; genera contornos vectoriales, no texto) |
+| Idiomas soportados | no disponible (el modelo opera sobre glifos, no sobre texto) |
 | Licencia | MIT |
 | Formato de pesos | checkpoint Lightning (`model.ckpt`) |
 
 ## Arquitectura y entrenamiento
 
-FVF-REF/S es un modelo de flow matching en espacio latente. La entrada se compone de dos condicionamientos: cuatro glifos de referencia de la fuente objetivo (condición de estilo) y cuatro glifos de referencia del carácter objetivo (condición de carácter). El transformer, de 12 capas, anchura 384, 6 cabezas y FFN de 1536, transforma ruido en un latente que el FVF-VAE decodifica a un contorno vectorial. El VAE está congelado durante el entrenamiento del modelo de flow matching.
+FVF-REF/S es un modelo de flow matching en espacio latente. El pipeline consta de dos componentes: un transformer de 12 capas (anchura 384, 6 cabezas, FFN 1536) que modela el flujo latente condicionado por 4 glifos de referencia de estilo y 4 glifos de referencia del caracter, y un VAE congelado de 14M de parametros (FVF-VAE) que decodifica los latentes en contornos vectoriales. El modelo completo suma 47M de parametros.
 
-El entrenamiento se realizó durante 1M de pasos sobre la colección de Google Fonts fijada en el commit `47d54ca1`. Los datos de fuentes no se redistribuyen en el repositorio. No se especifica en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO (no aplicables en este dominio). La innovación principal es el uso de flow matching latente para generar contornos vectoriales de forma escalable, en lugar de operar directamente sobre coordenadas de curvas.
+El entrenamiento se realizo durante 1 millon de pasos sobre el conjunto Google Fonts en el commit `47d54ca1`, que el repositorio de codigo fija como submodulo. Las fuentes no se redistribuyen en el repositorio de Hugging Face. No se dispone de informacion sobre la composicion detallada del dataset, el numero de tokens ni sobre si se aplicaron tecnicas de RLHF o DPO (no aplicables directamente a generacion de glifos). La innovacion destacable es el uso de flow matching latente para generacion de fuentes vectoriales, condicionado simultaneamente por estilo y por caracter.
 
 ## Capacidades
 
-- Generación de glifos vectoriales a partir de referencias de estilo (4 glifos de la fuente) y de carácter (4 glifos del carácter).
-- Producción de contornos vectoriales, no de mapas de bits, lo que permite escalado sin pérdida.
-- Condicionamiento de estilo de fuente, lo que permite transferir la estética tipográfica a nuevos caracteres.
-- Condicionamiento de carácter, que permite sintetizar glifos concretos no vistos en la fuente de referencia.
-- Evaluación cuantitativa sobre cuatro splits (SFSC, SFUC, UFSC, UFUC) con métricas CD, L1, SSIM, LPIPS, FID y tasa de fallo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de modelos de lenguaje.
-- No dispone de modo thinking, visión ni audio.
+- Generacion de glifos vectoriales a partir de referencias de estilo y de caracter.
+- Condicionamiento por estilo: 4 glifos de referencia de la fuente objetivo.
+- Condicionamiento por caracter: 4 glifos de referencia del caracter objetivo.
+- Decodificacion de latentes a contornos vectoriales mediante el VAE incluido (FVF-VAE).
+- Generacion de fuentes vectoriales (vector font generation).
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni multilingues en el sentido de procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Extensión de fuentes tipográficas: dado un conjunto de glifos existentes de una fuente, generar los caracteres que faltan para completar el repertorio, usando cuatro glifos de estilo y cuatro del carácter objetivo como referencias.
-- Creación de variantes de una fuente: a partir de una fuente base, generar glifos con el mismo estilo para nuevos alfabetos o símbolos, manteniendo coherencia visual mediante el condicionamiento de estilo.
-- Prototipado rápido de tipografías: los diseñadores pueden aportar un puñado de glifos de referencia y obtener contornos vectoriales editables para iterar sobre el diseño antes de refinar manualmente.
-- Localización de fuentes: generar glifos para idiomas o conjuntos de caracteres no cubiertos por la fuente original, siempre que se disponga de referencias de estilo y de carácter adecuadas.
-- Automatización en pipelines de diseño gráfico: integrar la generación de glifos vectoriales en flujos de producción que necesiten completar fuentes de forma programática, dado que la salida son contornos vectoriales directamente utilizables.
-- Investigación en generación de gráficos vectoriales: servir como línea base reproducible (código y pesos públicos bajo MIT) para comparar métodos de flow matching frente a difusión o GAN en el dominio de fuentes vectoriales.
-- Evaluación comparativa de modelos de generación de fuentes: los splits y métricas publicados permiten reproducir y comparar resultados con otros métodos sobre el mismo conjunto de datos.
+- Generacion automatica de fuentes a partir de pocas referencias: dado un conjunto de 4 glifos de estilo y 4 glifos de un caracter, el modelo produce el glifo vectorial del caracter en el estilo objetivo, util para prototipado tipografico rapido.
+- Extension de fuentes existentes: completar glifos faltantes de una fuente a partir de los glifos ya disponibles como referencias de estilo, reduciendo el trabajo manual de diseno.
+- Investigacion en generacion de graficos vectoriales: el modelo sirve como baseline reproducible para experimentos de flow matching latente aplicado a fuentes, con splits de evaluacion definidos (SFSC, SFUC, UFSC, UFUC).
+- Pipelines de creacion de fuentes personalizadas: integrado en el repositorio `flowvecfont`, permite evaluar y generar glifos en lotes sobre conjuntos de prueba.
+- Experimentos de condicionamiento por estilo: al separar la condicion de estilo (4 glifos) de la de caracter (4 glifos), permite estudiar la transferencia de estilo entre fuentes.
+- Evaluacion comparativa de metodos de generacion de fuentes: sus metricas publicadas (CD, L1, SSIM, LPIPS, FID y tasa de fallo) permiten comparar frente a otros enfoques de generacion vectorial.
 
 ## Benchmarks y rendimiento
 
-Resultados de generación en los splits de test reportados en el paper:
+Resultados de evaluacion en generacion de prueba reportados en el paper:
 
-| Split | CD ↓ | L1 ↓ | SSIM ↑ | LPIPS ↓ | FID ↓ | Fallos (%) ↓ |
+| Split | CD ↓ | L1 ↓ | SSIM ↑ | LPIPS ↓ | FID ↓ | Fail. (%) ↓ |
 |---|---:|---:|---:|---:|---:|---:|
 | SFSC | 0.0292 | 0.0697 | 0.8091 | 0.1611 | 37.03 | 3.80 |
 | SFUC | 0.0286 | 0.0708 | 0.8065 | 0.1627 | 38.98 | 3.66 |
 | UFSC | 0.0294 | 0.0728 | 0.8042 | 0.1663 | 43.63 | 4.32 |
 | UFUC | 0.0286 | 0.0739 | 0.8010 | 0.1678 | 48.22 | 4.19 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos en estos splits.
+Las definiciones de los splits se encuentran en el README del repositorio de codigo. No se han publicado en la informacion disponible resultados comparativos frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 47M de parámetros totales (14M de ellos en el VAE congelado), el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con suficiente memoria para el checkpoint y el VAE; una RTX 3060 o superior es más que suficiente por tamaño de parámetros, aunque no se especifican requisitos oficiales.
-- Cabe en GPU consumer: sí, por el reducido número de parámetros (47M).
-- Opciones de despliegue: el repositorio oficial usa PyTorch Lightning con `uv` y el CLI de Hugging Face para descargar el checkpoint; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este dominio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 47M de parametros totales (incluyendo VAE de 14M), el modelo es muy ligero y cabe en GPU consumer.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU consumer moderna es suficiente.
+- Cabe en GPU consumer: si, por el tamano reducido del modelo (47M de parametros, repo de 0,2 GB).
+- Opciones de despliegue: el flujo documentado usa `uv` y la CLI de Hugging Face con el repositorio `flowvecfont` (`uv run flow-ref test`), con checkpoint Lightning (`model.ckpt`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de parámetros, contexto, rendimiento o licencia de modelos alternativos de generación de fuentes vectoriales comparables. Por tanto, la comparativa se indica como no disponible.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo pertenece a la categoria de generacion de fuentes vectoriales mediante flow matching latente, pero no se han incluido alternativas en la informacion disponible.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FVF-REF/S | 47M (incl. VAE 14M) | no aplica | ver tabla de benchmarks | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FVF-REF/S | 47M (incl. VAE 14M) | no disponible | Ver tabla de benchmarks | MIT | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio específico: no es un modelo de lenguaje y no realiza tareas de texto, razonamiento, código ni visión.
-- Dependencia del VAE: la calidad del contorno depende del FVF-VAE asociado, que debe descargarse por separado.
-- Condicionamiento limitado: requiere exactamente cuatro glifos de estilo y cuatro de carácter; el rendimiento fuera de ese régimen no está documentado.
-- Tasa de fallo no nula: entre el 3,66 % y el 4,32 % de los glifos generados fallan según los splits reportados.
-- Sesgos de datos: entrenado sobre Google Fonts en un commit concreto; la cobertura de estilos, alfabetos y caracteres está limitada a esa colección.
-- Riesgo de artefactos: las métricas LPIPS y FID indican cierta distancia respecto a los originales; los contornos generados pueden requerir revisión manual antes de uso en producción.
-- Licencia MIT para el modelo, pero las fuentes de entrenamiento no se redistribuyen y su uso puede estar sujeto a las licencias de cada fuente de Google Fonts.
-- No se documentan requisitos de hardware, latencia ni cuantizaciones; la información de despliegue es mínima.
-- Fecha de creación del repositorio posterior a la fecha actual de referencia; verificar disponibilidad y mantenimiento del proyecto.
+- Sesgos conocidos: no disponible en la informacion proporcionada; el entrenamiento sobre Google Fonts puede heredar sesgos de la distribucion de fuentes de ese conjunto.
+- Riesgo de alucinacion: no aplica en el sentido de texto, pero existe una tasa de fallo de generacion reportada entre el 3,66 % y el 4,32 % segun el split.
+- Limitaciones de contexto o idioma: el modelo no procesa texto ni idiomas; opera sobre glifos vectoriales. No se especifica longitud de contexto.
+- Restricciones de licencia: licencia MIT, que permite uso comercial; no obstante, las fuentes de entrenamiento (Google Fonts) no se redistribuyen y pueden tener sus propias licencias.
+- Caveats para produccion: el checkpoint se distribuye en formato Lightning (`model.ckpt`) y el flujo de evaluacion depende del repositorio `flowvecfont` y de submódulos; no se documentan formatos de cuantizacion ni opciones de despliegue en servidor. Las metricas de fallo indican que aproximadamente 1 de cada 25 glifos generados puede fallar, lo que exige validacion en pipelines de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fjktkm/flowvecfont-ref-s
-- Paper (arXiv): https://arxiv.org/abs/2611.32327
-- Código (GitHub): https://github.com/fjktkm/flowvecfont
-- VAE asociado: https://huggingface.co/fjktkm/flowvecfont-vae
-- Google Fonts (commit de entrenamiento): https://github.com/google/fonts/tree/47d54ca1ebb14fd864695f1d39dc734f39017c33
-- Documentación de `uv`: https://docs.astral.sh/uv/
-- CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli
+- Project page: https://flowvecfont.fjktkm.com/
+- arXiv: https://arxiv.org/abs/2611.32327
+- GitHub: https://github.com/fjktkm/flowvecfont
+- TorchFont: https://github.com/torchfont/torchfont
+- FVF-VAE: https://huggingface.co/fjktkm/flowvecfont-vae
+- Google Fonts (dataset, commit fijado): https://github.com/google/fonts/tree/47d54ca1ebb14fd864695f1d39dc734f39017c33

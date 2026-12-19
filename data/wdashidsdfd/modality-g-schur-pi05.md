@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Modality-G-Schur-Pi05 es un artefacto de investigacion publicado por el usuario wdashidsdfd que empaqueta una variante comprimida del modelo vision-language-action (VLA) pi0.5, denominada Bal12-K4 (12 capas, flujo de 4 pasos, aproximadamente 4,2 GB), junto con un conjunto de parches precalculados que implementan una tecnica de tolerancia a fallos de sensores basada en el complemento de Schur. El objetivo declarado es permitir que un VLA de robotica siga operando cuando una camara falla (negro total, oclusion, ruido, desalineacion de posicion) sin reentrenar ni hacer retropropagacion, aplicando una correccion en espacio latente de forma casi instantanea.
+Modality-G-Schur-Pi05 es un conjunto de pesos y utilidades de investigacion para el modelo de vision-lenguaje-accion (VLA) π0.5, orientado a tolerancia a fallos de sensores en robotica. Lo publica el usuario wdashidsdfd en Hugging Face bajo licencia Apache 2.0, con un repositorio de 7,6 GB que incluye un modelo base de 12 capas (`Bal12-K4`, ~4,2 GB), siete parches precalculados en formato `.pt` y codigo de evaluacion en PyTorch.
 
-La propuesta tecnica se apoya en un calculo en coma flotante de doble precision (Float64) del complemento de Schur sobre las representaciones multimodales, con un envoltorio de punteros reversible que permite montar y desmontar el parche en menos de 0,1 ms y revertir a un estado identico al original (delta = 0,0). El autor reporta resultados de exito en bucle cerrado fisico sobre los cuatro conjuntos de LIBERO (spatial, object, goal y libero_10), comparando contra el modelo sin defensa, contra baselines de enmascaramiento de imagen y contra ajuste fino con LoRA.
+El problema que aborda es la degradacion del rendimiento de un VLA cuando sensores de camara fallan durante la ejecucion (pantalla negra, ruido MIPI, oclusion parcial) o cuando se remapean sensores/actuadores. La propuesta es un metodo de reconstruccion de pesos en forma cerrada basado en el complemento de Schur generalizado (G-Schur), sin retropropagacion ni muestras de entrenamiento con fallos: se precalculan regresores de prefijo entre vistas y parches de pesos a partir de fotogramas de calibracion normales, y el fallo se gestiona mediante un cambio de puntero en lectura de `0,068 ms` con rollback exacto de `0,053 ms`.
 
-Es relevante ahora porque aborda un problema practico poco tratado en la literatura VLA: la robustez ante fallos de sensor en tiempo de despliegue, sin coste de reentrenamiento. No obstante, se trata de un repositorio con cero descargas y cero likes, sin publicacion revisada por pares asociada, por lo que sus cifras deben tratarse como resultados autoinformados por el autor y pendientes de replicacion independiente.
+Es relevante porque demuestra que la tolerancia a fallos puede obtenerse sin reentrenamiento, con latencias de conmutacion por debajo del milisegundo y sin degradar el rendimiento cuando el sensor se recupera. Los resultados se reportan sobre la suite de simulacion LIBERO (40 tareas, 200 episodios, semilla 42).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en pi0.5 (vision-language-action), variante comprimida Bal12-K4 de 12 capas con flujo de 4 pasos; parches de tolerancia a fallos mediante complemento de Schur |
-| Parametros totales | no disponible (el autor solo indica tamano en disco: ~4,2 GB para Bal12-K4) |
-| Parametros activos | no disponible (no se describe como MoE) |
+| Arquitectura | VLA π0.5 (modelo base `Bal12-K4` de 12 capas; variante oficial de 18 capas) con parches de pesos G-Schur |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones de inferencia) |
-| Idiomas soportados | no disponible (modelo de robotica; el texto de instrucciones se procesa con el tokenizador PaliGemma, pero no se declaran idiomas) |
+| Tipos de cuantizacion | no disponible (los artefactos se distribuyen en safetensors y `.pt` sin cuantizar) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo) y .pt (parches precalculados de PyTorch) |
+| Formato de pesos | safetensors (modelo base) y `.pt` (parches precalculados) |
+| Libreria | PyTorch |
+| Tamano del repositorio | 7,6 GB |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es pi0.5, un VLA que combina un codificador visual y de lenguaje (tokenizador PaliGemma, `google/paligemma-3b-pt-224`) con una politica de accion basada en flow matching de 4 pasos. La variante empaquetada, Bal12-K4, reduce la profundidad a 12 capas y se distribuye comprimida junto con preprocesador y posprocesador de politica en formato safetensors. El repositorio incluye tambien referencias a la version oficial de 18 capas de pi0.5, sobre la que se aplican algunos de los parches.
+El repositorio no entrena un modelo nuevo: parte de π0.5, un VLA que combina un codificador visual (se menciona SigLIP) con un modelo de lenguaje para generar acciones, y le aplica una capa de tolerancia a fallos denominada Modality-G-Schur. El componente `Bal12-K4` es una variante de 12 capas (~4,2 GB) y se referencia tambien una variante oficial de 18 capas. El metodo se describe como 100 % sin retropropagacion y sin muestras de entrenamiento con fallos: a partir de fotogramas de calibracion normales de las dos camaras (2.000 fotogramas para 12L, 800 para 18L) se ajusta en forma cerrada un regresor de prefijo entre vistas y se calculan parches de pesos mediante un complemento de Schur generalizado con preservacion de varianza (VP-Schur) y un esquema en cascada.
 
-La innovacion principal no esta en el entrenamiento del VLA, sino en el mecanismo de correccion en inferencia: se calcula un complemento de Schur en Float64 sobre las modalidades disponibles para reconstruir de forma cerrada la contribucion de la modalidad danada, con una variante analitica (VP-Schur) y una cascada por capas (hasta 13 relevos) mas una extension multi-escala (MS-Patch-GSchur). El autor afirma explicitamente que no hay retropropagacion ni trayectorias de entrenamiento con fallos: los parches se ajustan en forma cerrada a partir de un conjunto de calibracion normal. No se documentan en la informacion disponible el numero de tokens de entrenamiento del VLA base, la composicion del dataset ni si hubo RLHF o DPO.
+La conmutacion en tiempo de ejecucion es un cambio de puntero de solo lectura: `0,068 ms` para activar el parche y `0,053 ms` para revertir con error nulo (`Δ = 0.0`). El repositorio incluye modulos `modality_gschur.py` (OAS-Schur, VP-Schur analitico y puntero reversible) y `modality_gschur_v2.py` (G-Schur en cascada, regresion de prefijo entre vistas y completado de oclusion multiescala), ademas de inyectores deterministas de fallos y scripts de evaluacion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Control robotico visuomotor en tareas de manipulacion de LIBERO (spatial, object, goal y libero_10).
-- Tolerancia a fallos de sensor en tiempo de inferencia: negro total de camara de muneca, negro total de camara principal, oclusion central al 50 %, manchas y desviacion de color fuera de distribucion.
-- Conmutacion en caliente (hot-swap) de parches con latencia reportada inferior a 0,1 ms y rollback reversible con delta = 0,0.
-- Deteccion no supervisada de fallos mediante un watchdog descrito en el repositorio.
-- Control ciego de un solo brazo cuando la camara principal falla.
-- Adaptacion a cambios de configuracion fisica: pinza nueva con inversion 5x y montaje mano-ojo invertido 180 grados.
-- Manejo conjunto de fallos multimodales (por ejemplo, camara de muneca con ruido mas deriva de pose 6D).
-- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito.
+- Control robotico de vision-lenguaje-accion en tareas de manipulacion de LIBERO (40 tareas evaluadas).
+- Tolerancia a fallos de sensores: pantalla negra del sensor de muneca o de la camara principal, ruido MIPI y oclusion parcial del 50 %.
+- Conmutacion dinamica de parche en mitad de episodio con rollback exacto al recuperarse la senal.
+- Remapeo de sensores y actuadores: pinza invertida 5x y rotacion de camara de 180 grados, con `State R² = 96,2 %`.
+- Funcionamiento con fotogramas de calibracion normales, sin reentrenamiento ni datos de fallo.
+- Evaluacion reproducible mediante `quick_reproduce.py` sobre MuJoCo/LIBERO.
+- No se declaran capacidades de generacion de texto general, codigo, matematicas, tool calling, agentes ni multilingue.
 
 ## Casos de uso
 
-- Despliegue de manipulacion robotica en produccion con camaras propensas a fallos: el parche `bal12k4_wrist_blackout_m64.pt` se monta en menos de 0,1 ms cuando el watchdog detecta negro en la camara de muneca, manteniendo el bucle de control sin reiniciar el modelo.
-- Recuperacion tras desconexion intermitente de sensor: el escenario de fallo dinamico en el intervalo [40,140) con reconexion posterior usa el mismo parche y reporta 89,5 % de exito frente al 16 % sin defensa, adecuado para robots con cableado expuesto a vibracion.
-- Operacion con oclusion parcial de la camara principal: el parche `bal12k4_main_occlude50_mspatch.pt` corrige la representacion cuando un operario o un objeto tapa el centro de la vista, con 88,5 % reportado en LIBERO.
-- Reutilizacion de una politica entrenada con una pinza concreta en un efector nuevo: el parche `bal12k4_cross_emb_gripper_rot180.pt` compensa la inversion y el montaje invertido sin reentrenar, util en laboratorios que cambian de hardware con frecuencia.
-- Investigacion en tolerancia a fallos para VLA: el repositorio incluye inyectores deterministas de fallos (`fault_injectors.py`) y scripts de evaluacion, lo que permite reproducir y comparar metodos de robustez sobre LIBERO.
-- Validacion de robustez antes de un despliegue real: el script `eval_dynamic_failover.py` permite medir la tasa de exito bajo fallos inyectados y el coste de conmutacion antes de llevar la politica a un robot fisico.
-- Sustitucion de ajuste fino con LoRA cuando no hay presupuesto de entrenamiento: el autor compara su metodo cerrado contra LoRA y LoRA destilado, lo que sirve como referencia para decidir si merece la pena el coste de reentrenamiento.
+- Robotica de manipulacion con camaras propensas a fallos: el modelo mantiene la politica activa cuando el sensor de muneca deja de dar imagen, pasando de `0,00 %` a `70,50 %` de exito en LIBERO con el parche `bal12k4_wrist_blackout_m256.pt`.
+- Recuperacion tras fallo transitorio en mitad de episodio: con el watchdog y el parche `bal12k4_wrist_blackout_m64.pt` se pasa de `16,00 %` a `89,50 %` en el escenario de pantalla negra entre los pasos 40 y 140, con rollback sin perdida al volver la senal.
+- Tolerancia a ruido de interfaz de camara: el escenario de ruido MIPI alcanza `88,50 %` frente a `35,00 %` de la linea base sin parche.
+- Oclusion parcial de la camara principal: con el parche `bal12k4_main_occlude50_mspatch.pt` sobre el modelo oficial de 18 capas se obtiene `93,50 %`, cerca del limite limpio de `94,9 %`.
+- Reconfiguracion de hardware sin reentrenar: el parche `bal12k4_cross_emb_gripper_rot180.pt` permite operar con pinza invertida y camara girada 180 grados, subiendo de `3,50 %` a `62,00 %`.
+- Validacion en simulacion antes de desplegar en un robot real: los scripts `eval_dynamic_failover.py` y `eval_cross_embodiment.py` permiten medir la tasa de exito con inyeccion determinista de fallos.
+- Investigacion sobre tolerancia a fallos en VLA: el repositorio sirve como referencia reproducible para comparar metodos de parcheo de pesos frente a LoRA o enmascarado.
 
 ## Benchmarks y rendimiento
 
-Resultados autoinformados por el autor en bucle cerrado fisico sobre LIBERO (MuJoCo, `MUJOCO_GL=egl`, 40 tareas, seed 42). No hay verificacion independiente disponible.
+Resultados reportados en la model card sobre LIBERO (40 tareas, 200 episodios, semilla 42, modo eager):
 
-| Escenario | Modelo base | Sin defensa | Mejor baseline cero-entrenamiento | Modality-G-Schur | Mejora |
+| Escenario de fallo | Calibracion | Linea base sin parche | LoRA (400 pasos) | Modality-G-Schur | Conmutacion / rollback |
 |---|---|---|---|---|---|
-| Fallo dinamico [40,140) con reconexion | Bal12-K4 | 16,00 % | 43,00 % | 89,50 % | +73,5 pp |
-| Camara de muneca en negro | Bal12-K4 | 0,00 % | 4,50-7,00 % | 70,50 % (M=256) / 69,50 % (M=64) | +63,5 pp |
-| Camara de muneca en negro (400 episodios) | Bal12-K4 | 0,00 % | 4,50 % | 63,50 % | +56,5 pp |
-| Camara de muneca en negro | pi0.5 oficial 18L | 0,00 % | 12,00 % | 58,00 % | +46,0 pp |
-| Camara principal en negro | Bal12-K4 | 17,00 % | 19,50 % | 79,50 % | +60,0 pp |
-| Camara principal en negro | pi0.5 oficial 18L | no disponible | no disponible | 76,50 % | no disponible |
-| Oclusion central 50 % | pi0.5 oficial 18L | 61,50 % | no disponible | 93,50 % | +32,0 pp |
-| Oclusion central 50 % | Bal12-K4 | 33,00 % | no disponible | 88,50 % | +55,5 pp |
-| Mancha fuerte mas desviacion de color OOD | Bal12-K4 | 27,00 % | no disponible | 84,50 % | +57,5 pp |
-| Pinza nueva 5x invertida y mano-ojo a 180 grados | Bal12-K4 | 3,50 % | no disponible | 62,00 % | +58,5 pp |
-| Muneca con ruido mas deriva de pose 6D | Bal12-K4 | 2,50 % | no disponible | 64,50 % | +62,0 pp |
+| Pantalla negra en episodio `[40, 140)` y recuperacion | 12L, 2.000 fotogramas | 16,00 % / 43,00 % | no disponible | 89,50 % (179/200) | 0,068 / 0,053 ms, `Δ = 0.0` |
+| Ruido MIPI en episodio `[40, 140)` y recuperacion | 12L, 2.000 fotogramas | 35,00 % | no disponible | 88,50 % (pantalla negra permanente: 77,50 %) | 0,072 / 0,061 ms, `Δ = 0.0` |
+| Pantalla negra estatica de muneca desde el paso 0 | 12L, 2.000 fotogramas | 0,00 % / 4,50 % / 7,00 % | 24,50 % / 36,50 % | 70,50 % (M=256) / 69,50 % (M=64) | 0,047 ms, `Δ = 0.0` |
+| Pantalla negra de muneca / oclusion del 50 % de camara principal | 18L oficial, 800 fotogramas | 12,00 % / 61,50 % | no disponible | 58,00 % / 93,50 % | 0,076 ms, `Δ = 0.0` |
+| Remapeo de pinza 5x y camara girada 180 grados | 12L, 2.000 fotogramas | 3,50 % | no disponible | 62,00 % (17,7x), `State R² = 96,2 %` | 0,046 ms, `Δ = 0.0` |
 
-Latencia de conmutacion reportada: entre 0,042 ms y 0,077 ms segun el parche, con rollback entre 0,042 ms y 0,077 ms. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, dado que el modelo es de robotica y no de lenguaje general.
+Datos adicionales reportados: reduccion del 33,1 % del tiempo total con pantalla negra en episodio (`1.004,7` a `672,1 s`), atribuida a un 40,8 % menos de pasos de simulacion por parada temprana y a un 3,62 % de aceleracion por paso al omitir SigLIP; latencia de paso de `31,14 ms` en el escenario estatico y `30,61 ms` en remapeo (+2,34 %). El watchdog reporta 110.522 fotogramas con 100 % de deteccion. No se han publicado resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el peso del modelo Bal12-K4 ocupa aproximadamente 4,2 GB en disco, por lo que en precision nativa (probablemente bf16/fp32) la VRAM requerida sera superior a esa cifra; el autor no la documenta.
-- GPU recomendadas: no disponible; el autor solo exige una GPU NVIDIA con CUDA 12.x y soporte EGL para MuJoCo.
-- Cabe en GPU de consumo: probablemente si en tarjetas con 8-16 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090), pero es una estimacion a partir del tamano del checkpoint, no un dato confirmado.
-- Opciones de despliegue: el repositorio esta disenado para LeRobot con soporte pi05, LIBERO y MuJoCo; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un VLA de robotica.
-- Latencia y throughput: el autor reporta latencias de conmutacion de parche inferiores a 0,1 ms medidas con `torch.cuda.Event`; no se documenta la latencia por paso de control ni el throughput de inferencia del VLA.
+- VRAM estimada: no disponible de forma explicita; el modelo base `Bal12-K4` ocupa ~4,2 GB en disco y el repositorio completo 7,6 GB, por lo que la inferencia en precision de entrenamiento requiere mas memoria que el peso en disco.
+- GPU recomendadas: no disponible; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada; el tamano de pesos (~4,2 GB) es compatible con GPUs de 8-12 GB en precision reducida, pero no hay cifras publicadas.
+- Despliegue: el flujo documentado es PyTorch con MuJoCo/LIBERO (`MUJOCO_GL=egl`) y scripts propios (`quick_reproduce.py`, `eval_dynamic_failover.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: `31,14 ms` por paso en el escenario de pantalla negra estatica y `30,61 ms` en remapeo; conmutacion de parche en `0,046-0,076 ms` y rollback en `0,053-0,061 ms`.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en LIBERO | Licencia | Disponibilidad |
+| Modelo | Enfoque | Parametros | Contexto | Rendimiento en LIBERO con fallo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Modality-G-Schur-Pi05 (Bal12-K4) | VLA pi0.5 comprimido con parches de tolerancia a fallos | no disponible (checkpoint ~4,2 GB) | no disponible | 89,5 % en fallo dinamico; 70,5 % en negro de muneca (autoinformado) | Apache 2.0 | Hugging Face, 0 descargas |
-| pi0.5 oficial 18L | VLA | no disponible | no disponible | 58,0 % en negro de muneca con parche; 93,5 % en oclusion 50 % (autoinformado) | no disponible en esta ficha | Referenciado por el autor |
-| Baseline de enmascaramiento de imagen | Defensa simple sobre el mismo VLA | no aplica | no aplica | 4,5-43 % segun escenario | no aplica | Implementado en el repositorio |
-| Ajuste fino con LoRA / Distill-LoRA | Reentrenamiento ligero sobre el mismo VLA | no disponible | no disponible | 24,5-36,5 % en negro de muneca | no aplica | Implementado en el repositorio |
+| Modality-G-Schur-Pi05 | Parches de pesos G-Schur en tiempo de ejecucion | no disponible | no disponible | 70,50 % con pantalla negra estatica; 89,50 % con fallo transitorio | Apache 2.0 | Hugging Face |
+| π0.5 oficial (18L) | VLA sin capa de tolerancia a fallos | no disponible | no disponible | 12,00 % / 61,50 % segun escenario | no disponible | Referenciado en la model card |
+| LoRA (400 pasos) sobre π0.5 | Ajuste fino con datos de fallo | no disponible | no disponible | 24,50 % / 36,50 % | no disponible | Referenciado en la model card |
+| Enmascarado / linea base sin parche | Enmascarado de entrada | no disponible | no disponible | 0,00 %-16,00 % segun escenario | no disponible | Referenciado en la model card |
 
-No se dispone de comparacion con otros VLA publicos (por ejemplo OpenVLA o RDT) en la informacion proporcionada.
+La comparativa se limita a las lineas base incluidas en la propia model card; no hay datos de otros VLA de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados son autoinformados por el autor; no hay publicacion revisada por pares, replicacion independiente ni descargas que permitan inferir validacion externa.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que reduce la confianza en la reproducibilidad.
-- Los parches estan especializados por escenario de fallo y por variante de modelo (Bal12-K4 frente a pi0.5 18L oficial); aplicar un parche a un modelo distinto al previsto puede degradar el rendimiento.
-- El metodo requiere un conjunto de calibracion normal y un watchdog para detectar el fallo; no se documenta el comportamiento ante fallos no contemplados (por ejemplo, camaras que devuelven imagenes validas pero incorrectas).
-- Las cifras de exito se miden en simulacion MuJoCo/LIBERO, no en un robot fisico real; la transferencia al mundo real no esta demostrada.
-- No se documentan sesgos, comportamiento multilingue ni riesgos de alucinacion textual, dado que el modelo es de accion robotica y no de generacion de lenguaje.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de un artefacto de investigacion sin garantias, su uso en produccion requiere validacion propia.
-- El modelo depende de la version de LeRobot con soporte pi05 y de LIBERO; cambios de version pueden romper la reproducibilidad.
+- El alcance es el mismo dominio de tarea de despliegue: el autor declara explicitamente que no se afirma generalizacion fuera de dominio (OOD) a tareas no vistas.
+- Los parches se ajustan con fotogramas de calibracion normales de la tarea concreta; cambiar de tarea o de configuracion de camaras exige recalcularlos.
+- Los resultados provienen de simulacion (LIBERO/MuJoCo) con 200 episodios y una unica semilla (42); no hay validacion en robot real ni intervalos de confianza.
+- No se publican datos de parametros, contexto, cuantizacion ni idiomas, lo que dificulta la comparacion con otros VLA.
+- Repositorio con 0 descargas y 2 likes en el momento de la consulta, creado el 13 de diciembre de 2026: no hay evidencia de uso externo ni de revision independiente.
+- Algunos resultados de la model card son parciales y no se aclaran todas las combinaciones de escenario, calibracion y parche.
+- Licencia Apache 2.0 permite uso comercial, pero las dependencias del modelo base π0.5 y de LIBERO/MuJoCo pueden tener condiciones propias que deben revisarse.
+- Los parches son ficheros `.pt` que requieren confianza en su origen; cargarlos implica ejecutar codigo de deserializacion de PyTorch.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wdashidsdfd/Modality-G-Schur-Pi05
-- Video de demostracion: https://huggingface.co/wdashidsdfd/Modality-G-Schur-Pi05/resolve/main/demo/modality_gschur_demo.mp4
-- Repositorio de LeRobot (dependencia declarada): no disponible en la informacion proporcionada
-- Repositorio de LIBERO (dependencia declarada): no disponible en la informacion proporcionada
-- Tokenizador PaliGemma: https://huggingface.co/google/paligemma-3b-pt-224
-- Paper o blog tecnico asociado: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/wdashidsdfd/Modality-G-Schur-Pi05
+- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos externos.

@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "myjellylabs/Helios-Meridian-27B-super-think",
+  "slug": "myjellylabs-helios-meridian-27b-super-think",
+  "author": "myjellylabs",
+  "url": "https://huggingface.co/myjellylabs/Helios-Meridian-27B-super-think",
+  "created_at": "2026-12-19T02:58:30.000Z",
+  "updated_at": "2026-12-19T06:06:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "helios-meridian",
+    "myjellylabs",
+    "27b",
+    "bf16",
+    "reasoning",
+    "thinking",
+    "deep-reasoning",
+    "coding",
+    "agentic",
+    "fast",
+    "text-generation",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 27781427952,
+  "parameters_human": "27.78B",
+  "storage_bytes": 55575816096,
+  "storage_human": "55.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Supermarchés Lidl à Paris - Votre supermarché à proximité",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/paris/",
+      "snippet": "Trouver un supermarché Lidl à Paris. et découvrez toutes nos offres de la semaine et nos catalogues"
+    },
+    {
+      "title": "Supermarchés Lidl en France",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
+      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
+    },
+    {
+      "title": "Lidl à Paris (75) : 19 magasins, adresses & horaires | supermarche.com",
+      "url": "https://supermarche.com/enseignes/lidl/paris-75",
+      "snippet": "19 magasins Lidl à Paris, Paris. Adresses, horaires d'ouverture, accès, géolocalisation."
+    }
+  ]
+}

@@ -2,121 +2,134 @@
 
 ## Resumen
 
-Pathumma-llm-text-qwen4-35b-a3b-4.1.0-FP8 es una build en cuantizacion FP8 del modelo Pathumma 4.1.0, desarrollado por NECTEC (Tailandia) sobre el modelo base Qwen/Qwen4-35B-A3B. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) orientado al idioma tailandes, con soporte tambien de ingles, que incorpora dos modificaciones sobre el modelo original: una reparacion del cabezal de salida (lm_head) mediante Wisp para evitar la fuga de caracteres de alfabetos extranjeros (especialmente chino) en respuestas en tailandes, y un fine-tune ligero con LoRA orientado a mejorar el tool calling. Ambas modificaciones estan fusionadas en los pesos, sin adaptadores separados.
+Pathumma-llm-text-qwen4-35b-a3b-4.1.0-FP8 es una compilación en FP8 del modelo Pathumma 4.1.0, un modelo de lenguaje tailandés desarrollado por NECTEC (National Electronics and Computer Technology Center, Tailandia) sobre la base de Qwen/Qwen4-35B-A3B. El modelo está pensado para generar texto en tailandés con calidad nativa, reparando la fuga de caracteres de otros alfabetos (especialmente chino) que presentaba el modelo base, y mejorando el soporte de tool calling mediante un ajuste LoRA ligero.
 
-La relevancia de esta version FP8 es practica: reduce el peso en disco de 114 GB (BF16) a 60 GB, lo que permite desplegarlo en vLLM sobre GPUs con menos memoria. La cuantizacion se aplica unicamente a los pesos de expertos y a los embeddings n-gram, tomados directamente de la release oficial FP8 de Qwen, mientras que el resto de tensores (incluido el lm_head modificado) permanecen en BF16. El modelo esta etiquetado como image-text-to-text, conserva la torre de vision del base y soporta modo de razonamiento (thinking) activado por defecto.
+La arquitectura es un transformer MoE (Mixture of Experts) con 35B parámetros totales y A3B indica 3B parámetros activos por token. Esta versión FP8 reduce el tamaño en disco de 114 GB (BF16) a 60 GB, lo que permite desplegarlo en vLLM con dos GPU RTX PRO 6000 Blackwell y alcanzar hasta 1.463 tokens/s con 16 peticiones concurrentes.
+
+Es relevante porque combina un modelo MoE grande con una ventana de contexto amplia y soporte de razonamiento (thinking mode) con una licencia permisiva (Apache-2.0), y porque demuestra que la cuantización FP8 de los expertos puede aplicarse sin re-cuantizar el resto de pesos, manteniendo la precisión del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con torre de vision y modulo MTP |
-| Parametros totales | 56.823.261.843 (metadatos del Hub) |
-| Parametros activos | no disponible (el nombre del modelo indica 35B-A3B, pero no se detalla el numero exacto de parametros activos) |
+| Arquitectura | Transformer MoE (qwen4_moe), con MTP (multi-token prediction) y torre de visión |
+| Parametros totales | 56.823.261.843 (56,8B) |
+| Parametros activos | 3B (indicado por "A3B" en el nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (F8_E4M3) en expertos y embeddings n-gram; BF16 en el resto |
-| Idiomas soportados | Tailandes (th) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), compatible con vLLM |
+| Tipos de cuantizacion | FP8 (E4M3) para expertos y n-gram embeddings; BF16 para el resto |
+| Idiomas soportados | Tailandés (th), inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
+| Pipeline | image-text-to-text |
+| Tamano en disco | 60,2 GB (frente a 114 GB en BF16) |
+| Modelo base | nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0 |
+| Libreria | transformers, compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B, incluyendo pesos de expertos, embeddings n-gram, torre de vision y modulo MTP (multi-token prediction), que permanecen sin cambios respecto al base. Sobre esa base, Pathumma 4.1.0 aplica dos modificaciones fusionadas en los pesos: un editado del cabezal de salida (lm_head.weight) mediante Wisp, tomado de 9meo/Qwen4-35B-A3B-TH-FP8, manteniendo las filas de letras ASCII individuales en sus valores originales; y un fine-tune LoRA de rank 16, alpha 32, learning rate 5e-5, 1 epoca sobre 33.054 conversaciones, fusionado con fuerza 0.5. En total cambian 595 tensores respecto a la release oficial FP8 (lm_head y 594 adicionales).
+El modelo se construye sobre Qwen/Qwen4-35B-A3B, un transformer MoE con 35B parámetros totales y 3B activos. Pathumma 4.1.0 introduce dos cambios fusionados en los pesos (sin adaptadores separados):
 
-La build FP8 combina los tensores de expertos y embeddings n-gram (F8_E4M3 y sus escalas) de Qwen/Qwen4-35B-A3B-FP8 (revision 96ea0a8503cae69ab63ba4710bce595e50d2998e) con el resto de tensores en BF16 de Pathumma 4.1.0 (revision 7152ee4443b4848432fb536c858964d1fc1ac2ad). Durante la construccion se verificaron los 64.361 tensores: el error relativo maximo tras dequantizar los tensores FP8 frente al BF16 original fue del 2,68%, consistente con el redondeo normal de FP8. El fichero tiktoken.model proviene de la release FP8 oficial y contiene los mismos tokens que el original, difiriendo solo en finales de linea.
+1. **Reparación de la cabeza de salida (`lm_head`)**: una edición mediante "weight-space programming" (Wisp) que evita que caracteres de alfabetos extranjeros (chino, etc.) se filtren en las respuestas en tailandés. La cabeza proviene de 9meo/Qwen4-35B-A3B-TH-FP8, manteniendo las filas de letras ASCII simples en sus valores del modelo base.
+2. **Ajuste LoRA ligero**: rango 16, alpha 32, tasa de aprendizaje 5e-5, 1 época, 33.054 conversaciones, fusionado con fuerza 0,5. Mejora principalmente el tool calling sin degradar las capacidades del modelo base.
+
+Los pesos de expertos, la torre de visión, los n-gram embeddings y el módulo MTP (multi-token prediction) son los del modelo base Qwen4-35B-A3B. La compilación FP8 combina los expertos y n-gram embeddings cuantizados del release oficial Qwen/Qwen4-35B-A3B-FP8 con el resto de pesos en BF16 de Pathumma 4.1.0. Solo 595 tensores BF16 difieren del release oficial FP8 (entre ellos `lm_head.weight`), y el error relativo máximo tras des-cuantizar los tensores FP8 es del 2,68%, propio del redondeo FP8.
+
+El módulo MTP permite decodificación especulativa (speculative decoding) con una tasa de aceptación del borrador del 60-66%.
 
 ## Capacidades
 
-- Generacion de texto en tailandes e ingles, con reparacion del cabezal de salida que reduce la fuga de caracteres chinos y de otros alfabetos en respuestas en tailandes.
-- Modo de razonamiento (thinking) activado por defecto, desactivable por peticion mediante `chat_template_kwargs` con `enable_thinking: false`.
-- Tool calling / function calling mejorado mediante el fine-tune LoRA, con parser dedicado en vLLM (`--tool-call-parser qwen4`, `--enable-auto-tool-choice`).
-- Capacidades multimodales de entrada imagen-texto, heredadas de la torre de vision del modelo base.
-- Decodificacion especulativa mediante el modulo MTP (multi-token prediction), con aceptacion de borradores del 60-66% en las pruebas realizadas.
-- Razonamiento matematico y resolucion de problemas (evaluado en MATH-500 en tailandes e ingles).
-- Seguimiento de instrucciones (IFEval) en ambos idiomas.
-- Capacidades de conocimiento academico en tailandes (ThaiExam) y evaluacion general en tailandes (OpenThaiEval).
+- Generación de texto en tailandés e inglés con alta fidelidad, sin fuga de caracteres de otros alfabetos (0 caracteres extranjeros en 36 respuestas tailandesas con thinking activado).
+- Razonamiento con modo "thinking" activado por defecto; se puede desactivar por petición con `"chat_template_kwargs": {"enable_thinking": false}`.
+- Tool calling / function calling mejorado mediante LoRA; soporte de `--tool-call-parser qwen4` y `--enable-auto-tool-choice` en vLLM.
+- Capacidad de visión (pipeline image-text-to-text; torre de visión del modelo base).
+- Razonamiento matemático (MATH-500 en tailandés e inglés).
+- Instrucciones complejas (IFEval en tailandés e inglés).
+- Evaluación de exámenes nacionales tailandeses (ThaiExam, OpenThaiEval).
+- Capacidades multilingües limitadas a tailandés e inglés.
 
 ## Casos de uso
 
-- Atencion al cliente en tailandes: el modelo puede gestionar conversaciones multi-turno en tailandes con salida limpia (98,8% de salida tailandesa limpia en thinking off), evitando la mezcla de caracteres chinos que afecta a modelos base sin reparar.
-- Asistentes con tool calling en produccion: el fine-tune LoRA eleva BFCL v3 a 79,9 (thinking off) y 80,6 (thinking on), lo que lo hace adecuado para agentes que invocan APIs y funciones en flujos empresariales tailandeses.
-- Procesamiento de documentos con imagenes: al conservar la torre de vision del base, puede responder preguntas sobre imagenes y texto combinados, util en digitalizacion de formularios y documentos tailandeses.
-- Tutoria y resolucion de problemas matematicos: con 93,0 en MATH-500 en ingles y 81,8 en tailandes (thinking off), es util en plataformas educativas bilingues.
-- Evaluacion academica y preparacion de examenes en tailandes: con 77,7 en ThaiExam en modo thinking, puede apoyar simulacros y explicaciones de materias del curriculo tailandes.
-- Despliegue de bajo coste en vLLM: la build FP8 de 60 GB permite servir el modelo en dos GPUs RTX PRO 6000 Blackwell con data-parallel 2, alcanzando 186 tokens/s en peticion unica y 1.463 tokens/s con 16 peticiones concurrentes.
-- Generacion de codigo y texto tecnico bilingue: el soporte de ingles e IFEval de 80,7 (thinking off) permite usarlo en tareas de generacion de texto estructurado y codigo en entornos mixtos tailandes-ingles.
+- **Atención al cliente en tailandés**: el modelo gestiona conversaciones multi-turno en tailandés con tool calling para consultar sistemas internos (pedidos, reservas), gracias a la mejora específica de tool calling y a la reparación de la cabeza de salida que evita respuestas contaminadas con caracteres chinos.
+- **Generación de código y automatización con agentes**: el soporte de function calling (BFCL v3 con 79,9% en thinking off) permite integrarlo en pipelines de agentes que ejecutan herramientas y APIs en entornos bilingües tailandés/inglés.
+- **Educación y exámenes**: con un 83,52% de precisión en exámenes nacionales tailandeses (thinking on), es adecuado para tutores automáticos y sistemas de evaluación formativa en tailandés.
+- **Análisis de documentos con imágenes**: el pipeline image-text-to-text permite extraer información de capturas, formularios o documentos escaneados y responder preguntas sobre ellos en tailandés.
+- **Razonamiento matemático bilingüe**: MATH-500 con 93,0% en inglés y 81,8% en tailandés (thinking off) lo hace útil para asistentes de resolución de problemas matemáticos en contextos educativos tailandeses.
+- **Despliegue de alto rendimiento en producción**: con vLLM, decodificación especulativa MTP y caché KV en FP8, alcanza 1.463 tokens/s con 16 peticiones concurrentes en dos RTX PRO 6000 Blackwell, adecuado para servicios de chat con alta concurrencia.
+- **Generación de contenido en tailandés**: la métrica de "Thai-ness" (85,4% en thinking off) y la limpieza de salida (98,8%) lo hacen apto para redacción de textos nativos en tailandés sin contaminación de otros alfabetos.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes fueron medidos por los autores de Pathumma sobre el modelo BF16 original con Transformers, no sobre esta build FP8. Todos los valores son porcentajes; en negrita el mejor de cada fila. "Base + head" es el modelo base solo con la reparacion del cabezal tailandes; "OpenThai 2.2" es iapp/OpenThai2.2-Qwen4-35b-a3b.
+Resultados medidos en esta compilación FP8 con vLLM (dos RTX PRO 6000 Blackwell, `--data-parallel-size 2`, MTP y caché KV FP8):
 
-Thinking off (greedy):
+| Metrica | Resultado |
+|---|---|
+| Petición única | 186 tokens/s |
+| 16 peticiones concurrentes | 1.463 tokens/s en total |
+| Aceptación del borrador MTP | 60-66% |
+| Caracteres extranjeros en 36 respuestas tailandesas (thinking on) | 0 |
+
+Precisión y fuga de caracteres en esta compilación FP8:
+
+| Metrica | Thinking off | Thinking on |
+|---|---:|---:|
+| OpenThaiEval (1.150 items) | 82,99% | 85,65% |
+| OpenThaiEval, exámenes nacionales tailandeses (443 items) | 79,31% | 83,52% |
+| Respuestas OpenThaiEval con fuga de alfabeto extranjero | 0 / 3.450 | 0 / 1.150 |
+| Respuestas MT-Bench-Thai con caracteres extranjeros | 3 / 546 | 1 / 182 |
+
+Evaluación del modelo BF16 original (medida por los autores de Pathumma con Transformers, no re-ejecutada en esta compilación FP8). Thinking off (greedy):
 
 | Benchmark | Items | Base | Base + head | OpenThai 2.2 | Pathumma 4.1.0 |
 |---|---:|---:|---:|---:|---:|
 | Thai-ness (held-out) | 635 | 84,7 | 84,6 | **87,9** | 85,4 |
 | ThaiExam | 565 | 69,0 | 67,8 | **71,3** | 67,4 |
 | OpenThaiEval | 1.150 | 76,6 | 76,6 | 78,2 | **78,5** |
-| IFEval, tailandes | 215 | 70,2 | 70,7 | 67,4 | **71,2** |
-| IFEval, ingles | 541 | **81,6** | 79,0 | 75,9 | 80,7 |
-| MATH-500, tailandes | 500 | 82,0 | 80,6 | **83,0** | 81,8 |
-| MATH-500, ingles | 500 | 91,2 | 92,2 | 92,2 | **93,0** |
-| Clean Thai output | 500 | 57,2 | 98,2 | 98,0 | **98,8** |
+| IFEval, tailandés | 215 | 70,2 | 70,7 | 67,4 | **71,2** |
+| IFEval, inglés | 541 | **81,6** | 79,0 | 75,9 | 80,7 |
+| MATH-500, tailandés | 500 | 82,0 | 80,6 | **83,0** | 81,8 |
+| MATH-500, inglés | 500 | 91,2 | 92,2 | 92,2 | **93,0** |
+| Salida tailandesa limpia | 500 | 57,2 | 98,2 | 98,0 | **98,8** |
 | BFCL v3 (tool calling) | 3.641 | 75,3 | 75,3 | 76,5 | **79,9** |
 | **Media** | | 76,4 | 80,6 | 81,2 | **81,9** |
 
-Thinking on (temperature 1.0, top_p 0.95, top_k 20):
-
-| Benchmark | Items | Base | Base + head | OpenThai 2.2 | Pathumma 4.1.0 |
-|---|---:|---:|---:|---:|---:|
-| Thai-ness (held-out) | 635 | 85,0 | **88,3** | 87,9 | 87,1 |
-| ThaiExam | 565 | 73,6 | 76,5 | 73,5 | **77,7** |
-| OpenThaiEval | 1.150 | **85,9** | 85,2 | **85,9** | 85,2 |
-| IFEval, tailandes | 215 | 66,5 | 69,3 | 66,5 | **70,7** |
-| IFEval, ingles | 541 | 77,4 | 76,6 | 74,4 | **79,9** |
-| MATH-500, tailandes | 500 | 76,4 | 76,2 | **78,8** | 76,0 |
-| MATH-500, ingles | 500 | 92,4 | 93,2 | 93,0 | **93,6** |
-| Clean Thai output | 500 | 7,8 | 94,4 | 96,4 | **97,6** |
-| BFCL v3 (tool calling) | 3.641 | 78,6 | 78,8 | 78,8 | **80,6** |
-| **Media** | | 71,5 | 82,1 | 81,7 | **83,2** |
-
-Pruebas de esta build FP8 en vLLM con dos RTX PRO 6000 Blackwell (`--data-parallel-size 2`), decodificacion especulativa MTP y cache KV FP8: 186 tokens/s en peticion unica, 1.463 tokens/s totales con 16 peticiones concurrentes, aceptacion de borradores MTP del 60-66% y 0 caracteres de alfabetos extranjeros en 36 respuestas en tailandes con thinking activado. El autor indica que son comprobaciones pequenas, no un benchmark.
+Los resultados de "thinking on" del modelo BF16 original no están completos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la build FP8 ocupa 60 GB en disco, frente a 114 GB del BF16 original; la VRAM necesaria depende ademas de la cache KV y del contexto, no detallada.
-- GPUs recomendadas: el autor valido el despliegue con dos RTX PRO 6000 Blackwell en data-parallel 2; no se especifican otras configuraciones.
-- Cabe en consumer GPU: no disponible; con 60 GB de pesos, no cabe en GPUs de consumo de 24 GB sin tecnicas adicionales.
-- Opciones de despliegue: vLLM, con el comando indicado por el autor: `vllm serve nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0-FP8 --trust-remote-code --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice --speculative-config '{"method":"mtp","num_speculative_tokens":1}'`. La libreria declarada es transformers.
-- Latencia y throughput: 186 tokens/s en peticion unica y 1.463 tokens/s con 16 peticiones concurrentes en la configuracion de dos RTX PRO 6000 Blackwell con MTP y cache KV FP8; no se publican latencias por token.
+- **VRAM estimada**: el repo ocupa 60,2 GB en FP8; se necesita al menos ~64 GB de VRAM para cargar los pesos, más memoria para la caché KV (que puede ser FP8).
+- **GPU recomendadas**: dos RTX PRO 6000 Blackwell (configuración validada con `--data-parallel-size 2`). También cabe en H100 80 GB, A100 80 GB o configuraciones multi-GPU con 2x RTX 4090 (48 GB) solo si se usa tensor parallelism o se reduce la cuantización adicional.
+- **Consumer GPU**: no cabe en una única GPU consumer de 24 GB (RTX 4090) en FP8; requeriría cuantizaciones adicionales (p. ej., GGUF Q4) no disponibles en esta release.
+- **Opciones de despliegue**: vLLM (validado, con `--trust-remote-code`, `--reasoning-parser qwen4`, `--tool-call-parser qwen4`, `--enable-auto-tool-choice` y `--speculative-config '{"method":"mtp","num_speculative_tokens":1}'`). Compatible con transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: 186 tokens/s en petición única; 1.463 tokens/s con 16 peticiones concurrentes en dos RTX PRO 6000 Blackwell.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pathumma 4.1.0 (BF16) | 56,8B (MoE) | no disponible | 81,9 (thinking off) / 83,2 (thinking on) | Apache 2.0 | Hugging Face |
-| Pathumma 4.1.0-FP8 (este) | 56,8B (MoE) | no disponible | no re-evaluado; pesos FP8 con error maximo 2,68% | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | no disponible | no disponible | 76,4 / 71,5 | no disponible | Hugging Face |
-| OpenThai 2.2 (iapp) | no disponible | no disponible | 81,2 / 81,7 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento (media BF16 thinking off) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Pathumma 4.1.0 (este, FP8) | 35B totales / 3B activos | no disponible | 81,9% (BF16) | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | 76,4% | no disponible en la ficha | Hugging Face |
+| OpenThai 2.2 (iapp/OpenThai2.2-Qwen4-35b-a3b) | 35B / 3B activos | no disponible | 81,2% | no disponible en la ficha | Hugging Face |
+| Qwen4-35B-A3B-FP8 (oficial) | 35B / 3B activos | no disponible | no disponible | no disponible en la ficha | Hugging Face |
 
-La comparativa se limita a los modelos incluidos en la evaluacion del autor; no se dispone de datos de contexto ni de parametros activos de las alternativas.
+Pathumma 4.1.0 supera a OpenThai 2.2 en OpenThaiEval, IFEval tailandés, MATH-500 inglés, limpieza de salida tailandesa y BFCL v3, mientras que OpenThai 2.2 es mejor en Thai-ness, ThaiExam y MATH-500 tailandés. Frente al base Qwen4, la mejora principal es la limpieza de salida tailandesa (57,2% → 98,8%) y el tool calling (75,3% → 79,9%).
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados corresponden al modelo BF16 original medido con Transformers; no se han re-ejecutado sobre esta build FP8, por lo que las cifras de precision de la version cuantizada no estan verificadas.
-- La cuantizacion FP8 introduce un error relativo maximo del 2,68% en los tensores de expertos y embeddings n-gram, que puede afectar ligeramente a la precision en tareas sensibles.
-- El modelo esta orientado a tailandes e ingles; no se declara soporte para otros idiomas y la reparacion del cabezal se centra en evitar caracteres chinos y de otros alfabetos en respuestas en tailandes.
-- El modo thinking esta activado por defecto y aumenta el consumo de tokens; debe desactivarse explicitamente por peticion cuando no se necesite.
-- Los autores advierten que las pruebas de esta build FP8 son comprobaciones pequenas (36 respuestas en tailandes, preguntas simples de imagen, tool calls manuales), no un benchmark.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales del modelo base Qwen4-35B-A3B en la informacion disponible.
-- El modelo conserva la torre de vision del base, pero no se documentan capacidades multimodales detalladas ni evaluaciones especificas de vision.
-- No se dispone de informacion sobre sesgos conocidos, riesgos de alucinacion medidos ni longitud de contexto soportada.
+- Los benchmarks del modelo BF16 original no se re-ejecutaron en esta compilación FP8; los resultados propios de FP8 usan prompts, muestreo y puntuación distintos, por lo que no son directamente comparables.
+- El modelo está especializado en tailandés e inglés; no se garantiza calidad en otros idiomas.
+- La cuantización FP8 introduce un error relativo máximo del 2,68% en los tensores de expertos, lo que puede afectar ligeramente a tareas sensibles a la precisión numérica.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de fidelidad factual en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B y la cabeza de salida de 9meo/Qwen4-35B-A3B-TH-FP8 pueden tener sus propias condiciones; conviene verificarlas antes de producción.
+- El modo thinking está activado por defecto, lo que incrementa el consumo de tokens y la latencia; debe desactivarse explícitamente por petición cuando no se necesite.
+- La longitud de contexto no está documentada en la información disponible.
+- El despliegue requiere vLLM con `--trust-remote-code` y parsers específicos de qwen4; no se ha validado en otros motores de inferencia.
+- El modelo incluye torre de visión y capacidades image-text-to-text, pero solo se ha comprobado manualmente una pregunta de imagen simple; la calidad en visión no está evaluada en profundidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0-FP8
-- Modelo base Pathumma 4.1.0: https://huggingface.co/nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Cabezal tailandes Wisp: https://huggingface.co/9meo/Qwen4-35B-A3B-TH-FP8
-- Modelo comparable OpenThai 2.2: https://huggingface.co/iapp/OpenThai2.2-Qwen4-35b-a3b
+- Hugging Face: https://huggingface.co/nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0-FP8
+- Modelo base BF16: https://huggingface.co/nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Qwen4-35B-A3B-FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Cabeza tailandesa de origen: https://huggingface.co/9meo/Qwen4-35B-A3B-TH-FP8
+- OpenThai 2.2: https://huggingface.co/iapp/OpenThai2.2-Qwen4-35b-a3b

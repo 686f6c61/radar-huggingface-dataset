@@ -2,117 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Gizlang-NV4 es un empaquetado del modelo Qwen3.8-Flash-Next (desarrollado originalmente por Qwen y cuantizado por NVIDIA en formato NVFP4) publicado por el usuario gizai bajo el formato propietario GizStack, pensado para ejecutarse con el motor de inferencia `giz serve` de Gizlang. Se trata de un modelo de lenguaje y vision de arquitectura MoE con 125.000 millones de parametros totales, 6.000 millones activos por token, 512 expertos por capa, una tabla de embeddings de n-gramas con hash de 51.000 millones de parametros y un drafter MTP nativo de 4.000 millones para decodificacion especulativa.
+Qwen3.8-Flash-Next-Gizlang-NV4 es un empaquetado en formato GizStack del modelo Qwen3.8-Flash-Next, realizado por el usuario gizai a partir de los pesos NVFP4 de NVIDIA y de los pesos originales de Qwen. Se trata de un modelo de lenguaje y vision de tipo Mixture-of-Experts (MoE) con 125.000 millones de parametros totales, 6.000 millones activos por token, 512 expertos por capa, una tabla de embeddings de n-gramas con hash de 51.000 millones de parametros y un drafter MTP nativo de 4.000 millones. Su pipeline es image-text-to-text y esta orientado a conversacion, agentes y uso multilingue.
 
-El modelo resuelve el problema de desplegar un MoE de gran tamano en una unica GPU de 96 GB (RTX PRO 6000) manteniendo los pesos 100% residentes en VRAM, o en una RTX 5090 de 32 GB mediante tiering automatico de expertos entre VRAM y RAM del host. Su relevancia radica en que ofrece rendimientos de hasta 255 tok/s en solitario y 1.253 tok/s agregados con 32 peticiones concurrentes en una sola GPU, ademas de soportar tool calling, agentes, MCP y APIs compatibles con OpenAI y Anthropic.
-
-Es importante senalar que este repositorio no es un checkpoint estandar NVFP4, FP8 ni GGUF: vLLM, Transformers y llama.cpp no pueden cargarlo, y requiere el ecosistema `giz` (CLI open source Apache-2.0 y motor `@giz/llm` cerrado pero gratuito para uso comercial).
+El modelo no es un checkpoint estandar: el formato GizStack requiere el motor propietario `@giz/llm` y no puede cargarse con vLLM, Transformers ni llama.cpp. Su interes radica en que permite ejecutar un MoE de 125B en una sola GPU de 96 GB (RTX PRO 6000) con decodificacion especulativa MTP nativa, o incluso en una RTX 5090 de 32 GB mediante tiering automatico de expertos entre VRAM y RAM del host, con velocidades medidas de 255 tok/s en solitario y 1.253 tok/s agregados a 32 hilos en la RTX PRO 6000.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con MTP (Multi-Token Prediction) para decodificacion especulativa; vision-language |
-| Parametros totales | 125B (mas 51B en tabla de embeddings de n-gramas con hash y 4B en drafter MTP nativo) |
-| Parametros activos | 6B por token, con 512 expertos por capa |
-| Longitud de contexto | Configurable en despliegue: hasta 65.536 tokens con `--context 65536` (32K en configuracion tiered con RTX 5090) |
-| Tipos de cuantizacion | FP4 (NVFP4), Q4_0 para la tabla de n-gramas, KV cache Q8/Q4 |
-| Idiomas soportados | Ingles, chino, coreano, japones y multilingue |
-| Licencia | NVIDIA Open Model License y Qwen Community License 1.0 (pesos); Apache-2.0 (toolchain `giz`); GizStack Inference Free License (motor `@giz/llm`, cerrado pero gratuito para uso comercial) |
-| Formato de pesos | GizStack (formato propietario empaquetado como ramas de repositorio; no compatible con safetensors estandar, GGUF, NVFP4 ni FP8 convencionales) |
+| Arquitectura | Mixture-of-Experts (MoE) con 512 expertos por capa, MTP nativo y tabla de embeddings de n-gramas con hash |
+| Parametros totales | 125B (mas 51B de tabla de n-gramas y 4B de drafter MTP) |
+| Parametros activos | 6B por token |
+| Longitud de contexto | Hasta 65.536 tokens (configuracion verificada con `--context 65536`); 32.768 en configuracion tiered |
+| Tipos de cuantizacion | FP4 (NVFP4) y 8-bit; empaquetado GizStack con tabla Q4_0 |
+| Idiomas soportados | en, zh, ko, ja, multilingual |
+| Licencia | NVIDIA Open Model License y Qwen Community License 1.0 (el motor `@giz/llm` es gratuito pero de codigo cerrado) |
+| Formato de pesos | GizStack (no compatible con safetensors estandar, GGUF, NVFP4 ni FP8) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE de tipo Qwen3.8-Flash-Next con 125B de parametros totales y 6B activos por token, distribuidos en 512 expertos por capa. Sobre esa base, el modelo incorpora dos componentes adicionales destacables: una tabla de embeddings de n-gramas con hash de 51B de parametros (mapeada en Q4_0 para acceso desde GPU, 28,8 GB) y un drafter MTP nativo de 4B que habilita decodificacion especulativa sin modelo auxiliar externo. El pipeline es `image-text-to-text`, por lo que acepta entradas de imagen y texto.
+La arquitectura es un transformer MoE con 512 expertos por capa y 6.000 millones de parametros activos por token sobre un total de 125.000 millones. Incorpora una tabla de embeddings de n-gramas con hash de 51.000 millones de parametros, mapeada en Q4_0 (28,8 GB) para acceso desde GPU, y un drafter MTP nativo de 4.000 millones de parametros que habilita decodificacion especulativa. La cuantizacion de referencia es NVFP4 (FP4 de NVIDIA), con soporte adicional de 8-bit.
 
-Los pesos derivan de `nvidia/Qwen3.8-Flash-Next-NVFP4`, a su vez cuantizado desde `Qwen/Qwen3.8-Flash-Next`. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El empaquetado GizStack reorganiza los pesos en ramas de repositorio (`fp4` como rama `main`) y los prepara para el motor `giz serve`, que aplica tiering automatico de expertos entre VRAM y RAM del host cuando la GPU no puede alojar el modelo completo.
+Los pesos derivan de `nvidia/Qwen3.8-Flash-Next-NVFP4`, a su vez basado en `Qwen/Qwen3.8-Flash-Next`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal del empaquetado es el tiering automatico de expertos entre VRAM y RAM fijada del host, que permite ejecutar el modelo en GPUs de 32 GB con penalizacion de latencia controlada.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo y matematicas (los benchmarks verifican aritmetica exacta como gate de correccion).
-- Vision-language: procesamiento de entradas de imagen y texto (`image-text-to-text`); el flag `--no-vision` permite desactivar la vision en despliegues con restricciones de VRAM.
-- Tool calling y function calling con salida estricta validada mediante JSON schema (gate de correccion estricto en las pruebas publicadas).
-- Soporte de agentes y razonamiento multi-paso, con benchmarks especificos de 32x agents y 16x agents.
-- Compatibilidad con APIs de OpenAI y Anthropic, y soporte de MCP (Model Context Protocol).
-- Capacidades multilingues en ingles, chino, coreano y japones.
-- Decodificacion especulativa nativa mediante drafter MTP de 4B (hasta 255 tok/s en solitario en RTX PRO 6000).
-- Contexto largo verificado con prueba needle-in-a-haystack de 15.000 tokens.
+- Generacion de texto y conversacion multi-turno en ingles, chino, coreano, japones y otros idiomas.
+- Vision-lenguaje (pipeline image-text-to-text), aunque las configuraciones verificadas de despliegue usan `--no-vision`.
+- Razonamiento y generacion de codigo (workloads de codigo, JSON y prosa medidos en GizBench).
+- Soporte de tool calling y function calling mediante interfaces compatibles con OpenAI y Anthropic.
+- Soporte de agentes y razonamiento multi-paso, con integracion MCP (Model Context Protocol).
+- Decodificacion especulativa nativa mediante MTP.
+- Cumplimiento estricto de esquemas JSON y aritmetica exacta verificados en las pruebas de correccion.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto configurable de hasta 65.536 tokens, lo que permite mantener historiales largos y documentos de referencia en la misma ventana; con 32 slots concurrentes en una RTX PRO 6000 alcanza 1.253 tok/s agregados.
-- Generacion de codigo en produccion: soporta tool calling y salida JSON estricta, por lo que puede integrarse en pipelines de CI/CD y asistentes de IDE; en RTX PRO 6000 rinde 255,2 tok/s en carga de codigo con TTFT de 74 ms.
-- Agentes autonomos multi-paso: la combinacion de MCP, compatibilidad OpenAI/Anthropic y decodificacion especulativa permite ejecutar enjambres de 32 agentes con 356 tok/s agregados y 1.852 tok/s de pico en una sola GPU.
-- Analisis de documentos e imagenes: el pipeline image-text-to-text habilita extraccion de informacion de capturas, formularios o graficos combinada con razonamiento textual en un unico modelo.
-- Servicio de inferencia self-hosted con privacidad total: el motor `giz serve` no envia datos fuera del equipo ni requiere cuenta, lo que lo hace adecuado para entornos con requisitos de soberania de datos.
-- Despliegue en hardware consumer: con una RTX 5090 de 32 GB y 128 GB de RAM del host, el tiering automatico permite servir el modelo a 44-67 tok/s en solitario, suficiente para prototipado y uso personal.
-- Procesamiento por lotes de JSON estructurado: la validacion estricta de esquema JSON y los 247,6 tok/s en solitario lo hacen apto para extraccion y transformacion de datos a gran escala.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 65.536 tokens de contexto, suficiente para historiales largos y documentacion de producto, con TTFT de 64 ms en chat en la RTX PRO 6000.
+- Generacion de codigo en produccion: soporta tool calling y esquemas JSON estrictos, por lo que puede integrarse en pipelines de CI/CD como generador de parches o validador de salidas estructuradas.
+- Agentes autonomos con MCP: la compatibilidad con OpenAI y Anthropic permite conectarlo a orquestadores existentes y exponer herramientas mediante MCP para tareas multi-paso.
+- Procesamiento de documentos con vision: el pipeline image-text-to-text permite extraer informacion de imagenes y documentos, aunque las configuraciones verificadas desactivan la vision.
+- Analisis de codigo y JSON a gran escala: con 1.253 tok/s agregados a 32 hilos en la RTX PRO 6000, es adecuado para procesamiento por lotes de repositorios o registros estructurados.
+- Despliegue en estaciones de trabajo con una sola GPU: el tiering automatico permite servir el modelo en una RTX 5090 de 32 GB con 128 GB de RAM, util para prototipado y entornos de desarrollo sin cluster.
+- Asistentes multilingues: cubre ingles, chino, coreano y japones, adecuado para productos con usuarios en esos mercados.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en 1x NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7, 100% VRAM, MTP nativo, `--slots 32 --context 65536 --kv 8 --no-vision --draft mtp`):
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de rendimiento son mediciones de inferencia de GizBench en hardware verificado:
 
-| Carga | Concurrencia | tok/s solitario | tok/s agregado | tok/s pico | Prefill tok/s | TTFT (p50) |
-|---|---:|---:|---:|---:|---:|---:|
-| Codigo | 1 | 255,2 | 255,2 | 255,2 | — | 74 ms |
-| JSON | 1 | 247,6 | 247,6 | 247,6 | — | 70 ms |
-| Prosa | 1 | 237,4 | 237,4 | 237,4 | — | 138 ms |
-| Chat | 1 | 229,6 | 229,6 | 229,6 | — | 64 ms |
-| Prefill 2K | 1 | 163,6 | 163,6 | 163,6 | 6.753 | 408 ms (86 ms en caliente) |
-| Prefill 16K | 1 | 141,6 | 141,6 | 141,6 | 8.317 | 2.692 ms (137 ms en caliente) |
-| Paralelo 4x | 4 | 102,5 | 409,9 | 462 | — | 99 ms |
-| Paralelo 8x | 8 | 74,7 | 597,8 | 818 | — | 93 ms |
-| Paralelo 16x | 16 | 32,6 | 522,1 | 1.238 | — | 123 ms |
-| Paralelo 32x | 32 | 39,2 | 1.253 | 2.608 | — | 208 ms |
-| Agentes 32x | 32 | 11,1 | 356,0 | 1.852 | — | 434 ms |
+| Workload | GPU | Concurrencia | Solo tok/s | Agregado tok/s | TTFT p50 |
+|---|---|---:|---:|---:|---:|
+| Code | RTX PRO 6000 96 GB | 1 | 255,2 | 255,2 | 74 ms |
+| JSON | RTX PRO 6000 96 GB | 1 | 247,6 | 247,6 | 70 ms |
+| Prose | RTX PRO 6000 96 GB | 1 | 237,4 | 237,4 | 138 ms |
+| Chat | RTX PRO 6000 96 GB | 1 | 229,6 | 229,6 | 64 ms |
+| Parallel | RTX PRO 6000 96 GB | 32 | 39,2 | 1.253 | 208 ms |
+| Agents | RTX PRO 6000 96 GB | 32 | 11,1 | 356,0 | 434 ms |
+| Prose | RTX 5090 32 GB (tiered) | 1 | 66,9 | 66,9 | 390 ms |
+| Code | RTX 5090 32 GB (tiered) | 1 | 54,4 | 54,4 | 385 ms |
+| Parallel | RTX 5090 32 GB (tiered) | 16 | 5,2 | 83,5 | 747 ms |
 
-Rendimiento medido en 1x NVIDIA GeForce RTX 5090 (32 GB GDDR7 + 108 GB RAM, tiering automatico, `--slots 16 --context 32768 --kv 4 --no-vision --drafts 0`):
-
-| Carga | Concurrencia | tok/s solitario | tok/s agregado | tok/s pico | TTFT (p50) |
-|---|---:|---:|---:|---:|---:|
-| Prosa | 1 | 66,9 | 66,9 | 66,9 | 390 ms |
-| Codigo | 1 | 54,4 | 54,4 | 54,4 | 385 ms |
-| JSON | 1 | 52,8 | 52,8 | 52,8 | 406 ms |
-| Chat | 1 | 44,1 | 44,1 | 44,1 | 531 ms |
-| Paralelo 4x | 4 | 22,8 | 91,1 | 112 | 658 ms |
-| Paralelo 16x | 16 | 5,2 | 83,5 | 115 | 747 ms |
-| Agentes 16x | 16 | 4,5 | 71,9 | 115 | 2.995 ms |
-
-Prefill en frio en RTX 5090 tiered: 804 tok/s en prompts de 2,7K (3.425 ms en frio, 112 ms en caliente) y 792 tok/s en prompts de 22,4K (28.256 ms en frio, 120 ms en caliente). Todas las ejecuciones superaron los tres gates de correccion dinamica (aritmetica exacta, JSON schema estricto y needle-in-a-haystack de 15K tokens).
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Prefill medido: 6.753 tok/s en prompts de 2K y 8.317 tok/s en prompts de 16K en la RTX PRO 6000; 804 tok/s en prompts de 2,7K y 792 tok/s en prompts de 22,4K en la RTX 5090 con tiering. Todas las ejecuciones superaron tres puertas de correccion dinamica: aritmetica exacta, esquema JSON estricto y needle-in-a-haystack de 15K tokens.
 
 ## Requisitos de hardware
 
-- VRAM: 96 GB para residencia completa en VRAM (RTX PRO 6000); 32 GB con tiering de expertos a RAM del host (RTX 5090).
-- RAM del sistema: minimo 96 GB, recomendado 128 GB.
+- VRAM: 96 GB para ejecucion 100% residente en VRAM (RTX PRO 6000); 32 GB con tiering automatico de expertos a RAM del host (RTX 5090).
+- RAM del sistema: 96 GB minimo, 128 GB recomendado; la configuracion verificada en RTX 5090 uso 108 GB de RAM.
 - Almacenamiento: descarga de 103,3 GB (96,2 GiB).
-- GPU verificadas: 1x NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB GDDR7) y 1x NVIDIA GeForce RTX 5090 (32 GB GDDR7). El README menciona compatibilidad con H100 NVL y B200 en el arranque rapido, pero las mediciones publicadas son solo para las dos primeras.
-- No cabe en GPUs consumer de menos de 32 GB.
-- Despliegue: exclusivamente mediante `giz serve` (CLI `@gizai/cli`, instalable via npm o instaladores nativos para Linux, macOS y Windows). No es compatible con vLLM, Transformers ni llama.cpp.
-- Latencia y throughput: ver tablas de benchmarks; TTFT p50 entre 64 y 138 ms en solitario en RTX PRO 6000, y entre 385 y 531 ms en RTX 5090 tiered.
-- Consumo: 255-374 W en RTX PRO 6000; 146-176 W en RTX 5090.
+- GPUs recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB), H100 NVL, B200; RTX 5090 (32 GB) con tiering.
+- Despliegue: exclusivamente mediante `giz serve` del CLI `@gizai/cli` (instalable via `npm install -g @gizai/cli` o instaladores nativos). No es compatible con vLLM, Transformers, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 255 tok/s en solitario y 1.253 tok/s agregados a 32 hilos en RTX PRO 6000; 66,9 tok/s en solitario y 83,5 tok/s agregados a 16 hilos en RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Gizlang-NV4 | 125B totales / 6B activos (MoE) | Hasta 65.536 configurable | 255 tok/s solitario, 1.253 tok/s agregado (RTX PRO 6000) | NVIDIA Open Model License + Qwen Community License 1.0 | Solo via `giz serve` |
-| nvidia/Qwen3.8-Flash-Next-NVFP4 | Mismo modelo base | No disponible | No disponible | NVIDIA Open Model License | Checkpoint NVFP4 estandar |
-| Qwen/Qwen3.8-Flash-Next | Mismo modelo base | No disponible | No disponible | Qwen Community License 1.0 | Checkpoint original |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Gizlang-NV4 | 125B totales, 6B activos | 65.536 | NVIDIA Open Model License + Qwen Community License 1.0 | GizStack, solo `giz serve` |
+| Qwen/Qwen3.8-Flash-Next (base) | 125B totales, 6B activos | no disponible | Qwen Community License 1.0 | Pesos originales, ecosistema estandar |
+| nvidia/Qwen3.8-Flash-Next-NVFP4 | 125B totales, 6B activos | no disponible | NVIDIA Open Model License | NVFP4, compatible con vLLM |
 
-No se dispone de datos de rendimiento de los checkpoints base en la informacion proporcionada, por lo que la comparativa cuantitativa se limita al empaquetado GizStack.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos no se cargan en vLLM, Transformers ni llama.cpp; el despliegue depende del motor `@giz/llm`, que es cerrado (aunque gratuito para uso comercial).
-- Licencia dual: los pesos estan sujetos a la NVIDIA Open Model License y la Qwen Community License 1.0, con posibles restricciones para uso comercial que deben revisarse en el archivo LICENSE.
-- Requisitos de memoria elevados: 96 GB de RAM del sistema como minimo y 103,3 GB de descarga.
-- La vision viene desactivada en las configuraciones verificadas (`--no-vision`); no hay datos de rendimiento con vision activa.
-- En RTX 5090 con tiering, el throughput cae a 44-67 tok/s en solitario y el TTFT en agentes 16x alcanza 2.995 ms, lo que limita su uso en produccion interactiva.
-- Riesgo de alucinacion y sesgos: no se han publicado analisis especificos en la informacion disponible; como todo modelo de lenguaje, requiere validacion en dominios sensibles.
-- Cobertura de idiomas limitada a ingles, chino, coreano y japones; el rendimiento en castellano no esta documentado.
-- El modelo tiene solo 32 descargas y 0 likes en Hugging Face, por lo que el ecosistema de validacion comunitaria es minimo.
+- El formato GizStack no es estandar: vLLM, Transformers y llama.cpp no pueden cargarlo, lo que limita la portabilidad y obliga a usar el motor `@giz/llm`, que es gratuito pero de codigo cerrado.
+- La licencia combina NVIDIA Open Model License y Qwen Community License 1.0; es necesario revisar ambas para uso comercial.
+- Las configuraciones verificadas desactivan la vision (`--no-vision`), por lo que el rendimiento con imagenes no esta validado en los datos disponibles.
+- El tiering en RTX 5090 reduce drasticamente el throughput (66,9 tok/s en solitario frente a 255,2 tok/s en RTX PRO 6000) y aumenta el TTFT a 390 ms.
+- Requiere al menos 96 GB de RAM del sistema y 103,3 GB de descarga, lo que excluye equipos de gama media.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones academicas independientes.
+- El modelo tiene solo 45 descargas y 0 likes, por lo que la validacion comunitaria es minima.
+- Los datos de rendimiento proceden del propio autor (GizBench) y no de evaluaciones independientes.
 
 ## Enlaces
 
@@ -121,5 +100,5 @@ No se dispone de datos de rendimiento de los checkpoints base en la informacion 
 - Modelo base original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Repositorio Gizlang: https://github.com/gizai/gizlang
 - Documentacion de formatos GizStack: https://gizstack.com/docs/platform/llm-formats#gizstack-the-gizstack-weights-format
-- Licencia del motor de inferencia: https://gizstack.com/license#gizstack-inference
-- GizBench (benchmarks): https://bench.gizstack.com/models/qwen3.8-flash-next
+- GizBench: https://bench.gizstack.com/models/qwen3.8-flash-next
+- Licencia GizStack Inference: https://gizstack.com/license#gizstack-inference

@@ -2,69 +2,73 @@
 
 ## Resumen
 
-CyberSec-Bilge-9B-v1 es un ajuste fino (SFT) de tipo LoRA fusionado sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM y especializado en ciberseguridad, Blue Team/SOC, AppSec y codigo seguro. Lo publica el usuario independiente tekneenes y no es una release oficial de TÜBİTAK ni cuenta con su respaldo.
+CyberSec-Bilge-9B-v1 es un ajuste fino (SFT) de tipo LoRA fusionado sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM y publicado por el usuario de la comunidad tekneenes. Se trata de un modelo especializado en ciberseguridad (blue team, SOC, AppSec y programación segura) con soporte bilingüe turco-inglés, construido sobre la arquitectura Qwen3ForCausalLM con 9.031.693.312 parámetros (aproximadamente 9,03B).
 
-El modelo tiene 9.031.693.312 parametros (9,03B) y arquitectura Qwen3ForCausalLM. Se ha entrenado en bfloat16 nativo con un adaptador LoRA de rango 128 y alpha 256 (377 millones de parametros entrenables) sobre 55.000 ejemplos auditados con licencias Apache-2.0/MIT, equivalentes a 23,32 millones de tokens, en una unica GPU NVIDIA A100 de 80 GB.
+El problema que resuelve es la falta de modelos de código abierto con buen rendimiento en ciberseguridad en turco, un idioma con pocos recursos en este dominio. El ajuste se realizó en bfloat16 nativo (sin cuantización de 4 bits durante el entrenamiento) con LoRA de rango 128 y alpha 256 (377M parámetros entrenables), sobre 55.000 ejemplos auditados con licencias Apache-2.0 y MIT (23,32M tokens), en una única NVIDIA A100 de 80 GB.
 
-Su relevancia radica en ser un modelo bilingue turco-ingles orientado a tareas defensivas de ciberseguridad, con evaluaciones publicadas frente a modelos como Foundation-Sec-8B-Instruct o Lily-Cybersecurity-7B-v0.2, y con versiones cuantizadas GGUF disponibles para despliegue local en Ollama y LM Studio.
+Es relevante ahora porque demuestra que un ajuste fino de dominio bien acotado sobre un modelo base de 9B puede mejorar el rendimiento en ciberseguridad sin provocar olvido catastrófico: según los benchmarks del autor, mantiene el 92,6% en un test general de 54 preguntas frente al 85,2% de Qwen3-8B y Qwen2.5-7B-Instruct, y alcanza el 85% en un test de ciberseguridad bilingüe de 20 preguntas. No es una publicación oficial de TÜBİTAK ni está respaldado por BİLGEM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen3ForCausalLM) |
-| Parametros totales | 9.031.693.312 (9,03B) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal decoder-only) |
+| Parametros totales | 9.031.693.312 (~9,03B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
 | Tipos de cuantizacion | BF16 nativo; GGUF Q4_K_M (~5,15 GiB) y Q8_0 (~8,94 GiB) en repo separado |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (licencia "other") |
-| Formato de pesos | safetensors (repo principal, 18,1 GB); GGUF en repo aparte |
+| Idiomas soportados | turco (tr) e ingles (en) |
+| Licencia | bilge-community-1.0 (licencia personalizada, https://bilge.gov.tr/license) |
+| Formato de pesos | safetensors (repo de 18,1 GB), GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer causal de la familia Qwen3 con 9,03B de parametros. El ajuste fino se realizo con LoRA de rango 128 y alpha 256, con 377 millones de parametros entrenables, y los pesos del adaptador se fusionaron en el modelo final en bfloat16 nativo, sin cuantizacion de 4 bits durante el entrenamiento. El proceso se ejecuto en una unica NVIDIA A100 de 80 GB sobre 55.000 ejemplos auditados (Apache-2.0/MIT) que suman 23,32 millones de tokens.
+El modelo es un transformer causal decoder-only de la familia Qwen3, con 9,03B parámetros, ajustado mediante LoRA (r=128, alpha=256, 377M parámetros entrenables) y posteriormente fusionado en pesos completos en bfloat16. El entrenamiento se realizó en precisión nativa bf16, sin cuantización de 4 bits, lo que según el autor evita pérdida de calidad durante el ajuste. Se ejecutó en una única NVIDIA A100 de 80 GB.
 
-Los datasets empleados incluyen Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset, AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.1, m-a-p/CodeFeedback-Filtered-Instruction, kd13/CodeDebug-Instruct-v2-Reasoning, cisimcik/turkish-chat-max-25k, serhatkagans/turkish-chat-sft-v4, AlicanKiraz0/Turkce-Atlas-Instruct y AlicanKiraz0/Turkish-CoT-Instruct-Dataset. La model card no detalla si se aplicaron tecnicas de RLHF o DPO. El repositorio incluye un `generation_config.json` con `repetition_penalty=1.0` y `eos_token_id=1` (`<|im_end|>`) por defecto. Existen repositorios hermanos con el adaptador LoRA sin fusionar, versiones GGUF y otros ajustes del mismo autor (RaceOfTech-Bilge-9B-Instruct-v1 y Agent-Bilge-9B-v1).
+Los datos de entrenamiento suman 55.000 ejemplos auditados con licencias Apache-2.0 y MIT (23,32M tokens), procedentes de ocho conjuntos: Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset, AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.1, m-a-p/CodeFeedback-Filtered-Instruction, kd13/CodeDebug-Instruct-v2-Reasoning, cisimcik/turkish-chat-max-25k, serhatkagans/turkish-chat-sft-v4, AlicanKiraz0/Turkce-Atlas-Instruct y AlicanKiraz0/Turkish-CoT-Instruct-Dataset. La mezcla combina instrucciones de ciberseguridad, depuración de código, conversación en turco y razonamiento en cadena de pensamiento en turco.
+
+Como detalle de configuración, el repositorio incluye un generation_config.json con repetition_penalty fijado a 1.0 y eos_token_id a 1 (`<|im_end|>`), corrección pensada para evitar repeticiones y cierres incompletos en generación. No se documenta el uso de RLHF ni DPO; el entrenamiento es SFT.
 
 ## Capacidades
 
-- Generacion de texto bilingue turco-ingles con enfasis en dominios de ciberseguridad.
-- Razonamiento sobre conceptos de seguridad: OWASP Top 10 (IDOR, XSS almacenado y reflejado, SSRF en la nube, CSRF), JWT con `alg: none`, Active Directory (Kerberoasting, Golden Ticket, Pass-the-Hash), MITRE ATT&CK, IoCs de Cobalt Strike, DNS tunneling, Kubernetes `privileged: true`, Log4Shell (CVE-2021-44228), TLS 1.3, TOCTOU, DFIR en Linux con SUID, y hashing con Argon2id/bcrypt.
-- Codigo seguro y revision de codigo (SQL y Python seguro, depuracion de codigo).
-- Razonamiento matematico y cientifico, y conocimiento general en turco e ingles.
-- Capacidades conversacionales multi-turno.
-- No se documenta soporte explicito de tool calling/function calling en este modelo (el autor publica un modelo hermano especifico para MCP y function calling, Agent-Bilge-9B-v1).
-- No se documenta modo thinking explicito ni capacidades de vision o audio.
+- Generación de texto en turco e inglés, con especialización en terminología de ciberseguridad.
+- Respuestas de blue team y SOC: análisis de incidentes, IoCs, MITRE ATT&CK, Active Directory (Kerberoasting, Golden Ticket, Pass-the-Hash), túneles DNS.
+- Seguridad de aplicaciones y programación segura: OWASP Top 10 (IDOR, XSS almacenado y reflejado, SSRF en cloud, CSRF), JWT con `alg: none`, SQL y Python seguro, Argon2id y bcrypt.
+- Depuración y revisión de código (el dataset incluye CodeDebug-Instruct-v2-Reasoning y CodeFeedback-Filtered-Instruction).
+- Razonamiento en cadena de pensamiento en turco (dataset Turkish-CoT-Instruct-Dataset).
+- Conversación multi-turno en turco (datasets turkish-chat).
+- Soporte de etiquetas think heredado de la familia Qwen3 (el autor evalúa Qwen3-8B con `enable_thinking=False`; no se detalla el comportamiento del modo thinking en este ajuste).
+- No se documenta soporte de tool calling, function calling ni uso de agentes en este modelo concreto (existe un modelo hermano, Agent-Bilge-9B-v1, para ese caso).
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Analisis de alertas en un SOC: el modelo puede explicar y clasificar tecnicas como Kerberoasting, Golden Ticket o Pass-the-Hash en turco o ingles, lo que resulta util para equipos de habla turca que operan en entornos bilingues.
-- Revision de codigo seguro en pipelines de desarrollo: permite detectar patrones de XSS almacenado, SQL inseguro o configuraciones peligrosas en Kubernetes (`privileged: true`), y proponer alternativas seguras.
-- Asistencia en respuesta a incidentes (DFIR): ayuda a interpretar hallazgos de SUID en Linux, tecnicas TOCTOU o IoCs asociados a Cobalt Strike durante la fase de contencion.
-- Formacion y concienciacion: genera explicaciones didacticas sobre OWASP Top 10 o vulnerabilidades concretas (Log4Shell, JWT sin firma) adaptadas al nivel del destinatario en turco o ingles.
-- Documentacion de AppSec: redacta guias internas sobre configuracion segura de TLS 1.3, almacenamiento de contrasenas con Argon2id/bcrypt o mitigaciones de CSRF.
-- Clasificacion y triaje de consultas de seguridad: actua como primer filtro en un asistente interno que responde preguntas frecuentes de seguridad antes de escalar a un analista humano.
-- Traduccion tecnica de seguridad entre turco e ingles: dado su entrenamiento bilingue, puede apoyar la localizacion de guias, politicas y procedimientos de seguridad.
+- Análisis de alertas en un SOC: el modelo puede redactar explicaciones de alertas y pasos de contención en turco o inglés, aprovechando su entrenamiento en MITRE ATT&CK, Active Directory y túneles DNS para dar respuestas con terminología correcta.
+- Revisión de código seguro en pipelines de desarrollo: se puede integrar como paso de revisión que detecte patrones OWASP (XSS, CSRF, SSRF, SQL inseguro) y proponga correcciones, gracias a los datasets de depuración de código incluidos en el entrenamiento.
+- Formación y concienciación en ciberseguridad para equipos turcos: generación de explicaciones didácticas de vulnerabilidades y ataques en turco, un nicho con poca oferta de modelos abiertos.
+- Triaje de incidentes con evidencia DFIR: el benchmark del autor cubre Linux DFIR y SUID, por lo que el modelo es adecuado para resumir hallazgos forenses y sugerir siguientes pasos.
+- Asistente de hardening de configuraciones: consultas sobre Kubernetes (`privileged: true`), TLS 1.3, gestión de secretos y JWT, con respuestas orientadas a defensa.
+- Generación de documentación de seguridad y runbooks: redacción de procedimientos en turco e inglés a partir de descripciones breves, aprovechando la mezcla de datos conversacionales en turco.
+- Evaluación de cumplimiento y buenas prácticas: comparación de configuraciones frente a recomendaciones OWASP y buenas prácticas criptográficas (Argon2id, bcrypt).
 
 ## Benchmarks y rendimiento
 
-### Benchmark bilingue de ciberseguridad (20 preguntas: 10 TR + 10 EN)
+El autor publica dos evaluaciones propias. No hay resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
-Evaluacion en bfloat16 nativo con decodificacion identica (`temperature=0.3, top_p=0.9, repetition_penalty=1.02, max_new_tokens=320`).
+Evaluación A: benchmark bilingüe de ciberseguridad con 20 preguntas (10 en turco y 10 en inglés), en bfloat16 nativo con decodificación idéntica (temperature=0.3, top_p=0.9, repetition_penalty=1.02, max_new_tokens=320).
 
-| Posicion | Modelo | Global (20) | TR (10) | EN (10) | EOS limpias (20) |
-|:-:|---|---:|:-:|:-:|:-:|
-| 1 | fdtn-ai/Foundation-Sec-8B-Instruct | 19/20 (95%) | 9/10 | 10/10 | 6/20 |
+| Puesto | Modelo | Total (20) | TR (10) | EN (10) | EOS limpio (20) |
+|---|---|---|---|---|---|
+| 1 | fdtn-ai/Foundation-Sec-8B-Instruct (Cisco) | 19/20 (95%) | 9/10 | 10/10 | 6/20 |
 | 2 | tekneenes/CyberSec-Bilge-9B-v1 | 17/20 (85%) | 8/10 | 9/10 | 16/20 |
-| 3 | BILGEM-AI/Bilge-9B-base (base) | 15/20 (75%) | 9/10 | 6/10 | 3/20 |
+| 3 | BILGEM-AI/Bilge-9B-base (base sin ajuste) | 15/20 (75%) | 9/10 | 6/10 | 3/20 |
 | 4 | segolilylabs/Lily-Cybersecurity-7B-v0.2 | 14/20 (70%) | 6/10 | 8/10 | 12/20 |
 | 5 | tekneenes/RaceOfTech-Bilge-9B-Instruct-v1 | 13/20 (65%) | 8/10 | 5/10 | 17/20 |
 
-### Benchmark general de 5 dominios (54 preguntas, `repetition_penalty=1.0`, greedy)
+Evaluación B: benchmark general de 5 dominios con 54 preguntas (repetition_penalty=1.0, decodificación greedy). La tabla de la model card está truncada en el puesto 10; se muestran los datos disponibles.
 
-| Posicion | Modelo | Global (54) | EOS limpias | TR (12) | Codigo (12) | Mat. y Ciencia (12) | ENG (10) | Retencion (8) |
-|:-:|---|---:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Puesto | Modelo | Total (54) | EOS limpio | TR (12) | Código (12) | Mate y ciencias (12) | Inglés (10) | Retención (8) |
+|---|---|---|---|---|---|---|---|---|
 | 1 | AlperKTS/KTS-Bilge-9B-Sohbet | 52/54 (96,3%) | 54/54 | 11/12 | 12/12 | 12/12 | 9/10 | 8/8 |
 | 2 | aydndglr/aydn-Bilge-9B-Instruct-TR | 52/54 (96,3%) | 48/54 | 11/12 | 11/12 | 12/12 | 10/10 | 8/8 |
 | 3 | tekneenes/RaceOfTech-Bilge-9B-Instruct-v1 | 51/54 (94,4%) | 53/54 | 12/12 | 11/12 | 11/12 | 9/10 | 8/8 |
@@ -72,41 +76,45 @@ Evaluacion en bfloat16 nativo con decodificacion identica (`temperature=0.3, top
 | 5 | OrkhonAI/Tigin-9B-Instruct | 49/54 (90,7%) | 54/54 | 11/12 | 11/12 | 11/12 | 8/10 | 8/8 |
 | 6 | merterbak/Mert-Bilge-9B-Instruct-TR | 49/54 (90,7%) | 54/54 | 11/12 | 12/12 | 10/12 | 8/10 | 8/8 |
 | 7 | Qwen/Qwen2.5-7B-Instruct | 46/54 (85,2%) | 44/54 | 6/12 | 12/12 | 12/12 | 10/10 | 6/8 |
-| 8 | Qwen/Qwen3-8B (`enable_thinking=False`) | 46/54 (85,2%) | 41/54 | 7/12 | 10/12 | 11/12 | 10/10 | 8/8 |
-| 9 | fdtn-ai/Foundation-Sec-8B-Instruct | 45/54 (83,3%) | 48/54 | 9/12 | 10/12 | 10/12 | 10/10 | 6/8 |
-| 10 | BILGEM-AI/Bilge-9B-base (base) | 44/54 (81,5%) | 17/54 | 9/12 | 8/12 | 12/12 | 9/10 | 6/8 |
+| 8 | Qwen/Qwen3-8B (enable_thinking=False) | 46/54 (85,2%) | 41/54 | 7/12 | 10/12 | 11/12 | 10/10 | 8/8 |
+| 9 | fdtn-ai/Foundation-Sec-8B-Instruct (Cisco) | 45/54 (83,3%) | 48/54 | 9/12 | 10/12 | 10/10 | 10/10 | 6/8 |
+| 10 | BILGEM-AI/Bilge-9B-base | 44/54 (81,5%) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La model card indica tambien una perplejidad fija de 15,811 a 13,388 tras el ajuste fino. La evaluacion de 5 dominios se presenta como evidencia de ausencia de olvido catastrofico, con una ventaja de +9,3 puntos sobre Foundation-Sec-8B-Instruct, +25,9 sobre Lily-Cybersecurity-7B-v0.2 y +7,4 sobre Qwen3-8B y Qwen2.5-7B-Instruct.
+Además, el autor reporta una reducción de perplejidad en un conjunto fijo de 15.811 a 13.388 tras el ajuste. Todas estas cifras son autoevaluaciones del autor, no evaluaciones independientes.
 
 ## Requisitos de hardware
 
-- Inferencia en BF16: el repo principal ocupa 18,1 GB, por lo que requiere aproximadamente 18-20 GB de VRAM; cabe en A100 80 GB, H100 y en GPUs consumer de 24 GB (RTX 3090, RTX 4090) con margen limitado.
-- Inferencia cuantizada GGUF: Q4_K_M ocupa unos 5,15 GiB y Q8_0 unos 8,94 GiB, segun la model card; el Q4_K_M puede ejecutarse en GPUs de 8 GB o en CPU con llama.cpp/Ollama.
-- Entrenamiento documentado: una unica NVIDIA A100 de 80 GB en BF16 nativo.
-- Opciones de despliegue: transformers, text-generation-inference (etiqueta `text-generation-inference` en el Hub), endpoints compatibles, y llama.cpp/Ollama/LM Studio mediante el repo GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM para inferencia en BF16: aproximadamente 18 GB de pesos (repo de 18,1 GB), por lo que se necesita una GPU con 24 GB o más para cargar el modelo completo con margen para KV cache.
+- VRAM en cuantización GGUF: Q4_K_M ocupa unos 5,15 GiB y Q8_0 unos 8,94 GiB, según el repo GGUF del autor.
+- GPU recomendadas: A100 80 GB (usada para el entrenamiento), H100, o GPUs de consumo con 24 GB como RTX 3090/4090 para BF16; con Q4_K_M o Q8_0 puede ejecutarse en GPUs de 8-12 GB.
+- Cabe en GPU de consumo: sí, en RTX 4090 (BF16, con margen ajustado) y en GPUs de 8-12 GB usando GGUF Q4_K_M.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta text-generation-inference y endpoints_compatible en el Hub), llama.cpp, Ollama y LM Studio mediante los GGUF del repo tekneenes/CyberSec-Bilge-9B-v1-GGUF. vLLM no se menciona explícitamente en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CyberSec-Bilge-9B-v1 | 9,03B | no disponible | Ciberseguridad TR/EN | bilge-community-1.0 | Hub + GGUF + LoRA |
-| Foundation-Sec-8B-Instruct | ~8B | no disponible | Ciberseguridad (Cisco) | no disponible en esta ficha | Hub |
-| Lily-Cybersecurity-7B-v0.2 | ~7B | no disponible | Ciberseguridad | no disponible en esta ficha | Hub |
-| BILGEM-AI/Bilge-9B-base | 9,03B | no disponible | Base general TR/EN | bilge-community-1.0 | Hub |
+| Modelo | Parámetros | Contexto | Ciberseguridad (20 Q) | General (54 Q) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CyberSec-Bilge-9B-v1 | 9,03B | no disponible | 17/20 (85%) | 50/54 (92,6%) | bilge-community-1.0 | HF (safetensors, GGUF, LoRA) |
+| Foundation-Sec-8B-Instruct | 8B | no disponible | 19/20 (95%) | 45/54 (83,3%) | no disponible | HF |
+| Lily-Cybersecurity-7B-v0.2 | 7B | no disponible | 14/20 (70%) | no disponible | no disponible | HF |
+| Qwen3-8B | 8B | no disponible | no evaluado en la tabla | 46/54 (85,2%) | no disponible | HF |
+| BILGEM-AI/Bilge-9B-base | 9,03B | no disponible | 15/20 (75%) | 44/54 (81,5%) | bilge-community-1.0 | HF |
 
-En el benchmark de 20 preguntas de ciberseguridad, Foundation-Sec-8B-Instruct obtiene 19/20 frente a 17/20 de CyberSec-Bilge-9B-v1, aunque este ultimo tiene mejor tasa de EOS limpias (16/20 frente a 6/20). En el benchmark general de 54 preguntas, CyberSec-Bilge-9B-v1 (50/54) supera a Foundation-Sec-8B-Instruct (45/54), Lily-Cybersecurity-7B-v0.2 y a los modelos Qwen evaluados.
+La comparativa se basa únicamente en las evaluaciones del autor; no hay resultados independientes. Foundation-Sec-8B-Instruct supera al modelo en el test de ciberseguridad (19/20 frente a 17/20) pero queda por debajo en el test general (45/54 frente a 50/54). Las cifras de contexto de los modelos comparados no están en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia bilge-community-1.0: es una licencia "other" con condiciones propias en https://bilge.gov.tr/license; es necesario revisarla antes de cualquier uso comercial o redistribucion.
-- El modelo es un ajuste comunitario independiente y no cuenta con respaldo, certificacion ni validacion de TÜBİTAK ni de TÜBİTAK BİLGEM.
-- Sesgos y riesgo de alucinacion: no se documentan analisis especificos de sesgo; como modelo generativo de 9B puede producir respuestas plausibles pero incorrectas en detalles tecnicos de seguridad (CVE, comandos, configuraciones), por lo que requiere validacion humana en contextos de produccion.
-- Cobertura linguistica limitada a turco e ingles; no se garantiza calidad en otros idiomas.
-- Longitud de contexto no documentada en la informacion disponible, lo que impide planificar tareas de contexto largo.
-- Los benchmarks publicados son propios del autor, con muestras pequenas (20 y 54 preguntas), por lo que deben interpretarse con cautela.
-- No se documenta soporte de tool calling ni modo thinking en este modelo concreto; el autor publica modelos hermanos para esas funciones.
-- El codigo de seguridad generado debe revisarse antes de aplicarse en entornos reales; el modelo puede sugerir configuraciones inseguras si se le pide directamente.
+- Es un ajuste fino de la comunidad, no una publicación oficial de TÜBİTAK ni de BİLGEM; no está respaldado, certificado ni validado por ellos.
+- Los benchmarks son autoevaluaciones del autor con conjuntos pequeños (20 y 54 preguntas), por lo que la fiabilidad estadística es limitada y no hay validación independiente.
+- Riesgo de alucinación en detalles técnicos de ciberseguridad (CVE, configuraciones, comandos), especialmente fuera de los dominios cubiertos en el entrenamiento.
+- Soporte limitado a turco e inglés; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto no se especifica en la información disponible, lo que impide planificar tareas de contexto largo.
+- La licencia bilge-community-1.0 es personalizada y no es una licencia open source estándar; hay que revisar https://bilge.gov.tr/license antes de cualquier uso comercial.
+- El entrenamiento se hizo sobre datasets con licencias Apache-2.0 y MIT según el autor, pero no se detalla la auditoría de cada ejemplo.
+- No se documenta soporte de tool calling ni de agentes; para esos casos el autor remite a un modelo hermano.
+- La model card está en turco e inglés y la tabla del benchmark general está truncada en el puesto 10.
+- El repositorio tiene 18,1 GB y solo 373 descargas y 2 likes en el momento de la consulta, lo que indica poca adopción y escasa validación por parte de la comunidad.
 
 ## Enlaces
 
@@ -114,14 +122,14 @@ En el benchmark de 20 preguntas de ciberseguridad, Foundation-Sec-8B-Instruct ob
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Adaptador LoRA: https://huggingface.co/tekneenes/CyberSec-Bilge-9B-v1-LoRA
 - Versiones GGUF: https://huggingface.co/tekneenes/CyberSec-Bilge-9B-v1-GGUF
-- Modelo hermano general y de codigo: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1
-- Modelo hermano para MCP y function calling: https://huggingface.co/tekneenes/Agent-Bilge-9B-v1
+- Modelo hermano general: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1
+- Modelo hermano de agentes: https://huggingface.co/tekneenes/Agent-Bilge-9B-v1
 - Licencia: https://bilge.gov.tr/license
-- Dataset de ciberseguridad Trendyol: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
+- Dataset Trendyol: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
 - Dataset Fenrir v2.1: https://huggingface.co/datasets/AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.1
-- Dataset CodeFeedback-Filtered-Instruction: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
+- Dataset CodeFeedback: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
 - Dataset CodeDebug-Instruct-v2-Reasoning: https://huggingface.co/datasets/kd13/CodeDebug-Instruct-v2-Reasoning
 - Dataset turkish-chat-max-25k: https://huggingface.co/datasets/cisimcik/turkish-chat-max-25k
 - Dataset turkish-chat-sft-v4: https://huggingface.co/datasets/serhatkagans/turkish-chat-sft-v4
 - Dataset Turkce-Atlas-Instruct: https://huggingface.co/datasets/AlicanKiraz0/Turkce-Atlas-Instruct
-- Dataset Turkish-CoT-Instruct-Dataset: https://huggingface.co/datasets/AlicanKiraz0/Turkish-CoT-Instruct-Dataset
+- Dataset Turkish-CoT-Instruct: https://huggingface.co/datasets/AlicanKiraz0/Turkish-CoT-Instruct-Dataset

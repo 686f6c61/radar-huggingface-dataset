@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "Varunmithraa/promptshield-slm-minilm",
+  "slug": "varunmithraa-promptshield-slm-minilm",
+  "author": "Varunmithraa",
+  "url": "https://huggingface.co/Varunmithraa/promptshield-slm-minilm",
+  "created_at": "2026-12-19T16:19:38.000Z",
+  "updated_at": "2026-12-19T16:20:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "prompt-injection",
+    "jailbreak-detection",
+    "ai-safety",
+    "guardrail",
+    "text-classification",
+    "distilbert",
+    "minilm",
+    "security",
+    "en",
+    "dataset:deepset/prompt-injections",
+    "dataset:jackhhao/jailbreak-classification",
+    "dataset:TrustAIRLab/in-the-wild-jailbreak-prompts",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:finetune:sentence-transformers/all-MiniLM-L6-v2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22713986,
+  "parameters_human": "22.7M",
+  "storage_bytes": 91532127,
+  "storage_human": "92 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt Injection & Jailbreak Detection",
+      "dataset": "PromptShield-Unified (Held-Out Test)",
+      "metric": null,
+      "value": 0.7913
+    },
+    {
+      "task": "Prompt Injection & Jailbreak Detection",
+      "dataset": "PromptShield-Unified (Held-Out Test)",
+      "metric": null,
+      "value": 0.887
+    },
+    {
+      "task": "Prompt Injection & Jailbreak Detection",
+      "dataset": "PromptShield-Unified (Held-Out Test)",
+      "metric": null,
+      "value": 0.9467
+    },
+    {
+      "task": "Prompt Injection & Jailbreak Detection",
+      "dataset": "PromptShield-Unified (Held-Out Test)",
+      "metric": null,
+      "value": 0.7443
+    },
+    {
+      "task": "Prompt Injection & Jailbreak Detection",
+      "dataset": "PromptShield-Unified (Held-Out Test)",
+      "metric": null,
+      "value": 0.8446
+    }
+  ],
+  "sources": []
+}

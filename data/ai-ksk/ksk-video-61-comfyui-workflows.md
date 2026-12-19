@@ -2,79 +2,80 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA entrenado, sino la documentación escrita del episodio 61 de la serie AI-KSK, publicado por el usuario AI-KSK en Hugging Face. El episodio, titulado "IndexTTS 2.0 emotion control, Qwen Editor consistency and Nunchaku speed", recoge las notas, los ajustes, los puntos de fallo y los fotogramas fijos de una prueba realizada con un stack abierto de vídeo e imagen sobre ComfyUI. No se distribuye ningún grafo ejecutable ni pesos de modelo.
+AI-KSK/ksk-video-61-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio de documentacion asociado al episodio 61 de la serie AI-KSK, titulado "IndexTTS 2.0 emotion control, Qwen Editor consistency and Nunchaku speed". El repositorio recoge las notas escritas, los enlaces y los fotogramas fijos del episodio, en el que se prueba de principio a fin un flujo de trabajo de video e imagen generativa sobre modelos abiertos de terceros y nodos personalizados de ComfyUI.
 
-El repositorio se limita a material redistribuible: un README con el registro del episodio, un fichero episode.json con anclas legibles por máquina y enlaces al walkthrough en vídeo (Bilibili y YouTube) y a un artículo complementario en DEV.to. El autor declara explícitamente que no ha entrenado los modelos de terceros que aparecen en el episodio (IndexTTS 2.0, Qwen Editor, Nunchaku) y que no reclama autoría sobre ellos.
+El autor (AI-KSK) declara explicitamente que no ha entrenado los modelos implicados, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que anade este repositorio es el registro del proceso: que stack se utilizo, como se cableo el pipeline y en que puntos dejo de funcionar. No se distribuye ningun grafo de ComfyUI ejecutable; la construccion se muestra en el walkthrough en video.
 
-Por tanto, esta ficha describe un artefacto documental, no un modelo con parámetros, contexto o licencia de pesos propia. Su relevancia es la de un registro de ingeniería reproducible: documenta qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar, con licencia Apache-2.0 sobre los contenidos del repositorio (notas y fotogramas).
+Su relevancia es, por tanto, documental y practica: sirve como referencia reproducible para quienes quieran reconstruir un pipeline de video generativo con IndexTTS 2.0, Qwen Editor y Nunchaku en ComfyUI, con la advertencia de que las versiones de modelos y nodos derivan con el tiempo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; repositorio documental) |
+| Arquitectura | no disponible (no es un modelo; es un repositorio de documentacion) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación) |
-| Licencia | Apache-2.0 (contenidos del repositorio) |
+| Idiomas soportados | en, zh (idiomas de la documentacion) |
+| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
 | Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado ni pesos. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK no los entrena, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que añade el repositorio es el registro: qué stack se usó, cómo se conectó el pipeline y en qué punto dejó de funcionar.
+No aplica: el repositorio no contiene un modelo entrenado ni pesos. Su contenido se limita a dos activos: `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por maquina: video, companero en DEV y serie). No hay grafo de ComfyUI empaquetado, ni checkpoints, ni nombres de ficheros de pesos incrustados.
 
-Los modelos mencionados en el título del episodio (IndexTTS 2.0 para control de emoción, Qwen Editor para consistencia y Nunchaku para velocidad) son releases de terceros bajo sus propios términos. No se incrustan nombres de fichero de pesos porque no se incluye ningún grafo; el stack, los checkpoints y los packs de nodos son los que aparecen en pantalla en el walkthrough, y el autor advierte que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+El episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. El autor no aporta datos de entrenamiento, tokens, composicion de dataset ni tecnicas de ajuste (RLHF, DPO, etc.) porque no entrena ningun modelo. La unica innovacion tecnica que documenta es el propio pipeline: la combinacion de IndexTTS 2.0 con control de emocion, Qwen Editor para consistencia entre fotogramas y Nunchaku para acelerar la inferencia.
 
 ## Capacidades
 
-- Registro escrito del episodio 61: brief ejecutado, stack nombrado en el título y puntos de fallo.
-- Fichero episode.json con anclas legibles por máquina (vídeo, compañero en DEV, serie).
-- Enlaces al walkthrough en vídeo (Bilibili en chino y YouTube) y al artículo complementario en DEV.to.
-- Fotogramas fijos redistribuibles del run.
-- No incluye grafo ComfyUI ejecutable, pesos de modelo ni pipeline instalable.
-- No soporta tool calling, agentes ni generación: es documentación, no un modelo.
+- Documentacion de un flujo de trabajo de video e imagen generativa en ComfyUI.
+- Registro del brief ejecutado, del stack empleado y de los puntos de fallo encontrados.
+- Publicacion de notas, enlaces y fotogramas fijos que pueden redistribuirse.
+- Enlaces a walkthrough en video (Bilibili en chino y YouTube) y a un companero escrito en DEV.to.
+- Metadatos legibles por maquina en `episode.json` con anclas del video, del companero en DEV y de la serie.
+- No incluye generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multimodales propias: esas capacidades residen en los modelos de terceros que el episodio utiliza, no en este repositorio.
 
 ## Casos de uso
 
-- Reconstrucción guiada de un pipeline de vídeo con ComfyUI: un desarrollador sigue el walkthrough y reconstruye los nodos en su propia instancia, ajustando rutas de modelo y versiones de nodos según las notas del episodio.
-- Diagnóstico de fallos en stacks de vídeo/IA: la lista de known issues sirve como atajo para identificar por qué una reconstrucción se comporta distinto (deriva de versiones, dependencia de hardware).
-- Evaluación de IndexTTS 2.0 para control de emoción: el episodio documenta el comportamiento del modelo de TTS en un caso concreto, útil antes de adoptarlo.
-- Estudio de consistencia con Qwen Editor: las notas registran cómo se comportó el editor en el brief, como referencia para flujos de edición de imagen.
-- Análisis de aceleración con Nunchaku: el registro del episodio informa sobre el rendimiento observado, con la advertencia de que depende de GPU, resolución, pasos y offload.
-- Referencia para creadores de contenido técnico: el formato (brief, stack, fallos, fotogramas) sirve como plantilla para documentar pruebas reproducibles de stacks abiertos.
+- Reconstruccion de un pipeline de video generativo en ComfyUI: un desarrollador puede seguir el walkthrough y el registro del episodio para montar su propia instancia con IndexTTS 2.0, Qwen Editor y Nunchaku, ajustando rutas de modelos y versiones de nodos.
+- Estudio de puntos de fallo en stacks de video abiertos: las notas documentan donde dejo de funcionar el pipeline, lo que ahorra tiempo de depuracion a quien reproduzca el montaje.
+- Referencia de control de emocion en sintesis de voz: el episodio documenta el uso de IndexTTS 2.0 con control de emocion, util para quienes integren TTS expresivo en sus propios flujos.
+- Consistencia entre fotogramas con Qwen Editor: sirve como guia practica para mantener coherencia visual en secuencias generadas.
+- Aceleracion de inferencia con Nunchaku: el registro muestra como se integra esta tecnica de speed-up en un pipeline de ComfyUI, relevante para reducir tiempos de generacion en produccion.
+- Material de formacion y divulgacion: el repositorio y los videos asociados sirven como recurso didactico para equipos que se inician en video generativo con modelos abiertos.
+- Punto de partida para auditoria de versiones: dado que el autor advierte de que la deriva de versiones es la explicacion por defecto ante comportamientos distintos, el registro ayuda a fijar versiones reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de wall-clock con el repositorio, porque el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload, y un número sin esos parámetros sería carente de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica ningun benchmark de tiempo de reloj con este repositorio, porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y un numero sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio: no hay grafo ejecutable ni pesos que cargar.
-- Para seguir el walkthrough se necesita una build de ComfyUI y los nodos personalizados mostrados en el vídeo.
-- El rendimiento del stack mostrado depende de GPU, resolución, número de pasos y ajustes de offload; no se publican cifras concretas.
-- No se especifican GPU recomendadas, VRAM estimada ni latencia/throughput en la información disponible.
-- Opciones de despliegue: no disponible (el repositorio no es desplegable).
+- VRAM estimada para inferencia: no disponible (no hay modelo ni grafo ejecutable en el repositorio).
+- GPU recomendadas: no disponible; el autor senala que el rendimiento depende de la GPU, la resolucion, el numero de pasos y el offload.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica al repositorio; para seguir el episodio se usa una instalacion de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput estimados: no disponibles; el autor descarta publicar cifras sin los parametros de ejecucion.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio es un artefacto documental sin equivalente directo en la categoría de modelos; no se identifican en la información proporcionada alternativas comparables de la misma naturaleza.
+No disponible. El repositorio no es un modelo, por lo que no existen alternativas comparables en la misma categoria. Como referencia del ecosistema, los modelos de terceros que el episodio utiliza (IndexTTS 2.0, Qwen Editor y Nunchaku) tienen sus propios repositorios y licencias, que no se detallan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo: la página no se puede ejecutar ni comparar por diff con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas usadas.
-- Las direcciones de vídeo, drive y mirror se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgación de comisión; conviene tenerlo en cuenta al evaluar el contenido.
-- Los modelos y herramientas discutidos son releases de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- La licencia Apache-2.0 cubre solo los contenidos del repositorio (notas y fotogramas), no los modelos de terceros.
-- No hay datos de sesgos, alucinación ni limitaciones de contexto/idioma porque no es un modelo generativo.
+- No es un modelo: es un repositorio de documentacion y fotogramas fijos; no puede ejecutarse ni compararse con un setup local.
+- No se distribuye ningun grafo de ComfyUI, por lo que no hay entradas ni salidas declaradas que cablear.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la explicacion por defecto ante comportamientos distintos.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre solo el contenido del repositorio (notas y fotogramas); los modelos y herramientas discutidos son releases de terceros bajo sus propios terminos.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no forma parte del contenido tecnico.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no hay modelo subyacente propio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-61-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1BCHXZJEME/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1BCHXzJEmE/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=AW3ZuPqKuDk
-- Artículo complementario en DEV.to: https://dev.to/ai-ksk/indextts-20-emotion-control-qwen-editor-consistency-and-nunchaku-speed-3j4k
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Companero escrito en DEV.to: https://dev.to/ai-ksk/indextts-20-emotion-control-qwen-editor-consistency-and-nunchaku-speed-3j4k
+- Plataforma de API opcional (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

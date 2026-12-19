@@ -2,97 +2,103 @@
 
 ## Resumen
 
-El modelo `gridlinegpu/fda-maude-report-classifier-4b` es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen3.5-4B que clasifica narrativas de eventos adversos de dispositivos médicos del sistema MAUDE de la FDA (openFDA). A partir del texto libre de un informe, devuelve un objeto JSON con cuatro codigos: tipo de evento, problema del dispositivo, problema del paciente y especialidad médica.
+`gridlinegpu/fda-maude-report-classifier-4b` es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por Gridline (gridlinegpu), que clasifica narrativas de eventos adversos de dispositivos médicos del sistema MAUDE de la FDA estadounidense (openFDA). A partir del texto libre de un informe, el modelo devuelve un objeto JSON con cuatro códigos: tipo de evento, problema del dispositivo, problema del paciente y especialidad médica.
 
-Lo desarrolla Gridline (gridlinegpu.com), una plataforma que entrena modelos pequenos sobre datos propios del cliente, y corresponde a la version 2 (v2) promovida en su caso de estudio. Su relevancia radica en que un adaptador de 4B parametros supera a modelos frontera de mayor tamano (Claude Opus 5.5, Claude Sonnet 5.5) en esta tarea concreta de codificacion regulatoria, con una fraccion del coste computacional.
+El adaptador se entrenó con 12.691 informes MAUDE de openFDA (10.000 recibidos entre enero de 2025 y mayo de 2026, más 2.691 de junio a septiembre de 2026), usando como etiquetas los códigos tal como los registraron los declarantes, sin etiquetado sintético. La versión publicada es la v2, la promovida en el caso de estudio de Gridline, con una precisión del 92,1 % en tipo de evento y del 73,6 % en problema del dispositivo sobre 1.200 informes de octubre y noviembre de 2026.
 
-El modelo esta pensado exclusivamente para codificar informes tal y como los presentaron sus emisores; no es un sistema clinico ni diagnostico, y su salida requiere revision por personal cualificado antes de cualquier uso regulatorio.
+Su relevancia radica en que ofrece una alternativa autoalojada y de código abierto (Apache 2.0) para una tarea regulatoria concreta, con resultados superiores a modelos propietarios de mayor tamaño en el benchmark publicado por el autor. El aviso del propio autor es explícito: no es un modelo para uso clínico y su salida requiere revisión humana cualificada antes de cualquier uso regulatorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible (adaptador LoRA sobre base de 4B; rank 16, alpha 32) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptador LoRA (rango 16, alpha 32, proyecciones de atención y MLP) |
+| Parametros totales | 4B en el modelo base; parámetros del adaptador LoRA no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; base en bfloat16 en el ejemplo de uso) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3.5-4B; no se especifica en la ficha) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantización depende del modelo base) |
+| Idiomas soportados | Inglés (`en`), narrativas en el estilo MAUDE de la FDA |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3.5-4B |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base Qwen/Qwen3.5-4B |
+| Libreria | PEFT (compatible con Transformers) |
+| Pipeline | text-generation |
+| Dataset de entrenamiento | gridlinegpu/fda-maude-classification-benchmark (12.691 informes openFDA) |
+| Salida | Objeto JSON con cuatro campos (`event_type`, `device_problem`, `patient_problem`, `specialty`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre todas las proyecciones de atencion y MLP del modelo base Qwen/Qwen3.5-4B, un transformer decoder-only de 4.000 millones de parametros. El adaptador se entreno mediante la API de fine-tuning de Gridline con sus ajustes por defecto. No se especifica la longitud de contexto del base ni detalles adicionales de la arquitectura interna.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre todas las proyecciones de atención y MLP del modelo base Qwen/Qwen3.5-4B, un transformer decoder-only de 4.000 millones de parámetros. El entrenamiento se realizó a través de la API de fine-tuning de Gridline con sus ajustes por defecto. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Los datos de entrenamiento son 12.691 informes MAUDE de openFDA: 10.000 recibidos entre enero de 2025 y mayo de 2026, mas 2.691 recibidos entre junio y septiembre de 2026. Ningun tipo de dispositivo supera el 5% del conjunto y se eliminaron narrativas duplicadas. Las etiquetas son los codigos tal y como fueron presentados en los informes, sin anotacion ni generacion por parte de ningun modelo. Las narrativas estan redactadas en el estilo MAUDE de la FDA, con datos personales y confidenciales redactados como (b)(6) y (b)(4).
+Los datos de entrenamiento proceden de 12.691 informes MAUDE de openFDA: 10.000 recibidos entre enero de 2025 y mayo de 2026, más 2.691 de junio a septiembre de 2026. Ningún tipo de dispositivo supera el 5 % del conjunto y se eliminaron narrativas duplicadas. Las etiquetas son los códigos registrados en los propios informes, sin generación ni anotación por parte de modelos. Las narrativas están redactadas en el estilo de la FDA, con detalles personales y confidenciales redactados como `(b)(6)` y `(b)(4)`. El adaptador espera un prompt de sistema con las listas de etiquetas permitidas (`prompt_system.txt`) y la narrativa del informe como mensaje de usuario; la decodificación recomendada es greedy (`do_sample=False`) y con `enable_thinking=False`.
 
 ## Capacidades
 
-- Clasificacion estructurada de narrativas de eventos adversos de dispositivos medicos en cuatro campos: `event_type`, `device_problem`, `patient_problem` y `specialty`.
-- Generacion de salida en JSON conforme a un esquema (`output_schema.json`) con listas de etiquetas permitidas (`labels.json`).
-- Decodificacion greedy (temperatura 0) para resultados deterministas.
-- Uso con etiquetas think desactivadas (`enable_thinking=False`) en el chat template.
-- Procesamiento de texto en ingles exclusivamente, en el estilo de redaccion MAUDE.
-- No soporta vision, audio, tool calling ni razonamiento multi-paso mas alla de la generacion de la respuesta JSON.
+- Clasificación estructurada de narrativas de eventos adversos en cuatro campos simultáneos: tipo de evento, problema del dispositivo, problema del paciente y especialidad médica.
+- Generación de salida JSON conforme a un esquema (`output_schema.json`), apta para consumo programático.
+- Clasificación multietiqueta en la práctica: un informe con varios códigos registrados se considera correcto si la etiqueta coincide con cualquiera de ellos.
+- Inferencia en modo no-thinking (el prompt de ejemplo desactiva las etiquetas think del modelo base).
+- No dispone de capacidades de visión, audio, tool calling ni razonamiento agéntico; su función es exclusivamente de clasificación de texto.
+- Soporte multilingüe limitado al inglés, restringido al estilo de redacción de MAUDE.
 
 ## Casos de uso
 
-- Triaje regulatorio de informes MAUDE: el modelo codifica automaticamente los cuatro campos de cada narrativa, permitiendo priorizar y agrupar informes por tipo de evento o problema del dispositivo antes de la revision humana.
-- Deteccion temprana de senales de seguridad: al clasificar `device_problem` y `event_type` sobre lotes de informes recientes, se pueden identificar patrones emergentes (por ejemplo, "Detachment of Device or Device Component" en dispositivos cardiovasculares) para escalar a analisis epidemiologico.
-- Enrutamiento a especialistas: la prediccion de `specialty` permite dirigir cada informe al equipo o revisor adecuado dentro de un flujo de trabajo regulatorio.
-- Monitorizacion de calidad de codificacion: comparar los codigos generados con los presentados por los emisores sirve para auditar consistencia y detectar informes mal codificados.
-- Procesamiento por lotes de historicos openFDA: dado su bajo coste frente a modelos frontera, es adecuado para clasificar grandes volumenes de informes historicos en pipelines batch.
-- Integracion en pipelines de datos: la salida JSON con esquema fijo facilita la carga directa en bases de datos o sistemas de gestion documental sin post-procesado complejo.
-- Extraccion de caracteristicas para analitica: los cuatro campos codificados pueden alimentar dashboards de vigilancia post-comercializacion de dispositivos medicos.
+- Triaje automatizado de informes MAUDE en un equipo de vigilancia postcomercial: el modelo asigna los cuatro códigos en una sola pasada sobre la narrativa, lo que permite priorizar los informes que requieren revisión humana antes de su envío regulatorio.
+- Preetiquetado en flujos de revisión humana: el JSON generado se presenta al revisor como propuesta editable, reduciendo el tiempo de codificación manual en informes con narrativas largas y terminología de la FDA.
+- Detección de tendencias por especialidad médica: al clasificar la especialidad con un 81,9 % de precisión en el benchmark, permite agrupar informes por área clínica y detectar incrementos anómalos de eventos en dispositivos concretos.
+- Monitorización de problemas de dispositivo: la salida de `device_problem` (73,6 % de precisión) sirve para construir alertas sobre categorías concretas, como "Detachment of Device or Device Component", en pipelines internos de calidad.
+- Enriquecimiento de bases de datos de farmacovigilancia y vigilancia de dispositivos: el modelo convierte texto no estructurado en columnas categóricas normalizadas que se pueden indexar y consultar en un almacén de datos.
+- Evaluación comparativa de proveedores de IA en tareas regulatorias: el benchmark público y las predicciones del autor permiten reproducir la comparación con modelos propietarios (Claude Opus 5.5, Claude Sonnet 5.5) en el mismo conjunto de 1.200 informes.
+- Investigación académica sobre clasificación de eventos adversos: el adaptador y su benchmark sirven como línea base reproducible para experimentos con modelos de 4B en dominios regulados.
 
 ## Benchmarks y rendimiento
 
-Precision (%) sobre 1.200 informes recibidos en octubre y noviembre de 2026, despues de todos los datos de entrenamiento, con temperatura 0. La metrica es la concordancia con los codigos presentados por los emisores.
+Resultados publicados por el autor sobre 1.200 informes recibidos en octubre y noviembre de 2026 (posteriores a todos los datos de entrenamiento), precisión en porcentaje, temperatura 0:
 
-| Modelo | Event type | Device problem | Patient problem | Specialty |
+| Modelo | Tipo de evento | Problema del dispositivo | Problema del paciente | Especialidad |
 |---|---|---|---|---|
-| Este adaptador (v2) | 92,1 | 73,6 | 86,3 | 81,9 |
+| **Este adaptador (v2)** | **92,1** | **73,6** | **86,3** | **81,9** |
 | Claude Opus 5.5, effort medium | 91,0 | 51,4 | 81,0 | 81,0 |
 | Claude Sonnet 5.5, effort high | 86,9 | 47,3 | 81,3 | 77,6 |
 | qwen3.8-27b, zero-shot | 74,8 | 45,8 | 80,7 | 57,2 |
 
-Los intervalos de confianza y las predicciones de cada modelo estan en el repositorio de benchmark del autor.
+La precisión se mide como acuerdo con los códigos registrados por los declarantes. Los intervalos de confianza y las predicciones de cada modelo están en el repositorio del benchmark. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card. Como referencia, un modelo base de 4B en bfloat16 ocupa aproximadamente 8 GB solo en pesos, mas el adaptador (de pocos cientos de MB); en cuantizacion de 4 bits el base baja a unos 2-3 GB.
-- GPU recomendadas: no especificadas por el autor. El ejemplo de uso carga el base en bfloat16, lo que cabe en GPUs consumer de gama alta (por ejemplo, RTX 4090 de 24 GB) y en GPUs de datacenter (A100, H100).
-- Cabe en GPU consumer: si, siempre que se disponga de VRAM suficiente para el base en bfloat16 o cuantizado (no se publican requisitos exactos).
-- Opciones de despliegue: transformers + peft (ejemplo oficial); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base tiene 4B parámetros; en bfloat16 se sitúa en torno a 8-9 GB de VRAM, y en cuantización de 4 bits alrededor de 3-4 GB. El adaptador LoRA añade una sobrecarga mínima.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3070/4060 Ti o superiores); A100, H100 o L40S para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bfloat16 y en tarjetas de 4-6 GB con cuantización de 4 bits.
+- Opciones de despliegue: Transformers + PEFT (flujo documentado por el autor), vLLM y TGI (con fusión previa del adaptador al modelo base), llama.cpp/Ollama (requiere conversión a GGUF del modelo base y fusión del adaptador).
+- Latencia y throughput: no disponibles; no se han publicado mediciones en la información proporcionada. El autor indica decodificación greedy y `max_new_tokens=128`, lo que acota la longitud de salida por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media de los 4 campos) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento en el benchmark MAUDE |
 |---|---|---|---|---|---|
-| Este adaptador (v2) | Base 4B + LoRA | No disponible | 83,5 | Apache 2.0 | Hugging Face |
-| Claude Opus 5.5 (effort medium) | No disponible | No disponible | 76,1 | Propietaria | API |
-| Claude Sonnet 5.5 (effort high) | No disponible | No disponible | 73,3 | Propietaria | API |
-| qwen3.8-27b zero-shot | 27B (segun nombre) | No disponible | 64,6 | No disponible | No disponible |
+| gridlinegpu/fda-maude-report-classifier-4b | 4B (base) + LoRA | No disponible | Apache 2.0 | Hugging Face (PEFT) | 92,1 / 73,6 / 86,3 / 81,9 |
+| Claude Opus 5.5 (effort medium) | No disponible | No disponible | Propietaria | API de Anthropic | 91,0 / 51,4 / 81,0 / 81,0 |
+| Claude Sonnet 5.5 (effort high) | No disponible | No disponible | Propietaria | API de Anthropic | 86,9 / 47,3 / 81,3 / 77,6 |
+| qwen3.8-27b, zero-shot | 27B | No disponible | No disponible en la información | No disponible en la información | 74,8 / 45,8 / 80,7 / 57,2 |
 
-La comparativa se limita a los modelos incluidos en el benchmark del autor; la media es el promedio simple de los cuatro campos de la tabla de resultados.
+La comparativa se limita a los modelos evaluados por el autor en su benchmark. No se dispone de datos de otros adaptadores LoRA comparables para esta tarea en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es para uso clinico: codifica informes como lo hicieron sus emisores; no diagnostica, no evalua causalidad ni da consejo medico, y su salida requiere revision por una persona cualificada antes de cualquier uso regulatorio.
-- Entrenado con informes hasta septiembre de 2026; la precision de `specialty` cae a medida que cambia la mezcla de dispositivos, por lo que recomienda reentrenar con informes recientes.
-- Una etiqueta por campo: los informes con varios codigos de problema de dispositivo o paciente cuentan como correctos si la etiqueta coincide con cualquiera de ellos.
-- Solo narrativas en ingles en el estilo MAUDE de la FDA; no se garantiza generalizacion a otros idiomas o estilos.
-- Riesgo de alucinacion no cuantificado en la model card; el uso de decodificacion greedy y listas de etiquetas cerradas reduce la variabilidad, pero no se reportan tasas de etiquetas invalidas.
-- Sesgos no documentados explicitamente; la composicion de datos limita cada tipo de dispositivo al 5%, pero no se analizan sesgos por especialidad o gravedad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no esta respaldado por la FDA y los informes de eventos adversos por si solos no establecen causalidad.
-- Requiere el modelo base Qwen/Qwen3.5-4B y el prompt de sistema (`prompt_system.txt`) con las listas de etiquetas; sin ellos el adaptador no funciona correctamente.
+- No es apto para uso clínico: el modelo codifica informes tal como lo hicieron sus declarantes; no diagnostica, no evalúa causalidad ni ofrece consejo médico, y su salida requiere revisión por personal cualificado antes de cualquier uso regulatorio.
+- Sesgo temporal: entrenado con informes hasta septiembre de 2026; la precisión en especialidad cae a medida que cambia la mezcla de dispositivos, por lo que el autor recomienda reentrenar con informes recientes.
+- Una etiqueta por campo: los informes con varios códigos de problema de dispositivo o de paciente se consideran correctos si la etiqueta coincide con cualquiera de ellos, lo que puede sobreestimar el rendimiento real en informes multicódigo.
+- Limitación idiomática: solo narrativas en inglés y en el estilo de redacción de MAUDE; no se ha validado en otros idiomas ni en textos clínicos generales.
+- Riesgo de alucinación: el modelo genera JSON libre; conviene validar la salida contra `labels.json` y `output_schema.json` para descartar etiquetas fuera del conjunto permitido.
+- Datos redactados: las narrativas de la FDA contienen redacciones `(b)(6)` y `(b)(4)`, y algunos informes de revisión bibliográfica citan al autor de correspondencia de un artículo publicado; el modelo puede verse afectado por esa información incompleta o sensible.
+- Licencia Apache 2.0, igual que el modelo base Qwen3.5-4B; no se indica ninguna restricción adicional de uso comercial en la información disponible.
+- El modelo no está respaldado por la FDA y los informes de eventos adversos por sí solos no establecen que un dispositivo causara el evento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gridlinegpu/fda-maude-report-classifier-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio de benchmark, predicciones y pre-registros: https://github.com/GridlineGPU/maude-coding-benchmark
-- Gridline: https://gridlinegpu.com
-- Datos openFDA: https://open.fda.gov
+- Repositorio del benchmark, predicciones y preregistros: https://github.com/GridlineGPU/fda-maude-classification-benchmark
+- Caso de estudio en el blog de Gridline: https://gridlinegpu.com/blog/fda-device-reports
+- Resultados completos, coste y metodología: https://gridlinegpu.com/benchmarks/fda-maude
+- Dataset de benchmark: gridlinegpu/fda-maude-classification-benchmark (referenciado en la ficha del modelo)
+- openFDA: https://open.fda.gov

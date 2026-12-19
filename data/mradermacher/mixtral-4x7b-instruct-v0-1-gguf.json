@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Mixtral-4x7B-Instruct-v0.1-GGUF",
+  "slug": "mradermacher-mixtral-4x7b-instruct-v0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Mixtral-4x7B-Instruct-v0.1-GGUF",
+  "created_at": "2025-04-07T02:10:25.000Z",
+  "updated_at": "2026-12-19T13:26:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:fxmeng/Mixtral-4x7B-Instruct-v0.1",
+    "base_model:quantized:fxmeng/Mixtral-4x7B-Instruct-v0.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 120,
+  "trending_score": 0,
+  "parameters": 24153690112,
+  "parameters_human": "24.15B",
+  "storage_bytes": 164038747936,
+  "storage_human": "164.0 GB",
+  "context_length": 32768,
+  "base_model": "fxmeng/Mixtral-4x7B-Instruct-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

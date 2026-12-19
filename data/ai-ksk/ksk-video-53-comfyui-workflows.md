@@ -2,79 +2,83 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-53-comfyui-workflows no es un modelo de IA, sino un repositorio documental publicado en Hugging Face por el canal AI-KSK. Corresponde al episodio 53 de su serie, titulado "Train Wan 2.2 LoRAs with AI Toolkit: T2V character and I2V effect", y recoge las notas escritas, los enlaces y los fotogramas supervivientes de una prueba practica con un stack abierto de video e imagen. No contiene pesos, grafos de ComfyUI ni codigo ejecutable.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-53-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 53 de la serie AI-KSK, titulado "Train Wan 2.2 LoRAs with AI Toolkit: T2V character and I2V effect". El autor, AI-KSK, publica aquí las notas del episodio, enlaces a los vídeos tutoriales y fotogramas estáticos, pero no redistribuye ningún grafo de ComfyUI ejecutable ni pesos de modelos.
 
-El repositorio documenta como se entreno un LoRA sobre Wan 2.2 (un modelo de generacion de video de terceros) usando AI Toolkit, con dos objetivos: un personaje para text-to-video (T2V) y un efecto para image-to-video (I2V). El valor del artefacto es el registro del proceso, incluidos los puntos de fallo, mas que el resultado final. No se redistribuyen los pesos de Wan 2.2 ni de ningun otro modelo, y el autor declara explicitamente que no reclama autoria sobre ellos.
+El propósito del repositorio es servir como acompañamiento escrito de un tutorial en vídeo sobre el entrenamiento de LoRAs para Wan 2.2 mediante AI Toolkit, cubriendo tanto la generación de texto a vídeo (T2V) con personajes como la de imagen a vídeo (I2V) con efectos. El autor declara explícitamente que no ha entrenado los modelos subyacentes ni reclama autoría sobre ellos, y que el repositorio solo aporta el registro del flujo de trabajo, los ajustes utilizados y los puntos de fallo encontrados.
 
-Por tanto, esta ficha describe un recurso de documentacion tecnica, no un modelo entrenado. Las secciones de especificaciones, arquitectura y benchmarks se rellenan con "no disponible" cuando el dato no existe, porque el repositorio no define parametros, contexto ni rendimiento propios. La licencia Apache-2.0 se aplica solo a las notas y fotogramas del autor.
+Es relevante ahora como ejemplo de documentación reproducible de flujos de trabajo con modelos de vídeo open source, aunque debe advertirse que no es un modelo descargable ni una herramienta ejecutable por sí misma. Cualquier lector que busque un modelo para inferencia o entrenamiento debe acudir a los modelos de terceros mencionados (Wan 2.2, AI Toolkit, ComfyUI) en sus repositorios originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta el entrenamiento de LoRAs sobre Wan 2.2) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentacion) |
-| Licencia | apache-2.0 (solo notas y fotogramas del autor) |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
+| Arquitectura | No aplica (repositorio de documentación, no es un modelo) |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | en, zh (según los metadatos del repositorio) |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | No disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define arquitectura propia. El objeto tecnico que describe es un LoRA entrenado con AI Toolkit sobre Wan 2.2, un modelo de generacion de video de terceros. El episodio cubre dos flujos: un LoRA de personaje para text-to-video y un LoRA de efecto para image-to-video. No se publican hiperparametros de entrenamiento, numero de pasos, composicion del dataset ni detalles de RLHF o DPO, porque el material se limita a las notas del episodio y a los fotogramas.
+No existe arquitectura de modelo en este repositorio. El contenido se limita a documentación en Markdown (`README.md`) y un fichero de anclas legibles por máquina (`episode.json`) que enlaza el vídeo, el artículo complementario en DEV.to y la serie. El autor indica que no se redistribuye ningún grafo de ComfyUI ni ficheros de pesos, y que el flujo de trabajo ejecutable se muestra únicamente en el vídeo tutorial.
 
-La innovacion documentada es metodologica: el autor publica el brief original, el stack empleado y los puntos donde el pipeline dejo de funcionar, en lugar de una demo limpia. El repositorio incluye un `episode.json` con anclas legibles por maquina (video, companion en DEV.to, serie) y un `README.md` como registro de lectura. No se incluye ningun grafo de ComfyUI, de modo que la reconstruccion depende de seguir el walkthrough en video y de ajustar rutas de modelos y versiones de nodos.
+El episodio documentado aborda el entrenamiento de LoRAs sobre Wan 2.2 usando AI Toolkit, un stack de terceros con nodos personalizados de ComfyUI. No se proporcionan datos sobre tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF/DPO) ni innovaciones técnicas, porque el repositorio no entrena ni publica modelos. El autor advierte que la deriva de versiones (version drift) entre checkpoints y node packs es la explicación por defecto cuando una reconstrucción se comporta de forma distinta a la mostrada en el vídeo.
 
 ## Capacidades
 
-- No aplica: el repositorio no contiene un modelo con capacidades de inferencia.
-- Documenta el entrenamiento de LoRAs de Wan 2.2 con AI Toolkit para T2V (personaje) e I2V (efecto).
-- Registra el stack de ComfyUI y los custom nodes mostrados en el episodio.
-- Publica notas, enlaces y fotogramas redistribuibles; no publica el grafo ejecutable.
-- Documenta los puntos de fallo del pipeline como material de referencia.
-- Soporte multilingue limitado a la documentacion en ingles y chino.
+- No es un modelo de IA, por lo que no tiene capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
+- Documenta un flujo de trabajo de generación de vídeo mediante Wan 2.2 y AI Toolkit, pero no lo ejecuta ni lo distribuye.
+- El repositorio incluye notas del episodio, fotogramas estáticos y enlaces a los vídeos tutoriales (Bilibili y YouTube) y al artículo complementario en DEV.to.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo.
+- El contenido está en inglés y chino (según los metadatos), con vídeos tutoriales en ambos idiomas.
+- No dispone de modo de pensamiento (thinking mode), visión, audio ni ninguna capacidad de inferencia.
 
 ## Casos de uso
 
-- Reconstruccion de un pipeline de entrenamiento de LoRAs de video: un desarrollador puede seguir el walkthrough y las notas para reproducir el flujo de AI Toolkit sobre Wan 2.2, ajustando rutas y versiones de nodos.
-- Aprendizaje de ComfyUI aplicado a video: el episodio sirve como guia de referencia sobre como se cablea un grafo de T2V e I2V, aunque el grafo no se distribuya.
-- Diagnostico de fallos en stacks de video generativo: la seccion de known issues ayuda a anticipar problemas de drift de versiones y dependencias de hardware.
-- Evaluacion de la viabilidad de entrenar LoRAs de personaje y efecto: las notas permiten estimar el esfuerzo y los puntos de ruptura antes de invertir en un stack propio.
-- Material docente o de divulgacion: los fotogramas y las notas sirven para explicar el proceso de entrenamiento de LoRAs de video en un contexto formativo.
-- Punto de partida para comparar herramientas: el registro del stack permite contrastar AI Toolkit con otras alternativas de entrenamiento de LoRAs de video.
+- Seguimiento de tutoriales de entrenamiento de LoRAs: un desarrollador puede leer el README y el `episode.json` para localizar el vídeo y el artículo complementario, y reconstruir el flujo de trabajo en su propia instancia de ComfyUI ajustando rutas de modelos y versiones de nodos.
+- Documentación de referencia para reproducir un pipeline T2V/I2V: el repositorio recoge los ajustes, los puntos de fallo y los fotogramas que sobrevivieron, lo que sirve como lista de comprobación al replicar el experimento.
+- Diagnóstico de problemas de versiones: las notas de "known issues" advierten de la dependencia de hardware y versiones, útil para descartar causas cuando una reconstrucción falla.
+- Aprendizaje sobre el stack Wan 2.2 + AI Toolkit + ComfyUI: el material enlazado permite entender cómo se cablea un pipeline de entrenamiento de LoRAs para vídeo sin partir de cero.
+- Localización de recursos en dos idiomas: los enlaces a Bilibili (chino) y YouTube (inglés) facilitan el acceso a la explicación en el idioma preferido del lector.
+- Punto de partida para experimentos propios: un investigador puede usar el episodio como referencia de configuración inicial antes de adaptar el pipeline a sus propios personajes o efectos.
+- Archivo de la serie AI-KSK: el repositorio forma parte de una serie de episodios, por lo que puede consultarse como registro histórico de experimentos con modelos de vídeo open source.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara explicitamente que no publica benchmarks de wall-clock, porque el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, y un numero sin esos parametros seria enganoso.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no publica ningún benchmark de tiempo de reloj (wall-clock) porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y que un número sin esos parámetros carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se distribuye modelo ni grafo).
-- GPU recomendadas: no disponible; el autor indica que el rendimiento depende de la GPU empleada en el walkthrough.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con los custom nodes mostrados en el episodio; AI Toolkit para el entrenamiento de LoRAs.
-- Latencia y throughput: no disponibles; el autor descarta publicar cifras sin parametros de hardware, resolucion y pasos.
+- No se distribuye modelo ni grafo ejecutable, por lo que no hay requisitos de VRAM propios del repositorio.
+- El autor señala que el tiempo de ejecución del flujo mostrado en el vídeo depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la información disponible.
+- No se indica si el flujo cabe en GPU de consumo ni en cuáles.
+- No se detallan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.); el stack mencionado es ComfyUI con nodos personalizados y AI Toolkit.
+- No se proporcionan latencias ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han identificado en la informacion proporcionada alternativas documentales directamente comparables (otros registros de episodios con el mismo formato y alcance).
+No disponible. Este repositorio no es un modelo, sino documentación de un episodio tutorial, por lo que no existen alternativas comparables en la misma categoría de "modelo". Los modelos de terceros mencionados (Wan 2.2, AI Toolkit) tienen sus propios repositorios y fichas, que serían el objeto adecuado de comparación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede ejecutarse, evaluarse ni compararse como tal.
-- No se distribuye ningun grafo de ComfyUI; la reconstruccion exige seguir el walkthrough en video.
-- Todo lo mostrado en el episodio depende del hardware y de las versiones concretas; el drift de versiones es la explicacion por defecto ante comportamientos distintos.
-- Las direcciones de video, drive y mirror se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan, no se sustituyen por los de otro episodio.
-- La licencia Apache-2.0 cubre solo las notas y fotogramas del autor; los modelos y herramientas discutidos (Wan 2.2, AI Toolkit, ComfyUI y sus nodos) se rigen por sus propios terminos.
-- El repositorio incluye un enlace de afiliado a una plataforma de APIs (88API) con divulgacion de comision; conviene tratarlo como contenido promocional.
-- No hay datos de sesgos, alucinacion ni rendimiento porque no hay modelo subyacente en el repositorio.
+- No es un modelo ni una herramienta ejecutable: el repositorio solo contiene notas y fotogramas, y no se puede ejecutar ni comparar (diff) contra una configuración local.
+- No se redistribuye ningún grafo de ComfyUI; el flujo ejecutable solo se muestra en el vídeo tutorial.
+- Todo lo mostrado en el vídeo depende del hardware y de las versiones de checkpoints y node packs; la deriva de versiones es la causa por defecto de discrepancias.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- Los modelos y herramientas discutidos son releases de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
+- La licencia Apache-2.0 se aplica a los contenidos del repositorio (notas y fotogramas), no a los modelos de terceros mencionados.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe tenerse en cuenta al evaluar la neutralidad del material.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de contexto o idioma, porque no es un modelo de lenguaje.
+- No se publican resultados de rendimiento ni benchmarks, por lo que no es posible evaluar calidad de salida a partir de este repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-53-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV15EVPZGEAH/
-- Walkthrough en YouTube: https://www.youtube.com/watch?v=0KK8L40h76I
-- Companion escrito en DEV.to: https://dev.to/ai-ksk/train-wan-22-loras-with-ai-toolkit-t2v-character-and-i2v-effect-4ge8
-- Plataforma de APIs 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Vídeo tutorial en Bilibili (chino): https://www.bilibili.com/video/BV15evPzgEaH/
+- Vídeo tutorial en YouTube: https://www.youtube.com/watch?v=0KK8L40h76I
+- Artículo complementario en DEV.to: https://dev.to/ai-ksk/train-wan-22-loras-with-ai-toolkit-t2v-character-and-i2v-effect-4ge8
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

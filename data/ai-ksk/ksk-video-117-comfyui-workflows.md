@@ -2,79 +2,77 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, identificado como `AI-KSK/ksk-video-117-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 117 de la serie AI-KSK. El episodio documenta una prueba práctica con HunyuanVideo 1.5 combinado con un LoRA de cuatro pasos de LightX2V y una actualización de máscaras con SAM3, todo ello dentro del ecosistema ComfyUI.
+Este repositorio no contiene un modelo de IA entrenado, sino la documentacion escrita del episodio 117 de la serie AI-KSK, publicado por el usuario AI-KSK en Hugging Face. El episodio documenta el uso de HunyuanVideo 1.5 junto con un LoRA de cuatro pasos de LightX2V y una actualizacion de mascaras SAM3 dentro de ComfyUI. El repositorio incluye notas, enlaces y fotogramas fijos, pero no redistribuye ningun grafo ejecutable de ComfyUI ni pesos de modelos de terceros.
 
-El propósito del repositorio es servir como registro del brief ejecutado, la pila de herramientas utilizada, los puntos de fallo encontrados y los fotogramas resultantes, sin redistribuir grafos ejecutables ni pesos de modelos de terceros. La licencia declarada es Apache-2.0 y los idiomas de la documentación son inglés y chino.
-
-Es relevante como referencia documental para desarrolladores que quieran reproducir un pipeline de generación de vídeo con HunyuanVideo 1.5 y LoRAs de aceleración en ComfyUI, aunque no ofrece un modelo descargable ni un grafo listo para ejecutar.
+El interes de este repositorio es documental: registra el brief ejecutado, la pila de herramientas empleada, los puntos de fallo y los fotogramas supervivientes de una ejecucion real, en lugar de presentar una demo limpia. No es un modelo desplegable, por lo que las secciones de arquitectura, benchmarks y requisitos de hardware no aplican en sentido estricto y se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentación, no es un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés y chino (documentación) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (no se redistribuyen pesos) |
+| Arquitectura | no disponible (repositorio de documentacion, no de modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado ni pesos. Se trata de un registro documental del episodio 117 de la serie AI-KSK, en el que se probó una pila abierta de vídeo e imagen basada en HunyuanVideo 1.5 con un LoRA de cuatro pasos de LightX2V y una actualización de máscaras con SAM3. El autor declara explícitamente que no ha entrenado los modelos de terceros, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No aplica: este repositorio no contiene un modelo neuronal ni pesos. Es un registro documental de un episodio de video que emplea modelos de terceros (HunyuanVideo 1.5, LoRA de cuatro pasos de LightX2V y SAM3) sobre ComfyUI. El autor indica explicitamente que no entreno esos modelos, no redistribuye sus pesos y no reclama autoria sobre ellos.
 
-La documentación incluye un `README.md` como registro del episodio y un `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV y serie). No se incluye ningún grafo de ComfyUI ejecutable; la construcción nodo a nodo se muestra en el walkthrough en vídeo. No se publican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste como RLHF o DPO, porque el repositorio no entrena ningún modelo.
+El contenido del repositorio se limita a `README.md` y `episode.json`, este ultimo con anclas legibles por maquina (video, companero en DEV y serie). No se embebe ningun grafo de ComfyUI ni el video de salida; el grafo se muestra unicamente en el walkthrough en video.
 
 ## Capacidades
 
-- Registro documental del brief ejecutado, la pila utilizada y los puntos de fallo encontrados durante el episodio.
-- Documentación en inglés y chino de un pipeline de generación de vídeo con HunyuanVideo 1.5 y un LoRA de cuatro pasos de LightX2V.
-- Referencia a una actualización de máscaras con SAM3 dentro del flujo de trabajo.
-- Enlaces a walkthrough en vídeo (Bilibili y YouTube) y a un compañero escrito en DEV.to.
-- No ofrece capacidades de inferencia propias: no hay grafo ejecutable ni pesos redistribuidos.
-- No soporta tool calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
+- Documentacion de un flujo de generacion de video con HunyuanVideo 1.5 y un LoRA de cuatro pasos de LightX2V.
+- Registro de una actualizacion de mascaras con SAM3 dentro de ComfyUI.
+- Notas de fallos y puntos de ruptura del pipeline, en lugar de una demo idealizada.
+- Fotogramas fijos redistribuibles como evidencia visual.
+- Anclas legibles por maquina en `episode.json` (video, DEV companion, serie).
+- No incluye grafo ejecutable, pesos ni scripts de instalacion.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de vídeo con HunyuanVideo 1.5: el repositorio sirve como guía escrita para reconstruir en una instancia propia de ComfyUI el flujo mostrado en el walkthrough, ajustando rutas de modelos y versiones de nodos.
-- Estudio de aceleración con LoRA de cuatro pasos: permite consultar cómo se integró el LoRA de LightX2V en el flujo para reducir el número de pasos de muestreo en la generación de vídeo.
-- Integración de segmentación con SAM3: documenta cómo se incorporó una actualización de máscaras con SAM3 dentro del pipeline, útil para quien necesite segmentación en flujos de vídeo.
-- Diagnóstico de fallos en ComfyUI: los "known issues" del repositorio actúan como atajos para identificar problemas de deriva de versiones, dependencias de hardware y rutas de modelos.
-- Referencia para documentación técnica de episodios: el formato `README.md` más `episode.json` puede servir como plantilla para registrar pruebas reproducibles de stacks de IA generativa.
-- Formación y divulgación: los enlaces a Bilibili, YouTube y DEV.to permiten seguir el episodio en vídeo y texto para aprender el montaje nodo a nodo en ComfyUI.
+- Reproduccion de un pipeline de video en ComfyUI: el lector puede seguir el walkthrough y reconstruir el grafo por su cuenta, ajustando rutas de modelos y versiones de nodos, usando las notas como guia.
+- Depuracion de fallos en stacks de video open source: los puntos de ruptura documentados sirven como atajos para diagnosticar problemas similares en HunyuanVideo 1.5 con LoRAs de pocos pasos.
+- Referencia para integracion de SAM3 en ComfyUI: la actualizacion de mascaras descrita orienta a quien necesite segmentar y enmascarar en un flujo de video.
+- Estudio de deriva de versiones: el repositorio advierte que las diferencias de comportamiento al reconstruir suelen deberse a cambios de version en checkpoints y node packs.
+- Material de formacion o comparativa de stacks: util para quien evalua combinaciones de HunyuanVideo 1.5, LightX2V y SAM3 antes de montar su propio entorno.
+- Archivo de serie: `episode.json` permite enlazar el episodio con su video y su companero escrito en DEV.to de forma programatica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio indica explícitamente que no publica ninguna medida de rendimiento en tiempo real, ya que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no publica ningun benchmark de tiempo de reloj porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y una cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en el repositorio.
-- GPU recomendadas: no disponible; el autor indica que el rendimiento depende de la GPU, la resolución, el número de pasos y el offload.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; el autor senala que los resultados mostrados dependen del hardware y de las versiones.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el walkthrough; no se distribuye grafo ejecutable.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: no aplica al repositorio en si; el walkthrough emplea ComfyUI con nodos personalizados.
+- Latencia y throughput: no disponibles; dependen de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, sino documentación de un episodio, por lo que no hay modelos comparables en la misma categoría dentro de la información proporcionada.
+No disponible. El repositorio no es un modelo, por lo que no hay comparativa directa con alternativas de la misma categoria. Como referencia del stack implicado, el episodio emplea HunyuanVideo 1.5, un LoRA de cuatro pasos de LightX2V y SAM3, todos ellos releases de terceros bajo sus propios terminos.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar con una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos.
-- Las direcciones de vídeo, disco y espejo se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El repositorio no redistribuye pesos de modelos de terceros ni reclama autoría sobre ellos; los modelos y herramientas tratados se rigen por sus propios términos.
-- La licencia Apache-2.0 se aplica únicamente a los contenidos del repositorio (notas y fotogramas), no a los modelos de terceros discutidos.
-- No hay datos de sesgos, alucinación ni limitaciones de contexto porque no es un modelo de lenguaje.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API); el autor declara que puede recibir comisión por registros a través de ese enlace.
+- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar con un entorno local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de checkpoints y node packs; la deriva de versiones es la explicacion por defecto ante comportamientos distintos.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- Los modelos y herramientas discutidos son releases de terceros bajo sus propios terminos; el repositorio no redistribuye pesos ni reclama autoria sobre ellos.
+- La licencia Apache-2.0 cubre unicamente el contenido del repositorio (notas y fotogramas), no los modelos de terceros.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No hay datos de sesgos, alucinacion ni limitaciones de idioma porque no hay modelo propio; los idiomas declarados (en, zh) corresponden a la documentacion y al walkthrough.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-117-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1IZUDBXELI/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1iZUDBxELi/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=gGD6EFCvsps
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/hunyuanvideo-15-with-a-lightx2v-four-step-lora-and-a-sam3-mask-update-455c
+- Companero escrito en DEV.to: https://dev.to/ai-ksk/hunyuanvideo-15-with-a-lightx2v-four-step-lora-and-a-sam3-mask-update-455c
 - Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

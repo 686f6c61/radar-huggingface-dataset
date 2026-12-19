@@ -2,109 +2,106 @@
 
 ## Resumen
 
-RF-DETR es un modelo de deteccion de objetos basado en la familia DETR (Detection Transformer), entrenado sobre el conjunto de datos COCO y publicado por Qualcomm en su repositorio de Hugging Face. No se trata de un modelo entrenado desde cero por Qualcomm, sino de una exportacion optimizada del RF-DETR original de Roboflow, empaquetada para su despliegue en dispositivos con aceleracion NPU de Qualcomm (Snapdragon, Dragonwing y QCS).
+RF-DETR es un modelo de deteccion de objetos basado en la arquitectura DETR (Detection Transformer) desarrollado originalmente por Roboflow y redistribuido por Qualcomm como paquete optimizado para dispositivos con chipsets Snapdragon y Dragonwing. El modelo esta entrenado sobre el dataset COCO y su proposito es la deteccion de objetos en imagenes con una unica pasada de inferencia (single-shot), sin necesidad de etapas de propuesta de regiones como en los detectores clasicos de dos etapas.
 
-El checkpoint incluido en este repositorio corresponde a la variante RF-DETR-small con una resolucion de entrada de 512x512, 28,5 millones de parametros y un tamano en precision float de 110 MB (31,8 MB en cuantizacion w8a16). El repositorio ofrece artefactos pre-exportados en ONNX (float y w8a16) y QNN_DLC, listos para ejecutarse en el runtime de Qualcomm (QAIRT 2.51), asi como la posibilidad de reexportar con configuraciones personalizadas mediante la libreria Qualcomm AI Hub Models.
+La version publicada por Qualcomm en Hugging Face corresponde al checkpoint RF-DETR-small con una resolucion de entrada de 512x512, 28,5 millones de parametros y un tamano en coma flotante de 110 MB (31,8 MB en cuantizacion w8a16). El repositorio incluye artefactos pre-exportados en formatos ONNX (float y w8a16) y QNN_DLC (float), listos para ejecutarse sobre la NPU de los chipsets Qualcomm mediante el runtime QAIRT 2.51.
 
-Su relevancia radica en que permite ejecutar un detector de objetos moderno en el borde (edge) con latencias del orden de 10-70 ms por inferencia en NPUs de movil y PC, sin necesidad de GPU dedicada, lo que facilita casos de uso de vision por computador en tiempo real sobre dispositivos de consumo.
+Su relevancia actual radica en que ofrece un pipeline de deteccion de objetos de ultima generacion (DETR) ya compilado y perfilado para hardware movil y de borde, con tiempos de inferencia que van desde 10,754 ms hasta 320,881 ms segun el chipset y la precision, lo que facilita el despliegue en produccion sin necesidad de reexportar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DETR (Detection Transformer), variante RF-DETR-small |
-| Parametros totales | 28,5 M |
+| Arquitectura | DETR (Detection Transformer) |
+| Parametros totales | 28,5 M (variante small) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | float y w8a16 (pesos 8 bits, activaciones 16 bits) |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | float, w8a16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (float, w8a16) y QNN_DLC (float) |
+| Formato de pesos | ONNX (float, w8a16), QNN_DLC (float), PyTorch (repo) |
 
 ## Arquitectura y entrenamiento
 
-RF-DETR es un detector de objetos de la familia DETR, que emplea un backbone de extraccion de caracteristicas seguido de un transformer encoder-decoder que predice directamente las cajas delimitadoras y las clases sin necesidad de componentes post-procesado como NMS (Non-Maximum Suppression). La variante empaquetada en este repositorio es la small, con entrada de 512x512 y 28,5 M de parametros. El model card menciona tambien variantes nano (384x384), medium (576x576) y base (560x560), aunque no se detallan sus parametros.
+RF-DETR emplea la arquitectura DETR (Detection Transformer), un enfoque de deteccion de objetos que combina un backbone de extraccion de caracteristicas con un decoder basado en mecanismos de atencion (attention) que predice directamente las cajas delimitadoras y las clases de los objetos en una sola pasada. A diferencia de los detectores tradicionales basados en anchors o en propuestas de regiones, DETR formula la deteccion como un problema de prediccion de conjuntos y utiliza matching bipartito durante el entrenamiento para asignar predicciones a objetos reales.
 
-El modelo fue entrenado sobre el dataset COCO para la tarea de deteccion de objetos. No se proporciona en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO (no aplicables a un detector de vision). La innovacion principal de este repositorio no es el entrenamiento, sino la optimizacion y exportacion del modelo para NPUs de Qualcomm mediante Qualcomm AI Hub Workbench, con artefactos compilados para QAIRT 2.51 y ONNX Runtime 1.30.0.
+El modelo esta entrenado sobre el dataset COCO. La model card indica que esta basado en la implementacion de RF-DETR de Roboflow (github.com/roboflow/rf-detr). No se proporcionan en la informacion disponible detalles sobre el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste fino adicionales como RLHF o DPO (no aplicables a un modelo de vision). Qualcomm ha realizado la optimizacion y exportacion del checkpoint para su ejecucion en NPU de chipsets Snapdragon y Dragonwing mediante Qualcomm AI Hub Workbench.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes con salida de cajas delimitadoras y clases (entrenado sobre las categorias de COCO).
-- Inferencia sobre resolucion de entrada de 512x512 (variante small).
-- Ejecucion acelerada en NPU de Qualcomm mediante ONNX Runtime o QNN_DLC.
-- Cuantizacion w8a16 para reducir el tamano del modelo de 110 MB a 31,8 MB y mejorar la latencia.
-- Exportacion con formas de entrada personalizadas y pesos ajustados (fine-tuned) mediante la libreria Qualcomm AI Hub Models.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues, al ser un modelo puramente de vision.
+- Deteccion de objetos en imagenes con una unica pasada de inferencia (single-shot detection).
+- Prediccion de cajas delimitadoras y clases de objetos sobre las 80 categorias del dataset COCO.
+- Entrada de imagen de 512x512 pixeles (variante small); variantes disponibles con resoluciones de 384x384 (nano), 576x576 (medium) y 560x560 (base).
+- Ejecucion optimizada en NPU de chipsets Qualcomm (Snapdragon 8 Elite, Snapdragon X Elite, Dragonwing IQ-8275, QCS8550, entre otros).
+- Soporte de cuantizacion w8a16 para reducir el tamano del modelo de 110 MB a 31,8 MB.
+- Exportacion a ONNX (float y w8a16) y QNN_DLC (float) para despliegue en dispositivos Qualcomm.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues (es un modelo exclusivamente de vision para deteccion de objetos).
 
 ## Casos de uso
 
-- Deteccion de objetos en tiempo real en moviles: el modelo puede ejecutarse en la NPU de un Snapdragon 8 Elite con latencias de 17-21 ms por inferencia en float y 15-17 ms en w8a16, adecuado para aplicaciones de camara que requieren procesamiento por debajo de 30 fps.
-- Vision por computador en PC con Snapdragon X Elite: con 39 ms en float y 32 ms en w8a16, permite integrar deteccion de objetos en aplicaciones de escritorio o videoconferencia sin GPU dedicada.
-- Automatizacion industrial en dispositivos Dragonwing: los chipsets IQ-8275, IQ-9075 y QCS8550 ofrecen latencias de 31-49 ms, utiles para inspeccion visual en camaras IP o robots de bajo consumo.
-- Analisis de imagenes en el borde para retail: conteo de personas o productos en tiendas mediante dispositivos QCS6490 o Q-6690, donde la cuantizacion w8a16 reduce el uso de memoria a 8-12 MB.
-- Pipelines de vision embebida en Android: el tag `android` y los artefactos ONNX permiten integrar el modelo en aplicaciones Android mediante ONNX Runtime, con soporte para QAIRT 2.51.
-- Prototipado y ajuste fino: la opcion de exportar con pesos personalizados permite reentrenar RF-DETR-small sobre un dataset propio (por ejemplo, defectos de fabricacion) y compilarlo para un chipset Qualcomm concreto.
-- Deteccion en drones o camaras de bajo consumo: los chipsets QCS8450 y QCS8550 (proxy) con latencias de 31-68 ms y memoria pico de 7-13 MB en w8a16 son adecuados para plataformas con restricciones termicas y de bateria.
+- Deteccion de objetos en tiempo real en dispositivos moviles: el modelo se ejecuta en la NPU de chipsets Snapdragon 8 Elite con tiempos de inferencia de 17,947 ms en float y 15,171 ms en w8a16, lo que permite procesar video a mas de 50 FPS en un telefono de gama alta.
+- Vision artificial en camaras de seguridad y vigilancia: con 28,5 M de parametros y 110 MB en float, el modelo cabe en dispositivos de borde con recursos limitados y puede detectar personas, vehiculos y objetos en flujos de video continuos.
+- Automatizacion industrial y control de calidad: la deteccion de objetos sobre imagenes de 512x512 permite inspeccionar piezas en cadenas de produccion, identificando defectos o componentes fuera de posicion en tiempo real sobre hardware Dragonwing.
+- Robotica y navegacion autonoma: el modelo puede integrarse en sistemas embebidos con NPU Qualcomm para la deteccion de obstaculos y objetos del entorno, con latencias inferiores a 50 ms en la mayoria de chipsets listados.
+- Analisis de imagenes en aplicaciones de realidad aumentada: la baja latencia (10,754 ms en Snapdragon 8 Elite Extreme Gen 6 con w8a16) permite superponer informacion sobre objetos detectados en el mundo real sin retardo perceptible.
+- Procesamiento en el borde sin conexion a la nube: al ejecutarse localmente en la NPU, el modelo permite aplicaciones de deteccion de objetos en entornos sin conectividad, como agricultura de precision o monitorizacion remota, manteniendo la privacidad de las imagenes.
+- Integracion en pipelines de vision personalizados: mediante la libreria Qualcomm AI Hub Models, los desarrolladores pueden reexportar el modelo con pesos ajustados (fine-tuned), formas de entrada personalizadas y configuraciones de dispositivo especificas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (mAP, recall, etc.) en la informacion disponible. El model card solo proporciona metricas de rendimiento de inferencia (tiempo y memoria pico) por chipset y runtime. A continuacion se muestran algunos de los datos disponibles:
+No se han publicado resultados de benchmarks de precision (mAP, mAP@50, etc.) en la informacion disponible. La model card proporciona unicamente metricas de rendimiento de inferencia (tiempo en milisegundos y memoria pico en MB) por chipset y precision. A continuacion se muestran algunos de los datos disponibles:
 
 | Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
 |---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 14,311 | 15 - 305 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 17,947 | 12 - 304 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 20,93 | 11 - 298 | NPU |
-| Snapdragon X2 Elite | ONNX | float | 19,001 | 15 - 15 | NPU |
-| Snapdragon X Elite | ONNX | float | 39,355 | 58 - 58 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | float | 28,956 | 0 - 391 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | float | 68,307 | 13 - 423 | NPU |
 | Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | w8a16 | 10,754 | 7 - 389 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 14,311 | 15 - 305 | NPU |
 | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a16 | 15,171 | 6 - 361 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 17,947 | 12 - 304 | NPU |
+| Snapdragon X2 Elite | ONNX | w8a16 | 15,287 | 5 - 5 | NPU |
 | Snapdragon X Elite | ONNX | w8a16 | 31,867 | 28 - 28 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | w8a16 | 37,857 | 6 - 443 | NPU |
 | Dragonwing IQ-8275 | ONNX | w8a16 | 32,491 | 3 - 10 | NPU |
-| Dragonwing QCS6490 | ONNX | w8a16 | 145,061 | 8 - 12 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | QNN_DLC | float | 16,899 | 0 - 335 | NPU |
+| Dragonwing QCS8550 (Proxy) | ONNX | w8a16 | 31,067 | 7 - 13 | NPU |
+| Dragonwing Q-6690 | ONNX | w8a16 | 320,881 | 8 - 491 | NPU |
+| Dragonwing Q-8750 | ONNX | w8a16 | 17,447 | 8 - 355 | NPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional, ya que el modelo esta disenado para ejecutarse en NPU de dispositivos Qualcomm. El modelo en float ocupa 110 MB y en w8a16 31,8 MB; la memoria pico reportada en ejecucion oscila entre 0 y 491 MB segun el chipset y la precision.
-- GPU recomendadas: no se proporcionan recomendaciones de GPU dedicada (A100, H100, RTX 4090, etc.) en la informacion disponible. El modelo esta optimizado para NPUs de Qualcomm.
-- Cabe en consumer GPU: no disponible. El model card no menciona ejecucion en GPU de consumo; los artefactos son ONNX y QNN_DLC para NPU.
-- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, QNN_DLC con QAIRT 2.51, y la libreria Qualcomm AI Hub Models para exportacion personalizada.
-- Latencia y throughput estimados: latencias de 10,75 ms (w8a16, Snapdragon 8 Elite Extreme Gen 6) a 145 ms (w8a16, Dragonwing QCS6490) por inferencia. El throughput no se reporta explicitamente, pero a partir de las latencias se puede estimar entre aproximadamente 7 y 93 inferencias por segundo segun el chipset.
+- VRAM estimada para inferencia: no disponible en el sentido de GPU dedicada; el modelo esta disenado para ejecutarse en NPU de chipsets Qualcomm. El tamano del modelo es de 110 MB en float y 31,8 MB en w8a16, con un rango de memoria pico de 3 MB a 491 MB segun el chipset y la precision.
+- GPU recomendadas: no aplica; el modelo esta optimizado para NPU de chipsets Snapdragon y Dragonwing. No se proporcionan requisitos para GPU NVIDIA o AMD.
+- Cabe en consumer GPU: no disponible (el modelo esta orientado a hardware movil y de borde con NPU Qualcomm).
+- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51 (formatos ONNX float y w8a16), QNN_DLC float con QAIRT 2.51, y la libreria Qualcomm AI Hub Models para exportacion personalizada.
+- Latencia y throughput estimados: tiempos de inferencia entre 10,754 ms (Snapdragon 8 Elite Extreme Gen 6, w8a16) y 320,881 ms (Dragonwing Q-6690, w8a16) segun el chipset. El throughput no se proporciona explicitamente, pero puede derivarse como el inverso del tiempo de inferencia (aproximadamente 93 FPS en el chipset mas rapido y 3,1 FPS en el mas lento).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de precision de RF-DETR en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales. Como alternativas de la misma categoria (deteccion de objetos en el borde) se pueden considerar:
+No se dispone de datos de benchmarks de precision en la informacion proporcionada para comparar RF-DETR con otros detectores de objetos. A continuacion se comparan caracteristicas estructurales con alternativas conocidas de la misma categoria (deteccion de objetos basada en transformer o en una sola etapa):
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Resolucion de entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| RF-DETR-small (este repo) | 28,5 M | 512x512 | Apache 2.0 | ONNX, QNN_DLC; optimizado para NPU Qualcomm |
-| RF-DETR (original, Roboflow) | no disponible | variantes nano/small/medium/base | no disponible en la informacion | GitHub de Roboflow |
-| YOLO (familia) | no disponible en la informacion | no disponible | no disponible | no disponible |
-| DETR clasico | no disponible en la informacion | no disponible | no disponible | no disponible |
+| RF-DETR (small) | 28,5 M | 512x512 | Apache 2.0 | Hugging Face (qualcomm/RF-DETR), exportaciones ONNX y QNN_DLC |
+| RF-DETR (nano) | no disponible | 384x384 | Apache 2.0 | Variante soportada, no publicada en este repo |
+| RF-DETR (medium) | no disponible | 576x576 | Apache 2.0 | Variante soportada, no publicada en este repo |
+| RF-DETR (base) | no disponible | 560x560 | Apache 2.0 | Variante soportada, no publicada en este repo |
 
-No se han proporcionado datos comparativos de rendimiento (mAP, latencia) frente a estos modelos en la informacion disponible, por lo que no es posible establecer una comparativa cuantitativa rigurosa.
+No se dispone de informacion sobre otros modelos comparables (como DETR original, Deformable DETR, YOLO o RT-DETR) en la informacion proporcionada, por lo que no se puede realizar una comparativa de rendimiento con ellos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al estar entrenado sobre COCO, el modelo hereda los sesgos de ese dataset en cuanto a categorias, distribucion geografica y contextos representados; no se detallan en la informacion disponible.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion, especialmente con objetos o clases poco representadas en COCO.
-- Limitaciones de contexto o idioma: no aplica (modelo de vision sin capacidades linguisticas). La resolucion de entrada esta fijada en 512x512 para la variante small, lo que puede limitar la deteccion de objetos muy pequenos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y las atribuciones correspondientes. No se indican restricciones adicionales en la informacion disponible.
-- Caveats para produccion: el modelo esta optimizado especificamente para NPUs de Qualcomm; el rendimiento en otras plataformas (GPU NVIDIA, CPU x86) no se reporta. La cuantizacion w8a16 puede degradar la precision de deteccion respecto a float, aunque no se proporcionan datos de mAP para cuantificar la perdida. El numero de descargas (23) y likes (9) es bajo, lo que sugiere un ecosistema de usuarios reducido y poca validacion comunitaria.
-- El model card esta parcialmente truncado en la informacion proporcionada (la tabla de rendimiento QNN_DLC aparece cortada), por lo que pueden faltar datos de algunos chipsets.
+- Sesgos conocidos: no disponible. El modelo esta entrenado sobre COCO, por lo que su rendimiento en clases no presentes en dicho dataset sera limitado.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto; en deteccion de objetos, el riesgo se traduce en falsos positivos o falsos negativos en las predicciones, especialmente en condiciones de baja iluminacion, oclusion o clases poco representadas.
+- Limitaciones de contexto o idioma: no aplica (modelo de vision). La resolucion de entrada esta fijada en 512x512 para la variante small, lo que limita la deteccion de objetos muy pequenos.
+- Restricciones de licencia para uso comercial: la licencia Apache 2.0 permite uso comercial, modificacion y distribucion, siempre que se incluya el aviso de copyright y la licencia. No se identifican restricciones adicionales en la informacion disponible.
+- Caveats para produccion: el modelo esta optimizado para NPU de chipsets Qualcomm; su despliegue en otros hardware requerira reexportacion. Los tiempos de inferencia varian significativamente entre chipsets (de 10,754 ms a 320,881 ms), por lo que es necesario validar el rendimiento en el dispositivo objetivo. La cuantizacion w8a16 reduce el tamano del modelo pero puede afectar la precision de deteccion, aunque no se proporcionan datos de mAP para cuantificar dicho impacto. No se proporcionan metricas de precision (mAP) en la model card, lo que impide evaluar la calidad de las detecciones sin realizar pruebas adicionales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qualcomm/RF-DETR
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/rf_detr
-- Repositorio Qualcomm AI Hub Models (RF-DETR): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/rf_detr
+- Hugging Face: https://huggingface.co/qualcomm/RF-DETR
+- RF-DETR en Qualcomm AI Hub: https://aihub.qualcomm.com/models/rf_detr
+- Repositorio Qualcomm AI Hub Models (RF-DETR): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/rf_detr
 - Implementacion original de RF-DETR (Roboflow): https://github.com/roboflow/rf-detr
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rf_detr/releases/v0.69.0/rf_detr-onnx-float.zip
-- Descarga ONNX w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rf_detr/releases/v0.69.0/rf_detr-onnx-w8a16.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rf_detr/releases/v0.69.0/rf_detr-qnn_dlc-float.zip
-- Web de Qualcomm: https://www.qualcomm.com/
-- Qualcomm Software Center: https://softwarecenter.qualcomm.com/
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rf_detr/releases/v0.70.0/rf_detr-onnx-float.zip
+- Descarga ONNX w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rf_detr/releases/v0.70.0/rf_detr-onnx-w8a16.zip
+- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rf_detr/releases/v0.70.0/rf_detr-qnn_dlc-float.zip
+- Imagen de demostracion: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rf_detr/web-assets/model_demo.png

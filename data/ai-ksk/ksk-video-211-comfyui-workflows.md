@@ -2,79 +2,81 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, publicado por AI-KSK bajo el identificador `AI-KSK/ksk-video-211-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 211 de la serie AI-KSK, titulado "Eight LTX 2.3 workflows in one image: face swap, ID LoRA, digital human, repaint, multi-image keys". El repositorio recoge las notas del episodio, los enlaces al walkthrough en vídeo y los fotogramas supervivientes del proceso, pero no distribuye ningún grafo de ComfyUI ejecutable ni pesos de modelos.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-211-comfyui-workflows`, no contiene un modelo de IA entrenado, sino el registro escrito del episodio 211 de la serie AI-KSK, titulado "Eight LTX 2.3 workflows in one image: face swap, ID LoRA, digital human, repaint, multi-image keys". El material publicado consiste en notas, enlaces y fotogramas fijos que documentan un recorrido por ocho flujos de trabajo de generacion de video e imagen montados sobre ComfyUI y modelos abiertos de terceros como LTX 2.3.
 
-El episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, sin que AI-KSK haya entrenado esos modelos ni reclame autoría sobre ellos. El valor del repositorio es, por tanto, documental: registra qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar, en lugar de presentar una demo limpia. Es relevante para desarrolladores que quieran reproducir flujos de vídeo e imagen con LTX 2.3 en ComfyUI y necesiten conocer los puntos de fallo reales antes de invertir tiempo en su propio montaje.
+El autor, AI-KSK, declara explicitamente que no ha entrenado los modelos subyacentes, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que aporta el repositorio es la trazabilidad del montaje: que stack se uso, como se cableo el pipeline y en que puntos fallo. No se incluye ningun grafo de ComfyUI ejecutable ni archivos de pesos, por lo que el repositorio no es directamente ejecutable ni reproducible sin seguir el videotutorial asociado.
 
-Al no tratarse de un modelo, las secciones habituales de arquitectura, parámetros, benchmarks y requisitos de hardware no aplican en sentido estricto; se documentan a continuación los datos disponibles y se marcan explícitamente como no disponibles los que no existen.
+Su relevancia es documental mas que tecnica: sirve como referencia practica para quienes intentan reproducir flujos de video generativo con intercambio de cara, LoRA de identidad, humanos digitales, repintado y claves multi-imagen en ComfyUI, y advierte de la deriva de versiones como causa habitual de fallos al reconstruir el pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta flujos sobre LTX 2.3 y nodos de ComfyUI de terceros) |
+| Arquitectura | no disponible (repositorio documental, no es un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache-2.0 (aplica a las notas y fotogramas del repositorio; los modelos y herramientas discutidos son releases de terceros con sus propios términos) |
-| Formato de pesos | no disponible (no se distribuyen pesos ni grafos; el repositorio contiene `README.md` y `episode.json`) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos; el repositorio contiene `README.md` y `episode.json`) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo que describir: el repositorio no contiene un modelo entrenado. El contenido se limita a documentación del episodio y a un fichero `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV y serie). El episodio en sí explora ocho flujos de LTX 2.3 dentro de una imagen de ComfyUI, cubriendo face swap, ID LoRA, digital human, repaint y multi-image keys, según el título y la descripción del autor.
+No aplica en sentido estricto: el repositorio no define ni entrena una arquitectura de red neuronal. El episodio documentado trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, concretamente flujos basados en LTX 2.3 para generacion de video e imagen. El autor indica que no reclama autoria sobre esos modelos ni redistribuye sus pesos, y que la version concreta de checkpoints y paquetes de nodos es la que aparece en pantalla durante el videotutorial.
 
-Tampoco hay datos de entrenamiento, dataset, RLHF, DPO ni innovaciones técnicas propias, porque AI-KSK no entrenó los modelos utilizados. El autor indica explícitamente que no redistribuye los pesos de terceros ni reclama autoría sobre ellos, y que el grafo de ComfyUI se muestra en el walkthrough en lugar de publicarse en el repositorio.
+El contenido del repositorio se limita a dos activos: `README.md`, que actua como registro del episodio y orden de lectura, y `episode.json`, que contiene anclas legibles por maquina (video, acompanante en DEV y serie). No hay grafo de ComfyUI empaquetado, no hay ejemplos de entrada/salida declarados y no se publica ningun resultado de entrenamiento, RLHF, DPO ni innovacion tecnica propia del autor.
 
 ## Capacidades
 
-- Documentación del episodio 211 de la serie AI-KSK, con el brief ejecutado, el stack empleado y los puntos de fallo registrados.
-- Registro de ocho flujos de LTX 2.3 en ComfyUI: face swap, ID LoRA, digital human, repaint y multi-image keys.
-- Publicación de notas, enlaces y fotogramas supervivientes del proceso.
-- Fichero `episode.json` con anclas legibles por máquina para el vídeo, el compañero en DEV y la serie.
-- No incluye grafo ejecutable, pesos, checkpoints ni nodos personalizados.
-- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes, porque no es un modelo de lenguaje.
+- Documentacion de ocho flujos de trabajo de LTX 2.3 en ComfyUI: intercambio de cara (face swap), LoRA de identidad (ID LoRA), humano digital, repintado (repaint) y claves multi-imagen.
+- Registro de la pila tecnica empleada, el cableado del pipeline y los puntos concretos de fallo observados durante el episodio.
+- Publicacion de notas, enlaces y fotogramas fijos que sobrevivieron al proceso, sin presentar un grafo ejecutable.
+- Anclas legibles por maquina en `episode.json` para enlazar video, articulo acompanante y serie.
+- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision ni tool calling: no es un modelo de lenguaje.
+- No soporta agentes ni razonamiento multi-paso.
+- Cobertura idiomatica del material: ingles y chino (el videotutorial principal esta en Bilibili, en chino).
 
 ## Casos de uso
 
-- Reproducción de flujos de vídeo en ComfyUI: un desarrollador puede seguir el walkthrough en Bilibili y el compañero en DEV para reconstruir los ocho flujos de LTX 2.3 (face swap, ID LoRA, digital human, repaint, multi-image keys) en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Diagnóstico de fallos en pipelines de vídeo: las notas de "known issues" del repositorio sirven como atajos para identificar por qué un montaje se comporta distinto al del episodio, especialmente por deriva de versiones de nodos o checkpoints.
-- Evaluación previa de un stack de vídeo abierto: antes de invertir tiempo en montar LTX 2.3 con ComfyUI, el lector puede revisar qué nodos y checkpoints se usaron en pantalla y decidir si su hardware y su caso de uso encajan.
-- Documentación de experimentos propios: el formato del repositorio (notas, enlaces, fotogramas, fichero `episode.json` con anclas) sirve como plantilla para registrar experimentos de vídeo generativo sin redistribuir pesos de terceros.
-- Formación y divulgación técnica: el material es adecuado para explicar a una audiencia cómo se cablea un pipeline de vídeo con LTX 2.3 en ComfyUI y qué problemas aparecen en la práctica.
-- Punto de partida para integraciones de digital human: los flujos de digital human e ID LoRA documentados en el episodio orientan a quien quiera construir avatares animados con modelos abiertos, aunque deberá reconstruir el grafo por su cuenta.
+- Reproduccion guiada de flujos de video generativo: un desarrollador que quiera montar un pipeline de intercambio de cara o LoRA de identidad en ComfyUI puede seguir el videotutorial y usar el README como indice de pasos y advertencias.
+- Diagnostico de fallos por deriva de versiones: el repositorio documenta explicitamente que "version drift" es la explicacion por defecto cuando una reconstruccion se comporta distinto, lo que sirve como lista de comprobacion previa al depurado.
+- Referencia de montaje de humanos digitales: util para equipos que evaluan si el stack LTX 2.3 mas nodos personalizados de ComfyUI es viable para generar avatares o presentadores sinteticos antes de invertir en un montaje propio.
+- Repintado de video (repaint): el episodio cubre tecnicas de repintado que pueden servir de punto de partida para tareas de restauracion o modificacion localizada de fotogramas.
+- Composicion con claves multi-imagen: util como referencia para flujos que combinan varias imagenes de entrada como claves de control en generacion de video.
+- Formacion y documentacion interna: el material sirve como caso de estudio realista (con fallos incluidos) para equipos que quieran entender el estado practico del video generativo abierto en ComfyUI sin un demo idealizado.
+- Punto de entrada a la serie AI-KSK: el `episode.json` y los enlaces permiten navegar a episodios y recursos relacionados dentro de la misma serie.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no publica ningún benchmark de tiempo de reloj en este repositorio, porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ningun benchmark de tiempo de ejecucion ("wall-clock"), y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, por lo que un numero sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene un modelo ni un grafo ejecutable, por lo que no hay cifras de VRAM que reportar.
-- GPU recomendadas: no disponible. El autor señala que todo lo mostrado en el walkthrough depende del hardware y de las versiones de software.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el autor remite a una build de ComfyUI y a los nodos personalizados mostrados en el walkthrough; no se especifican versiones concretas ni alternativas como vLLM, llama.cpp, Ollama o TGI, que no aplican a este repositorio.
+- VRAM estimada para inferencia: no disponible. Depende del modelo LTX 2.3 concreto, la resolucion, el numero de pasos y el offload empleados, y el repositorio no fija ninguno de esos parametros.
+- GPU recomendadas: no disponible en la informacion proporcionada; el autor remite al videotutorial para ver el hardware empleado.
+- Cabe en GPU de consumo: no disponible; no se especifica.
+- Opciones de despliegue: ComfyUI con nodos personalizados, segun el videotutorial. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de repositorio documental.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo, sino notas de un episodio sobre flujos de LTX 2.3 en ComfyUI, por lo que no hay parámetros, contexto, rendimiento ni licencia de modelo que comparar con alternativas de la misma categoría.
+No disponible. Este repositorio no es un modelo sino un registro documental de un episodio, por lo que no existe una categoria de "modelos comparables" en el sentido habitual. Como referencia del ecosistema en el que se enmarca, el material se apoya en LTX 2.3 y en nodos personalizados de ComfyUI, pero no se ofrecen datos comparativos de parametros, contexto, rendimiento ni licencia de esos componentes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo en el repositorio, por lo que la página no se puede ejecutar ni comparar por diferencias con un montaje local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de software; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta distinto.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El repositorio no redistribuye pesos ni grafos de terceros; los modelos y herramientas discutidos están bajo sus propios términos y AI-KSK no reclama autoría sobre ellos.
-- La licencia Apache-2.0 cubre únicamente las notas y los fotogramas del repositorio, no los modelos de terceros mencionados.
-- El contenido está en inglés y chino; no hay versión en castellano.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
-- No hay datos de sesgos, alucinación ni limitaciones de contexto o idioma porque no es un modelo de lenguaje.
+- No se distribuye ningun grafo de ComfyUI: la pagina no se puede ejecutar ni comparar por diff con un montaje local.
+- Todo lo mostrado en el videotutorial depende del hardware y de las versiones concretas de checkpoints y nodos; la deriva de versiones es la causa por defecto de discrepancias al reconstruir.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- El repositorio no redistribuye pesos de terceros ni reclama autoria sobre los modelos discutidos (LTX 2.3 y nodos de ComfyUI), que se rigen por sus propias licencias.
+- La licencia Apache-2.0 del repositorio cubre unicamente las notas y fotogramas aportados por AI-KSK, no los modelos ni herramientas de terceros mencionados.
+- El README incluye un bloque promocional con un enlace de afiliado a una plataforma de API (88API); conviene tratarlo como contenido comercial y no como recomendacion tecnica.
+- No hay resultados de rendimiento ni benchmarks publicados, por lo que no es posible evaluar el modelo subyacente a partir de este repositorio.
+- El material esta en ingles y chino; no hay version en castellano.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-211-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1E4XSBXEQE/
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/eight-ltx-23-workflows-in-one-image-face-swap-id-lora-digital-human-repaint-multi-image-keys-3027
-- Plataforma de API opcional 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Videotutorial en Bilibili (chino): https://www.bilibili.com/video/BV1e4XsBxEQE/
+- Articulo acompanante en DEV.to: https://dev.to/ai-ksk/eight-ltx-23-workflows-in-one-image-face-swap-id-lora-digital-human-repaint-multi-image-keys-3027
+- Plataforma de API promocionada (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

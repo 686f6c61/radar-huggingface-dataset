@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "muhib-karim/shobdo-v3-rescorer",
+  "slug": "muhib-karim-shobdo-v3-rescorer",
+  "author": "muhib-karim",
+  "url": "https://huggingface.co/muhib-karim/shobdo-v3-rescorer",
+  "created_at": "2026-12-17T23:15:38.000Z",
+  "updated_at": "2026-12-19T10:49:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "bangla",
+    "bengali",
+    "kenlm",
+    "language-model",
+    "asr-rescoring",
+    "shobdo",
+    "shobdo-v3",
+    "bn",
+    "dataset:ai4bharat/sangraha",
+    "dataset:ai4bharat/IndicCorpV2",
+    "dataset:nahid-hub/BanglaGEC",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 578501064,
+  "storage_human": "579 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Clean-room Bengali Prose",
+      "metric": "Binary Size (MB)",
+      "value": 330.56
+    }
+  ],
+  "sources": []
+}

@@ -2,79 +2,80 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-33-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentación publicado en Hugging Face por el usuario AI-KSK. Contiene las notas escritas y los fotogramas fijos (still frames) del episodio 33 de la serie AI-KSK, titulado "LTX Video 0.9.8: 361 frames, three prompt batches and a two-stage upscale". El repositorio documenta un flujo de trabajo de generación de vídeo con IA construido en ComfyUI sobre modelos de terceros, en concreto LTX Video 0.9.8.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-33-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 33 de la serie AI-KSK, titulado "LTX Video 0.9.8: 361 frames, three prompt batches and a two-stage upscale". El autor, AI-KSK, publica aquí las notas del episodio, los enlaces a los vídeos tutoriales (Bilibili y YouTube) y los fotogramas fijos que sobrevivieron al proceso, pero no redistribuye ningún grafo de ComfyUI ejecutable ni pesos de modelo.
 
-El propósito declarado es servir de registro del episodio: qué stack se usó, cómo se cableó el pipeline y dónde falló. El autor indica explícitamente que no entrena modelos, no redistribuye pesos y no incluye ningún grafo de ComfyUI ejecutable en el repositorio. Por tanto, no existe un modelo entrenado, ni pesos, ni arquitectura propia que evaluar; la ficha describe el contenido del repositorio y aclara qué se puede y qué no se puede hacer con él.
+El episodio en sí explora el uso de LTX Video 0.9.8, un modelo de generación de vídeo de terceros, dentro de un flujo de trabajo con ComfyUI y nodos personalizados. El repositorio actúa como registro reproducible del brief original, la pila de herramientas empleada y los puntos de fallo encontrados, con el objetivo de servir de guía de lectura para quien quiera reconstruir el flujo por su cuenta.
 
-Es relevante ahora únicamente como material de referencia para quienes sigan el tutorial en vídeo sobre LTX Video 0.9.8 en ComfyUI, y no como un artefacto desplegable.
+Es relevante ahora porque documenta un caso real de uso de generación de vídeo open source con 361 fotogramas, tres lotes de prompts y un escalado en dos etapas, incluyendo las limitaciones y problemas conocidos, lo que resulta útil para desarrolladores e investigadores que evalúan pipelines de vídeo con ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: repositorio de documentación, no de modelo |
-| Parametros totales | No disponible (no redistribuye pesos) |
+| Arquitectura | No disponible (el repositorio no contiene un modelo; documenta el uso de LTX Video 0.9.8) |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | No disponible (no contiene pesos; solo `README.md` y `episode.json`) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | No disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo ni proceso de entrenamiento asociado a este repositorio. Según la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI; AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. El repositorio añade únicamente el registro del episodio: el stack empleado, el cableado del pipeline y los puntos donde dejó de funcionar.
+El repositorio no describe una arquitectura de modelo propia ni un proceso de entrenamiento. Se trata de un registro documental de un episodio de la serie AI-KSK en el que se trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI. El autor declara explícitamente que no ha entrenado esos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos.
 
-Los únicos activos distribuidos son `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por máquina: vídeo, companion en DEV y serie). No se incrustan nombres de ficheros de pesos porque no se incluye ningún grafo. El autor advierte de que la deriva de versiones (version drift) es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+La innovación técnica del episodio, según la model card, consiste en la configuración concreta de la pila: LTX Video 0.9.8 con 361 fotogramas, tres lotes de prompts y un escalado en dos etapas. No se proporcionan detalles sobre la arquitectura interna de LTX Video 0.9.8 (transformer, difusión, etc.) ni sobre sus datos de entrenamiento, ya que el repositorio se limita a documentar el flujo de trabajo y los puntos de fallo observados.
 
 ## Capacidades
 
-- No es un modelo: no genera texto, código, imágenes ni vídeo por sí mismo.
-- Documenta un flujo de generación de vídeo con LTX Video 0.9.8 en ComfyUI (361 fotogramas, tres lotes de prompts, upscale en dos etapas).
-- Publica notas del episodio, enlaces y fotogramas fijos redistribuibles.
-- No incluye grafo ejecutable, entradas ni salidas declaradas.
-- No soporta tool calling, agentes ni razonamiento multi-paso.
-- Idiomas del contenido: inglés y chino.
+- El repositorio no implementa capacidades de inferencia propias; documenta el uso de LTX Video 0.9.8 para generación de vídeo.
+- Generación de vídeo a partir de prompts de texto (según el título del episodio: tres lotes de prompts).
+- Escalado de vídeo en dos etapas (two-stage upscale) como parte del flujo documentado.
+- Producción de secuencias de hasta 361 fotogramas en el caso documentado.
+- Integración con ComfyUI y nodos personalizados para construir el pipeline.
+- Documentación en inglés y chino (idiomas declarados en los metadatos).
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni visión más allá de lo que implica la generación de vídeo.
 
 ## Casos de uso
 
-- Seguimiento del tutorial en vídeo: un desarrollador que quiera reproducir el pipeline de LTX Video 0.9.8 puede leer el `README.md` como acompañamiento escrito del walkthrough y localizar los puntos de fallo documentados.
-- Reconstrucción parcial en ComfyUI: el registro indica qué stack, checkpoints y node packs aparecen en pantalla, de modo que el usuario puede montar las piezas que necesite en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Diagnóstico de deriva de versiones: las notas de problemas conocidos sirven como atajo cuando una reconstrucción local se comporta de forma distinta a la del vídeo.
-- Referencia de parámetros de generación de vídeo: el episodio documenta el brief, los tres lotes de prompts y el upscale en dos etapas, útil para comparar configuraciones.
-- Punto de entrada a la serie AI-KSK: `episode.json` enlaza el vídeo, el companion en DEV y la serie, facilitando la navegación entre episodios.
-- Material de estudio sobre pipelines de vídeo abiertos: sirve para entender el cableado de un flujo ComfyUI con modelos de terceros sin necesidad de ejecutar nada.
+- Reconstrucción de un pipeline de generación de vídeo con ComfyUI: un desarrollador puede seguir el walkthrough y las notas del episodio para montar su propio flujo con LTX Video 0.9.8, ajustando rutas de modelos y versiones de nodos según su entorno.
+- Estudio de puntos de fallo en flujos de vídeo open source: las notas documentan dónde se rompió el pipeline, lo que sirve como referencia para anticipar problemas de versiones o hardware antes de invertir tiempo en un montaje propio.
+- Evaluación de escalado en dos etapas para vídeo: el episodio describe un two-stage upscale con 361 fotogramas, útil para quienes comparan estrategias de mejora de resolución en generación de vídeo.
+- Formación y tutoriales en chino e inglés: los enlaces a Bilibili y YouTube permiten usar el episodio como material didáctico para aprender a configurar flujos de vídeo con ComfyUI.
+- Punto de partida para experimentos con lotes de prompts: el registro de tres lotes de prompts sirve como referencia para diseñar pruebas comparativas de prompts en generación de vídeo.
+- Documentación de referencia para equipos que evalúan LTX Video 0.9.8: las notas y los fotogramas publicados permiten valorar el resultado cualitativo antes de desplegar el modelo en un entorno propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio declara explícitamente que no publica ninguna medida de wall-clock y que el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload; un número sin esos parámetros sería carente de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de ejecución con este repositorio, ya que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en sí: no contiene grafo ejecutable ni pesos, solo documentación y fotogramas.
-- Para reproducir el flujo del episodio se necesita una instancia de ComfyUI con los nodos personalizados mostrados en el walkthrough y los checkpoints de terceros (LTX Video 0.9.8 y afines), cuyos requisitos de VRAM no se detallan en la información disponible.
-- El autor indica que el rendimiento observado en el vídeo depende del hardware y de las versiones, sin especificar GPU concretas.
-- Opciones de despliegue: no disponibles; el repositorio no se ejecuta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el repositorio no incluye el modelo ni mediciones de memoria).
+- GPU recomendadas: no disponible; la model card señala que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI con nodos personalizados, según el walkthrough del episodio; no se documentan otras opciones como vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponible; no se publica ningún benchmark de tiempo real.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no tiene alternativas comparables en la misma categoría. Como referencia del stack que documenta, el episodio se centra en LTX Video 0.9.8 dentro de ComfyUI, pero no se proporcionan datos de parámetros, contexto, rendimiento ni licencia de ese modelo en la información disponible.
+No disponible. El repositorio no contiene un modelo propio y la información proporcionada no incluye datos comparativos con otras alternativas de generación de vídeo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede ejecutarse, ni afinarse, ni desplegarse como tal.
-- No se distribuye grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar (diff) contra una configuración local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas comentados son releases de terceros bajo sus propios términos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; no forma parte del contenido técnico.
-- No hay información sobre sesgos, alucinación ni restricciones de contexto porque no hay modelo subyacente descrito.
+- El repositorio no contiene ningún grafo de ComfyUI ejecutable; solo notas, enlaces y fotogramas fijos, por lo que no puede ejecutarse ni compararse directamente con un entorno local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de software; la model card advierte que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- El autor no redistribuye pesos de modelos de terceros ni reclama autoría sobre ellos; los modelos y herramientas discutidos están sujetos a sus propias licencias.
+- La licencia Apache-2.0 se aplica al contenido del repositorio (notas y fotogramas), no a los modelos de terceros mencionados.
+- No se documentan sesgos conocidos ni riesgo de alucinación, ya que no hay un modelo propio descrito en la información disponible.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su independencia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-33-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1UJ8WZ5EZO/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1Uj8wz5Ezo/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=J_qTaYkxIm0
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/ltx-video-098-361-frames-three-prompt-batches-and-a-two-stage-upscale-4910
-- Plataforma de API enlazada como afiliado: https://88api.ai/sign-up?aff=usx3
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

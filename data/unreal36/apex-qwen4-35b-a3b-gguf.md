@@ -2,81 +2,94 @@
 
 ## Resumen
 
-Apex-Qwen4-35B-A3B-GGUF es el repositorio de cuantizaciones GGUF oficiales del modelo Apex-Qwen4-35B-A3B, publicado por el desarrollador independiente Karl (usuario `unreal36`). Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con capacidades de vision-language y razonamiento, derivado de la familia Qwen4, empaquetado para su uso en llama.cpp, Ollama y LM Studio. El repositorio incluye el proyector de vision nativo (`mmproj`) y los pesos de prediccion multi-token (`mtp`) para decodificacion especulativa.
+Apex-Qwen4-35B-A3B-GGUF es la distribucion en formato GGUF del modelo Apex-Qwen4-35B-A3B, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) de tipo vision-language y orientado a razonamiento, publicado por el usuario unreal36 (Karl) bajo licencia Apache 2.0. El repositorio incluye cuantizaciones listas para usar en llama.cpp, Ollama y LM Studio, junto con el proyector de vision nativo `mmproj` en BF16 y los pesos de prediccion multi-token (`mtp`) para decodificacion especulativa.
 
-El modelo esta pensado para usuarios que necesitan ejecutar un MoE de gran tamano en hardware de consumo o estaciones de trabajo con memoria unificada, ofreciendo tres niveles de cuantizacion (Q4_K_M, Q6_K y Q8_0) con requisitos de memoria que van de 24 GB de VRAM mas 32 GB de RAM hasta 64 GB o mas de VRAM. La relevancia actual radica en que combina vision, razonamiento y prediccion multi-token en un unico paquete GGUF verificable mediante sumas SHA-256, algo poco habitual en repositorios de cuantizacion de terceros.
+El modelo base declara 56.376.690.560 parametros totales en los metadatos del Hub, con un nombre comercial de 35B-A3B que sugiere 35.000 millones de parametros totales y unos 3.000 millones activos por token, aunque la cifra activa no esta confirmada en la informacion disponible. La ventana de contexto declarada en el ejemplo de arranque de llama-server es de 131.072 tokens (128K). Su relevancia actual radica en ofrecer un MoE multimodal con capacidad de razonamiento y vision en un rango de VRAM manejable (24-64 GB segun cuantizacion), con soporte nativo en el ecosistema local de inferencia.
 
-Los metadatos del Hub indican 56.376.690.560 parametros totales, aunque el nombre del modelo sugiere 35B; esta discrepancia no se aclara en la informacion disponible. El repositorio ocupa 152 GB y no registra descargas ni likes en el momento de la consulta.
+El repositorio tiene un tamano de 152,0 GB, 1.199 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 16 de diciembre de 2026. El idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con soporte vision-language y multi-token prediction (MTP) |
-| Parametros totales | 56.376.690.560 (segun metadatos del Hub); el nombre del modelo indica 35B, discrepancia no aclarada |
-| Parametros activos | 3B (segun el sufijo A3B del nombre; no confirmado en la model card) |
-| Longitud de contexto | 131.072 tokens (valor usado en el ejemplo de llama-server con `-c 131072`) |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (GGUF); BF16 para `mmproj` y `mtp`; MXFP8/NVFP4 en el repo base (formato `.basalt`) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Mixture of Experts (MoE), vision-language, con pesos MTP para prediccion multi-token |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); nombre comercial 35B-A3B |
+| Parametros activos | no disponible (el nombre sugiere ~3B activos, sin confirmar) |
+| Longitud de contexto | 131.072 tokens (128K, segun ejemplo de llama-server) |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (GGUF); BF16 para mmproj y mtp |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio); BF16 en el repo base; FP8 en repo separado; MLX 4-bit y 8-bit en repo separado |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna mas alla de las etiquetas `moe`, `vision-language` y `reasoning`, y de la inclusion de pesos `mtp` (multi-token prediction) para decodificacion especulativa. El modelo base es `unreal36/Apex-Qwen4-35B-A3B`, y el repositorio GGUF es una conversion de cuantizacion del mismo, no un entrenamiento nuevo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo emplea una arquitectura Mixture of Experts con capacidad vision-language nativa (referida en la model card como Qwen4VL) y un modulo de prediccion multi-token (`mtp`) que permite decodificacion especulativa. El repositorio distribuye por separado el proyector de vision `mmproj` en BF16 (861 MB) y los pesos `mtp` en BF16 (3,6 GB), lo que confirma que la vision y la decodificacion especulativa son componentes activables de forma independiente en llama.cpp.
 
-La innovacion tecnica destacable es la inclusion de un proyector de vision nativo (`mmproj-Apex-Qwen4-35B-A3B-BF16.gguf`, 861 MB) que habilita capacidades de vision y GUI grounding, junto con pesos MTP (`mtp-Apex-Qwen4-35B-A3B-BF16.gguf`, 3,6 GB) para decodificacion especulativa. El autor menciona ademas un drafter DFlash 2 re-alineado en el repositorio base que alcanza hasta 776,9 tok/s en GPUs Blackwell, aunque estos datos corresponden a los formatos `.basalt` del repo base y no a los GGUF de este repositorio.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. La model card tampoco detalla innovaciones de atencion (linear attention, sliding window, etc.) ni el esquema de enrutamiento del MoE. El modelo base se distribuye en BF16, FP8 (vLLM/SGLang) y MLX (4-bit y 8-bit) en repositorios separados, y existe una variante "Abliterated" gemela.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Razonamiento (etiqueta `reasoning` en la model card; no se detalla si usa etiquetas think).
-- Vision-language: analisis de imagenes y GUI grounding mediante el proyector `mmproj`.
-- Decodificacion especulativa mediante pesos MTP (multi-token prediction).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se menciona soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
-- Soporte multilingue limitado al ingles segun la model card.
+- Razonamiento de multiples pasos (etiqueta `reasoning` en los tags del Hub).
+- Vision-language: comprension de imagenes y GUI grounding mediante el proyector `mmproj` en BF16.
+- Decodificacion especulativa mediante pesos MTP (`mtp-Apex-Qwen4-35B-A3B-BF16.gguf`).
+- Contexto largo de hasta 131.072 tokens.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: con la cuantizacion Q6_K (48 GB) y 32 GB de GPU mas 64 GB de RAM, el modelo puede ejecutarse en llama.cpp con contexto de 131.072 tokens, adecuado para analisis de documentos largos en local sin depender de la nube.
-- Analisis de imagenes y GUI grounding: el proyector `mmproj` permite procesar capturas de pantalla y automatizar tareas de interfaz, por ejemplo en pipelines de testing de aplicaciones de escritorio.
-- Asistentes conversacionales en ingles: el modelo esta etiquetado como `conversational` y puede gestionar dialogos multi-turno con contexto largo, util para atencion al cliente en entornos angloparlantes.
-- Generacion de codigo asistida con razonamiento: la combinacion de MoE con 3B activos y contexto de 128K permite autocompletado y explicacion de codigo con latencia reducida en GPUs de 24 GB (Q4_K_M).
-- Despliegue en Apple Silicon: mediante el repo MLX companion (4-bit y 8-bit) o GGUF con memoria unificada de 48-64 GB, para desarrolladores en Mac.
-- Prototipado con Ollama y LM Studio: el autor proporciona comandos directos (`ollama run hf.co/unreal36/Apex-Qwen4-35B-A3B-GGUF:Q6_K`) que permiten evaluar el modelo en minutos sin configuracion manual.
-- Aceleracion de inferencia con decodificacion especulativa: los pesos MTP incluidos permiten reducir la latencia en generacion autoregresiva cuando se integran en llama.cpp.
+- Asistente conversacional local en ingles: el modelo puede mantener conversaciones multi-turno con hasta 128K tokens de contexto, adecuado para usuarios que despliegan en llama.cpp u Ollama sin depender de la nube.
+- Analisis de documentos largos: con 131.072 tokens de ventana, es viable procesar informes, contratos o bases de codigo extensas en una sola pasada, siempre que el hardware soporte la cuantizacion elegida.
+- Comprension de imagenes y GUI grounding: el proyector `mmproj` en BF16 habilita tareas de descripcion de imagenes, extraccion de informacion de capturas de pantalla y localizacion de elementos de interfaz, util para automatizacion de pruebas de UI.
+- Razonamiento asistido en local: el tag `reasoning` indica soporte de cadenas de razonamiento, aplicable a resolucion de problemas tecnicos y analisis estructurado en entornos con requisitos de privacidad.
+- Despliegue en estaciones de trabajo con GPU consumer de gama alta: la cuantizacion Q4_K_M (34 GB) cabe en una GPU de 24 GB combinada con 32 GB de RAM del sistema, permitiendo inferencia local en equipos tipo RTX 4090.
+- Generacion aumentada por recuperacion (RAG) en ingles: el contexto de 128K permite inyectar multiples fragmentos recuperados y mantener coherencia en respuestas largas.
+- Aceleracion de inferencia con decodificacion especulativa: los pesos `mtp` permiten reducir la latencia en llama.cpp, relevante para aplicaciones interactivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este repositorio GGUF. El autor remite al repositorio base (`unreal36/Apex-Qwen4-35B-A3B`) para benchmarks completos, pero no se incluyen en la informacion proporcionada. El unico dato de rendimiento mencionado es "hasta 776,9 tok/s" con el drafter DFlash 2 en GPUs Blackwell, correspondiente a los formatos `.basalt` del repo base y no verificable para los GGUF de este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el repositorio base incluye "Full Benchmarks", pero no se han proporcionado los numeros concretos. El unico dato de rendimiento citado es la cifra de hasta 776,9 tok/s con los packs `.basalt` MXFP8/NVFP4 en GPUs Blackwell (RTX 5090/5080), que corresponde al repositorio base y no a las cuantizaciones GGUF de esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM/RAM por cuantizacion (segun la model card):
-  - Q4_K_M (34 GB): 24 GB de GPU mas 32 GB de RAM, o 48 GB de memoria unificada.
-  - Q6_K (48 GB): 32 GB de GPU mas 64 GB de RAM, o 64 GB de memoria unificada. El autor lo senala como el mejor equilibrio calidad/tamano.
-  - Q8_0 (56 GB): 64 GB o mas de VRAM o memoria unificada, referencia cercana a BF16.
-- Componentes adicionales: `mmproj` BF16 (861 MB) para vision; `mtp` BF16 (3,6 GB) para decodificacion especulativa.
-- GPUs recomendadas: no se especifican modelos concretos para GGUF; el autor menciona RTX 5090 y RTX 5080 (Blackwell) para los formatos `.basalt` del repo base.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M y offload parcial a RAM del sistema; en GPUs de 32 GB o mas con Q6_K.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio; el repo base y el repo FP8 soportan vLLM y SGLang; el repo MLX soporta Apple Silicon.
-- Latencia y throughput: no disponibles para este repositorio GGUF; el dato de 776,9 tok/s corresponde a formatos `.basalt` en Blackwell y no es extrapolable.
+- VRAM estimada para inferencia (segun la model card):
+  - Q4_K_M (34 GB): GPU de 24 GB + 32 GB de RAM del sistema, o 48 GB de memoria unificada.
+  - Q6_K (48 GB): GPU de 32 GB + 64 GB de RAM, o 64 GB de memoria unificada. La model card lo senala como el mejor equilibrio calidad/tamano.
+  - Q8_0 (56 GB): 64 GB o mas de VRAM o memoria unificada; referencia cercana a BF16.
+- Componentes adicionales: `mmproj` BF16 (861 MB) obligatorio para vision; `mtp` BF16 (3,6 GB) opcional para decodificacion especulativa.
+- GPUs recomendadas: la model card no especifica modelos concretos para GGUF; menciona RTX 5090/5080 Blackwell para los packs `.basalt` del repositorio base. Para GGUF, el requisito es por capacidad de VRAM/RAM (24-64 GB).
+- Cabe en GPU consumer: si, en GPUs de 24 GB (por ejemplo RTX 4090) con Q4_K_M y apoyo de RAM del sistema; en 32 GB (RTX 5090) con Q6_K y 64 GB de RAM.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj`, `--jinja`, `-ngl 99`), Ollama (`ollama run hf.co/unreal36/Apex-Qwen4-35B-A3B-GGUF:Q6_K`), LM Studio (deteccion automatica de vision via `mmproj`). El repositorio base ofrece FP8 para vLLM/SGLang y MLX para Apple Silicon.
+- Latencia y throughput: no disponible para las cuantizaciones GGUF. La cifra de 776,9 tok/s corresponde a los packs `.basalt` en Blackwell y no es extrapolable a GGUF.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa rigurosa: no hay benchmarks publicados en la informacion proporcionada ni se identifican modelos comparables concretos con parametros y contexto verificables. Se indica "no disponible".
+No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A modo de referencia estructural, el propio ecosistema del autor ofrece variantes del mismo modelo base:
+
+| Variante | Formato | Uso previsto | Licencia |
+|---|---|---|---|
+| Apex-Qwen4-35B-A3B (base) | BF16, `.basalt` MXFP8/NVFP4 | Referencia y GPUs Blackwell | Apache 2.0 |
+| Apex-Qwen4-35B-A3B-FP8 | FP8 | vLLM / SGLang | Apache 2.0 |
+| Apex-Qwen4-35B-A3B-MLX | MLX 4-bit y 8-bit | Apple Silicon | Apache 2.0 |
+| Apex-Qwen4-35B-A3B-GGUF | GGUF Q4_K_M / Q6_K / Q8_0 | llama.cpp, Ollama, LM Studio | Apache 2.0 |
+| Apex-Qwen4-35B-A3B-Abliterated | Variante sin censura | Uso experimental | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al estar entrenado principalmente en ingles, es previsible un sesgo hacia contenido angloparlante.
-- Riesgo de alucinacion: no cuantificado; no hay benchmarks de fidelidad ni evaluaciones de hallucination.
-- Limitaciones de idioma: solo ingles (`en`); no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; sin embargo, el modelo base es de terceros y conviene verificar la licencia y los terminos del modelo Qwen4 subyacente.
-- Discrepancia de parametros: los metadatos del Hub indican 56.376.690.560 parametros totales frente a los 35B sugeridos por el nombre; el numero real de parametros activos (3B) no esta confirmado en la model card.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion independiente.
-- El rendimiento de 776,9 tok/s citado corresponde a formatos `.basalt` en GPUs Blackwell del repo base, no a los GGUF de este repositorio.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que dependan de function calling.
+- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; al no haber benchmarks publicados, no es posible evaluar la fiabilidad factual.
+- Contexto: la ventana de 131.072 tokens es la configurada en el ejemplo de llama-server; el comportamiento real en contextos muy largos no esta verificado con datos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes `mmproj` y `mtp`.
+- Ausencia de benchmarks: no hay resultados publicados para las cuantizaciones GGUF, por lo que la calidad tras cuantizar (especialmente Q4_K_M) no esta medida.
+- Vision: requiere cargar el `mmproj` BF16 adicional (861 MB); sin el, el modelo funciona solo como texto.
+- Repositorio con 0 likes y creado en diciembre de 2026: la madurez y el soporte de la comunidad son limitados en el momento de la consulta.
+- El nombre comercial "35B-A3B" no coincide con los 56,4B parametros totales de los metadatos del Hub; conviene verificar la arquitectura real antes de planificar recursos.
+- La cifra de 776,9 tok/s citada en la model card corresponde a los packs `.basalt` en Blackwell, no a estas cuantizaciones GGUF.
 
 ## Enlaces
 
@@ -84,4 +97,4 @@ No se dispone de datos suficientes para una comparativa rigurosa: no hay benchma
 - Modelo base (BF16, `.basalt`, benchmarks): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B
 - Variante FP8 (vLLM / SGLang): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-FP8
 - Variante MLX (Apple Silicon): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-MLX
-- Variante abliterated: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated
+- Variante Abliterated: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated

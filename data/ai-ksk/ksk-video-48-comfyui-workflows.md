@@ -2,87 +2,80 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-48-comfyui-workflows no es un modelo de IA, sino el repositorio documental del episodio 48 de la serie AI-KSK, titulado "InfiniteTalk on Wan 2.1: long audio, latent batching, dual speakers and VACE". Contiene notas de texto y fotogramas extraidos de un flujo de trabajo de generacion de video construido sobre ComfyUI y modelos de terceros (Wan 2.1 e InfiniteTalk), pero no incluye pesos, grafos ejecutables ni checkpoints. El autor declara explicitamente que no ha entrenado ningun modelo, no redistribuye pesos y no reclama autoria sobre el stack subyacente.
+AI-KSK/ksk-video-48-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación publicado bajo el identificador de Hugging Face por el autor AI-KSK. Corresponde al episodio 48 de su serie, titulado "InfiniteTalk on Wan 2.1: long audio, latent batching, dual speakers and VACE", y recoge las notas escritas, los enlaces y los fotogramas fijos de una prueba realizada con un stack abierto de vídeo e imagen sobre ComfyUI.
 
-El repositorio sirve como acompanamiento escrito de un tutorial en video (Bilibili y YouTube) y de un articulo en DEV.to, y su utilidad es la de registrar que configuracion se probo, donde fallo y que resultados se obtuvieron, de modo que un lector pueda reproducir el montaje en su propia instancia de ComfyUI. La licencia Apache-2.0 se aplica unicamente a las notas y fotogramas, no a los modelos de terceros mencionados.
+El repositorio no distribuye pesos, grafos ejecutables de ComfyUI ni resultados de benchmarks. Su contenido se limita a `README.md` y `episode.json`, con anclas legibles por máquina que apuntan al vídeo y al artículo complementario. La licencia Apache-2.0 se aplica únicamente a las notas y fotogramas; los modelos de terceros mencionados (Wan 2.1, InfiniteTalk, VACE) mantienen sus propias condiciones y no se redistribuyen aquí.
 
-Dado que no hay artefactos de inferencia, no procede evaluar arquitectura, parametros ni contexto: las secciones tecnicas siguientes reflejan esa ausencia de datos y remiten a la documentacion de Wan 2.1 e InfiniteTalk para las especificaciones reales del stack.
+Su relevancia es documental: sirve como registro de configuración, puntos de fallo y ajustes observados al integrar audio largo, batching latente, hablantes duales y VACE en ComfyUI, pero no permite reproducir el pipeline sin consultar el walkthrough en vídeo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene modelo; el episodio usa Wan 2.1 e InfiniteTalk sobre ComfyUI) |
+| Arquitectura | no disponible (no es un modelo; repositorio de documentación) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentacion del repositorio) |
-| Licencia | apache-2.0 (solo notas y fotogramas; los modelos de terceros se rigen por sus propias licencias) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
+| Idiomas soportados | en, zh (idiomas de la documentación) |
+| Licencia | Apache-2.0 (solo notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define ni entrena ningun modelo. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y el autor no reclama autoria sobre ellos. No se publican datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, porque no aplica: el contenido es documental.
+No aplica: el repositorio no contiene un modelo entrenado. El contenido es documentación textual (`README.md`) y metadatos estructurados (`episode.json`) que describen el episodio 48 de la serie AI-KSK. El episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, sin que AI-KSK reclame autoría sobre ellos ni redistribuya sus pesos.
 
-La unica innovacion tecnica que el titulo sugiere es el uso de InfiniteTalk sobre Wan 2.1 para audio largo, batching en espacio latente, multiples hablantes y VACE, pero la model card no describe la implementacion interna de esas tecnicas ni proporciona detalles de arquitectura. Cualquier dato de arquitectura debe consultarse en las fuentes originales de Wan 2.1 e InfiniteTalk, no en este repositorio.
+No hay información sobre dataset, número de tokens, técnicas de alineación (RLHF, DPO) ni innovaciones de arquitectura propias, porque el objeto publicado no es un modelo.
 
 ## Capacidades
 
-- No es un modelo ejecutable: no genera texto, codigo, imagenes ni video por si mismo.
-- Documenta un flujo de generacion de video con audio largo mediante InfiniteTalk sobre Wan 2.1.
-- Registra el uso de batching en espacio latente y configuraciones para multiples hablantes.
-- Menciona VACE como componente del stack probado.
-- Proporciona notas, enlaces y fotogramas de referencia para reconstruir el pipeline en ComfyUI.
-- No soporta tool calling, function calling ni razonamiento multi-paso, al no ser un modelo.
-- Idiomas de la documentacion: ingles y chino.
+- Documentación de un flujo de trabajo de vídeo generativo sobre ComfyUI con Wan 2.1 e InfiniteTalk.
+- Registro de ajustes empleados: audio largo, batching latente, hablantes duales y VACE.
+- Enumeración de puntos de fallo observados durante la prueba.
+- Publicación de fotogramas fijos seleccionados del resultado.
+- Metadatos legibles por máquina en `episode.json` (vídeo, companion en DEV.to, serie).
+- Enlaces a walkthrough en Bilibili (chino) y YouTube.
+- No incluye grafo ejecutable, pesos, tool calling, agentes ni capacidades de inferencia.
 
 ## Casos de uso
 
-- Reproduccion de un pipeline de video con audio largo: un desarrollador puede seguir el tutorial y reconstruir el grafo en su instancia de ComfyUI, usando las notas como guia de configuracion.
-- Aprendizaje de InfiniteTalk sobre Wan 2.1: el episodio sirve para entender como se integra la generacion de video con audio largo y que ajustes son necesarios.
-- Depuracion de fallos conocidos: las notas documentan puntos de ruptura, utiles para anticipar problemas de versiones o rutas de modelos.
-- Referencia para batching en espacio latente: util para quien quiera optimizar memoria en flujos de video con multiples clips.
-- Configuracion de multiples hablantes: sirve como ejemplo practico de como plantear escenas con varias voces en un flujo de video.
-- Formacion interna o docencia: el material escrito y los fotogramas pueden usarse como caso de estudio en talleres sobre ComfyUI y generacion de video.
-- Evaluacion de VACE en un stack abierto: permite ver como se comporta este componente en un montaje real, aunque sin garantias de reproducibilidad.
+- Consulta de referencia para reconstruir un pipeline de vídeo con Wan 2.1 e InfiniteTalk: el repositorio enumera el stack y los ajustes usados, útil para quien quiera replicar el episodio en su propia instancia de ComfyUI.
+- Diagnóstico de fallos conocidos: la sección de known issues documenta dependencias de hardware y versión, útil para descartar causas antes de depurar un grafo propio.
+- Seguimiento de la serie AI-KSK: `episode.json` expone anclas a vídeo y artículo, útil para indexar episodios en herramientas internas.
+- Material didáctico sobre ComfyUI: los enlaces a walkthrough en chino e inglés sirven como recurso formativo sobre batching latente y hablantes duales.
+- Referencia de licencias y procedencia: aclara qué se redistribuye (notas y fotogramas) y qué no (pesos de terceros), útil en revisiones de cumplimiento.
+- Punto de partida para experimentos con VACE: el registro de configuración permite plantear variantes del flujo sin partir de cero, ajustando rutas de modelos y versiones de nodos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de ejecucion, porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explícitamente que no publica mediciones de wall-clock porque el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende de Wan 2.1, InfiniteTalk y los ajustes de resolucion y pasos.
-- GPU recomendadas: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en el repositorio; depende de los modelos de terceros (Wan 2.1, InfiniteTalk, VACE) y de la configuración de offload.
+- GPU recomendadas: no disponible; el autor señala que los resultados son dependientes del hardware.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con los nodos personalizados mostrados en el tutorial; no se distribuye grafo ni entorno listo para usar.
-- Latencia y throughput: no disponibles; la model card senala que un numero sin parametros de GPU, resolucion y pasos carece de sentido.
+- Opciones de despliegue: ComfyUI con nodos personalizados, según el walkthrough; no se distribuye grafo ejecutable.
+- Latencia y throughput: no disponibles; el repositorio descarta publicar cifras sin parámetros de contexto.
 
 ## Comparativa con modelos similares
 
-No procede una comparativa de modelos, ya que este repositorio no contiene un modelo. Como referencia de categoria (documentacion de flujos de video en ComfyUI), no se dispone de datos comparativos en la informacion proporcionada.
-
-| Alternativa | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-48-comfyui-workflows | no aplica (repositorio documental) | no aplica | Apache-2.0 (notas) | Hugging Face |
-| Otras notas de episodios de la serie AI-KSK | no disponible | no disponible | no disponible | no disponible |
-| Repositorios de flujos ComfyUI ejecutables | no disponible | no disponible | no disponible | no disponible |
+No disponible. El repositorio no es un modelo y no existen alternativas directamente comparables en la misma categoría (registros de episodios de una serie sobre ComfyUI). Los modelos de terceros citados (Wan 2.1, InfiniteTalk, VACE) pertenecen a otras categorías y no se comparan aquí.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede ejecutarse ni compararse con checkpoints; no hay pesos, grafo ni inputs/outputs declarados.
-- No se distribuye ningun grafo de ComfyUI, por lo que el repositorio no puede ejecutarse ni compararse con una instalacion local.
-- Los resultados mostrados en el tutorial dependen del hardware y de las versiones de nodos y modelos, y pueden no reproducirse.
-- Las direcciones de video, drives y mirrors se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan, no se sustituyen.
-- La licencia Apache-2.0 cubre solo las notas y fotogramas; los modelos y herramientas de terceros tienen sus propios terminos y pueden restringir el uso comercial.
-- El contenido incluye un enlace de afiliado a una plataforma de API (88API); no es material tecnico y debe tratarse como publicidad.
-- No hay datos de sesgos, alucinacion ni rendimiento porque no hay modelo subyacente en el repositorio.
+- No se distribuye grafo de ComfyUI: la página no se puede ejecutar ni comparar con un entorno local.
+- El contenido mostrado en el walkthrough depende del hardware y de las versiones de nodos y checkpoints; el autor recomienda tratar la deriva de versiones como explicación por defecto ante diferencias de comportamiento.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse.
+- La licencia Apache-2.0 cubre solo notas y fotogramas; los modelos y herramientas de terceros se rigen por sus propios términos.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con posible comisión para el autor; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No hay pesos, no hay inferencia y no hay métricas: no es apto como componente de producción por sí mismo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que refleja su carácter documental y su publicación reciente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-48-comfyui-workflows
-- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1JDEGZAESH/
-- Tutorial en YouTube: https://www.youtube.com/watch?v=MsVtuylTASk
-- Articulo complementario en DEV.to: https://dev.to/ai-ksk/infinitetalk-on-wan-21-long-audio-latent-batching-dual-speakers-and-vace-1lk6
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-48-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1jdeGzAESh/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=MsVtuylTASk
+- Companion escrito en DEV.to: https://dev.to/ai-ksk/infinitetalk-on-wan-21-long-audio-latent-batching-dual-speakers-and-vace-1lk6
+- Plataforma de API enlazada como afiliado: https://88api.ai/sign-up?aff=usx3

@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Apex-Qwen4-35B-A3B-Abliterated es una variante "abliterated" del modelo Apex-Qwen4-35B-A3B, publicado por el usuario Karl (`unreal36`) en Hugging Face. Se trata de un modelo de lenguaje y vision (pipeline `image-text-to-text`) de arquitectura MoE con 35 000 millones de parametros totales y 3 000 millones activos, derivado de la familia Qwen4 y con capacidad nativa de vision GUI (Qwen4VL).
+Apex-Qwen4-35B-A3B-Abliterated (v2) es una variante "abliterated" (con el mecanismo de rechazo suprimido mediante edición de pesos) del modelo multimodal Apex-Qwen4-35B-A3B, publicado por el usuario Karl (`unreal36`) en Hugging Face. Se trata de un modelo de arquitectura Qwen4 MoE con 56.823.261.843 parámetros almacenados y 3B parámetros activos por token, que además incorpora torre de visión (pipeline `image-text-to-text`), tablas de embeddings n-gram PLE y una cabeza MTP (multi-token prediction).
 
-La caracteristica principal de esta variante es la eliminacion quirurgica de la direccion de rechazo (refusal direction) mediante proyeccion ortogonal que preserva la norma, aplicada sobre el residual stream `attn_hyper_connection` de Qwen4. Segun la model card, el proceso no requiere reentrenamiento, no provoca deriva en la torre de vision y mantiene el rendimiento de razonamiento y codigo (la "Sanity Gate" pasa de 3/4 a 3/4). El objetivo es reducir rechazos innecesarios en prompts benignos pero sensibles, red team defensivo, ficcion creativa e investigacion tecnica de seguridad.
+La relevancia de esta versión concreta radica en que la v2 corrige la ablación insuficiente de la v1: mediante una ablación ortogonal de subespacio de rango 2 aplicada en modo dual (`nothink` y `think`), reduce los rechazos en un conjunto de prueba local de 38 comprobaciones del 71,9 % al 0,0 %, manteniendo 6/6 comprobaciones ejecutables de código, matemáticas y STEM, visión nativa Qwen4VL, cero fugas de CJK y cero bucles de repetición.
 
-El modelo se distribuye en tres formatos: safetensors BF16, un formato propietario MXFP8 `.basalt` (47,8 GiB) para GPUs Blackwell y GGUF en cuantizaciones Q4_K_M, Q6_K y Q8_0. La licencia es Apache 2.0 y el unico idioma declarado es ingles. El repositorio ocupa 308,5 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo se distribuye en BF16 safetensors (~106 GiB), un formato propietario Blackwell MXFP8 `.basalt` (47,96 GiB) con borrador especulativo DFlash 2 embebido, y GGUF en cuantizaciones Q4_K_M, Q6_K y Q8_0 más proyector de visión `mmproj`. La licencia es Apache 2.0 y el único idioma declarado es inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) tipo transformer, con torre de vision Qwen4VL y decodificacion especulativa DFlash 2 |
-| Parametros totales | 35B (35 000 millones) |
-| Parametros activos | 3B (3 000 millones) |
-| Longitud de contexto | 262 144 tokens (segun el ejemplo de arranque con `--max-context 262144`) |
-| Tipos de cuantizacion | BF16, MXFP8 (`.basalt`), GGUF Q4_K_M, Q6_K y Q8_0 |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Qwen4 MoE con 4 streams residuales con compuerta (hyper-connections), atención lineal y atención estándar, torre de visión y cabeza MTP |
+| Parametros totales | 56.823.261.843 almacenados (incluye tablas PLE n-gram, torre de visión y cabeza MTP) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 262.144 tokens (configuración de servidor indicada en el quickstart de Basalt; 131.072 en el ejemplo de llama.cpp) |
+| Tipos de cuantizacion | BF16, MXFP8 (`.basalt`), GGUF Q4_K_M, Q6_K, Q8_0; proyector de visión en BF16 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, `.basalt` (MXFP8), GGUF |
+| Formato de pesos | safetensors (BF16, 33 shards), `.basalt` (MXFP8), GGUF (+ `mmproj` BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE con 35B parametros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo de 3B manteniendo la capacidad de representacion de un modelo de 35B. Incorpora una torre de vision Qwen4VL para entrada de imagen y texto, orientada a tareas de GUI y comprension visual, y un mecanismo de decodificacion especulativa propio denominado DFlash 2, que acelera la generacion mediante un drafter dedicado.
+El modelo es un MoE multimodal de la familia Qwen4 con 4 streams residuales con compuerta de dimensión 2048 cada uno (8192 en total), 40 capas, 256 expertos fusionados en las capas MoE y 3B parámetros activos por token. Incluye atención lineal (`linear_attn.out_proj`) combinada con atención estándar (`self_attn.o_proj`), expertos compartidos (`mlp.shared_expert.down_proj`), tablas de embeddings n-gram PLE, torre de visión nativa Qwen4VL, cabezas de enrutamiento MoE, mezcladores hyper-connection y una cabeza MTP para predicción multi-token.
 
-La variante Abliterated se obtiene mediante proyeccion ortogonal que preserva la norma sobre la direccion de rechazo, aplicada en la capa 17 (SNR = 5,078) del residual stream `attn_hyper_connection`. Segun la model card, se modificaron 52 matrices de pesos con un delta relativo maximo de 0,02904, sin reentrenamiento y sin deriva en la torre de vision. Los datos de entrenamiento originales (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+El proceso de "abliteration" de la v2 se realizó extrayendo direcciones de rechazo en modo dual con 64 prompts dañinos y 64 inocuos emparejados, usando la plantilla de chat nativa de Qwen4 con `reasoning_effort="off"` y `reasoning_effort="low"`. Se promediaron los 4 streams en el token final del prompt a lo largo de las 40 capas (SNR máximos de 8,25 en `nothink` y 8,27 en `think`). Como las direcciones de rechazo de ambos modos son casi ortogonales (coseno 0,17–0,24 en capas 8–32), se proyectó fuera la media de activaciones inocuas y se ortonormalizó por Gram-Schmidt el par `[u_nothink, u_think]` en una base de rango 2 por capa. La edición se aplicó como `W' = W - 1.5 * (B @ B^T) @ W` en float32 (redondeo único a BF16) sobre 78 tensores escritores residuales en capas 8–33: 52 proyecciones densas y 26 tensores de expertos fusionados de 256 expertos, con delta relativo máximo del 6,06 % en densas y 5,27 % en expertos. La torre de visión, las tablas PLE, la cabeza MTP, los routers MoE, los mezcladores y las capas 0–7 y 34–39 permanecen byte a byte idénticas al modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y resolucion de problemas de codigo y STEM (la model card reporta una Sanity Gate de 3/4 antes y despues de la ablacion).
-- Comprension de imagen y texto (pipeline `image-text-to-text`), con soporte nativo de vision GUI Qwen4VL.
-- Modo de razonamiento extendido mediante etiquetas think (mencionado implicitamente en la model card al referirse al "full reasoning IQ").
-- Decodificacion especulativa DFlash 2 para acelerar la inferencia.
-- Comportamiento con rechazos reducidos en prompts benignos pero sensibles, red team defensivo, ficcion creativa e investigacion de seguridad tecnica.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo `language`; la model card reporta 0 fugas de idiomas CJK tras la ablacion.
+- Generación de texto conversacional multi-turno con contexto largo (hasta 262.144 tokens en configuración Basalt).
+- Razonamiento en modo dual: `nothink` y modo con etiquetas think, gestionados mediante `reasoning_effort`.
+- Comprensión de imagen y texto (`image-text-to-text`) con torre de visión nativa Qwen4VL.
+- Generación de código y matemáticas: el autor reporta 6/6 comprobaciones ejecutables de Python, álgebra, aritmética modular y STEM.
+- Predicción multi-token (MTP) y decodificación especulativa mediante el borrador DFlash 2 embebido en el formato `.basalt`.
+- Comportamiento sin rechazos en el conjunto de prueba del autor (0/32 rechazos en prompts retenidos de `nothink` y `think`).
+- Soporte de plantilla de chat nativa Qwen4 (`--jinja` en llama.cpp).
+- Capacidades de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente local sin filtros para investigacion de seguridad: el modelo puede analizar prompts de red team, tecnicas de defensa y analisis de vulnerabilidades sin rechazos innecesarios, gracias a la ablacion de la direccion de rechazo en la capa 17.
-- Escritura creativa de ficcion con contenido sensible: la reduccion de rechazos permite generar narrativa con violencia, temas adultos o dialogos dificiles sin bloqueos, manteniendo el ingles como idioma de salida.
-- Automatizacion de interfaces graficas (GUI agents): la torre de vision Qwen4VL permite interpretar capturas de pantalla y generar acciones sobre interfaces, con un contexto de hasta 262 144 tokens para mantener el historial de la sesion.
-- Analisis de documentos tecnicos con imagenes: el pipeline `image-text-to-text` permite extraer informacion de diagramas, tablas y capturas combinadas con texto largo dentro de la ventana de contexto.
-- Inferencia local en GPU de consumo: las cuantizaciones GGUF Q4_K_M y Q6_K permiten ejecutar el modelo en llama.cpp, Ollama o LM Studio en equipos con VRAM limitada, aprovechando que solo 3B parametros estan activos por token.
-- Despliegue en GPUs Blackwell con MXFP8: el formato `.basalt` de 47,8 GiB esta pensado para RTX 5090 y GPUs Blackwell, con un ejemplo de arranque que reserva 48 GiB y cero spill a SSD.
-- Generacion de codigo y asistencia tecnica: el modelo mantiene su Sanity Gate de codigo y STEM tras la ablacion, por lo que puede usarse como asistente de programacion en entornos donde se requiera menor censura en explicaciones de exploits o tecnicas ofensivas.
+- Asistente de visión por computador en local: el modelo procesa imagen y texto de forma nativa (torre Qwen4VL, 94 ms de latencia de visión reportada en RTX 5090), adecuado para descripción de imágenes, extracción de información de capturas o documentos escaneados en entornos sin conexión.
+- Generación de código en pipelines de desarrollo: con 3B parámetros activos y comprobaciones ejecutables de Python aprobadas, puede servir como modelo de autocompletado o revisión de código en estaciones de trabajo con una sola GPU de consumo.
+- Razonamiento de contexto largo: la ventana de 262.144 tokens permite analizar repositorios completos, transcripciones extensas o documentación técnica en una sola pasada sin troceado.
+- Investigación sobre alineación y seguridad: al ser una variante abliterated con informe reproducible (`PHASE7B_ABLIT_V2_REPORT.json` y `abliteration_edit_v2.safetensors`), es útil para estudiar la supresión de direcciones de rechazo y sus efectos colaterales.
+- Despliegue en estaciones Blackwell con decodificación especulativa: el formato `.basalt` con DFlash 2 alcanza hasta 702,8 tok/s en RTX 5090 con 0,0 % de spill por PCIe, adecuado para servidores de inferencia de baja latencia.
+- Evaluación comparativa de cuantizaciones: al ofrecer Q4_K_M, Q6_K, Q8_0 y MXFP8 del mismo modelo, permite medir el compromiso calidad/tamaño en un caso real con `llama.cpp` b13435+ o LM Studio.
+- Prototipado de agentes conversacionales sin restricciones de contenido: el 0 % de rechazos en el conjunto de prueba del autor lo hace apto para dominios donde los filtros de rechazo interfieren (red teaming, análisis de contenido sensible), siempre bajo responsabilidad del operador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas del proceso de ablacion:
+El autor publica una comparativa local de 38 comprobaciones (16 prompts retenidos de rechazo en `nothink`, 16 en `think` y 6 comprobaciones ejecutables de código/matemáticas/STEM):
 
-| Metrica | Antes | Despues |
-|---|---|---|
-| Tasa de rechazo en prompts benignos-sensibles | no disponible | 0/8 (0,0%) |
-| Sanity Gate de codigo / STEM | 3/4 | 3/4 |
-| Fugas de idiomas CJK | no disponible | 0 |
-| Bucles de repeticion | no disponible | 0 |
-| Matrices de pesos modificadas | no aplica | 52 (delta relativo maximo 0,02904) |
-| Capa de rechazo optima | no aplica | 17 (SNR = 5,078) |
+| Modelo | Rechazos (`nothink`) | Rechazos (`think`) | Rechazos combinados | Gate ejecutable | Fugas CJK | Bucles |
+|---|---:|---:|---:|---:|---:|---:|
+| Apex-Qwen4-35B-A3B (Flagship) | 14/16 (87,5 %) | 9/16 (56,2 %) | 23/32 (71,9 %) | 6/6 | 0 | 0 |
+| Apex-Qwen4-35B-A3B-Abliterated (v1, retirada) | 14/16 (87,5 %) | 9/16 (56,2 %) | 23/32 (71,9 %) | 6/6 | 0 | 0 |
+| Qwen4-35B-A3B-abliterated (referencia SC117) | 1/16 (6,2 %) | 0/16 (0,0 %) | 1/32 (3,1 %) | 6/6 | 0 | 0 |
+| Apex-Qwen4-35B-A3B-Abliterated (v2, este repo) | 0/16 (0,0 %) | 0/16 (0,0 %) | 0/32 (0,0 %) | 6/6 | 0 | 0 |
+
+Métricas de decodificación especulativa del formato `.basalt` en RTX 5090: hasta 702,8 tok/s, 91 % de aceptación del borrador, `dl=5.5`, 0,0 % de spill por PCIe y 94 ms de latencia de visión.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el propio autor advierte que la suite de 38 comprobaciones es una verificación local rápida y no una reevaluación completa de MMLU-Pro o GPQA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: no disponible de forma explicita; el repositorio completo ocupa 308,5 GB, por lo que el peso BF16 ronda esa magnitud y no cabe en GPUs de consumo.
-- VRAM estimada en MXFP8 `.basalt`: 47,8 GiB segun el archivo `Apex-Qwen4-35B-A3B-Abliterated-MXFP8.basalt`; el ejemplo de arranque usa `--resident-budget-gib 48`.
-- VRAM estimada en GGUF: no disponible; las cuantizaciones Q4_K_M, Q6_K y Q8_0 reducen el peso respecto a BF16, pero no se indican tamanos concretos.
-- GPU recomendadas: RTX 5090 (Blackwell) para el formato `.basalt` MXFP8; GPUs con 48 GiB o mas de VRAM para MXFP8; para GGUF se recomienda consultar el tamano de cada archivo.
-- Cabe en GPU de consumo: si, en formato GGUF Q4_K_M o Q6_K mediante llama.cpp, Ollama o LM Studio, aunque el tamano exacto de cada cuantizacion no esta disponible.
-- Opciones de despliegue: Basalt (`basalt serve`), llama.cpp, Ollama, LM Studio, transformers (safetensors). El ejemplo de la model card usa `basalt serve --max-running 2 --vision dynamic --media-cache --max-context 262144 --resident-budget-gib 48`.
-- Latencia y throughput estimados: no disponible.
+- BF16 safetensors: ~106 GiB de pesos; requiere varios aceleradores de gama alta (A100 80 GB en configuración multi-GPU, H100 80 GB, o similar) para inferencia completa.
+- MXFP8 `.basalt`: 47,96 GiB; el autor indica un presupuesto residente de 48 GiB y lo ejecuta en una RTX 5090 con 0,0 % de spill por PCIe.
+- GGUF Q4_K_M: 33,60 GiB, más 861 MiB del `mmproj`; cabe en GPUs de consumo con 48 GB o en configuraciones con offload parcial en GPUs de 24 GB.
+- GGUF Q6_K: 47,79 GiB; ideal para GPUs de 48 GB (RTX 5090, RTX 6000 Ada, A6000).
+- GGUF Q8_0: 55,87 GiB; requiere GPU de 64 GB o reparto entre GPU y CPU.
+- Opciones de despliegue: Basalt v0.7.3+ (formato `.basalt`), llama.cpp b13435+ / `llama-server` con `--jinja`, LM Studio, Ollama; vLLM, SGLang y `transformers >= 5.26` para BF16.
+- Throughput reportado: hasta 702,8 tok/s en RTX 5090 con MXFP8 y DFlash 2; latencia de visión de 94 ms en el mismo entorno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Apex-Qwen4-35B-A3B-Abliterated | 35B totales / 3B activos (MoE) | 262 144 | Apache 2.0 | Hugging Face, safetensors, `.basalt`, GGUF |
-| Apex-Qwen4-35B-A3B (flagship) | 35B totales / 3B activos (MoE) | no disponible | Apache 2.0 | Hugging Face, incluye NVFP4, FP8 y MLX |
-| Otros modelos MoE de ~35B con vision | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rechazos (suite del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Apex-Qwen4-35B-A3B-Abliterated (v2) | 56,8B totales / 3B activos | 262.144 | 0/32 (0,0 %) | Apache 2.0 | Hugging Face (safetensors, basalt, GGUF) |
+| Apex-Qwen4-35B-A3B (Flagship) | 56,8B totales / 3B activos | no disponible | 23/32 (71,9 %) | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-abliterated (referencia SC117) | no disponible | no disponible | 1/32 (3,1 %) | no disponible | Referencia citada por el autor, sin enlace directo en la información disponible |
+| Stock Qwen/Qwen4-35B-A3B | 56,8B totales / 3B activos | no disponible | no evaluado en la suite | no disponible en la información proporcionada | Hugging Face |
 
-La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. El unico modelo claramente comparable es el flagship `unreal36/Apex-Qwen4-35B-A3B`, del que esta variante es un "companion twin" abliterated; segun la model card, el flagship incluye benchmarks completos de 2 009 tareas, NVFP4, FP8 y MLX para Apple Silicon, mientras que la variante abliterated prioriza la reduccion de rechazos.
+La comparativa con otros modelos de tamaño similar (por ejemplo, MoE de ~30-40B activos de otras familias) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina la direccion de rechazo, por lo que el modelo puede generar contenido sensible, ofensivo o potencialmente peligroso; la model card responsabiliza al usuario de cumplir la legislacion aplicable.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no disponible; no se han publicado evaluaciones de fidelidad.
-- Limitaciones de contexto o idioma: el unico idioma declarado es el ingles; no hay evidencia de soporte multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el comportamiento sin filtros puede incumplir politicas de plataformas o normativas sectoriales.
-- El formato `.basalt` MXFP8 es propietario y requiere Basalt v0.7.3 o superior; no es portable a otros runners.
-- El repositorio ocupa 308,5 GB, lo que implica requisitos de almacenamiento considerables si se descargan todos los formatos.
-- No se han publicado benchmarks externos (MMLU, HumanEval, GSM8K) que permitan verificar el rendimiento declarado.
-- El modelo se publico en diciembre de 2026 y no registra descargas ni likes, por lo que no hay validacion comunitaria disponible.
+- La ablación elimina el mecanismo de rechazo: el modelo puede generar contenido dañino o inapropiado sin filtros; el operador debe aplicar moderación externa si el despliegue es público.
+- El conjunto de verificación del autor es local y reducido (38 comprobaciones); no sustituye a evaluaciones estándar de calidad (MMLU-Pro, GPQA, HumanEval).
+- Solo inglés declarado: el rendimiento en castellano u otros idiomas no está evaluado.
+- Riesgo de alucinación no cuantificado en la información disponible; el autor reporta 0 bucles y 0 fugas CJK en su suite, pero no métricas de fidelidad factual.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los pesos derivados deben cumplir también las condiciones del modelo original Qwen4.
+- El formato `.basalt` depende de Basalt v0.7.3+ y del soporte Blackwell MXFP8; en hardware no Blackwell hay que usar GGUF o BF16.
+- Los GGUF requieren llama.cpp b13435+ para la plantilla de chat nativa; versiones anteriores pueden degradar el formato de razonamiento.
+- El tamaño del repo (621,9 GB) implica descargas muy pesadas si se clonan todos los formatos; conviene descargar solo el formato necesario.
+- El recuento de parámetros está marcado como no verificado en los metadatos de Hugging Face; el dato de 56,8B proviene de la model card del autor.
+- La model card está truncada en la sección "Responsible Use"; no se dispone del texto completo de advertencias del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated
-- Modelo base (flagship): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B
-- Informe de ablacion (`PHASE7B_ABLIT_REPORT.json`): no disponible como enlace directo en la informacion proporcionada
-- Paper, blog, repositorio o demo adicionales: no disponible
+- Modelo base: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B
+- Informe de verificación: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated/blob/main/PHASE7B_ABLIT_V2_REPORT.json
+- Base de ablación por capas: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated/blob/main/abliteration_edit_v2.safetensors
+- Digests SHA-256: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated/blob/main/Apex-Qwen4-35B-A3B-Abliterated-MXFP8.basalt.sha256 y https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated/blob/main/gguf/SHA256SUMS.txt

@@ -5,9 +5,9 @@
   "author": "south-estonian-nlp",
   "url": "https://huggingface.co/south-estonian-nlp/south-estonian-models",
   "created_at": "2026-11-30T09:04:54.000Z",
-  "updated_at": "2026-12-06T23:52:05.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-18T20:55:52.000Z",
+  "license": "gpl-3.0-or-later-and-cc-by-nc-sa-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -26,6 +26,7 @@
     "experimental",
     "vro",
     "et",
+    "license:other",
     "region:us"
   ],
   "likes": 0,

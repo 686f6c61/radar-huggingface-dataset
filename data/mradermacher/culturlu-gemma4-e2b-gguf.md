@@ -2,48 +2,48 @@
 
 ## Resumen
 
-CulTURLU-Gemma4-E2B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo CulTURLU-Gemma4-E2B, publicado por el usuario mradermacher a partir del modelo base alojado en el repositorio ytu-ce-cosmos/CulTURLU-Gemma4-E2B. Por el nombre se deduce que deriva de la familia Gemma 4 en su variante E2B (presumiblemente una version de 2 mil millones de parametros efectivos), adaptada por la Universidad Tecnica de Yildiz (ytu-ce-cosmos) para fines culturales o de lengua turca, aunque la model card no aporta detalle sobre el ajuste realizado.
+CulTURLU-Gemma4-E2B-GGUF es la version cuantizada en formato GGUF del modelo CulTURLU-Gemma4-E2B, desarrollado por el grupo de investigacion ytu-ce-cosmos (Universidad Tecnica de Yildiz) y cuantizado por mradermacher. Se trata de un modelo de lenguaje conversacional orientado a la cultura turca, construido sobre la base de Gemma 4 (variante E2B), con soporte para turco e ingles.
 
-El proposito de este repositorio es exclusivamente la distribucion de pesos cuantizados para inferencia local eficiente con llama.cpp y derivados (Ollama, LM Studio, entre otros). El autor ha generado doce variantes de cuantizacion que cubren desde Q2_K hasta F16, lo que permite desplegar el modelo en hardware muy limitado o con mayor fidelidad numerica segun el caso.
+El modelo original tiene 4.628.569.635 parametros en sus pesos completos y esta disenado para tareas de comprension y generacion de contenido cultural en turco. Esta version GGUF facilita su despliegue en entornos locales mediante llama.cpp, Ollama y otras herramientas compatibles con este formato, ofreciendo 12 variantes de cuantizacion que van desde Q2_K (3,1 GB) hasta f16 (9,4 GB).
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: no hay datos de arquitectura, licencia, idiomas, benchmarks ni pipeline declarados en la informacion disponible. Se recomienda consultar el repositorio del modelo base para obtener especificaciones completas.
+Su relevancia actual radica en la escasez de modelos abiertos especializados en cultura turca con pesos cuantizados listos para produccion, lo que lo convierte en una opcion practica para aplicaciones de PLN en turco que requieran ejecucion local con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (nombre sugiere familia Gemma 4, variante E2B) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (derivada de Gemma 4, variante E2B); detalles especificos no disponibles |
+| Parametros totales | 4.628.569.635 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con llama.cpp) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Turco (tr), ingles (en) |
+| Licencia | other (licencia personalizada; consultar terminos del modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo en la documentacion proporcionada. El identificador "Gemma4-E2B" sugiere que se trata de un modelo de la familia Gemma 4 de Google, en una variante "E2B" (probablemente "Effective 2B", un modelo de 2 mil millones de parametros efectivos), pero no se confirma en la informacion disponible. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras.
+El modelo base CulTURLU-Gemma4-E2B deriva de la familia Gemma 4 de Google, en su variante E2B, y ha sido adaptado por ytu-ce-cosmos para tareas relacionadas con la cultura turca. La informacion disponible no detalla la arquitectura interna concreta (numero de capas, dimensiones de atencion, mecanismos de atencion), ni el volumen de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
 
-La model card del repositorio indica unicamente que se trata de cuantizaciones estaticas del modelo `ytu-ce-cosmos/CulTURLU-Gemma4-E2B`, con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`. El campo `skip_mmproj: 1` sugiere que el modelo base podria incluir un proyector multimodal (mmproj) que no ha sido incluido en estas cuantizaciones, lo que implicaria que las versiones GGUF publicadas serian solo de texto.
+La cuantizacion realizada por mradermacher es de tipo estatico (quantize_version 2, output_tensor_quantised 1, convert_type hf), lo que indica que los tensores se cuantizaron de forma estatica sin imatrix ponderada. El autor senala que las cuantizaciones ponderadas/imatrix no estan disponibles en el momento de publicacion y que podrian solicitarse mediante discusion comunitaria.
 
 ## Capacidades
 
-- Generacion de texto en formato GGUF para inferencia local con llama.cpp y compatible con Ollama, LM Studio y otros motores basados en GGUF.
-- Capacidades derivadas del modelo base Gemma 4 (razonamiento, codigo, matematicas, multilingue): no confirmadas en la informacion disponible.
-- Soporte multimodal: el campo `skip_mmproj: 1` indica que el proyector multimodal no se ha incluido en estas cuantizaciones, por lo que la capacidad de vision no estaria disponible en estos ficheros.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en turco e ingles, con enfasis en contenido cultural turco.
+- Razonamiento y respuesta a preguntas dentro del dominio cultural.
+- Capacidad conversacional multi-turno (etiqueta `conversational` en metadatos).
+- Compatibilidad con endpoints de inferencia (etiqueta `endpoints_compatible`).
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, vision, audio o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Inferencia local en portatiles y equipos de sobremesa: gracias a las cuantizaciones Q4_K_M, Q3_K_M y Q2_K, el modelo puede ejecutarse en CPU o en GPUs de gama media con poca VRAM, lo que permite prototipar aplicaciones de generacion de texto sin depender de la nube.
-- Despliegue en entornos con restricciones de red o privacidad: al ser un GGUF autocontenido, puede integrarse en aplicaciones de escritorio o en dispositivos edge donde no se permite el envio de datos a servicios externos.
-- Experimentacion con modelos culturales o de lengua turca: si el ajuste de `ytu-ce-cosmos` esta orientado a contenidos culturales turcos, estas cuantizaciones permiten evaluar el comportamiento del modelo en ese dominio sin necesidad de infraestructura de GPU dedicada.
-- Integracion en pipelines de generacion aumentada por recuperacion (RAG) locales: el formato GGUF es compatible con servidores ligeros como llama.cpp server u Ollama, que exponen una API compatible con OpenAI y facilitan la conexion con frameworks de RAG.
-- Comparativa de calidad entre cuantizaciones: el repositorio ofrece doce variantes, lo que permite medir el impacto de la cuantizacion (Q2_K frente a Q8_0 o F16) en tareas concretas antes de fijar una version para produccion.
-- Educacion e investigacion: util como ejemplo practico de cuantizacion estatica con llama.cpp y para estudiar el compromiso entre tamano, velocidad y calidad en modelos de la familia Gemma.
+- Asistente cultural en turco para turismo: el modelo puede responder preguntas sobre tradiciones, historia, gastronomia y patrimonio cultural de Turquia, aprovechando su ajuste especifico en el dominio y su capacidad conversacional.
+- Chatbot de atencion al cliente en turco para empresas locales: al ejecutarse en local con cuantizaciones Q4_K_M (3,5 GB), permite desplegar un asistente en infraestructura propia sin depender de APIs externas.
+- Educacion y aprendizaje de turco: generacion de explicaciones culturales y ejercicios de idioma para estudiantes, con la ventaja de estar especializado en el contexto cultural turco.
+- Sistemas de recomendacion de contenido editorial: generacion de descripciones, resumenes y fichas de contenido cultural en turco para plataformas editoriales.
+- Prototipado rapido en investigacion de PLN turco: la disponibilidad de 12 cuantizaciones permite experimentar en GPUs de consumo con distintos compromisos de calidad y tamano.
+- Despliegue en dispositivos con recursos limitados: las variantes Q2_K (3,1 GB) y Q3_K_S (3,2 GB) permiten ejecutar el modelo en equipos con 4-6 GB de VRAM o incluso CPU, habilitando aplicaciones offline.
+- Generacion de contenido cultural para redes sociales: redaccion de publicaciones y textos divulgativos en turco sobre patrimonio, festividades y tradiciones.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta al desconocerse el numero de parametros. Como referencia orientativa, si el modelo base ronda los 2 mil millones de parametros, las cuantizaciones Q4_K_M ocuparian aproximadamente 1,2-1,5 GB, Q8_0 unos 2,2-2,5 GB y F16 unos 4-5 GB. Estas cifras son estimaciones basadas en el nombre "E2B" y no estan confirmadas en la informacion disponible.
-- GPU recomendadas: no disponible. Por el tamano presumible, cabria en GPUs consumer como RTX 3060, RTX 4060, RTX 4090 o incluso en Apple Silicon con memoria unificada de 8 GB o superior.
-- Cabe en GPU consumer: probablemente si, en funcion de la cuantizacion elegida y del tamano real del modelo (no confirmado).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, kobold.cpp y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en el momento de redactar esta ficha.
+- VRAM estimada para inferencia (segun cuantizacion): aproximadamente 3,5-4 GB para Q2_K/Q3_K_S, 4-4,5 GB para Q4_K_M, 4,5-5 GB para Q5_K_M, 5-6 GB para Q6_K, 6-7 GB para Q8_0 y 10-11 GB para f16 (incluyendo overhead de contexto y KV cache).
+- GPU recomendadas: RTX 3060 6 GB o superior para cuantizaciones Q4/Q5; RTX 4070/4080 para Q8_0; A100/H100 no son necesarias dado el tamano del modelo.
+- Cabe en GPUs de consumo: si, desde GPUs con 4 GB de VRAM para cuantizaciones bajas; con 6-8 GB se ejecutan comodamente las cuantizaciones recomendadas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, servidores compatibles con GGUF; el modelo base (safetensors) es compatible con transformers y vLLM/TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparativa rigurosa con alternativas de la misma categoria (por ejemplo, otras variantes de Gemma, Qwen 2.5 de 1,5-3B o Llama 3.2 de 1-3B).
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| CulTURLU-Gemma4-E2B-GGUF | 4.628.569.635 | no disponible | tr, en | other | GGUF |
+| Gemma 2 2B (Google) | ~2.600 millones | 8K | multilingue | Gemma Terms | safetensors, GGUF |
+| Gemma 4 E2B (base) | ~4.600 millones (segun metadatos) | no disponible | multilingue | Gemma Terms | safetensors |
+| Qwen2.5 3B | ~3.100 millones | 32K | multilingue (incluye turco) | Apache 2.0 | safetensors, GGUF |
+
+Nota: los datos de contexto y rendimiento de los modelos comparables son orientativos y no se han verificado contra la informacion proporcionada en esta ficha; el modelo CulTURLU se distingue por su especializacion cultural en turco y por disponer de cuantizaciones GGUF listas para uso local.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: la model card no incluye licencia, idiomas, arquitectura ni datos de entrenamiento, lo que impide evaluar riesgos legales y tecnicos con rigor.
-- Licencia no disponible: no se puede confirmar si el modelo permite uso comercial. Es imprescindible consultar la licencia del modelo base `ytu-ce-cosmos/CulTURLU-Gemma4-E2B` antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como cualquier modelo de lenguaje, es esperable cierto grado de alucinacion, especialmente en cuantizaciones agresivas como Q2_K o Q3_K_S.
-- Perdida de calidad por cuantizacion: las variantes Q2_K, Q3_K_S y Q3_K_M pueden degradar notablemente el rendimiento en tareas de razonamiento y codigo en comparacion con Q5_K_M, Q6_K u Q8_0.
-- Sin soporte multimodal en estos ficheros: el campo `skip_mmproj: 1` indica que el proyector multimodal no esta incluido, por lo que las capacidades de vision del modelo base (si las tuviera) no estarian disponibles.
-- Sesgos conocidos: no documentados en la informacion disponible; se recomienda revisar la model card del modelo base.
-- Contexto e idiomas: no disponibles; no se puede confirmar la longitud de contexto efectiva ni el grado de soporte multilingue.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion externa de la calidad de las cuantizaciones.
+- Sesgos conocidos: al estar especializado en cultura turca, puede presentar sesgos culturales y una cobertura limitada de otros dominios o idiomas.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como modelo de 4,6B parametros, es esperable un riesgo notable de alucinacion en tareas factuales.
+- Limitaciones de contexto o idioma: solo se documentan turco e ingles; el contexto maximo no esta disponible, lo que impide planificar aplicaciones de contexto largo.
+- Restricciones de licencia: la licencia es "other", heredada del modelo base Gemma; es imprescindible revisar los terminos de uso de Gemma antes de cualquier despliegue comercial.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior. No hay cuantizaciones imatrix ponderadas disponibles, lo que puede afectar la calidad en tamanos bajos. El modelo no ha sido evaluado con benchmarks publicos en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/CulTURLU-Gemma4-E2B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/CulTURLU-Gemma4-E2B-GGUF
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/CulTURLU-Gemma4-E2B
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#CulTURLU-Gemma4-E2B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

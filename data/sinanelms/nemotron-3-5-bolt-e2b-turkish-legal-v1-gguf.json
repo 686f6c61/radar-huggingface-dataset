@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "sinanelms/Nemotron-3.5-Bolt-E2B-Turkish-Legal-v1-GGUF",
+  "slug": "sinanelms-nemotron-3-5-bolt-e2b-turkish-legal-v1-gguf",
+  "author": "sinanelms",
+  "url": "https://huggingface.co/sinanelms/Nemotron-3.5-Bolt-E2B-Turkish-Legal-v1-GGUF",
+  "created_at": "2026-12-19T14:17:42.000Z",
+  "updated_at": "2026-12-19T14:21:32.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "legal",
+    "hukuk",
+    "dpo",
+    "text-generation",
+    "tr",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
+    "license:openmdw-1.1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4628569635,
+  "parameters_human": "4.63B",
+  "storage_bytes": 11980249600,
+  "storage_human": "12.0 GB",
+  "context_length": 131072,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

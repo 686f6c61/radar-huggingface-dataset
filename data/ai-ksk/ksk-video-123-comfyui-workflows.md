@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, publicado por AI-KSK, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 123 de la serie AI-KSK, titulado "FLUX.2 element fusion and white-model pose control, without LoRAs". El repositorio actúa como cuaderno de notas del episodio: recoge el brief de partida, las notas de configuración, los puntos de fallo y algunos fotogramas estáticos del flujo de trabajo seguido con ComfyUI y modelos de terceros.
+Este repositorio de Hugging Face, `AI-KSK/ksk-video-123-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación de un episodio de la serie AI-KSK dedicado a flujos de trabajo de ComfyUI para vídeo e imagen generativos. En concreto, el episodio 123 aborda la fusión de elementos con FLUX.2 y el control de pose mediante modelo blanco (white-model) sin emplear LoRAs.
 
-El episodio aborda la fusión de elementos con FLUX.2 y el control de pose mediante un modelo blanco sin emplear LoRAs, un experimento práctico sobre un stack de vídeo e imagen de código abierto. AI-KSK no entrena ni redistribuye los modelos utilizados (FLUX.2 y nodos personalizados de ComfyUI), y no incluye ningún grafo ejecutable de ComfyUI en el repositorio; el grafo se muestra únicamente en el vídeo tutorial.
+El repositorio actúa como registro escrito del episodio: recoge el brief original, las notas del proceso, los puntos de fallo encontrados y algunos fotogramas supervivientes del experimento. No redistribuye ningún grafo de ComfyUI ejecutable, ni pesos de modelos, ni el vídeo de salida; el autor indica explícitamente que el montaje ejecutable se muestra únicamente en el walkthrough en vídeo.
 
-Es relevante como registro reproducible de un flujo de trabajo de generación de vídeo e imagen con ComfyUI, útil para desarrolladores que quieran replicar el experimento a partir de la documentación y el vídeo, aunque no constituye por sí mismo un artefacto ejecutable ni un modelo desplegable.
+Su relevancia es documental más que técnica: sirve como referencia reproducible de un flujo concreto sobre modelos de terceros (FLUX.2 y nodos personalizados de ComfyUI), pero no es un artefacto desplegable ni un modelo evaluable con benchmarks propios.
 
 ## Especificaciones tecnicas
 
@@ -17,64 +17,64 @@ Es relevante como registro reproducible de un flujo de trabajo de generación de
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
+| Formato de pesos | no disponible (no redistribuye pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene ningún modelo entrenado ni pesos. Se trata de la documentación escrita de un episodio de la serie AI-KSK que experimenta con modelos de terceros de código abierto (FLUX.2 y nodos personalizados de ComfyUI) para realizar fusión de elementos y control de pose con un modelo blanco sin LoRAs. AI-KSK no entrena esos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos.
+No aplica en sentido estricto: el repositorio no contiene un modelo entrenado por AI-KSK. El autor declara explícitamente que trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, que no los ha entrenado, que no redistribuye sus pesos y que no reclama autoría sobre ellos.
 
-El contenido del repositorio se limita a notas, enlaces y fotogramas estáticos. No se incluye ningún grafo de ComfyUI ejecutable; la construcción nodo a nodo se muestra en el vídeo tutorial enlazado. El repositorio incluye un archivo `episode.json` con anclas legibles por máquina (vídeo, compañero en DEV, serie) y el `README.md` como registro del episodio.
+El contenido del episodio 123 se centra en la combinación de FLUX.2 (fusión de elementos) con control de pose mediante modelo blanco, evitando el uso de LoRAs. No se publican datos sobre arquitectura interna, número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO), porque el objeto del repositorio es la documentación del flujo, no el modelo subyacente.
 
 ## Capacidades
 
-- Registro documental de un flujo de trabajo de generación de vídeo e imagen con ComfyUI.
-- Documentación del brief ejecutado, el stack empleado y los puntos de fallo encontrados.
-- Publicación de notas, enlaces y fotogramas estáticos redistribuibles.
-- No incluye grafo ejecutable ni pesos; no es un modelo desplegable.
-- No soporta generación de texto, razonamiento, código, tool calling ni agentes por sí mismo.
-- Idiomas de la documentación: inglés y chino.
+- Registro documental del brief ejecutado en el episodio 123 (fusión de elementos con FLUX.2 y control de pose con modelo blanco sin LoRAs).
+- Notas de proceso con ajustes, puntos de fallo y fotogramas supervivientes.
+- Anclajes legibles por máquina en `episode.json` (vídeo, companion en DEV, serie).
+- Enlaces a walkthrough en vídeo (Bilibili en chino y YouTube) y a la versión escrita en DEV.to.
+- No incluye grafo de ComfyUI ejecutable, pesos ni vídeo de salida embebido.
+- No ofrece tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje natural propias: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Replicación de un flujo de trabajo de fusión de elementos con FLUX.2: un desarrollador puede seguir el vídeo tutorial y las notas del repositorio para reconstruir el pipeline en su propia instancia de ComfyUI, ajustando rutas de modelos y versiones de nodos.
-- Estudio de control de pose sin LoRAs: el episodio documenta un enfoque concreto para controlar la pose mediante un modelo blanco, útil como referencia para quienes quieran evitar el entrenamiento de LoRAs.
-- Aprendizaje de puntos de fallo en pipelines de ComfyUI: las notas recogen los puntos donde el flujo dejó de funcionar, lo que sirve como atajo de depuración para otros usuarios.
-- Documentación de referencia para series de tutoriales: el formato de registro (brief, stack, fallos, fotogramas) puede servir como plantilla para documentar experimentos propios con modelos de terceros.
-- Seguimiento de deriva de versiones: el repositorio advierte de que los resultados dependen del hardware y de las versiones de nodos y checkpoints, útil para anticipar problemas al reconstruir el flujo.
-- Material de estudio para generación de vídeo con ComfyUI: los fotogramas estáticos y las notas permiten evaluar el resultado del experimento sin ejecutar el grafo.
+- Reproducción de un flujo concreto de ComfyUI: un desarrollador puede seguir el walkthrough y reconstruir en su propia instancia el pipeline de fusión de elementos con FLUX.2 y control de pose con modelo blanco, usando las notas del repositorio como guía de ajustes y versiones.
+- Estudio de fallos y límites del stack: el repositorio documenta explícitamente los puntos donde el pipeline dejó de funcionar, lo que resulta útil para anticipar problemas de deriva de versiones (version drift) en modelos y nodos personalizados.
+- Referencia para experimentos sin LoRAs: sirve como punto de partida documentado para quienes quieren lograr control de pose y fusión de elementos sin entrenar adaptadores LoRA, comparando después sus resultados con los fotogramas publicados.
+- Material didáctico para formación en ComfyUI: el episodio y sus notas pueden usarse en talleres o cursos sobre pipelines de imagen y vídeo generativos con modelos abiertos.
+- Auditoría de procedencia y licencias: el repositorio separa claramente los contenidos propios (notas y fotogramas, Apache-2.0) de los modelos y herramientas de terceros, lo que facilita revisar términos de uso antes de reutilizar el flujo.
+- Punto de entrada a la serie AI-KSK: `episode.json` y los enlaces al walkthrough permiten localizar el episodio y sus recursos asociados para seguir la serie o citarla en documentación técnica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara explícitamente que no publica ninguna medición de tiempo de ejecución ("wall-clock benchmark") y que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio autor indica que no publica ninguna medición de tiempo de reloj (wall-clock) porque el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, y que un número sin esos parámetros carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no distribuye modelo ni grafo ejecutable).
-- GPU recomendadas: no disponible; el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, según indica la model card.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: el flujo se ejecuta en ComfyUI con nodos personalizados, según el vídeo tutorial; no se especifican otras opciones.
-- Latencia y throughput estimados: no disponible; la model card indica que no publica ninguna medición de tiempo de ejecución.
+- VRAM estimada para inferencia: no disponible (el repositorio no incluye modelo ni grafo ejecutable).
+- GPU recomendadas: no disponible; el autor señala que el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica al repositorio en sí; para seguir el episodio se usa una instalación de ComfyUI con los nodos personalizados mostrados en el walkthrough.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, sino documentación de un episodio sobre modelos de terceros (FLUX.2 y nodos de ComfyUI), por lo que no procede compararlo con modelos de parámetros o tareas equivalentes.
+No disponible. El repositorio no es un modelo y no se han encontrado alternativas comparables en la información proporcionada. Como referencia cualitativa, el propio autor sitúa el trabajo sobre modelos de terceros como FLUX.2 y nodos personalizados de ComfyUI, sin redistribuir pesos ni reclamar autoría.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo de ComfyUI, por lo que el repositorio no se puede ejecutar ni comparar directamente con una configuración local.
-- Todo lo mostrado en el vídeo tutorial depende del hardware y de las versiones de nodos y checkpoints; la deriva de versiones es la explicación por defecto ante comportamientos distintos al reconstruir.
-- Las direcciones de vídeo, drive y espejo se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El repositorio no redistribuye pesos de terceros y no reclama autoría sobre los modelos y herramientas discutidos, que se rigen por sus propias licencias.
-- La licencia Apache-2.0 se aplica únicamente a los contenidos del repositorio (notas y fotogramas), no a los modelos de terceros.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe considerarse contenido promocional.
-- No hay datos de benchmarks ni de rendimiento publicados.
+- No se distribuye ningún grafo de ComfyUI, por lo que la página no se puede ejecutar ni comparar (diff) directamente contra una instalación local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- No se embebe el vídeo de salida ni pesos de modelos; los modelos y herramientas discutidos son releases de terceros bajo sus propios términos.
+- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos de terceros referenciados.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No hay datos de sesgos, alucinación ni evaluación de calidad, porque no es un modelo de lenguaje.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-123-comfyui-workflows
-- Vídeo tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1Z9S1B2E5A/
-- Vídeo tutorial en YouTube: https://www.youtube.com/watch?v=Xz7Ol_LFNrU
-- Compañero escrito en DEV.to: https://dev.to/ai-ksk/flux2-element-fusion-and-white-model-pose-control-without-loras-5gme
-- Enlace de afiliado a 88API: https://88api.ai/sign-up?aff=usx3
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1Z9S1B2E5a/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=Xz7Ol_LFNrU
+- Companion escrito en DEV.to: https://dev.to/ai-ksk/flux2-element-fusion-and-white-model-pose-control-without-loras-5gme
+- Plataforma de API enlazada como afiliado (88API): https://88api.ai/sign-up?aff=usx3

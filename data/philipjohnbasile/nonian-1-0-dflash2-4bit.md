@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Nonian 1.0 DFlash2 4-bit es un modelo borrador (*draft model*) de decodificacion especulativa cuantizado a 4 bits para MLX, publicado por philipjohnbasile bajo la marca Wisp Science Lab. No es un modelo de texto autonomo: su unica funcion es acelerar la generacion de un modelo principal (Nonian 1.0 Turbo o los builds Fovea-EN `oQh v2`) mediante verificacion especulativa. Deriva de `incoai/Qwen4-35B-A3B-DFlash2` (Apache-2.0), a su vez un fine-tune de `RadixArk/Qwen4-35B-A3B-Dflash2`.
+Nonian-1.0-DFlash2-4bit es un modelo borrador (*draft model*) de decodificación especulativa cuantizado a 4 bits para la familia Nonian 1.0, publicado por Wisp Science Lab bajo el identificador `philipjohnbasile/Nonian-1.0-DFlash2-4bit`. No es un modelo de texto autónomo: se empareja con un modelo objetivo Fovea-EN (`Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN` o `Nonian-1.0-Turbo-MLX`) para acelerar la inferencia aproximadamente 2,5x mediante decodificación especulativa.
 
-El repositorio pesa 0,4 GB y contiene 416,8 MiB de pesos en formato safetensors para la libreria MLX, con cuantizacion de 4 bits y `group_size=32`. El entrenamiento consistio en 160 pasos de adaptador sobre trazas del propio modelo (autodestilacion), fusion posterior del adaptador y cuantizacion de 36 tensores a 4 bits, manteniendo 45 tensores en BF16. La similitud coseno en espacio de pesos entre los tensores cuantizados y los BF16 fusionados es de 0,9968 en agregado (peor tensor: 0,9960), una medida de fidelidad de cuantizacion, no de precision.
+Deriva de `incoai/Qwen4-35B-A3B-DFlash2` (Apache-2.0), a su vez un ajuste fino de `RadixArk/Qwen4-35B-A3B-Dflash2`. El repositorio ocupa 0,4 GB y el modelo borrador pesa 416,8 MiB en formato MLX de 4 bits con `group_size=32`, diseñado específicamente para Apple Silicon (librería `mlx`). Es relevante porque permite reducir el tiempo por respuesta correcta en tareas de código y matemáticas en hardware de Apple sin cambiar el modelo objetivo.
 
-Su relevancia es practica: en las mediciones publicadas por el autor sobre un Apple M5 Max con 128 GB, el conjunto Turbo + DFlash2 alcanza 228,0 tok/s en MBPP y 257,1 tok/s en HumanEval, frente a 78,8 y 78,1 tok/s del Qwen4-35B-A3B 4-bit de serie. El modelo esta etiquetado solo para ingles y requiere Apple Silicon.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo borrador de decodificacion especulativa DFlash2, derivado de Qwen4-35B-A3B) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; el autor advierte de no inferir tamano de pesos ni VRAM a partir de el) |
-| Parametros activos | No disponible |
+| Arquitectura | Modelo borrador de decodificación especulativa DFlash2 (derivado de Qwen4-35B-A3B-DFlash2); arquitectura interna detallada no disponible |
+| Parámetros totales | No disponible (el recuento de parámetros del repo no está verificado; no se debe inferir del tamaño de pesos) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits con `group_size=32`; 36 tensores cuantizados y 45 en BF16 |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantización | 4 bits, `group_size=32` (36 tensores cuantizados a 4 bits, 45 tensores en BF16) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX); tamano del repo 0,4 GB (416,8 MiB de pesos) |
+| Formato de pesos | MLX safetensors (librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa integrado en el ecosistema DFlash2, disenado para emparejarse con Nonian 1.0 Turbo y con los builds Fovea-EN `oQh v2` trellis. La arquitectura subyacente corresponde a la familia Qwen4-35B-A3B, pero la informacion disponible no detalla la configuracion interna del borrador ni su numero de capas o dimensiones.
+El modelo es un borrador de decodificación especulativa DFlash2, un mecanismo que propone varios tokens candidatos que el modelo objetivo verifica en paralelo, acelerando la generación sin cambiar sustancialmente la salida. El proceso de creación documentado por Wisp Science Lab consistió en 160 pasos de entrenamiento de adaptador local sobre trazas del modelo (autodestilación), fusión del adaptador y cuantización posterior de 36 tensores a 4 bits, manteniendo 45 tensores en BF16. La similitud coseno en el espacio de pesos entre los tensores cuantizados y los BF16 fusionados es de 0,9968 en agregado (peor tensor: 0,9960), métrica de fidelidad de cuantización que no equivale a precisión de tarea.
 
-El proceso de entrenamiento publicado comprende 160 pasos locales de entrenamiento de adaptador sobre trazas del modelo (autodestilacion), la fusion del adaptador resultante y la cuantizacion de 36 tensores de pesos a 4 bits con `group_size=32`, dejando 45 tensores en BF16. La fidelidad de la cuantizacion se midio con similitud coseno en espacio de pesos: 0,9968 en agregado y 0,9960 en el peor tensor. El autor acompana un `quant_audit.json` con el detalle de la auditoria.
+El modelo base es un ajuste fino de `RadixArk/Qwen4-35B-A3B-Dflash2`, por lo que hereda la arquitectura Qwen4-35B-A3B en su variante DFlash2. Los detalles de composición del dataset de entrenamiento, número de tokens y uso de RLHF/DPO no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Decodificacion especulativa: genera tokens candidatos que un modelo principal verifica, acelerando la inferencia del modelo objetivo.
-- Integracion con MLX y Apple Silicon: disenado para ejecutarse en el framework MLX sobre chips de Apple.
-- Compatibilidad con el runtime Nonian: funciona con `nonian_cli.py mlx-serve` mediante el flag `--dflash2-dir`.
-- Soporte de cascada especulativa amplia (`--wide-spec`, `M=8..128`) en el tier opt-in Wide-Spec Fast-Apply Tier-2.
-- No es un modelo de texto autonomo: no genera respuestas por si mismo ni soporta tool calling, agentes, vision o audio.
-- Solo ingles; no hay capacidades multilingues declaradas.
+- Generación de texto como borrador de decodificación especulativa para modelos objetivo Fovea-EN y Turbo-MLX.
+- Aceleración de la decodificación: tasas de aceptación medidas entre 54,18% y 76,70% según carga de trabajo.
+- Verificación exacta codiciosa (*greedy*) en modo especulativo: se reportan coincidencias byte a byte en pruebas como `40/40` en MBPP y `18/18` en el benchmark `oMLX`.
+- Soporte de cascada Wide-Spec Fast-Apply Tier-2 (`--wide-spec`, `M=8..128`) con coincidencia SHA-256 bit-exacta en modo greedy (`2/2`).
+- No es un modelo de chat ni de instrucciones por sí mismo: no genera respuestas finales autónomas.
+- Capacidades multilingües: solo inglés declarado.
+- No dispone de visión, audio ni tool calling propio.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local en Mac: emparejado con Nonian 1.0 Turbo en un Apple M5 Max, eleva la velocidad de decodificacion de 78,8 a 228,0 tok/s en MBPP, reduciendo el tiempo por respuesta correcta de 18,97 s a 4,34 s.
-- Generacion de codigo asistida en estaciones de trabajo Apple Silicon: con HumanEval se miden 257,1 tok/s frente a 78,1 tok/s del modelo de serie, adecuado para bucles de autocompletado interactivo.
-- Reduccion de respuestas truncadas por limite de salida: en seis suites (1.720 items) las respuestas cortadas bajan de 151 a 8, util en tareas de generacion larga donde el limite de tokens es restrictivo.
-- Servicio local con MetalBar: el servidor `mlx-serve` en el puerto 8097 se puede consumir desde el cliente de barra de menu MetalBar en macOS 15 o superior, para prototipado de asistentes de codigo en ingles.
-- Evaluacion de decodificacion especulativa: util como banco de pruebas para medir tasas de aceptacion (por ejemplo 79,34% en `code1_lru` y 54,18% en `code2_rust`) y comparar runtimes Python y Rust.
-- Despliegue con requisitos de memoria ajustados: el borrador ocupa 416,8 MiB, por lo que anadir la aceleracion especulativa apenas incrementa el consumo frente al modelo principal (23,24 GiB de RSS pico en las ejecuciones emparejadas, con carga en frio de 33 a 34 GiB).
+- Aceleración de inferencia en Mac con Apple Silicon: emparejado con `Nonian-1.0-Turbo-MLX` o `Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN`, se obtienen 181,9 a 303,71 tok/s de decodificación frente a los 78,1-78,8 tok/s del modelo stock Qwen4-35B-A3B 4-bit, con un pico de memoria de 20,93 a 34,56 GiB.
+- Generación de código asistida en local: en HumanEval (164 tareas) el conjunto alcanza 257,1 tok/s (3,29x frente al stock) y 161/164 respuestas correctas, adecuado para asistentes de código en estaciones de trabajo Mac.
+- Resolución de problemas matemáticos: en MATH-500 (500 ítems) el conjunto logra 260,3 tok/s (3,62x frente al stock) con 468/500 correctas (93,60%) y 4,42 s por respuesta correcta.
+- Reducción de respuestas truncadas en producción: con seis suites (1.720 ítems), las respuestas cortadas por límite de salida bajan de 151 a 8 frente al modelo stock, útil en pipelines con presupuesto de tokens ajustado.
+- Servicio de inferencia local con `oMLX v0.8.6rc2`: el modo Step A (`k=7`, `lru_cache`) alcanza 303,71 tok/s con 76,70% de aceptación y 20,93 GiB de Metal pico, apropiado para servidores de desarrollo en Mac.
+- Evaluación comparativa de decodificación especulativa: permite medir tasas de aceptación y paridad exacta frente a MTP (multi-token prediction) en cargas de código Python y Rust (`code1_lru`, `code2_rust`), con coincidencia exacta frente a la línea base MTP.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al conjunto completo (pesos Turbo, este borrador y el runtime de servicio); ningun test aisla la contribucion del borrador.
+Los datos disponibles son del conjunto completo (pesos Turbo, este borrador y el runtime de servicio) en un Apple M5 Max de 128 GB, temperatura 0, una pasada por ítem, build de servidor `a6226f60`. El modelo stock de comparación es `mlx-community/Qwen4-35B-A3B-4bit-text` sobre MLX-LM.
 
-| Metrica | Qwen4-35B-A3B 4-bit de serie | Nonian 1.0 Turbo + DFlash2 |
-|---|---|---|
-| Velocidad en codigo, MBPP (257 tareas), tok/s medios | 78,8 | 228,0 (2,90x) |
-| Tiempo por respuesta correcta, MBPP | 18,97 s | 4,34 s (4,37x menos) |
-| Velocidad en codigo, HumanEval (164 tareas), tok/s medios | 78,1 | 257,1 (3,29x) |
-| Respuestas cortadas por limite de salida, seis suites (1.720 items) | 151 | 8 |
-| Memoria en Mac | 30,43 GiB RSS pico en ejecuciones emparejadas | 23,24 GiB en ejecuciones emparejadas; 33-34 GiB en carga en frio |
+| Métrica | Qwen4-35B-A3B 4-bit stock | Nonian 1.0 Turbo + DFlash2 |
+|---|---:|---:|
+| MBPP (257 tareas), tok/s medios | 78,8 | 228,0 (2,90x) |
+| MBPP, tiempo por respuesta correcta | 18,97 s | 4,34 s (4,37x menos) |
+| HumanEval (164 tareas), tok/s medios | 78,1 | 257,1 (3,29x) |
+| Respuestas cortadas por límite de salida (6 suites, 1.720 ítems) | 151 | 8 |
+| Memoria pico en Mac | 30,43 GiB RSS | 23,24 GiB en ejecuciones emparejadas; carga en frío ~33-34 GiB |
+| MATH-500 (500 ítems) | — | 260,3 tok/s (3,62x), 468/500 (93,60%), 4,42 s por correcta (4,95x) |
+| HumanEval precisión | — | 161/164 |
 
-Mediciones adicionales del runtime en Apple M5 Max (128 GB, delta de swap 0,0 MiB):
+Mediciones adicionales con este borrador:
 
-| Prueba | Resultado |
-|---|---|
-| Python LRU (`code1_lru`) | 207,73 tok/s decodificacion (198,96 tok/s wall), 79,34% aceptacion (192/242), coincidencia exacta con baseline MTP |
-| Rust benchmark (`code2_rust`) | 194,72 tok/s decodificacion (187,33 tok/s wall), 54,18% aceptacion (175/323), coincidencia exacta con baseline MTP |
-| oMLX v0.8.6rc2 Step A (`k=7`, `lru_cache`) | 303,71 tok/s, 76,70% aceptacion, 18/18 exactos, 389 aciertos de argmax fusionado, 0 fallbacks, 20,93 GiB pico Metal |
-| Pass 2 con `Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN` | 181,9 tok/s, 71,7% aceptacion DFlash2, pico 34,56 GiB |
-| Cascada Tier-2 `--wide-spec` (`M=8..128`) | 2,64x, 2/2 coincidencia exacta SHA-256 greedy |
+| Objetivo | Carga | Decode tok/s | Aceptación DFlash2 | Paridad |
+|---|---|---:|---:|---|
+| `Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN` | `fovea03` warm fixed decode | 199,86 | 61,1% (3.192/5.224) | `40/40` TrellisExperts, `all_text_parity: true` |
+| `Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN` | `c08_01` A/A control | 258,52 / 256,83 | 74,2% / 66,0% | 0,65% desviación relativa, salidas idénticas |
+| `Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN` | `c08_05` word-numbers (717 tok) | 253,59 | 75,7% (562/742) | Verificación greedy exacta |
+| `Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN` | Pass 2 coding decode (T=0) | 181,9 | 71,7% | 92,42x TTFT repetido, 34,56 GiB RSS pico |
+| `Nonian-1.0-Turbo-MLX` | `oMLX v0.8.6rc2` Step A (`k=7`) | 303,71 | 76,70% | 18/18 exactas, 389 aciertos argmax fusionados, 0 fallbacks |
+| Runtime hotfix Mac 6-fix | `code1_lru` (Python LRU) | 207,73 (198,96 wall) | 79,34% (192/242) | Coincidencia exacta vs MTP |
+| Runtime hotfix Mac 6-fix | `code2_rust` (Rust) | 194,72 (187,33 wall) | 54,18% (175/323) | Coincidencia exacta vs MTP |
 
 ## Requisitos de hardware
 
-- Plataforma: Apple Silicon exclusivamente (libreria MLX). El autor recomienda 48 GB de memoria o mas; solo se midio en un Apple M5 Max de 128 GB.
-- VRAM/memoria estimada del borrador: 416,8 MiB de pesos. El consumo del conjunto completo es de 23,24 GiB de RSS pico en ejecuciones emparejadas y 33-34 GiB en carga en frio.
-- GPU recomendadas: Apple M5 Max con 128 GB (medido). No hay datos para otras GPU; no es compatible con CUDA.
-- Opciones de despliegue: runtime Nonian (`nonian_cli.py mlx-serve --model <turbo> --dflash2-dir <draft>`) y `oMLX v0.8.6rc2`; cliente opcional MetalBar para macOS 15 o superior.
-- Latencia y throughput: 194,72 a 303,71 tok/s de decodificacion segun runtime y carga; tasas de aceptacion entre 54,18% y 79,34%.
+- VRAM/memoria: el borrador ocupa 416,8 MiB en disco; en ejecución conjunta con el objetivo se midieron 20,93 GiB de Metal pico (Turbo-MLX, oMLX) y 34,56 GiB de RSS pico (Fovea-EN, Pass 2). Carga en frío del conjunto: ~33-34 GiB. Se recomienda un Mac con 48 GB o más; solo se midió un Mac de 128 GB.
+- GPU recomendadas: Apple M5 Max de 128 GB (único hardware medido). No se reportan mediciones en A100, H100 ni RTX 4090 porque el formato MLX está orientado a Apple Silicon.
+- ¿Cabe en GPU consumer? No hay datos para GPU NVIDIA/AMD; el formato MLX safetensors está pensado para Apple Silicon. En Mac con 48 GB o más es viable.
+- Opciones de despliegue: runtime MLX-LM, servidor `oMLX v0.8.6rc2` (Step A con `k=7` y `lru_cache`), runtime Mac 6-fix con auto-bridge DFlash2 4-bit G32, y modo `--wide-spec` (cascada Tier-2, `M=8..128`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificación entre 181,9 y 303,71 tok/s según objetivo y carga; 4,34 s por respuesta correcta en MBPP y 4,42 s en MATH-500; TTFT repetido 92,42x en Pass 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| philipjohnbasile/Nonian-1.0-DFlash2-4bit | Borrador especulativo 4-bit MLX | 416,8 MiB | Apache-2.0 | Hugging Face, 85 descargas | Solo ingles, Apple Silicon |
-| incoai/Qwen4-35B-A3B-DFlash2 | Borrador DFlash2 (base) | No disponible | Apache-2.0 | Hugging Face | Modelo base del que deriva |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador DFlash2 (origen) | No disponible | No disponible | Hugging Face | Fine-tune del que deriva incoai |
-| mlx-community/Qwen4-35B-A3B-4bit-text | Modelo principal 4-bit MLX | No disponible | No disponible | Hugging Face | Baseline de las comparativas de velocidad |
+| Modelo | Tipo | Cuantización | Licencia | Contexto | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `philipjohnbasile/Nonian-1.0-DFlash2-4bit` | Borrador especulativo DFlash2 | 4 bits, G32, MLX | Apache-2.0 | No disponible | Aceptación 54-77%; 182-304 tok/s con objetivo | Hugging Face, 121 descargas |
+| `incoai/Qwen4-35B-A3B-DFlash2` | Borrador DFlash2 base | No disponible | Apache-2.0 | No disponible | No disponible | Hugging Face (modelo base) |
+| `RadixArk/Qwen4-35B-A3B-Dflash2` | Borrador DFlash2 original | No disponible | No disponible | No disponible | No disponible | Hugging Face (origen del ajuste) |
+| `mlx-community/Qwen4-35B-A3B-4bit-text` | Modelo objetivo stock | 4 bits | No disponible | No disponible | 78,1-78,8 tok/s en MBPP/HumanEval | Hugging Face (usado como referencia) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: solo funciona como borrador junto a un modelo principal compatible; no produce respuestas por si mismo.
-- La salida no esta garantizada como identica a la decodificacion en serie: el servidor solicita verificacion especulativa exacta, pero una prueba con prompt separado mostro diferencias frente a respuestas seriales. El runtime distribuido reprodujo 40/40 respuestas de MBPP byte a byte frente a la ejecucion emparejada previa.
-- Solo ingles: no debe usarse para otros idiomas. En el build Turbo, la restriccion de idioma en IFEval (31 prompts) cae a 9/31 frente a 24/31 del modelo de serie.
-- Las cifras de rendimiento no aislan la contribucion del borrador: corresponden al conjunto Turbo + DFlash2 + runtime.
-- Requiere Apple Silicon y MLX; no hay soporte para CUDA ni para despliegue con vLLM, llama.cpp, Ollama o TGI.
-- La fidelidad de cuantizacion (coseno 0,9968) mide similitud de pesos, no precision de la tarea.
-- El recuento de parametros del repositorio no esta verificado; no deben inferirse requisitos de VRAM a partir de el.
-- Recomendacion de memoria de 48 GB o mas; solo se valido en un equipo de 128 GB, por lo que el rendimiento en configuraciones menores no esta medido.
-- Licencia Apache-2.0: permite uso comercial, pero las condiciones de los modelos base y del runtime deben verificarse por separado.
+- No es un modelo autónomo: requiere emparejarse con un modelo objetivo Fovea-EN o Turbo-MLX; usarlo solo no produce respuestas de texto útiles.
+- La salida no está garantizada como idéntica a la decodificación serie: aunque el servidor solicita verificación especulativa exacta, una prueba de prompt independiente mostró diferencias frente a respuestas serie. Se verificó que el runtime reprodujo `40/40` respuestas de MBPP byte a byte frente a la ejecución emparejada anterior.
+- Solo inglés declarado; no hay soporte multilingüe documentado.
+- Los benchmarks reportados son del conjunto completo (objetivo + borrador + runtime); ningún test aísla cuánto aporta el borrador por sí solo.
+- Las mediciones se hicieron en un único Apple M5 Max de 128 GB; no hay datos en otras GPU ni en configuraciones con menos memoria.
+- La similitud coseno de pesos (0,9968) es una medida de fidelidad de cuantización, no de precisión en tareas.
+- El recuento de parámetros del repositorio no está verificado; no se debe inferir el tamaño del modelo a partir de los 0,4 GB del repo.
+- Licencia Apache-2.0 permite uso comercial, pero al derivar de modelos de terceros conviene revisar las condiciones de los modelos base (`incoai/Qwen4-35B-A3B-DFlash2` y `RadixArk/Qwen4-35B-A3B-Dflash2`).
+- Riesgo de alucinación no evaluado de forma específica en la información disponible; al ser un borrador verificado por el objetivo, el riesgo depende principalmente del modelo objetivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/philipjohnbasile/Nonian-1.0-DFlash2-4bit
 - Modelo base: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
-- Origen del fine-tune: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Baseline de comparacion: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
-- Repositorio Nonian 1.0 (runtime y requisitos): https://huggingface.co/philipjohnbasile/Nonian-1.0
-- Coleccion Nonian 1.0: https://huggingface.co/collections/philipjohnbasile/nonian-10-6b1ea8660a6b14db7ff8f91f
-- Auditoria de cuantizacion: https://huggingface.co/philipjohnbasile/Nonian-1.0-DFlash2-4bit/quant_audit.json
-- Ledger de ejecuciones emparejadas: https://huggingface.co/philipjohnbasile/Nonian-1.0/blob/main/receipts/gate1_paired_ledger.json
-- Wisp Science Lab: https://wisp.science/
+- Origen del ajuste: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo stock de comparación: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
+- Laboratorio: https://wisp.science/
+- Colección Nonian 1.0: https://huggingface.co/collections/philipjohnbasile/nonian-10-6b1ea8660a6b14db7ff8f91f
+- Auditoría de cuantización: https://huggingface.co/philipjohnbasile/Nonian-1.0-DFlash2-4bit/blob/main/quant_audit.json
+- Recibo de ejecuciones emparejadas: https://huggingface.co/philipjohnbasile/Nonian-1.0/blob/main/receipts/gate1_paired_ledger.json

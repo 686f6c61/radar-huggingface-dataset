@@ -2,79 +2,81 @@
 
 ## Resumen
 
-Este repositorio, AI-KSK/ksk-video-8-comfyui-workflows, no contiene un modelo de inteligencia artificial sino la documentacion escrita del episodio 8 de la serie AI-KSK, titulado "Nunchaku 0.3.0: Flux-wide acceleration at low VRAM, plus Chroma preview". El autor, AI-KSK, publica las notas, enlaces y fotogramas supervivientes de un flujo de trabajo de video e imagen generativa ejecutado sobre modelos de terceros y nodos personalizados de ComfyUI.
+AI-KSK/ksk-video-8-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación publicado en Hugging Face que recoge las notas del episodio 8 de la serie AI-KSK, titulado "Nunchaku 0.3.0: Flux-wide acceleration at low VRAM, plus Chroma preview". El repositorio contiene el README con el registro del episodio, un fichero `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to y serie) y fotogramas fijos que sobrevivieron al proceso de publicación.
 
-El repositorio no redistribuye pesos, grafos ejecutables ni checkpoints: solo incluye un README.md y un episode.json con anclas legibles por maquina (video, companero en DEV.to y serie). El autor declara explicitamente que no entrena los modelos subyacentes, no reclama autoria sobre ellos y no incluye ningun grafo de ComfyUI.
+El propósito del repositorio es documentar el recorrido experimental de un pipeline de vídeo/imagen construido sobre ComfyUI y nodos personalizados de terceros (Nunchaku 0.3.0, Flux, Chroma), incluyendo los ajustes usados, los puntos de fallo y las limitaciones encontradas, sin redistribuir grafos ejecutables ni pesos de modelos. Es relevante como referencia práctica para desarrolladores que quieran reproducir el flujo mostrado en el vídeo, aunque no es un artefacto ejecutable por sí mismo.
 
-Su relevancia es documental: sirve como registro reproducible de que pila se uso, como se cableo el pipeline y donde fallo, con la advertencia de que cualquier reconstruccion depende de la version de ComfyUI, los nodos y el hardware. No es, por tanto, un modelo evaluable en terminos de arquitectura, parametros o benchmarks.
+Al no tratarse de un modelo, no existen parámetros, arquitectura de red ni contexto que reportar; las secciones siguientes reflejan esta naturaleza documental y marcan como "no disponible" cualquier dato que no aplique o no esté publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Arquitectura | no disponible (repositorio de documentación, no es un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
+| Idiomas soportados | en, zh (idiomas de la documentación) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no define ni entrena ningun modelo. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK no entrena esos modelos, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que el repositorio aporta es el registro del brief ejecutado, la pila nombrada en el titulo y los puntos donde el flujo se rompio.
+No aplica: el repositorio no contiene un modelo entrenado. Según la model card, AI-KSK no ha entrenado los modelos de terceros que aparecen en el episodio (Nunchaku 0.3.0, Flux, Chroma) ni redistribuye sus pesos, y no reclama autoría sobre ellos. El contenido se limita a notas, enlaces y fotogramas fijos; el grafo ComfyUI mostrado en el vídeo no se incluye en el repositorio.
 
-No se documenta arquitectura de red, numero de tokens de entrenamiento, composicion del dataset ni tecnicas de ajuste como RLHF o DPO. La model card indica que no se incrustan nombres de ficheros de pesos porque no se incluye ningun grafo, y que la pila, los checkpoints y los paquetes de nodos son los que aparecen en pantalla en el walkthrough. Recomienda tratar la deriva de versiones como explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
+El material documenta el stack empleado, el cableado del pipeline y los puntos donde dejó de funcionar. La model card advierte explícitamente de que la deriva de versiones (version drift) es la explicación por defecto cuando una reconstrucción se comporta de forma distinta a la mostrada en el vídeo.
 
 ## Capacidades
 
-- Registro documental del brief ejecutado en el episodio 8, con la pila nombrada en el titulo y los puntos de fallo.
-- Publicacion de notas, enlaces y fotogramas que pueden redistribuirse, dejando el grafo al walkthrough en video.
-- Anclas legibles por maquina en episode.json (video, companero en DEV.to y serie).
-- No incluye capacidades de generacion de texto, codigo, vision, tool calling, agentes ni razonamiento: el repositorio no es un modelo.
-- No se declaran entradas ni salidas cableables, porque no hay grafo ejecutable.
-- Idiomas de la documentacion: ingles y chino.
+- Registro escrito del episodio 8 de AI-KSK, centrado en la aceleración de Flux a baja VRAM con Nunchaku 0.3.0 y en la preview de Chroma.
+- Documentación de los ajustes, los puntos de fallo y los fotogramas resultantes del run.
+- Fichero `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to y serie).
+- Enlaces a walkthroughs en Bilibili (chino) y YouTube, y a un artículo companion en DEV.to.
+- No incluye grafo ComfyUI ejecutable, pesos de modelos ni nodos personalizados redistribuidos.
+- No ofrece tool calling, agentes, capacidades multimodales propias ni inferencia: es un repositorio de documentación.
 
 ## Casos de uso
 
-- Seguimiento del walkthrough: un lector que quiera reproducir el episodio 8 usa el README como companero escrito y el video de Bilibili o YouTube para la construccion nodo a nodo, ajustando rutas de modelos y versiones de nodos en su propia instancia de ComfyUI.
-- Diagnostico de fallos conocidos: el repositorio enumera los problemas encontrados (deriva de versiones, dependencia de hardware, enlaces dinamicos) para que quien reconstruya el flujo pueda descartar causas rapidamente.
-- Archivado de la serie: el episode.json permite indexar el episodio junto con su video y su articulo en DEV.to para busquedas posteriores dentro de la serie AI-KSK.
-- Referencia de pila para aceleracion de Flux en VRAM baja: el titulo del episodio identifica Nunchaku 0.3.0 como la pila evaluada, de modo que el lector puede localizar la version concreta y consultar su documentacion oficial.
-- Revision de licencias y procedencia: el repositorio separa explicitamente los contenidos propios (notas y fotogramas, Apache-2.0) de los modelos y herramientas de terceros, lo que facilita auditorias de procedencia en proyectos que reutilicen el material.
-- Base para comparar resultados de video generativo: los fotogramas publicados y los puntos de fallo documentados sirven como referencia cualitativa frente a otras configuraciones del mismo flujo, siempre que se tenga en cuenta que no hay benchmark de tiempo real publicado.
+- Reproducción guiada de un pipeline ComfyUI: un desarrollador puede seguir el walkthrough en vídeo y usar el README como companion escrito para reconstruir el flujo con Nunchaku 0.3.0, Flux y Chroma en su propia instancia de ComfyUI.
+- Referencia de ajustes a baja VRAM: el episodio documenta la configuración empleada para acelerar Flux con Nunchaku 0.3.0 en GPUs con poca memoria, lo que sirve como punto de partida para experimentos similares.
+- Diagnóstico de fallos conocidos: la sección de known issues del repositorio actúa como atajo para identificar problemas derivados de la deriva de versiones de nodos y modelos.
+- Estudio de la preview de Chroma: el material recoge la evaluación preliminar de Chroma dentro del mismo stack, útil para quien quiera comparar alternativas de generación de imagen/vídeo.
+- Integración en documentación de equipo: el `episode.json` con anclas legibles por máquina permite enlazar el episodio desde wikis internas o catálogos de recursos de IA generativa.
+- Base para tutoriales derivados: el README y los fotogramas fijos pueden reutilizarse (bajo Apache-2.0) como material de apoyo en cursos o artículos sobre ComfyUI y aceleración de modelos de difusión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ningun benchmark de tiempo real con el repositorio, porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y un numero sin esos parametros careceria de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card indica explícitamente que no se publica ningún benchmark de wall-clock con el repositorio, y que el rendimiento en tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload; un número sin esos parámetros sería engañoso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene un modelo ni un grafo ejecutable.
-- GPU recomendadas: no disponible. El episodio se centra en aceleracion de Flux en VRAM baja mediante Nunchaku 0.3.0, pero no se especifican modelos de GPU concretos en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio. Para seguir el episodio se usa una build de ComfyUI con los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput estimados: no disponible. La model card descarta publicar cifras sin los parametros de ejecucion.
+- No aplica al repositorio en sí: no contiene modelo ni grafo ejecutable, por lo que no tiene requisitos de VRAM propios.
+- Para reproducir el flujo del episodio hay que seguir el walkthrough y usar la build de ComfyUI y los nodos personalizados mostrados en el vídeo.
+- La model card no publica VRAM mínima, GPU recomendadas, latencia ni throughput; cualquier cifra depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
+- Opciones de despliegue: no disponibles en el repositorio; el stack de referencia es ComfyUI con Nunchaku 0.3.0 y los nodos personalizados del walkthrough.
+- El título del episodio sugiere que el flujo está orientado a funcionar con VRAM reducida, pero no se especifica una cifra concreta.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han proporcionado alternativas comparables de la misma categoria en la informacion disponible.
+No disponible. El repositorio es documentación de un episodio y no un modelo, por lo que no hay alternativas comparables en la misma categoría (parámetros, contexto, rendimiento o licencia de un modelo).
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningun grafo, por lo que la pagina no puede ejecutarse ni compararse por diff con una configuracion local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de ComfyUI y de los nodos personalizados.
-- Las direcciones de video, disco y espejo se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- El repositorio no redistribuye pesos ni reclama autoria sobre los modelos y herramientas de terceros discutidos, que se rigen por sus propios terminos.
-- La licencia Apache-2.0 cubre unicamente los contenidos propios (notas y fotogramas), no los modelos de terceros referenciados.
-- El README incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; conviene tenerlo en cuenta al evaluar la neutralidad del material.
-- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no existe un modelo subyacente en el repositorio.
+- No se distribuye grafo ComfyUI ejecutable: la página no puede ejecutarse ni compararse (diff) contra una configuración local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas; la deriva de versiones es la causa por defecto de comportamientos distintos al reconstruir.
+- Las direcciones de vídeo, drive y mirrors se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- La licencia Apache-2.0 cubre las notas y los fotogramas fijos del repositorio; los modelos y herramientas de terceros discutidos (Nunchaku, Flux, Chroma, ComfyUI y nodos personalizados) tienen sus propias condiciones.
+- El repositorio incluye una sección promocional con enlace de afiliado a la plataforma 88API; conviene tenerlo en cuenta al evaluar el material.
+- No hay resultados de benchmarks ni métricas de rendimiento publicadas.
+- El contenido está en inglés y chino; no se ofrece versión en castellano.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-8-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV16XTIZMEQZ/
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-8-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV16XTizMEQZ/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=G2mOrpE-QI8
-- Companero escrito en DEV.to: https://dev.to/ai-ksk/nunchaku-030-flux-wide-acceleration-at-low-vram-plus-chroma-preview-4dgi
-- Plataforma 88API (enlace de afiliado declarado en la model card): https://88api.ai/sign-up?aff=usx3
+- Companion escrito en DEV.to: https://dev.to/ai-ksk/nunchaku-030-flux-wide-acceleration-at-low-vram-plus-chroma-preview-4dgi
+- Plataforma 88API (enlace de afiliado incluido en la model card): https://88api.ai/sign-up?aff=usx3

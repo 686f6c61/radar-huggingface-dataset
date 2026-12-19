@@ -2,129 +2,103 @@
 
 ## Resumen
 
-Qwen2RWKV es una familia de checkpoints convertidos a partir de los modelos Qwen3.5 (2B denso, 27B denso y 35B-A3B MoE), publicada por el proyecto rwkv-rs. La conversion sustituye una de cada cuatro capas de atencion completa GQA por una capa TimeMix hibrida que combina una ventana deslizante acotada (Bounded-SWA con W=1024 y 4 tokens sink) con un mecanismo RWKV-7 de campo lejano, lo que convierte al modelo en un hibrido de atencion lineal con coste O(n) en computo y O(1) en memoria de estado durante la generacion.
+`rwkv-rs/qwen2rwkv` es una colección de checkpoints de Qwen3.5 convertidos a una arquitectura híbrida RWKV-7 con memoria constante O(1), desarrollada por el proyecto `rwkv-rs` mediante su herramienta `any2rwkv`. El repositorio incluye tres variantes derivadas de modelos Qwen3.5: la densa de 2B, la densa de 27B y la MoE de 35B-A3B. La conversión sustituye cada capa de atención completa O(n²) por una capa híbrida RWKV-7, manteniendo congelados el resto de componentes (capas Gated DeltaNet, bloques MLP/MoE, normalizaciones, embeddings y `lm_head`), sin adaptadores LoRA.
 
-El objetivo es doble: por un lado, reducir el coste de inferencia en contextos largos manteniendo practicamente intacta la calidad del modelo original; por otro, demostrar un pipeline de conversion automatica (any2rwkv) que no requiere reentrenamiento ni adaptadores LoRA. Las capas Gated DeltaNet nativas, los bloques MLP y MoE, las RMSNorm, los embeddings y el `lm_head` se conservan bit a bit, de modo que la mayor parte del conocimiento del modelo base permanece inalterada.
+La propuesta resuelve un problema clásico de los transformers: el coste de memoria y cómputo cuadrático en la longitud de secuencia. Al combinar attention sink, ventana deslizante, caché de heavy-hitters y un estado recurrente RWKV-7 de tamaño fijo, la inferencia usa memoria estrictamente constante respecto a la longitud de contexto. Los benchmarks publicados con `lm-eval 0.4.13` sobre 28.557 preguntas muestran pérdidas relativas inferiores al 5% en las 18 combinaciones modelo-banco evaluadas, lo que convierte esta conversión en una alternativa práctica para despliegues de contexto largo con VRAM acotada.
 
-La relevancia actual estriba en que ofrece una via de migracion de transformers densos y MoE hacia arquitecturas hibridas de estado constante sin degradar de forma apreciable los benchmarks: la caida maxima observada es de 4,04 puntos porcentuales en el peor caso (MATH-500 del 27B) y la media macro se mueve entre +0,71 y -1,05 puntos. El repositorio ocupa 129,2 GB e incluye las tres variantes, con licencia Apache 2.0 heredada del modelo base.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Qwen3.5 con capas GQA sustituidas por Bounded-SWA (W=1024, Sink=4) + RWKV-7 TimeMix, AGQA Pre-RoPE rank=64 |
-| Parametros totales | 1.914.732.448 (variante 2B segun safetensors); variantes 27B y 35B-A3B en subcarpetas |
-| Parametros activos | No disponible de forma explicita; la variante 35B-A3B es MoE (A3B sugiere ~3B activos) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan GGUF ni cuantizaciones) |
-| Idiomas soportados | No disponible (heredados del modelo base Qwen3.5, no declarados) |
+| Arquitectura | Híbrida RWKV-7: atención con ventana deslizante (W=1024), attention sink (4 tokens), caché de heavy-hitters (M variable) y estado recurrente dual RWKV-7; se conservan capas Gated DeltaNet, MLP/MoE y normalizaciones originales de Qwen3.5 |
+| Parámetros totales | No disponible (el repo indica explícitamente que el recuento de parámetros no está verificado; no debe inferirse del tamaño de pesos) |
+| Parámetros activos | No disponible (aplica a la variante MoE 35B-A3B, pero el dato no está verificado) |
+| Longitud de contexto | No disponible de forma explícita; la memoria es O(1) respecto a la longitud de secuencia, con ventana local de 1024 tokens y estado recurrente de tamaño fijo |
+| Tipos de cuantización | No disponible (el repo publica pesos en safetensors; la model card menciona `apply_mixed_precision` pero no detalla esquemas de cuantización) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de los modelos Qwen3.5, que combinan capas Gated DeltaNet (atencion lineal con estado recurrente) con capas de atencion completa GQA en una proporcion de 3 a 1. La conversion reemplaza precisamente esas capas GQA (1 de cada 4) por una capa TimeMix hibrida que suma una ventana deslizante acotada de 1024 tokens con 4 tokens sink y un mecanismo RWKV-7 de campo lejano. Ademas, se incorpora AGQA original de AWS con Pre-RoPE, rango 64, activacion SiLU e inicializacion a cero de la matriz W2. Todo lo demas (capas GDN, MLPs, bloques Sparse MoE Cmix, RMSNorm, embeddings y `lm_head`) permanece congelado bit a bit, sin adaptadores LoRA.
+Cada capa de atención convertida integra cuatro componentes: un attention sink que retiene los 4 primeros tokens para estabilizar la atención; una ventana deslizante de atención softmax exacta sobre los últimos W=1024 tokens; una caché de heavy-hitters que conserva dinámicamente hasta M tokens de alta atención por cabeza KV expulsados de la ventana (M=384 en 2B y 27B, M=1536 en 35B-A3B); y un estado recurrente dual RWKV-7 que escribe el resto de tokens expulsados en un estado recurrente de tamaño fijo más un estado de atención lineal con kernel positivo para recall de largo alcance. El total de entradas KV cacheadas por cabeza está acotado por 4+W+M, lo que garantiza memoria O(1) en inferencia.
 
-El proceso de conversion, realizado con rwkv-rs/any2rwkv (commit 1dc8bb1), se ejecuta sobre 8 GPU PRO 6000 y emplea un numero reducido de pasos de ajuste para alinear las nuevas capas: 200+200 pasos para el 2B (13 min 11 s), 50+35 pasos para el 27B (37 min 50 s) y 100+100 pasos para el 35B-A3B (30 min 28 s). Los valores de divergencia KL frente al modelo original son 0,0633 (2B), 0,1991 (27B) y 0,1101 (35B-A3B) sobre 4096 tokens, y el Recall@1024 es 1,00 en las tres variantes, lo que indica que la ventana acotada recupera correctamente el contexto reciente. No se documenta el volumen de tokens de entrenamiento del modelo base ni la composicion del dataset, ya que la conversion no reentrena.
+La conversión no reentrena el modelo base: se mantienen congelados los bloques MLP/MoE, las capas Gated DeltaNet nativas, las normalizaciones, los embeddings y el `lm_head`. El repositorio incluye tres subcarpetas (`Qwen3.5-2B`, `Qwen3.5-27B`, `Qwen3.5-35B-A3B`) y un directorio `eval_reports/` con los informes JSON y Markdown de `lm-eval 0.4.13`. La conversión completa se ejecuta en menos de 30 minutos sobre 8× RTX PRO 6000 (aproximadamente 26-28 minutos por variante). El repositorio ocupa 317,3 GB en total.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo no-thinking (los benchmarks se evaluan con `enable_thinking=False`).
-- Razonamiento matematico y resolucion de problemas tipo GSM8K y MATH-500, con rendimiento proximo al modelo base.
-- Generacion de codigo (HumanEval, MBPP), con mejora notable en el 2B convertido (+6,10 pp en HumanEval).
-- Inferencia con coste O(n) en computo y O(1) en memoria de estado, adecuada para secuencias largas.
-- Recuperacion de contexto reciente garantizada por la ventana Bounded-SWA (Recall@1024 = 1,00).
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, aunque heredado potencialmente del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion proporcionada.
-- Capacidades multilingues: no declaradas; dependen del modelo base Qwen3.5.
-- Modo thinking: la model card menciona `enable_thinking=False` en la evaluacion, lo que sugiere que el modelo base dispone de modo thinking, aunque la conversion se valida solo en modo no-thinking.
+- Generación de texto en modo chat y modo thinking (la model card muestra `enable_thinking=False` en el ejemplo de uso, lo que indica soporte para ambas modalidades).
+- Razonamiento matemático y de sentido común evaluado en MMLU, MMLU-Pro, GSM8K y MATH-500.
+- Generación de código evaluada en HumanEval y MBPP.
+- Inferencia con memoria constante O(1) respecto a la longitud de secuencia, gracias a la combinación de ventana deslizante, heavy-hitters y estado recurrente RWKV-7.
+- Recall de largo alcance mediante el estado recurrente dual RWKV-7 (la ablación muestra reducciones de KL de hasta el 51,2% al activarlo).
+- Compatibilidad con el ecosistema `transformers` mediante `Qwen35RWKVForCausalLM` y `apply_mixed_precision`.
+- Capacidades heredadas de Qwen3.5 (tool calling, agentes, multilingüismo): no disponibles de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos con memoria acotada: la naturaleza O(1) en estado permite procesar flujos de texto extensos sin que el coste de atencion crezca con la longitud, manteniendo recall perfecto sobre los ultimos 1024 tokens.
-- Generacion de codigo en produccion: la variante 2B convertida mejora HumanEval de 46,95% a 53,05%, lo que la hace atractiva para autocompletado y generacion de funciones en entornos con recursos limitados.
-- Razonamiento matematico asistido: el 27B convertido mantiene GSM8K en 86,35% y MATH-500 en 85,40%, util para tutoria o resolucion de problemas paso a paso con coste de inferencia menor.
-- Despliegue en GPU de consumo: la variante 2B (1.914 millones de parametros) cabe en tarjetas consumer con cuantizacion, aunque no se documentan formatos GGUF; requeriria conversion adicional.
-- Servicio de chat multi-turno con contexto moderado: la ventana Bounded-SWA de 1024 tokens con 4 sinks garantiza coherencia conversacional reciente con coste de memoria constante.
-- Evaluacion e investigacion en arquitecturas hibridas: sirve como referencia para estudiar el impacto de sustituir atencion completa por RWKV-7 en modelos densos y MoE, con metricas de divergencia KL y benchmarks publicados.
-- Sustitucion de modelos Qwen3.5 en pipelines existentes: al conservar embeddings, `lm_head` y la mayor parte de los pesos, la migracion requiere solo cargar la clase `Qwen35RWKVForCausalLM` y aplicar precision mixta.
+- Despliegue de contexto largo con VRAM acotada: la memoria O(1) permite procesar secuencias muy largas sin crecimiento del KV cache, algo útil en resúmenes de documentos extensos o análisis de logs donde el coste cuadrático de la atención completa es prohibitivo.
+- Razonamiento matemático en producción: la variante 27B mantiene 87,72% en GSM8K y 74,40% en MATH-500 en modo thinking, suficiente para asistentes de resolución de problemas con presupuesto de generación de 16K tokens.
+- Generación de código asistida: HumanEval de 96,34% en 27B y 93,90% en 35B-A3B, con soporte de chat template y modo no-thinking para respuestas rápidas en autocompletado o revisión de código.
+- Evaluación comparativa de arquitecturas recurrentes: el repositorio incluye los informes de `lm-eval 0.4.13` y la ablación de KL, lo que facilita reproducir experimentos sobre el impacto de la conversión a RWKV-7.
+- Investigación en atención lineal y estados recurrentes: la variante 2B, con 6 capas convertidas y 12 cabezas KV, es un banco de pruebas ligero para estudiar attention sink, ventana deslizante y heavy-hitters.
+- Servicio de chat con presupuesto de memoria fijo: al no crecer el estado con la longitud de secuencia, el dimensionamiento de GPU se vuelve predecible independientemente de la longitud de las conversaciones.
+- Fine-tuning o destilación sobre la arquitectura híbrida: al mantener congelados los bloques originales y exponer el modelo vía `transformers`, se puede adaptar con técnicas estándar sin tocar la parte recurrente.
 
 ## Benchmarks y rendimiento
 
-Resultados de `lm-eval 0.4.13` sobre 28.557 preguntas, comparando modelo original y convertido.
+Resultados de `lm-eval 0.4.13` sobre 28.557 preguntas, en ajustes zero-shot idénticos para modelo original y convertido. Las celdas muestran `original → convertido` con la pérdida relativa entre paréntesis (valores negativos indican mejora del convertido).
 
-Variante 2B (densa):
+| Modelo | M | MMLU | MMLU-Pro | GSM8K (16K Think) | MATH-500 (Think) | HumanEval | MBPP | Macro Avg (Δ) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-2B | 384 | 59,36 → 59,25% (+0,19%) | 31,18 → 31,18% (0,00%) | 82,11 → 82,34% (-0,28%) | 62,40 → 63,00% (-0,96%) | 49,39 → 49,39% (0,00%) | 43,80 → 43,40% (+0,91%) | 54,71 → 54,76% (+0,05 pp) |
+| Qwen3.5-27B | 384 | 84,43 → 84,47% (-0,04%) | 65,95 → 65,95% (0,00%) | 87,57 → 87,72% (-0,17%) | 78,20 → 74,40% (+4,86%) | 97,56 → 96,34% (+1,25%) | 83,20 → 83,60% (-0,48%) | 82,82 → 82,08% (-0,74 pp) |
+| Qwen3.5-35B-A3B | 1536 | 82,82 → 82,73% (+0,11%) | 62,09 → 62,03% (+0,11%) | 87,79 → 87,72% (+0,09%) | 85,00 → 81,20% (+4,47%) | 95,12 → 93,90% (+1,28%) | 79,20 → 79,20% (0,00%) | 82,00 → 81,13% (-0,87 pp) |
 
-| Benchmark | Preguntas | Original | Convertido | Delta (pp) |
-|---|---:|---:|---:|---:|
-| MMLU | 14.042 | 59,33% | 59,23% | -0,10 |
-| MMLU-Pro | 12.032 | 31,30% | 31,23% | -0,07 |
-| GSM8K | 1.319 | 68,69% | 68,61% | -0,08 |
-| MATH-500 | 500 | 60,20% | 58,00% | -2,20 |
-| HumanEval | 164 | 46,95% | 53,05% | +6,10 |
-| MBPP | 500 | 42,80% | 43,40% | +0,60 |
-| Media macro | 28.557 | 51,54% | 52,25% | +0,71 |
+Ablación de memoria recurrente (divergencia KL profesor-alumno sobre 32 secuencias retenidas de 8K tokens, secuencia completa / últimos 2K):
 
-Variante 27B (densa):
+| Modelo | Estado recurrente desactivado | Estado recurrente activado | Cambio relativo KL |
+|---|---:|---:|---:|
+| Qwen3.5-2B | 0,08613 / 0,15908 | 0,05091 / 0,09133 | -40,9% / -42,6% |
+| Qwen3.5-27B | 0,68729 / 1,20881 | 0,35207 / 0,59017 | -48,8% / -51,2% |
+| Qwen3.5-35B-A3B | 0,17808 / 0,32414 | 0,12740 / 0,22599 | -28,5% / -30,3% |
 
-| Benchmark | Preguntas | Original | Convertido | Delta (pp) |
-|---|---:|---:|---:|---:|
-| MMLU | 14.042 | 84,43% | 84,60% | +0,17 |
-| MMLU-Pro | 12.032 | 65,95% | 66,01% | +0,06 |
-| GSM8K | 1.319 | 85,97% | 86,35% | +0,38 |
-| MATH-500 | 500 | 89,00% | 85,40% | -3,60 |
-| HumanEval | 164 | 97,56% | 96,34% | -1,22 |
-| MBPP | 500 | 82,40% | 81,80% | -0,60 |
-| Media macro | 28.557 | 84,22% | 83,42% | -0,80 |
-
-Variante 35B-A3B (MoE):
-
-| Benchmark | Preguntas | Original | Convertido | Delta (pp) |
-|---|---:|---:|---:|---:|
-| MMLU | 14.042 | 82,82% | 82,72% | -0,10 |
-| MMLU-Pro | 12.032 | 62,09% | 61,87% | -0,22 |
-| GSM8K | 1.319 | 85,67% | 85,29% | -0,38 |
-| MATH-500 | 500 | 89,20% | 86,60% | -2,60 |
-| HumanEval | 164 | 92,68% | 92,07% | -0,61 |
-| MBPP | 500 | 80,40% | 78,00% | -2,40 |
-| Media macro | 28.557 | 82,14% | 81,09% | -1,05 |
+Tiempos de conversión sobre 8× RTX PRO 6000: ~26 min (2B), ~28 min 40 s (27B), 27 min 33 s (35B-A3B).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia, la variante 2B tiene 1.914 millones de parametros, lo que en FP16 supone unos 3,8 GB de pesos; el 27B y el 35B-A3B requieren mucha mas memoria y no se documentan cifras.
-- GPU recomendadas: la conversion se realizo sobre 8 GPU PRO 6000; para inferencia no se especifican modelos concretos.
-- GPU de consumo: el 2B podria caber en tarjetas consumer con cuantizacion, pero no se documentan formatos GGUF ni cuantizaciones oficiales.
-- Opciones de despliegue: la model card solo documenta carga via `transformers` con `Qwen35RWKVForCausalLM`, `apply_mixed_precision` y `device_map="auto"`, usando el paquete `any2rwkv` con `transformers-rwkv` y FlashRWKV2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 317,3 GB en total y el recuento de parámetros no está verificado, por lo que no se debe inferir el tamaño de pesos ni la VRAM a partir de esos datos.
+- GPU recomendadas: la conversión se validó en 8× RTX PRO 6000; no hay datos publicados de despliegue en A100, H100 u otras GPU.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: `transformers` con `Qwen35RWKVForCausalLM` y `apply_mixed_precision` del repositorio `rwkv-rs/any2rwkv` (instalación con `uv sync`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen2RWKV (2B) | 1.914 M | No disponible | Apache 2.0 | Hugging Face (rwkv-rs) | Hibrido RWKV-7, O(1) estado |
-| Qwen3.5-2B original | ~2B | No disponible | Apache 2.0 | Hugging Face (Qwen) | Transformer denso, atencion GQA |
-| Qwen3.5-27B original | ~27B | No disponible | Apache 2.0 | Hugging Face (Qwen) | Transformer denso |
-| Qwen3.5-35B-A3B original | ~35B (MoE) | No disponible | Apache 2.0 | Hugging Face (Qwen) | MoE con ~3B activos |
+| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `rwkv-rs/qwen2rwkv` | Híbrida RWKV-7 + Gated DeltaNet, memoria O(1) | No disponible (ventana 1024 + estado fijo) | Apache 2.0 | Hugging Face, vía `transformers` |
+| Qwen3.5-2B / 27B / 35B-A3B (originales) | Transformer estándar de Qwen | No disponible en esta ficha | No disponible | Hugging Face |
+| Otras conversiones RWKV-7 de modelos abiertos | RWKV-7 | No disponible | No disponible | No disponible |
 
-La comparativa directa con otros modelos hibridos RWKV-7 o con alternativas de atencion lineal no esta disponible en la informacion proporcionada.
+Los benchmarks de la tabla anterior permiten comparar directamente cada variante convertida con su original Qwen3.5 correspondiente: la pérdida macro es de +0,05 pp en 2B, -0,74 pp en 27B y -0,87 pp en 35B-A3B. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La conversion no reentrena: la calidad depende enteramente del modelo base Qwen3.5 y de los pocos pasos de ajuste de las capas nuevas.
-- Caida de rendimiento en matematicas: MATH-500 baja entre 2,20 y 3,60 pp en las tres variantes, y MBPP cae hasta 2,40 pp en el MoE.
-- Divergencia KL no nula (0,0633 a 0,1991) indica que la distribucion de salida no es identica a la del original.
-- El modo thinking no se valida en los benchmarks (se evalua con `enable_thinking=False`); su comportamiento en modo thinking es incierto.
-- Idiomas soportados no declarados; el rendimiento multilingue no esta verificado.
-- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware modesto.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen3.5.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no documentados en la informacion proporcionada; se heredan del modelo base.
-- El repositorio ocupa 129,2 GB y solo registra 27 descargas, por lo que la validacion comunitaria es muy limitada.
+- El recuento de parámetros no está verificado y el propio repositorio advierte de no inferir tamaño de pesos ni VRAM a partir de él.
+- La pérdida de precisión más notable se concentra en MATH-500 en modo thinking (hasta -4,86% relativo en 27B y -4,47% en 35B-A3B) y en HumanEval (hasta -1,28% relativo en 35B-A3B).
+- Los idiomas soportados no están documentados; no se puede asumir cobertura multilingüe sin verificación.
+- No hay datos de sesgos, alucinación ni comportamiento fuera de distribución para las variantes convertidas.
+- La inferencia requiere el código personalizado del repositorio `rwkv-rs/any2rwkv` (`examples.qwen3_5.modeling`), no una implementación estándar de `transformers`; esto implica dependencia de ese repositorio para producción.
+- No se documentan integraciones con motores de serving habituales (vLLM, TGI, llama.cpp, Ollama), lo que limita el despliegue escalado.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones de los modelos base Qwen3.5 no se detallan en la información proporcionada.
+- El tamaño del repositorio (317,3 GB) implica requisitos de almacenamiento considerables para descargar las tres variantes.
+- La model card menciona etiquetas think en el contexto de modo thinking; en producción conviene gestionar explícitamente el presupuesto de generación (16K en GSM8K/MATH-500, 32K en 35B-A3B).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rwkv-rs/qwen2rwkv
-- Repositorio any2rwkv: https://github.com/rwkv-rs/any2rwkv
+- Repositorio en Hugging Face: https://huggingface.co/rwkv-rs/qwen2rwkv
+- Herramienta de conversión `any2rwkv`: https://github.com/rwkv-rs/any2rwkv
 - Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
 - Modelo base Qwen3.5-27B: https://huggingface.co/Qwen/Qwen3.5-27B
 - Modelo base Qwen3.5-35B-A3B: https://huggingface.co/Qwen/Qwen3.5-35B-A3B

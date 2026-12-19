@@ -2,45 +2,50 @@
 
 ## Resumen
 
-StreamDuo-4B-GGUF es la version cuantizada en formato GGUF del modelo StreamDuo-4B, publicada por el usuario mradermacher a partir de los pesos originales del repositorio VCLab-PolyU/StreamDuo-4B. Se trata de una conversion estatica de pesos a GGUF destinada a la inferencia en CPU y GPU consumer mediante herramientas compatibles con llama.cpp, Ollama o similares.
+StreamDuo-4B-GGUF es la version cuantizada en formato GGUF del modelo StreamDuo-4B, desarrollado por VCLab-PolyU. Se trata de un modelo multimodal de 4.022.468.096 parametros orientado a la comprension de video en streaming y a tareas de respuesta a preguntas sobre video (video question answering). La cuantizacion la ha realizado mradermacher, un conocido creador de versiones GGUF para modelos open source.
 
-El repositorio contiene unicamente los archivos cuantizados (el autor indica que son "static quants" del modelo base) y no incluye informacion adicional sobre arquitectura, datos de entrenamiento, licencia o idiomas. El tamano total del repositorio es de 1,3 GB, lo que resulta coherente con un modelo de aproximadamente 4.000 millones de parametros cuantizado en varios niveles de precision.
+El modelo esta construido sobre la arquitectura Qwen3-VL (segun las etiquetas de la model card), lo que implica un transformer multimodal con torre de vision y componente de lenguaje. Su interes radica en especializarse en video en tiempo real o en streaming, un nicho donde la mayoria de los modelos multimodales abiertos tienen un rendimiento limitado. Los pesos se distribuyen en 13 variantes GGUF distintas, desde Q2_K (1,8 GB) hasta f16 (8,2 GB), mas dos ficheros mmproj para el proyector multimodal.
 
-La relevancia de esta ficha radica en que permite localizar rapidamente los artefactos GGUF de StreamDuo-4B y conocer los niveles de cuantizacion disponibles, aunque la documentacion tecnica del modelo base no esta incluida en la informacion proporcionada.
+El modelo se ha entrenado sobre el dataset VCLab-PolyU/StreamDuo-56K, segun los metadatos. No se ha publicado informacion sobre licencia, idiomas completos, contexto ni benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 4.000 millones (segun el nombre del modelo, no verificado) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | Transformer multimodal basada en Qwen3-VL (torre de vision + componente de lenguaje) |
+| Parametros totales | 4.022.468.096 (4B) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el repositorio base VCLab-PolyU/StreamDuo-4B, no confirmado) |
+| Formato de pesos | GGUF (safetensors en el modelo base VCLab-PolyU/StreamDuo-4B) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. La model card de esta conversion unicamente indica que se trata de cuantizaciones estaticas de VCLab-PolyU/StreamDuo-4B, generadas con una herramienta de conversion cuyo encabezado de metadatos muestra `convert_type: hf` y `quantize_version: 2`, lo que sugiere que los pesos originales estaban en formato Hugging Face.
+La model card indica que el modelo base es VCLab-PolyU/StreamDuo-4B y que la arquitectura subyacente es Qwen3-VL, un transformer multimodal que combina un codificador de vision con un modelo de lenguaje. El modelo esta especializado en video en streaming y video question answering, segun las etiquetas. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Tampoco se indica si el modelo emplea una arquitectura transformer estandar, MoE o hibrida. Cualquier afirmacion al respecto seria especulativa y no se incluye.
+El unico dato de entrenamiento disponible es el dataset empleado: VCLab-PolyU/StreamDuo-56K, que por su nombre sugiere 56.000 muestras o 56K ejemplos, aunque no se confirma en la informacion proporcionada. La cuantizacion GGUF la ha realizado mradermacher con quantize_version 2 y output_tensor_quantised 1, generando cuantizaciones estaticas (sin imatrix/weighted quants, que el autor indica que no estan disponibles por el momento).
 
 ## Capacidades
 
-No disponible. La informacion proporcionada no describe las capacidades del modelo base ni de la conversion GGUF. No se puede confirmar si soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, capacidades multilingues o modos de razonamiento extendido. Se recomienda consultar la model card del repositorio original VCLab-PolyU/StreamDuo-4B para obtener esta informacion.
+- Comprension de video en streaming y respuesta a preguntas sobre video (video question answering).
+- Procesamiento multimodal: entrada de video e imagen junto con texto (segun las etiquetas qwen3-vl y qwen3_vl).
+- Generacion de texto conversacional (etiqueta conversational).
+- Inferencia en formato GGUF compatible con llama.cpp y ecosistema de cuantizacion.
+- Soporte de proyector multimodal separado (mmproj) para integrar la torre de vision.
+- Capacidades de tool calling, agentes, razonamiento o matematicas: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles confirmado (language: en).
 
 ## Casos de uso
 
-Dado que no se dispone de informacion sobre las capacidades del modelo, los casos de uso que se enumeran a continuacion son genericos para un modelo de aproximadamente 4.000 millones de parametros en formato GGUF y deben validarse contra la documentacion del modelo base:
-
-- Inferencia local en equipos sin GPU dedicada: los archivos GGUF permiten ejecutar el modelo con llama.cpp en CPU, usando cuantizaciones como Q4_K_M o Q4_K_S para reducir el consumo de memoria a unos pocos gigabytes.
-- Despliegue en portatiles con GPU consumer: las cuantizaciones Q4_K_M y Q5_K_M caben en GPUs con 6-8 GB de VRAM, lo que facilita prototipos y demos locales.
-- Integracion en aplicaciones de escritorio: mediante Ollama o bindings de llama.cpp se puede incrustar el modelo en herramientas ofimaticas o asistentes locales sin dependencia de la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes (desde Q2_K hasta x-f16), lo que permite medir el impacto de la precision en calidad y velocidad para un mismo modelo.
-- Servidores de bajo coste: en entornos con CPU y memoria limitada, las variantes Q3_K_M o IQ4_XS permiten servir el modelo con un consumo de RAM reducido.
-- Filtrado y clasificacion de texto en pipelines locales: si el modelo base demuestra capacidades de clasificacion o generacion, las cuantizaciones Q4_K_M ofrecen un equilibrio razonable entre calidad y rendimiento para tareas de procesamiento por lotes.
+- Analisis de video en directo o streaming: el modelo puede procesar fotogramas de un flujo de video y responder preguntas sobre el contenido en tiempo real, gracias a su especializacion en streaming-video.
+- Vigilancia y monitorizacion automatica: integrado en un pipeline que extrae fotogramas de camaras y consulta al modelo sobre eventos concretos (presencia, objetos, acciones) con respuestas en lenguaje natural.
+- Moderacion de contenido en plataformas de video: revision de clips cortos para detectar contenido inapropiado mediante preguntas guiadas al modelo.
+- Asistentes de accesibilidad: descripcion de video para personas con discapacidad visual, generando narraciones a partir de fotogramas en streaming.
+- Video question answering en investigacion: evaluacion de modelos sobre datasets de QA de video, aprovechando la cuantizacion Q4_K_M o Q8_0 para experimentos con recursos limitados.
+- Prototipado en consumer GPU: despliegue local con llama.cpp usando Q4_K_S (2,5 GB) o Q4_K_M (2,6 GB) en GPUs de gama media para pruebas de concepto de analisis de video.
+- Indexacion y busqueda semantica sobre archivos de video: generacion de descripciones y etiquetas que luego se indexan en un motor de busqueda.
 
 ## Benchmarks y rendimiento
 
@@ -48,26 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de aproximadamente 4.000 millones de parametros, las cuantizaciones Q4_K_M suelen ocupar entre 2,5 y 3 GB de memoria, Q8_0 alrededor de 4,5 GB y x-f16 en torno a 8 GB. Estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: no disponible. Para las variantes Q4 y Q5 son habituales GPUs consumer como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4070; para x-f16 se recomienda una GPU con al menos 8-10 GB de VRAM.
-- Cabe en GPU consumer: previsiblemente si en cuantizaciones Q4_K_M y Q5_K_M, aunque no hay confirmacion oficial.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. No se indica compatibilidad con vLLM o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con Q4_K_S/Q4_K_M (mas el mmproj de 0,6-0,9 GB), 4,4 GB con Q8_0 (mas mmproj), 8,2 GB con f16 (mas mmproj).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para mayor throughput; el modelo cabe en GPUs consumer de gama media con cuantizaciones Q4.
+- Cabe en consumer GPU: si, con cuantizaciones Q2_K a Q8_0 en GPUs de 6-12 GB; f16 requiere al menos 10-12 GB considerando el mmproj y el contexto.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y cualquier runtime compatible con GGUF; el modelo base VCLab-PolyU/StreamDuo-4B usa transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan compararlo con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo comparte arquitectura con la familia Qwen3-VL, pero no se han facilitado parametros de contexto, licencia ni rendimiento de esos modelos en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en el repositorio; antes de cualquier uso comercial es imprescindible consultar la licencia del modelo base VCLab-PolyU/StreamDuo-4B.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de generacion respecto a los pesos originales en fp16.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que la conversion no ha sido ampliamente validada por la comunidad.
-- El recuento de parametros no esta verificado; el tamano de 4B procede unicamente del nombre del modelo.
-- No se incluye informacion sobre el proceso de cuantizacion (herramienta, calibracion, parametros), mas alla de los metadatos basicos del encabezado.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base VCLab-PolyU/StreamDuo-4B antes de usarlo en produccion.
+- Idiomas: solo ingles confirmado; el rendimiento en castellano u otros idiomas no esta verificado.
+- Longitud de contexto no disponible: no se puede garantizar el manejo de videos largos o conversaciones multi-turno extensas.
+- Riesgo de alucinacion: como todo modelo multimodal de 4B, puede generar descripciones inexactas de contenido visual; se recomienda validacion humana en aplicaciones criticas.
+- Cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad; el autor recomienda Q4_K_S, Q4_K_M o Q8_0 para un equilibrio calidad/tamano.
+- No hay cuantizaciones con imatrix/weighted disponibles en el momento de la publicacion, segun el autor.
+- El modelo esta especializado en video en streaming; su rendimiento en tareas generales de texto o vision estatica no esta documentado.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/StreamDuo-4B-GGUF
 - Modelo base: https://huggingface.co/VCLab-PolyU/StreamDuo-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/VCLab-PolyU/StreamDuo-56K
+- Pagina de descargas del autor: https://hf.tst.eu/model#StreamDuo-4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

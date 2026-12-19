@@ -2,96 +2,81 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-159-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de ficheros de flujo de trabajo (workflows) de ComfyUI asociados al episodio 159 del canal AI-KSK. Su contenido son grafos JSON que orquestan modelos de terceros —principalmente Z-Image-ControlNet 2.1 2601 y LTX-2— para tareas de generación de imagen, repintado localizado (inpainting), ampliación (upscaling) y sincronización labial audio-driven. El repositorio lo publica el usuario AI-KSK y no tiene relación con los autores originales de los modelos que referencia.
+AI-KSK/ksk-video-159-comfyui-workflows es un repositorio de grafos de ComfyUI publicado por AI-KSK, no un modelo de pesos. Corresponde al episodio 159 de su serie y agrupa tres tareas independientes de generacion y edicion de video e imagen: sincronizacion labial (lip sync) guiada por audio sobre LTX-2, repaint y text-to-image con Z-Image Turbo y ControlNet Union 2.1 (2601), y una comparativa de tres rutas de escalado sobre el mismo recorte.
 
-El problema que resuelve es de reproducibilidad y distribución: empaqueta en un solo lugar los grafos de ComfyUI mostrados en un tutorial en vídeo, de modo que un usuario pueda descargarlos e importarlos en su instalación local de ComfyUI. Incluye además una colección de ficheros JSON auxiliares para segmentación de subtítulos, manifiestos de segmentos, traducciones y colas de TTS en japonés, coreano, portugués y español, orientados a doblaje automatizado de vídeo.
+El repositorio contiene 20 archivos, de los cuales cuatro son grafos documentados y el resto son variantes y utilidades de segmentacion de subtitulos en JSON que no son grafos de ComfyUI. El tamano del repositorio es de 0,0 GB: no redistribuye pesos, solo referencias a modelos de terceros que el usuario debe descargar por separado.
 
-Es relevante únicamente como material didáctico o de referencia para quien siga el tutorial. No contiene pesos de modelo (el tamaño del repositorio es de 0,0 GB), no expone pipeline, licencia ni idiomas en los metadatos de Hugging Face, y no debe evaluarse como un modelo desplegable.
+Su relevancia es practica para quienes construyen pipelines de video generativo en ComfyUI: documenta una ruta concreta de sincronizacion labial con separacion vocal previa y muestreo conjunto de latentes de audio y video, y fija ajustes concretos (8 pasos, CFG 1, Union ControlNet) para Z-Image Turbo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no de pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows auxiliares cubren japonés, coreano, portugués y español) |
-| Licencia | no disponible |
-| Formato de pesos | JSON (grafos de ComfyUI); no contiene safetensors ni GGUF |
+| Arquitectura | No aplica: repositorio de grafos de ComfyUI, no de pesos. Los grafos orquestan LTX-2 (video con condicionamiento de audio), Z-Image Turbo (difusion de imagen) y modelos de escalado |
+| Parametros totales | No disponible (los pesos referenciados van desde 4B del codificador de texto Qwen-3 hasta 19B de LTX-2 y 7B del escalador SeedVR2) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian fp8, bf16, fp16 y GGUF Q4_K_M en sus modelos de terceros) |
+| Idiomas soportados | Ingles y chino (segun la model card); los prompts de los grafos estan en chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No aplica al repositorio (0,0 GB). Los pesos referenciados son safetensors, GGUF, .pth y .pt |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni pesos neuronales. Su contenido son 24 ficheros JSON: cuatro workflows principales de ComfyUI (repintado localizado con Z-Image-ControlNet 2.1 2601, text-to-image con el mismo ControlNet, tres variantes de ampliación con Z-Image y sincronización labial con LTX-2), un grafo de fusión de segmentos (`merge_segments.json`) con variantes por idioma, manifiestos de segmentos, ficheros de segmentos fuente extraídos de SRT o de texto de traducción, segmentos traducidos y colas de TTS pendientes para japonés, coreano, portugués y español.
+El repositorio no entrena ningun modelo. Los grafos orquestan modelos de terceros con dos arquitecturas principales. Por un lado, LTX-2 en su ruta de lip sync: generacion de video condicionada por audio en la que el latente de audio se concatena con el latente de video mediante el nodo `LTXVConcatAVLatent`, se muestrea de forma conjunta y se separa despues con `LTXVSeparateAVLatent`. Antes de llegar a ese punto, el audio se procesa con MelBandRoFormer para separar la voz de la musica de fondo, de modo que el ritmo no contamine la senal de movimiento bucal. El grafo de lip sync tiene 83 nodos, dos pasadas de sampler y decodificacion VAE por teselas.
 
-Los workflows dependen de que los modelos referenciados (Z-Image-ControlNet 2.1 2601, LTX-2 y los upscalers empleados) estén instalados en el entorno de ComfyUI del usuario. El autor indica explícitamente que son "tutorial workflows, not packaged products" y que no está afiliado a los autores de los modelos ni a RunningHub.
+Por otro lado, Z-Image Turbo, un modelo de difusion de imagen de 8 pasos con codificador de texto Qwen-3 4B, combinado con ControlNet Union 2.1 (2601), que unifica las guias canny, depth y pose en un unico checkpoint. Los grafos de repaint y text-to-image comparten la misma pila (51 y 50 nodos respectivamente), con tres `SamplerCustomAdvanced`, `SamplerEulerAncestral` y DetailDaemon; el de repaint anade la rama de inpainting con imagen fuente y mascara, y usa `yolo11x-train28-best.pt` para la deteccion. El grafo de escalado (49 nodos, 8 pasos, CFG 1, sampler `euler`/`simple`, tile batch x2) compara tres rutas sobre el mismo recorte: SeedVR2 7B en GGUF Q4_K_M, el modelo 4x NMKD Siax y un paso de difusion con ControlNet Tile de Z-Image.
 
 ## Capacidades
 
-- Orquestación de generación de imagen text-to-image mediante Z-Image-ControlNet 2.1 2601.
-- Repintado localizado (inpainting) conectando guía de control a la imagen y fuente más máscara a las entradas de inpaint.
-- Ampliación de imagen con tres variantes de upscaler sobre Z-Image, pensadas para comparar el mismo recorte.
-- Sincronización labial audio-driven mediante el grafo de LTX-2.
-- Segmentación de subtítulos y generación de manifiestos a partir de SRT o de texto de traducción.
-- Fusión de segmentos de vídeo/audio con variantes específicas para japonés, coreano, portugués y español.
-- Gestión de colas de TTS pendientes por idioma.
-- No incluye tool calling, agentes, razonamiento multi-step ni modo thinking: no es un modelo de lenguaje.
+- Sincronizacion labial guiada por audio sobre una imagen fija: genera un clip MP4 con el audio original.
+- Separacion vocal previa al lip sync con MelBandRoFormer, para evitar que la musica de fondo conduzca el movimiento de la boca.
+- Muestreo conjunto de latentes de audio y video en lugar de un mux posterior.
+- Repaint (edicion local) de imagen con mascara y guia de control, y text-to-image con la misma pila de pesos.
+- ControlNet Union con un unico checkpoint para canny, depth y pose.
+- Generacion de imagen en 8 pasos con Z-Image Turbo y CFG 1.
+- Escalado de imagen con tres rutas alternativas y nodo `Image Comparer` para comparacion lado a lado.
+- Nodos de previsualizacion por etapa en todos los grafos, de modo que un fallo intermedio se detecta antes de ejecutar la siguiente.
+- Utilidades de segmentacion de subtitulos en JSON (no son grafos de ComfyUI).
 
 ## Casos de uso
 
-- Reproducción de un tutorial: importar los JSON en ComfyUI para replicar exactamente los grafos mostrados en el vídeo del episodio 159, con la ventaja de partir de ficheros verificados en lugar de reconstruirlos a mano.
-- Doblaje automatizado de vídeo multilingüe: usar los ficheros `segment_manifest_*`, `translated_segments.json` y `tts_pending_*` junto con `merge_segments_*` para segmentar subtítulos, traducir, generar TTS y reensamblar el audio en japonés, coreano, portugués o español.
-- Repintado localizado de imágenes: emplear el workflow de Z-Image-ControlNet 2.1 2601 para sustituir regiones concretas de una imagen guiándose por una máscara, útil en retoque fotográfico o corrección de artefactos.
-- Comparación de upscalers: el workflow de tres ampliaciones permite evaluar el mismo recorte con distintos métodos y elegir el que mejor preserve detalle en un pipeline de restauración de imágenes.
-- Generación de avatares parlantes: el grafo de LTX-2 con audio de entrada sirve como base para vídeos de presentador sintético en marketing o formación.
-- Base para pipelines propios: los JSON pueden servir como plantilla de partida para construir flujos de postproducción en ComfyUI, modificando nodos y parámetros según el caso.
+- Sincronizacion labial de retratos para contenido corto: a partir de una sola imagen fija y una pista de voz separada, el grafo produce un MP4 con el audio original; es adecuado porque la rama de audio y la de video se mantienen alineadas en cada pasada del sampler.
+- Doblaje o locucion sobre material existente: el usuario separa la voz con MelBandRoFormer y alimenta el grafo con la vocal limpia, evitando que el ritmo de la musica de fondo mueva la boca.
+- Edicion local de imagen (repaint) en produccion grafica: con imagen fuente, mascara y guia de control, el grafo reemplaza una region concreta manteniendo el resto; util para retoques sin regenerar la imagen completa.
+- Generacion de imagenes de referencia en 8 pasos: el grafo text-to-image reutiliza la misma pila que el de repaint, lo que reduce el numero de checkpoints a descargar y mantener.
+- Comparativa de escaladores antes de fijar un pipeline: el grafo de tres escaladores aplica las tres rutas al mismo recorte y entrega una imagen de comparacion, lo que permite decidir con evidencia sobre el mismo contenido.
+- Restauracion y aumento de resolucion de fotogramas de video: SeedVR2 7B en GGUF Q4_K_M permite ejecutar un restaurador de 7B en equipos con VRAM limitada gracias a la cuantizacion.
+- Auditoria de fallos en pipelines generativos: los nodos de previsualizacion por etapa permiten localizar que fase (separacion, muestreo o decodificacion) produce el artefacto antes de encadenar el escalado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no publica numeros de tiempo de reloj (wall-clock) y que la unica senal de coste relativo es la comparativa de los tres escaladores sobre el mismo recorte, cuya ratio de coste depende del hardware y no se reclama.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en el repositorio; depende enteramente de los modelos que carguen los workflows (Z-Image-ControlNet 2.1 2601, LTX-2 y upscalers), cuyos requisitos no se detallan.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de los pesos referenciados, el grafo de lip sync carga LTX-2 19B en fp8, un codificador de texto Gemma 3 12B en fp8 y MelBandRoFormer en fp16, lo que implica un requisito de VRAM alto; el grafo de Z-Image carga un modelo Turbo bf16, un ControlNet Union y un codificador Qwen-3 4B; el de escalado usa SeedVR2 7B en GGUF Q4_K_M.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; a determinar por los modelos subyacentes, no por este repositorio.
-- Opciones de despliegue: ComfyUI (entorno nativo de los grafos). Los enlaces a RunningHub apuntan a una plataforma alojada que ejecuta los workflows sin instalación local.
-- Latencia y throughput: no disponible.
+- Cabe en GPU de consumo: no disponible. El uso de GGUF Q4_K_M para SeedVR2 7B sugiere que esa ruta concreta esta pensada para equipos con VRAM limitada, pero no se especifican cifras.
+- Opciones de despliegue: ComfyUI con nodos de LTX-2, nodos de MelBandRoFormer, decodificacion VAE por teselas, soporte de cargador GGUF y los nodos `TTP_Image_Tile_Batch` / `TTP_Image_Assy` para la comparativa de escalado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No procede una comparativa de modelos porque este repositorio no es un modelo. Como referencia de repositorios de workflows de ComfyUI, la categoría incluye colecciones de grafos publicadas por otros creadores y los propios ejemplos oficiales de ComfyUI; no se dispone de datos cuantitativos para comparar.
-
-| Repositorio | Tipo | Contiene pesos | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-159-comfyui-workflows | Workflows JSON | No | no disponible | Hugging Face, ModelScope, Civitai |
-| Ejemplos oficiales de ComfyUI | Workflows JSON | No | según ComfyUI | Repositorio oficial |
-| Otros packs de tutoriales de creadores | Workflows JSON | No | variable | variable |
+No disponible. El repositorio no es un modelo, sino un conjunto de grafos de ComfyUI; no se han proporcionado alternativas comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera nada por sí mismo; sin los modelos referenciados instalados en ComfyUI los grafos no funcionan.
-- Los enlaces a RunningHub y a 88API incluyen códigos de referido; el autor declara que puede recibir una comisión. No son enlaces neutrales.
-- La licencia no está declarada en los metadatos de Hugging Face, lo que impide determinar condiciones de uso comercial del propio repositorio.
-- El repositorio incluye promoción de plataformas de API y de alojamiento; conviene separar el valor técnico de los grafos del material promocional.
-- Los workflows dependen de versiones concretas de nodos y modelos (Z-Image-ControlNet 2.1 2601, LTX-2); cambios de versión pueden romper la compatibilidad.
-- El contenido de la model card está mayoritariamente en chino e inglés, con instrucciones específicas sobre conexiones de nodos que pueden resultar ambiguas sin ver el vídeo original.
-- No hay garantía de soporte ni mantenimiento; el autor lo describe como material de tutorial, no como producto.
-- Riesgo de alucinación, sesgos y limitaciones de contexto: no aplica, al no ser un modelo generativo de texto.
+- El lip sync sobre una pista con musica mezclada produce movimiento bucal guiado por el ritmo; la model card insiste en separar la voz primero.
+- En el grafo de repaint, las entradas de control y de inpaint son faciles de intercambiar y el resultado sigue pareciendo una imagen valida, lo que dificulta detectar el error.
+- Z-Image Turbo a 8 pasos tiene poco margen: subir los pasos no mejora la calidad y solo incrementa el tiempo de ejecucion.
+- SeedVR2 7B en GGUF agudiza de forma agresiva; la piel puede verse con aspecto plastico (la model card se corta en este punto).
+- El escalado debe aplicarse en ultimo lugar, porque oculta errores de lip sync y de mascara.
+- El repositorio no redistribuye pesos: AI-KSK no entreno los modelos de terceros y el usuario debe obtenerlos por su cuenta, con las licencias que correspondan a cada uno.
+- La licencia Apache 2.0 del repositorio cubre los grafos y archivos JSON, no los pesos de terceros referenciados.
+- No hay datos de rendimiento medido, por lo que no se puede estimar coste ni latencia a partir de la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-159-comfyui-workflows
-- Vídeo en YouTube: https://youtu.be/LH1FquAz5O8
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1LLkFBhEgm/
-- Recursos del vídeo original: https://pan.quark.cn/s/20c6f6f8d87b
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-159-comfyui-workflows
-- Civitai, Z Image 三种放大: https://civitai.com/models/3066019
-- Civitai, ltx 2对口型: https://civitai.com/models/3066020
-- Civitai, Z Image Controlnet 2.1 2601 文生图: https://civitai.com/models/3066021
-- Civitai, Z Image Controlnet 2.1 2601 局部重绘: https://civitai.com/models/3066022
-- RunningHub, Z-Image 三种放大: https://www.runninghub.ai/post/2072999290899046400?inviteCode=rh-v1111
-- RunningHub, Z-Image-Controlnet-2.1-2601-局部重绘: https://www.runninghub.ai/post/2072999289384902656?inviteCode=rh-v1111
-- RunningHub, Z-Image-Controlnet-2.1-2601-文生图: https://www.runninghub.ai/post/2072999290408312832?inviteCode=rh-v1111
-- RunningHub, ltx-2对口型: https://www.runninghub.ai/post/2072999289884024832?inviteCode=rh-v1111
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

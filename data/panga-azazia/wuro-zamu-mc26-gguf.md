@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Wuro-Zamu-mc26-GGUF es un modelo multimodal (vision-language, con soporte de audio segun la arquitectura de referencia `lfm3_audio`) de aproximadamente 1.728 millones de parametros, publicado por el usuario Panga-Azazia en formato GGUF para su uso con llama.cpp. El repositorio contiene dos ficheros: un cuantizado Q4_K_M del modelo principal y un proyector multimodal en F16 para el pipeline `llama-mtmd-cli`. Segun la model card, el modelo fue afinado y convertido a GGUF con Unsloth.
+Wuro-Zamu-mc26-GGUF es un modelo de lenguaje multimodal (vision-language) publicado por el usuario Panga-Azazia en Hugging Face, distribuido en formato GGUF para su uso con llama.cpp. La nomenclatura del repositorio y las etiquetas asociadas (lfm3_audio, vision-language-model, conversational) indican que se trata de una variante derivada de la familia LFM3 con capacidades de audio y vision, cuantizada y empaquetada para inferencia local. El modelo cuenta con aproximadamente 1.728 millones de parametros totales y un tamano de repositorio de 5,8 GB.
 
-El modelo deriva de la familia LFM3-Audio de 2B (la nomenclatura de los ficheros es `LFM3-Audio-2B`), lo que lo situa en la categoria de modelos pequenos multimodal orientados a inferencia local en hardware de consumo. Su relevancia practica radica en que permite ejecutar un modelo de vision y audio en CPU o GPU de gama media mediante llama.cpp, sin necesidad de servidores de inferencia dedicados.
+Su relevancia practica radica en que permite ejecutar un modelo multimodal conversacional en hardware de consumo mediante llama.cpp, sin necesidad de GPU de datacenter. No obstante, la informacion publica disponible es muy limitada: no se especifican licencia, idiomas soportados, arquitectura exacta ni resultados de benchmarks, y el repositorio esta restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargarlo.
 
-La informacion publicada es muy escasa: no se documentan datos de entrenamiento, licencia, idiomas ni resultados de benchmarks, por lo que esta ficha se limita a los datos disponibles en los metadatos del Hub y en la model card.
+Este tipo de publicaciones refleja una tendencia creciente: la cuantizacion de modelos multimodales pequenos (en el rango de 1-2 mil millones de parametros) para despliegue en local, orientados a tareas conversacionales con entrada de imagen y audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `lfm3_audio`; vision-language-model) |
-| Parametros totales | 1.728.801.600 (~1,73 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo principal) y F16 (proyector multimodal `mmproj`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors no disponible en el repo) |
+| Arquitectura | No disponible (etiqueta lfm3_audio sugiere base LFM3 con modulo de audio; no confirmado) |
+| Parametros totales | 1.728.801.600 (~1,73 mil millones) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (inferencia via llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna. Los metadatos y la model card indican que se trata de un modelo vision-language con soporte de audio (etiqueta `lfm3_audio`, ficheros `LFM3-Audio-2B`), compatible con el pipeline multimodal de llama.cpp, que requiere un fichero proyector separado (`LFM3-Audio-2B.F16-mmproj.gguf`) junto al modelo cuantizado. El tamano de pesos completo (1,73 B parametros) es coherente con un modelo de la clase 2B.
+No se dispone de informacion publicada sobre la arquitectura interna del modelo. Las etiquetas del repositorio indican que es un modelo vision-language con componente de audio (lfm3_audio) y que emplea codigo personalizado (custom_code), lo que sugiere una implementacion que requiere archivos de codigo adicionales mas alla de los pesos GGUF estandar. El tag "unsloth" apunta a que el ajuste o la generacion de la cuantizacion se realizo con herramientas de Unsloth, aunque no se detalla el proceso.
 
-Respecto al entrenamiento, la unica informacion disponible es que el modelo fue afinado y convertido a GGUF mediante Unsloth, con un entrenamiento indicado como "2x faster" gracias a esa herramienta. No se publican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplico RLHF o DPO, ni sobre innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). Tampoco se especifica si el modelo es una cuantizacion directa de un modelo base de la familia LFM3 o un ajuste fino adicional sobre ella.
 
 ## Capacidades
 
-- Generacion de texto y conversacion (etiqueta `conversational`).
-- Procesamiento multimodal de vision, segun la etiqueta `vision-language-model` y el pipeline `llama-mtmd-cli`.
-- Soporte de audio, inferido de la etiqueta `lfm3_audio` y del nombre de los ficheros (`LFM3-Audio-2B`); no se documentan las tareas concretas de audio soportadas.
-- Compatibilidad con llama.cpp y llama-cpp, incluyendo el flag `--jinja` para plantillas de chat.
-- Compatibilidad declarada con endpoints (`endpoints_compatible`).
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional (tag "conversational").
+- Procesamiento de vision: el repositorio se etiqueta como vision-language-model, por lo que se espera soporte de entrada de imagen.
+- Procesamiento de audio: la etiqueta lfm3_audio indica soporte de entrada o salida de audio (no se detalla si es entrada, salida o ambas).
+- Compatibilidad con llama.cpp y endpoints compatibles (tags llama.cpp, llama-cpp, endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Inferencia local multimodal en portatil o estacion de trabajo: con una cuantizacion Q4_K_M de ~1,7 B parametros, el modelo puede ejecutarse en CPU o en una GPU de consumo mediante `llama-cli` o `llama-mtmd-cli`, lo que lo hace adecuado para prototipos de descripcion de imagenes o audio sin infraestructura en la nube.
-- Procesamiento de audio en aplicaciones de accesibilidad: la arquitectura LFM3-Audio permite transcribir o resumir contenido de audio en local; el proyector F16 se carga junto al modelo cuantizado con el pipeline multimodal de llama.cpp.
-- Clasificacion y descripcion de imagenes en pipelines de datos: para etiquetar lotes de imagenes en entornos sin conexion, donde el coste de una API externa o la privacidad de los datos lo desaconsejan.
-- Asistente conversacional ligero embebido: la etiqueta `conversational` y el soporte de `--jinja` permiten integrarlo en aplicaciones de chat con plantillas de conversacion, siempre que el contexto requerido no sea muy grande (longitud de contexto no documentada).
-- Pruebas de concepto de modelos vision-language en investigacion: util como baseline pequeno para comparar tecnicas de cuantizacion o de prompting multimodal frente a modelos mayores.
-- Despliegue en entornos con restricciones de memoria: el peso del repo (1,7 GB) y la cuantizacion Q4_K_M lo hacen viable en maquinas con 4-8 GB de RAM/VRAM, aunque el rendimiento real no esta documentado.
+- Asistente conversacional local con entrada de audio: el modelo puede integrarse en aplicaciones de escritorio o moviles que transcriban o procesen voz del usuario mediante llama.cpp, aprovechando su tamano reducido (~1,7 mil millones de parametros) para ejecutarse en CPU o GPU de consumo.
+- Analisis de imagenes en local: al ser un vision-language model, puede usarse para descripcion de imagenes, respuesta a preguntas visuales o extraccion de informacion de capturas y documentos escaneados sin enviar datos a la nube.
+- Prototipado de aplicaciones multimodales: desarrolladores que quieran experimentar con pipelines de vision y audio en un entorno controlado pueden desplegarlo con llama.cpp y evaluar su comportamiento antes de comprometerse con modelos mayores.
+- Integracion en entornos con restricciones de privacidad: al ejecutarse localmente, es adecuado para escenarios donde no se permite enviar audio o imagenes a servicios externos (sanidad, legal, entornos industriales).
+- Educacion e investigacion: util como objeto de estudio para analizar el comportamiento de modelos multimodales pequenos cuantizados en GGUF, comparando precision y latencia frente a sus versiones sin cuantizar.
+- Generacion de respuestas conversacionales en dispositivos de borde: su tamano permite desplegarlo en Raspberry Pi, mini-PC o portatiles sin GPU dedicada mediante llama.cpp, para prototipos de asistentes de voz o chat con imagen.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para el fichero Q4_K_M, mas el proyector F16 (del orden de cientos de MB, no cuantificado). Cifras estimadas a partir del tamano del repo (1,7 GB); no hay datos oficiales.
-- GPU recomendadas: no disponible. Por tamano, cabe en cualquier GPU de consumo moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) y probablemente en GPUs con 4 GB o menos en cuantizacion Q4_K_M.
-- Cabe en GPU de consumo: si, previsiblemente en GPUs con 4 GB de VRAM o mas, y tambien en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli` para texto, `llama-mtmd-cli` para multimodal con el fichero `mmproj`), y herramientas derivadas como Ollama o servidores compatibles con llama.cpp. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con ~1,73 mil millones de parametros, una cuantizacion Q4 de 4 bits ocuparia aproximadamente 1 GB de pesos, mas overhead de contexto y del modulo multimodal (vision/audio), que puede anadir entre 0,5 y 1,5 GB adicionales segun la implementacion. El repositorio completo pesa 5,8 GB, lo que sugiere que incluye multiples cuantizaciones o componentes adicionales.
+- GPU recomendadas: no hay datos especificos del autor. Por tamano, el modelo es apto para GPU de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB) y superiores; tambien cabe en GPU de datacenter (A100, H100) sin aprovechar su capacidad.
+- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM para cuantizaciones bajas, y en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), y potencialmente servidores compatibles con la API de llama.cpp; no se confirma soporte de vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos suficientes para una comparativa rigurosa: no hay benchmarks publicados ni especificaciones confirmadas de arquitectura, contexto o licencia. Como referencia cualitativa, el modelo se situa en la categoria de modelos multimodales pequenos cuantizados en GGUF, donde existen alternativas como:
+
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Wuro-Zamu-mc26-GGUF | ~1,73 B | no disponible | no disponible | GGUF en Hugging Face |
-| Qwen2-VL-2B (referencia de la categoria) | ~2 B | no disponible en esta ficha | no disponible | safetensors y GGUF en Hugging Face |
-| Gemma 3 4B (referencia multimodal pequena) | ~4 B | no disponible en esta ficha | no disponible | safetensors y GGUF en Hugging Face |
+| Wuro-Zamu-mc26-GGUF | ~1,73 mil millones | No disponible | No disponible | Gated en Hugging Face |
+| LFM3 (familia base) | No disponible | No disponible | No disponible | No confirmado en esta ficha |
+| Otros VLM pequenos en GGUF | Variable | Variable | Variable | Publicos en Hugging Face |
 
-La comparativa es solo orientativa por tamano y categoria (modelos multimodales pequenos). No hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa con las alternativas.
+No se incluyen cifras de rendimiento comparativo porque no hay benchmarks disponibles para este modelo.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no se documentan licencia, idiomas, contexto ni datos de entrenamiento, lo que impide evaluar su idoneidad para produccion.
-- Riesgo de alucinacion: inherente a modelos de ~2 B parametros; no hay evaluaciones publicadas que lo cuantifiquen.
-- Licencia no disponible: no puede asumirse uso comercial sin verificar los terminos del modelo base LFM3-Audio y del autor del afinado.
-- Requiere `custom_code` segun los tags del Hub, lo que implica dependencias de codigo especificas para cargar el modelo fuera de llama.cpp.
-- El proyector multimodal solo esta en F16, por lo que la parte multimodal no se beneficia de la cuantizacion Q4_K_M.
-- Capacidades de audio y vision declaradas por etiquetas y nombres de fichero, sin documentacion de tareas concretas ni ejemplos verificados.
-- Sin descargas ni likes en el momento de la consulta y creado en diciembre de 2026: modelo muy reciente y sin validacion de la comunidad.
+- Sesgos conocidos: no disponibles; al no haber model card detallada, no se documentan sesgos ni evaluaciones de seguridad.
+- Riesgo de alucinacion: no evaluado; los modelos de ~1,7 mil millones de parametros suelen presentar mayor tasa de alucinacion que modelos de mayor escala, especialmente en tareas de razonamiento y conocimiento factual.
+- Limitaciones de contexto o idioma: no disponibles; se desconoce la ventana de contexto y los idiomas soportados, lo que impide garantizar un rendimiento adecuado en castellano.
+- Restricciones de licencia para uso comercial: la licencia no esta especificada y el acceso es restringido (gated), por lo que no puede asumirse uso comercial sin verificar las condiciones en Hugging Face.
+- Caveat importante para produccion: el repositorio requiere codigo personalizado (custom_code) y acceso gated; la ausencia de benchmarks, model card y licencia clara lo hace inadecuado para produccion sin una evaluacion previa exhaustiva.
+- El numero de descargas (21) y likes (0) indica un modelo muy reciente o poco adoptado, sin validacion comunitaria significativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Panga-Azazia/Wuro-Zamu-mc26-GGUF
-- Unsloth (herramienta de afinado y conversion): https://github.com/unslothai/unsloth
-- llama.cpp (motor de inferencia GGUF): https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/Panga-Azazia/Wuro-Zamu-mc26-GGUF
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-SSDP (Stochastic Signed Distance Processes) es un modelo presentado por Hiroki Sakuma y Masatoshi Okutomi en un articulo publicado en Transactions on Machine Learning Research (TMLR) en 2026. El repositorio de Hugging Face, alojado por el usuario skmhrk1209, contiene unicamente los checkpoints de los modelos descritos en dicha publicacion, y remite al repositorio de codigo en GitHub para los detalles de uso.
+SSDP (Stochastic Signed Distance Processes) es un repositorio de checkpoints asociado al articulo "Stochastic Signed Distance Processes", publicado en Transactions on Machine Learning Research (TMLR) en 2026 por Hiroki Sakuma y Masatoshi Okutomi. El repositorio aloja los pesos de los modelos evaluados en el paper, no un modelo de lenguaje generativo al uso.
 
-Por la informacion disponible, no se trata de un modelo de lenguaje generativo, sino de un modelo de representacion geometrica basado en procesos de distancia con signo (signed distance functions) de caracter estocastico, orientado a tareas de vision por computador y reconstruccion 3D. La model card no incluye especificaciones de arquitectura, numero de parametros, contexto ni idiomas, por lo que estos datos figuran como no disponibles en esta ficha.
+Por el titulo y la naturaleza del trabajo (procesos de distancia con signo estocasticos), se trata de un modelo orientado a la representacion de geometria y superficies —tipicamente usado en vision por computador, reconstruccion 3D o campos implicitos— y no de un LLM con contexto, tokenizador o capacidades conversacionales. La model card es minima: solo incluye la licencia MIT y referencias al paper, sin detalles de arquitectura, parametros ni datos de entrenamiento.
 
-Su relevancia actual radica en que propone un enfoque probabilistico para modelar superficies implicitamente, lo que resulta de interes para investigadores en reconstruccion de escenas, sintesis de geometria y aprendizaje de representaciones neuronales implicitas. El repositorio ocupa 71,3 GB y se distribuye bajo licencia MIT.
+El repositorio ocupa 71,3 GB, lo que sugiere checkpoints de gran tamano o multiples variantes, pero no se especifica cuantos ficheros ni su formato. La relevancia actual es academica: sirve como material reproducible para el paper, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
@@ -14,66 +14,66 @@ Su relevancia actual radica en que propone un enfoque probabilistico para modela
 |---|---|
 | Arquitectura | no disponible (procesos de distancia con signo estocasticos, segun el titulo del paper) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene checkpoints; no se especifica el formato) |
+| Formato de pesos | no disponible (repo de 71,3 GB; no se detalla safetensors, GGUF ni otros) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. El titulo del paper, "Stochastic Signed Distance Processes", sugiere un marco que modela funciones de distancia con signo de forma estocastica, probablemente mediante redes neuronales que representan superficies implicitamente y capturan incertidumbre sobre la geometria. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO, algo por otra parte esperable dado que no parece un modelo de lenguaje.
+La informacion proporcionada no detalla la arquitectura interna del modelo: la model card solo remite al paper (arXiv 2606.20856) y al repositorio de codigo en GitHub. Por el titulo, "Stochastic Signed Distance Processes", cabe inferir que modela funciones de distancia con signo de forma estocastica, un enfoque habitual en representacion de superficies y campos implicitos, pero no se confirma en la informacion disponible.
 
-Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Cualquier detalle adicional debe consultarse en el paper (arXiv 2606.20856) y en el repositorio de codigo enlazado en la model card.
+Tampoco se especifican el numero de tokens o muestras de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO. No hay innovaciones tecnicas documentadas en la model card mas alla de la referencia al articulo.
 
 ## Capacidades
 
-- Modelado de geometria implicita mediante procesos de distancia con signo, segun el titulo y el ambito del paper.
-- Representacion estocastica de superficies, lo que sugiere capacidad para cuantificar incertidumbre geometrica.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, audio ni tool calling.
+- No es un modelo de lenguaje: no se documenta generacion de texto, razonamiento, codigo ni matematicas.
+- No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica o no disponible.
-- Modo thinking, vision o audio: no disponible.
+- No se documentan capacidades multilingues.
+- Capacidad inferida por el titulo del paper: modelado de funciones de distancia con signo estocasticas, potencialmente aplicable a representacion geometrica o vision por computador. No confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Reconstruccion de superficies 3D: el modelo puede emplearse para ajustar representaciones implicitas de distancia con signo a partir de datos geometricos, aprovechando su formulacion estocastica para estimar incertidumbre en zonas con poca informacion.
-- Investigacion en representaciones neuronales implicitas: sirve como checkpoint de referencia para reproducir los experimentos del paper de TMLR y comparar frente a otros metodos de campos de distancia con signo.
-- Modelado de incertidumbre en geometria: en pipelines de captura 3D, permite identificar regiones donde la superficie reconstruida es ambigua, algo util para inspeccion o control de calidad.
-- Sintesis y completado de geometria: en escenarios de escaneo parcial, la naturaleza probabilistica del proceso puede ayudar a inferir superficies no observadas.
-- Docencia y experimentacion academica: al estar bajo licencia MIT y acompanarse de repositorio de codigo, es adecuado para cursos y proyectos de investigacion en vision 3D.
-- Base para desarrollo de metodos derivados: investigadores pueden partir de estos checkpoints para extender el enfoque a nuevas tareas de reconstruccion o registro.
+- Reproduccion de resultados academicos: cargar los checkpoints junto al codigo del repositorio GitHub para replicar las tablas y figuras del paper TMLR.
+- Investigacion en campos implicitos: usar los pesos como punto de partida para experimentos con funciones de distancia con signo en reconstruccion de superficies, siempre que el codigo del autor lo permita.
+- Evaluacion comparativa en vision por computador: emplear los checkpoints como baseline frente a otros metodos de representacion geometrica.
+- Extension academica: partir del modelo para trabajos derivados bajo licencia MIT, modificando arquitectura o datos de entrenamiento.
+- Docencia y formacion: ilustrar en cursos de aprendizaje automatico probabilistico el uso de procesos estocasticos aplicados a geometria.
+- Integracion en pipelines de investigacion: servir los checkpoints en un entorno interno de experimentacion (por ejemplo, un cluster con GPU) para generar predicciones sobre nuevos conjuntos de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de metricas; cualquier cifra de rendimiento deberia consultarse en el paper (arXiv 2606.20856) o en el repositorio GitHub.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 71,3 GB, lo que sugiere checkpoints de gran tamano, pero no se especifica el consumo en inferencia.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al no ser un modelo de lenguaje, estas herramientas probablemente no aplican).
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 71,3 GB, lo que sugiere requisitos elevados, pero no se detalla el tamano por checkpoint ni la precision.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamano del repositorio hace improbable que un unico checkpoint quepa en GPU de consumo sin cuantizacion, pero no hay datos para afirmarlo.
+- Opciones de despliegue: no se documentan (ni vLLM, ni llama.cpp, ni Ollama, ni TGI). Al no ser un modelo de lenguaje, estas herramientas no son aplicables; el despliegue se realizaria mediante el codigo del repositorio GitHub.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria.
+No disponible. La informacion proporcionada no identifica modelos comparables de la misma categoria ni ofrece metricas para establecer una comparacion.
 
 ## Limitaciones y advertencias
 
-- La model card es minima y remite al paper y al repositorio de codigo; no hay documentacion de uso en el propio repositorio de Hugging Face.
-- No se especifican sesgos conocidos, riesgos de alucinacion ni limitaciones de contexto o idioma.
-- Al no ser un modelo de lenguaje, no deben extrapolarse limitaciones tipicas de los LLM; su evaluacion debe hacerse en el dominio geometrico del paper.
-- La licencia MIT permite uso comercial, pero conviene revisar el paper y el repositorio de codigo por si existieran condiciones adicionales sobre los datos o los checkpoints.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion independiente.
-- El formato exacto de los pesos no se documenta, lo que puede complicar la integracion en pipelines existentes sin consultar el codigo.
+- La model card es minima: no documenta arquitectura, datos de entrenamiento, ni evaluacion, lo que dificulta su uso fuera del contexto del paper.
+- No es un modelo de lenguaje: no debe emplearse para tareas de texto, codigo o conversacion.
+- Riesgo de alucinacion: no aplica en el sentido habitual de LLM, pero no hay informacion sobre el comportamiento del modelo en dominios fuera de su entrenamiento.
+- Licencia MIT: permite uso comercial y modificaciones, pero sin garantias; el autor no ofrece soporte ni mantenimiento documentado.
+- Repositorio de 71,3 GB: requiere espacio en disco y posiblemente infraestructura con GPU de gama alta; no se especifica el formato de los pesos.
+- Fecha de creacion en 2026 y cero descargas: el modelo es muy reciente y no cuenta con validacion de la comunidad.
+- Cualquier uso en produccion deberia ir precedido de una lectura del paper y del codigo para verificar supuestos y limitaciones no recogidos en la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/skmhrk1209/SSDP
 - arXiv: https://arxiv.org/abs/2606.20856
 - OpenReview: https://openreview.net/forum?id=JSftvBX0lg
-- Bibliografia TMLR: https://jmlr.org/tmlr/papers/bib/JSftvBX0lg.bib
-- Repositorio de codigo: https://github.com/skmhrk1209/SSDP
+- BibTeX: https://jmlr.org/tmlr/papers/bib/JSftvBX0lg.bib
+- Codigo: https://github.com/skmhrk1209/SSDP

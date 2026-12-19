@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "navox-ai/qwen3-asr-0.6b",
+  "renamed_at": "2026-12-19T14:27:57.132Z",
   "benchmarks": [],
   "sources": [
     {

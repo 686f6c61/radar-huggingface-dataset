@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Perplexity Hydra 1 Flash es un modelo de lenguaje de tipo mixture-of-experts (MoE) con 321.323 millones de parámetros totales y 288 expertos por capa, de los cuales se activan 8 por token. Lo desarrolla Perplexity AI como un post-entrenamiento mediante reinforcement learning puro sobre el modelo base zai-org/GLM-5.3-Flash, y está orientado específicamente a investigación web en modo single-agent y multi-agent.
+Perplexity Hydra 1 Flash es un modelo de lenguaje de tipo Mixture of Experts (MoE) con 321.000 millones de parametros totales, desarrollado por Perplexity AI y post-entrenado a partir de GLM-5.3-Flash (zai-org) mediante aprendizaje por refuerzo asincrono a gran escala. Esta especializado en investigacion web tanto en modo agente unico como en configuraciones multi-agente: varios peers que comparten los mismos pesos de politica, ejecutan busquedas web y codigo en un sandbox de JavaScript y se coordinan de forma asincrona mediante un tablon de mensajes compartido.
 
-Su rasgo diferencial es el entrenamiento asíncrono de múltiples "peers" que comparten los mismos pesos de política, ejecutan búsquedas web y código en un sandbox de JavaScript y se coordinan a través de un tablero de mensajes compartido. El entrenamiento se realizó con LoRA de rango 32, CISPO con centrado de puntuaciones top-k, entrenamiento de esfuerzo mixto y shaping de latencia de ruta crítica y coste de herramientas, sin supervisión directa sobre los mensajes entre agentes.
+El modelo se publica con pesos FP8-GPTQ fusionados, licencia MIT y un harness propio en Rust (perplexityai/hydra) que expone un modo de codigo JavaScript y una API compatible con OpenAI Chat Completions. Con 288 expertos por capa y 8 activos por token, el modelo esta pensado para cargas de trabajo de deep research y agentes autonomos donde el coste por tarea y la latencia critica importan tanto como la precision.
 
-Es relevante porque demuestra que el escalado del número de agentes (de K=1 a K=4, con generalización zero-shot a K=8 y K=16) mejora la recompensa media y reduce la latencia modelada, y porque se distribuye con licencia MIT y pesos FP8-GPTQ fusionados, lo que facilita su despliegue en motores de inferencia compatibles con OpenAI.
+Su relevancia actual radica en que demuestra que el RL puro sobre un modelo base abierto puede superar a modelos propietarios de referencia en tareas de investigacion legal y financiera, y que escalar el numero de peers (de K=1 a K=4, con generalizacion zero-shot hasta K=16) mejora el reward medio y reduce la latencia modelada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (288 expertos por capa, 8 activos por token) |
-| Parametros totales | 321.323.031.390 (~321B) |
-| Parametros activos | 8 de 288 expertos por token (parametros activos exactos no disponibles) |
+| Arquitectura | Mixture of Experts (MoE), 288 expertos por capa, 8 activos por token |
+| Parametros totales | 321.323.031.390 (321B) |
+| Parametros activos | no disponible (8 de 288 expertos activos por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8-GPTQ (pesos fusionados) |
+| Tipos de cuantizacion | FP8-GPTQ (pesos fusionados); no se detallan otras variantes |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors (FP8-GPTQ fusionado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de zai-org/GLM-5.3-Flash, un MoE de 321B parámetros totales con 288 expertos por capa y 8 activos por token, y se post-entrena con RL puro: LoRA de rango 32, CISPO con centrado de puntuaciones top-k, entrenamiento de esfuerzo mixto (niveles low, high y max de razonamiento) y shaping de latencia de ruta crítica junto con coste de herramientas. No hay supervisión sobre los mensajes entre agentes, de modo que la coordinación multi-agent emerge del propio bucle de recompensa.
+Hydra 1 Flash parte de GLM-5.3-Flash, un transformer MoE de 321B parametros con 288 expertos por capa y 8 activos por token. El post-entrenamiento es RL puro: LoRA de rango 32, CISPO con centrado de puntuaciones top-k, entrenamiento de esfuerzo mixto (niveles low, high y max de razonamiento) y modelado de latencia de ruta critica mas coste de herramientas. No hay supervision sobre los mensajes entre agentes, lo que obliga al modelo a aprender la coordinacion de forma emergente.
 
-El entrenamiento abarcó aproximadamente 212.000 millones de tokens procesados en 12.000 sandboxes sobre 1.000 GPU NVIDIA GB300 durante unos 5 días. Los peers comparten los mismos pesos de política, ejecutan búsquedas web y código en un sandbox de JavaScript y se coordinan de forma asíncrona mediante un tablero de mensajes compartido. El harness y la CLI están escritos en Rust (perplexityai/hydra) y exponen JavaScript Code Mode, tablero de mensajes e inferencia compatible con OpenAI Chat Completions.
+El entrenamiento se realizo sobre aproximadamente 212.000 millones de tokens en 12.000 sandboxes, con 1.000 GPU NVIDIA GB300 durante unos 5 dias. Los peers comparten pesos de politica, ejecutan busquedas web y codigo JavaScript en sandbox y se comunican por un tablon de mensajes compartido. El harness y la CLI se distribuyen por separado en Rust, con modo de codigo JavaScript y compatibilidad con motores de inferencia OpenAI-compatible como vLLM o SGLang.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con niveles de esfuerzo configurables (low, high, max).
-- Investigación web (deep research) con ejecución de búsquedas y de código en sandbox de JavaScript.
-- Coordinación multi-agent asíncrona entre peers con pesos compartidos y tablero de mensajes común.
-- Razonamiento multi-paso y uso de herramientas (tool calling) dentro del harness.
-- Escalado zero-shot del tamaño de equipo: entrenado hasta K=4 y evaluado con generalización a K=8 y K=16.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento con etiquetas think gestionado por el harness.
-- No se documentan capacidades de visión ni de audio.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (low, high, max).
+- Investigacion web autonoma con ejecucion de busquedas y codigo en sandbox JavaScript.
+- Coordinacion multi-agente asincrona mediante tablon de mensajes compartido, con escalado de peers K=1 a K=4 y generalizacion zero-shot a K=8 y K=16.
+- Modo de codigo JavaScript (JavaScript Code Mode) en el harness.
+- Soporte de agentes y razonamiento multi-paso para tareas de deep research.
+- Compatibilidad con API OpenAI Chat Completions para integracion en pipelines existentes.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigación legal automatizada: el modelo alcanza el 55,77% en Legal Research Bench v2 de Vals AI a un coste de 0,09 USD por tarea, frente al 47,60% a 0,23 USD del modelo base, lo que lo hace adecuado para pipelines de revisión documental legal con restricciones de coste.
-- Análisis financiero con agentes: en Finance Agent v2.1 obtiene 63,52% a 0,06 USD frente a 60,59% a 0,07 USD del base, útil para flujos de extracción y síntesis de datos financieros con herramientas externas.
-- Deep research multi-agent: desplegando K=4 peers en esfuerzo high se pasa de 65,5% a 80,6% de recompensa media en WANDR y se reduce la latencia modelada de 97 a 69,3 minutos, adecuado para informes de investigación amplios con presupuesto de tiempo.
-- Orquestación de agentes con sandbox de código: el harness en Rust permite ejecutar código JavaScript y búsquedas web coordinadas, útil para tareas que requieren calcular, consultar y sintetizar en un mismo bucle.
-- Serving local con motores OpenAI-compatible: los pesos FP8-GPTQ pueden servirse con vLLM o SGLang y conectarse a la CLI de Hydra, lo que facilita integrar el modelo en infraestructura propia sin depender de la API del proveedor.
-- Evaluación comparativa de políticas de investigación: al compartir pesos entre peers y no supervisar los mensajes inter-agente, sirve como banco de pruebas para estudiar coordinación emergente y escalado de equipos en RL.
+- Investigacion legal automatizada: el modelo obtiene un 55,77% en Legal Research Bench v2 de Vals AI a 0,09 USD por tarea, frente al 47,60% a 0,23 USD del modelo base, lo que lo hace adecuado para analisis documental y busqueda de jurisprudencia con restricciones de coste.
+- Agentes financieros: en Finance Agent v2.1 alcanza un 63,52% a 0,06 USD por tarea (frente al 60,59% a 0,07 USD del base), util para extraccion de datos de mercados y sintesis de informes.
+- Deep research multi-agente: desplegando K=4 peers en esfuerzo alto se eleva el reward medio de 65,5% a 80,6% y se reduce la latencia modelada de 97 a 69,3 minutos, adecuado para informes de investigacion extensos.
+- Pipelines de CI/CD con ejecucion de codigo: el sandbox JavaScript y el modo de codigo permiten ejecutar pruebas y scripts dentro del flujo del agente.
+- Atencion al cliente con busqueda web: el modelo puede combinar conversacion multi-turno con recuperacion web en tiempo real, aunque la longitud de contexto no esta documentada.
+- Automatizacion de tareas de back-office: coordinacion de varios peers sobre un tablon compartido para tareas con subtareas paralelizables (revision de contratos, conciliacion de datos).
+- Evaluacion comparativa de agentes: su harness abierto en Rust y la CLI permiten reproducir experimentos de escalado K=1 a K=16 para investigacion en RL multi-agente.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Hydra 1 Flash | GLM-5.3-Flash (base) | Notas |
+| Benchmark | Hydra (K=1) | GLM-5.3-Flash (base) | Notas |
 |---|---|---|---|
-| WANDR, recompensa media K=1 | +35 puntos porcentuales sobre el base a esfuerzo equivalente | — | Supera a Claude Sonnet 5.5 y empata con Claude Opus 5.5 a menor coste por tarea |
-| WANDR, recompensa media K=4 (high) | 80,6% | — | K=1 high: 65,5%; latencia modelada de 97 a 69,3 minutos |
-| Legal Research Bench v2 (Vals AI) | 55,77% a 0,09 USD | 47,60% a 0,23 USD | #1 open-weight a 16 de diciembre de 2026 |
-| Finance Agent v2.1 (Vals AI) | 63,52% a 0,06 USD | 60,59% a 0,07 USD | Cerca de la frontera coste-precisión pública |
+| WANDR (reward medio, esfuerzo alto) | 65,5% (K=1) / 80,6% (K=4) | mas de 35 puntos porcentuales por debajo a esfuerzo equivalente | Supera a Claude Sonnet 5.5 y empata con Claude Opus 5.5 a menor coste por tarea |
+| Legal Research Bench v2 (Vals AI) | 55,77% a 0,09 USD | 47,60% a 0,23 USD | #1 modelo open-weight a 16 de diciembre de 2026 |
+| Finance Agent v2.1 (Vals AI) | 63,52% a 0,06 USD | 60,59% a 0,07 USD | Cerca de la frontera coste-precision publica |
 
-Los resultados de Vals AI se obtuvieron con harnesses y herramientas de recuperación externos, comparando Hydra (K=1), GLM-5.3-Flash, GPT-6.2 Sol y modelos de la frontera pública coste-precisión.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks clasicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 321B parámetros en FP8-GPTQ el peso ronda los 321 GB, por lo que se requiere hardware de clase servidor con memoria agregada muy superior a una GPU consumer.
-- GPU recomendadas: el entrenamiento se realizó en 1.000 NVIDIA GB300; para inferencia se espera hardware de clase H100/B200/GB300 con suficiente VRAM y, previsiblemente, paralelismo tensor.
-- GPU consumer: no cabe en GPU consumer (RTX 4090, etc.) por el tamaño de los pesos.
-- Opciones de despliegue: vLLM y SGLang con soporte OpenAI-compatible para los pesos FP8-GPTQ, más la CLI y harness en Rust de perplexityai/hydra (`cargo install --locked --git https://github.com/perplexityai/hydra.git hydra-harness`).
-- Latencia y throughput: no disponibles de forma directa; la latencia modelada de la evaluación WANDR pasa de 97 a 69,3 minutos al escalar de K=1 a K=4 en esfuerzo high, lo que refleja la coordinación asíncrona más que el rendimiento por token.
+- VRAM estimada para inferencia: el repo ocupa 328,4 GB en FP8-GPTQ; se requiere un nodo multi-GPU con al menos 350-400 GB de VRAM agregada para cargar los pesos completos.
+- GPU recomendadas: NVIDIA GB300 (usadas en entrenamiento), H100 o A100 de 80 GB en configuracion multi-GPU; no cabe en una unica GPU consumer.
+- GPU consumer: no es viable en RTX 4090 ni similares por el tamano de los pesos.
+- Opciones de despliegue: vLLM o SGLang con soporte OpenAI-compatible, apuntando la CLI de Hydra (perplexityai/hydra) al endpoint; el harness se instala con `cargo install --locked --git https://github.com/perplexityai/hydra.git hydra-harness`.
+- Latencia y throughput: no disponible; el informe menciona latencia modelada de 97 a 69,3 minutos al escalar de K=1 a K=4 en esfuerzo alto, pero no throughput por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (Legal Research Bench v2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Perplexity Hydra 1 Flash | 321B MoE (8/288 activos) | no disponible | 55,77% Legal Research Bench v2; 80,6% WANDR K=4 high | MIT | Hugging Face (perplexity-ai/hydra-1-flash) |
-| zai-org/GLM-5.3-Flash | 321B MoE (8/288 activos) | no disponible | 47,60% Legal Research Bench v2; 60,59% Finance Agent v2.1 | no disponible | Hugging Face (zai-org/GLM-5.3-Flash) |
-| Claude Sonnet 5.5 | no disponible | no disponible | Superado por Hydra en WANDR a esfuerzo equivalente | propietaria | API comercial |
-| Claude Opus 5.5 | no disponible | no disponible | Empatado por Hydra en WANDR a menor coste por tarea | propietaria | API comercial |
-| GPT-6.2 Sol | no disponible | no disponible | Comparado en las fronteras de Vals AI | propietaria | API comercial |
+| Perplexity Hydra 1 Flash | 321B MoE (8/288 activos) | no disponible | 55,77% a 0,09 USD | MIT | Hugging Face + CLI Rust |
+| GLM-5.3-Flash | 321B MoE (8/288 activos) | no disponible | 47,60% a 0,23 USD | no disponible | Hugging Face (zai-org) |
+| Claude Sonnet 5.5 | no disponible | no disponible | superado por Hydra en WANDR | propietaria | API |
+| Claude Opus 5.5 | no disponible | no disponible | empatado por Hydra en WANDR a menor coste | propietaria | API |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información proporcionada; al tratarse de un modelo post-entrenado con RL sobre datos de investigación web, puede heredar sesgos del modelo base y de las fuentes recuperadas.
-- Riesgo de alucinación: no se cuantifica; el uso de búsqueda web y sandbox de código mitiga parcialmente el problema, pero no lo elimina.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide garantizar comportamiento multilingüe.
-- Restricciones de licencia: MIT, permisiva para uso comercial, con la obligación habitual de conservar el aviso de copyright y la licencia.
-- Caveats de producción: el modelo está diseñado para ejecutarse con el harness de Rust de Perplexity (JavaScript Code Mode, tablero de mensajes, inferencia OpenAI-compatible); fuera de ese harness las capacidades multi-agent no están garantizadas. El repo ocupa 328,4 GB y los pesos son FP8-GPTQ fusionados, lo que exige motores con soporte de cuantización FP8. La escala de entrenamiento (1.000 GB300) implica costes de inferencia elevados en comparación con modelos densos de menor tamaño.
-- El informe técnico ("Hydra: Scaling Multi-Agent Reinforcement Learning for Research") está anunciado como "coming soon", por lo que faltan detalles de metodología y evaluación reproducibles.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no cuantificado en la informacion; al ser un modelo orientado a investigacion web, la calidad depende de las herramientas de recuperacion conectadas.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados.
+- Restricciones de licencia: licencia MIT, permite uso comercial sin restricciones adicionales conocidas.
+- Caveats para produccion: el despliegue exige un nodo multi-GPU (328,4 GB de pesos FP8-GPTQ); el harness de referencia esta en Rust y la integracion con vLLM o SGLang requiere configuracion adicional; el entrenamiento multi-agente asume un tablon de mensajes compartido y un sandbox JavaScript, por lo que el comportamiento fuera de ese harness puede diferir del evaluado.
+- Los resultados de Vals AI se obtuvieron con harnesses y herramientas de recuperacion externos, no con el harness propio, lo que debe tenerse en cuenta al reproducir.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/perplexity-ai/hydra-1-flash
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Harness y CLI: https://github.com/perplexityai/hydra
+- Repositorio y CLI: https://github.com/perplexityai/hydra
+- Informe tecnico: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
 - Vals AI Legal Research Bench v2: https://www.vals.ai/benchmarks/legal_research
 - Vals AI Finance Agent v2.1: https://www.vals.ai/benchmarks/fabv2-1
-- Informe técnico: Hydra: Scaling Multi-Agent Reinforcement Learning for Research (anunciado, próximamente)

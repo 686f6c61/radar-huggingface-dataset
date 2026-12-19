@@ -2,83 +2,72 @@
 
 ## Resumen
 
-`unitree-g1-29dof-headbanging` es una política de control robótico entrenada mediante aprendizaje por refuerzo (PPO con RSL-RL) para el robot humanoide Unitree G1 de 29 grados de libertad, especializada en la tarea `Unitree-G1-HeadBanging`. El modelo ha sido desarrollado por el usuario `kramp` utilizando el framework de simulación mjlab a través del repositorio `unitree_rl_mjlab`, y se distribuye como un grafo ONNX ejecutable a 50 Hz junto con los archivos de configuración y la trayectoria de referencia necesarios para su despliegue.
+`kramp/unitree-g1-29dof-headbanging` es una política de control robótico para el robot humanoide Unitree G1 de 29 grados de libertad, especializada en la tarea `Unitree-G1-HeadBanging`. No es un modelo de lenguaje: es una política entrenada mediante aprendizaje por refuerzo (PPO con RSL-RL) en el simulador mjlab, a través del framework `unitree_rl_mjlab`, que sigue una trayectoria de movimiento de referencia almacenada en `params/motion.npz`.
 
-No se trata de un modelo de lenguaje ni de un modelo fundacional: es una política de imitación motora que reproduce una secuencia de movimiento de referencia almacenada en `params/motion.npz`. Su relevancia radica en que demuestra el flujo completo de entrenamiento y despliegue de políticas RL para humanoides en simulación y en hardware real, con los metadatos de articulaciones, ganancias PD y layout de observaciones embebidos directamente en el ONNX.
+El modelo se distribuye como un grafo ONNX (`exported/policy.onnx`) que se ejecuta a 50 Hz y recibe un vector de observación de 154 flotantes (comando de movimiento, orientación del ancla, velocidad angular de la base, posiciones y velocidades articulares relativas y última acción), devolviendo 29 acciones de posición articular. Su relevancia es acotada pero concreta: sirve como ejemplo reproducible de extremo a extremo de un pipeline de sim-to-real para el G1, incluyendo los metadatos de despliegue (ganancias PD, pose por defecto, layout de observaciones) embebidos en el propio ONNX.
 
-El repositorio tiene un tamaño de 0,0 GB, 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto de investigación reciente y de nicho, no un modelo ampliamente adoptado.
+El repositorio es muy pequeño (0,0 GB reportados), tiene 13 descargas y 0 likes, y se publicó en diciembre de 2026 bajo licencia Apache 2.0. No incluye información sobre idiomas ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de control (MLP, detalles de capas no disponibles) entrenada con PPO / RSL-RL |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija de 154 flotantes por paso) |
-| Tipos de cuantizacion | no disponible (exportación en ONNX, precisión no especificada) |
-| Idiomas soportados | no aplica (modelo de robótica, sin capacidades lingüísticas) |
+| Arquitectura | Política de control entrenada con PPO (RSL-RL) en mjlab; exportada como grafo ONNX |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (política de control; ventana de observación de 154 flotantes) |
+| Tipos de cuantizacion | No disponible (exportación ONNX; sin cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`exported/policy.onnx`), más YAML de configuración y NPZ de trayectoria |
+| Formato de pesos | ONNX (`exported/policy.onnx`) más ficheros de configuración YAML y `motion.npz` |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena con PPO (Proximal Policy Optimization) mediante la implementación RSL-RL integrada en mjlab, el framework de simulación basado en MuJoCo desarrollado por mujocolab. El entorno de entrenamiento completo y los hiperparámetros de PPO se conservan en `params/env.yaml` y `params/agent.yaml`, lo que permite reproducir el entrenamiento. La tarea `Unitree-G1-HeadBanging` es una tarea de imitación de movimiento (mimic) en la que el agente debe seguir una trayectoria de referencia almacenada en `params/motion.npz`.
+La política se entrenó con PPO usando RSL-RL dentro de mjlab, el framework de simulación de MuJoCo, a través del repositorio `unitree_rl_mjlab`. El objetivo es la tarea `Unitree-G1-HeadBanging`, en la que el robot debe reproducir una trayectoria de referencia almacenada en `params/motion.npz`. El controlador C++ de Unitree reproduce esa misma referencia, por lo que la política y el fichero de movimiento deben desplegarse siempre juntos.
 
-La política opera a 50 Hz y recibe un vector de observación de 154 flotantes compuesto por: `motion_command` (58 valores), `motion_anchor_ori_b` (6 valores), `base_ang_vel` (3 valores), `joint_pos_rel` (29 valores), `joint_vel_rel` (29 valores) y `last_action` (29 valores). La salida son 29 acciones de posición articular, transformadas a objetivos reales mediante `offset + scale * action` con valores por articulación definidos en `params/deploy.yaml`. Los metadatos del ONNX (`metadata_props`) incluyen nombres de articulaciones, ganancias PD, pose por defecto y layout de observaciones, lo que facilita el despliegue en el controlador C++ de Unitree.
+La interfaz es explícita y verificable: la entrada `obs` tiene 154 flotantes en un orden fijo (`motion_command` 58, `motion_anchor_ori_b` 6, `base_ang_vel` 3, `joint_pos_rel` 29, `joint_vel_rel` 29, `last_action` 29) y la salida `actions` son 29 acciones de posición articular, transformadas como `offset + scale * action` con valores por articulación definidos en `params/deploy.yaml`. Los metadatos del ONNX (`metadata_props`) contienen nombres de articulaciones, ganancias PD, pose por defecto y layout de observaciones. La frecuencia de ejecución es de 50 Hz. No se detallan en la información disponible el número de tokens, la composición del dataset ni el uso de RLHF/DPO, que no aplican a este tipo de política.
 
 ## Capacidades
 
-- Control motor de imitación: reproduce la trayectoria de referencia de headbanging sobre el Unitree G1 de 29 DoF.
-- Inferencia en tiempo real a 50 Hz sobre el grafo ONNX exportado.
-- Observaciones propioceptivas: velocidad angular de la base, posiciones y velocidades articulares relativas, orientación del ancla de movimiento y acción previa.
-- Salida de 29 acciones de posición articular con escalado y offset por articulación.
-- Integración con el controlador C++ de Unitree (`g1_ctrl`) mediante `params/deploy.yaml`.
-- Despliegue en simulación con `unitree_mujoco` antes de la transferencia al robot real.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües.
+- Seguimiento de una trayectoria de movimiento de referencia (`params/motion.npz`) para la tarea `Unitree-G1-HeadBanging` en el robot Unitree G1 de 29 DoF.
+- Control de posición articular a 50 Hz con 29 salidas escaladas y desplazadas por articulación.
+- Ejecución en simulación mediante `unitree_mujoco` y despliegue en el robot real mediante el controlador C++ `g1_ctrl` de `unitree_rl_mjlab`.
+- Autodescripción de la interfaz: el ONNX incluye metadatos con nombres de articulaciones, ganancias PD, pose por defecto y layout de observaciones.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, capacidades de agente ni soporte multilingüe.
 
 ## Casos de uso
 
-- Validación de pipelines de RL para humanoides: sirve como ejemplo reproducible de entrenamiento PPO con mjlab y exportación a ONNX, útil para equipos que quieran replicar el flujo con otras tareas.
-- Investigación en imitación de movimiento: la política y su trayectoria `motion.npz` permiten estudiar el seguimiento de referencias en un humanoide de 29 DoF en simulación.
-- Pruebas de despliegue sim-to-real: el flujo documentado (unitree_mujoco → `g1_ctrl --network`) permite validar la transferencia de políticas antes de ejecutarlas en hardware.
-- Benchmarking de controladores: al estar los metadatos de PD gains y layout de observaciones embebidos en el ONNX, se puede comparar el rendimiento de esta política frente a otras en el mismo robot.
-- Demostraciones y divulgación robótica: la tarea de headbanging es visualmente reconocible y adecuada para vídeos de demostración del Unitree G1.
-- Base para fine-tuning o transferencia: el entorno y los hiperparámetros completos permiten reentrenar o adaptar la política a tareas de imitación similares.
+- Validación en simulación antes de hardware real: cargar `policy.onnx` y `motion.npz` en `unitree_mujoco` para verificar que el G1 reproduce la trayectoria de headbanging sin caídas antes de tocar el robot físico.
+- Demostración de sim-to-real en el G1: desplegar la política con `g1_ctrl --network <interfaz>` sobre el robot real tras superar la validación en simulación, usando `params/deploy.yaml` como configuración del controlador.
+- Punto de partida para entrenar políticas propias: reutilizar `params/env.yaml` y `params/agent.yaml` como plantilla de entorno y ajustes PPO en `unitree_rl_mjlab` para otras tareas de imitación de movimiento.
+- Integración en pipelines de investigación de RL robótico: comparar curvas de recompensa y comportamiento de esta política frente a otras entrenadas con el mismo framework y el mismo robot.
+- Pruebas de reproducción de referencia de movimiento: usar el par política + `motion.npz` para estudiar cómo el controlador C++ sincroniza la reproducción de la trayectoria con las acciones de la política.
+- Benchmark interno de controladores: medir latencia y estabilidad del bucle a 50 Hz en distintas máquinas y redes (loopback en simulación, Ethernet en el robot) para dimensionar el hardware de control.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo es una política ONNX de tamaño muy reducido (el repositorio completo ocupa 0,0 GB), por lo que la inferencia no requiere GPU dedicada.
-- La inferencia a 50 Hz puede ejecutarse en CPU en el propio controlador del robot o en un PC de desarrollo.
-- GPU recomendadas: no aplica para inferencia; para reentrenar con mjlab se recomienda una GPU con soporte CUDA (modelo concreto no disponible).
-- Cabe en cualquier GPU consumer y en CPU; no hay requisitos de VRAM relevantes.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime), controlador C++ de Unitree (`g1_ctrl`) y simulación con `unitree_mujoco`.
-- Latencia y throughput: la política está diseñada para ejecutarse a 50 Hz (20 ms por paso); no se han publicado mediciones de latencia real.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB y la política es un ONNX pequeño, por lo que la inferencia es viable en CPU.
+- GPU recomendadas: no disponibles; al ser una política de control a 50 Hz, no requiere GPU dedicada.
+- Cabe en cualquier GPU de consumo y en CPU; no se especifican modelos concretos.
+- Opciones de despliegue: `unitree_mujoco` para simulación y el controlador C++ `g1_ctrl` de `unitree_rl_mjlab` (requiere `unitree_sdk2` y compilación con CMake) para el robot real.
+- Latencia y throughput: no disponibles; la política se ejecuta a 50 Hz según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Robot | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| unitree-g1-29dof-headbanging | Política RL (ONNX) | Unitree G1 29 DoF | 154 flotantes por paso, 50 Hz | Apache 2.0 | Hugging Face |
-| Políticas de `unitree_rl_mjlab` | Políticas RL | Unitree G1 | Depende de la tarea | Según repositorio | GitHub |
-| Políticas de `unitree_rl_gym` | Políticas RL | Unitree G1 / Go2 | Depende de la tarea | Según repositorio | GitHub |
-
-No se dispone de datos de rendimiento comparativo entre estas políticas en la información proporcionada.
+No disponible. La información proporcionada no incluye políticas comparables del mismo robot o tarea.
 
 ## Limitaciones y advertencias
 
-- La política está especializada en una única tarea (`Unitree-G1-HeadBanging`) y no generaliza a otras tareas sin reentrenamiento.
-- Requiere que `params/motion.npz` y `exported/policy.onnx` se mantengan juntos; el controlador reproduce la trayectoria de referencia y sin ella la política no funciona correctamente.
-- Está diseñada específicamente para el Unitree G1 de 29 DoF; no es portable a otros robots sin adaptar observaciones, acciones y ganancias PD.
-- Debe probarse en simulación con `unitree_mujoco` antes de ejecutarse en el robot real; no se documentan garantías de seguridad para despliegue físico.
-- No se han publicado métricas de rendimiento, tasas de éxito ni comparativas, lo que dificulta evaluar su calidad frente a alternativas.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni mantenimiento.
-- No es un modelo de lenguaje: no tiene capacidades de texto, visión, audio ni multilingües.
+- La política está acoplada a `params/motion.npz`: si se despliega sin ese fichero o con otro distinto, el controlador no reproduce la trayectoria esperada.
+- Está especializada en una única tarea (`Unitree-G1-HeadBanging`) y un único robot (Unitree G1 de 29 DoF); no es transferible sin reentrenamiento.
+- No se han publicado métricas de rendimiento, tasas de éxito ni robustez ante perturbaciones.
+- El repositorio tiene un uso muy bajo (13 descargas, 0 likes) y no hay evidencia de validación en robot real por parte de terceros.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre el uso en hardware físico; conviene revisar los términos de Unitree para el despliegue en el robot.
+- La información disponible no detalla sesgos, riesgos de alucinación ni limitaciones de idioma porque no aplican a una política de control.
 
 ## Enlaces
 

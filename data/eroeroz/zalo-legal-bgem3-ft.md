@@ -2,100 +2,100 @@
 
 ## Resumen
 
-zalo-legal-bgem3-ft es un modelo de embeddings de frases (sentence-transformers) especializado en recuperación de texto legal en vietnamita. Lo desarrolla el usuario EroEroz como parte de un proyecto capstone (FA26AI48) y se construye mediante fine-tuning del backbone BAAI/bge-m3, un transformer denso de aproximadamente 568 millones de parámetros que produce vectores de 1024 dimensiones. El objetivo es mejorar la recuperación de artículos legales relevantes a partir de consultas en lenguaje natural, una tarea crítica en sistemas de asistencia jurídica y búsqueda documental.
+`zalo-legal-bgem3-ft` es un modelo de embeddings de frases (sentence-transformers) obtenido por ajuste fino de `BAAI/bge-m3` sobre el conjunto de entrenamiento de la tarea Zalo AI 2021 Legal Text Retrieval, orientado a recuperación de información legal en vietnamita. Lo publica el usuario EroEroz como modelo de control (RQ2) de un proyecto capstone (FA26AI48), compartiendo backbone con `AITeamVN/Vietnamese_Embedding`.
 
-El ajuste se realiza sobre el split de entrenamiento del dataset Zalo AI 2021 Legal Text Retrieval, con un corpus de 61.425 artículos y particiones article-disjoint (2.153 preguntas de entrenamiento, 240 de desarrollo y 788 de test). La innovación principal es el uso de CachedMultipleNegativesRankingLoss con negativos duros generados por BM25 y por el propio modelo base, lo que permite refinar la representación semántica sin prefijos de instrucción y con una longitud máxima de secuencia de 512 tokens.
-
-Es relevante ahora porque demuestra que un fine-tuning ligero y reproducible sobre bge-m3 puede mejorar sustancialmente la recuperación legal en un idioma de recursos medios como el vietnamita. No obstante, el modelo base AITeamVN/Vietnamese_Embedding obtiene mejores resultados en el conjunto de desarrollo, por lo que este modelo debe considerarse un control experimental más que un estado del arte.
+El modelo conserva la arquitectura de `bge-m3` (~568 millones de parámetros, embeddings densos de 1024 dimensiones) y se distribuye en tres carpetas, una por semilla (`s42/`, `s43/`, `s44/`), con pesos en FP16. Su relevancia es acotada: es un artefacto de investigación reproducible que documenta un protocolo de ajuste fino con negativos duros y evalúa nDCG@10 frente al modelo base, aunque sus resultados quedan por debajo de `AITeamVN/Vietnamese_Embedding`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (encoder) basado en BAAI/bge-m3, solo cabeza densa |
+| Arquitectura | Transformer encoder (backbone de `BAAI/bge-m3`), cabeza densa de embeddings |
 | Parametros totales | ~568 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (max_seq_length configurado) |
-| Tipos de cuantizacion | no disponible (pesos en FP16 en el repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud máxima configurada en el ajuste fino) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP16) |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16) |
+| Formato de pesos | safetensors (FP16), estructura de sentence-transformers |
+| Dimension de embedding | 1024 |
+| Pipeline | sentence-similarity |
+| Tamano del repositorio | 3,4 GB |
+| Modelo base | BAAI/bge-m3 (revision 5617a9f61b028005a4858fdac845db406aefb181) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone de BAAI/bge-m3 (revisión 5617a9f61b028005a4858fdac845db406aefb181), un encoder transformer denso de aproximadamente 568 millones de parámetros que genera embeddings de 1024 dimensiones. En este fine-tuning se utiliza únicamente la cabeza densa, sin las cabezas multi-vector ni sparse de bge-m3. El entrenamiento se realiza con la pérdida CachedMultipleNegativesRankingLoss sobre tripletas (pregunta, artículo gold, 4 negativos duros). Los negativos se seleccionan combinando BM25 y los 50 mejores resultados del modelo base, con un margen de 0,95 veces el coseno del gold y excluyendo copias de texto idénticas al gold.
+El modelo parte de `BAAI/bge-m3` y utiliza únicamente la cabeza densa (dense head only), descartando las salidas multi-vector y sparse del modelo original. El ajuste fino se realizó sobre la partición de entrenamiento del dataset Zalo Legal (copia de GreenNode, revisión 12d76d4d), con un corpus de 61.425 artículos y 2.153 preguntas de entrenamiento, 240 de desarrollo y 788 de test, con separación por artículos (article-disjoint).
 
-Los datos provienen del dataset Zalo Legal (copia de GreenNode, revisión 12d76d4d), con un corpus de 61.425 artículos y particiones article-disjoint: 2.153 preguntas de entrenamiento, 240 de desarrollo y 788 de test. Se emplea learning rate 2e-5 (grid {1e-5, 2e-5}), batch global 64, warmup del 10%, longitud máxima 512, precisión fp16 y early stopping sobre nDCG@10 en desarrollo (paciencia 1, máximo 5 épocas). Se publican tres semillas (s42, s43, s44) con la época elegida para cada una (s42 época 1; s43 y s44 época 2). No se menciona uso de RLHF ni DPO.
+La función de pérdida es `CachedMultipleNegativesRankingLoss` sobre tuplas (pregunta, artículo correcto, 4 negativos duros). Los negativos duros se generaron combinando BM25 y el top-50 del modelo base, con un margen de 0,95 veces el coseno del artículo correcto y excluyendo copias de texto idéntico al artículo correcto. Se usó learning rate 2e-5 (rejilla {1e-5, 2e-5}), batch global de 64, warmup del 10 %, longitud máxima de 512 tokens, precisión FP16 y parada temprana sobre nDCG@10 de desarrollo (paciencia 1, máximo 5 épocas). La época elegida fue la 1 para s42 y la 2 para s43 y s44. No se menciona uso de RLHF, DPO ni datos adicionales fuera de este conjunto.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica y recuperación de información.
-- Búsqueda y ranking de artículos legales en vietnamita a partir de consultas en lenguaje natural.
-- Recuperación densa (dense retrieval) sin necesidad de prefijos de instrucción.
-- Soporte de similitud coseno entre consultas y documentos de hasta 512 tokens.
-- Integración con la librería sentence-transformers y con endpoints compatibles.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento extendido.
-- Capacidad multilingüe limitada al vietnamita según la model card.
+- Generación de embeddings densos de 1024 dimensiones para similitud semántica entre frases.
+- Recuperación de artículos legales vietnamitas a partir de preguntas en lenguaje natural (retrieval denso).
+- Búsqueda semántica sobre corpus legales de hasta 61.425 artículos.
+- Similitud de frases (pipeline `sentence-similarity`).
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
+- Capacidad multilingüe limitada al vietnamita según la model card, aunque el backbone `bge-m3` es multilingüe por origen.
+- No dispone de modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Búsqueda jurídica interna: indexar el corpus de 61.425 artículos legales y recuperar los más relevantes para una consulta de un abogado, usando similitud coseno sobre embeddings de 1024 dimensiones con ventana de 512 tokens.
-- Asistencia a la ciudadanía: construir un motor de preguntas frecuentes legales que devuelva artículos concretos ante consultas en vietnamita, aprovechando el ajuste sobre el dataset Zalo Legal.
-- Sistemas RAG (retrieval-augmented generation): usar el modelo como recuperador denso en un pipeline que alimente a un LLM generador con los artículos legales pertinentes, reduciendo alucinaciones al anclar la respuesta en texto normativo.
-- Deduplicación y agrupación de documentos legales: calcular embeddings de fragmentos de 512 tokens para detectar artículos o cláusulas duplicadas o semánticamente equivalentes.
-- Evaluación comparativa de retrievers: emplear las tres semillas publicadas (s42, s43, s44) como línea base reproducible en experimentos de recuperación legal en vietnamita.
-- Clasificación y enrutamiento de consultas: usar la similitud entre una consulta y un conjunto de artículos de referencia para dirigir la consulta al área legal correspondiente.
-- Búsqueda semántica en portales gubernamentales: desplegar el modelo en un servicio de búsqueda que devuelva normativa relevante sin depender de coincidencia exacta de palabras clave.
+- Búsqueda semántica en portales legales vietnamitas: indexar los 61.425 artículos del corpus y recuperar los más relevantes ante una consulta de un ciudadano o abogado, usando la similitud coseno de los embeddings de 1024 dimensiones.
+- Asistencia a la recuperación aumentada (RAG) sobre normativa: generar embeddings de fragmentos legales para que un LLM posterior responda con citas verificables, aprovechando que el modelo fue ajustado específicamente con pares pregunta-artículo.
+- Sistemas de preguntas frecuentes legales: emparejar preguntas de usuarios con respuestas o artículos preexistentes mediante similitud semántica, sin necesidad de un modelo generativo.
+- Detección de duplicados y clustering de documentos legales: agrupar artículos o consultas con contenido semánticamente equivalente para depurar bases documentales.
+- Evaluación comparativa de modelos de embeddings: servir como modelo de control reproducible (tres semillas) en experimentos de retrieval legal, dado que el protocolo y los resultados están documentados.
+- Filtrado previo en pipelines de compliance: reducir el conjunto de artículos candidatos antes de un análisis más costoso, usando el modelo como primera etapa de recuperación.
+- Prototipado académico: base para trabajos que necesiten un embedding legal vietnamita con licencia MIT y trazabilidad completa del ajuste fino.
 
 ## Benchmarks y rendimiento
 
-Resultados de recuperación densa medidos con nDCG@10 en el split de desarrollo (240 preguntas):
+Resultados de nDCG@10 en recuperación densa, según la model card:
 
-| Modelo | dev nDCG@10 | test nDCG@10 |
+| Modelo | dev (240) | test (788) |
 |---|---|---|
-| zalo-legal-bgem3-ft s42 | 0,7387 | pendiente |
-| zalo-legal-bgem3-ft s43 | 0,7379 | pendiente |
-| zalo-legal-bgem3-ft s44 | 0,7401 | pendiente |
-| BAAI/bge-m3 (base) | 0,6569 | pendiente |
-| AITeamVN/Vietnamese_Embedding (base) | 0,7828 | pendiente |
+| zalo-legal-bgem3-ft s42 | 0,7387 | 0,7686 |
+| zalo-legal-bgem3-ft s43 | 0,7379 | 0,7491 |
+| zalo-legal-bgem3-ft s44 | 0,7401 | 0,7741 |
+| BAAI/bge-m3 (base) | 0,6569 | 0,7122 |
+| AITeamVN/Vietnamese_Embedding (base) | 0,7828 | 0,8320 |
 
-El fine-tuning mejora al modelo base bge-m3 en aproximadamente 8 puntos de nDCG@10 en desarrollo, pero queda por debajo de AITeamVN/Vietnamese_Embedding (0,7828). No se han publicado resultados en el split de test ni benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+El ajuste fino mejora al modelo base `bge-m3` entre 0,03 y 0,06 puntos de nDCG@10, pero queda por debajo de `AITeamVN/Vietnamese_Embedding` en ambas particiones, pese a compartir backbone.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,2 GB solo para pesos (568 M de parámetros), más overhead de activaciones y tokenizador; en la práctica se recomienda al menos 2-3 GB.
-- GPU recomendadas: NVIDIA A100, H100 o L4 para despliegues de alto throughput; RTX 4090, RTX 3090 o RTX 4080 para desarrollo y servicio de baja concurrencia.
-- Cabe en GPUs de consumo: sí, en tarjetas con 4 GB o más de VRAM en FP16; también puede ejecutarse en CPU para volúmenes bajos.
-- Opciones de despliegue: sentence-transformers (nativo), vLLM con soporte de embeddings, Text Embeddings Inference (TEI), FastAPI con sentence-transformers, y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerá del hardware y del tamaño del lote.
+- VRAM estimada para inferencia en FP16: aproximadamente 1,1-1,2 GB para los pesos (~568 M de parámetros), más el overhead de activaciones y del tokenizador; en la práctica, entre 2 y 4 GB según el tamaño de batch.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes, aunque el modelo no aprovecha GPUs de gran capacidad.
+- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060, RTX 4070 o superiores.
+- Opciones de despliegue: `sentence-transformers` (librería nativa), `huggingface_hub` con `snapshot_download` filtrando por carpeta (`s42/*`), y servidores de embeddings compatibles con endpoints de Hugging Face; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | dev nDCG@10 (Zalo Legal) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | nDCG@10 test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zalo-legal-bgem3-ft | ~568 M | 512 | 0,7387-0,7401 | MIT | Hugging Face (repo propio) |
-| BAAI/bge-m3 (base) | ~568 M | 8192 (nativo) | 0,6569 | MIT | Hugging Face |
-| AITeamVN/Vietnamese_Embedding | no disponible | no disponible | 0,7828 | no disponible | Hugging Face |
+| zalo-legal-bgem3-ft | ~568 M | 512 | 0,7686 (s42) / 0,7741 (s44) | MIT | Hugging Face |
+| BAAI/bge-m3 | ~568 M | 8192 (según modelo original) | 0,7122 | MIT | Hugging Face |
+| AITeamVN/Vietnamese_Embedding | no disponible | no disponible | 0,8320 | no disponible | Hugging Face |
 
-El modelo comparte backbone con bge-m3, por lo que su ventaja es el ajuste específico al dominio legal vietnamita. Frente a AITeamVN/Vietnamese_Embedding, el modelo ajustado queda por debajo en el conjunto de desarrollo, aunque este último no está especializado exclusivamente en el corpus legal. La comparación en el split de test está pendiente para los tres modelos.
+El modelo ajustado supera al base `bge-m3` en la tarea legal vietnamita, pero `AITeamVN/Vietnamese_Embedding` obtiene mejores resultados con el mismo backbone.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en vietnamita; su rendimiento en otros idiomas no está validado y probablemente sea deficiente.
-- La ventana de contexto efectiva es de 512 tokens, inferior a la longitud nativa de bge-m3 (hasta 8192), lo que limita la recuperación de documentos largos sin fragmentación.
-- Solo se utiliza la cabeza densa; no se aprovechan las capacidades multi-vector ni sparse del modelo base.
-- Los resultados en el split de test están pendientes, por lo que la generalización no está confirmada.
-- El modelo no supera a AITeamVN/Vietnamese_Embedding en desarrollo; debe tratarse como un control experimental, no como estado del arte.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero la recuperación puede devolver artículos irrelevantes si la consulta está fuera del dominio legal del corpus.
-- Sesgos conocidos: no documentados en la información disponible; el corpus Zalo Legal puede reflejar sesgos de la normativa vietnamita.
-- Licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del dataset de entrenamiento (Zalo AI 2021) para usos derivados.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria.
+- Rendimiento inferior a `AITeamVN/Vietnamese_Embedding` en dev y test, por lo que no es la mejor opción para producción si ese modelo está disponible.
+- Longitud de contexto limitada a 512 tokens, insuficiente para artículos legales extensos si no se fragmentan.
+- Entrenado exclusivamente con datos legales vietnamitas de Zalo AI 2021; el rendimiento fuera de ese dominio o idioma no está documentado.
+- Riesgo de alucinación no aplica directamente (no es generativo), pero sí de recuperar artículos incorrectos o desactualizados si el corpus cambia.
+- El modelo se publica como artefacto de investigación (modelo de control RQ2 de un capstone); no hay evidencia de validación en producción.
+- No se documentan sesgos conocidos ni evaluaciones de robustez.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del dataset Zalo Legal subyacente.
+- El repositorio pesa 3,4 GB por incluir tres carpetas de semillas; conviene descargar solo una (`s42/*`, `s43/*` o `s44/*`).
+- No se especifican prefijos de consulta; la model card indica explícitamente "no prefixes".
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EroEroz/zalo-legal-bgem3-ft
-- Modelo base BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
-- Modelo de comparación AITeamVN/Vietnamese_Embedding: https://huggingface.co/AITeamVN/Vietnamese_Embedding
-- Dataset Zalo AI 2021 Legal Text Retrieval (copia GreenNode): no disponible enlace directo en la información proporcionada
-- Repositorio de código y protocolo (rama huy/zalo-rq2-embedding, artifacts/zalo-legal/rq2/): no disponible enlace directo en la información proporcionada
+- Modelo base: https://huggingface.co/BAAI/bge-m3
+- Modelo comparable: https://huggingface.co/AITeamVN/Vietnamese_Embedding
+- Código y protocolo: rama `huy/zalo-rq2-embedding`, carpeta `artifacts/zalo-legal/rq2/` en el repositorio del equipo (no se proporciona URL directa).

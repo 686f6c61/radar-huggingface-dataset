@@ -2,76 +2,80 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `AI-KSK/ksk-video-201-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita y los fotogramas de archivo del episodio 201 de la serie AI-KSK, titulado "Running OpenClaw against a local Ollama model: what to check before you download 20 GB". El autor, AI-KSK, publica aquí las notas del episodio, los enlaces al vídeo y los puntos de fallo encontrados durante la prueba, sin redistribuir pesos ni grafos ejecutables de ComfyUI.
+`AI-KSK/ksk-video-201-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentacion que acompania al episodio 201 de la serie AI-KSK, titulado "Running OpenClaw against a local Ollama model: what to check before you download 20 GB". El repositorio recoge las notas escritas, los enlaces y los fotogramas supervivientes de una prueba realizada con un stack abierto de video e imagen basado en ComfyUI y nodos personalizados de terceros.
 
-El propósito del repositorio es servir de acompañamiento escrito a un tutorial en vídeo sobre cómo ejecutar OpenClaw contra un modelo local servido con Ollama, documentando la pila utilizada, el cableado del pipeline y los problemas encontrados. No se trata, por tanto, de un modelo con arquitectura, parámetros o contexto propios, sino de material de referencia para desarrolladores que quieran reproducir el flujo mostrado en el vídeo.
+El autor (AI-KSK) declara explicitamente que no ha entrenado ningun modelo, no redistribuye pesos y no reclama autoria sobre las herramientas empleadas. Lo que aporta el repositorio es el registro del proceso: que stack se uso, como se cableo el pipeline y donde dejo de funcionar. No se incluye ningun grafo de ComfyUI ejecutable.
 
-La relevancia actual del repositorio es limitada desde el punto de vista de evaluación de modelos: no aporta pesos, no publica benchmarks y no declara capacidades de inferencia. Su utilidad es documental, como guía de reproducción de un caso concreto con ComfyUI y Ollama.
+Su relevancia es documental: sirve como cuaderno de bitacora para quien quiera reproducir el flujo mostrado en el video, con la advertencia de que las versiones de nodos y modelos derivan con el tiempo y que cualquier resultado depende del hardware empleado. No contiene pesos, arquitectura ni parametros de ningun modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: el repositorio no contiene un modelo entrenado |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles y chino (idiomas de la documentacion del repositorio) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (idiomas de la documentacion) |
 | Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | No aplica: no se distribuyen pesos |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo ni proceso de entrenamiento asociado a este repositorio. El contenido se limita a notas del episodio, un fichero `episode.json` con anclas legibles por máquina (vídeo, companion en DEV.to y serie) y fotogramas estáticos. El autor indica explícitamente que no ha entrenado los modelos utilizados, no redistribuye sus pesos y no reclama autoría sobre ellos.
+El repositorio no describe ninguna arquitectura de red neuronal ni proceso de entrenamiento propio. Se trata de un paquete de documentacion que acompana a un episodio en video sobre el uso de OpenClaw contra un modelo local servido con Ollama, dentro de un stack de generacion de video e imagen con ComfyUI y nodos personalizados de terceros. El autor indica que los modelos y nodos empleados son liberaciones de terceros bajo sus propios terminos y que el repositorio no redistribuye pesos ni hace reclamacion de autoria sobre ellos.
 
-La pila técnica descrita en el episodio combina OpenClaw, Ollama y ComfyUI con nodos personalizados de terceros. El repositorio no incluye el grafo de ComfyUI ni los checkpoints; el autor remite al vídeo para ver la construcción nodo a nodo y advierte de que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
+Los unicos activos del repositorio son `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por maquina: video, companero en DEV y serie). No hay grafo de ComfyUI, no hay checkpoints embebidos y no se publican nombres de ficheros de pesos, precisamente porque no se incluye ningun grafo.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo con OpenClaw contra un modelo local servido con Ollama.
-- Registro de los puntos de fallo y de los ajustes utilizados durante la prueba.
-- Publicación de fotogramas estáticos y enlaces al vídeo y al companion escrito.
-- No incluye capacidades de generación de texto, código, visión, tool calling ni agentes, porque no contiene un modelo.
-- No incluye grafo ejecutable de ComfyUI ni entradas o salidas declaradas.
+- Documentacion del episodio: registra el brief ejecutado, el stack nombrado en el titulo y los puntos donde fallo.
+- Enlaces a recursos externos: video en Bilibili (en chino) y articulo companero en DEV.to.
+- Anclas legibles por maquina en `episode.json` para enlazar video, articulo y serie.
+- Fotogramas supervivientes de la ejecucion (contenido redistribuible).
+- No ofrece generacion de texto, codigo, vision, tool calling, agentes ni ninguna capacidad de inferencia: no es un modelo.
+- No incluye grafo ejecutable de ComfyUI ni instrucciones de instalacion de dependencias.
 
 ## Casos de uso
 
-- Reproducción de un tutorial: un desarrollador puede seguir el vídeo de Bilibili y usar el README como guía de lectura para reconstruir el flujo con OpenClaw, Ollama y ComfyUI en su propia instalación.
-- Diagnóstico de fallos en pipelines locales: las notas de problemas conocidos sirven como atajos para identificar errores habituales al conectar OpenClaw con un modelo servido por Ollama.
-- Evaluación previa a la descarga de modelos grandes: el episodio aborda qué comprobar antes de descargar 20 GB, por lo que el repositorio puede usarse como lista de verificación previa.
-- Referencia para documentación de series técnicas: el formato de notas más `episode.json` con anclas legibles por máquina puede servir de plantilla para otros episodios.
-- Archivo de fotogramas: los fotogramas publicados permiten revisar visualmente configuraciones y estados intermedios sin tener que reproducir el vídeo completo.
-- Punto de partida para comparar versiones: al advertir el autor sobre la deriva de versiones, el repositorio sirve para registrar con qué versiones se hizo la prueba y contrastar con instalaciones posteriores.
+- Seguimiento del episodio 201: leer el brief y el registro de fallos antes de ver el video, para saber que se intento y donde se rompio el pipeline.
+- Reproduccion parcial del flujo: usar las notas como guia para reconstruir en una instancia propia de ComfyUI los nodos mostrados en el walkthrough, ajustando rutas de modelos y versiones de nodos.
+- Diagnostico de deriva de versiones: consultar los puntos de fallo documentados cuando un rebuild se comporta distinto al video, asumiendo la deriva de versiones como explicacion por defecto.
+- Referencia para evaluar el coste de descargar un modelo local de ~20 GB antes de hacerlo, tal como sugiere el titulo del episodio.
+- Punto de entrada a la serie AI-KSK: `episode.json` enlaza video, articulo companero y serie para navegar entre episodios.
+- Material de estudio sobre pipelines de video con ComfyUI: los fotogramas y notas sirven como referencia visual del stack empleado.
+- Base para comparar configuraciones de hardware: el autor advierte que los resultados dependen de GPU, resolucion, pasos y offload, por lo que las notas sirven para fijar parametros reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no publica ninguna medición de tiempo de pared porque el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload, y que un número sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica ningun benchmark de tiempo real con el repositorio, porque el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y un numero sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM para este repositorio, ya que no contiene un modelo ni un grafo ejecutable.
-- El episodio menciona la descarga de aproximadamente 20 GB de pesos de un modelo local servido con Ollama, pero no detalla el modelo concreto ni su cuantización.
-- No se indican GPU recomendadas ni si el flujo cabe en GPU de consumo.
-- Opciones de despliegue mencionadas en el episodio: Ollama para el modelo local y ComfyUI con nodos personalizados para el pipeline de vídeo e imagen.
-- No se publican latencias ni throughput estimados.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene modelo ni grafo).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el episodio emplea Ollama para servir un modelo local y ComfyUI con nodos personalizados para el stack de video e imagen; el repositorio en si no se despliega.
+- Latencia y throughput estimados: no disponibles; el autor remite al walkthrough para los resultados de la ejecucion grabada.
+- Nota practica: el titulo del episodio alude a una descarga de ~20 GB, lo que sugiere un modelo local de ese orden de magnitud, pero el repositorio no confirma que modelo concreto se uso.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, por lo que no procede compararlo con alternativas de la misma categoría. Como material documental, su comparación natural serían otros repositorios de notas de episodios de la serie AI-KSK, para los que no se proporcionan datos en la información disponible.
+No disponible. El repositorio no es un modelo y no existe una categoria de "modelos similares" aplicable; su equivalente serian otros cuadernos de bitacora de episodios de la serie AI-KSK o repositorios de notas de walkthroughs de ComfyUI, para los que no se dispone de datos comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no distribuye ningún grafo ejecutable, por lo que no puede ejecutarse ni compararse con una instalación local.
-- Todo lo mostrado en el vídeo depende del hardware y de las versiones concretas utilizadas.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
-- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas), no los modelos y herramientas de terceros discutidos, que se rigen por sus propios términos.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; debe tratarse como contenido promocional.
-- No hay información sobre sesgos, alucinación ni limitaciones de idioma porque no hay modelo.
+- No es un modelo: no contiene pesos, arquitectura ni capacidad de inferencia; no debe tratarse como tal en pipelines.
+- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar con una instalacion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la explicacion por defecto ante diferencias de comportamiento.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- La licencia Apache-2.0 cubre los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son liberaciones de terceros bajo sus propios terminos y el autor no redistribuye pesos ni reclama autoria sobre ellos.
+- El repositorio incluye un bloque promocional con enlace de afiliado a una plataforma de API (88API) y un aviso de comision; debe considerarse contenido comercial y no parte tecnica de la ficha.
+- No se han publicado benchmarks ni mediciones de rendimiento propias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-201-comfyui-workflows
-- Vídeo en Bilibili (en chino): https://www.bilibili.com/video/BV1WPWWZAEJB/
-- Companion escrito en DEV.to: https://dev.to/ai-ksk/running-openclaw-against-a-local-ollama-model-what-to-check-before-you-download-20-gb-17kn
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-201-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1WpwwzAEJb/
+- Articulo companero en DEV.to: https://dev.to/ai-ksk/running-openclaw-against-a-local-ollama-model-what-to-check-before-you-download-20-gb-17kn
+- Plataforma promocionada (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

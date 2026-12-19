@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "quynhphuong1209/motionbert-stgcn-cross-topology-selective-fusion-3d",
+  "slug": "quynhphuong1209-motionbert-stgcn-cross-topology-selective-fusion-3d",
+  "author": "quynhphuong1209",
+  "url": "https://huggingface.co/quynhphuong1209/motionbert-stgcn-cross-topology-selective-fusion-3d",
+  "created_at": "2026-12-19T11:59:20.000Z",
+  "updated_at": "2026-12-19T17:26:48.000Z",
+  "license": "mixed-see-model-card",
+  "license_family": "unknown",
+  "pipeline_tag": "video-classification",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "computer-vision",
+    "3d-computer-vision",
+    "deep-learning",
+    "pose-estimation",
+    "skeleton-based-action-recognition",
+    "motionbert",
+    "dstformer",
+    "st-gcn",
+    "pyskl",
+    "conformal-prediction",
+    "selective-prediction",
+    "physiotherapy",
+    "shoulder",
+    "research-only",
+    "video-classification",
+    "en",
+    "base_model:walterzhu/MotionBERT",
+    "base_model:adapter:walterzhu/MotionBERT",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17395396,
+  "storage_human": "17 MB",
+  "context_length": null,
+  "base_model": "walterzhu/MotionBERT",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
+      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
+      "metric": "Gated Fusion Mean Fold LOPO Balanced Accuracy (%)",
+      "value": 61.31
+    },
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
+      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
+      "metric": "Gated Fusion Accuracy @ 100% Coverage (%)",
+      "value": 80.19
+    },
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
+      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
+      "metric": "Selective Fusion Accuracy @ 80% Coverage (%)",
+      "value": 86.67
+    },
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
+      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
+      "metric": "Selective Fusion Accuracy @ 75% Coverage (%)",
+      "value": 87.64
+    },
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
+      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
+      "metric": "Gated Fusion Macro-F1",
+      "value": 0.6103
+    }
+  ],
+  "sources": []
+}

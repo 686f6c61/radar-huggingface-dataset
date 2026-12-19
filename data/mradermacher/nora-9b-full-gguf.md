@@ -2,48 +2,48 @@
 
 ## Resumen
 
-NORA-9B-Full-GGUF es la version cuantizada en formato GGUF del modelo NORA-9B-Full, publicado originalmente por el usuario biass en Hugging Face. La cuantizacion la realiza mradermacher, un conocido generador de quants GGUF para llama.cpp y ecosistemas compatibles. El modelo tiene 8.953.803.264 parametros (aproximadamente 9 mil millones) y esta orientado a conversacion, con soporte declarado para italiano e ingles.
+NORA-9B-Full-GGUF es la version cuantizada en formato GGUF del modelo base biass/NORA-9B-Full, un modelo de lenguaje conversacional de aproximadamente 8.950 millones de parametros con soporte para italiano e ingles. La cuantizacion ha sido realizada por mradermacher, un conocido creador de quants en el ecosistema Hugging Face, y se distribuye bajo licencia Apache 2.0.
 
-El repositorio ofrece cuantizaciones estaticas en multiples precisiones (Q2_K hasta f16), lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp, Ollama o cualquier runtime compatible con GGUF. La licencia es Apache 2.0, lo que facilita su uso comercial sin restricciones adicionales.
+El modelo esta orientado a tareas conversacionales y se publica con el tag "conversational", lo que sugiere un ajuste especifico para dialogos multi-turno. Al estar disponible en formato GGUF, puede ejecutarse localmente con herramientas como llama.cpp u Ollama, lo que lo hace accesible para despliegues en hardware de consumo sin necesidad de GPUs de datacenter.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo conversacional de ~9B en local con requisitos de VRAM moderados, aunque la informacion tecnica disponible sobre el modelo base es muy limitada: no se publican detalles de arquitectura, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
+La relevancia de esta ficha radica en que permite evaluar rapidamente si el modelo encaja en un caso de uso concreto: es un modelo de 9B con licencia permisiva, bilingue italiano-ingles y con una amplia gama de cuantizaciones (desde Q2_K hasta f16), lo que facilita su integracion en entornos con restricciones de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (no se detalla variante en la informacion disponible) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
-| Idiomas soportados | italiano (it), ingles (en) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Italiano (it), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); modelo base en formato Hugging Face/transformers |
+| Formato de pesos | GGUF (cuantizaciones estaticas derivadas de safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base (biass/NORA-9B-Full) en la documentacion proporcionada. Los metadatos indican que el modelo base se distribuye en formato transformers y que la version GGUF se genera mediante conversion desde ese formato. El numero de parametros (~8,95B) es consistente con un transformer denso de tamano 9B, pero no se confirma tipo de atencion, numero de capas, dimensiones ocultas ni si emplea tecnicas como GQA o atencion lineal.
+La informacion disponible no detalla la arquitectura interna del modelo base biass/NORA-9B-Full mas alla de que se trata de un transformer de aproximadamente 8,95B de parametros. No se especifican datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La unica informacion disponible sobre el entrenamiento es la orientacion conversacional y el soporte de italiano e ingles declarados en los tags.
+El proceso de cuantizacion realizado por mradermacher genera cuantizaciones estaticas (no ponderadas/imatrix) a partir del modelo base en formato Hugging Face. El autor indica que las cuantizaciones ponderadas o con imatrix no estan disponibles en el momento de la publicacion, aunque podrian solicitarse mediante una discusion en la comunidad del repositorio.
 
 ## Capacidades
 
 - Generacion de texto conversacional en italiano e ingles.
-- Soporte de conversaciones multi-turno (etiqueta "conversational" en los tags).
+- Dialogo multi-turno, segun el tag "conversational" del modelo.
+- No se documentan capacidades de razonamiento avanzado, codigo o matematicas en la informacion disponible.
 - No se documenta soporte de tool calling o function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de vision, audio ni modo de razonamiento explicito (thinking mode).
-- Capacidades multilingues limitadas a los idiomas declarados: italiano e ingles.
+- No se documentan capacidades de vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Asistente conversacional en italiano para atencion al cliente: el modelo puede gestionar dialogos multi-turno en italiano, su idioma principal declarado, integrándose en un backend con llama.cpp o Ollama para respuestas locales sin dependencia de APIs externas.
-- Generacion de texto en ingles para prototipado rapido: al estar cuantizado en GGUF, permite iterar sobre prompts y flujos conversacionales en una estacion de trabajo con GPU de consumo antes de escalar a un modelo mayor.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente con cuantizaciones Q4_K_S (5,5 GB) o Q6_K (7,5 GB), el modelo es adecuado para procesar texto sensible sin salida a la nube.
-- Chatbot embebido en aplicaciones de escritorio o moviles: las cuantizaciones Q2_K (4,0 GB) y Q3_K_S (4,4 GB) permiten ejecucion en hardware con VRAM limitada o incluso en CPU via llama.cpp.
-- Evaluacion comparativa de modelos 9B en italiano: sirve como referencia para medir calidad conversacional de modelos de ~9B en italiano frente a alternativas multilingues.
-- Fine-tuning posterior sobre el modelo base: el repositorio base (biass/NORA-9B-Full) en formato transformers permite adaptar el modelo con LoRA o SFT para dominios especificos, y luego re-cuantizar a GGUF.
+- Atencion al cliente en italiano: el modelo puede gestionar conversaciones multi-turno en italiano gracias a su ajuste conversacional, siendo adecuado para chatbots de soporte en mercados italoparlantes.
+- Asistentes virtuales bilingues italiano-ingles: al soportar ambos idiomas, puede desplegarse en entornos donde el usuario alterna entre italiano e ingles, como soporte tecnico internacional.
+- Prototipado rapido en local: al estar disponible en GGUF con cuantizaciones desde 4,0 GB (Q2_K), permite probar un modelo conversacional de 9B en un portatil con GPU de consumo.
+- Generacion de contenido editorial en italiano: para redaccion asistida de textos, resumenes o borradores en italiano con un modelo de licencia permisiva.
+- Educacion y tutoria conversacional: puede emplearse como base para asistentes educativos en italiano, con la ventaja de ejecutarse en hardware asequible.
+- Integracion en pipelines con llama.cpp u Ollama: al ser GGUF, se integra facilmente en flujos de inferencia local sin dependencias de APIs externas.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 ## Requisitos de hardware
 
 - VRAM estimada para inferencia (segun cuantizacion):
-  - Q2_K: ~4,0 GB de pesos, ~5-6 GB de VRAM con overhead de contexto.
-  - Q4_K_S: ~5,5 GB de pesos, ~7-8 GB de VRAM.
-  - Q6_K: ~7,5 GB de pesos, ~9-10 GB de VRAM.
-  - Q8_0: ~9,6 GB de pesos, ~11-12 GB de VRAM.
-  - f16: ~18,0 GB de pesos, ~20 GB de VRAM.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para f16 y despliegues de mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando Q4_K_S o inferiores; Q8_0 requiere ~12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. No se indica soporte nativo en vLLM o TGI para esta cuantizacion.
-- Latencia y throughput estimados: no disponibles. Dependeran del hardware y de la cuantizacion elegida.
+  - Q2_K: ~4,0 GB de pesos; ~5-6 GB de VRAM en total con overhead.
+  - Q4_K_M: ~5,8 GB de pesos; ~7-8 GB de VRAM en total.
+  - Q8_0: ~9,6 GB de pesos; ~11-12 GB de VRAM en total.
+  - f16: ~18,0 GB de pesos; ~20 GB de VRAM en total.
+- GPU recomendadas: RTX 3060 12GB o superior para Q4_K_M; RTX 4090 o A100/H100 para f16 o Q8_0 con contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q4 y superiores; Q2_K puede caber en GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio, text-generation-webui).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| NORA-9B-Full-GGUF | ~8,95B | no disponible | it, en | Apache 2.0 | GGUF |
-| Modelos 9B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, modelos de tamano similar (9B) con licencia Apache 2.0 y soporte GGUF incluyen la familia Mistral o Gemma, pero no se dispone de datos verificados para comparar en esta ficha.
 
-No se dispone de datos suficientes sobre el modelo base ni de benchmarks para establecer una comparativa rigurosa con alternativas de la misma categoria. La comparativa queda pendiente de informacion adicional del autor del modelo base.
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
+|---|---|---|---|---|
+| NORA-9B-Full-GGUF | ~8,95B | no disponible | Apache 2.0 | Si |
+| Alternativas 9B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo conversacional entrenado presumiblemente con datos web, es esperable sesgo de genero, cultural y linguistico, pero no hay evaluacion publicada.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones de fidelidad, debe asumirse riesgo estandar de modelos de ~9B.
-- Limitaciones de contexto o idioma: solo se declaran italiano e ingles; el rendimiento en castellano no esta garantizado ni evaluado. La longitud de contexto no esta documentada, lo que impide planificar casos de uso con ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no hay restricciones adicionales conocidas.
-- Caveats para produccion: la ausencia de benchmarks, de documentacion de arquitectura y de datos de entrenamiento hace recomendable una evaluacion propia antes de usar el modelo en produccion. Las cuantizaciones Q2_K y Q3_K_M tienen calidad reducida segun el propio autor de los quants; se recomienda Q4_K_S o superior para uso real.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un modelo reciente y sin validacion comunitaria.
-- No se ofrecen quants ponderados/imatrix en el momento de la publicacion; el autor indica que podrian no estar disponibles.
+- Sesgos conocidos: no se documentan en la informacion disponible; al ser un modelo entrenado principalmente en italiano e ingles, puede presentar sesgos culturales y linguisticos hacia esos idiomas.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo LLM de 9B, es esperable un riesgo no despreciable en tareas factuales.
+- Limitaciones de contexto o idioma: solo se declaran italiano e ingles; no hay soporte documentado para espanol ni otros idiomas. La longitud de contexto no esta especificada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene revisar la licencia del modelo base biass/NORA-9B-Full por si impone condiciones adicionales.
+- Caveats para produccion: no hay benchmarks publicados que respalden el rendimiento; las cuantizaciones ponderadas/imatrix no estan disponibles, lo que puede afectar la calidad en cuantizaciones bajas (Q2_K, Q3_K_S). El modelo no documenta soporte de tool calling ni agentes, lo que limita su uso en pipelines agenticos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/NORA-9B-Full-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/NORA-9B-Full-GGUF
 - Modelo base: https://huggingface.co/biass/NORA-9B-Full
-- Pagina de resumen de quants del autor: https://hf.tst.eu/model#NORA-9B-Full-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#NORA-9B-Full-GGUF
 - Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de calidad de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

@@ -2,120 +2,103 @@
 
 ## Resumen
 
-boris2-peacebell-base es un modelo de lenguaje base de 153,13 M de parámetros entrenado desde cero por el desarrollador independiente wayneworkman2012. Se trata de un experimento de hibridación: toma la arquitectura y el proceso de entrenamiento de Peacebell (peacebell-v1-148M) y los aplica sobre la mezcla de datos y el tokenizador de Boris-2, el modelo de OpenCerebral. El objetivo declarado es observar cómo rinde esa arquitectura concreta con ese corpus y ese vocabulario.
+Boris 2 Peacebell Base es un modelo de lenguaje causal decoder-only de pequeno tamano (aproximadamente 153 millones de parametros) entrenado desde cero por el autor independiente wayneworkman2012. Se distribuye bajo la licencia propietaria wcpult-1.0 con acceso restringido (gated) en Hugging Face, y esta orientado exclusivamente al idioma ingles.
 
-El modelo es un transformer decoder-only de 11 capas, anchura 960, 15 cabezas de atención (head_dim 64) y embeddings atados, con RoPE de theta 1.000.000 y una longitud de contexto nativa de 32.768 tokens. El vocabulario es de 32.768 entradas mediante BPE a nivel de byte, heredado sin cambios de Boris-2. La diferencia de parámetros respecto a peacebell-v1-148M proviene únicamente del tamaño del vocabulario.
+El modelo emplea una arquitectura transformer decoder-only con embeddings posicionales rotatorios (RoPE) y tokenizacion byte-level BPE. Su entrenamiento combina corpus abiertos de gran escala como ClimbMix, DCLM, FineMath, Cosmopedia y SmolLM, junto con datasets matematicos especializados (MetaMathQA, Calc-ape210k, Calc-mawps, Orca-Math, UltraData-Math), lo que sugiere un enfasis en razonamiento numerico y generacion de texto en ingles.
 
-Es relevante como pieza de investigación reproducible en la categoría de modelos pequeños (sub-200M) entrenados desde cero con recetas abiertas, y porque publica resultados comparativos frente a Boris-2 en el mismo conjunto de benchmarks (HellaSwag, ARC, PIQA, ArithMark-3) y bajo la métrica Open SLM Index. No es un modelo instructivo: solo continúa texto.
+Es relevante como ejemplo de modelo pequeno entrenado integramente desde cero con datos abiertos, util para experimentacion en entornos con recursos limitados y para estudiar el impacto de mezclas de datos matematicos en modelos de escala reducida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT), pre-norm RMSNorm, ReZero, GELU MLP 4x, atención multi-cabeza completa, RoPE |
-| Parametros totales | 153.130.582 (153,13 M; cabeza atada contada una vez) |
+| Arquitectura | Transformer decoder-only causal LM con RoPE |
+| Parametros totales | 153.130.582 (~153 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | No disponible (la model card solo menciona float32 y bfloat16; no publica pesos cuantizados) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; código de modelado en PyTorch plano (`configuration_gpt.py`, `modeling_gpt.py`) con `trust_remote_code` |
-| Capas | 11 |
-| Anchura | 960 |
-| Cabezas | 15 (head_dim 64) |
-| Vocabulario | 32.768 (BPE a nivel de byte, tokenizador de Boris-2) |
-| Posiciones | RoPE, theta = 1.000.000 |
-| Embeddings atados | Sí |
-| Dropout | 0 |
-| Token de fin de documento | `<|endoftext|>` (id 0); sin BOS ni plantilla de chat |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | wcpult-1.0 (licencia propietaria "other") |
+| Formato de pesos | safetensors |
+| Tokenizador | Byte-level BPE |
+| Libreria | transformers (requiere custom_code) |
+| Tamano del repositorio | 0,6 GB |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Peacebell, no la de Boris-2. Emplea bloques pre-norm con RMSNorm, puertas residuales ReZero (un escalar aprendido por subcapa), MLP GELU a 4x de anchura, atención multi-cabeza completa con RoPE (theta 1.000.000), proyecciones sin sesgo y embeddings de entrada y salida atados. El código incluido calcula la atención con PyTorch SDPA (sin flash-attn) y no implementa caché de clave/valor, por lo que la generación relee el texto en cada paso.
+El modelo sigue una arquitectura transformer decoder-only clasica con atencion causal y embeddings posicionales rotatorios (RoPE), disenada para generacion de texto autoregresiva. Con 153 millones de parametros se situa en la categoria de "small language model", comparable en escala a modelos como GPT-2 small o SmolLM-135M. El tokenizador es byte-level BPE, lo que garantiza cobertura completa de bytes sin tokens UNK.
 
-El entrenamiento sigue la receta de Boris-2 en cuanto a mezcla de datos: mismas fuentes públicas y mismas proporciones, organizadas como una secuencia de fases. Las fuentes declaradas incluyen karpathy/climbmix-400b-shuffle, nvidia/Nemotron-ClimbMix, HuggingFaceTB/finemath, openbmb/UltraData-Math, HuggingFaceTB/smollm-corpus, HuggingFaceTB/cosmopedia, mlfoundations/dclm-baseline-1.0, meta-math/MetaMathQA, MU-NLPC/Calc-ape210k, MU-NLPC/Calc-mawps, microsoft/orca-math-word-problems-200k y opencerebral/LibreMath-v1. El run principal abarca 200.000 M de tokens, seguido de dos etapas cortas finales de 40,0 M de tokens en total (30,0 M con sesgo hacia texto de tipo "how-to" y 10,0 M de problemas aritméticos de LibreMath), equivalentes a unas 56 pasos de optimizador con learning rate de 1e-5. No se menciona RLHF ni DPO: es un modelo base sin ajuste por preferencias ni instrucciones.
+El entrenamiento se realizo desde cero ("trained-from-scratch") sobre una mezcla de datasets abiertos: corpus generales como karpathy/climbmix-400b-shuffle, nvidia/Nemotron-ClimbMix, mlfoundations/dclm-baseline-1.0, HuggingFaceTB/smollm-corpus y HuggingFaceTB/cosmopedia, junto con datasets matematicos como HuggingFaceTB/finemath, openbmb/UltraData-Math, meta-math/MetaMathQA, MU-NLPC/Calc-ape210k, MU-NLPC/Calc-mawps, microsoft/orca-math-word-problems-200k y opencerebral/LibreMath-v1. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta de la mezcla, ni si se aplicaron fases de ajuste fino supervisado, RLHF o DPO. El modelo se publica como "base-model", es decir, sin ajuste instruccional.
 
 ## Capacidades
 
-- Continuación de texto en inglés: completa fragmentos coherentes con el estilo del corpus de entrenamiento.
-- Razonamiento básico y conocimiento factual de nivel pequeño, medido en HellaSwag, ARC-Easy y ARC-Challenge.
-- Aritmética elemental, evaluada con ArithMark-3 y reforzada en la etapa final con problemas de LibreMath.
-- Comprensión de sentido común físico y cotidiano (PIQA).
-- Manejo de contexto largo de hasta 32.768 tokens de forma nativa.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso guiado por instrucciones.
-- No dispone de plantilla de chat ni de modo "thinking".
-- Sin capacidades de visión ni audio.
-- Multilingüismo limitado al inglés.
+- Generacion de texto autoregresiva en ingles (modelo base, sin ajuste a instrucciones).
+- Razonamiento matematico basico y resolucion de problemas aritmeticos, favorecido por la inclusion de datasets como Calc-ape210k, Calc-mawps y MetaMathQA en el entrenamiento.
+- Continuacion de texto y modelado de lenguaje general.
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- No se documenta soporte de tool calling, function calling ni uso como agente.
+- No se documenta modo de razonamiento explicito (etiquetas think) ni capacidades multimodales (vision, audio).
+- El modelo es de tipo base: no se garantiza seguimiento fiable de instrucciones sin ajuste adicional.
 
 ## Casos de uso
 
-- Investigación sobre recetas de entrenamiento: permite aislar el efecto de la arquitectura de Peacebell frente a la de Boris-2 sobre el mismo corpus, sirviendo como punto de control reproducible en estudios de ablación.
-- Generación de texto asistida en local: al caber en CPU y en GPUs de consumo, se puede usar para completar borradores, descripciones o documentación técnica en inglés sin dependencia de la nube.
-- Prototipado de pipelines de NLP: útil como baseline ligero en tareas de continuación y perplejidad antes de escalar a modelos mayores.
-- Docencia y divulgación: su código PyTorch plano y su tamaño (1,2 GB de repo) lo hacen adecuado para explicar el funcionamiento interno de un transformer decoder-only.
-- Experimentos de cuantización y eficiencia: sirve como banco de pruebas para medir el impacto de cuantizaciones en un modelo de 153 M con contexto de 32 K.
-- Generación de datos sintéticos de bajo coste: puede producir texto de dominio general en inglés para preentrenamiento o aumento de datasets, siempre con revisión posterior.
-- Evaluación de infraestructura de inferencia: su falta de caché KV en el código publicado lo convierte en un caso de prueba para medir penalizaciones de latencia y optimizar implementaciones.
+- Experimentacion academica en modelos pequenos: sirve como punto de partida para estudiar el efecto de mezclas de datos matematicos en modelos de ~150 M de parametros, entrenando variantes con y sin datasets como FineMath o MetaMathQA y comparando resultados.
+- Fine-tuning para tareas especificas en ingles: al ser un modelo base pequeno, es adecuado para ajuste fino supervisado en dominios concretos (clasificacion, resumen, generacion de respuestas) con presupuestos de computo reducidos.
+- Prototipado rapido en local: con 153 M de parametros cabe en GPU de consumo (incluso en CPU con cuantizacion), lo que permite iterar en pipelines de generacion de texto sin infraestructura en la nube.
+- Educacion y docencia: util para demostrar el ciclo completo de entrenamiento desde cero, tokenizacion byte-level BPE y despliegue con transformers.
+- Investigacion sobre razonamiento aritmetico: el enfasis en datasets de problemas de palabras (Calc-mawps, ape210k, Orca-Math) lo hace interesante para evaluar hasta que punto un modelo de 153 M puede resolver problemas matematicos elementales.
+- Base para destilacion: puede actuar como estudiante en procesos de destilacion desde modelos mayores, aprovechando su bajo coste de inferencia y su licencia especifica.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Boris-2 @200B | Boris-2 | boris2-peacebell-base @200B | boris2-peacebell-base |
-|---|---|---:|---:|---:|---:|
-| HellaSwag | acc_norm | 50,36 | 50,26 | 48,09 | 48,07 |
-| ARC-Easy | acc_norm | 60,10 | 59,81 | 56,57 | 57,41 |
-| ARC-Challenge | acc_norm | 32,25 | 32,00 | 31,23 | 32,17 |
-| PIQA | acc_norm | 72,91 | 72,91 | 71,27 | 71,76 |
-| ArithMark-3 | acc_norm | 42,00 | 45,10 | 39,60 | 42,70 |
-| Open SLM Index | — | 33,59 | 34,19 | 30,46 | 31,78 |
-
-Metodología declarada: HellaSwag, ARC y PIQA con lm-evaluation-harness 0,4,13, backend `hf` estándar, zero-shot, pesos en float32 y accuracy normalizada por longitud. ArithMark-3 con el script `bencharithmark-3.py` del leaderboard sin modificar, en bfloat16. El Open SLM Index usa la fórmula del Open SLM Leaderboard. Las columnas de Boris-2 son los números publicados en su model card. La variación entre ejecuciones individuales es de aproximadamente un punto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 0,6 GB en float32 (153 M × 4 bytes) y unos 0,3 GB en bfloat16, más el overhead de activaciones y del contexto, que crece con la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100 y H100 son innecesarias pero funcionan. Una RTX 4090 o RTX 3060 es más que suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo e incluso en iGPU con memoria compartida.
-- CPU: funciona en float32 en CPU, según la model card.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía soportada. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y el código publicado no incluye caché KV, lo que limita el throughput en generación larga.
-- Latencia y throughput: no disponibles. La ausencia de caché KV implica que la generación relee el contexto completo en cada token, con coste creciente respecto a la longitud de la secuencia.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp32 (153 M x 4 bytes), ~0,3 GB en fp16/bf16 y ~0,15-0,2 GB en cuantizacion de 4-8 bits. El repositorio ocupa 0,6 GB en safetensors.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, e incluso en GPUs integradas o CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, y tambien en CPU.
+- Opciones de despliegue: transformers (requiere custom_code y confiar en codigo remoto), potencialmente llama.cpp/Ollama si se convierte a GGUF (no se distribuye GGUF oficialmente), y servidores compatibles con transformers como TGI o vLLM (no verificados para este modelo).
+- Latencia y throughput estimados: no disponibles; por el tamano, se espera inferencia en milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Open SLM Index | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| boris2-peacebell-base | 153,13 M | 32.768 | 31,78 | Apache 2.0 | Hugging Face |
-| Boris-2 (OpenCerebral) | No disponible en la información | No disponible en la información | 34,19 | No disponible en la información | Hugging Face |
-| peacebell-v1-148M | ~148 M | No disponible en la información | No disponible en la información | No disponible en la información | Hugging Face |
+| Boris 2 Peacebell Base | ~153 M | No disponible | Ingles | wcpult-1.0 (gated) | Hugging Face (acceso restringido) |
+| SmolLM-135M | 135 M | 2.048 tokens (segun model card publica) | Ingles | Apache 2.0 | Hugging Face (abierto) |
+| GPT-2 small | 124 M | 1.024 tokens | Ingles | MIT (pesos originales) | Hugging Face (abierto) |
+| Qwen2.5-0.5B | ~494 M | 32.768 tokens | Multilingue | Apache 2.0 | Hugging Face (abierto) |
 
-Boris-2 obtiene mejores resultados en todos los benchmarks publicados salvo en ARC-Challenge, donde boris2-peacebell-base lo iguala (32,17 frente a 32,00), y en ArithMark-3, donde queda por debajo (42,70 frente a 45,10). La comparación con peacebell-v1-148M no puede completarse porque su model card no incluye resultados en estos benchmarks.
+Nota: los datos de los modelos comparables provienen de conocimiento general y no de la informacion proporcionada en esta busqueda; se incluyen como referencia orientativa. Boris 2 Peacebell Base destaca por su entrenamiento desde cero con mezcla matematica, pero queda por detras en apertura de licencia y acceso respecto a alternativas como SmolLM o GPT-2.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no sigue instrucciones, no mantiene conversaciones y no responde a preguntas directas; solo continúa texto.
-- Riesgo alto de alucinación en hechos, cifras y referencias, propio de un modelo de 153 M sin ajuste.
-- Sesgos heredados del corpus de preentrenamiento (ClimbMix, DCLM, cosmopedia, entre otros), no evaluados ni mitigados en la model card.
-- Idiomas: solo inglés; no hay evidencia de competencia en castellano ni en otras lenguas.
-- Contexto nativo de 32.768 tokens, pero sin caché KV en el código publicado, lo que penaliza la generación con contextos largos.
-- Solapamiento conocido con benchmarks: 5.582 de los 60.000 problemas de LibreMath contienen los mismos números y respuesta que ítems de ArithMark-3 con otras palabras, por lo que la mejora de +3,10 en ArithMark-3 en la etapa final puede estar inflada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no está pensado para producción sin ajuste previo.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar `modeling_gpt.py` y `configuration_gpt.py` antes de desplegarlo.
-- No se han publicado pesos cuantizados ni integraciones con runtimes de inferencia optimizados.
+- Modelo base sin ajuste instruccional: no sigue instrucciones de forma fiable y puede producir continuaciones incoherentes o repetitivas.
+- Riesgo de alucinacion alto por su escala reducida (153 M) y por no haber pasado por fases de alineacion documentadas (RLHF/DPO no confirmados).
+- Solo soporta ingles; el rendimiento en otros idiomas sera deficiente.
+- Longitud de contexto no documentada; no debe asumirse una ventana larga.
+- Licencia propietaria wcpult-1.0 con acceso restringido (gated): es necesario aceptar condiciones en Hugging Face y revisar los terminos antes de cualquier uso comercial. No es una licencia open source estandar.
+- Requiere custom_code en transformers: implica ejecutar codigo remoto del autor, lo que supone un riesgo de seguridad en entornos de produccion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de su rendimiento frente a alternativas.
+- Repositorio con pocas descargas (685) y likes (5): ecosistema y soporte comunitario muy limitados.
+- Fechas de creacion/actualizacion en 2026 segun metadatos del Hub; verificar la vigencia y procedencia del modelo antes de adoptarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wayneworkman2012/boris2-peacebell-base
-- Peacebell v1 148M: https://huggingface.co/wayneworkman2012/peacebell-v1-148M
-- Boris-2 (OpenCerebral): https://huggingface.co/opencerebral/Boris-2
-- Dataset karpathy/climbmix-400b-shuffle: https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle
-- Dataset nvidia/Nemotron-ClimbMix: https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix
-- Dataset HuggingFaceTB/finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset openbmb/UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
-- Dataset HuggingFaceTB/smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- Dataset HuggingFaceTB/cosmopedia: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia
-- Dataset mlfoundations/dclm-baseline-1.0: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
-- Dataset meta-math/MetaMathQA: https://huggingface.co/datasets/meta-math/MetaMathQA
-- Dataset MU-NLPC/Calc-ape210k: https://huggingface.co/datasets/MU-NLPC/Calc-ape210k
-- Dataset MU-NLPC/Calc-mawps: https://huggingface.co/datasets/MU-NLPC/Calc-mawps
-- Dataset microsoft/orca-math-word-problems-200k: https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k
-- Dataset opencerebral/LibreMath-v1: https://huggingface.co/datasets/opencerebral/LibreMath-v1
+- Hugging Face: https://huggingface.co/wayneworkman2012/boris2-peacebell-base
+- Datasets referenciados en los tags (todos en Hugging Face):
+  - karpathy/climbmix-400b-shuffle
+  - nvidia/Nemotron-ClimbMix
+  - HuggingFaceTB/finemath
+  - openbmb/UltraData-Math
+  - HuggingFaceTB/smollm-corpus
+  - HuggingFaceTB/cosmopedia
+  - mlfoundations/dclm-baseline-1.0
+  - meta-math/MetaMathQA
+  - MU-NLPC/Calc-ape210k
+  - MU-NLPC/Calc-mawps
+  - microsoft/orca-math-word-problems-200k
+  - opencerebral/LibreMath-v1
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

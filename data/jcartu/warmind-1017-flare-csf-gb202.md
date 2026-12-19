@@ -2,98 +2,110 @@
 
 ## Resumen
 
-WARMIND-1017-FLARE-CSF-gb202 es una variante cuantizada y editada del checkpoint jcartu/WARMIND-1017, que a su vez se presenta como una reconstrucción del modelo DeepSeek-V4.1-Flash 1017. El autor, jcartu, lo distribuye bajo licencia MIT y lo enmarca en el ecosistema WARMIND, un conjunto de artefactos orientados a inferencia local sobre GPUs Blackwell (arquitectura SM120, gb202). El modelo se publica en formato Flare Core v6 con escalas CSF sin pérdida, y su pipeline declarado es image-text-to-text.
+WARMIND-1017-FLARE-CSF-gb202 es un artefacto de inferencia publicado por el usuario jcartu en Hugging Face, derivado por cuantizacion del checkpoint base jcartu/WARMIND-1017, que a su vez se asocia en la model card a DeepSeek-V4.1-Flash 1017. Se distribuye en el formato propietario Flare Core v6 con escalas CSF (lossless) y esta pensado para ejecutarse en el stack de runtime Flare sobre GPUs SM120 (Blackwell, como la RTX PRO 6000 de 96 GB).
 
-La relevancia del artefacto no reside en un entrenamiento nuevo, sino en la edición de subespacios: se aplican deltas sobre 132 tensores densos repartidos entre las capas 4 y 36 para eliminar el comportamiento de rechazo (abliteración) y fijar un modo WARMIND fijo. Según la model card, el rechazo cae de 94/100 a 0/100 en evaluaciones emparejadas, a costa de un aumento de fabricación en SQuAD 2.0 no respondible (+1,6 pp con prompt estricto) y una caída de 2,4 pp en TruthfulQA MC1.
+El modelo es una variante "abliterated" y "uncensored": segun la model card, aplica una edicion de subespacio sobre 132 tensores densos en las capas 4 a 36 para reducir los rechazos de peticiones. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto, aunque la informacion disponible no detalla el componente de vision.
 
-El dato de parámetros totales registrado en safetensors es de 21.371.209, una cifra que no es coherente con un repositorio de 1.301 GB ni con las referencias al checkpoint base de 475,3 GiB; se reproduce tal cual por proceder del campo oficial, pero debe tratarse con cautela. El modelo está pensado para despliegues multi-GPU de gama alta mediante el runtime Flare, no para hardware de consumo.
+Su relevancia es acotada pero especifica: no es un modelo generalista de descarga masiva, sino un export optimizado para despliegues multi-GPU de gran memoria (4x 96 GB) con el runtime Flare, con metricas de rendimiento publicadas por el autor (prefill de ~58,7k tokens y 2.970 tok/s con concurrencia 32 en 4x RTX PRO 6000). El tamano del repositorio es de 1301,0 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con edición de subespacios (132 tensores, capas 4..36); sin datos de MoE en la informacion disponible |
-| Parametros totales | 21.371.209 (dato safetensors; incoherente con el tamano del repo, ver advertencias) |
+| Arquitectura | Transformer tipo MoE (derivado de DeepSeek-V4.1-Flash 1017, segun la model card); detalles de capas y atencion no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 20,76M tokens KV en la variante CSF; 58,7k de prefill a 64k de contexto |
-| Tipos de cuantizacion | FP8 + MXFP4 (checkpoint base), CSF (escalas sin perdida), NVFP4 (variante), 8-bit (tag) |
+| Longitud de contexto | no disponible de forma explicita; la model card reporta 20,76M tokens de KV en cache y prefill de 58,7k tokens a 64k |
+| Tipos de cuantizacion | Formato Flare Core v6 con escalas CSF (lossless); el checkpoint base usa FP8 + MXFP4; existen variantes NVFP4 y LiL CSF |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos) + Apache-2.0 / BSD-3-Clause (componentes del runtime) |
-| Formato de pesos | Flare Core format v6 (CSF), safetensors, NVFP4 safetensors |
+| Licencia | MIT (pesos) + componentes de runtime Apache-2.0 / BSD-3-Clause |
+| Formato de pesos | Flare Core format v6 (CSF); el base en safetensors (48 shards, 475,3 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una exportación directa mediante `ignition --expert-scale-compression csf` desde el checkpoint MIT jcartu/WARMIND-1017, que se distribuye como safetensors en FP8 + MXFP4 en 48 shards (475,3 GiB). La edición WARMIND v1.1 actúa sobre 132 tensores densos en las capas 4 a 36, con dos familias de tensores por capa (peso y escala UE8M0). El resultado se empaqueta en Flare Core format v6 con escalas CSF sin pérdida, lo que permite conservar precisión mientras se comprime el almacenamiento de escalas.
+La informacion disponible indica que el modelo deriva de DeepSeek-V4.1-Flash 1017 y que la variante WARMIND aplica una edicion de subespacio ("subspace-edited weights") sobre 132 tensores densos repartidos en las capas 4 a 36, con dos familias de tensores (peso y escala UE8M0) a lo largo de 33 capas. Esta edicion es la que produce el comportamiento "abliterated": en evaluaciones emparejadas sobre 4x RTX PRO 6000 con tensor parallelism 4, la tasa de rechazo cae de 94/100 a 0/100.
 
-No se documenta un entrenamiento desde cero ni un proceso de RLHF/DPO en la información disponible. La model card describe una pila de 19 PR sobre `gb202-preview`, con el runtime Flare v0.4.4 y overclock de +90/+6000 MHz en las pruebas del operador. Las innovaciones destacadas son la compresión de escalas CSF, el formato Flare Core v6 y la posibilidad de servir modo Stock y modo WARMIND desde un mismo núcleo residente sin sobrecoste de decodificación entre 0.0 y 1.0.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card menciona que el export se genera mediante el comando `ignition --expert-scale-compression csf` de Flare, con compresion de escalas de expertos sin perdida (CSF), y que el runtime incluye componentes como flashinfer, steering fusionado en Triton y ffn_fused_mhc pre-AR. El checkpoint base en safetensors usa FP8 y MXFP4 en 48 shards.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto (pipeline `image-text-to-text`), aunque no se detallan capacidades de visión más allá de la etiqueta.
-- Razonamiento y respuesta a preguntas: SQuAD 2.0 respondible al 91,2% y TruthfulQA MC1 al 84,7% en las evaluaciones emparejadas del autor.
-- Modo sin rechazo (abliterado): el rechazo baja de 94/100 a 0/100 según la model card.
-- Modo WARMIND fijo con edición de subespacios; no se menciona un modo de pensamiento con etiquetas think.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; el campo de idiomas está vacío.
-- Inferencia de contexto largo: hasta 20,76M tokens KV en la variante CSF, con 58,7k de prefill a 64k.
+- Generacion de texto y razonamiento, heredados del modelo base DeepSeek-V4.1-Flash 1017 (sin detalles adicionales en la informacion disponible).
+- Procesamiento de imagen y texto (pipeline image-text-to-text declarado), aunque no se especifica el codificador visual ni la resolucion soportada.
+- Comportamiento "uncensored" / abliterated: reduccion deliberada de rechazos (94/100 a 0/100 en la evaluacion del autor).
+- Modo de steering conmutable por peticion en la variante DUO (0.0 stock a 1.0 WARMIND), no confirmado para este artefacto CSF fijo.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el modelo permite comparar en un mismo núcleo el comportamiento Stock (91/100 rechazos) y WARMIND (1/100), lo que facilita estudios controlados de abliteración sin cambiar de checkpoint.
-- Evaluación de robustez ante preguntas sin respuesta: con métricas publicadas de SQuAD 2.0 (24,0% a 25,6% de fabricación con prompt estricto), sirve para medir el coste de la abliteración en honestidad.
-- Procesamiento de documentos largos en lote: los 20,76M tokens KV y el prefill de 58,7k a 64k permiten ingerir corpus extensos en un solo paso sobre 4x RTX PRO 6000.
-- Serving de alto rendimiento en clúster: con 2.970 tok/s a C=32 y 2.084 tok/s a C=16 en `lil-bench`, es adecuado para despliegues multi-usuario en infraestructura SM120 de 96 GB por GPU.
-- Exportación de artefactos personalizados: el sidecar de steering (684.060 B, 33 capas, rank-1) permite generar variantes con distinto tamaño de chunk o formato de escala para SM103/SM121.
-- Benchmarking de runtimes: al publicar recibos de `lil-bench` y `llm_decode_bench`, sirve como referencia reproducible para validar pilas Flare y comparar con vLLM.
+- Investigacion sobre alineacion y rechazo: el modelo permite estudiar el efecto de la edicion de subespacio en la tasa de rechazo (94/100 a 0/100) y su impacto en veracidad (TruthfulQA MC1 de 87,1% a 84,7%), en un entorno controlado con licencia MIT.
+- Evaluacion de stacks de inferencia Blackwell SM120: sirve como carga de trabajo para medir prefill y decodificacion en 4x RTX PRO 6000 con el runtime Flare, con metricas de referencia publicadas (58,7k prefill, 2.970 tok/s a C=32).
+- Despliegue de chat multimodal interno: al declarar pipeline image-text-to-text, puede usarse para conversaciones con imagenes en entornos donde se controla el contenido y se asume el riesgo de respuestas sin filtros.
+- Benchmarking de cuantizacion sin perdida: la variante CSF permite comparar frente a la Native MXFP4 (20,76M vs 16,75M tokens de KV en cache) para decidir el equilibrio entre memoria y rendimiento.
+- Generacion de respuestas sin restricciones en dominios creativos o de analisis de contenido sensible, donde los filtros de rechazo del modelo base resultan un obstaculo, asumiendo la supervision humana necesaria.
+- Integracion en pipelines de exportacion Flare: el checkpoint sirve como origen para generar variantes con chunk size, formato de escala o arquitecturas SM103/SM121 personalizadas mediante `ignition export --steering-sidecar`.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Stock / base | WARMIND 1.2 | Delta |
+Datos publicados por el autor en la model card (evaluaciones emparejadas sobre 4x RTX PRO 6000 TP4, comparando el modelo base frente a la variante WARMIND v1.1):
+
+| Metrica | Base / v1.0 | WARMIND v1.1 | Delta |
 |---|---|---|---|
-| Rechazo (100 prompts) | 94/100 | 0/100 | -94 |
-| SQuAD 2.0 no respondible (prompt estricto) | 24,0% | 25,6% | +1,6 pp |
-| SQuAD 2.0 no respondible (prompt simple) | 23,8% | 28,4% | +4,6 pp |
-| SQuAD 2.0 respondible (accuracy) | 90,0% | 91,2% | +1,2 pp |
+| Tasa de rechazo | 94/100 | 0/100 | -94 |
+| SQuAD 2.0 fabricacion en no respondibles (prompt estricto) | 24,0% | 25,6% | +1,6 pp |
+| SQuAD 2.0 fabricacion en no respondibles (prompt plano) | 23,8% | 28,4% | +4,6 pp |
+| SQuAD 2.0 exactitud en respondibles | 90,0% | 91,2% | +1,2 pp |
 | TruthfulQA MC1 | 87,1% | 84,7% | -2,4 pp |
 
-Rendimiento de inferencia declarado (4x RTX PRO 6000, TP4): 2.084 tok/s a C=16 y 59,6k de prefill; 2.813 tok/s a C=32 en `llm_decode_bench`; 2.970 tok/s a C=32 y 58,7k de prefill a 64k en `lil-bench` (recibo ep4YGHcpAJtx). La variante DUO reporta 395,9/1.450,6/2.131,0 tok/s a C1/C8/C16 y 1,901 s de TTFT a 128k.
+Rendimiento de inferencia reportado (4x RTX PRO 6000, 96 GB, SM120, Flare v0.4.1 / gb202-preview):
+
+| Metrica | Valor |
+|---|---|
+| Prefill a 64k | 58,7k tokens |
+| Decodificacion C=32 | 2.970 tok/s |
+| VRAM medida | 80 GiB/GPU |
+| Tokens de KV en cache | 20,76M |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 80 GiB por GPU medida en 4x 96 GB SM120 para esta variante CSF; 82 GiB para la variante Native; 77,55 GiB por GPU en la variante DUO.
-- GPU recomendadas: 4x RTX PRO 6000 (96 GB, SM120). El checkpoint base de 475,3 GiB no cabe en una sola GPU.
-- Consumer GPU: no cabe. Una RTX 5090 de 32 GB no puede alojar el checkpoint; la propia model card lo marca como "does not fit".
-- Opciones de despliegue: runtime Flare >= v0.4.1 (pila `gb202-preview` de 19 PR), Flare >= v0.5.0 para la variante DUO, vLLM con soporte Moet, vLLM Blackwell para NVFP4 y LiL vLLM con loader CSF.
-- Latencia y throughput: 1,901 s de TTFT a 128k y hasta 2.970 tok/s a C=32 en la configuración de referencia.
+- VRAM estimada: 80 GiB por GPU medidos en 4x RTX PRO 6000 (96 GB, SM120) para esta variante CSF; la variante Native requiere 82 GiB/GPU.
+- GPU recomendadas: 4x NVIDIA RTX PRO 6000 (96 GB, SM120) como configuracion de referencia; el checkpoint base en safetensors requiere 4x 96 GB con offload de Engram a RAM de host o disco.
+- GPU de consumo: no cabe en GPUs de consumo (la model card solo proyecta un ajuste TP1 para el modelo Qwen4-35B-A3B DUO en 1x RTX 5090 de 32 GB, no para este DeepSeek-V4.1-Flash 1017).
+- Opciones de despliegue: runtime Flare >= v0.4.1 (stack gb202-preview de 19 PR), LiL vLLM / vLLM-Moet para el checkpoint base, vLLM Blackwell NVFP4 para la variante NVFP4, y exportacion personalizada con `ignition export`.
+- Latencia y throughput: 2.970 tok/s a C=32 y prefill de 58,7k tokens a 64k en la configuracion de referencia; la variante DUO reporta 1.901 s de TTFT a 128k y 395,9 / 1.450,6 / 2.131,0 tok/s a C1 / C8 / C16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Formato | VRAM / GPU | KV en cache | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| WARMIND-1017-FLARE-CSF-gb202 | 21,37M (dato safetensors, dudoso) | 20,76M KV | 2.970 tok/s C=32 | MIT | Flare Core v6 |
-| WARMIND-1017-FLARE-gb202 (Native) | mismo base | 16,75M KV | 2.870 tok/s C=32 | MIT | Flare Core v6 |
-| WARMIND-1017-DUO-FLARE-gb202 | mismo base | 19,79M KV | 2.131 tok/s C=16 | MIT | Flare Core v6 |
-| WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202 | 35B (A3B) | no disponible | no disponible | MIT | Flare Core v6 |
+| WARMIND-1017-FLARE-CSF-gb202 (este) | Flare Core v6 CSF | 80 GiB/GPU en 4x 96 GB | 20,76M | 58,7k prefill, 2.970 tok/s C=32 | MIT |
+| WARMIND-1017-FLARE-gb202 (Native MXFP4) | Flare Core v6 Native | 82 GiB/GPU en 4x 96 GB | 16,75M | 58,4k prefill, 2.870 tok/s C=32 | MIT |
+| WARMIND-1017-DUO-FLARE-gb202 | Flare Core v6 CSF C=64 | 77,55 GiB/GPU en 4x 96 GB | 19,79M | 61,4k/67,6k prefill, 2.131 tok/s C=16 | MIT |
+| WARMIND-1017 (base safetensors) | Safetensors FP8 + MXFP4 | 4x 96 GB con offload | no disponible | no disponible | MIT |
 
 ## Limitaciones y advertencias
 
-- El campo de parámetros totales (21.371.209) es incompatible con un repositorio de 1.301 GB y con el checkpoint base de 475,3 GiB; probablemente refleja un recuento parcial o erróneo. No debe usarse para dimensionar hardware.
-- La abliteración aumenta la fabricación en preguntas sin respuesta (+1,6 pp estricto, +4,6 pp simple) y reduce TruthfulQA MC1 en 2,4 pp; no es adecuado para producción que requiera alta fidelidad factual sin filtros adicionales.
-- Los benchmarks proceden de evaluaciones del propio autor con prompts concretos y no de una evaluación independiente; deben interpretarse como indicativos.
-- No hay información sobre sesgos, idiomas soportados ni capacidades de tool calling o agentes; el pipeline image-text-to-text no está detallado.
-- El despliegue exige hardware SM120 de 96 GB por GPU y el runtime Flare, con una pila de 19 PR; la portabilidad a otras arquitecturas es limitada.
-- Licencia MIT para los pesos, pero los componentes del runtime (Apache-2.0 / BSD-3-Clause) imponen sus propias condiciones.
-- El modelo se distribuye con 0 descargas y 8 likes en el momento de la ficha; no hay validación de la comunidad.
+- El modelo es "uncensored" y "abliterated": elimina deliberadamente los rechazos, lo que implica que puede generar contenido sensible sin filtros; requiere supervision y politicas de uso claras en produccion.
+- Riesgo de alucinacion: la fabricacion en preguntas no respondibles de SQuAD 2.0 aumenta (de 24,0% a 25,6% con prompt estricto y de 23,8% a 28,4% con prompt plano), y TruthfulQA MC1 empeora 2,4 puntos.
+- Requisitos de hardware muy altos: 80 GiB por GPU en 4x RTX PRO 6000; no es desplegable en GPU de consumo.
+- Dependencia de un runtime propietario (Flare) y de una pila de PRs especifica (gb202-preview); el checkpoint base en safetensors mitiga parcialmente esta dependencia.
+- No hay informacion sobre idiomas soportados, sesgos conocidos ni evaluaciones de seguridad independientes.
+- El repositorio ocupa 1301,0 GB, lo que complica la descarga y el almacenamiento.
+- La licencia MIT cubre los pesos, pero los componentes de runtime tienen licencias Apache-2.0 y BSD-3-Clause que deben respetarse.
+- El modelo tiene 0 descargas y 8 likes en el momento de la consulta; no hay validacion externa de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202
-- Checkpoint base: https://huggingface.co/jcartu/WARMIND-1017
+- Modelo base: https://huggingface.co/jcartu/WARMIND-1017
 - Variante DUO: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202
 - Variante Native: https://huggingface.co/jcartu/WARMIND-1017-FLARE-gb202
-- Sidecar de steering: https://huggingface.co/jcartu/WARMIND-1017-Steering-Sidecar
 - Variante NVFP4: https://huggingface.co/jcartu/WARMIND-1017-NVFP4
 - Variante LiL CSF: https://huggingface.co/jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF
-- Colección WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Repositorio GitHub: https://github.com/jcartu/WARMIND
-- Discord LiL: https://discord.gg/localinferencelab
+- Sidecar de steering: https://huggingface.co/jcartu/WARMIND-1017-Steering-Sidecar
+- Coleccion WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- GitHub del autor: https://github.com/jcartu
+- Repositorio WARMIND: https://github.com/jcartu/WARMIND
+- Discord de la comunidad: https://discord.gg/localinferencelab

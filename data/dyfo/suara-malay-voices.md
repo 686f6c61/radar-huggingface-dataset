@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Suara Malay voices es una exportación a ONNX del modelo de síntesis de voz mesolitica/VITS-multispeaker-clean, publicada por el usuario dyfo bajo el identificador dyfo/suara-malay-voices. Se trata de un modelo text-to-speech (TTS) multihablante para bahasa melayu (malayo) que emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que combina un codificador de texto, un prior variacional y un decodificador neuronal de audio en un único grafo entrenado de extremo a extremo.
+Suara Malay voices es un paquete de exportaciones ONNX de los modelos VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) en malayo desarrollados originalmente por Mesolitica y Malaysia-AI. El repositorio, publicado por el usuario dyfo, agrupa tanto el modelo multispeaker `mesolitica/VITS-multispeaker-clean` como seis modelos dedicados de un solo hablante (Yasmin, Osman, Orkid, Tuah, Bunga y Jebat), todos convertidos a ONNX para ejecutarse en navegador dentro del proyecto Suara (tts.space.fast), una web gratuita de síntesis de voz en malayo e inglés.
 
-La relevancia de esta ficha no está en la innovación del modelo base, desarrollado por Mesolitica y Malaysia-AI dentro del ecosistema malaya-speech, sino en el trabajo de empaquetado: el autor ha convertido los pesos de PyTorch a ONNX (opset 15), ha eliminado la normalización de pesos (weight norm) y ha almacenado los pesos en float16 reconvirtiéndolos a float32 dentro del grafo. El resultado es un artefacto de unos 61 MB (frente a los 121 MB originales) que puede ejecutarse directamente en el navegador, lo que lo convierte en la pieza de inferencia del sitio Suara (tts.space.fast).
+La relevancia de esta ficha radica en que demuestra un flujo de despliegue de TTS neuronal en el cliente: los pesos se almacenan en float16 y se convierten a float32 dentro del grafo, reduciendo el tamaño a la mitad (de 121 MB a 61 MB en el modelo compartido, y de 145 MB a 58 MB en los modelos individuales) con una fidelidad de 44,8 dB de relación señal-ruido frente al original. El modelo compartido soporta nueve voces mediante un identificador de hablante (`sid`), y la salida es audio a 22.050 Hz.
 
-El modelo cubre nueve voces identificadas por un parámetro `sid` (identificador de hablante) y genera audio a 22.050 Hz. Su ámbito es acotado: síntesis de voz en malayo para aplicaciones ligeras en cliente, sin capacidades de razonamiento, generación de texto ni visión. Esta ficha documenta sus especificaciones reales y advierte de que la información sobre entrenamiento, benchmarks y composición del dataset original no está disponible en la documentación proporcionada.
+No se trata de un modelo nuevo entrenado por el autor del repositorio, sino de una reempaquetado de formato: todo el crédito de las voces corresponde a Mesolitica y Malaysia-AI, y se aplican los términos de la licencia original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech end-to-end, generativa condicional) |
-| Parametros totales | no disponible (pesos float16 de 61 MB; el original en float32 ocupa 121 MB) |
+| Arquitectura | VITS (text-to-speech end-to-end, exportado a ONNX opset 15) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; la entrada es una secuencia de símbolos fonéticos de longitud T variable) |
-| Tipos de cuantizacion | float16 en almacenamiento, conversión interna a float32 en el grafo; exportación ONNX opset 15 |
-| Idiomas soportados | malayo (ms, bahasa melayu) |
-| Licencia | other, con licencia heredada mesolitica-vits-multispeaker-clean |
-| Formato de pesos | ONNX (opset 15), sin weight norm |
-| Frecuencia de muestreo de salida | 22.050 Hz |
-| Numero de hablantes | 9 (sid 0-8) |
-| Tamano del repositorio | 0,1 GB |
+| Longitud de contexto | no aplica (modelo TTS; entrada por secuencia de simbolos) |
+| Tipos de cuantizacion | pesos en float16 convertidos a float32 dentro del grafo |
+| Idiomas soportados | malayo (ms) |
+| Licencia | other (mesolitica-vits-multispeaker-clean) |
+| Formato de pesos | ONNX (opset 15) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS, un modelo de síntesis de voz de extremo a extremo que integra en un solo grafo un codificador de texto, un prior variacional condicionado por el hablante, un decodificador de audio basado en flujos normales invertibles y un discriminador adversarial empleado durante el entrenamiento. La variante del modelo base es multihablante (multispeaker), con un embedding de hablante seleccionable mediante el tensor `sid`. La exportación a ONNX elimina la normalización de pesos y almacena los tensores en float16, reconvirtiéndolos a float32 dentro del grafo; según la model card, la salida mantiene una relación señal-ruido de 44,8 dB respecto al modelo original en PyTorch.
+El modelo subyacente es VITS, una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta. La exportación a ONNX elimina la normalización de pesos (weight norm) y almacena los pesos en float16, reconvirtiéndolos a float32 dentro del grafo para mantener la compatibilidad numérica. El modelo compartido recibe un identificador de hablante (`sid`) que selecciona entre nueve voces; los seis modelos individuales no reciben `sid` y cada uno genera una única voz.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, el número de tokens de audio o texto, ni sobre si se aplicaron técnicas de RLHF o DPO (poco habituales en TTS). Tampoco se documenta la innovación técnica del modelo original más allá de lo que corresponde a la familia VITS. Los detalles de entrenamiento del modelo base deben consultarse en la model card de mesolitica/VITS-multispeaker-clean, que no forma parte de la información proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que el repositorio es únicamente una exportación de formato y no documenta el entrenamiento original. La innovación técnica destacable es la reducción de tamaño mediante almacenamiento float16 con conversión interna, que permite ejecutar el modelo en navegador con una fidelidad de 44,8 dB de relación señal-ruido en el modelo compartido y de 29 a 45 dB en los modelos individuales.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en bahasa melayu a partir de una secuencia de símbolos.
-- Soporte multihablante con nueve voces: Yasmin (0), Osman (1), Orkid (2), Tuah (3), Bunga (4), Jebat (5), Haqkiem (6), Lelaki/masculino (7) y Perempuan/femenino (8).
-- Control de velocidad mediante el parámetro `length scale` (inverso de la velocidad); el sitio Suara usa 1.0.
-- Control de la variabilidad del muestreo mediante los parámetros `noise scale` y `noise scale w`; Suara usa 0.333 en ambos.
-- Entrada de texto restringida a un alfabeto de símbolos concreto: `pad`, `start`, `eos`, guion, signos de exclamación, apóstrofo, paréntesis, coma, punto, dos puntos, punto y coma, interrogación, espacio y las letras A-Z y a-z. No admite dígitos, por lo que los números deben escribirse con palabras.
-- Ejecución en navegador gracias al formato ONNX y al tamaño reducido del artefacto.
-- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento; no es un modelo de lenguaje.
+- Síntesis de voz (text-to-speech) en malayo a 22.050 Hz.
+- Soporte de múltiples hablantes en el modelo compartido mediante el parámetro `sid` (nueve voces: Yasmin, Osman, Orkid, Tuah, Bunga, Jebat, Haqkiem, Lelaki y Perempuan).
+- Seis modelos dedicados de un solo hablante con mayor naturalidad que las mismas voces en el modelo compartido.
+- Control de velocidad mediante el parámetro `length scale` (1 / speed).
+- Control de ruido mediante los parámetros `noise scale` y `noise scale w` (Suara usa 0,333, 1,0 y 0,333).
+- Ejecución en navegador gracias al formato ONNX.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del malayo.
+- No incluye dígitos en el vocabulario de símbolos: los números deben escribirse en palabras antes de la síntesis.
 
 ## Casos de uso
 
-- Lectura por voz de contenido web en malayo: el modelo puede integrarse en el navegador mediante ONNX Runtime Web para leer artículos o interfaces de usuario sin enviar texto a un servidor, lo que reduce la latencia y protege la privacidad del contenido.
-- Accesibilidad para personas con discapacidad visual: al ejecutarse en cliente, permite narrar texto de una aplicación o página en bahasa melayu con una de las nueve voces disponibles, sin depender de servicios TTS en la nube.
-- Asistentes de voz para aplicaciones móviles o de escritorio: la inferencia local con un artefacto de 61 MB encaja en aplicaciones que necesitan respuestas habladas sin conexión permanente.
-- Generación de audiolibros o pódcasts de bajo coste: la selección de hablante permite alternar voces masculinas y femeninas para distintos personajes o secciones, con control de velocidad para ajustar la duración.
-- Prototipado de interfaces conversacionales en malayo: investigadores que desarrollan sistemas de diálogo pueden usar el modelo como capa de salida de voz sin depender de APIs comerciales.
-- Avisos y notificaciones automatizadas: en entornos con conectividad limitada, el modelo puede generar mensajes hablados en el propio dispositivo a partir de plantillas de texto, siempre que los números se escriban con palabras.
-- Demostraciones educativas de TTS: el tamaño reducido y el formato ONNX facilitan su uso en talleres o cuadernos de demostración sobre síntesis de voz y despliegue en navegador.
+- Síntesis de voz en aplicaciones web: el modelo puede ejecutarse directamente en el navegador mediante ONNX Runtime Web, permitiendo leer texto en malayo sin enviar datos a un servidor y sin coste de infraestructura.
+- Lectura de contenido para accesibilidad: integrado en lectores de pantalla o extensiones de navegador para convertir artículos y documentos en malayo a audio con voces naturales.
+- Generación de audiolibros y pódcasts: los seis modelos individuales ofrecen voces más naturales, adecuadas para narración de contenido largo donde la consistencia de una sola voz es preferible.
+- Atención al cliente automatizada: el modelo compartido permite alternar entre nueve voces para respuestas de IVR o asistentes virtuales en malayo, con control de velocidad para adaptarse a distintos contextos.
+- Prototipado de interfaces conversacionales: los desarrolladores pueden probar distintas voces y velocidades sin depender de APIs externas, acelerando la iteración en el diseño de experiencias de voz.
+- Educación y aprendizaje de idiomas: generación de audio en malayo para materiales didácticos, con la posibilidad de elegir voces masculinas o femeninas según el público objetivo.
+- Localización de contenido multimedia: doblaje de vídeos o presentaciones al malayo mediante la síntesis de guiones, aprovechando la ejecución local para evitar costes de API.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica aportada por la model card es la fidelidad de la exportación: la salida del modelo ONNX coincide con la del modelo original en PyTorch con una relación señal-ruido de 44,8 dB. No se proporcionan datos de MOS, latencia, throughput ni comparaciones con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado es la fidelidad de la exportación frente al original: 44,8 dB de relación señal-ruido en el modelo compartido y entre 29 y 45 dB en los modelos individuales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con un artefacto de 61 MB en float16 y conversión interna a float32, el modelo cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU integrada o dedicada moderna es suficiente. No requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en dispositivos móviles, dado el tamaño del modelo.
-- Opciones de despliegue: ONNX Runtime (incluido ONNX Runtime Web para navegador), así como cualquier runtime compatible con ONNX opset 15. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo TTS.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo compartido ocupa 61 MB en disco y los individuales 58 MB cada uno, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no se especifican; al ser un modelo de 61 MB en ONNX, es viable en CPU y en GPUs de gama baja.
+- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño reducido de los pesos.
+- Opciones de despliegue: ONNX Runtime (incluido ONNX Runtime Web para navegador); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia cualitativa, el modelo base mesolitica/VITS-multispeaker-clean es el punto de comparación directo, del que esta ficha es una exportación ONNX con pesos en float16. Otras alternativas de TTS multilingüe o multihablante (por ejemplo, familias como XTTS o VITS de otros autores) no se documentan aquí por falta de datos verificables en la información disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dyfo/suara-malay-voices | no disponible (61 MB float16) | no aplica | sin benchmarks publicados | other (heredada) | ONNX en Hugging Face |
-| mesolitica/VITS-multispeaker-clean | no disponible (121 MB float32) | no aplica | sin benchmarks en esta ficha | mesolitica-vits-multispeaker-clean | PyTorch en Hugging Face |
-| Otras alternativas TTS | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Suara Malay voices (este) | VITS ONNX | 61 MB (compartido) / 58 MB (individual) | no aplica | other (mesolitica-vits-multispeaker-clean) | Hugging Face |
+| mesolitica/VITS-multispeaker-clean | VITS PyTorch | 121 MB | no aplica | mesolitica-vits-multispeaker-clean | Hugging Face |
+| mesolitica/VITS-yasmin (y similares) | VITS PyTorch | 145 MB | no aplica | mesolitica-vits-multispeaker-clean | Hugging Face |
+
+La comparativa se limita a los modelos base de los que deriva esta exportación, ya que no se dispone de información sobre otros modelos TTS en malayo en la documentación proporcionada. La diferencia principal es el formato (ONNX float16 frente a PyTorch float32) y el tamaño resultante, con una fidelidad de 44,8 dB en el modelo compartido.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al ser un modelo entrenado por Mesolitica y Malaysia-AI, podría reflejar sesgos de los datos de voz originales, pero no hay evidencia disponible.
-- Riesgo de alucinación: en TTS se traduce en pronunciación incorrecta o artefactos de audio ante texto fuera del alfabeto admitido; el modelo no admite dígitos, por lo que los números deben escribirse con palabras o la síntesis fallará o sonará incorrecta.
-- Limitaciones de idioma: solo soporta malayo (ms); no se documenta soporte para inglés ni otros idiomas, aunque el sitio Suara se presente como bilingüe malayo-inglés.
-- Limitaciones de entrada: el alfabeto de símbolos es limitado (sin dígitos ni caracteres acentuados o de otros alfabetos), lo que restringe el texto de entrada.
-- Restricciones de licencia: la licencia es "other" con nombre mesolitica-vits-multispeaker-clean y enlace a la model card del modelo base; deben consultarse los términos originales antes de cualquier uso comercial. El autor indica que los términos del modelo original se aplican a este archivo.
-- Caveat para producción: el modelo está pensado para ejecución en navegador y no se documentan métricas de latencia, throughput ni calidad perceptual (MOS); conviene validar la calidad de audio y el comportamiento ante entradas largas antes de desplegarlo.
-- Atribución: la model card señala que todo el crédito de las voces corresponde a Mesolitica y Malaysia-AI (malaya-speech, MIT), y que esta copia solo cambia el formato.
+- El vocabulario de símbolos no incluye dígitos: los números deben convertirse a palabras antes de la síntesis.
+- Solo soporta malayo; no hay capacidades multilingües documentadas.
+- La licencia es "other" con nombre `mesolitica-vits-multispeaker-clean`; es necesario revisar los términos originales en el enlace de licencia antes de uso comercial.
+- El repositorio es una exportación de formato, no un modelo entrenado por el autor; los términos de los modelos originales se aplican.
+- No se documentan sesgos conocidos ni tasas de alucinación, aunque al ser un modelo TTS no genera texto libre.
+- La calidad de las voces individuales varía (29 a 45 dB de relación señal-ruido frente al export float32), por lo que conviene evaluar cada voz antes de usarla en producción.
+- No se proporcionan datos de latencia ni throughput, lo que impide estimar el rendimiento en tiempo real sin pruebas propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dyfo/suara-malay-voices
-- Modelo base: https://huggingface.co/mesolitica/VITS-multispeaker-clean
-- Sitio Suara: https://tts.space.fast
+- Repositorio en Hugging Face: https://huggingface.co/dyfo/suara-malay-voices
+- Modelo base multispeaker: https://huggingface.co/mesolitica/VITS-multispeaker-clean
+- Modelos individuales: https://huggingface.co/mesolitica/VITS-yasmin, https://huggingface.co/mesolitica/VITS-osman, https://huggingface.co/mesolitica/VITS-orkid, https://huggingface.co/mesolitica/VITS-tuah, https://huggingface.co/mesolitica/VITS-bunga, https://huggingface.co/mesolitica/VITS-jebat
+- Proyecto Suara: https://tts.space.fast
 - Repositorio malaya-speech: https://github.com/malaysia-ai/malaya-speech
-- Licencia del modelo base: https://huggingface.co/mesolitica/VITS-multispeaker-clean
+- Enlace de licencia: https://huggingface.co/mesolitica/VITS-multispeaker-clean

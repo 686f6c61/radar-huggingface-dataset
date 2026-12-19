@@ -2,118 +2,109 @@
 
 ## Resumen
 
-Depth-Anything en la versión publicada por Qualcomm es un modelo de estimación de profundidad monocular (depth estimation) exportado y optimizado para su despliegue en dispositivos con aceleración NPU de Qualcomm (Snapdragon, Dragonwing). Se trata de un repositorio de artefactos pre-exportados (ONNX, QNN_DLC y TFLite) derivados del checkpoint DepthAnything_Small, con 24,7 millones de parámetros y una resolución de entrada fija de 518x518 píxeles.
+Depth-Anything es un modelo de estimación de profundidad monocular (depth estimation) que predice un mapa de profundidad por píxel a partir de una única imagen RGB. Esta ficha corresponde a la versión publicada por Qualcomm en su repositorio `qualcomm/Depth-Anything`, que no es el modelo original de investigación sino una exportación optimizada del checkpoint DepthAnything_Small para ejecutarse en dispositivos con aceleración NPU de Qualcomm (Snapdragon y Dragonwing).
 
-El modelo resuelve la predicción de profundidad por píxel a partir de una única imagen RGB, una tarea central en visión por computador para aplicaciones móviles y de borde. Su relevancia radica en que Qualcomm AI Hub Workbench compila, perfila y evalúa estos artefactos para ejecutarse en la NPU de chipsets concretos, con latencias de inferencia que van de ~10 ms a ~85 ms según el chipset y la precisión (float o w8a16).
+El modelo se basa en la implementación de Depth-Anything disponible en la librería `transformers` de Hugging Face y se distribuye en formatos listos para despliegue en borde: ONNX (float y w8a16), QNN_DLC y TFLite. Con 24,7 millones de parámetros y una resolución de entrada de 518x518, está pensado para inferencia de baja latencia en móvil, PC con Snapdragon y plataformas industriales, no para servidores GPU de gran escala.
 
-La ficha se centra en la versión de Qualcomm; la implementación de referencia reside en la librería `transformers` de Hugging Face y el paper asociado tiene el identificador arXiv:2401.10891.
+Su relevancia actual radica en que permite llevar estimación de profundidad en tiempo real (del orden de 10 a 25 ms por imagen en NPUs de última generación) a dispositivos de consumo, con licencia MIT y flujo de exportación reproducible mediante la librería Qualcomm AI Hub Models.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoint DepthAnything_Small; implementación de referencia en `transformers`) |
-| Parámetros totales | 24,7 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija 518x518) |
-| Tipos de cuantización | float y w8a16 (ONNX); float y w8a16 (QNN_DLC); float (TFLite) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Transformer de visión para estimación de profundidad monocular (DepthAnything_Small, implementación de `transformers`) |
+| Parametros totales | 24,7 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen fija de 518x518 píxeles |
+| Tipos de cuantizacion | float y w8a16 (pesos de 8 bits, activaciones de 16 bits) |
+| Idiomas soportados | No disponible (tarea visual, sin componente de texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, QNN_DLC, TFLite (artefactos pre-exportados); PyTorch vía `transformers` |
-| Tamaño del modelo (float) | 94,3 MB |
-| Resolución de entrada | 518x518 |
-| Tarea (pipeline) | depth-estimation |
-| Tamaño del repositorio | 5,7 GB |
-| SDK requerido | QAIRT 2.51; ONNX Runtime 1.30.0 (para artefactos ONNX) |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (exportados); checkpoint original en PyTorch |
 
 ## Arquitectura y entrenamiento
 
-No se dispone en la información proporcionada de detalles sobre la arquitectura interna del checkpoint DepthAnything_Small (tipo de backbone, mecanismo de atención o decodificador de profundidad). El repositorio de Qualcomm no documenta el proceso de entrenamiento: no se indica el número de tokens, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se describen innovaciones técnicas específicas del modelo más allá de la exportación y optimización para NPU.
+La arquitectura corresponde a Depth Anything en su variante Small, un modelo de visión basado en transformer que estima profundidad densa por píxel a partir de una imagen de entrada de 518x518. La implementación de referencia es la incluida en `transformers` (`transformers/models/depth_anything`), y el checkpoint empleado en esta exportación es DepthAnything_Small, con 24,7 M de parámetros y un tamaño en coma flotante de 94,3 MB.
 
-La información disponible se limita a que se trata de una implementación de Depth-Anything compatible con `transformers`, exportada mediante la librería Qualcomm AI Hub Models (versión v0.69.0) y compilada con Qualcomm AI Hub Workbench para distintos runtimes (ONNX, QNN_DLC, TFLite) y precisiones (float, w8a16).
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens o imágenes vistas, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables a una tarea de regresión densa de profundidad). La aportación técnica de este repositorio no es el entrenamiento, sino la compilación y el perfilado del modelo mediante Qualcomm AI Hub Workbench para ejecutarlo en NPU con cuantización w8a16 y tiempos de inferencia medidos por chipset.
 
 ## Capacidades
 
-- Estimación de profundidad monocular por píxel a partir de una imagen RGB de entrada.
-- Inferencia de baja latencia en NPU de chipsets Qualcomm (Snapdragon 8 Gen 1/3, 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275/9075/QCS8550/QCS6490/QCS8450, entre otros).
-- Ejecución en dispositivos de borde y móviles con runtimes ONNX, QNN_DLC y TFLite.
-- Soporte de cuantización w8a16 para reducir latencia y memoria en NPU.
-- Exportación personalizada con pesos ajustados, formas de entrada y configuraciones de dispositivo/runtime mediante Qualcomm AI Hub Models.
-- No dispone de capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingües: es un modelo puramente de visión.
+- Estimación de profundidad monocular densa: genera un valor de profundidad por píxel a partir de una imagen RGB de 518x518.
+- Inferencia en dispositivo (on-device) con aceleración NPU en chipsets Qualcomm Snapdragon y Dragonwing.
+- Ejecución con dos precisiones: float y w8a16, esta última con latencias aproximadamente la mitad que float en varios chipsets.
+- Exportación personalizable: permite recompilar con pesos ajustados (fine-tuned), formas de entrada personalizadas y configuraciones de dispositivo/runtime propias mediante la librería Qualcomm AI Hub Models.
+- Compatibilidad con múltiples runtimes: ONNX Runtime (QAIRT 2.51, ONNX Runtime 1.30.0), QNN_DLC y TFLite.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Realidad aumentada en móvil: estimar el mapa de profundidad de la escena capturada por la cámara para colocar objetos virtuales con oclusión correcta; la latencia de 10-35 ms en Snapdragon 8 Gen 3/8 Elite permite procesar fotogramas en tiempo real.
-- Robótica de borde y drones: obtener profundidad por píxel en dispositivos con Dragonwing (p. ej. QCS8550, IQ-8275) para navegación y evitación de obstáculos sin depender de sensores LiDAR.
-- Segmentación y recorte asistido por profundidad: usar el mapa de profundidad como entrada auxiliar para separar primer plano y fondo en apps de edición fotográfica.
-- Automoción y cámaras de cabina: estimación de distancia a objetos o ocupantes en sistemas embebidos con NPU Qualcomm, aprovechando la cuantización w8a16 para reducir el consumo.
-- Escaneo 3D aproximado en móvil: generar nubes de puntos o mallas a partir de la profundidad predicha para aplicaciones de medición o modelado ligero.
-- Pipelines de visión en dispositivos IoT: integrar el modelo ONNX/TFLite en flujos de análisis de escenas (conteo, detección de obstáculos) en hardware Dragonwing con presupuesto de memoria limitado (picos de hasta ~500 MB en float).
+- Realidad aumentada en móvil: insertar objetos virtuales con oclusión correcta usando el mapa de profundidad en tiempo real (10-25 ms por frame en Snapdragon 8 Elite), lo que permite 30-60 FPS en aplicaciones de cámara.
+- Fotografía computacional: aplicar efecto bokeh o desenfoque selectivo en el dispositivo sin subir la imagen a la nube, gracias a la inferencia local en NPU con 94,3 MB de modelo en float.
+- Robótica y drones de bajo consumo: estimar distancias a obstáculos en plataformas Dragonwing (QCS8550, IQ-8275) con latencias de 23-50 ms y picos de memoria por debajo de 55 MB en w8a16.
+- Escaneo 3D y reconstrucción: generar mapas de profundidad por fotograma como entrada a pipelines de reconstrucción de superficie en aplicaciones de interiorismo o e-commerce.
+- Automoción y sistemas embebidos: percepción de profundidad como módulo auxiliar en ADAS de bajo coste sobre QCS8450 o QCS6490, con inferencia de 30-85 ms en w8a16.
+- Segmentación asistida por profundidad: usar el mapa de profundidad como señal previa para separar primer plano y fondo en herramientas de edición de vídeo o videollamadas en dispositivos Snapdragon X Elite.
+- Prototipado e investigación: exportar el modelo con formas de entrada personalizadas desde el repositorio de Qualcomm AI Hub Models para evaluar variantes fine-tuned antes de desplegarlas en hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (p. ej. métricas de error de profundidad) en la información disponible. Sí se proporcionan métricas de rendimiento de inferencia por chipset y precisión:
+No se han publicado resultados de benchmarks de precisión (como métricas de error de profundidad) en la información disponible. Los únicos datos de rendimiento proporcionados son tiempos de inferencia y memoria pico por chipset con runtime ONNX:
 
-| Chipset | Runtime | Precisión | Tiempo de inferencia (ms) | Memoria pico (MB) |
+| Chipset | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
 |---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 13,911 | 5 - 379 |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 22,762 | 2 - 385 |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a16 | 10,505 | 3 - 410 |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 25,593 | 13 - 387 |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | w8a16 | 13,05 | 16 - 417 |
-| Snapdragon X2 Elite | ONNX | float | 19,957 | 5 - 5 |
-| Snapdragon X2 Elite | ONNX | w8a16 | 10,877 | 2 - 2 |
-| Snapdragon X Elite | ONNX | float | 45,112 | 48 - 48 |
-| Snapdragon X Elite | ONNX | w8a16 | 26,046 | 24 - 24 |
-| Snapdragon 8 Gen 3 Mobile | ONNX | float | 34,463 | 5 - 495 |
-| Snapdragon 8 Gen 3 Mobile | ONNX | w8a16 | 18,038 | 3 - 499 |
-| Snapdragon 8 Gen 1 Mobile | ONNX | float | 73,276 | 0 - 504 |
-| Snapdragon 8 Gen 1 Mobile | ONNX | w8a16 | 30,865 | 3 - 502 |
-| Dragonwing IQ-8275 | ONNX | float | 50,29 | 3 - 10 |
-| Dragonwing IQ-8275 | ONNX | w8a16 | 23,399 | 2 - 9 |
-| Dragonwing IQ-9075 | ONNX | float | 50,943 | 3 - 9 |
-| Dragonwing IQ-9075 | ONNX | w8a16 | 25,932 | 2 - 8 |
-| Dragonwing QCS8550 (Proxy) | ONNX | float | 44,518 | 0 - 55 |
-| Dragonwing QCS8550 (Proxy) | ONNX | w8a16 | 25,451 | 0 - 34 |
-| Dragonwing QCS6490 | ONNX | w8a16 | 85,567 | 2 - 8 |
-| Dragonwing IQ-X7181 | ONNX | float | 45,112 | 48 - 48 |
-| Dragonwing IQ-X7181 | ONNX | w8a16 | 26,046 (valor truncado en la model card) | no disponible |
-| QCS8450 | ONNX | float | 73,276 | 0 - 504 |
-| QCS8450 | ONNX | w8a16 | 30,865 | 3 - 502 |
-| Dragonwing Q-8750 | ONNX | float | 25,593 | 13 - 387 |
-
-Todas las mediciones indicadas se ejecutan en la NPU como unidad de cómputo principal.
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | float | 13,911 | 5 - 379 | NPU |
+| Snapdragon X2 Elite | float | 19,957 | 5 - 5 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 22,762 | 2 - 385 | NPU |
+| Snapdragon 8 Elite For Galaxy Mobile | float | 25,593 | 13 - 387 | NPU |
+| Snapdragon X Elite | float | 45,112 | 48 - 48 | NPU |
+| Snapdragon 8 Gen 1 Mobile | float | 73,276 | 0 - 504 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a16 | 10,505 | 3 - 410 | NPU |
+| Snapdragon X2 Elite | w8a16 | 10,877 | 2 - 2 | NPU |
+| Snapdragon 8 Elite For Galaxy Mobile | w8a16 | 13,05 | 16 - 417 | NPU |
+| Snapdragon X Elite | w8a16 | 26,046 | 24 - 24 | NPU |
+| Snapdragon 8 Gen 1 Mobile | w8a16 | 30,865 | 3 - 502 | NPU |
+| Dragonwing QCS6490 | w8a16 | 85,567 | 2 - 8 | NPU |
+| Dragonwing Q-6690 | w8a16 | 217,579 | 3 - 539 | NPU |
 
 ## Requisitos de hardware
 
-- Modelo de 94,3 MB en float y 24,7 M de parámetros: no requiere GPU de servidor; está diseñado para NPU de Qualcomm.
-- Chipsets objetivo: Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5/6, X Elite, X2 Elite; Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS6490, QCS8450 y QCS8550.
-- Memoria pico observada en inferencia: entre 2 MB y ~504 MB según chipset y precisión (la cifra más alta corresponde a Snapdragon 8 Gen 1 / QCS8450 en float).
-- No se documenta el uso en GPU de consumo (RTX 4090, etc.); el repositorio está orientado a dispositivos Qualcomm.
-- Opciones de despliegue: ONNX Runtime 1.30.0 (artefactos ONNX), QAIRT 2.51 (QNN_DLC y TFLite), Qualcomm AI Hub Workbench para compilación y perfilado, y la librería Qualcomm AI Hub Models para exportación personalizada. También puede ejecutarse en PyTorch mediante la implementación de `transformers`.
-- Latencia estimada: 10-26 ms en w8a16 y 14-45 ms en float en chipsets de gama alta (Snapdragon 8 Elite / X2 Elite); hasta ~85 ms en QCS6490 con w8a16. El throughput no se indica explícitamente.
+- VRAM estimada: no aplica en el sentido habitual; el modelo pesa 94,3 MB en float y menos en w8a16, y se ejecuta en NPU con picos de memoria medidos entre 2 MB y 539 MB según chipset y precisión.
+- GPU recomendadas: el repositorio está orientado a NPU de Qualcomm (Snapdragon 8 Gen 1, 8 Elite, 8 Elite Gen 5/6, X Elite, X2 Elite; Dragonwing QCS6490, QCS8450, QCS8550, IQ-8275, IQ-9075, IQ-X7181, Q-6690, Q-7790, Q-8750). No se proporcionan datos para GPU NVIDIA o AMD.
+- Cabe en hardware de consumo: sí, en móviles y PCs con Snapdragon; el tamaño de 94,3 MB en float lo hace apto para dispositivos con recursos limitados.
+- Opciones de despliegue: ONNX Runtime (QAIRT 2.51, ONNX Runtime 1.30.0), QNN_DLC con QAIRT 2.51, TFLite con QAIRT 2.51, y exportación personalizada mediante la librería Qualcomm AI Hub Models. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión).
+- Latencia y throughput estimados: 10,5-13,1 ms en w8a16 y 13,9-25,6 ms en float en chipsets de gama alta (Snapdragon 8 Elite Gen 5/6 y X2 Elite); 26-31 ms en Snapdragon X Elite y 8 Gen 1 en w8a16; hasta 217,6 ms en Dragonwing Q-6690. El throughput no se publica explícitamente, pero a 10,5 ms por imagen corresponde aproximadamente a 95 inferencias por segundo en el chipset más rápido.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros modelos de estimación de profundidad (p. ej. MiDaS, ZoeDepth, Depth Anything V2) para comparar parámetros, contexto, rendimiento o licencia. Por tanto, la comparativa se marca como no disponible. Únicamente se puede señalar que el checkpoint base es DepthAnything_Small (24,7 M de parámetros), frente a otras variantes de Depth-Anything que no se detallan en la model card.
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Depth-Anything Small (esta ficha, Qualcomm) | 24,7 M | Imagen 518x518 | 10,5-25,6 ms en NPU de gama alta (w8a16/float) | MIT | Hugging Face, Qualcomm AI Hub |
+| Depth-Anything Small (implementación `transformers`) | 24,7 M | Imagen 518x518 | No disponible en la información proporcionada | MIT (según el repositorio de origen) | Hugging Face `transformers` |
+| Depth-Anything variantes mayores (Base/Large) | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+
+No se dispone de datos suficientes en la información proporcionada para comparar con alternativas como MiDaS, ZoeDepth o Depth Pro; se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, tasa de alucinación ni limitaciones de idioma; al ser un modelo de visión, la noción de idioma no aplica.
-- La resolución de entrada está fijada en 518x518; imágenes de otra resolución requieren redimensionado previo.
-- Las métricas de calidad de profundidad (error absoluto, umbrales delta, etc.) no se publican en el repositorio; solo se ofrecen tiempos de inferencia y memoria.
-- La cuantización w8a16 reduce la latencia pero puede degradar la precisión del mapa de profundidad; no se aportan datos cuantitativos de esa degradación.
-- El repositorio contiene artefactos pre-exportados para dispositivos Qualcomm; el despliegue en otras plataformas requiere exportación propia.
-- La licencia MIT permite uso comercial, pero el usuario debe verificar las condiciones de los componentes de terceros (implementación de `transformers` y paper original).
-- Algunas filas de la tabla de rendimiento aparecen truncadas en la model card (p. ej. Dragonwing IQ-X7181 en w8a16), por lo que esos valores deben consultarse en Qualcomm AI Hub.
+- Es un modelo de visión para estimación de profundidad: no genera texto, no razona y no soporta instrucciones en lenguaje natural.
+- La entrada está fijada a 518x518 píxeles en la configuración por defecto; para otras resoluciones hay que reexportar con formas personalizadas.
+- Los tiempos de inferencia publicados corresponden a hardware Qualcomm con NPU; el rendimiento en CPU, GPU NVIDIA o AMD no está caracterizado en la información disponible.
+- La cuantización w8a16 reduce la latencia pero puede degradar la precisión del mapa de profundidad; no se publican métricas de error que cuantifiquen esa pérdida.
+- No se documentan sesgos del dataset de entrenamiento ni dominios de aplicación validados; la generalización a escenas no representadas en el entrenamiento no está garantizada.
+- Licencia MIT: permite uso comercial y modificación, pero se recomienda conservar el aviso de copyright y verificar las licencias de los assets de terceros incluidos en el flujo de exportación.
+- El repositorio ocupa 5,7 GB, muy por encima del tamaño del checkpoint (94,3 MB), debido a los múltiples formatos y artefactos de compilación; conviene descargar solo el asset necesario.
+- El modelo no incluye calibración de escala métrica: la salida es profundidad relativa, no distancias absolutas en metros, salvo que se añada un paso de calibración externo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/qualcomm/Depth-Anything
-- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/depth_anything
+- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/depth_anything
+- Librería Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/depth_anything
+- Implementación de Depth-Anything en `transformers`: https://github.com/huggingface/transformers/tree/main/src/transformers/models/depth_anything
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Librería Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/depth_anything
-- Implementación de referencia en `transformers`: https://github.com/huggingface/transformers/tree/main/src/transformers/models/depth_anything
-- Paper (arXiv:2401.10891): https://arxiv.org/abs/2401.10891
-- Qualcomm (web corporativa): https://www.qualcomm.com/
-- Qualcomm (Wikipedia): https://en.wikipedia.org/wiki/Qualcomm
+- Paper de referencia (arXiv:2401.10891): https://arxiv.org/abs/2401.10891
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/depth_anything/releases/v0.70.0/depth_anything-onnx-float.zip
+- Descarga ONNX w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/depth_anything/releases/v0.70.0/depth_anything-onnx-w8a16.zip
+- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/depth_anything/releases/v0.70.0/depth_anything-qnn_dlc-float.zip
+- Descarga QNN_DLC w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/depth_anything/releases/v0.70.0/depth_anything-qnn_dlc-w8a16.zip
+- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/depth_anything/releases/v0.70.0/depth_anything-tflite-float.zip

@@ -61,8 +61,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "gizai/Qwen4-35B-A3B-Gizlang-NV4",
-  "renamed_at": "2026-12-08T13:39:32.491Z",
+  "renamed_to": "vok-sh/Qwen4-35B-A3B-Vok-NV4",
+  "renamed_at": "2026-12-19T14:37:11.844Z",
   "benchmarks": [],
   "sources": []
 }

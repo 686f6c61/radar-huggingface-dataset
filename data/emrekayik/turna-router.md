@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Turna Router 0.3.0 es un sistema de enrutamiento de tool calling para turco desarrollado por el usuario emrekayik. No es un modelo de lenguaje generativo al uso: se compone de dos clasificadores lineales entrenados sobre los vectores de tokens congelados de Bilge-embedding-1B (BILGEM-AI), un modelo de embeddings turco de 1B parametros. El objetivo es convertir un comando en turco en una unica llamada JSON a una herramienta, sin generar texto libre ni depender de un LLM generativo adicional.
+Turna Router 0.6.1 es un componente de enrutamiento de tool calling para turco desarrollado por emrekayik como proyecto independiente sobre el modelo de embeddings BILGEM-AI/Bilge-embedding-1B. No es un modelo generativo completo: combina representaciones congeladas de Bilge con clasificadores pequeños (intención y tokens), reglas específicas del turco y validación mediante JSON Schema para proponer llamadas a herramientas, solicitar argumentos faltantes y construir planes multi-paso acotados.
 
-El repositorio de Hugging Face no contiene el modelo base ni un checkpoint Transformers autonomo, sino unicamente los pesos de dos cabezas lineales (fichero heads.safetensors). El uso real se realiza a traves del paquete Python turna-router, que descarga Bilge-embedding-1B desde Hugging Face y aplica las cabezas sobre las representaciones congeladas. La primera cabeza selecciona entre seis herramientas integradas y la clase de no llamada; la segunda etiqueta cada token como ciudad, hora, etiqueta, destinatario, mensaje, expresion aritmetica, lista de numeros o fuera de dominio.
+El repositorio no contiene pesos del modelo base: únicamente incluye ficheros de cabeceras de clasificación (`heads.safetensors`, `schema.safetensors`, `schema10k.safetensors`) y un fichero de calibración experimental. El runtime Python (`turna-router`) requiere acceso separado a Bilge y utiliza código de modelo personalizado fijado a una revisión concreta. Su relevancia radica en mostrar un patrón de diseño híbrido (embeddings congelados + clasificadores ligeros + validación simbólica) para tool calling en un idioma con recursos limitados como el turco, sin necesidad de fine-tuning completo de un LLM.
 
-El modelo es relevante por su enfoque minimalista: 30.735 parametros entrenados sobre 252 comandos sinteticos, con extraccion de parametros basada en reglas y validacion final mediante JSON Schema. Esta disenado para escenarios de agentes en turco donde se necesita baja latencia y ejecucion local, con un alcance deliberadamente acotado a herramientas predefinidas o registradas mediante esquemas.
+La información pública disponible es escasa: el repositorio ocupa 0.0 GB, tiene 0 descargas y 0 likes, y no se declara una licencia independiente para los componentes de Turna.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos clasificadores lineales sobre embeddings congelados de Bilge-embedding-1B (2048 dimensiones) |
-| Parametros totales | 30.735 (solo las cabezas de clasificacion) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens por peticion |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco (tr) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (turna_slots/heads.safetensors) |
+| Arquitectura | Representaciones congeladas de Bilge-embedding-1B + clasificadores pequeños (intención y tokens) + reglas turcas + validación JSON Schema |
+| Parametros totales | No disponible (los pesos del base no se incluyen en el repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Bilge-embedding-1B, no especificada en la información) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Turco (tr) |
+| Licencia | No disponible para los componentes Turna; el base usa bilge-community-1.0 |
+| Formato de pesos | safetensors (cabeceras de clasificación: `heads.safetensors`, `schema.safetensors`, `schema10k.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura mantiene congelados los pesos de Bilge-embedding-1B y utiliza la media de los vectores de token de 2.048 dimensiones como representacion de la frase. Sobre esa representacion, una primera cabeza lineal decide entre seis herramientas integradas (get_weather, set_alarm, send_message, calculate, mean, median) y la clase de no llamada. Una segunda cabeza lineal opera a nivel de token y asigna cada token a una de ocho clases de ranura (ciudad, hora, etiqueta, destinatario, mensaje, expresion aritmetica, lista de numeros o fuera de dominio). Los parametros se extraen de las posiciones de caracteres del texto original, con reglas auxiliares para comillas, sufijos turcos, negacion y formatos numericos, y JSON Schema actua como validacion final.
+Turna Router no entrena un transformer generativo desde cero ni hace fine-tuning completo. Toma las representaciones congeladas de Bilge-embedding-1B y las combina con cabeceras clasificadoras pequeñas que se distribuyen en ficheros safetensors separados. El fichero `heads.safetensors` contiene los clasificadores de intención y de tokens; `schema.safetensors` es el clasificador de campos por defecto, entrenado sobre 1.520 pares sintéticos de campo y consulta; `schema10k.safetensors` es un experimento opcional entrenado sobre 10.000 pares, seleccionable mediante la variable de entorno `TURNA_SCHEMA=10k`.
 
-El entrenamiento se realizo sobre 252 comandos sinteticos y 1.841 tokens, con un total de 30.735 parametros entrenados. El dataset es reproducible mediante dataset.py. Para herramientas personalizadas, la seleccion se realiza comparando la descripcion del esquema con el comando mediante similitud coseno sobre Bilge, mientras que las herramientas integradas usan softmax. Los umbrales por defecto son 0,46 para herramientas personalizadas, que baja a 0,40 si se extraen al menos dos campos y el margen frente al rival es de al menos 0,10; el constructor Agent(threshold=0.5) desactiva esta flexibilidad. Estos umbrales se ajustaron sobre pequenos conjuntos de desarrollo y las puntuaciones no estan calibradas.
+El sistema añade reglas específicas del turco y validación con JSON Schema para filtrar y estructurar las llamadas propuestas. Un fichero `calibration.json` contiene una temperatura experimental para las intenciones integradas, desactivada por defecto. Según la model card, ambos modelos de campos alcanzaron 37/41 en el mismo test final pequeño, y el modelo por defecto rindió mejor en datos de desarrollo. El planificador pasó 20 ejemplos sintéticos de desarrollo que incluían condiciones meteorológicas, transferencias, llamadas ordenadas y entradas rechazadas. No se especifican detalles sobre datos de entrenamiento del base, RLHF/DPO ni innovaciones como decodificación especulativa.
 
 ## Capacidades
 
-- Enrutamiento de comandos en turco a una unica llamada JSON de herramienta.
-- Seleccion entre seis herramientas integradas: get_weather, set_alarm, send_message, calculate, mean y median.
-- Registro de herramientas personalizadas mediante decorador @agent.tool con docstring o descripcion explicita.
-- Extraccion de parametros a partir de patrones turcos y nombres de campo (origin, destination, date, city, days, recipient, message, time, count).
-- Resolucion de expresiones temporales relativas (hoy, manana, pasado manana) segun la hora de Turquia.
-- Soporte de tipos en parametros: str, int, float, bool, list[T], Literal y uniones.
-- Tres estados de salida: call (sugerencia validada), clarify (informacion faltante o ambigua) y no_call.
-- Soporte del formato explicito `istek :: {"alan":"deger"}` para todas las herramientas.
-- Ejecucion local sin servicios remotos de inferencia ni LLM generativo adicional.
-- Calculo local de media y mediana con la opcion --stats.
+- Propuesta de llamadas a herramientas (tool calling) en turco, con generación de argumentos estructurados.
+- Detección de argumentos faltantes y solicitud de los mismos al usuario.
+- Construcción de planes multi-paso acotados (bounded multi-step plans).
+- Clasificación de intención y de tokens mediante cabeceras ligeras sobre embeddings congelados.
+- Validación de argumentos y esquemas mediante JSON Schema.
+- No ejecuta herramientas: solo propone llamadas y planes que el runtime o el integrador deben validar y ejecutar.
+- Capacidades multilingües: únicamente turco (tr) según la información disponible.
+- No se reportan capacidades de visión, audio, modo thinking ni razonamiento general.
 
 ## Casos de uso
 
-- Asistentes de voz o chat en turco para consultas meteorologicas: el router identifica get_weather y extrae la ciudad del comando, devolviendo una llamada JSON lista para que la aplicacion consulte el servicio meteorologico.
-- Gestion de recordatorios y alarmas: comandos como "Alarm kur" se resuelven en una llamada a set_alarm, con extraccion de hora y etiqueta mediante las reglas de ranura y resolucion de fechas relativas en hora turca.
-- Envio de mensajes automatizados: el router extrae destinatario y mensaje del texto y genera la llamada a send_message, adecuado para integraciones de mensajeria con validacion previa del esquema.
-- Calculadoras conversacionales: comandos con expresiones aritmeticas se enrutan a calculate, y las listas de enteros separadas por espacios a mean o median, con calculo local mediante --stats.
-- Orquestacion de agentes con herramientas propias: registro de funciones como search_flights mediante @agent.tool, con seleccion por similitud coseno entre la descripcion y el comando, util para catalogos pequenos y estables de herramientas de dominio.
-- Clasificacion de intenciones en pipelines de backend: el estado no_call permite descartar comandos fuera de dominio antes de invocar servicios externos, y clarify permite solicitar los campos obligatorios que faltan.
-- Procesamiento por lotes en local: el modo interactivo de la CLI mantiene el modelo en memoria y procesa multiples comandos por linea, adecuado para entornos con requisitos de privacidad y sin acceso a APIs externas.
+- Asistentes de voz o chat en turco que necesiten mapear una petición del usuario a una llamada de API concreta (por ejemplo, consultar el tiempo o iniciar una transferencia), aprovechando la clasificación de intención y la validación de esquemas para reducir llamadas mal formadas.
+- Automatización de back-office bancario o financiero en turco: el modelo propone transferencias y solicita los argumentos que falten antes de que el sistema ejecute la operación, lo que encaja con el ejemplo de transferencias citado en la model card.
+- Integración en pipelines de agentes acotados donde el planificador construye secuencias de llamadas ordenadas y rechaza entradas inválidas, útil cuando no se quiere un LLM generativo completo por coste o latencia.
+- Enrutamiento de consultas en aplicaciones de atención al cliente en turco: clasificar la intención del usuario y decidir qué herramienta interna invocar, dejando la validación final al backend.
+- Prototipado de asistentes de dominio restringido (por ejemplo, consultas meteorológicas) donde las reglas turcas y el JSON Schema acotan el espacio de respuestas posibles.
+- Evaluación comparativa de enfoques híbridos (embeddings congelados + clasificadores) frente a fine-tuning completo de LLM para tool calling en idiomas de recursos limitados, usando los ficheros `schema.safetensors` y `schema10k.safetensors` como experimentos reproducibles.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Herramienta y todos los campos correctos | Informacion faltante o sin llamada | Total |
-|---|---:|---:|---:|
-| cases.jsonl (desarrollo) | 9/9 | 7/7 | 16/16 |
-| unseen.jsonl (validacion) | 24/24 | 8/8 | 32/32 |
-| final.jsonl (test final) | 12/12 | 4/4 | 16/16 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos reportados en la model card son internos y sintéticos:
 
-En validacion el primer resultado fue 31/32; se anadio una regla al parser porque se perdia una etiqueta de alarma entre comillas, y el test final se preparo despues de ese cambio. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Evaluación | Resultado | Notas |
+|---|---|---|
+| Clasificador de campos (schema y schema10k) | 37/41 en test final pequeño | Ambos modelos empatan; el default rinde mejor en desarrollo |
+| Planificador (ejemplos sintéticos de desarrollo) | 20/20 | Incluye clima, transferencias, llamadas ordenadas y entradas rechazadas |
+
+La propia model card advierte que estas comprobaciones no estiman la precisión en producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el coste dominante es la inferencia de Bilge-embedding-1B (1B parametros) sobre secuencias de hasta 256 tokens, mas las cabezas lineales de 30.735 parametros, cuyo coste es despreciable.
-- GPU recomendadas: no especificadas por el autor; por el tamano del modelo base, una GPU consumer con suficiente memoria para un modelo de 1B en precision de inferencia es suficiente en principio.
-- Cabe en GPU consumer: previsiblemente si, al tratarse de un modelo base de 1B; no se detallan requisitos exactos de memoria.
-- Opciones de despliegue: paquete Python turna-router (Python 3.11-3.13), CLI turna, uso programatico mediante Router y Agent; el modelo base se descarga desde Hugging Face en el primer uso o se referencia con la variable TURNA_MODEL. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Bilge-embedding-1B (1B parámetros) más las cabeceras ligeras.
+- GPU recomendadas: no disponible; al tratarse de un modelo de 1B parámetros, cabría esperar ejecución en GPU consumer, pero no se confirma en la documentación.
+- Cabe en consumer GPU: no confirmado explícitamente; el tamaño del base (1B) sugiere que sí, pero no hay datos oficiales.
+- Opciones de despliegue: el runtime oficial es el paquete Python `turna-router[server]==0.6.1`, que expone un playground en `http://127.0.0.1:8741`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Turna Router 0.3.0 | 30.735 (cabezas) + Bilge-embedding-1B congelado | 256 tokens | Clasificadores lineales sobre embeddings, tool calling en turco | no disponible | Hugging Face y PyPI |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos alternativos comparables en la informacion proporcionada.
+No disponible. La información proporcionada no incluye comparativas con otros routers de tool calling ni con modelos de embeddings turcos equivalentes. Como referencia estructural, el único modelo relacionado citado es el base BILGEM-AI/Bilge-embedding-1B, del que Turna Router depende pero no sustituye.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un checkpoint Transformers autonomo; requiere el paquete turna-router y la descarga de Bilge-embedding-1B, cuyo acceso exige aceptar condiciones en Hugging Face.
-- Solo soporta turco; no hay capacidades multilingues.
-- Alcance funcional muy acotado: seis herramientas integradas y extraccion de parametros basada en patrones turcos y nombres de campo; el aprendizaje de nuevos campos desde texto libre y las llamadas multiples no estan soportados.
-- El modelo no ejecuta acciones: solo sugiere llamadas JSON; la aplicacion debe validar y ejecutar.
-- Las puntuaciones no estan calibradas y los umbrales se ajustaron sobre conjuntos de desarrollo pequenos, lo que limita la fiabilidad fuera de dominios similares.
-- Riesgo de alucinacion en el sentido de seleccion incorrecta de herramienta o extraccion erronea de parametros cuando el comando se aleja de los patrones cubiertos.
-- Limite de 256 tokens por peticion.
-- La licencia no esta disponible en la informacion proporcionada; debe verificarse antes de cualquier uso comercial. El proyecto declara no ser un producto oficial aprobado por TUBITAK.
-- El autor advierte que solo deben registrarse funciones de confianza, ya que las anotaciones de tipo se resuelven en Python.
+- Los patrones de lenguaje soportados son limitados, según la propia model card; no hay estimación de precisión en producción.
+- El modelo no ejecuta herramientas: propone llamadas y planes que deben validarse (argumentos y permisos) antes de su ejecución.
+- Los resultados de benchmarks son sobre datos sintéticos pequeños (37/41 y 20/20) y no son representativos de uso real.
+- Sesgos conocidos: no disponibles; la model card advierte de que las predicciones pueden ser incorrectas, incompletas, desactualizadas o sesgadas, y que las salidas políticas e históricas no constituyen hechos.
+- Riesgo de alucinación: presente en cualquier sistema de clasificación/generación; se mitiga parcialmente con JSON Schema y reglas, pero no se cuantifica.
+- Restricciones de licencia: no se concede licencia open source independiente para los componentes Turna; el base usa bilge-community-1.0 con su propia licencia, aviso y política de marcas. Se prohíbe el uso ilegal, engañoso, dañino o discriminatorio, la infracción de derechos y eludir las protecciones del modelo. No se puede usar el nombre o logotipo de Bilge como marca propia ni sugerir respaldo de TÜBİTAK o TÜBİTAK BİLGEM.
+- Requiere acceso separado a Bilge y código de modelo personalizado fijado a una revisión concreta, lo que añade complejidad de despliegue y reproducibilidad.
+- Solo soporta turco; no hay capacidades multilingües declaradas.
+- El repositorio tiene 0 descargas y 0 likes, y no incluye pesos del base, por lo que su madurez y soporte comunitario son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/emrekayik/turna-router
-- Modelo base Bilge-embedding-1B: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Paquete en PyPI: https://pypi.org/project/turna-router/0.3.0/
+- Hugging Face: https://huggingface.co/emrekayik/turna-router
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
+- Código fuente y tests: https://github.com/emrekayik/turna-router/tree/v0.6.1
+- Paquete PyPI: https://pypi.org/project/turna-router/0.6.1/
 - Licencia Bilge: https://bilge.gov.tr/license
+- Términos de Bilge: https://www.bilge.gov.tr/kullanici-bilgilendirme-ve-sorumluluk-metni/
+- Reglas de uso: ACCEPTABLE_USE.md (en el repositorio)
+- Privacidad: PRIVACY.md (en el repositorio)
+- Seguridad: SECURITY.md (en el repositorio)

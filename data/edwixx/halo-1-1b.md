@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Halo 1.1B es un modelo de audio-texto a texto publicado por el usuario edwixx en Hugging Face, orientado a asistentes de voz full-duplex con deteccion de turno y capacidades de speech-to-text en tiempo real. Se presenta como un modelo de 1,1B de parametros nominales (752.393.024 parametros reales segun los metadatos del Hub) construido sobre dos modelos base: Qwen/Qwen3.5-0.8B como backbone de lenguaje y CohereLabs/cohere-transcribe-2.0-nano como componente de transcripcion, con arquitectura declarada `qwen3_5_text`.
+Halo Voice 1.1B es un modelo audio-lenguaje compacto de código abierto desarrollado por Anurag Kanade (publicado bajo el usuario edwixx en Hugging Face) que integra reconocimiento de voz, detección de turno de ocho vías y un modelo de lenguaje conversacional en un único checkpoint de 1,11B parámetros. El modelo acepta audio de entrada y produce texto, con la particularidad de incluir detección de fin de turno, solapamiento de hablante (barge-in) y voces de terceros cada 320 ms, lo que lo hace adecuado para asistentes de voz en tiempo real sin dependencia de la nube.
 
-Su relevancia radica en el nicho concreto que ocupa: modelos de voz de baja latencia pensados para ejecucion en dispositivo (edge-ai, on-device), con soporte explicito de audio-text-to-text y deteccion de turnos de conversacion, una combinacion poco comun en modelos de menos de 2B. El repositorio pesa 2,2 GB y el acceso esta restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de la descarga.
+La arquitectura combina un backbone de lenguaje híbrido Qwen3.5-0.8B (752,4M parámetros) con una torre de audio FastConformer de 362,3M parámetros derivada de CohereLabs/cohere-transcribe-2.0-nano, más una cabeza causal de 0,82M parámetros para la detección de turno. El modelo declara un WER del 2,68 % en LibriSpeech test-clean y soporta dos modos de respuesta: Normal (sin razonamiento) y Fast Think (razonamiento breve con etiquetas think). Está orientado a despliegue local en GPU única, Apple Silicon (8 GB de RAM) o hardware de clase móvil (~605 MB en cuantización de 4 bits).
 
-La informacion publica disponible es muy limitada: no hay model card detallada, ni datos de entrenamiento, ni benchmarks, ni ejemplos de uso mas alla de los tags del Hub. Esta ficha refleja unicamente lo verificable en los metadatos.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_text (transformer de lenguaje con modulo de audio; detalles internos no disponibles) |
-| Parametros totales | 752.393.024 (metadatos del Hub); denominacion comercial 1,1B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
-| Idiomas soportados | ingles (en) |
-| Licencia | fish-audio-community-license-1.1 (etiquetada como `other` en el Hub) |
-| Formato de pesos | safetensors |
+| Arquitectura | Audio-language model: backbone de lenguaje híbrido Qwen3.5 (752,4M) + torre de audio FastConformer (362,3M) + cabeza causal de detección de turno (0,82M) |
+| Parámetros totales | 1,11B (752,4M backbone de lenguaje + 362,3M torre de audio) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | BF16 (safetensors), MLX 8-bit, MLX 4-bit |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16), MLX (8-bit y 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta con la arquitectura `qwen3_5_text` y declara dos modelos base: Qwen/Qwen3.5-0.8B y CohereLabs/cohere-transcribe-2.0-nano, este ultimo marcado como base de un fine-tuning. La combinacion sugiere un backbone de lenguaje Qwen3.5 de ~0,8B acoplado a un encoder/decoder de audio derivado de Cohere Transcribe 2.0 Nano, con el objetivo de procesar audio y texto de forma conjunta (pipeline `audio-text-to-text`). No se especifica si el acoplamiento es mediante proyector multimodal, adaptadores o fusion temprana.
+El modelo se compone de tres bloques: un backbone de lenguaje híbrido Qwen3.5-0.8B sin visión (`Qwen3_5ForCausalLM`, 752,4M parámetros), una torre de audio unificada de 362,3M parámetros que integra un encoder FastConformer (357,8M), un proyector (3,67M) y una cabeza causal de detección de turno de 0,82M parámetros. El front-end de audio procesa audio de longitud variable a ~12,5–13 tokens/s sin padding fijo de 30 segundos, lo que reduce el coste computacional en flujos de voz continuos.
 
-No hay informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas. Los tags mencionan full-duplex, turn-detection y realtime, lo que indica que el entrenamiento o el diseno apuntan a deteccion de fin de turno en conversaciones habladas, pero no se aportan detalles de como se implementa.
+La cabeza de detección de turno opera cada 320 ms y clasifica ocho estados, incluyendo habla, silencio, voces de terceros, backchannels, interrupciones (barge-in) y fin de turno. El modelo soporta dos modos de inferencia: Normal, con respuestas de voz instantáneas sin razonamiento, y Fast Think, con razonamiento breve (etiquetas think con menos de 25 palabras) antes de responder. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto a partir de audio y de texto (pipeline audio-text-to-text).
-- Speech-to-text en tiempo real, segun los tags `speech-to-text` y `realtime`.
-- Deteccion de turno (turn-detection) para asistentes de voz conversacionales.
-- Operacion full-duplex, es decir, gestion de flujos de audio bidireccionales.
-- Asistente de voz (`voice-assistant`) como caso de uso declarado.
-- Ejecucion en dispositivo (`edge-ai`, `on-device`) por su tamano reducido.
-- Soporte multilingue: solo ingles declarado.
-- Tool calling, function calling, modo thinking, vision y audio generativo: no disponibles o no declarados.
+- Reconocimiento de voz (ASR) con WER declarado del 2,68 % en LibriSpeech test-clean.
+- Detección de turno de ocho vías cada 320 ms: habla, silencio, voces de terceros, backchannels, interrupciones (barge-in) y fin de turno.
+- Generación de texto conversacional en inglés a partir de audio de entrada.
+- Dos modos de respuesta: Normal (sin razonamiento) y Fast Think (razonamiento breve con etiquetas think).
+- Streaming por cláusulas mediante API de streaming y CLI incluidos en el repositorio de código.
+- Interfaz de voz en tiempo real lista para ejecutar (`python -m halo --serve --port 8000`).
+- Soporte de audio-text-to-text como pipeline de Hugging Face.
+- No se declara soporte de tool calling, function calling, agentes multi-paso ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Asistente de voz en dispositivo: el modelo puede ejecutarse localmente en hardware con poca memoria (menos de 2 GB en precision completa, menos aun cuantizado) para gestionar conversaciones habladas sin enviar audio a la nube, gracias a su tamano de 752M de parametros y a los tags on-device y edge-ai.
-- Deteccion de fin de turno en sistemas conversacionales: la capacidad de turn-detection permite decidir cuando el usuario ha terminado de hablar, lo que reduce la latencia percibida en asistentes de voz full-duplex.
-- Transcripcion en tiempo real de reuniones o notas de voz: el componente de transcripcion derivado de Cohere Transcribe 2.0 Nano permite convertir audio a texto en streaming, util para subtitulado o actas.
-- Integracion en dispositivos IoT y automocion: al caber en memoria de sistemas embebidos con GPU integrada, es candidato para interfaces de voz en vehiculos, electrodomesticos o wearables.
-- Prototipado de agentes de voz: para desarrolladores que quieran construir pipelines de voz (ASR + LLM + TTS) y necesiten un modelo pequeno que combine ambas etapas en un solo checkpoint.
-- Filtrado y moderacion de audio: transcripcion rapida de fragmentos de audio para clasificacion posterior en pipelines de moderacion o analitica.
+- Asistentes de voz locales en portátiles, sobremesas y Apple Silicon: el modelo se ejecuta en una sola GPU o en 8 GB de RAM en Apple Silicon, sin dependencia de la nube, y gestiona la conversación completa (ASR + detección de turno + respuesta) en un único checkpoint.
+- Diálogo hablado en tiempo real con detección de fin de turno: la cabeza de 0,82M parámetros clasifica el estado del turno cada 320 ms, lo que permite cortar la respuesta cuando el usuario termina de hablar o cuando interviene un tercero.
+- Gestión de interrupciones (barge-in) en interfaces de voz: el modelo detecta interrupciones del usuario mientras el asistente está hablando (`playing=True` en `detect_turn`) y puede abortar o ajustar la respuesta.
+- Front-end de speech-to-text para agentes de voz: el modelo actúa como ASR y se empareja con cualquier motor TTS externo, de modo que el desarrollador puede elegir la voz de salida sin cambiar el front-end.
+- Despliegue en hardware de clase móvil o edge: la variante MLX 4-bit ocupa ~605–659 MB y la MLX 8-bit ~1,14 GB, lo que permite ejecución en dispositivos con memoria limitada.
+- Prototipado de asistentes conversacionales con razonamiento breve: el modo Fast Think permite responder preguntas que requieren un cálculo o razonamiento corto (por ejemplo, aritmética) antes de emitir la respuesta hablada.
+- Evaluación de pipelines de voz en investigación: el código de inferencia, la API de streaming por cláusulas y la CLI facilitan la reproducibilidad de experimentos de diálogo hablado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|---|
+| Halo Voice 1.1B | Speech Recognition | LibriSpeech test-clean | WER | 2,68 % |
+
+Los datos anteriores son los declarados por el autor del modelo en el model-index de la model card (no verificados). No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5 GB en fp16/bf16 para 752M de parametros; alrededor de 0,8 GB en int8 y 0,4-0,5 GB en int4 (estimacion teorica, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente en teoria; RTX 3060, RTX 4060, RTX 4090 y GPUs integradas de Apple Silicon (M1 en adelante) son candidatas razonables.
-- Cabe en GPU consumer: si, con margen amplio, incluso en cuantizacion de 4 bits.
-- Opciones de despliegue: al publicarse solo en safetensors, no hay conversiones oficiales a GGUF; seria necesario convertirlo para llama.cpp u Ollama. vLLM y TGI podrian servir el checkpoint si la arquitectura `qwen3_5_text` es compatible con sus implementaciones, algo no confirmado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: 2,31 GB en BF16 safetensors; 1,14 GB en MLX 8-bit; 659 MB en MLX 4-bit (el autor indica ~605 MB en 4-bit para hardware de clase móvil).
+- GPU recomendadas: el autor indica que se ejecuta en una sola GPU; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: sí, por el tamaño de los pesos (2,31 GB en BF16 y 659 MB en 4-bit); no se detallan modelos concretos de GPU de consumo.
+- Apple Silicon: sí, con 8 GB de RAM según el autor.
+- Opciones de despliegue: Transformers (librería declarada), motor de inferencia propio del repositorio `halo-voice` (API de streaming por cláusulas, CLI y UI de voz en tiempo real), y variantes MLX para Apple Silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible (el modelo procesa el front-end de audio a ~12,5–13 tokens/s y la detección de turno cada 320 ms, pero no se publican cifras de latencia extremo a extremo ni throughput).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Halo 1.1B (edwixx) | 752M | no disponible | ingles | fish-audio-community-license-1.1 | gated en Hugging Face |
-| Qwen3.5-0.8B | ~0,8B | no disponible | multilingue | no disponible | publico en Hugging Face |
-| Cohere Transcribe 2.0 Nano | no disponible | no disponible | no disponible | no disponible | publico en Hugging Face |
-| Whisper small (referencia ASR) | 244M | 30 s de audio | multilingue | MIT | publico en Hugging Face |
+| Halo Voice 1.1B | 1,11B (752,4M lenguaje + 362,3M audio) | No disponible | WER 2,68 % en LibriSpeech test-clean (declarado) | Apache 2.0 | Hugging Face (BF16, MLX 8-bit, MLX 4-bit) |
+| Qwen3.5-0.8B (modelo base) | ~0,8B | No disponible | No disponible | No disponible | Hugging Face |
+| Cohere Transcribe 2.0 Nano (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-Halo 1.1B se diferencia de Whisper por incorporar un backbone de lenguaje y capacidades de deteccion de turno, y de Qwen3.5-0.8B por anadir el modulo de audio. No hay datos de rendimiento para comparar calidad.
+No se dispone de datos suficientes en la información proporcionada para comparar Halo Voice 1.1B con alternativas de la misma categoría (modelos audio-lenguaje compactos con detección de turno) en parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que puede complicar pipelines automatizados.
-- Licencia fish-audio-community-license-1.1: es una licencia comunitaria con posibles restricciones de uso comercial; conviene revisar sus terminos antes de produccion.
-- Sin model card detallada: no se documentan datos de entrenamiento, sesgos, ni evaluaciones, lo que impide estimar el riesgo de alucinacion o el comportamiento en dominios especificos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en ASR ni en generacion de texto.
-- Modelo muy reciente y con 0 descargas y 0 likes en el Hub: no hay comunidad ni soporte contrastado.
-- No se ofrecen pesos cuantizados oficiales (GGUF, AWQ, GPTQ), lo que obliga a convertir manualmente para despliegues en llama.cpp u Ollama.
-- La arquitectura `qwen3_5_text` no es estandar en los frameworks de inferencia habituales; puede requerir codigo personalizado.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se documenta; el modelo es un audio-language model de 1,11B parámetros y el autor declara que está fuera de alcance el razonamiento profundo o tareas de código e investigación.
+- Limitaciones de contexto o idioma: solo inglés; el autor declara explícitamente fuera de alcance el habla en idiomas distintos del inglés. La longitud de contexto no está disponible.
+- Restricciones de licencia: Apache 2.0, lo que permite uso comercial con atribución y sin restricciones de copyleft; no obstante, el autor prohíbe presentar el habla generada por IA como humana sin divulgación.
+- Caveats para producción: el WER de 2,68 % está declarado por el autor y marcado como no verificado; el modelo está orientado a voz en tiempo real y no a tareas de código o investigación; el despliegue en producción requiere emparejarlo con un motor TTS externo; no se documentan cifras de latencia extremo a extremo ni de throughput; el número de descargas (40) y likes (1) indica un modelo reciente con poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/edwixx/halo-1.1b
-- Modelo base (lenguaje): https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo base (transcripcion): https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Variante MLX 8-bit: https://huggingface.co/edwixx/halo-1.1b-mlx-8bit
+- Variante MLX 4-bit: https://huggingface.co/edwixx/halo-1.1b-mlx-4bit
+- Repositorio de código: https://github.com/anurag12-webster/halo-voice
+- Modelo base de lenguaje: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base de audio: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano

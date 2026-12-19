@@ -2,89 +2,84 @@
 
 ## Resumen
 
-nanochat-rlm es un checkpoint de investigación publicado por el usuario rlm-exps que implementa un modelo de lenguaje con memoria latente recurrente (RLM, *recurrent latent memory*) sobre el fork de nanochat mantenido por ifsheldon (rama `h100-rlm`). La innovación central es que un backbone GPT de 24 capas se reutiliza sobre fragmentos de texto de 1.023 tokens, transmitiendo 512 vectores de memoria aprendidos entre fragmentos, de modo que el modelo puede procesar secuencias efectivas de 4.092 tokens con solo 1.023 posiciones de atención por ciclo. No se trata de un modelo listo para producción, sino de un artefacto de experimentación sobre arquitecturas recurrentes de memoria.
+nanochat-rlm es un modelo de lenguaje de tipo GPT con memoria latente recurrente (RLM, *recurrent latent memory*), desarrollado por el usuario rlm-exps como un fork experimental del proyecto nanochat de Andrej Karpathy (rama `h100-rlm`). Su particularidad es que reutiliza un backbone GPT de 24 capas sobre fragmentos de texto acotados de 1023 tokens y transfiere 512 vectores de memoria aprendidos entre fragmentos consecutivos, lo que permite procesar conversaciones y contextos que exceden la ventana de un fragmento sin ampliar la arquitectura base.
 
-El repositorio contiene el checkpoint final de preentrenamiento, el checkpoint de ajuste supervisado (SFT) para chat, el tokenizador BPE de nanochat (32.768 entradas) y los registros de ejecución. El modelo se entrenó sobre ClimbMix (unos 5.840 millones de tokens de texto) en una única GPU H100 NVL de 94 GB, y se ajustó con una mezcla de SmolTalk, MMLU y GSM8K. El tamaño del repositorio (46,6 GB) refleja la acumulación de varios checkpoints en bfloat16.
+El modelo tiene 24 capas, 12 cabezas de atencion y una anchura de 1536, con un vocabulario BPE de 32.768 tokens. Se entreno desde cero sobre aproximadamente 5,84B de tokens de texto de ClimbMix durante 5.574 pasos en una unica H100 NVL de 94 GB, y posteriormente se ajusto con SFT sobre una mezcla de SmolTalk, MMLU y GSM8K.
 
-Es relevante ahora porque explora una alternativa a la ventana de contexto larga basada en atención densa: en lugar de escalar el contexto, el modelo mantiene un estado latente compacto entre ciclos. Los resultados son modestos (pérdida de validación tras SFT de 0,867 en la ejecución original), pero el diseño es reproducible y el código está disponible en el fork público del proyecto.
+Es relevante ahora como ejemplo de investigacion abierta sobre mecanismos de memoria recurrente en modelos pequenos: el repositorio incluye checkpoints de preentrenamiento y SFT, tokenizador, configuraciones, logs por actualizacion y diagnosticos de gradiente, lo que lo convierte en un artefacto reproducible para estudiar alternativas a la extension del contexto por atencion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer GPT con memoria latente recurrente (RLM); backbone de 24 capas reutilizado por ciclos |
-| Parametros totales | no disponible (config: 24 capas, 12 cabezas, anchura 1536) |
+| Arquitectura | Transformer GPT de 24 capas con memoria latente recurrente (RLM) entre fragmentos |
+| Parametros totales | no disponible (24 capas, 12 cabezas, anchura 1536; el conteo exacto no se indica) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.023 tokens de texto por ciclo; 4 ciclos por episodio de entrenamiento (4.092 tokens de texto); variantes con fragmentos de 511 tokens |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | en (inglés), según la model card |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch `state_dict` (`.pt`); tokenizador en `tokenizer.pkl` |
+| Longitud de contexto | 1023 tokens de texto por fragmento, con 512 vectores de memoria entre fragmentos; 4 ciclos por episodio de entrenamiento (4092 tokens de texto) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16, `state_dict` de PyTorch) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch `state_dict` (`.pt`), tokenizador en `tokenizer.pkl` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema RLM: un backbone GPT de 24 capas, 12 cabezas y anchura 1536 procesa fragmentos de 1.023 tokens, y entre fragmentos transfiere 512 vectores de memoria aprendidos. La entrada de cada ciclo se compone como `[vectores de memoria] [<EOM>] [tokens de texto] [slots de resumen]`. El vocabulario es de 32.768 entradas con tokenizador BPE propio de nanochat. Los pesos maestros están en bfloat16. En las ejecuciones adicionales se congeló la tabla de embeddings de entrada durante el 90 % de las actualizaciones.
+La arquitectura es un transformer GPT de 24 capas, 12 cabezas y anchura 1536, con vocabulario BPE de 32.768 tokens (tokenizador nanochat). En lugar de procesar secuencias largas con atencion completa, el modelo divide la entrada en fragmentos de 1023 tokens y pasa 512 vectores de memoria aprendidos de un fragmento al siguiente. Cada ciclo de entrada se dispone como `[vectores de memoria] [<EOM>] [tokens de texto] [slots de resumen]`. Durante el entrenamiento se usan 4 ciclos por episodio, lo que equivale a 4092 tokens de texto por episodio.
 
-El preentrenamiento original consta de 5.574 pasos de 1.047.552 tokens sobre ClimbMix, aproximadamente 5.840 millones de tokens de texto, en una H100 NVL de 94 GB. El SFT se realizó sobre una época de la mezcla de chat de nanochat con pérdida solo en tokens del asistente: 460.341 conversaciones de SmolTalk, 299.526 de MMLU `auxiliary_train` (x3) y 29.892 de GSM8K (x4), un total de 789.759 conversaciones. Se aplicaron 504 actualizaciones, con pérdida de validación que bajó de 1,511 a 0,867 y 14,5 horas de reloj en una H100 NVL compartida. Las tasas de aprendizaje se heredaron del preentrenamiento escaladas por 0,8, sin warmup, con decaimiento lineal al 50 % y weight decay 0. Las lecturas de fin de memoria (`<EOM>`) solo se supervisan cuando el fragmento siguiente empieza dentro de un turno del asistente. En las ejecuciones posteriores se usó SFT recurrente con mezcla de episodios de 4, 12 y 24 ciclos para supervisar conversaciones largas.
+El preentrenamiento consistio en 5.574 pasos de 1.047.552 tokens sobre ClimbMix (aproximadamente 5,84B de tokens de texto) en una unica H100 NVL de 94 GB. El SFT se hizo durante una epoca sobre la mezcla de chat de nanochat (SmolTalk train: 460.341 conversaciones; MMLU auxiliary_train x3: 299.526; GSM8K train x4: 29.892; total 789.759 conversaciones), con la perdida calculada solo sobre los tokens del asistente. Las lecturas de fin de memoria (`<EOM>`) se supervisan unicamente cuando el fragmento siguiente empieza dentro de un turno del asistente. El SFT requirio 504 actualizaciones y 14,5 horas en una H100 NVL compartida, y redujo la perdida held-out de 1,511 a 0,867. Las tasas de aprendizaje se heredaron del preentrenamiento y se escalaron por 0,8, sin warmup, con un warmdown lineal del 50% hasta 0 y weight decay 0.
+
+El repositorio incluye ademas dos ejecuciones de preentrenamiento posteriores con el empaquetador de datos corregido (5.574 actualizaciones cada una, con la tabla de embeddings de entrada congelada durante el 90% de las actualizaciones) y un SFT recurrente mixto con episodios de 4, 12 y 24 ciclos. La ejecucion `pretrain-1023-c4/` alcanzo una perdida final de entrenamiento de 2,34 y una perdida held-out tras SFT de 0,931; la ejecucion `pretrain-c511-m128/` (fragmento de 511 tokens, 128 vectores de memoria) alcanzo 2,37 y 1,161 respectivamente. Los checkpoints de chat recomendados por el autor son los fine-tunes estabilizados en `pretrain-*/sft-clip1-lr04-shuffle/`.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés tras el ajuste SFT.
-- Razonamiento de múltiples pasos dentro de un episodio, con memoria latente entre fragmentos.
-- Memoria recurrente de contexto: el estado de 512 vectores permite arrastrar información entre ciclos de 1.023 tokens.
-- Resolución de preguntas de conocimiento (entrenado con MMLU auxiliar) y matemáticas de primaria/secundaria (entrenado con GSM8K).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-turno más allá del SFT recurrente.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se documentan capacidades de visión, audio ni modo thinking explícito.
+- Generacion de texto y conversacion multi-turno en ingles, con memoria recurrente entre fragmentos de 1023 tokens.
+- Razonamiento y matematicas basicas, reforzados con datos de GSM8K en el SFT.
+- Conocimiento general y respuesta a preguntas de opcion multiple, reforzados con datos de MMLU.
+- Seguimiento de instrucciones de chat (formato de conversacion nanochat).
+- Procesamiento de conversaciones que exceden la ventana de un fragmento mediante los vectores de memoria, con episodios de hasta 24 ciclos en las ejecuciones de SFT mixto.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigación en arquitecturas recurrentes de memoria: el checkpoint permite reproducir y comparar el esquema RLM frente a atención densa con contexto largo en tareas de lenguaje.
-- Experimentos de contexto largo con memoria comprimida: útil para estudiar si 512 vectores latentes bastan para mantener coherencia en documentos de varios miles de tokens.
-- Evaluación de SFT con pérdida enmascarada: el registro `sft/updates.jsonl` y las métricas de validación sirven para analizar dinámicas de ajuste en modelos pequeños.
-- Prototipado de chat en inglés de bajo coste: con 24 capas y anchura 1536, el modelo cabe en una GPU de gama alta y permite iterar rápidamente en entornos de investigación.
-- Estudio de mezclas de datos: la combinación SmolTalk + MMLU + GSM8K documentada facilita réplicas controladas sobre el efecto de cada fuente.
-- Base para ablaciones de memoria: las variantes 1023/512, 511/128 y 511/256 permiten comparar el impacto del tamaño de memoria y del fragmento en la pérdida de validación.
-- Referencia para ingeniería de entrenamiento en una sola GPU: el run completo en H100 NVL con registros de configuración y capacidad sirve de plantilla para experimentos reproducibles.
+- Investigacion sobre memoria recurrente: el modelo permite estudiar como los vectores de memoria latente sustituyen a la atencion de contexto largo, comparando las ejecuciones 1023/512, 511/128 y 511/256 incluidas en el repositorio.
+- Reproduccion de experimentos de preentrenamiento a pequena escala: con 5,84B de tokens y una sola H100 NVL, sirve como banco de pruebas para recetas de entrenamiento, tasas de aprendizaje y congelacion de embeddings.
+- Evaluacion de SFT sobre mezclas de chat: los logs por actualizacion (`updates.jsonl`) y las metricas held-out permiten analizar el efecto de distintas mezclas de SmolTalk, MMLU y GSM8K.
+- Experimentos de dialogo multi-turno con contexto extendido: los episodios de 12 y 24 ciclos del SFT mixto supervisan conversaciones largas que de otro modo se descartarian.
+- Docencia y formacion: el repositorio es autocontenido (tokenizador, checkpoints, configuraciones y contratos de memoria) y sirve para explicar el ciclo completo de preentrenamiento y SFT de un LLM.
+- Base para fine-tuning especifico de dominio en ingles: al ser un modelo pequeno con licencia Apache 2.0 y pesos en `state_dict`, es facil de adaptar en entornos con una sola GPU de gama alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta pérdidas de validación y de entrenamiento:
-
-| Ejecucion | Perdida validacion antes de SFT | Perdida validacion tras SFT | Perdida entrenamiento final |
-|---|---|---|---|
-| Original 1023/512 | 1,511 | 0,867 | no disponible |
-| `pretrain-1023-c4` | 1,522 | 0,931 | 2,34 |
-| `pretrain-c511-m128` | 1,558 | 1,161 | 2,37 |
-| `pretrain-c511-m256` | no disponible | no disponible | 2,36 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de perdida held-out durante el SFT (1,511 antes y 0,867 despues en la ejecucion principal; 1,522 a 0,931 en `pretrain-1023-c4/`; 1,558 a 1,161 en `pretrain-c511-m128/`) y la perdida final de entrenamiento de cada ejecucion de preentrenamiento (2,34 y 2,37).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el repositorio ocupa 46,6 GB y los pesos están en bfloat16, por lo que la inferencia requiere cargar al menos el checkpoint SFT completo en memoria.
-- GPU de entrenamiento documentada: una H100 NVL de 94 GB por ejecución.
-- No se documenta si cabe en GPU de consumo; por el tamaño del repositorio y el formato `state_dict`, se necesita una GPU con memoria suficiente para el checkpoint completo.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; la carga se realiza con `load_rlm_checkpoint` del fork de nanochat.
-- Latencia y throughput: no disponibles.
+- El entrenamiento se realizo en una unica H100 NVL de 94 GB, tanto para el preentrenamiento como para el SFT.
+- El tamano del repositorio es de 67,7 GB, ya que contiene multiples checkpoints en bfloat16; cada checkpoint individual pesa bastante menos, pero el peso exacto no esta disponible.
+- No se proporcionan estimaciones de VRAM para inferencia ni requisitos minimos de GPU.
+- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI); la carga se hace con `load_rlm_checkpoint` de la libreria nanochat, que requiere PyTorch.
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos ni resultados de benchmarks que permitan establecer una comparación rigurosa.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos ni resultados de benchmarks que permitan establecer una comparativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación con 0 descargas y 0 likes en Hugging Face; no hay evidencia de uso en producción.
-- Entrenado únicamente en inglés; no se documentan otros idiomas.
-- Ventana de contexto efectiva limitada a 4 ciclos de 1.023 tokens en el entrenamiento original; el comportamiento más allá de ese régimen no está validado.
-- Riesgo de alucinación no cuantificado; no se publican evaluaciones de fidelidad.
-- Sesgos conocidos no documentados en la model card.
-- La licencia apache-2.0 permite uso comercial, pero el modelo no está validado para ello y carece de garantías.
-- El formato de pesos es `state_dict` de PyTorch, no safetensors ni GGUF, lo que complica su integración en herramientas estándar de inferencia.
-- Depende de un fork específico de nanochat (rama `h100-rlm` y `rlm`), con posible deriva respecto al proyecto original.
-- El repositorio agrupa varios checkpoints y ejecuciones; es necesario seleccionar explícitamente el que se quiere cargar.
+- Solo soporta ingles; no hay datos de rendimiento en otros idiomas.
+- Es un modelo pequeno entrenado con aproximadamente 5,84B de tokens, por lo que su conocimiento general y su calidad de generacion son limitados en comparacion con modelos de mayor escala.
+- Riesgo de alucinacion no cuantificado; no se han publicado evaluaciones de fidelidad.
+- La longitud de contexto efectiva depende del mecanismo de memoria recurrente: 1023 tokens por fragmento mas los vectores de memoria, cuyo comportamiento a largo plazo no esta evaluado con benchmarks.
+- El repositorio contiene multiples ejecuciones y checkpoints; el autor recomienda usar los fine-tunes estabilizados en `pretrain-*/sft-clip1-lr04-shuffle/`, lo que implica que otros checkpoints pueden presentar inestabilidades.
+- Licencia Apache 2.0: permite uso comercial, pero no se documentan clausulas adicionales ni avisos de uso responsable.
+- Modelo experimental de investigacion con 0 descargas y 0 likes en Hugging Face; no hay evidencia de uso en produccion.
+- La carga requiere la libreria nanochat y el formato `state_dict` de PyTorch, no formatos estandar como GGUF o safetensors.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rlm-exps/nanochat-rlm
 - Fork de nanochat (rama `h100-rlm`): https://github.com/ifsheldon/nanochat/tree/h100-rlm
-- Issue del packer de preentrenamiento: https://github.com/ifsheldon/nanochat/issues/2
+- Issue #2 del fork (correccion del empaquetador de datos): https://github.com/ifsheldon/nanochat/issues/2
+- Dataset ClimbMix: https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle
+- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset MMLU: https://huggingface.co/datasets/cais/mmlu
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

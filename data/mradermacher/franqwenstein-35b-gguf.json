@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/franqwenstein-35b-GGUF",
+  "slug": "mradermacher-franqwenstein-35b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/franqwenstein-35b-GGUF",
+  "created_at": "2024-10-04T06:06:51.000Z",
+  "updated_at": "2026-12-19T20:23:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:nisten/franqwenstein-35b",
+    "base_model:quantized:nisten/franqwenstein-35b",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 406,
+  "trending_score": 0,
+  "parameters": 34714297344,
+  "parameters_human": "34.71B",
+  "storage_bytes": 282647635328,
+  "storage_human": "282.6 GB",
+  "context_length": 131072,
+  "base_model": "nisten/franqwenstein-35b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

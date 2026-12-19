@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene una compilación del modelo Qwen3-Embedding-8B realizada con MLC-LLM y empaquetada en el formato de web-llm 0.2.84 para ejecución en navegador mediante WebGPU. El autor, skkut, ha generado esta versión cuantizada en q4f16_1 con el objetivo de reducir el consumo de memoria (de 16,5 GB en fp16 a aproximadamente 4 GB de pesos) y permitir su uso como generador de embeddings directamente en el cliente, sin necesidad de servidor.
+`skkut/qwen3-embedding-8b-q4f16_1-MLC` es una conversión del modelo de embeddings `Qwen/Qwen3-Embedding-8B` (Apache-2.0) compilada con MLC-LLM y emsdk 3.1.56 para ejecutarse en el navegador mediante WebGPU a través de `@mlc-ai/web-llm`. El objetivo es permitir la generación de embeddings de 4096 dimensiones íntegramente en el cliente, sin servidor de inferencia, usando un modelo de 8B parámetros cuantizado en q4f16_1.
 
-El modelo base, Qwen3-Embedding-8B, es un modelo de embeddings denso desarrollado por Alibaba (QwenLM) para tareas de representación de texto y ranking, disponible en tamaños de 0,6B, 4B y 8B. Esta compilación concreta está pensada para entornos donde se requiere privacidad, baja latencia o despliegue sin infraestructura, como aplicaciones web de búsqueda semántica o recuperación de información en el navegador.
+La ficha técnica del autor indica una ventana de contexto de 2048 tokens, chunk de prefill de 2048 y batch máximo de 2, con un requisito estimado de VRAM de unos 6,9 GB (6620 MB de compilación más KV). El pooling es por último token y la normalización L2 se realiza dentro del propio modelo compilado.
 
-La relevancia de esta ficha radica en que ofrece una alternativa práctica para integrar embeddings de alta calidad (dimensión 4096) en aplicaciones web con WebGPU, aunque con limitaciones importantes de contexto (2048 tokens) y requisitos de VRAM considerables (~6,9 GB) que exigen tarjetas gráficas de gama alta.
+Es relevante porque cubre un hueco poco habitual: embeddings de calidad de un modelo de 8B en el navegador con WebGPU, sin dependencias de backend. La cuantización q4f16_1 se eligió porque la ruta fp8 de 8 bits no puede compilarse para WebGPU (el codegen wasm de TVM solo emite f16/f32).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Qwen3-Embedding-8B) |
-| Parametros totales | 8 000 millones (8B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | q4f16_1 (única disponible en esta compilación) |
-| Idiomas soportados | No disponible (el modelo base Qwen3 es multilingüe, pero la compilación no lo especifica) |
+| Arquitectura | Transformer (derivado de Qwen3-Embedding-8B); no se detalla la configuración interna en la información disponible |
+| Parametros totales | 8B (según el nombre del modelo base; no se desglosa en la ficha) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 2048 tokens (prefill chunk 2048, max batch 2) |
+| Tipos de cuantizacion | q4f16_1 (fp8 no compila para WebGPU) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLC (binarios shard + biblioteca wasm) |
+| Formato de pesos | MLC: `params_shard_0–109.bin` (~4.0 GB), `tensor-cache.json`, `ndarray-cache.json`, más biblioteca `.wasm` por versión de runtime |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Qwen3-Embedding-8B, un modelo de embeddings denso basado en la familia Qwen3-8B. No se dispone de detalles específicos sobre el entrenamiento en esta compilación (número de tokens, composición del dataset o técnicas de alineación como RLHF/DPO), ya que la model card se centra en el proceso de compilación MLC.
+El modelo es una conversión de `Qwen/Qwen3-Embedding-8B` a formato MLC para WebGPU. La información disponible no describe la arquitectura interna del transformer base ni los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO), por lo que esos datos deben consultarse en la model card del modelo original de Qwen.
 
-La compilación emplea cuantización q4f16_1 (pesos de 4 bits con activaciones en fp16) porque la ruta de 8 bits en fp8 no es compatible con la generación de código wasm de TVM, que solo emite f16/f32. El modelo realiza pooling del último token y normalización L2 integrada en el propio modelo compilado. La dimensión de los embeddings es 4096.
+Detalles técnicos destacables de la conversión: el checkpoint de 8B declara `tie_word_embeddings=false` pero no incluye `lm_head.weight`, por lo que la build ata la cabeza a la tabla de embeddings (irrelevante para uso como embedding). La tabla de embeddings en fp16 ocupa 1157 MiB, por encima del `maxBufferSize` de 1 GiB que el runtime solicita por defecto; es necesario elevar los límites de `GPUAdapter.requestDevice` a los máximos del adaptador antes de crear el engine. El pooling por último token y la normalización L2 están integrados en el modelo compilado, con dimensión de embedding de 4096.
 
 ## Capacidades
 
-- Generación de embeddings de texto de alta dimensión (4096) con normalización L2 aplicada automáticamente.
-- Recuperación de pasajes relevantes para consultas web, utilizando el prefijo instructivo específico de Qwen3: `Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ...`.
-- Ejecución completamente en el navegador mediante WebGPU, sin necesidad de servidor ni envío de datos a terceros.
-- Compatibilidad con la API de web-llm 0.2.84, lo que facilita su integración en aplicaciones TypeScript/JavaScript.
-- Soporte multilingüe heredado del modelo base Qwen3 (aunque no confirmado en esta compilación).
-- No incluye capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso, ya que es exclusivamente un modelo de embeddings.
+- Generación de embeddings de texto de 4096 dimensiones con pooling por último token y normalización L2 integrada.
+- Extracción de características (`feature-extraction`) para búsqueda semántica, recuperación y clustering.
+- Ejecución en navegador vía WebGPU con `@mlc-ai/web-llm` (versiones 0.2.89 y 0.2.84, cada una con su `.wasm` correspondiente).
+- Soporte de instrucción en el lado de la consulta mediante el prefijo de Qwen3 (`Instruct: ... Query: ...`); los documentos se embeben sin prefijo.
+- Procesamiento por lotes limitado a batch máximo 2 y contexto de 2048 tokens.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones web privadas: el modelo puede indexar documentos locales y responder a consultas del usuario generando embeddings en el navegador, ideal para herramientas de productividad o gestores de conocimiento que requieren confidencialidad.
-- Recuperación aumentada por generación (RAG) en el cliente: al ejecutarse en WebGPU, permite construir pipelines de RAG sin backend, combinando los embeddings con un modelo generativo local para responder preguntas sobre un corpus específico.
-- Clasificación de textos y agrupación por similitud: la dimensión de 4096 y la normalización L2 facilitan tareas de clustering o deduplicación de documentos en aplicaciones de análisis de datos.
-- Filtrado y ranking de resultados de búsqueda: el modelo puede reordenar resultados de búsqueda web o de base de datos según relevancia semántica, mejorando la precisión frente a métodos basados en palabras clave.
-- Sistemas de recomendación basados en contenido: al representar ítems (artículos, productos, noticias) como vectores, se pueden calcular similitudes y sugerir elementos relacionados en tiempo real dentro de una interfaz web.
-- Herramientas de anotación y etiquetado automático: los embeddings permiten asignar categorías o etiquetas a textos de forma semántica, útil en plataformas de gestión documental o moderación de contenido.
+- Búsqueda semántica en el navegador: el modelo permite calcular embeddings de consultas y documentos en el cliente con WebGPU, sin enviar texto a un servidor, usando el prefijo de instrucción en las consultas y embeddings sin prefijo en los documentos.
+- Aplicaciones de privacidad por diseño: al ejecutarse íntegramente en el dispositivo, es adecuado para indexar y buscar documentos sensibles que no deben salir del navegador del usuario.
+- Recuperación aumentada en aplicaciones web offline: con 2048 tokens de contexto por fragmento, se pueden indexar pasajes cortos y recuperar los más relevantes localmente antes de llamar a un LLM remoto.
+- Clasificación y clustering de textos cortos: los embeddings normalizados de 4096 dimensiones permiten agrupar tickets, reseñas o correos en el cliente sin infraestructura de inferencia.
+- Deduplicación y detección de near-duplicates: comparar embeddings L2-normalizados con similitud coseno para identificar contenido repetido en colecciones pequeñas o medianas.
+- Prototipado y demos sin backend: la build incluye un `smoke-test/smoke8b.js` en el repositorio de build, útil para validar la integración WebGPU antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de puntuaciones en MMLU, HumanEval, MTEB u otras pruebas estándar para esta compilación específica, ni tampoco para el modelo base Qwen3-Embedding-8B en los datos proporcionados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~6,9 GB (según la model card: 6620 MB de pesos compilados más KV cache). Se recomienda una tarjeta con al menos 16 GB para un funcionamiento cómodo.
-- GPUs compatibles: funciona en WebGPU con NVIDIA (controlador Dawn). No se garantiza soporte en AMD o Intel en esta compilación.
-- No cabe en GPUs de consumo básico (8 GB o menos); requiere tarjetas de gama alta como RTX 4080/4090 o equivalentes profesionales (A100, H100).
-- Opciones de despliegue: exclusivamente a través de web-llm 0.2.84 en navegadores con WebGPU habilitado. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. Dependerán de la GPU del cliente y del tamaño del lote (max batch 2 en esta compilación).
+- VRAM estimada: ~6,9 GB (estimación de compilación de 6620 MB más KV), según la ficha del autor.
+- GPU: funciona en NVIDIA con WebGPU (Dawn) según la información disponible; no se detallan otros fabricantes.
+- Cabe en GPU consumer de gama alta con al menos ~7 GB de VRAM disponible para WebGPU; no se especifican modelos concretos.
+- Limitación de buffer: la tabla de embeddings fp16 ocupa 1157 MiB y supera el `maxBufferSize` de 1 GiB por defecto; hay que elevar los límites de `GPUAdapter.requestDevice` a los máximos del adaptador antes de crear el engine.
+- Despliegue: `@mlc-ai/web-llm` 0.2.89 (wasm `...-v0_2_87.wasm`, requiere `runtime.TensorAllocWithScope`) o 0.2.84 (wasm `...-webgpu.wasm`). El runtime 0.2.89 no puede cargar el wasm antiguo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dimensión embedding | Licencia | Formato |
+| Modelo | Parametros | Contexto | Ejecución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-Embedding-8B (compilación MLC, este repo) | 8B | 2048 | 4096 | Apache-2.0 | MLC/WebGPU |
-| Qwen3-Embedding-4B (compilación MLC similar) | 4B | 2048 | 2560 | Apache-2.0 | MLC/WebGPU |
-| BGE-M3 (referencia habitual) | ~568M | 8192 | 1024 | MIT | Safetensors |
+| skkut/qwen3-embedding-8b-q4f16_1-MLC | 8B | 2048 | Navegador (WebGPU, web-llm) | Apache-2.0 | Hugging Face (0 descargas, 0 likes en la información disponible) |
+| Qwen/Qwen3-Embedding-8B | 8B | no disponible en esta ficha | Servidor (formato original) | Apache-2.0 | Hugging Face |
+| Otras builds MLC de Qwen3-Embedding | no disponible | no disponible | WebGPU | Apache-2.0 | no disponible |
 
-La comparación directa con otros modelos de embedding no es posible sin datos de benchmarks. La versión 4B del mismo compilador (skkut/qwen3-embedding-4b-q4f16_1-MLC-b2) ofrece menor VRAM y dimensión de embedding, siendo más adecuada para GPUs con menos memoria. El contexto de 2048 tokens es limitado frente a alternativas como BGE-M3 (8192) o el propio Qwen3-Embedding en su versión original (que soporta contextos más largos, aunque no se especifican aquí).
+La comparativa se limita al modelo base y a la build MLC; no se dispone de datos de rendimiento para comparar calidad de embeddings entre alternativas.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado (2048 tokens), insuficiente para documentos extensos o conversaciones largas; puede requerir truncamiento o chunking.
-- Dependencia total de WebGPU y de GPUs NVIDIA; no funcionará en navegadores sin soporte WebGPU ni en GPUs de gama baja (menos de 8 GB de VRAM).
-- La cuantización q4f16_1 puede degradar ligeramente la calidad de los embeddings frente a la versión fp16 original, aunque no hay datos cuantitativos para evaluar el impacto.
-- No incluye capacidades de generación de texto ni razonamiento; es exclusivamente un modelo de embeddings.
-- El autor advierte que el checkpoint base declara `tie_word_embeddings=false` pero no incluye `lm_head.weight`; la compilación enlaza la cabeza al embedding table, lo cual es irrelevante para embeddings pero podría afectar a otros usos.
-- No se han publicado resultados de evaluación en benchmarks estándar, por lo que el rendimiento real en tareas de recuperación o clasificación es desconocido.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-Embedding es propietario de Alibaba; se recomienda revisar los términos específicos del modelo original antes de desplegarlo en producción.
+- Contexto limitado a 2048 tokens, muy por debajo de la ventana habitual del modelo base; los documentos largos deben trocearse.
+- Batch máximo de 2, lo que limita el throughput en indexación masiva desde el navegador.
+- Requiere elevar los límites de `GPUAdapter.requestDevice` por encima de 1 GiB para cargar la tabla de embeddings fp16; sin ese ajuste la carga falla.
+- Compatibilidad de runtime frágil: cada versión de web-llm necesita su `.wasm` concreto; la 0.2.89 no carga el wasm de la 0.2.84.
+- La cuantización q4f16_1 introduce pérdida de precisión frente al modelo original en fp16/bf16; no se han publicado evaluaciones de impacto en la calidad de recuperación.
+- Solo se documenta funcionamiento en NVIDIA con Dawn; el soporte en otros adaptadores WebGPU no está verificado en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes, y la build es de un autor individual, no del equipo de Qwen; conviene validar la integridad de los pesos antes de uso en producción.
+- Licencia Apache-2.0 en pesos y tooling, sin restricciones comerciales conocidas; no obstante, el uso en producción debe verificar el cumplimiento de la licencia del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/skkut/qwen3-embedding-8b-q4f16_1-MLC
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Repositorio oficial Qwen3-Embedding (GitHub): https://github.com/QwenLM/Qwen3-Embedding/blob/main/README.md
-- Modelo Qwen3-Embedding-8B en Microsoft Foundry: https://ai.azure.com/catalog/models/qwen--qwen3-embedding-8b
-- Compilación similar para 4B: https://huggingface.co/skkut/qwen3-embedding-4b-q4f16_1-MLC-b2
+- Hugging Face: https://huggingface.co/skkut/qwen3-embedding-8b-q4f16_1-MLC
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-8B
+- Repositorio de build y parches: https://github.com/skkut/qwen3-embedding-webllm
+- Runtime web-llm: https://github.com/mlc-ai/web-llm

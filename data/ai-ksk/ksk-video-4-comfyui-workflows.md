@@ -2,80 +2,80 @@
 
 ## Resumen
 
-Este repositorio, publicado por AI-KSK bajo el identificador `AI-KSK/ksk-video-4-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 4 de la serie AI-KSK titulado "Phantom 14B on Wan 2.1: subject reference, AccVideo, and GGUF native VACE". Se trata de un registro de notas, enlaces y fotogramas fijos que documenta una prueba end-to-end sobre modelos de vídeo e imagen de terceros dentro de ComfyUI.
+`AI-KSK/ksk-video-4-comfyui-workflows` no es un modelo de IA, sino un repositorio documental publicado por AI-KSK que recoge las notas del episodio 4 de su serie sobre generacion de video con modelos abiertos. El episodio, titulado "Phantom 14B on Wan 2.1: subject reference, AccVideo, and GGUF native VACE", documenta un flujo de trabajo en ComfyUI que combina modelos de terceros (Phantom 14B, Wan 2.1, AccVideo y VACE en formato GGUF) para generacion y edicion de video con referencia de sujeto.
 
-El repositorio no redistribuye pesos, grafos ejecutables ni checkpoints: únicamente incluye el `README.md` y un fichero `episode.json` con anclas legibles por máquina (vídeo, companion en DEV y serie). El autor declara explícitamente que no entrena los modelos discutidos ni reclama autoría sobre ellos, y que el grafo ComfyUI se muestra en el walkthrough en vídeo, no en el repositorio.
+El repositorio no distribuye pesos, grafos de ComfyUI ejecutables ni codigo de inferencia: contiene unicamente el `README.md` con las notas del episodio, un fichero `episode.json` con anclas legibles por maquina (video, companion en DEV.to, serie) y fotogramas fijos que el autor pudo redistribuir. La licencia Apache-2.0 aplica solo a esos contenidos documentales, no a los modelos de terceros mencionados.
 
-Su relevancia es documental: sirve como acompañamiento escrito de un tutorial en vídeo sobre un stack concreto (Phantom 14B sobre Wan 2.1, con referencia de sujeto, AccVideo y VACE nativo en GGUF), incluyendo los puntos de fallo encontrados, en lugar de presentar una demo limpia.
+Su relevancia es acotada: sirve como companion escrito de un walkthrough en video (Bilibili y YouTube) para desarrolladores que quieran reconstruir el pipeline por su cuenta, pero no es un artefacto desplegable ni una ficha tecnica de un modelo. Cualquier evaluacion de capacidades, rendimiento o requisitos de hardware debe hacerse sobre los modelos subyacentes (Phantom 14B, Wan 2.1, AccVideo, VACE), no sobre este repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un stack de terceros) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el título menciona GGUF como formato empleado en el stack documentado) |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se redistribuyen pesos) |
+| Arquitectura | No aplica (repositorio documental, no es un modelo) |
+| Parametros totales | No disponible (el titulo menciona "Phantom 14B", pero el repositorio no distribuye pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el titulo menciona "GGUF native VACE" como parte del stack probado) |
+| Idiomas soportados | Ingles y chino (idiomas de la documentacion y del walkthrough) |
+| Licencia | Apache-2.0 para los contenidos del repositorio; los modelos de terceros se rigen por sus propias licencias |
+| Formato de pesos | No aplica (no se redistribuyen pesos; solo `README.md`, `episode.json` y fotogramas fijos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: este repositorio no contiene un modelo entrenado. La model card indica que el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y que AI-KSK no los entrenó, no redistribuye sus pesos y no reclama autoría sobre ellos. Lo que el repositorio aporta es el registro: qué stack se usó, cómo se cableó el pipeline y dónde dejó de funcionar.
+No aplica. El repositorio no contiene ningun modelo entrenado ni codigo de entrenamiento. Segun la model card, AI-KSK no entreno los modelos utilizados, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo unico que anade el repositorio es el registro del episodio: que stack se uso, como se cableo el pipeline en ComfyUI y en que puntos fallo.
 
-El stack nombrado en el título del episodio es Phantom 14B sobre Wan 2.1, con referencia de sujeto, AccVideo y VACE nativo en GGUF. No se proporcionan detalles de arquitectura, datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO para ninguno de esos componentes. Tampoco se documentan innovaciones técnicas propias, ya que el autor no desarrolla los modelos.
+El stack mencionado en el titulo del episodio incluye Phantom 14B, Wan 2.1, AccVideo y VACE en formato GGUF nativo, todos ellos releases de terceros. No se proporciona informacion sobre arquitectura interna, datos de entrenamiento, tokens vistos, tecnicas de alineacion (RLHF/DPO) ni innovaciones tecnicas de esos modelos en la informacion disponible.
 
 ## Capacidades
 
-- Documentación de un pipeline de vídeo e imagen en ComfyUI basado en modelos de terceros.
-- Registro del brief ejecutado, del stack empleado y de los puntos de fallo observados.
-- Publicación de notas, enlaces y fotogramas fijos redistribuibles.
-- Anclas legibles por máquina en `episode.json` (vídeo, companion en DEV, serie).
-- No incluye grafo ComfyUI ejecutable, ni entradas/salidas declaradas, ni pesos.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento, porque el repositorio no es un modelo.
+- El repositorio en si no tiene capacidades de inferencia: no es ejecutable, no declara entradas ni salidas y no incluye grafo de ComfyUI.
+- Documenta un flujo de generacion y edicion de video con referencia de sujeto (subject reference) sobre Wan 2.1 usando Phantom 14B.
+- Documenta el uso de AccVideo dentro del pipeline.
+- Documenta el uso de VACE en formato GGUF nativo.
+- Publica notas del episodio, enlaces y fotogramas fijos como material de referencia.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No hay capacidades multilingues del modelo que evaluar; la documentacion esta en ingles y el walkthrough principal en chino.
 
 ## Casos de uso
 
-- Seguimiento de un tutorial en vídeo: un lector puede consultar el `README.md` como companion escrito del walkthrough (Bilibili o YouTube) para identificar qué pieza del pipeline corresponde a cada paso sin adivinar.
-- Reconstrucción parcial de un pipeline de vídeo en ComfyUI: el lector puede rehacer en su propia instancia las partes que necesite, ajustando rutas de modelos y versiones de nodos, tal como sugiere la model card.
-- Diagnóstico de fallos conocidos: la sección de known issues sirve como atajo para anticipar problemas de deriva de versiones, dependencias de hardware y enlaces caídos antes de invertir tiempo en un rebuild.
-- Referencia de stack para experimentos de vídeo con referencia de sujeto: el episodio documenta el uso de Phantom 14B sobre Wan 2.1 con AccVideo y VACE nativo en GGUF, útil como punto de partida para quien quiera reproducir ese stack concreto.
-- Consulta de anclas de la serie: `episode.json` permite a herramientas o scripts localizar el vídeo, el companion en DEV y la serie asociada a este episodio.
-- Material de estudio sobre reproducibilidad en tutoriales: el repositorio ejemplifica una práctica de documentar puntos de fallo y deriva de versiones en lugar de publicar solo demos exitosas.
-- Archivo de fotogramas fijos: los still frames publicados pueden reutilizarse como referencia visual de los resultados obtenidos en el episodio.
+- Reconstruccion del pipeline en ComfyUI: un desarrollador que quiera reproducir el flujo del episodio (Phantom 14B + Wan 2.1 + AccVideo + VACE GGUF) puede seguir el walkthrough en video usando este repositorio como indice de pasos y anclas.
+- Estudio de fallos conocidos en stacks de video abiertos: la model card recoge explicitamente los puntos donde el pipeline dejo de funcionar, lo que sirve para anticipar problemas de version drift en nodos personalizados de ComfyUI.
+- Referencia para integracion de VACE en GGUF: el episodio documenta el uso de VACE en formato GGUF nativo, util para quien quiera evitar checkpoints en precision completa en GPUs con VRAM limitada.
+- Evaluacion de subject reference en generacion de video: las notas y fotogramas fijos permiten comparar cualitativamente el resultado de la referencia de sujeto con Phantom 14B sobre Wan 2.1.
+- Punto de partida para tutoriales o formacion: el material sirve como base para articulos o sesiones practicas sobre pipelines de video en ComfyUI, citando el walkthrough original.
+- Localizacion de recursos externos: `episode.json` expone anclas legibles por maquina (video, companion en DEV.to, serie) utiles para indexar o enlazar el episodio desde otras herramientas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se publica ningún benchmark de wall-clock con este repositorio, y que el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload, por lo que una cifra sin esos parámetros sería carente de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de wall-clock con el repositorio, y que el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, por lo que un numero sin esos parametros seria carente de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene un modelo ni publica mediciones de memoria.
-- GPU recomendadas: no disponible. La model card señala que cualquier resultado mostrado en el walkthrough depende del hardware y de las versiones empleadas.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio en sí (no hay grafo ejecutable). El stack documentado se ejecuta en ComfyUI con nodos personalizados, según el walkthrough.
-- Latencia y throughput estimados: no disponible; la model card descarta publicar cifras sin parámetros de contexto.
+- VRAM estimada para inferencia: no disponible en el repositorio. Depende de los modelos de terceros del stack (Phantom 14B, Wan 2.1, AccVideo, VACE GGUF), no documentados aqui.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el uso de VACE en GGUF sugiere que el autor buscaba reducir huella de memoria, pero no se aportan cifras.
+- Opciones de despliegue: ComfyUI con nodos personalizados, segun el walkthrough. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline de video de este tipo).
+- Latencia y throughput estimados: no disponible. La model card descarta publicar cifras sin parametros de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, sino documentación de un episodio sobre un stack de terceros, por lo que no hay una categoría de modelos comparables directa. Los componentes mencionados en el título (Phantom 14B, Wan 2.1, AccVideo, VACE) son releases de terceros con sus propias fichas y licencias, que no se detallan en la información proporcionada.
+No disponible. El repositorio no es un modelo, por lo que no hay comparativa directa con alternativas de la misma categoria. Los modelos subyacentes del stack (Phantom 14B, Wan 2.1, AccVideo, VACE) son releases de terceros cuyas fichas tecnicas corresponden a sus propios repositorios, no a este.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un grafo ComfyUI ejecutable, por lo que no puede ejecutarse ni compararse por diff con una instalación local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la model card recomienda tratar la deriva de versiones como explicación por defecto ante comportamientos distintos en un rebuild.
-- Las direcciones de vídeo, drive y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- Los modelos y herramientas discutidos son releases de terceros bajo sus propios términos; el repositorio no redistribuye pesos ni reclama autoría sobre ellos.
-- La licencia Apache-2.0 del repositorio cubre únicamente las notas y los fotogramas fijos, no los pesos de los modelos de terceros.
-- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; conviene tenerlo en cuenta al evaluar la independencia del material.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones de contexto o idioma del modelo, porque el repositorio no es un modelo.
+- No es un modelo ni un grafo ejecutable: no se puede ejecutar ni comparar con un setup local.
+- No redistribuye pesos de los modelos de terceros; cualquier uso de Phantom 14B, Wan 2.1, AccVideo o VACE queda sujeto a las licencias de sus autores.
+- La licencia Apache-2.0 cubre solo las notas y fotogramas fijos del repositorio, no los modelos ni nodos personalizados de ComfyUI mencionados.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la model card advierte de que el version drift es la explicacion por defecto cuando una reconstruccion se comporta distinto.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- No hay datos de sesgos, alucinacion, contexto o idioma del modelo que evaluar, porque el repositorio no contiene un modelo.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con declaracion de comision; debe tratarse como contenido promocional, no como recomendacion tecnica.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-4-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1NW7GZTEQI/
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1NW7GzTEqi/
 - Walkthrough en YouTube: https://www.youtube.com/watch?v=LKmilBMNL7M
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/phantom-14b-on-wan-21-subject-reference-accvideo-and-gguf-native-vace-3nh8
-- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Plataforma de API enlazada como afiliado (88API): https://88api.ai/sign-up?aff=usx3

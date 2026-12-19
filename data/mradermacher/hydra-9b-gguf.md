@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Hydra-9B-GGUF es la distribucion en formato GGUF del modelo Hydra-9B, desarrollado por rrchat y cuantizado por mradermacher. Se trata de un modelo de lenguaje de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) orientado a tareas multimodales de vision-lenguaje, uso de herramientas (tool calling, function calling, MCP), razonamiento de multiples pasos y generacion de codigo y matematicas. Su nombre y etiquetas lo vinculan a la familia Qwen 3.5, lo que sugiere una arquitectura derivada de dicha familia.
+Hydra-9B-GGUF es la colección de cuantizaciones GGUF del modelo Hydra-9B, publicada por el usuario mradermacher a partir del modelo base rrchat/Hydra-9B. Hydra-9B es un modelo de 9.197.093.888 parámetros (aproximadamente 9,2 mil millones) orientado a instrucciones, conversación, código, matemáticas, uso de herramientas (function calling, MCP) y tareas de agente, con soporte multimodal de visión según las etiquetas del repositorio.
 
-El modelo es bilingue ingles-ruso y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. La relevancia de esta publicacion concreta radica en que ofrece pesos cuantizados en GGUF para despliegue en hardware de consumo mediante llama.cpp u Ollama, reduciendo la huella de memoria frente a los pesos completos en safetensors.
+El modelo se presenta como bilingüe inglés-ruso y está construido sobre la familia Qwen 3.5 (etiquetas qwen3.5, qwen3_5, qwen3.5-9b), con énfasis declarado en baja latencia, respuesta directa y despliegue rápido. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
-El repositorio ocupa 4,6 GB y en el momento de la consulta registraba 0 descargas y 0 likes, lo que indica una publicacion muy reciente (creada el 16 de diciembre de 2026) y sin traccion comunitaria consolidada.
+La relevancia de esta publicación concreta radica en que ofrece los pesos en formato GGUF con múltiples niveles de cuantización (desde Q2_K hasta f16, más el proyector multimodal mmproj), lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp, Ollama u otros motores compatibles con GGUF, sin necesidad de GPU de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetas vinculadas a la familia Qwen 3.5) |
-| Parametros totales | 9.197.093.888 (~9,2B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 (segun metadatos de la model card; solo Q2_K aparece enlazado en la tabla de quants) |
-| Idiomas soportados | Ingles (en), ruso (ru) |
+| Arquitectura | Transformer (familia Qwen 3.5, según etiquetas del repositorio); detalles internos no disponibles |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; proyector multimodal mmproj en Q8_0 y f16; variantes imatrix en el repositorio Hydra-9B-i1-GGUF |
+| Idiomas soportados | inglés (en), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion de rrchat/Hydra-9B) |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base está en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Las etiquetas de la model card apuntan a la familia Qwen 3.5 (tags `qwen3.5`, `qwen3_5`, `qwen3.5-9b`) y a una naturaleza multimodal de vision-lenguaje (`multimodal`, `vision`, `vlm`), lo que sugiere un transformer con codificador visual integrado, pero no se confirma el tipo exacto de atencion, la composicion del dataset ni el proceso de entrenamiento.
+La model card de esta publicación no describe la arquitectura interna ni el proceso de entrenamiento; únicamente indica que se trata de cuantizaciones estáticas del modelo rrchat/Hydra-9B, generadas con el pipeline de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf). Las etiquetas del repositorio apuntan a la familia Qwen 3.5 y a un modelo multimodal con visión (vlm, vision, multimodal), lo que implica la presencia de un proyector multimodal separado (mmproj) para procesar imágenes junto al decodificador de texto.
 
-Tampoco se documentan datos sobre el numero de tokens de entrenamiento, la mezcla de datos, ni si se aplicaron tecnicas de RLHF, DPO u otras. La model card menciona `unsloth` entre las etiquetas, lo que podria indicar el uso de esa libreria en el proceso de ajuste, pero no se ofrece detalle. Esta ficha corresponde a una cuantizacion estatica del modelo base `rrchat/Hydra-9B`; la informacion sobre el entrenamiento original debe consultarse en la ficha del modelo base.
+No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). La etiqueta "unsloth" sugiere que el ajuste fino del modelo base pudo realizarse con las herramientas de Unsloth, pero no se detalla el procedimiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instruccional (tags `instruction-following`, `conversational`, `direct-response`).
-- Razonamiento de multiples pasos y comportamiento de agente (tags `agent`, `router`).
-- Uso de herramientas: tool calling, function calling y soporte de MCP (Model Context Protocol).
-- Capacidades multimodales de vision-lenguaje (tags `multimodal`, `vision`, `vlm`).
-- Generacion de codigo y resolucion de problemas matematicos (tags `code`, `math`).
-- Bilinguismo ingles-ruso (tags `bilingual`, `russian`).
-- Orientado a baja latencia e inferencia rapida (tags `low-latency`, `fast-inference`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Generación de texto e instrucciones en inglés y ruso (bilingüe).
+- Razonamiento conversacional y seguimiento de instrucciones (etiquetas instruction-following, conversational, direct-response).
+- Generación de código y resolución de problemas matemáticos (etiquetas code, math).
+- Soporte multimodal de visión: el repositorio incluye ficheros mmproj (Q8_0 y f16) para procesar imágenes junto con texto.
+- Uso de herramientas y function calling (etiquetas tool-use, function-calling, mcp).
+- Capacidades de agente y razonamiento multi-paso (etiquetas agent, router).
+- Optimización declarada para baja latencia y respuesta directa (low-latency, fast-inference).
+- No se mencionan modo de razonamiento extendido (etiquetas think), audio ni otras modalidades.
 
 ## Casos de uso
 
-- Agentes con uso de herramientas: el modelo declara soporte de function calling y MCP, por lo que puede integrarse en orquestadores de agentes que invocan APIs externas, bases de datos o servicios web en flujos de multiples pasos.
-- Asistentes conversacionales bilingues en ingles y ruso: adecuado para productos dirigidos a usuarios de habla rusa o entornos mixtos, con respuestas directas gracias a su orientacion conversacional.
-- Atencion al cliente automatizada: su perfil de baja latencia y respuesta directa lo hace apto para gestionar conversaciones multi-turno, siempre que se verifique la longitud de contexto real (no disponible).
-- Generacion y asistencia de codigo: las etiquetas `code` y `tool-use` permiten su uso en asistentes de programacion y pipelines de integracion que requieran invocar herramientas.
-- Procesamiento de imagenes con instrucciones textuales: al ser un VLM, puede emplearse en tareas de descripcion de imagenes, extraccion de informacion visual o preguntas sobre documentos con imagenes, aunque la cuantizacion Q2_K puede degradar la calidad en estas tareas.
-- Despliegue local en hardware de consumo: la disponibilidad de GGUF permite ejecutar el modelo en equipos sin GPU de datacenter mediante llama.cpp u Ollama, util para prototipado y entornos con requisitos de privacidad.
-- Enrutamiento y clasificacion de consultas: la etiqueta `router` sugiere su uso como componente de seleccion de modelo o de flujo dentro de sistemas mayores.
+- Asistente conversacional bilingüe inglés-ruso: el modelo puede gestionar diálogos multi-turno en ambos idiomas gracias a su entrenamiento bilingüe declarado, adecuado para atención al cliente o soporte técnico en entornos con usuarios rusohablantes.
+- Agente con function calling en producción: las etiquetas tool-use, function-calling y mcp indican soporte para invocar herramientas externas; puede integrarse en pipelines que consulten APIs, bases de datos o servidores MCP.
+- Asistencia de programación en local: con cuantizaciones Q4_K_M (5,9 GB) o Q5_K_M (6,8 GB) puede ejecutarse en GPU de consumo para autocompletado y generación de código sin enviar datos a la nube.
+- Análisis de imágenes con texto: gracias al proyector mmproj incluido, puede describir imágenes, extraer texto de capturas o responder preguntas visuales en despliegues con llama.cpp.
+- Enrutador de consultas (router): la etiqueta router sugiere uso como clasificador o enrutador de peticiones hacia modelos mayores, aprovechando su baja latencia declarada.
+- Resolución de problemas matemáticos y razonamiento de paso corto: adecuado para tareas de cálculo y explicaciones breves en entornos educativos o de validación automática.
+- Despliegue en entornos con recursos limitados: al ofrecerse en GGUF desde 4,1 GB (Q2_K), permite inferencia en portátiles o equipos sin GPU dedicada mediante llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
@@ -54,45 +54,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 4,6 GB y el unico quant enlazado en la tabla es Q2_K con 4,1 GB. Los demas quants listados (Q3 a Q8_0, IQ4_XS, x-f16) no tienen tamano publicado en la informacion disponible; para un modelo de ~9,2B se espera un rango aproximado de 4 GB (Q2_K) a unos 18 GB (f16), pero estos valores no estan confirmados en la documentacion.
-- GPU recomendadas: no disponible en la informacion proporcionada. Con Q2_K o Q4_K_M el modelo podria caber en GPUs de consumo de 8-12 GB, pero no se confirma.
-- Cabe en GPU de consumo: probablemente si con cuantizaciones bajas (Q2_K, Q3_K, Q4_K), aunque no hay datos oficiales.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; la model card enlaza a guias de uso de GGUF de TheBloke. No se mencionan vLLM ni TGI para esta distribucion.
-- Latencia y throughput: no disponible. Las etiquetas `low-latency` y `fast-inference` son declarativas y no van acompanadas de mediciones.
+- VRAM estimada para inferencia (según tamaño del fichero GGUF, más overhead de contexto):
+  - Q2_K: aproximadamente 4,1 GB de pesos; cabe en GPU de 6-8 GB.
+  - Q3_K_M: aproximadamente 4,9 GB; cabe en GPU de 8 GB.
+  - Q4_K_S / Q4_K_M: 5,6-5,9 GB; recomendadas para GPU de 8 GB con contexto moderado.
+  - Q5_K_M: 6,8 GB; requiere GPU de 8-10 GB.
+  - Q6_K: 7,7 GB; requiere GPU de 10-12 GB.
+  - Q8_0: 9,9 GB; requiere GPU de 12-16 GB.
+  - f16: 18,5 GB; requiere GPU de 24 GB o más.
+  - Proyector multimodal: 0,7 GB (Q8_0) o 1,0 GB (f16) adicionales si se usa visión.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q8; A100/H100 solo si se busca f16 o alto throughput.
+- Cabe en GPU de consumo: sí, desde Q2_K hasta Q8_0 en tarjetas de 8-16 GB; f16 requiere 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor compatible con GGUF; el modelo base (no cuantizado) es compatible con transformers y, según la etiqueta endpoints_compatible, con endpoints compatibles.
+- Latencia y throughput estimados: no disponible (no se publican cifras).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa fiable. A continuacion se comparan aspectos estructurales con alternativas de tamano similar, indicando "no disponible" donde no hay datos.
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Hydra-9B-GGUF (este) | ~9,2B | No disponible | Apache 2.0 | Si | Bilingue en/ru, VLM, tool calling, MCP |
-| Qwen 2.5 7B Instruct | ~7,6B | 32K (segun documentacion publica del modelo) | Apache 2.0 | Si | Referencia de la familia Qwen; no VLM |
-| Llama 3.1 8B Instruct | ~8B | 128K (segun documentacion publica) | Llama 3.1 Community | Si | Ingles predominante, sin vision |
-| Gemma 2 9B | ~9,2B | 8K (segun documentacion publica) | Gemma Terms | Si | Sin vision en la version base |
+| Hydra-9B-GGUF | 9,2 B | no disponible | Apache 2.0 | GGUF | Bilingüe en/ru, visión, tool calling, MCP |
+| Qwen 3.5 9B (familia base) | ~9 B | no disponible | no disponible | safetensors/GGUF | Familia en la que se basa Hydra según etiquetas |
+| no disponible | - | - | - | - | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
-Los datos de los modelos de comparacion provienen de documentacion publica general y no de la informacion proporcionada en esta consulta; deben verificarse antes de usarse en decisiones tecnicas. No hay benchmarks del modelo Hydra-9B para comparar rendimiento real.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni tareas multimodales.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la confianza en la validacion comunitaria.
-- Cuantizacion Q2_K como unico quant enlazado: es una cuantizacion de baja calidad que puede degradar notablemente el razonamiento, el codigo y las capacidades de vision. Se recomienda usar Q4_K_M o superior si el hardware lo permite.
-- Sin quants ponderados/imatrix disponibles segun la model card, lo que limita la calidad frente a cuantizaciones optimizadas.
-- Idiomas limitados a ingles y ruso: no hay soporte declarado de espanol ni de otros idiomas.
-- Longitud de contexto no documentada: riesgo alto en produccion para casos de uso que dependan de ventanas largas.
-- Capacidades multimodales no verificadas en la cuantizacion: la model card no detalla si el proyector multimodal (`mmproj`) se incluye o se omite en los quants.
-- Riesgo de alucinacion: inherente a los modelos de 9B sin datos de evaluacion; requiere validacion en el caso de uso concreto.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la licencia del modelo base `rrchat/Hydra-9B` y de la familia Qwen 3.5 subyacente por si existieran condiciones adicionales no reflejadas en esta ficha.
-- Modelo base de origen poco documentado en la informacion disponible: no se conocen detalles de entrenamiento, sesgos ni datos de procedencia.
+- No se han publicado benchmarks; el rendimiento real en tareas de código, matemáticas o visión no está verificado.
+- Sesgos conocidos: no disponibles; al ser un modelo bilingüe en/ru, el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación: no cuantificado; como todo modelo de 9 B sin benchmarks publicados, debe validarse en el dominio de uso.
+- Limitaciones de contexto: la longitud de contexto no está documentada en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base rrchat/Hydra-9B y de la familia Qwen 3.5 subyacente.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K) degradan la calidad; la propia model card marca Q3_K_M como "lower quality".
+- El soporte de visión requiere cargar además el fichero mmproj correspondiente; no todos los motores GGUF lo gestionan igual.
+- El repositorio ocupa 85,6 GB en total por incluir todas las cuantizaciones; descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Hydra-9B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Hydra-9B-GGUF
 - Modelo base: https://huggingface.co/rrchat/Hydra-9B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Hydra-9B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Grafica de calidad de cuants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Hydra-9B-i1-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#Hydra-9B-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafo comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

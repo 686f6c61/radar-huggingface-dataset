@@ -2,82 +2,75 @@
 
 ## Resumen
 
-`m0-0stafa/etqan-tilawa-v2-full` es un modelo publicado en Hugging Face por el usuario m0-0stafa. El nombre sugiere que está orientado a la recitación coránica (etqan/إتقان, "perfeccionamiento"; tilawa/تلاوة, "recitación"), aunque la model card no aporta ninguna descripción funcional que lo confirme. El repositorio se creó el 13 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni "likes".
+Etqan Tilawa v2 full es un espejo (mirror) no modificado del modelo `tilawa-v2-full-c16-l128-int8@1`, un modelo de reconocimiento fonemico en streaming para recitacion del Coran desarrollado por el proyecto Tilawa (yazinsai). El modelo se distribuye en formato ONNX con cuantizacion int8 y un tamano de fichero de 67.805.289 bytes (aproximadamente 64,7 MiB). Este repositorio de Hugging Face existe unicamente como fuente de descarga de respaldo para la aplicacion Etqan, de modo que si el servidor original tilawa.dev cae o cambia, la aplicacion pueda seguir descargando la version de mayor precision en lugar de degradar a una variante mas ligera.
 
-La información disponible es mínima: la model card se limita a declarar la licencia CC BY 4.0, sin README descriptivo, sin especificaciones de arquitectura, sin datos de entrenamiento ni resultados de evaluación. Se desconoce el tamaño del modelo, la longitud de contexto, los idiomas soportados y el formato de los pesos.
+El modelo resuelve un problema especifico: la evaluacion automatica de la recitacion del Coran (tajwid y pronunciacion) mediante reconocimiento de fonemas en tiempo real. La relevancia de este repositorio es de infraestructura mas que de investigacion: garantiza la disponibilidad de los pesos bajo licencia CC BY 4.0 con un SHA-256 fijado que la aplicacion verifica antes de aceptar el fichero. No se dispone de informacion sobre arquitectura interna, numero de parametros, longitud de contexto ni idiomas soportados mas alla de lo indicado en la model card.
 
-Por tanto, esta ficha se limita a documentar lo que consta y a marcar explícitamente como "no disponible" todo aquello que el autor no ha publicado. No es posible validar ni recomendar el modelo para producción sin información técnica adicional.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (modelo de reconocimiento de fonemas en streaming; detalles internos no publicados) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | int8 (según el identificador `int8` del modelo original) |
+| Idiomas soportados | no disponible (orientado a recitacion del Coran en arabe) |
+| Licencia | CC BY 4.0 (pesos); MIT para el codigo del proyecto original |
+| Formato de pesos | ONNX (`model.onnx`, 67.805.289 bytes, sha256 `755f72bd74d7a1867823ad1a5849c04439454a0fbf571713a49168a01c157f8a`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el número de parámetros, el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye ninguna sección técnica ni referencias a papers o repositorios.
+No se han publicado detalles de arquitectura en la informacion disponible. El identificador del modelo (`tilawa-v2-full-c16-l128-int8`) sugiere una configuracion con dos parametros de dimension (`c16`, `l128`, probablemente canales y capas o longitud) y cuantizacion int8, pero no se confirma su significado. El modelo se describe como un modelo de fonemas en streaming para recitacion del Coran, lo que implica procesamiento incremental de audio.
 
-El sufijo "full" en el nombre podría indicar una variante completa frente a versiones reducidas o cuantizadas, pero se trata de una inferencia no confirmada por el autor.
+Tampoco se dispone de informacion sobre el numero de tokens o horas de audio de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El fichero `NOTICE.md` del proyecto original, copiado sin cambios en este repositorio, lista las fuentes de datos de entrenamiento y sus condiciones de atribucion, que aplican a cualquier redistribucion del modelo.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingüe declarada.
-- No consta ningún modo especial (thinking mode, visión, audio, etc.).
-- Por el nombre del repositorio, es plausible que esté orientado a recitación coránica, pero no hay documentación que lo verifique.
+- Reconocimiento de fonemas en streaming para recitacion del Coran.
+- Evaluacion de recitacion (tajwid y pronunciacion) integrada en la aplicacion Etqan.
+- Ejecucion en formato ONNX con cuantizacion int8, orientada a despliegue ligero (aproximadamente 65 MiB).
+- Verificacion de integridad mediante SHA-256 fijado, que la aplicacion comprueba antes de aceptar el fichero.
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, vision, audio general ni capacidades multilingues.
 
 ## Casos de uso
 
-- Recitación coránica asistida: si el modelo cumple lo que sugiere su nombre, podría emplearse para generar o evaluar recitaciones; sin embargo, no hay documentación técnica que permita confirmar esta función ni su calidad.
-- Investigación comparativa de modelos de dominio religioso: podría servir como referencia en estudios sobre modelos especializados en árabe coránico, siempre que se valide previamente su comportamiento.
-- Evaluación interna de modelos de nicho: un equipo podría descargarlo y auditar sus capacidades reales antes de considerar cualquier uso, dado que no existe documentación pública.
-- Prototipado exploratorio: únicamente en entornos de experimentación controlados y sin expectativas de rendimiento, a la espera de que el autor publique especificaciones.
-- Fine-tuning posterior: si los pesos son compatibles con herramientas estándar (extremo no confirmado), podría servir como base para ajuste, pero requeriría primero identificar arquitectura y formato.
-- Docencia sobre publicación de modelos: puede usarse como ejemplo de repositorio con documentación insuficiente para ilustrar buenas prácticas de model cards.
-
-En ningún caso se recomienda su uso en producción sin una evaluación previa completa.
+- Evaluacion automatica de recitacion del Coran en la aplicacion Etqan: el modelo recibe audio de la recitacion y devuelve fonemas para comparar con la pronunciacion esperada, permitiendo correcciones de tajwid en tiempo real.
+- Descarga de respaldo en produccion: la aplicacion Etqan configura una lista de URLs (`full.urls`) y prueba la siguiente si la primera falla por red, 404 o SHA incorrecto; este repositorio actua como segunda fuente.
+- Distribucion verificable: al fijar el SHA-256 de `model.onnx`, cualquier integrador puede comprobar que los pesos no han sido alterados antes de cargarlos.
+- Uso offline en dispositivos con recursos limitados: el tamano de 65 MiB y la cuantizacion int8 permiten ejecutar el modelo en moviles o navegadores mediante runtime ONNX.
+- Integracion en pipelines de evaluacion de recitacion: el modelo puede servir como componente de un sistema mayor que alinee fonemas detectados con el texto canonico.
+- Reutilizacion bajo CC BY 4.0: terceros pueden redistribuir los pesos en sus propias aplicaciones siempre que mantengan la atribucion al proyecto Tilawa y la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; se desconoce el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el fichero ONNX ocupa aproximadamente 65 MiB en disco, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion ligera y no se especifican requisitos de GPU.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano del fichero, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: runtime ONNX (ONNX Runtime) en movil, escritorio o navegador; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen parámetros, contexto y rendimiento del modelo. Cualquier comparación con alternativas de la misma categoría (por ejemplo, modelos especializados en árabe o en recitación coránica) carecería de base documental.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| etqan-tilawa-v2-full | no disponible | no disponible | CC BY 4.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de reconocimiento fonemico para recitacion del Coran.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card descriptiva, paper ni repositorio asociado.
-- Imposibilidad de verificar sesgos, alucinaciones o calidad de generación sin evaluación empírica.
-- Se desconocen los idiomas y el dominio real de entrenamiento; el nombre sugiere árabe coránico, pero no está confirmado.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero al desconocerse la procedencia de los datos de entrenamiento no puede descartarse riesgo legal o ético.
-- Cero descargas y cero "likes" en el momento de la consulta: sin validación por parte de la comunidad.
-- No debe desplegarse en producción sin auditar previamente arquitectura, formato de pesos, comportamiento y seguridad.
+- El repositorio es un espejo no modificado; no debe alterarse `model.onnx` ni su SHA-256, ya que la aplicacion rechaza el fichero si cambia.
+- La licencia CC BY 4.0 exige atribucion al proyecto Tilawa y mantiene las condiciones de atribucion de las fuentes de datos descritas en `NOTICE.md`.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o cobertura idiomatica.
+- El modelo esta especializado en recitacion del Coran; no hay evidencia de que funcione en otros dominios de audio.
+- No se dispone de datos de rendimiento ni de evaluaciones publicadas que permitan estimar su precision en produccion.
+- El repositorio no incluye pipeline declarado en Hugging Face ni idiomas declarados, lo que limita su descubrimiento y uso automatico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/m0-0stafa/etqan-tilawa-v2-full
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/m0-0stafa/etqan-tilawa-v2-full
+- Fuente original del modelo: https://tilawa.dev/v2/models/tilawa-v2-full-c16-l128-int8/1/model.onnx
+- Proyecto Tilawa: https://tilawa.dev
+- Repositorio GitHub de Tilawa: https://github.com/yazinsai/tilawa
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

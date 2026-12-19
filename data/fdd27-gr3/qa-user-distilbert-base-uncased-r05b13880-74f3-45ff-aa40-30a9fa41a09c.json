@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "fdd27-gr3/qa-user-distilbert-base-uncased-r05b13880-74f3-45ff-aa40-30a9fa41a09c",
+  "slug": "fdd27-gr3-qa-user-distilbert-base-uncased-r05b13880-74f3-45ff-aa40-30a9fa41a09c",
+  "author": "fdd27-gr3",
+  "url": "https://huggingface.co/fdd27-gr3/qa-user-distilbert-base-uncased-r05b13880-74f3-45ff-aa40-30a9fa41a09c",
+  "created_at": "2026-12-19T15:02:15.000Z",
+  "updated_at": "2026-12-19T15:02:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "hate-speech",
+    "fdd27-gr3",
+    "en",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66955010,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267832560,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "distilbert-base-uncased | Model Catalog | Microsoft Foundry",
+      "url": "http://go/v1/AcPXQsWFth7CayacpAF_PhUA5HL0lTpAAOQZSINLgpBjxeWFvCv5_T9HUOMQISmst-UI79ftKffGE52hLFijidwehPKs-PMQ1ytvB0lqNnuL4bhc3x0zJCo6Y1kk0w0AhQeSeBXpuMTQ1CK4gRZLaX_Erth0L-iJVdfeChpUKhLuBwqJ_GF5bW7hHRVKh4AWotN3Aro8kpQynT7g4LXQ3DQfInBzb0RD7yzVy_0K",
+      "snippet": "This model is a distilled version of the BERT base model . It was introduced in this paper . The code for the distillation process can be found here ."
+    }
+  ]
+}

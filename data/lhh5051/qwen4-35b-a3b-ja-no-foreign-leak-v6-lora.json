@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "lhh5051/Qwen4-35B-A3B-ja-no-foreign-leak-v6-LoRA",
+  "slug": "lhh5051-qwen4-35b-a3b-ja-no-foreign-leak-v6-lora",
+  "author": "lhh5051",
+  "url": "https://huggingface.co/lhh5051/Qwen4-35B-A3B-ja-no-foreign-leak-v6-LoRA",
+  "created_at": "2026-12-17T10:49:07.000Z",
+  "updated_at": "2026-12-19T18:35:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "qwen4",
+    "ja",
+    "base_model:akkikiki/Qwen4-35B-A3B-ja-no-foreign-leak-v6",
+    "base_model:adapter:akkikiki/Qwen4-35B-A3B-ja-no-foreign-leak-v6",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1026048,
+  "parameters_human": "1.0M",
+  "storage_bytes": 2052672,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": "akkikiki/Qwen4-35B-A3B-ja-no-foreign-leak-v6",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

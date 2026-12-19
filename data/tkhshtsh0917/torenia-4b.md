@@ -1,98 +1,77 @@
 # tkhshtsh0917/torenia-4B
 
 ## Resumen
+torenia-4B es un modelo de decision especializado en agentes de busqueda en japones: dado un estado compuesto por una pregunta y las evidencias recuperadas hasta el momento, devuelve la probabilidad de que esa evidencia ya responda a la pregunta, de modo que el agente pueda detener la busqueda. Lo desarrolla el usuario de Hugging Face tkhshtsh0917 y se publica bajo licencia Apache-2.0, lo que permite uso comercial.
 
-torenia-4B es un modelo de decisión especializado en japonés desarrollado por el usuario tkhshtsh0917, afinado a partir de Qwen/Qwen3.5-4B (revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`). Su función no es generar texto libre, sino resolver un problema concreto de los agentes de búsqueda: dado un estado compuesto por una pregunta y la evidencia recuperada hasta el momento, devuelve la probabilidad de que esa evidencia ya sea suficiente para responder, permitiendo al agente detener el bucle de búsqueda.
+El modelo parte de Qwen/Qwen3.5-4B (revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`) y se distribuye como pesos de Transformers (safetensors, 4.841.450.496 parametros, repositorio de 9,7 GB) mas una version GGUF para llama.cpp. No es un modelo de generacion de texto libre: la propia model card indica que la generacion de texto plano no esta soportada y que la salida es una puntuacion de decision entre dos etiquetas.
 
-El modelo se distribuye con pesos en safetensors para Transformers (4.841.450.496 parámetros, repositorio de 9,7 GB) y con versiones GGUF para llama.cpp (`torenia-4b-Q8_0.gguf`, recomendada, y `torenia-4b-BF16.gguf`), servidas mediante el endpoint `/v1/systemone` de `llama-server`. La licencia Apache-2.0 permite uso comercial. La generación de texto plano no está soportada: el modelo emite una puntuación calibrada que el agente compara con un umbral (0,0407 para Q8_0) para decidir si sigue buscando o responde.
-
-Su relevancia radica en que convierte una heurística habitual en los agentes de búsqueda (decidir cuándo parar) en un clasificador dedicado y ligero, con umbrales calibrados por formato y una evaluación sobre un conjunto de 264 preguntas japonesas con búsqueda web real en tres rondas.
+Su relevancia practica es que ataca un problema concreto de los pipelines de RAG y agentes de busqueda: decidir cuando parar de buscar. El autor calibra un umbral de parada (0,0407 con Q8_0; 0,0420 con Transformers) sobre 660 preguntas de desarrollo con tres rondas de busqueda web en vivo, de forma que el numero medio de busquedas se situa en 1,6.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B; tag `qwen3_5_text`) |
+| Arquitectura | Transformer basado en Qwen3.5-4B (tag `qwen3_5_text`), ajustado como modelo de decision |
 | Parametros totales | 4.841.450.496 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens en la configuración de servicio recomendada (`-c 8192`) |
-| Tipos de cuantizacion | Q8_0 y BF16 (GGUF); safetensors en precisión nativa |
-| Idiomas soportados | japonés (`ja`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens en el ejemplo de servicio con llama.cpp (`-c 8192`); no se especifica el maximo nativo |
+| Tipos de cuantizacion | GGUF Q8_0 (recomendado) y BF16; safetensors en BF16/16-bit |
+| Idiomas soportados | japones (`ja`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (Transformers) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de Qwen3.5-4B, un transformer de 4,84 mil millones de parametros, y se ajusta para una tarea de decision binaria: a partir de un estado (pregunta y lista numerada de evidencias con `source`, `title` y `text`) y de una instruccion con criterios `true`/`false`, produce una probabilidad `noul` de que la evidencia sea suficiente. La inferencia con Transformers se realiza con `torenia.decision.DecisionModel`, que renderiza el prompt tal y como se hizo en entrenamiento y lee las dos puntuaciones de un unico forward pass.
 
-El modelo parte de Qwen/Qwen3.5-4B y se presenta como un afinado (finetune) con arquitectura transformer estándar, etiquetada en el Hub como `qwen3_5_text`. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
-
-El elemento técnico distintivo es el contrato de prompt: el modelo recibe un estado (pregunta y lista de evidencias numeradas) junto con una instrucción y dos criterios etiquetados (`false`/`true`), y en un único forward pass devuelve dos puntuaciones; la probabilidad asociada a `true` se interpreta como la probabilidad de que la evidencia sea suficiente. El repositorio incluye `decision_inference.json`, que fija ese contrato. Las etiquetas de entrenamiento proceden de respuestas graduadas generadas por modelos de lenguaje, no por personas, según indica la model card. Los umbrales de decisión se calibraron sobre 660 preguntas de desarrollo con búsqueda web en vivo durante tres rondas, fijando el punto en que el número medio de búsquedas es 1,6.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Si se documenta que las etiquetas de los umbrales (respuestas graduadas) fueron generadas por modelos de lenguaje y no por personas. La model card reporta equivalencia numerica entre formatos: en 40 registros sinteticos cortos, BF16 y Q8_0 difieren de los pesos de Transformers en menos de 0,0001 de media; en 1.188 estados de busquedas web reales con evidencias mas largas, la diferencia media es de 0,004 (BF16) y 0,006 (Q8_0), con un maximo de 0,17 y 3 decisiones distintas en el umbral propio de cada formato.
 
 ## Capacidades
-
-- Clasificación binaria de suficiencia de evidencia: devuelve la probabilidad de que la evidencia recopilada responda por completo a la pregunta.
-- Evaluación estricta de requisitos: el criterio `false` cubre información ausente, desajuste de objeto, condición o fecha, y contradicciones entre evidencias.
-- Soporte de decisiones multi-criterio mediante el campo `questions`, con tipos como `noul` y criterios etiquetados.
-- Integración como endpoint de decisión en llama.cpp (`/v1/systemone`) y como clase `DecisionModel` en el repositorio de código.
-- Uso en japonés exclusivamente.
-- No soporta generación de texto plano ni tool calling convencional; su salida es una puntuación, no texto.
+- Decision de parada de busqueda: devuelve la probabilidad de que la evidencia acumulada responda a la pregunta.
+- Evaluacion de suficiencia de evidencia frente a requisitos de la pregunta (faltan datos, objeto o fecha discrepantes, contradicciones entre evidencias).
+- Integracion con agentes de busqueda multi-ronda mediante el endpoint `/v1/systemone` de llama.cpp o mediante `DecisionModel` en Transformers.
+- Soporte de criterios configurables: la instruccion y las descripciones de las etiquetas `true`/`false` se pasan en japones en cada llamada.
+- Procesamiento de estados con multiples evidencias numeradas y metadatos de fuente.
+- No soporta generacion de texto libre.
+- No se documentan capacidades de tool calling, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-
-- Agentes de búsqueda web en japonés: el modelo actúa como controlador del bucle de recuperación, deteniendo la búsqueda cuando la probabilidad supera el umbral (0,0407 en Q8_0) y ahorrando consultas y latencia.
-- Sistemas RAG con presupuesto de recuperación: en pipelines donde cada consulta adicional tiene coste, torenia-4B decide si la evidencia acumulada basta, reduciendo el número medio de búsquedas a 1,6 en el conjunto de desarrollo.
-- Atención al cliente con base documental: tras recuperar fragmentos de manuales o FAQ, el modelo verifica si cubren todos los requisitos de la consulta antes de generar la respuesta final con otro modelo.
-- Verificación de consistencia de fuentes: el criterio `false` penaliza evidencias contradictorias, por lo que sirve para detectar cuándo la documentación recuperada se contradice y conviene seguir buscando.
-- Enrutado en sistemas multi-agente: un orquestador puede usar la puntuación como señal para decidir entre responder con el modelo generativo o lanzar una nueva ronda de búsqueda.
-- Evaluación de calidad de recuperación: la probabilidad de suficiencia puede registrarse como métrica por consulta para analizar qué tipos de pregunta requieren más evidencia.
-- Despliegue en entornos con recursos limitados: la versión Q8_0 en llama.cpp permite servir la decisión con un solo proceso (`--parallel 1`) y contexto de 8192 tokens.
+- Agentes de busqueda web en japones: en cada ronda, el agente envia la pregunta y las evidencias recogidas al endpoint `/v1/systemone`; si la probabilidad supera el umbral (0,0407 con Q8_0), detiene la busqueda y pasa a redactar la respuesta. Reduce busquedas redundantes con una media de 1,6 busquedas por pregunta en el conjunto de desarrollo.
+- Pipelines RAG con control de coste: actuar como guardia antes de invocar un modelo generador grande, evitando recuperaciones adicionales cuando la evidencia ya es suficiente.
+- Deteccion de evidencia contradictoria: el criterio `false` incluye explicitamente el caso de evidencias que se contradicen entre si, por lo que el modelo puede señalar estados inconsistentes que requieren nueva busqueda.
+- Verificacion de cobertura de requisitos compuestos: preguntas con varias condiciones (objeto, fecha, ubicacion) se evaluan contra la evidencia para detectar requisitos sin respaldo directo.
+- Enrutado en sistemas de atencion al cliente en japones: decidir si la documentacion recuperada basta para responder una consulta antes de escalar a un operador humano o a una busqueda adicional.
+- Servicio local en Apple Silicon: con llama.cpp (probado con Homebrew 1.2.0 en macOS Apple Silicon) y el GGUF Q8_0 se puede desplegar un servidor de decision en una maquina de sobremesa.
+- Evaluacion offline de calidad de recuperacion: usar la probabilidad como metrica continua de suficiencia para comparar configuraciones de recuperadores o de chunking.
 
 ## Benchmarks y rendimiento
-
-La model card describe una evaluación sobre un conjunto de 264 preguntas japonesas (la mitad procedentes de once tipos de objetivo de búsqueda) medida únicamente con el archivo Q8_0, pero los resultados numéricos de esa evaluación no están incluidos en la información disponible.
-
-Sí se publican datos de consistencia entre formatos:
-
-| Comparación | Diferencia media | Diferencia máxima | Decisiones distintas |
-|---|---|---|---|
-| BF16 vs. Transformers (40 registros sintéticos) | < 0,0001 | no disponible | 0 a umbral 0,5 |
-| Q8_0 vs. Transformers (40 registros sintéticos) | < 0,0001 | no disponible | 0 a umbral 0,5 |
-| BF16 vs. Transformers (1188 estados reales) | 0,004 | 0,17 | 3 en su umbral |
-| Q8_0 vs. Transformers (1188 estados reales) | 0,006 | 0,17 | 3 en su umbral |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta datos de calibracion y consistencia entre formatos (diferencias medias de 0,004 y 0,006 frente a Transformers en 1.188 estados reales), no resultados de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita. Con 4.841.450.496 parámetros, la versión BF16 requiere aproximadamente 9,7 GB de pesos; la Q8_0 alrededor de 5 GB, más el espacio de contexto y la caché KV para 8192 tokens.
-- GPU recomendadas: no se indican modelos concretos. El código de ejemplo admite `device="cuda"`, `"mps"` y `"cpu"`.
-- GPU de consumo: la cuantización Q8_0 (unos 5 GB de pesos) es compatible con tarjetas de 8 GB o más; la BF16 requiere al menos 12 GB para pesos y contexto.
-- Despliegue: llama.cpp con `llama-server` y endpoint `/v1/systemone` (vía recomendada, commits `1014775` y `3f4c934` verificados), o Transformers mediante `torenia.decision.DecisionModel` dentro del repositorio de código.
-- Latencia y throughput: no disponible. La configuración recomendada usa `--flash-attn on --no-context-shift --parallel 1`.
+- VRAM estimada: no disponible de forma explicita; con 4,84 mil millones de parametros, el GGUF Q8_0 ocupa del orden de 5 GB y BF16 del orden de 9,7 GB (tamaño del repositorio de safetensors).
+- GPU recomendadas: no se especifican; el autor documenta ejecucion en `cuda`, `mps` y `cpu` con Transformers, y en Apple Silicon con llama.cpp.
+- Cabe en GPU de consumo: si, en tarjetas con al menos ~6 GB de VRAM para Q8_0 y ~10 GB para BF16; no se dan modelos concretos de GPU en la documentacion.
+- Opciones de despliegue: llama.cpp con `llama-server` y endpoint `/v1/systemone` (via recomendada, con `-hf tkhshtsh0917/torenia-4B-GGUF:Q8_0 -c 8192 --parallel 1 --flash-attn on --no-context-shift`); Transformers con `torenia.decision.DecisionModel`; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se indica que cada decision se obtiene en un unico forward pass.
 
 ## Comparativa con modelos similares
-
-No se han identificado en la información disponible modelos comparables de decisión stop-or-search para japonés. Como referencia del modelo base:
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| torenia-4B | 4.841.450.496 | 8192 (config. recomendada) | Decisión de suficiencia de evidencia (japonés) | Apache-2.0 |
-| Qwen/Qwen3.5-4B | no disponible | no disponible | Generación de texto general | no disponible |
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el modelo base es Qwen/Qwen3.5-4B (4,84 mil millones de parametros, licencia no indicada en esta ficha), del que torenia-4B hereda arquitectura y tamano pero no la funcionalidad de generacion de texto. No hay datos de rendimiento frente a otros clasificadores de suficiencia de evidencia.
 
 ## Limitaciones y advertencias
-
-- No soporta generación de texto plano; usarlo fuera del contrato de decisión produce resultados sin sentido.
-- Solo japonés: no hay evidencia de funcionamiento en otros idiomas.
-- Las etiquetas de entrenamiento fueron generadas por modelos de lenguaje, no por anotadores humanos, lo que puede introducir sesgos sistemáticos en la frontera de decisión.
-- El umbral es específico de cada formato (0,0407 en Q8_0, 0,0404 en BF16, 0,0420 en Transformers); usar el valor equivocado degrada la precisión de la decisión.
-- Bajar el umbral reduce el número de búsquedas pero aumenta el riesgo de detenerse con evidencia insuficiente, según advierte la propia model card.
-- La evaluación se midió solo con el archivo Q8_0; el rendimiento de los demás formatos no está cuantificado en la evaluación principal.
-- Requiere una build de llama.cpp que incluya el endpoint `/v1/systemone`; las versiones sin ese endpoint no son compatibles.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución del modelo base Qwen3.5-4B.
+- No es un modelo generativo: la generacion de texto plano no esta soportada; solo produce puntuaciones de decision entre dos etiquetas.
+- Solo japones: la instruccion y los criterios de referencia estan redactados en japones; no hay evaluacion en otros idiomas.
+- Las etiquetas usadas para fijar los umbrales fueron generadas por modelos de lenguaje, no por anotadores humanos, lo que introduce sesgo del modelo etiquetador.
+- El umbral es sensible al formato: 0,0407 (Q8_0), 0,0404 (BF16) y 0,0420 (Transformers); usar el valor equivocado desplaza la politica de parada.
+- Bajar el umbral reduce busquedas pero aumenta el riesgo de parar con evidencia insuficiente; la model card advierte explicitamente de este coste.
+- La evaluacion publicada se midio solo con el archivo Q8_0.
+- El endpoint `/v1/systemone` requiere una build de llama.cpp que lo incluya (probado con los commits `1014775` y `3f4c934`, y con Homebrew llama.cpp 1.2.0); builds sin ese endpoint no sirven.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si existe riesgo de falsos positivos de suficiencia (marcar como respondida una pregunta cuya evidencia no cubre todos los requisitos).
+- Licencia Apache-2.0: permite uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/tkhshtsh0917/torenia-4B
+- Hugging Face: https://huggingface.co/tkhshtsh0917/torenia-4B
 - GGUF: https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF
-- Repositorio de código: https://github.com/tkhshtsh0917/torenia
-- Guía de servicio: https://github.com/tkhshtsh0917/torenia/blob/main/docs/guides/serve.md
+- Repositorio de codigo: https://github.com/tkhshtsh0917/torenia
+- Guia de servicio: https://github.com/tkhshtsh0917/torenia/blob/main/docs/guides/serve.md
+- Imagen de portada: https://raw.githubusercontent.com/tkhshtsh0917/torenia/main/assets/social-preview.png
+- Articulo referenciado en los tags: arxiv:2610.05107
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

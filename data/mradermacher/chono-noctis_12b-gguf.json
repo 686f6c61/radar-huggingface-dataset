@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Chono-Noctis_12B-GGUF",
+  "slug": "mradermacher-chono-noctis_12b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Chono-Noctis_12B-GGUF",
+  "created_at": "2025-01-01T08:36:58.000Z",
+  "updated_at": "2026-12-19T18:07:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 89,
+  "trending_score": 0,
+  "parameters": 12247782400,
+  "parameters_human": "12.25B",
+  "storage_bytes": 84692274912,
+  "storage_human": "84.7 GB",
+  "context_length": 1024000,
+  "base_model": "Triangle104/Chono-Noctis_12B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

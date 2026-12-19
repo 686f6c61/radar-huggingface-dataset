@@ -2,81 +2,82 @@
 
 ## Resumen
 
-`medpool-en-s01m_language_medium-qwen35-2b-sft-r1` es un checkpoint de ajuste fino mediante LoRA sobre el modelo base `Qwen/Qwen3.5-2B`, publicado por el usuario `sanggusti` dentro de un estudio de ajuste por preferencias nativo (identificado en la model card como serie `s01m_language_medium`). El entrenamiento emplea el método RFT-SFT (Rejection Fine-Tuning combinado con Supervised Fine-Tuning) en inglés, con semilla 11, sobre el dataset `sanggusti/medpool-en-rft`.
+medpool en RFT-SFT (LoRA) Qwen/Qwen3.5-2B s01m_language_medium r1 es un checkpoint derivado del modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario sanggusti como parte de un estudio de ajuste por preferencias nativo (native-preference-tuning). El modelo aplica una adaptacion LoRA sobre el modelo base mediante RFT-SFT (Rejection Fine-Tuning combinado con Supervised Fine-Tuning) y se ha entrenado sobre el dataset sanggusti/medpool-en-rft.
 
-El modelo se enmarca en una línea de investigación orientada a recursos lingüísticos de bajos recursos y lenguas de Indonesia (según los tags de la model card), aunque el idioma de entrenamiento declarado es el inglés. Se distribuye en formato safetensors con la librería `transformers` y un tamaño de repositorio de 3,9 GB.
+Se trata de un modelo de generacion de texto de 2.000 millones de parametros orientado a investigacion en entornos de bajos recursos (low-resource) y ajuste por preferencias. Su relevancia radica en que documenta de forma reproducible una receta concreta de LoRA sobre un modelo moderno de Qwen, con hiperparametros publicados y trazabilidad hacia una serie experimental (s01m_language_medium), lo que resulta util para investigadores que replican estudios de alineacion.
 
-Su relevancia es limitada y de carácter experimental: la propia model card declara que el checkpoint no ha sido evaluado ("unevaluated", sin exportaciones de sweep), por lo que debe considerarse un artefacto de investigación más que un modelo listo para producción.
+El checkpoint se publica bajo licencia MIT y en formato safetensors compatible con transformers. No obstante, el propio autor indica que el modelo no ha sido evaluado, por lo que su rendimiento real no esta cuantificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B; el tag de librería es `qwen3_5_text`) |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de pesos) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | Inglés (`language: [en]` en la model card); los tags mencionan lenguas de Indonesia como línea de investigación |
-| Licencia | MIT (según la model card) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia Qwen3.5, tipo qwen3_5_text) |
+| Parametros totales | Modelo base Qwen/Qwen3.5-2B (2B); el checkpoint es un adaptador LoRA (r=16, alpha=32) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; no se documentan cuantizaciones GGUF/INT4/INT8) |
+| Idiomas soportados | Ingles (segun la model card: language: [en]); el etiquetado incluye indonesian-languages como tag de investigacion, pero no se confirma soporte multilingue |
+| Licencia | MIT |
+| Formato de pesos | safetensors (compatible con transformers) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte del modelo base `Qwen/Qwen3.5-2B` y se ajusta mediante LoRA con módulos lineales completos (`all-linear`). Los módulos objetivo declarados incluyen `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `out_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_a` e `in_proj_b`, lo que sugiere que el modelo base incorpora mecanismos de atención lineal o híbridos además de las proyecciones estándar de un transformer. La configuración LoRA usa rango 16, alpha 32 y dropout 0,05.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer de 2.000 millones de parametros de la familia Qwen3.5. Sobre el se ha aplicado un ajuste LoRA con rango r=16, alpha=32, dropout=0.05 y modulos entrenables de tipo all-linear, incluyendo proyecciones de atencion y MLP (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, out_proj y proyecciones especificas in_proj_qkv, in_proj_z, in_proj_a, in_proj_b). El metodo de entrenamiento es RFT-SFT: una fase de rejection fine-tuning seguida de supervised fine-tuning, entrenando sobre inputs (train_on_inputs=True).
 
-El entrenamiento se realizó durante 3 épocas con tamaño de batch 4, tasa de aprendizaje 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,03, `max_grad_norm` 1,0 y `weight_decay` 0,0, con `train_on_inputs` activado. El dataset de entrenamiento es `sanggusti/medpool-en-rft` (revisión no fijada; número de filas y cobertura no disponibles). No se documenta el número de tokens de entrenamiento ni la composición del dataset.
+Los hiperparametros publicados son: batch_size=4, learning_rate=2e-4, scheduler coseno con 0.5 ciclos, warmup_ratio=0.03, 3 epocas, max_grad_norm=1.0, weight_decay=0.0 y min_lr_ratio=0.0. El dataset de entrenamiento es sanggusti/medpool-en-rft, con revision no fijada (unpinned) y numero de filas no disponible. No se documenta el numero de tokens de entrenamiento ni la composicion detallada del dataset. La semilla usada es 11.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base Qwen3.5-2B.
-- Ajuste por preferencias mediante RFT-SFT, orientado a alinear respuestas con preferencias del dataset de entrenamiento.
-- Capacidades de razonamiento, código y matemáticas: no verificadas en este checkpoint (sin evaluación publicada).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: el entrenamiento declarado es solo en inglés; los tags mencionan lenguas de Indonesia pero sin evidencia de evaluación.
-- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3.5-2B.
+- Ajuste por preferencias mediante RFT-SFT, orientado a mejorar la calidad de las respuestas frente a una linea base no ajustada.
+- Soporte de conversaciones multi-turno (tag conversational).
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Capacidades de razonamiento, codigo o matematicas: no disponibles de forma verificada; el modelo base Qwen3.5-2B las soporta, pero este checkpoint no ha sido evaluado.
+- Tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no verificadas; la model card declara solo ingles.
 
 ## Casos de uso
 
-- Investigación sobre ajuste por preferencias: el checkpoint sirve como punto de comparación dentro de la serie `s01m_language_medium` para estudiar el efecto de RFT-SFT con LoRA sobre un modelo base de 2B en inglés.
-- Reproducción de experimentos: al documentarse hiperparámetros completos y la semilla (11), permite replicar el entrenamiento y analizar la variabilidad entre semillas.
-- Exploración de adaptación a lenguas de bajos recursos: los tags de la model card apuntan a una línea de trabajo sobre lenguas de Indonesia, por lo que el checkpoint puede usarse como base para experimentos de transferencia.
-- Prototipado de asistentes conversacionales en inglés de bajo coste: al derivar de un modelo de 2B, es viable en hardware modesto para pruebas de concepto, siempre que se valide su calidad antes de uso real.
-- Evaluación comparativa de métodos de ajuste: útil como baseline frente a otros métodos (SFT puro, DPO, RFT) en estudios controlados.
-- Generación de texto genérica en inglés para tareas internas no críticas, con la advertencia de que no hay benchmarks que respalden su rendimiento.
+- Investigacion en alineacion y ajuste por preferencias: el checkpoint sirve como punto de partida reproducible para comparar recetas RFT-SFT con LoRA sobre un modelo de 2B, gracias a que los hiperparametros y la semilla estan publicados.
+- Generacion de texto en ingles para tareas de baja latencia: al ser un modelo de 2B, puede desplegarse en hardware modesto para generar respuestas conversacionales en ingles con coste reducido.
+- Experimentos de ablacion sobre LoRA: el rango, alpha y modulos entrenables documentados permiten reproducir y variar la configuracion para estudiar su efecto en el rendimiento.
+- Prototipado de asistentes conversacionales en ingles: util como base para pruebas internas antes de pasar a modelos mayores, siempre que se valide su calidad con evaluaciones propias.
+- Generacion de datos sinteticos para pipelines de investigacion: un modelo ajustado por preferencias puede emplearse para producir candidatos de respuesta que luego se filtran y revisan.
+- Docencia y formacion en tecnicas de fine-tuning: el checkpoint y su model card detallada sirven como ejemplo practico de como documentar un experimento de LoRA con trazabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el checkpoint está sin evaluar ("No evals of this checkpoint found in `logs/` (unevaluated)").
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el checkpoint no ha sido evaluado ("No evals of this checkpoint found in logs/ (unevaluated)").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El tamaño del repositorio es de 3,9 GB en safetensors, lo que da una referencia aproximada del espacio en disco de los pesos, pero el recuento de parámetros no está verificado y no se infiere VRAM a partir de él.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no verificada; al derivar de un modelo de 2B, es plausible que quepa en GPU de consumo de gama media-alta, pero no hay confirmación.
-- Opciones de despliegue: la librería declarada es `transformers`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. El modelo base es de 2B parametros; en safetensors en precision completa (fp32) el repositorio ocupa 3,9 GB, lo que sugiere pesos en fp32 o bf16 segun el caso. No se documentan cuantizaciones.
+- GPU recomendadas: no disponible. Por tamano del modelo base (2B), es razonable esperar que quepa en GPU consumer, pero no hay datos oficiales que lo confirmen.
+- Cabe en consumer GPU: no confirmado; no se publican requisitos.
+- Opciones de despliegue: compatible con transformers (library_name: transformers) y con endpoints de inferencia (tag endpoints_compatible). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| medpool-en-s01m_language_medium-qwen35-2b-sft-r1 | No disponible (base 2B) | No disponible | Sin evaluar | MIT | Hugging Face (229 descargas) |
-| Qwen/Qwen3.5-2B (base) | 2B (según nombre) | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Alternativas de 2B ajustadas con LoRA | No disponible | No disponible | No disponible | Variable | Hugging Face |
+| medpool en RFT-SFT Qwen3.5-2B (este) | 2B (base) + LoRA | no disponible | No evaluado | MIT | Hugging Face (sanggusti) |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | No disponible en la informacion | no disponible | Hugging Face (Qwen) |
+| Alternativas de 2B ajustadas por preferencias | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a la ausencia de metricas verificables.
 
 ## Limitaciones y advertencias
 
-- Checkpoint sin evaluar: la model card declara que no se ejecutaron evaluaciones, por lo que no hay evidencia de su calidad.
-- Sesgos conocidos: no documentados; al entrenarse solo en inglés, es probable que el rendimiento en otros idiomas sea deficiente.
-- Riesgo de alucinación: no cuantificado; los modelos de 2B tienden a alucinar más que modelos mayores, pero no hay datos específicos de este checkpoint.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y el entrenamiento se limita al inglés.
-- Restricciones de licencia: la model card declara MIT, pero conviene verificar la licencia del modelo base `Qwen/Qwen3.5-2B` antes de uso comercial, ya que puede imponer condiciones adicionales.
-- Caveat para producción: es un artefacto de investigación con 229 descargas y 0 likes; no se recomienda su uso en producción sin una evaluación propia exhaustiva.
-- Datos incompletos: el dataset de entrenamiento tiene revisión no fijada y número de filas desconocido, lo que dificulta la reproducibilidad exacta.
+- Modelo no evaluado: el autor indica explicitamente que no existen evaluaciones del checkpoint, por lo que no hay garantia de calidad ni de mejora frente al modelo base.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de 2B; sin evaluaciones no se puede acotar.
+- Sesgos conocidos: no documentados; al entrenarse sobre un dataset de investigacion no fijado (unpinned), la composicion y posibles sesgos del dataset no son trazables.
+- Limitaciones de idioma: la model card declara solo ingles; el tag indonesian-languages sugiere contexto de investigacion, pero no se confirma soporte real en indonesio.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero el modelo base Qwen/Qwen3.5-2B tiene su propia licencia que debe respetarse al redistribuir o desplegar.
+- Caveat para produccion: al ser un checkpoint de investigacion sin evaluar, no es recomendable su uso directo en produccion sin una validacion propia y sin revisar la licencia del modelo base.
+- Trazabilidad incompleta: el dataset de entrenamiento aparece con revision unpinned y con filas y cobertura desconocidas ("?"), lo que dificulta la reproducibilidad exacta.
 
 ## Enlaces
 

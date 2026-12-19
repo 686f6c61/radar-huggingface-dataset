@@ -5,13 +5,15 @@
   "author": "qufiare",
   "url": "https://huggingface.co/qufiare/agents-course-gaia-local-code",
   "created_at": "2026-12-18T15:09:35.000Z",
-  "updated_at": "2026-12-18T15:09:36.000Z",
+  "updated_at": "2026-12-18T15:40:35.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "agents-course",
+    "local-inference",
     "region:us"
   ],
   "likes": 0,

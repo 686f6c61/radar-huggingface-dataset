@@ -2,86 +2,100 @@
 
 ## Resumen
 
-`studentvoice-berturk-final` es un modelo de lenguaje basado en la arquitectura BERT publicado por el usuario onurcangnydn en Hugging Face. Por su nombre y su linaje (BERTurk), se trata presumiblemente de un modelo derivado de BERTurk, el modelo BERT preentrenado para turco por el equipo de BERTurk (DBMDZ), y afinado para una tarea relacionada con la voz o el habla de estudiantes ("studentvoice"). El repositorio contiene pesos en formato safetensors con 110.619.651 parametros, lo que coincide con el tamano estandar de un BERT-base (aproximadamente 110 millones de parametros).
+StudentVoice AI es un modelo de clasificación de sentimiento en turco obtenido mediante ajuste fino de `dbmdz/bert-base-turkish-cased` sobre un conjunto de 300 comentarios sinteticos de estudiantes universitarios. Lo desarrolla el usuario onurcangnydn como proyecto academico (repositorio CIF425) y clasifica cada texto en tres clases: negativo (0), neutro (1) y positivo (2).
 
-El modelo se distribuye bajo licencia Apache 2.0 y ocupa 0,4 GB en el repositorio. No obstante, la model card publicada es practicamente vacia: solo incluye la declaracion de licencia, sin descripcion de la tarea, datos de entrenamiento, idiomas ni resultados de evaluacion. Esto limita seriamente la evaluabilidad del modelo y obliga a tratar muchos campos como no disponibles.
+Arquitectura BERT base en su variante turca con cased, con 110,6 millones de parametros y cabecera de clasificacion de secuencias. El entrenamiento se realizo durante 4 epocas en Google Colab con una GPU NVIDIA T4, sobre 240 muestras de entrenamiento, 30 de validacion y 30 de test, todas generadas sinteticamente.
 
-Su relevancia actual es limitada: se trata de un modelo de autor individual, sin descargas ni likes en el momento de la consulta, y sin documentacion tecnica que permita verificar su calidad o su proposito exacto. Puede ser util como punto de partida para tareas de clasificacion de texto en turco si se confirma su afinado, pero no debe considerarse un modelo listo para produccion sin una evaluacion propia.
+Su relevancia es limitada: el propio autor advierte que los datos no proceden de envios reales de estudiantes y que las metricas internas (96,67 % de accuracy en test sintetico) no garantizan rendimiento en produccion. En una evaluacion externa con 20 resenas etiquetadas manualmente el accuracy cae al 50 % y el F1 macro al 38,83 %. Es util como demostracion educativa de ajuste fino de BERTurk, no como componente de un sistema real de analisis de opinion estudiantil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder-only, segun el tag `bert`) |
+| Arquitectura | Transformer encoder tipo BERT (BERTurk cased) con cabecera de clasificacion de secuencias |
 | Parametros totales | 110.619.651 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (los BERT-base tipicos usan 512 tokens, pero no se confirma en la ficha) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el nombre sugiere turco, no confirmado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base BERTurk admite hasta 512 tokens) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan versiones GGUF, ONNX ni cuantizaciones) |
+| Idiomas soportados | Turco (etiqueta `language: tr` en la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | dbmdz/bert-base-turkish-cased |
+| Tamano del repositorio | 0,4 GB |
+| Etiquetas de salida | 0 = negativo, 1 = neutro, 2 = positivo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los metadatos es BERT, un transformer encoder-only disenado para representaciones contextuales bidireccionales. Con 110,6 millones de parametros, el modelo encaja en la escala de BERT-base. El nombre "berturk" sugiere que parte de BERTurk, un modelo BERT preentrenado sobre un corpus turco, aunque no hay confirmacion en la model card.
+El modelo parte de `dbmdz/bert-base-turkish-cased`, un encoder BERT de 12 capas y 110,6 millones de parametros preentrenado en turco con distincion de mayusculas y minusculas. Sobre esa base se anadio una cabecera de clasificacion de secuencias para tres clases y se ajusto de forma supervisada durante 4 epocas en una NVIDIA T4 via Google Colab.
 
-No se dispone de informacion sobre el proceso de entrenamiento: no se indica el numero de tokens, la composicion del dataset, si hubo afinado supervisado, ni si se aplicaron tecnicas como destilacion o entrenamiento contrastivo. Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, etc.). La unica informacion verificable es el numero de parametros y el formato de pesos.
+El conjunto de entrenamiento consta de 300 comentarios sinteticos de feedback educativo en turco, balanceados con 100 ejemplos por clase (negativo, neutro y positivo), divididos en 240 para entrenamiento, 30 para validacion y 30 para test. No se documenta el uso de tecnicas de refuerzo (RLHF, DPO), aumento de datos ni validacion cruzada. Tampoco se especifican hiperparametros como tasa de aprendizaje, tamano de lote o longitud maxima de secuencia. El propio autor indica que ChatGPT se empleo como asistencia para programacion, depuracion y documentacion.
 
 ## Capacidades
 
-- Codificacion de texto bidireccional (encoder-only): genera representaciones contextuales, no texto autoregresivo.
-- Clasificacion de secuencias y etiquetado de tokens, si el afinado lo permite (no documentado).
-- Extraccion de embeddings para busqueda semantica o clustering (uso generico de BERT, no confirmado para este checkpoint).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo).
-- Capacidades multilingues: no disponibles; el nombre apunta a turco, sin confirmar.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Clasificacion de sentimiento en turco en tres categorias: negativo, neutro y positivo.
+- Procesamiento de texto corto y medio en turco con distincion de mayusculas y minusculas heredada del modelo base cased.
+- Inferencia mediante el pipeline `text-classification` de Hugging Face Transformers.
+- No soporta generacion de texto, razonamiento conversacional, codigo ni matematicas: es un clasificador, no un modelo generativo.
+- No dispone de soporte documentado de tool calling, function calling ni comportamiento de agente.
+- No dispone de modo de razonamiento explicito ni etiquetas think.
+- Capacidades multimodales (vision, audio) no disponibles.
+- Capacidad multilingue no documentada; la model card declara unicamente turco.
 
 ## Casos de uso
 
-- Clasificacion de texto en turco: si el modelo esta afinado para una tarea concreta, podria usarse para categorizar textos o respuestas de estudiantes; requiere validacion previa con datos propios.
-- Analisis de opiniones o encuestas: un encoder BERT afinado puede asignar etiquetas a respuestas abiertas en cuestionarios, siempre que se verifique el dominio de entrenamiento.
-- Extraccion de embeddings para busqueda: el modelo podria servir para generar vectores de frases y alimentar un indice vectorial, aunque sin documentacion no se garantiza la calidad de las representaciones.
-- Filtrado de contenido en pipelines de datos: como clasificador binario o multiclase para descartar textos irrelevantes antes de un procesamiento posterior.
-- Prototipado academico: util como base para experimentos de investigacion en procesamiento de lenguaje natural en turco, dado su bajo coste de inferencia (110 M de parametros).
-- Etiquetado de tokens (NER o similar): si el checkpoint fue afinado para etiquetado, podria aplicarse a extraccion de entidades; no obstante, la ausencia de documentacion obliga a evaluarlo primero.
-- Inferencia en CPU: por su tamano, puede ejecutarse en CPU sin GPU dedicada, lo que lo hace apto para entornos con recursos limitados.
+- Demostracion educativa de ajuste fino: sirve para ilustrar en un curso o tutorial el flujo completo de fine-tuning de BERTurk sobre una tarea de clasificacion de tres clases, con division train/val/test y evaluacion con accuracy y F1 macro.
+- Prototipo de panel de opinion estudiantil: en un entorno de pruebas se podria conectar a un formulario interno para etiquetar comentarios abiertos y visualizar la distribucion de sentimiento por asignatura o semestre, siempre con revision humana.
+- Investigacion sobre clasificacion de sentimiento en turco: como linea base para comparar con modelos ajustados sobre datos reales o con modelos multilingues tipo XLM-R.
+- Filtrado preliminar de comentarios en un cuaderno de investigacion: uso para separar rapidamente textos con polaridad clara antes de un etiquetado manual mas costoso, aceptando la tasa de error observada en datos reales.
+- Integracion en una aplicacion Streamlit de demostracion: el autor publica una app Streamlit junto al codigo de entrenamiento, de modo que el modelo puede desplegarse como demo interactiva para mostrar la prediccion sobre texto introducido por el usuario.
+- Analisis de encuestas internas en fase piloto: para agrupar respuestas abiertas de un cuestionario de evaluacion docente en un entorno controlado y con umbral de confianza, dado que el modelo es pequeno (0,4 GB) y puede ejecutarse en CPU.
+- Generacion de conjuntos etiquetados de arranque: usar sus predicciones como semilla para construir un corpus turco etiquetado manualmente que luego permita reentrenar un modelo mas fiable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluacion | Muestras | Accuracy | Macro F1 |
+|---|---:|---:|---:|
+| Test sintetico interno | 30 | 96,67 % | 96,66 % |
+| Reto sintetico adicional | 15 | 100 % | 100 % |
+| Resenas editadas y etiquetadas manualmente | 20 | 50 % | 38,83 % |
+
+La evaluacion de 20 resenas empleo comentarios acortados atribuidos a Ekşi Sözlük y a estudiantes, sin verificacion independiente de la fuente ni de la autenticidad. Las seis resenas neutras o mixtas de esa evaluacion se etiquetaron manualmente. El autor senala explicitamente que estos resultados no establecen un rendimiento fiable en el mundo real. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,45 GB solo para pesos (110,6 M x 4 bytes), mas activaciones; en FP16 alrededor de 0,22 GB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 2060, RTX 3060, RTX 4090) es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM libre.
-- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime, y conversiones a GGUF si se desea usar llama.cpp (aunque llama.cpp esta orientado a modelos generativos); vLLM y TGI no son adecuados para un encoder-only.
-- Latencia y throughput estimados: no disponibles; en CPU, un BERT-base suele procesar decenas de secuencias por segundo, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 110,6 millones de parametros en fp32 el modelo ocupa aproximadamente 0,44 GB de pesos, por lo que en fp16 o int8 cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA T4 de Google Colab; para inferencia es suficiente una GPU consumer basica o incluso CPU.
+- Cabe en GPU consumer: si, en cualquier tarjeta con al menos 1-2 GB de VRAM libre (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: Hugging Face Transformers con el pipeline `text-classification`; tambien es desplegable con TGI o mediante exportacion a ONNX. No se documentan versiones GGUF ni soporte en llama.cpp u Ollama al tratarse de un encoder BERT.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| studentvoice-berturk-final | 110,6 M | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| BERTurk (DBMDZ) | ~110 M (base) | 512 tokens | MIT/Apache segun variante | Hugging Face, ampliamente usado |
-| BERT-base multilingue (Google) | ~110 M | 512 tokens | Apache 2.0 | Hugging Face, muy usado |
-| DistilBERT multilingue | ~66 M | 512 tokens | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| onurcangnydn/studentvoice-berturk-final | 110,6 M | No disponible (base BERTurk: 512 tokens) | 96,67 % accuracy en test sintetico; 50 % accuracy en resenas reales etiquetadas manualmente | Apache 2.0 | Hugging Face (41 descargas, 0 likes) |
+| dbmdz/bert-base-turkish-cased | 110,6 M | 512 tokens | Modelo base preentrenado; sin cabecera de clasificacion | Apache 2.0 | Hugging Face, ampliamente usado |
+| savasy/bert-base-turkish-sentiment-cased | No disponible en la informacion | No disponible | No disponible en la informacion | No disponible en la informacion | Hugging Face |
+| xlm-roberta-base (ajustado a sentimiento) | 278 M | 512 tokens | No disponible en la informacion | MIT (modelo base) | Hugging Face |
 
-La comparativa se basa en caracteristicas generales de la familia BERT; no hay datos de rendimiento de `studentvoice-berturk-final` que permitan una comparacion cuantitativa. BERTurk y BERT-base multilingue cuentan con documentacion y evaluaciones publicas, mientras que este checkpoint carece de ambas.
+La comparativa se limita a modelos de la misma familia o categoria; no se dispone de datos de benchmarks comparativos publicados en la informacion proporcionada para los modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no se documenta la tarea, el dataset ni el procedimiento de entrenamiento, lo que impide verificar su calidad.
-- Sesgos conocidos: no disponibles; los modelos BERT heredan sesgos de sus corpus de preentrenamiento, pero no hay analisis para este checkpoint.
-- Riesgo de alucinacion: no aplica en el sentido generativo (es un encoder), pero si puede producir clasificaciones erroneas o embeddings poco fiables sin evaluacion.
-- Limitaciones de contexto o idioma: no confirmadas; el nombre sugiere turco, pero no hay declaracion explicita.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; no obstante, la ausencia de documentacion complica el cumplimiento de atribucion sobre datos de entrenamiento.
-- Caveat para produccion: no se recomienda su uso en produccion sin una evaluacion propia en el dominio objetivo; el modelo tiene 0 descargas y 0 likes, sin evidencia de uso o validacion por la comunidad.
-- Fecha de creacion en metadatos: 2026-12-16, lo que puede indicar un repositorio reciente o una fecha anomala; no hay historial de versiones documentado.
+- Conjunto de entrenamiento muy pequeno (300 muestras) y completamente sintetico, con poca diversidad de patrones de frase.
+- Rendimiento debil en comentarios neutros y de sentimiento mixto, segun el propio autor.
+- Generalizacion limitada a feedback autentico: el accuracy cae del 96,67 % en test sintetico al 50 % en 20 resenas reales etiquetadas manualmente.
+- No existe un benchmark externo verificado a gran escala.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificaciones erroneas con alta confianza aparente sobre textos fuera de distribucion.
+- La evaluacion externa de 20 resenas procede de fuentes no verificadas (Ekşi Sözlük y estudiantes) y seis etiquetas neutras o mixtas se asignaron manualmente.
+- Licencia Apache 2.0: permite uso comercial, pero el autor desaconseja explicitamente tomar decisiones consecuentes sobre estudiantes o profesorado sin supervision humana y validacion adicional.
+- Idioma restringido al turco; no hay evidencia de funcionamiento en otros idiomas.
+- Modelo de 0 likes y 41 descargas: no cuenta con validacion de la comunidad ni mantenimiento documentado.
+- El desarrollo conto con asistencia de ChatGPT para codigo, depuracion y documentacion, lo que conviene tener en cuenta al auditar el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/onurcangnydn/studentvoice-berturk-final
-- BERTurk (referencia del linaje sugerido): https://huggingface.co/dbmdz/bert-base-turkish-cased
-- BERT original (paper): https://arxiv.org/abs/1810.04805
+- Modelo en Hugging Face: https://huggingface.co/onurcangnydn/studentvoice-berturk-final
+- Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
+- Repositorio con aplicacion Streamlit y codigo de entrenamiento: https://github.com/Onurcangnydn1/CIF425-210129054

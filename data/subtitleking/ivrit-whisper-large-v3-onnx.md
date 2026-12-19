@@ -2,91 +2,87 @@
 
 ## Resumen
 
-ivrit-whisper-large-v3-onnx es una conversión a ONNX del checkpoint ivrit-ai/whisper-large-v3, un Whisper large-v3 ajustado por ivrit.ai para reconocimiento automático de habla en hebreo. El modelo original parte de la arquitectura Whisper large-v3 de OpenAI (transformer encoder-decoder, aproximadamente 1550 millones de parámetros) y fue afinado por ivrit.ai sobre datos en hebreo para mejorar la precisión en ese idioma. Esta versión, publicada por el usuario subtitleking, no modifica los pesos más allá de su cuantización y cambio de formato: su propósito es hacer viable la inferencia en el navegador.
+`subtitleking/ivrit-whisper-large-v3-onnx` es una conversión a ONNX del checkpoint `ivrit-ai/whisper-large-v3` de ivrit.ai, un ajuste fino de Whisper large-v3 especializado en reconocimiento automático de voz (ASR) en hebreo. El modelo original parte de la arquitectura encoder-decoder transformer de Whisper large-v3 (OpenAI), con aproximadamente 1.550 millones de parámetros, y ha sido reentrenado por ivrit.ai sobre datos en hebreo para mejorar la transcripción en ese idioma. Esta versión concreta no modifica los pesos: solo cambia el formato para permitir inferencia en navegador mediante Transformers.js y WebGPU.
 
-La relevancia de esta ficha radica en el formato de despliegue. El repositorio incluye un encoder en fp16 y un decoder fusionado (merged, con past key values) cuantizado a 4 bits, lo que reduce el tamaño total del repo a 2,1 GB y permite ejecutar el modelo con Transformers.js sobre WebGPU en un cliente web. Es una pieza pensada para herramientas de subtitulado en tiempo real (el autor la usa en SubtitleKing), no un modelo nuevo.
+El repositorio publica un encoder en fp16 (`onnx/encoder_model_fp16.onnx`) y un decoder fusionado cuantizado a 4 bits con past key values (`onnx/decoder_model_merged_q4.onnx`), generados con la exportación ONNX de Optimum. El resultado ocupa 2,1 GB en el repositorio y está pensado para ejecutarse íntegramente en el cliente, sin enviar audio a servidores. Es relevante porque demuestra un caso de uso práctico de ASR de alta calidad en hebreo con privacidad por diseño, integrado en la aplicación Wolfcaps de generación de subtítulos en el navegador.
 
-El modelo es monolingüe en hebreo por diseño del ajuste fino, se distribuye bajo licencia Apache-2.0 y está disponible únicamente en formato ONNX para el ecosistema transformers.js. No se han publicado resultados de benchmarks propios en la información disponible.
+La licencia es Apache 2.0, heredada del checkpoint base, y el modelo está etiquetado únicamente para hebreo (`he`). El pipeline declarado es `automatic-speech-recognition` y la librería de destino es Transformers.js.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3), exportado a ONNX |
-| Parámetros totales | Aproximadamente 1550 millones (heredados de Whisper large-v3) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por segmento (estándar de Whisper) |
-| Tipos de cuantización | Encoder fp16 con I/O fp32; decoder fusionado 4-bit (MatMul, bloque 32, simétrico) |
-| Idiomas soportados | Hebreo (he) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnx/encoder_model_fp16.onnx`, `onnx/decoder_model_merged_q4.onnx`) |
-| Tamaño del repositorio | 2,1 GB |
-| Librería de inferencia | transformers.js (WebGPU) |
-| Modelo base | ivrit-ai/whisper-large-v3 |
+| Arquitectura | Whisper large-v3 (encoder-decoder transformer con atención encoder-decoder), exportado a ONNX |
+| Parametros totales | Aproximadamente 1.550 millones (heredados de Whisper large-v3; no se indica el recuento exacto en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 segundos por segmento (estándar de Whisper); no disponible un valor alternativo en la model card |
+| Tipos de cuantizacion | Encoder en fp16 con E/S fp32; decoder fusionado con past key values en 4 bits (MatMul, bloque 32, simétrico) |
+| Idiomas soportados | Hebreo (`he`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`encoder_model_fp16.onnx`, `decoder_model_merged_q4.onnx`), más tokenizer y configs del modelo fuente |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3: un transformer encoder-decoder con atención estándar, entrenado originalmente por OpenAI para transcripción y traducción de voz multilingüe sobre 30 segundos de audio por ventana. El ajuste fino en hebreo lo realizó ivrit.ai sobre el checkpoint large-v3; esta conversión no aporta entrenamiento adicional, solo exportación con Optimum ONNX en modo automatic-speech-recognition-with-past (decoder con past key values para decodificación autoregresiva incremental).
+La arquitectura subyacente es Whisper large-v3: un encoder que procesa espectrogramas log-Mel de 30 segundos y un decoder autorregresivo que genera tokens de texto, con atención cruzada entre ambos. El checkpoint original fue entrenado por OpenAI sobre datos multilingües y posteriormente ajustado por ivrit.ai sobre corpus en hebreo para especializarlo en ese idioma. La model card de este repositorio no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos datos corresponden al trabajo de ivrit.ai y no se reproducen aquí.
 
-La innovación técnica de este repositorio es exclusivamente de despliegue: encoder en fp16 con entradas y salidas en fp32, y decoder cuantizado a 4 bits con cuantización simétrica por bloques de 32 en las MatMul. El proceso es reproducible mediante el directorio `tools/convert-whisper/` del repositorio de SubtitleKing. No hay información disponible sobre el volumen de datos de entrenamiento del ajuste fino original ni sobre el uso de RLHF o DPO.
+La innovación técnica de esta ficha es la conversión de formato, no el entrenamiento. Se usó la exportación ONNX de Optimum con la tarea `automatic-speech-recognition-with-past`, manteniendo el encoder en fp16 con entradas y salidas fp32 y comprimiendo el decoder a 4 bits mediante MatMul cuantizado en bloques de 32 con cuantización simétrica. El decoder fusionado conserva los past key values, lo que permite reutilizar la caché de atención entre pasos de decodificación y reduce el coste de generación en el navegador. El proceso es reproducible con el directorio `tools/convert-whisper/` del repositorio SubtitleKing.
 
 ## Capacidades
 
-- Transcripción de voz a texto en hebreo con calidad alta (el autor la describe como la mejor opción disponible para hebreo).
-- Reconocimiento de habla continua por segmentos de 30 segundos, con decodificación autoregresiva mediante past key values.
-- Inferencia en navegador mediante Transformers.js con backend WebGPU, sin servidor.
-- Ejecución local en el cliente, lo que evita enviar audio a infraestructura externa.
-- No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni flujos de agente.
-- No soporta visión ni audio más allá de la transcripción de voz.
-- Capacidad multilingüe limitada: el ajuste fino está orientado a hebreo.
+- Reconocimiento automático de voz en hebreo con calidad cercana al checkpoint large-v3 completo, según la descripción del autor ("Best quality").
+- Transcripción de audio de hasta 30 segundos por segmento, con encadenamiento de segmentos para grabaciones más largas.
+- Ejecución en navegador mediante Transformers.js con backend WebGPU, sin envío de datos a servidores.
+- Generación de subtítulos a partir de audio o vídeo, integrada en la aplicación Wolfcaps.
+- Soporte de cuantización 4-bit en el decoder para reducir el tamaño de descarga y el uso de memoria en cliente.
+- No se documentan capacidades de tool calling, agentes, visión, audio multilingüe, modo de razonamiento ni traducción a otros idiomas en la información disponible.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real en aplicaciones web: el modelo se carga con Transformers.js en el navegador y transcribe segmentos de audio de hasta 30 segundos, lo que permite generar subtítulos sin backend y con latencia controlada por el cliente.
-- Herramientas de accesibilidad para contenido en hebreo: transcripción de vídeos, pódcasts o reuniones directamente en la página, sin depender de APIs de terceros.
-- Edición de vídeo en el navegador: integración en editores web que necesitan pistas de subtítulos automáticas en hebreo y pueden ejecutar el decoder 4-bit en WebGPU.
-- Prototipado rápido de aplicaciones de voz: al ser un único repositorio ONNX con tokenizer y configs incluidos, se puede desplegar en demos estáticas sin infraestructura de GPU.
-- Procesamiento por lotes de archivos de audio en hebreo en entornos con GPU modestas: el tamaño de 2,1 GB y la cuantización 4-bit del decoder reducen los requisitos de memoria frente al checkpoint original.
-- Investigación sobre reconocimiento de habla en hebreo: sirve como referencia de calidad del ajuste fino de ivrit.ai en un formato portable, útil para comparar pipelines ONNX frente a PyTorch.
+- Subtitulado de vídeo en el navegador: el modelo transcribe audio en hebreo íntegramente en el cliente con WebGPU, de modo que el vídeo nunca sale del dispositivo; encaja en herramientas como Wolfcaps para generar subtítulos sin subida a servidores.
+- Transcripción privada de reuniones y entrevistas: al ejecutarse localmente, permite procesar grabaciones con contenido sensible en hebreo sin exponer el audio a servicios externos.
+- Accesibilidad en sitios web: integrado vía Transformers.js, puede generar subtítulos en directo o diferidos para contenido en hebreo sin infraestructura de servidor de ASR.
+- Aplicaciones de escritorio o extensiones de navegador: el formato ONNX con decoder 4-bit reduce el peso de descarga y permite empaquetar el modelo en clientes con recursos limitados.
+- Archivado y búsqueda de audio en hebreo: transcripción por lotes en local para indexar grabaciones y habilitar búsqueda textual sobre ellas.
+- Prototipado de ASR en hebreo sin GPU en servidor: útil para desarrolladores que quieren evaluar la calidad del checkpoint de ivrit.ai en su propio hardware antes de desplegar una solución mayor.
+- Educación y aprendizaje de hebreo: generación de transcripciones de material audiovisual para estudio, con la ventaja de que el procesamiento ocurre en el dispositivo del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER, MMLU ni comparativas numéricas con otros modelos; solo indica que se trata de la variante de "mejor calidad" del checkpoint de ivrit.ai.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,1 GB, por lo que un presupuesto de memoria en torno a 2-4 GB es razonable para el modelo cargado, sin contar buffers de activación.
-- GPU recomendadas: no disponibles en la información proporcionada. El backend objetivo es WebGPU, por lo que se requiere un navegador con soporte WebGPU y una GPU compatible.
-- GPU de consumo: la cuantización 4-bit del decoder y el encoder fp16 están pensados precisamente para hardware de consumo; no se especifican modelos concretos.
-- Opciones de despliegue: Transformers.js con WebGPU; el formato ONNX también puede ejecutarse con ONNX Runtime, aunque no se documenta en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 2,1 GB y el decoder está cuantizado a 4 bits, por lo que el uso de memoria es inferior al del checkpoint fp16 completo (que rondaría los 3 GB de pesos).
+- GPU recomendadas: no se especifican en la model card; el destino declarado es WebGPU en navegador, lo que implica GPUs de consumo compatibles con WebGPU (por ejemplo, integradas modernas o dedicadas de gama media y alta).
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con WebGPU y al menos 4 GB de memoria disponibles, aunque el autor no publica requisitos mínimos verificados.
+- Opciones de despliegue: Transformers.js con WebGPU (destino principal); los archivos ONNX también pueden ejecutarse con ONNX Runtime en otros entornos, aunque no está documentado por el autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| subtitleking/ivrit-whisper-large-v3-onnx | ~1550 M | 30 s por segmento | Hebreo | Apache-2.0 | ONNX (fp16 + 4-bit) |
-| ivrit-ai/whisper-large-v3 | ~1550 M | 30 s por segmento | Hebreo | Apache-2.0 | PyTorch (safetensors) |
-| openai/whisper-large-v3 | ~1550 M | 30 s por segmento | Multilingüe | Apache-2.0 | PyTorch, ONNX |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| subtitleking/ivrit-whisper-large-v3-onnx | ~1.550 M (Whisper large-v3) | 30 s por segmento | Hebreo | Apache 2.0 | ONNX (encoder fp16, decoder 4-bit) | Conversión para navegador con Transformers.js/WebGPU |
+| ivrit-ai/whisper-large-v3 | ~1.550 M | 30 s por segmento | Hebreo | Apache 2.0 | Safetensors (checkpoint original) | Modelo fuente; requiere PyTorch/Transformers en servidor o local |
+| openai/whisper-large-v3 | ~1.550 M | 30 s por segmento | Multilingüe (incluye hebreo) | Apache 2.0 (según el repositorio de OpenAI) | Safetensors | Modelo generalista; el ajuste de ivrit.ai está especializado en hebreo |
 
-La diferencia principal frente al checkpoint de ivrit.ai es el formato y la cuantización, no la calidad del modelo. Frente a whisper-large-v3 original, este modelo está especializado en hebreo y no cubre el resto de idiomas.
+No se dispone de datos de rendimiento comparativo (WER) en la información proporcionada, por lo que la comparativa se limita a parámetros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en la práctica: el ajuste fino está orientado a hebreo y no se garantiza calidad en otros idiomas.
-- Riesgo de alucinación: como todo modelo Whisper, puede generar texto plausible en segmentos con silencio, ruido o audio ininteligible.
-- Sesgos: no hay información disponible sobre la composición del dataset de ajuste fino ni sobre sesgos demográficos o dialectales.
-- Ventana de audio fija de 30 segundos por segmento, con la necesidad de segmentar audios largos.
-- Dependencia de WebGPU: el despliegue en navegador requiere un navegador y una GPU compatibles; no hay soporte documentado para otros backends en esta versión.
-- Licencia Apache-2.0, que permite uso comercial, pero el autor recomienda citar el trabajo de ivrit.ai.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
-- Este repositorio solo cambia el formato de archivo; cualquier mérito o defecto del modelo corresponde a ivrit.ai.
+- El modelo está etiquetado solo para hebreo (`he`); no se garantiza un rendimiento correcto en otros idiomas aunque Whisper large-v3 sea multilingüe de origen.
+- La ventana de audio es de 30 segundos por segmento, con las limitaciones habituales de Whisper en grabaciones largas (posibles errores en los cortes y en la coherencia entre segmentos).
+- Riesgo de alucinación inherente a los modelos Whisper, especialmente en audio con ruido, silencios prolongados o habla no hebrea.
+- La cuantización 4-bit del decoder puede introducir una degradación de calidad frente al checkpoint original en fp16; el autor no publica métricas que cuantifiquen esa pérdida.
+- La licencia Apache 2.0 permite uso comercial, pero conviene citar el trabajo de ivrit.ai según solicita el autor.
+- El destino principal es WebGPU en navegador; el rendimiento y la compatibilidad dependen del navegador y de la GPU del cliente, y no se documentan requisitos mínimos verificados.
+- No se documentan sesgos específicos del ajuste en hebreo ni evaluación sobre variedades dialectales o acentos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/subtitleking/ivrit-whisper-large-v3-onnx
+- Repositorio en Hugging Face: https://huggingface.co/subtitleking/ivrit-whisper-large-v3-onnx
 - Modelo base: https://huggingface.co/ivrit-ai/whisper-large-v3
 - ivrit.ai: https://www.ivrit.ai
 - Transformers.js: https://github.com/huggingface/transformers.js
-- Repositorio de SubtitleKing (script de conversión en `tools/convert-whisper/`): no disponible como enlace directo en la información proporcionada.
+- Aplicación Wolfcaps: https://wolfcaps.com
+- Transcripción y subtítulos en hebreo en Wolfcaps: https://wolfcaps.com/hebrew-transcription

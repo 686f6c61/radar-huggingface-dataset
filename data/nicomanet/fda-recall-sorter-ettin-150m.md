@@ -2,57 +2,57 @@
 
 ## Resumen
 
-El modelo `fda-recall-sorter-ettin-150m` es un clasificador de texto multi-etiqueta desarrollado por el usuario nicomanet (publicado también bajo el alias mxwashington) que ordena textos de motivos de retirada de alimentos de la FDA en siete categorías de peligro o causa: `allergen`, `pathogen`, `contamination`, `mislabeling`, `processing_failure`, `regulatory_violation` y `other`. Se trata de un ajuste fino del encoder `jhu-clsp/ettin-encoder-150m` del Johns Hopkins University Center for Language and Speech Processing, una arquitectura ModernBERT de aproximadamente 149 millones de parámetros.
+`fda-recall-sorter-ettin-150m` es un clasificador de texto multi-etiqueta desarrollado por el usuario nicomanet, entrenado sobre el encoder `jhu-clsp/ettin-encoder-150m` del Johns Hopkins University Center for Language and Speech Processing. Su tarea es clasificar el campo `Reason for Recall` de los eventos de retirada de alimentos de la FDA en siete etiquetas de peligro o causa: `allergen`, `pathogen`, `contamination`, `mislabeling`, `processing_failure`, `regulatory_violation` y `other`.
 
-El modelo se publica como comparación frente a EmbeddingGemma 2 (271M) en el mismo conjunto de datos, y se presenta explícitamente como una vista previa de investigación, no apta para decisiones de seguridad alimentaria. Resuelve el problema de triaje y categorización automática de retiradas alimentarias, una tarea de clasificación de texto corto y dominio muy específico donde el contexto necesario es reducido (256 tokens).
+Se publica como modelo de comparación frente a EmbeddingGemma 2 (271M) dentro de un estudio de clasificación de retiradas alimentarias, y se distribuye como research preview. Con 149 millones de parámetros en el backbone y un contexto máximo de 256 tokens, es un modelo pequeno y rapido de ejecutar, pensado para servir de linea base ligera frente a modelos generativos de mayor tamano.
 
-Es relevante por su tamaño compacto (0,6 GB de repositorio), su licencia MIT y su rendimiento reportado (Micro F1 de 0,9452 y Exact Match del 93,0 % en la clave de test v6), lo que lo hace desplegable en hardware modesto. No obstante, sus etiquetas de entrenamiento son sintéticas, generadas por un modelo docente, y la clave de test tiene anotación asistida por modelo, lo que condiciona la interpretación de sus métricas.
+Su relevancia actual radica en que demuestra que un encoder de 150M puede alcanzar un Micro F1 de 0,9452 en la tarea con umbral plano de 0,5, a una fraccion del coste computacional de un modelo generativo, lo que lo hace interesante como componente de triaje en pipelines de analisis de datos regulatorios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBertModel (encoder transformer) con pooling medio sensible a máscara, Dropout(0.1) y cabeza lineal de 7 salidas |
-| Parametros totales | 149.019.655 (149.014.272 de backbone + 7 salidas de cabeza) |
+| Arquitectura | ModernBertModel (encoder transformer) con pooling medio consciente de mascara, Dropout(0.1) y cabeza lineal 768 -> 7 |
+| Parametros totales | 149.019.655 (149.014.272 en el backbone + cabeza de 7 clases) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (max_length de entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT (conserva Copyright (c) 2025 Johns Hopkins University Center for Language and Speech Processing) |
-| Formato de pesos | safetensors (repositorio de 0,6 GB, librería transformers) |
+| Longitud de contexto | 256 tokens (`max_length=256`) |
+| Tipos de cuantizacion | no disponible (entrenado con autocast bf16 y pesos maestros FP32) |
+| Idiomas soportados | en (ingles) |
+| Licencia | MIT (conserva copyright 2025 Johns Hopkins University Center for Language and Speech Processing) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder ModernBERT (`ModernBertModel`, dimensión oculta 768) seguido de un pooling medio que tiene en cuenta la máscara de atención, una capa de Dropout con probabilidad 0,1 y una capa lineal de 768 a 7. El entrenamiento emplea `BCEWithLogitsLoss`, lo que permite clasificación multi-etiqueta con umbral plano de 0,5 por etiqueta; la etiqueta `other` se suprime cuando cualquier etiqueta de peligro supera el umbral, y si ninguna lo alcanza se recurre a la etiqueta de mayor probabilidad.
+El modelo parte del encoder `jhu-clsp/ettin-encoder-150m`, una variante de ModernBERT con dimension oculta de 768. Sobre la salida del encoder se aplica un pooling medio consciente de la mascara de atencion, seguido de Dropout(0.1) y una capa lineal de 768 a 7 logits. El entrenamiento usa `BCEWithLogitsLoss`, lo que permite clasificacion multi-etiqueta independiente por clase.
 
-Los datos de entrenamiento provienen de `FDARecall_train_v2.csv` (7.582 eventos), una versión de la que se eliminaron 73 eventos casi duplicados (211 filas coincidentes con motivos de test tras normalización) para evitar solapamiento con la clave de test v6. Las etiquetas fueron escritas por el modelo docente Kimi K3.1 Pro, no por personas. El split fue estratificado por etiquetas raras en proporción 90/10 (6.824 eventos de entrenamiento y 758 de validación). Se usó AdamW con `lr=5e-5`, `weight_decay=0.01`, schedule coseno con 10 % de warmup lineal, 6 épocas (mejor checkpoint en la época 6), batch size 32, `max_length=256` y autocast `bf16` con pesos maestros en FP32. El entrenamiento se ejecutó en una NVIDIA L4 en Modal durante 209,19 segundos de GPU (3,49 minutos), 3,2 veces más rápido que EmbeddingGemma 2 según el autor. Semilla: 20261203.
+Los datos de entrenamiento proceden de `FDARecall_train_v2.csv`, con 7.582 eventos tras eliminar 73 eventos casi duplicados (211 filas) que coincidian con las razones del conjunto de test. El split es 90/10 estratificado por etiquetas raras: 6.824 eventos de entrenamiento y 758 de validacion. Se uso AdamW con `lr=5e-5` y `weight_decay=0.01`, schedule coseno con 10% de warmup lineal, 6 epocas, batch size 32, `max_length=256` y autocast bf16 con pesos maestros en FP32. La semilla fue `20261203`. El entrenamiento se ejecuto en una NVIDIA L4 en Modal durante 209,19 segundos de GPU (3,49 minutos), 3,2 veces mas rapido que EmbeddingGemma 2.
+
+Las etiquetas de entrenamiento fueron generadas por el modelo Kimi K3.1 Pro, no por anotadores humanos, lo que constituye una limitacion importante del dataset.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de texto corto en siete categorías de peligro o causa de retirada alimentaria.
-- Salida de probabilidades por etiqueta con umbral plano de 0,5 y regla de supresión de `other`.
-- Procesamiento de motivos de retirada en inglés, con vocabulario propio del dominio FDA (alérgenos, patógenos, contaminación física, fallos de proceso, etc.).
-- Manejo de textos de hasta 256 tokens, suficiente para motivos de retirada típicos.
-- Inferencia en CPU y GPU; el autor reporta ejecución verificada en CPU de Modal.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
-- No dispone de modo thinking ni etiquetas think.
-- Capacidad multilingüe limitada al inglés.
+- Clasificacion multi-etiqueta de texto en siete categorias de peligro alimentario.
+- Asignacion de etiquetas mediante umbral plano de 0,5 por clase, con supresion de `other` cuando se activa cualquier etiqueta de peligro y fallback a la etiqueta de mayor probabilidad si ninguna supera 0,5.
+- Procesamiento de texto en ingles con longitud maxima de 256 tokens.
+- Salida de probabilidades por clase, util para inspeccion y ajuste de umbrales.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Triaje automático de retiradas alimentarias: el modelo clasifica motivos de retirada en categorías de peligro para priorizar la revisión humana, aprovechando su alta precisión en `allergen` (0,9608) y `pathogen` (0,9688).
-- Enrutamiento de casos en sistemas de gestión de calidad: las etiquetas predichas pueden dirigir cada retirada al equipo correspondiente (alérgenos, patógenos, etiquetado) en un flujo interno.
-- Etiquetado asistido de grandes volúmenes de registros históricos de la FDA: con 149M de parámetros y 0,6 GB, puede procesar lotes en CPU y generar etiquetas preliminares para revisión.
-- Filtrado y monitorización de alertas: integrado en un pipeline que consuma comunicaciones de retirada, el modelo puede marcar automáticamente las de categorías de alto riesgo para alerta temprana interna.
-- Investigación sobre clasificación de texto en dominio sanitario: sirve como línea base compacta y reproducible (semilla y hiperparámetros documentados) para comparar con modelos mayores como EmbeddingGemma 2.
-- Detección de motivos mal etiquetados: al comparar la predicción del modelo con la etiqueta existente en un registro, puede señalar discrepancias para revisión manual, especialmente en `mislabeling` y `other`.
-- Generación de datos sintéticos etiquetados: su salida de probabilidades puede usarse para preetiquetar corpus y acelerar la anotación humana en proyectos de seguridad alimentaria.
+- Triaje automatizado de retiradas de alimentos: el modelo clasifica el texto de `Reason for Recall` en segundos y permite enrutar cada evento al equipo responsable (alergenos, patogenos, etiquetado) sin revision manual previa.
+- Analisis exploratorio de bases de datos regulatorias: procesar lotes de eventos historicos de la FDA para construir series temporales por tipo de peligro y detectar tendencias.
+- Linea base en investigacion: servir como referencia cuantitativa (Micro F1 0,9452) frente a modelos generativos como Kimi K3.1 Pro o EmbeddingGemma 2 en estudios de clasificacion regulatoria.
+- Pre-filtrado en pipelines de monitorizacion: marcar eventos con probabilidad alta de `allergen` o `pathogen` para priorizar alertas internas antes de la revision humana.
+- Etiquetado asistido para anotacion: generar etiquetas candidatas con probabilidades para acelerar la revision manual de nuevos eventos.
+- Clasificacion en entornos con recursos limitados: al ser un encoder de 150M con contexto de 256 tokens, puede ejecutarse en CPU o en GPU consumer para procesar volumenes moderados de texto sin infraestructura dedicada.
+- Comparacion de estrategias de umbral: las probabilidades por clase permiten estudiar el compromiso precision-recall en etiquetas raras como `processing_failure` o `regulatory_violation`.
 
 ## Benchmarks y rendimiento
 
-Evaluación final sobre la clave de test v6 (500 eventos, umbral plano de 0,5, nunca usada en entrenamiento ni en selección de umbral):
+Evaluacion final sobre `FDARecall_test_labeled_v6.csv` (500 eventos, umbral plano 0,5, nunca usados en entrenamiento ni en seleccion de umbral):
 
-| Etiqueta / metrica | Soporte test (v6) | Precision | Recall | F1 (Ettin 150M) | F1 docente kimi-k3.1-pro |
+| Etiqueta | Soporte test | Precision | Recall | F1 (Ettin 150M) | F1 teacher `kimi-k3.1-pro` |
 |---|---:|---:|---:|---:|---:|
 | `allergen` | 196 | 0,9608 | 1,0000 | 0,9800 | 0,9949 |
 | `pathogen` | 160 | 0,9688 | 0,9688 | 0,9688 | 0,9907 |
@@ -62,48 +62,42 @@ Evaluación final sobre la clave de test v6 (500 eventos, umbral plano de 0,5, n
 | `regulatory_violation` | 11 | 1,0000 | 0,7273 | 0,8421 | 1,0000 |
 | `other` | 10 | 0,7273 | 0,8000 | 0,7619 | 0,8889 |
 | Micro F1 | 521 | 0,9462 | 0,9443 | 0,9452 | 0,9817 |
-| Macro F1 | — | — | — | 0,8637 | 0,9597 |
-| Exact Match | 500 | — | — | 465/500 (93,0 %) | 486/500 (97,2 %) |
+| Macro F1 | - | - | - | 0,8637 | 0,9597 |
+| Exact Match | 500 | - | - | 465/500 (93,0%) | 486/500 (97,2%) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible fuera de esta evaluacion especifica de la tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (149M de parámetros), aproximadamente 0,3 GB en bf16/fp16 y menos de 0,2 GB en cuantización de 8 bits; el repositorio completo ocupa 0,6 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el autor entrenó en una NVIDIA L4. Funciona en RTX 4090, A100, H100 y GPUs de gama baja.
-- Cabe en cualquier GPU de consumo, incluidas GTX 1650, RTX 3060 y superiores, y también en CPU.
-- Opciones de despliegue: transformers (versión de referencia), con posibilidad de exportación a ONNX o uso en pipelines de clasificación de texto; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor reporta 209,19 segundos de GPU para 6 épocas de entrenamiento sobre 6.824 eventos en una L4; no se publican cifras de latencia de inferencia. El ejemplo verificado se ejecutó en CPU de Modal.
-- Requisitos de software del ejemplo de inferencia: `torch==2.6.0`, `transformers==5.26.0`, `safetensors`.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en bf16/fp16 para los pesos (149M parametros) mas el overhead de activaciones y contexto, lo que situa el consumo total en torno a 1-2 GB en GPU.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el propio entrenamiento se ejecuto en una NVIDIA L4. Funciona en RTX 4090, RTX 3090, T4, A100, H100 y GPUs de gama media.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: transformers (libreria nativa), con exportacion a ONNX posible; no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI, aunque al ser un encoder de clasificacion no son las herramientas habituales para este tipo de modelo.
+- Latencia y throughput estimados: no disponibles; el entrenamiento completo requirio 209,19 segundos de GPU en una L4 para 6 epocas sobre 6.824 eventos, lo que da una idea del coste por evento, pero no se publican mediciones de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Micro F1 (v6) | Exact Match | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---:|---|---|
-| Ettin Encoder 150M (este modelo) | 149M | 256 | Clasificación multi-etiqueta FDA | 0,9452 | 93,0 % | MIT | Hugging Face |
-| EmbeddingGemma 2 | 271M | no disponible | Clasificación multi-etiqueta FDA (comparación) | no disponible | no disponible | no disponible | no disponible |
-| Modelo docente kimi-k3.1-pro | no disponible | no disponible | Etiquetado y clasificación FDA | 0,9817 | 97,2 % | no disponible | Servicio propietario |
+| Modelo | Parametros | Contexto | Tarea | F1 relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `fda-recall-sorter-ettin-150m` | 149M | 256 tokens | Clasificacion multi-etiqueta de retiradas FDA | Micro F1 0,9452; Macro F1 0,8637 | MIT | Hugging Face y Kaggle |
+| EmbeddingGemma 2 | 271M | no disponible | Modelo de comparacion en el mismo estudio | no disponible en la informacion | no disponible | no disponible |
+| `kimi-k3.1-pro` (teacher) | no disponible | no disponible | Modelo generativo que etiqueto el dataset y sirve de referencia | Micro F1 0,9817; Macro F1 0,9597 | no disponible | no disponible |
 
-El autor menciona EmbeddingGemma 2 (271M) como modelo de comparación entrenado en paralelo, pero no se publican sus métricas finales en la información disponible. El modelo docente Kimi K3.1 Pro supera al clasificador en todas las métricas, con una diferencia de 3,65 puntos de Micro F1 y 4,2 puntos de Exact Match.
+No se dispone de datos de otros clasificadores comparables de la misma tarea en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación: el autor indica explícitamente que no debe usarse para decisiones de seguridad alimentaria, determinaciones de cumplimiento ni alertas públicas de retirada.
-- Etiquetas de entrenamiento sintéticas generadas por Kimi K3.1 Pro, no por personas, lo que introduce sesgos y errores del docente en el modelo estudiante.
-- Clave de test con anotación asistida por modelo (GPT Astra, revisión de Claude y arbitraje de Marcus); 37 de los 500 eventos de test siguen marcados como `unsure=true`.
-- Deriva de reglas sin reentrenamiento: las etiquetas de entrenamiento se escribieron antes de las resoluciones 8 a 16, por lo que el modelo aprendió reglas anteriores y no se reentrenó.
-- Varianza alta en etiquetas raras: `processing_failure` (12 ejemplos), `regulatory_violation` (11) y `other` (10) tienen pocos casos de test, por lo que sus F1 pueden variar notablemente.
-- Riesgo de alucinación y falsos negativos en categorías minoritarias, especialmente `mislabeling` (recall 0,7500) y `processing_failure` (recall 0,6667).
-- Limitación de idioma: solo inglés; no se ha validado en otros idiomas.
-- Contexto limitado a 256 tokens, insuficiente para documentos largos o motivos de retirada extensos.
-- Licencia MIT permite uso comercial, pero conserva el copyright del Johns Hopkins University Center for Language and Speech Processing; conviene revisar el archivo LICENSE incluido.
-- Sin datos publicados sobre cuantización, latencia de inferencia ni despliegue en servidores de alto rendimiento.
+- Las etiquetas de entrenamiento de 7.582 eventos fueron escritas por Kimi K3.1 Pro, un modelo, no por personas.
+- La clave de test de 500 eventos fue etiquetada por un modelo (GPT Astra), revisada por Claude y con los casos dificiles resueltos por Marcus; 37 de los 500 eventos siguen marcados como `unsure=true`.
+- Varias reglas de etiquetado se escribieron despues de revisar errores del test (`TAG_RULES.md`); las etiquetas de entrenamiento se generaron antes de las resoluciones 8 a 16, por lo que los clasificadores aprendieron las reglas anteriores y no se reentreno.
+- Las etiquetas raras tienen muy pocos ejemplos en test (`processing_failure`: 12, `regulatory_violation`: 11, `other`: 10), por lo que su F1 por etiqueta puede variar notablemente con pocos eventos.
+- Es un research preview: no debe usarse para decisiones de seguridad alimentaria, determinaciones de cumplimiento normativo ni alertas publicas de retirada.
+- El modelo solo procesa ingles y textos de hasta 256 tokens; textos mas largos se truncan.
+- Riesgo de alucinacion bajo en sentido generativo (no genera texto), pero riesgo de clasificacion erronea en etiquetas raras y en casos ambiguos.
+- La licencia MIT permite uso comercial, pero las limitaciones anteriores desaconsejan su uso en produccion sin validacion adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nicomanet/fda-recall-sorter-ettin-150m
-- Repositorio del autor citado en la model card: `mxwashington/fda-recall-sorter-ettin-150m`
-- Modelo en Kaggle: `mwashington4/fda-recall-sorter-ettin-150m`
+- Hugging Face: https://huggingface.co/nicomanet/fda-recall-sorter-ettin-150m
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-150m
-- Johns Hopkins University Center for Language and Speech Processing: no disponible enlace directo en la información proporcionada
-- Paper, blog o demo adicionales: no disponible
+- Kaggle: `mwashington4/fda-recall-sorter-ettin-150m` (no se proporciona URL directa en la informacion disponible)

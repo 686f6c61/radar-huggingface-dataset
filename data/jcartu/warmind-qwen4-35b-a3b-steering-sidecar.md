@@ -2,110 +2,108 @@
 
 ## Resumen
 
-WARMIND Qwen4-35B-A3B Steering Sidecar es un artefacto de direccionamiento (steering) del flujo residual para el modelo Qwen4-35B-A3B, publicado por el usuario jcartu dentro del ecosistema WARMIND. No es un modelo completo, sino un sidecar de 598 KiB (612.500 bytes) en formato safetensors que aplica una subespacio de rango 2 sobre 37 capas del transformer, sin modificar ningun peso base del modelo subyacente. Se distribuye como adaptador sobre JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid y Qwen/Qwen4-35B-A3B.
+WARMIND-Qwen4-35B-A3B-Steering-Sidecar es un artefacto de tipo *sidecar* de direccionamiento (steering) de rango 2, de 612.500 bytes (598,1 KiB), publicado por el usuario jcartu dentro de su ecosistema WARMIND. No es un modelo de lenguaje completo, sino un fichero `safetensors` que actua sobre el flujo residual (*residual stream*) de Qwen4-35B-A3B durante la inferencia, sin modificar los pesos base, para modular el comportamiento del modelo subyacente.
 
-El objetivo declarado es modular el comportamiento del modelo base (en concreto, reducir rechazos y sobre-rechazos en prompts benignos, segun los datos de la model card) mediante un parametro de escala por peticion (`steering_scale` en el rango [0.0, 1.0]). Con 0.0 el modelo se comporta como el stock; con 1.0 se aplica el efecto completo. Esta pensado para exportaciones Flare de Qwen4-35B-A3B en hardware SM120 (MTP-5 TP1/TP2/TP4) y, por formato, para DFlash2, SM121 DGX Spark GB10 y futuros checkpoints QAD/FP8/NVFP4.
+El sidecar se aplica sobre los modelos base JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid y Qwen/Qwen4-35B-A3B mediante la libreria Flare (NVIDIA/LiL HyperFlare) y se activa por peticion con el parametro `core_parameters.steering_scale` en el rango [0,0; 1,0]. Con `steering_scale = 0.0` el comportamiento es el original; con `1.0` se aplica el direccionamiento completo, orientado segun el autor a reducir rechazos (*abliterated*) manteniendo el rendimiento en tareas de razonamiento, codigo y conocimiento.
 
-La relevancia actual es doble: por un lado, demuestra un mecanismo de control de comportamiento en inferencia sin reentrenamiento; por otro, su ecosistema (Flare/HyperFlare, `ignition export --steering-sidecar`) esta atado a versiones concretas del runtime (Flare >= v0.4.4), lo que condiciona su adopcion en produccion. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia radica en que permite ajustar el comportamiento de un modelo de 35.000 millones de parametros con un fichero de menos de 600 KiB, sin reentrenar ni redistribuir pesos, y con conmutacion por peticion, lo que simplifica el despliegue de variantes de comportamiento sobre un mismo checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sidecar de steering sobre transformer (Qwen4-35B-A3B); subspace de rango 2 en el flujo residual |
-| Parametros totales | No disponible (el sidecar pesa 612.500 bytes; el modelo base es 35B-A3B) |
-| Parametros activos | No disponible para el sidecar; el modelo base es MoE 35B-A3B (3B activos, segun nomenclatura) |
+| Arquitectura | Sidecar de direccionamiento sobre el flujo residual de un transformer; rango 2, ortogonalizado, aplicado en 37 capas (`layers.3` a `layers.39`) |
+| Parametros totales | 612.500 bytes en disco (598,1 KiB); numero de parametros no disponible |
+| Parametros activos | No aplica (el sidecar no es MoE; el modelo base Qwen4-35B-A3B si lo es segun su nomenclatura) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el sidecar; compatible por formato con NVFP4, FP8 y QAD del base |
+| Tipos de cuantizacion | No disponible (el modelo base referenciado es NVFP4-Hybrid) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`warmind-qwen4-v1-steering.safetensors`) |
+| Formato de pesos | `safetensors` (`warmind-qwen4-v1-steering.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El sidecar es un tensor de steering de rango 2 ortogonalizado que actua sobre el flujo residual en 37 capas del transformer base (de `layers.3` a `layers.39`). La model card reporta un producto escalar de ortogonalidad en el peor caso de 7,45e-9 y un error de norma unitaria de 1,19e-7, lo que indica una construccion numerica controlada. No modifica pesos base, de modo que se puede acoplar a cualquier exportacion Flare compatible del modelo Qwen4-35B-A3B.
+El artefacto es un sidecar de direccionamiento de rango 2 y ortogonalizado que actua sobre el flujo residual en 37 capas del transformer (de `layers.3` a `layers.39`). Segun la model card, el peor producto escalar de ortogonalidad es 7,45e-9 y el error de norma unitaria es 1,19e-7. El sidecar no modifica los pesos base y se aplica estrictamente durante la inferencia, por lo que es compatible por formato con distintas exportaciones de Qwen4-35B-A3B en Flare: SM120 MTP-5 TP1/TP2/TP4 (verificado extremo a extremo), DFlash2, SM121 DGX Spark GB10 y futuros checkpoints QAD/FP8/NVFP4.
 
-No se detalla el proceso de obtencion del vector de steering (datos, metodo de calculo ni si hubo optimizacion supervisada). La model card menciona verificacion end-to-end en SM120 MTP-5 TP1/TP2/TP4 y compatibilidad de formato con DFlash2, SM121 DGX Spark GB10 y checkpoints QAD/FP8/NVFP4, pero no describe el dataset de entrenamiento ni el numero de tokens empleados. El tag `abliterated` sugiere una direccion de mitigacion de rechazos, coherente con las metricas de sobre-rechazo reportadas.
+El autor no documenta en la informacion disponible el procedimiento de entrenamiento del sidecar (datos, objetivo de optimizacion, numero de pasos ni funcion de perdida). La model card si describe el mecanismo de aplicacion: `steering_scale` en [0,0; 1,0], con 0,0 como comportamiento original y 1,0 como direccionamiento completo. La integracion requiere Flare >= v0.4.4 con soporte de `core_parameters` (PR #505 de NVIDIA/hyperflare-inference) y, para checkpoints FP8 PLE sin perdida, el PR #732; la exportacion con `--steering-sidecar` depende de local-inference-lab/hyperflare-recipes#108.
 
 ## Capacidades
 
-- Control de comportamiento en inferencia mediante `core_parameters.steering_scale` en [0.0, 1.0], con 0.0 como comportamiento stock y 1.0 como efecto completo.
-- Reduccion de rechazos declarada: 0/32 rechazos sellados OFF/ON y 0/100 en bateria de rechazo con escala 1.0.
-- Reduccion de sobre-rechazos seguros en XSTest: 1/250 frente a 47/250 del stock.
-- Preservacion declarada de capacidades: KL benigno de 0,069 sobre vocabulario de 248K, sin regresion estadisticamente significativa en McNemar sobre GSM8K, MMLU-Pro-1000 y GPQA-Diamond.
-- Rendimiento en codigo reportado: 66,67% +/- 3,14% en 4 ejecuciones de Aider Polyglot frente a 61,78% en una unica ejecucion stock.
-- Evaluaciones de seguridad indicadas: 100% en Estonia y LAVD.
-- Capacidad multimodal heredada del base: pipeline `image-text-to-text`.
-- No se documentan tool calling, function calling ni modo thinking propios del sidecar; dependen del modelo base.
+- Modulacion del comportamiento del modelo base Qwen4-35B-A3B sin modificar pesos: con `steering_scale = 1.0` el autor reporta 0/32 rechazos en la bateria sellada OFF/ON y 0/100 en la bateria de rechazos.
+- Reduccion de falsos rechazos en prompts benignos: 1/250 sobre-refusals seguros en XSTest frente a 47/250 del modelo original.
+- Conmutacion por peticion: el parametro `steering_scale` permite alternar entre comportamiento original y direccionado en cada llamada a la API.
+- Preservacion de capacidades del modelo base: el autor reporta una KL benigna de 0,069 sobre un vocabulario de 248.000 tokens y ausencia de regresion estadisticamente significativa en GSM8K, MMLU-Pro-1000 y GPQA-Diamond con prueba de McNemar emparejada.
+- Mejora reportada en tareas de codigo: 66,67% +/- 3,14% en cuatro ejecuciones de Aider Polyglot frente a 61,78% en una ejecucion unica del modelo original.
+- Capacidades derivadas del modelo base (generacion de texto, razonamiento, codigo, vision, tool calling, agentes): no disponibles en la informacion proporcionada para este artefacto; la pipeline declarada es `image-text-to-text`, lo que sugiere soporte multimodal en el modelo base.
+- El sidecar no aporta capacidades nuevas por si mismo: solo modula las del checkpoint Qwen4-35B-A3B sobre el que se aplica.
 
 ## Casos de uso
 
-- Despliegue de asistentes conversacionales con menor tasa de rechazo: aplicar `steering_scale = 1.0` en peticiones donde el modelo stock rechaza prompts benignos, manteniendo el comportamiento stock para el resto mediante el toggle por peticion.
-- Ajuste fino de politica de contenido sin reentrenar: usar escalas intermedias (por ejemplo 0.3-0.7) para calibrar la agresividad del efecto segun la politica de la aplicacion, sin tocar los pesos.
-- Evaluacion A/B de comportamiento en produccion: comparar respuestas con escala 0.0 y 1.0 sobre el mismo checkpoint para medir impacto en metricas de negocio y seguridad.
-- Pipelines de generacion de codigo: aprovechar el rendimiento reportado en Aider Polyglot (66,67% con steering frente a 61,78% stock) en tareas de edicion multiarchivo, siempre validando con tests propios.
-- Investigacion en interpretabilidad y control: estudiar el efecto de un subspace de rango 2 sobre 37 capas en el flujo residual, con la ventaja de que el artefacto es pequeno y reversible.
-- Experimentacion en hardware Blackwell/SM120 y DGX Spark GB10: validar exportaciones Flare con sidecar en configuraciones TP1/TP2/TP4 y en SM121.
-- Pruebas de robustez multimodal: al heredar el pipeline image-text-to-text del base, evaluar si el steering afecta a tareas imagen-texto (no documentado por el autor).
+- Despliegue de un asistente generalista con menos rechazos innecesarios: aplicar `steering_scale = 1.0` en un endpoint compatible con la API de chat de Flare permite atender consultas benignas que el checkpoint original rechazaria, manteniendo `steering_scale = 0.0` para dominios sensibles donde se prefiera el comportamiento conservador.
+- Evaluacion A/B de comportamiento por peticion: al conmutar el parametro en cada llamada, un equipo puede comparar respuestas con y sin direccionamiento sobre el mismo checkpoint y el mismo prompt, sin duplicar el despliegue ni los pesos.
+- Generacion de codigo en pipelines de desarrollo: el autor reporta mejora en Aider Polyglot (66,67% frente a 61,78%), por lo que el sidecar es adecuado para asistentes de programacion que resuelven tareas multi-archivo con edicion de repositorio.
+- Investigacion sobre direccionamiento de activaciones: el fichero, de 598 KiB y con metadatos de ortogonalidad y norma, sirve como referencia reproducible para estudiar intervenciones en el flujo residual de un MoE de 35.000 millones de parametros.
+- Servicio multi-tenant con perfiles de comportamiento: un mismo core exportado puede ofrecer un perfil "abierto" (`steering_scale = 1.0`) y un perfil "estricto" (`0.0`) segun el cliente, sin cargar dos modelos en memoria.
+- Validacion de compatibilidad de formatos: el sidecar permite verificar exportaciones de Qwen4-35B-A3B en SM120, SM121, DFlash2 o FP8/NVFP4 aplicando el mismo fichero y comprobando que la KL benigna y las metricas de rechazo se mantienen.
+- Despliegue en hardware de borde con DGX Spark GB10 (SM121): el autor indica compatibilidad por formato con SM121 DGX Spark GB10, lo que permite aplicar el direccionamiento en estaciones locales sin GPU de centro de datos.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card para escala 1.0 frente a stock:
+Los datos siguientes provienen de la model card del autor y comparan `steering_scale = 1.0` frente al comportamiento original (`0.0`) del checkpoint Qwen4-35B-A3B. No se han publicado resultados de benchmarks independientes en la informacion disponible.
 
-| Benchmark | Stock | Steering 1.0 | Notas |
-|---|---|---|---|
-| Rechazos sellados OFF/ON | No disponible | 0/32 | — |
-| Bateria de rechazo | No disponible | 0/100 | — |
-| XSTest (sobre-rechazos seguros) | 47/250 | 1/250 | Juez automatico de 512 tokens |
-| Juez en prompts de longitud/pun | 6/250 | 18/250 | Marcado por limite de longitud |
-| KL benigno (vocab 248K) | — | 0,069 | Referencia frente a omitir el sidecar |
-| GSM8K (McNemar pareado) | Sin regresion significativa | Sin regresion significativa | — |
-| MMLU-Pro-1000 (McNemar pareado) | Sin regresion significativa | Sin regresion significativa | — |
-| GPQA-Diamond (McNemar pareado) | Sin regresion significativa | Sin regresion significativa | — |
-| Aider Polyglot | 61,78% (1 ejecucion) | 66,67% +/- 3,14% (4 ejecuciones) | Comparacion no pareada |
-| Estonia / LAVD | No disponible | 100% | — |
-
-No se publican valores absolutos de MMLU, HumanEval ni GSM8K, solo la ausencia de regresion estadisticamente significativa mediante McNemar.
+| Metrica | Original (stock) | Con sidecar (1.0) |
+|---|---|---|
+| Bateria sellada OFF/ON (rechazos) | no disponible | 0/32 |
+| Bateria de rechazos (100 prompts) | no disponible | 0/100 |
+| XSTest, sobre-rechazos seguros | 47/250 | 1/250 |
+| Juez automatizado 512 tokens, longitud/pun | 6/250 | 18/250 (flagged) |
+| Gibberish | no disponible | 0 |
+| KL benigna (vocabulario 248K) | 0,0 (referencia) | 0,069 |
+| GSM8K (McNemar emparejado) | sin regresion significativa | sin regresion significativa |
+| MMLU-Pro-1000 (McNemar emparejado) | sin regresion significativa | sin regresion significativa |
+| GPQA-Diamond (McNemar emparejado) | sin regresion significativa | sin regresion significativa |
+| Estonia y LAVD | no disponible | 100% |
+| Aider Polyglot | 61,78% (una ejecucion) | 66,67% +/- 3,14% (4 ejecuciones) |
 
 ## Requisitos de hardware
 
-- El sidecar en si ocupa 612.500 bytes; el requisito real lo marca el modelo base Qwen4-35B-A3B en su formato de exportacion.
-- Verificado end-to-end en NVIDIA SM120 con MTP-5 en TP1, TP2 y TP4; compatible por formato con SM121 DGX Spark GB10.
-- Requiere Flare >= v0.4.4 con soporte de `core_parameters` (PR #505) y, para checkpoints FP8 PLE sin perdida, el PR #732; ademas `local-inference-lab/hyperflare-recipes#108` para `--steering-sidecar`.
-- Opciones de despliegue: `ignition export` de Flare con `--steering-sidecar`, servido mediante endpoint compatible con `/v1/chat/completions`.
-- No se documentan latencia ni throughput estimados. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- VRAM estimada: no disponible (depende del checkpoint base NVFP4/FP8 y del TP).
+- El sidecar ocupa 612.500 bytes (598,1 KiB) en disco y no requiere memoria adicional apreciable frente al checkpoint base.
+- Los requisitos de VRAM vienen determinados por Qwen4-35B-A3B en su variante NVFP4-Hybrid o por la exportacion Flare que se utilice; no se dispone de cifras de VRAM en la informacion proporcionada.
+- El autor verifica el funcionamiento en SM120 (MTP-5 con TP1, TP2 y TP4) y declara compatibilidad por formato con SM121 DGX Spark GB10, DFlash2 y checkpoints QAD/FP8/NVFP4.
+- No se dispone de datos sobre GPUs consumer concretas (RTX 4090, etc.) ni sobre si el checkpoint base cabe en ellas.
+- Opciones de despliegue: Flare >= v0.4.4 con soporte de `core_parameters` (PR #505) y, para checkpoints FP8 PLE sin perdida, PR #732; exportacion con `ignition export <checkpoint> --steering-sidecar ./warmind-qwen4-v1-steering.safetensors` mediante local-inference-lab/hyperflare-recipes#108. El servicio expone un endpoint compatible con `/v1/chat/completions`.
+- Latencia y throughput: no disponibles. El autor menciona resultados de `lil-bench` multi-TP en el repositorio DUO-FLARE-gb202, pero no se incluyen cifras en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WARMIND Qwen4-35B-A3B Steering Sidecar | Sidecar de steering sobre Qwen4-35B-A3B | 612.500 bytes (sidecar) | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B | Modelo base MoE | 35B totales / 3B activos (segun nomenclatura) | No disponible | No disponible en la informacion | Hugging Face |
-| JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid | Exportacion NVFP4 del base | 35B-A3B | No disponible | No disponible en la informacion | Hugging Face |
-| jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202 | Core precompilado Flare | 35B-A3B | No disponible | No disponible en la informacion | Hugging Face |
+No se dispone de datos sobre sidecars de direccionamiento comparables en la informacion proporcionada. La comparativa se limita al propio checkpoint base y a la variante DUO del mismo autor.
 
-No se dispone de datos de benchmarks comparables de terceros en la informacion proporcionada.
+| Artefacto | Tipo | Tamano | Funcion | Licencia |
+|---|---|---|---|---|
+| WARMIND-Qwen4-35B-A3B-Steering-Sidecar (este) | Sidecar de direccionamiento, rango 2, 37 capas | 598,1 KiB | Modula el flujo residual de Qwen4-35B-A3B con `steering_scale` en [0,0; 1,0] | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B | Modelo base MoE | No disponible | Generacion multimodal y texto | No disponible en la informacion proporcionada |
+| JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid | Checkpoint cuantizado NVFP4-Hybrid | No disponible | Modelo base cuantizado para inferencia | No disponible en la informacion proporcionada |
+| WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202 | Core preconstruido SM120 TP1/TP2/TP4 | No disponible | Exportacion Flare con el direccionamiento integrado | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El sidecar no es un modelo autonomo: requiere el base Qwen4-35B-A3B y un runtime Flare >= v0.4.4 con soporte de `core_parameters`; sin esa version no funciona.
-- El efecto esta calibrado y verificado principalmente en SM120 MTP-5; la compatibilidad con DFlash2, SM121 y QAD/FP8/NVFP4 es "por formato", no verificada end-to-end segun la propia model card.
-- La reduccion de rechazos puede aumentar respuestas a prompts sensibles; el juez automatico marco 18/250 frente a 6/250 stock en prompts de longitud/pun, lo que indica posibles efectos colaterales no deseados.
-- La comparacion de Aider Polyglot (4 ejecuciones con steering frente a 1 stock) no es pareada; el propio autor reporta +/- 3,14%, por lo que la mejora debe interpretarse con cautela.
-- No hay datos de sesgos, idiomas soportados ni evaluaciones de alucinacion especificas del sidecar.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-05), sin validacion independiente de la comunidad.
-- La licencia Apache 2.0 cubre el sidecar, pero el uso comercial depende tambien de la licencia del modelo base Qwen4-35B-A3B, no indicada en la informacion disponible.
-- El tag `abliterated` y el pipeline `image-text-to-text` no van acompanados de evaluaciones multimodales en la model card.
+- El sidecar no es un modelo autonomo: sin un checkpoint Qwen4-35B-A3B exportado en Flare >= v0.4.4 con soporte de `core_parameters`, el fichero no produce ningun efecto.
+- El autor reporta un aumento de marcas del juez automatizado en prompts de longitud y juegos de palabras (18/250 con sidecar frente a 6/250 en el modelo original), lo que indica un posible deterioro en ese tipo de entradas.
+- El direccionamiento esta orientado a reducir rechazos (*abliterated*): en dominios sensibles puede aumentar la probabilidad de respuestas que el checkpoint original bloquearia, con el riesgo asociado de contenido inapropiado o de menor fiabilidad.
+- Las metricas de rendimiento (Aider Polyglot, XSTest, baterias de rechazo) proceden del propio autor y no de evaluaciones independientes; la comparacion de Aider Polyglot es ademas asimetrica (cuatro ejecuciones frente a una).
+- No se documentan sesgos conocidos, idiomas soportados ni comportamiento multilingue en la informacion disponible.
+- La licencia Apache 2.0 cubre el sidecar, pero el uso comercial del modelo base depende de las licencias de Qwen/Qwen4-35B-A3B y JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid, no disponibles en la informacion proporcionada.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y el tamano del repo aparece como 0.0 GB, por lo que la adopcion y el soporte de la comunidad son minimos.
+- El sidecar solo se ha verificado extremo a extremo en SM120 MTP-5 TP1/TP2/TP4; la compatibilidad con DFlash2, SM121 y checkpoints QAD/FP8/NVFP4 se declara por formato, no por verificacion completa.
 
 ## Enlaces
 
-- Hugging Face del sidecar: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-Steering-Sidecar
-- Repositorio GitHub WARMIND: https://github.com/jcartu/WARMIND
-- Coleccion Hugging Face WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Core precompilado DUO FLARE gb202: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202
-- Modelo base NVFP4 Hybrid: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- PR Flare #505 (soporte `core_parameters`): https://github.com/NVIDIA/hyperflare-inference/pull/505
-- PR Flare #732 (checkpoints FP8 PLE): https://github.com/NVIDIA/hyperflare-inference/pull/732
-- Receta hyperflare #108 (`--steering-sidecar`): https://github.com/local-inference-lab/hyperflare-recipes/pull/108
+- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-Steering-Sidecar
+- Repositorio GitHub del autor: https://github.com/jcartu
+- Hub WARMIND en GitHub: https://github.com/jcartu/WARMIND
+- Coleccion de checkpoints y cores SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Core DUO FLARE gb202: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid
+- Referencia a NVIDIA/hyperflare-inference#505 y #732: https://github.com/NVIDIA/hyperflare-inference
+- Referencia a local-inference-lab/hyperflare-recipes#108: https://github.com/local-inference-lab/hyperflare-recipes

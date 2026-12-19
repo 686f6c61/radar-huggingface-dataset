@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "shambhavilal/loss-run-qwen2.5-1.5b",
+  "slug": "shambhavilal-loss-run-qwen2-5-1-5b",
+  "author": "shambhavilal",
+  "url": "https://huggingface.co/shambhavilal/loss-run-qwen2.5-1.5b",
+  "created_at": "2026-12-19T15:56:20.000Z",
+  "updated_at": "2026-12-19T16:04:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "insurance",
+    "loss-runs",
+    "information-extraction",
+    "json",
+    "adaption",
+    "adaptive-intelligence-challenge",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3098888799,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

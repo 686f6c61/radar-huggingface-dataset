@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "julianG99/qwen3-vl-8b-archkit-lora-v8",
+  "slug": "juliang99-qwen3-vl-8b-archkit-lora-v8",
+  "author": "julianG99",
+  "url": "https://huggingface.co/julianG99/qwen3-vl-8b-archkit-lora-v8",
+  "created_at": "2026-12-19T17:53:12.000Z",
+  "updated_at": "2026-12-19T17:53:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 384920882,
+  "storage_human": "385 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

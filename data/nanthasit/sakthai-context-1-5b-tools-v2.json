@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-context-1.5b-tools-v2",
+  "slug": "nanthasit-sakthai-context-1-5b-tools-v2",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-v2",
+  "created_at": "2026-07-30T09:37:29.000Z",
+  "updated_at": "2026-12-19T16:22:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen2.5",
+    "sakthai",
+    "house-of-sak",
+    "tool-calling",
+    "function-calling",
+    "agent",
+    "instruct",
+    "finetuned",
+    "sft",
+    "trl",
+    "lora",
+    "text-generation",
+    "conversational",
+    "assistant",
+    "eval-results",
+    "multi-turn",
+    "edge-cases",
+    "en",
+    "dataset:Nanthasit/sakthai-combined-v7",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 77,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 380983101,
+  "storage_human": "381 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "sakthai-bench-v2",
+      "metric": "Tool-Call Accuracy",
+      "value": 0.92
+    },
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "sakthai-bench-v2",
+      "metric": "Multi-Step Accuracy",
+      "value": 0.86
+    },
+    {
+      "task": "Tool-Calling Accuracy",
+      "dataset": "sakthai-bench-v2",
+      "metric": "False-Positive Rate",
+      "value": 0.04
+    }
+  ],
+  "sources": []
+}

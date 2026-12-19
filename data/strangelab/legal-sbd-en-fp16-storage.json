@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/legal-sbd-en-fp16-storage",
   "created_at": "2026-11-28T14:09:56.000Z",
-  "updated_at": "2026-12-11T05:26:55.000Z",
+  "updated_at": "2026-12-12T19:34:23.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -26,11 +26,12 @@
     "base_model:rcds/distilbert-SBD-en-judgements-laws",
     "base_model:quantized:rcds/distilbert-SBD-en-judgements-laws",
     "license:cc-by-4.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 134736387,
   "parameters_human": "134.7M",
@@ -49,6 +50,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 72 complete annotated US opinions on Apple M4 CPU.",
+      "metric": "Weight download (MB)",
+      "value": 269.49
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 72 complete annotated US opinions on Apple M4 CPU.",
+      "metric": "Exact internal boundary F1 (%)",
+      "value": 97.08
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 72 complete annotated US opinions on Apple M4 CPU.",
+      "metric": "Median warm processing time per opinion (s)",
+      "value": 1.15
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 72 complete annotated US opinions on Apple M4 CPU.",
+      "metric": "Reference Weight download (MB)",
+      "value": 538.96
+    }
+  ],
+  "sources": [
+    {
+      "title": "Porn Channel | Free XXX Videos on YouPorn",
+      "url": "https://www.youporn.com/channel/fake-taxi/",
+      "snippet": "By entering this website, you swear that you are of legal age in your area to view adult material and that you wish to view such …"
+    }
+  ]
 }

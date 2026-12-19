@@ -2,79 +2,80 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-64-comfyui-workflows` no es un modelo de inteligencia artificial, sino un repositorio de documentacion que acompana el episodio 64 de la serie AI-KSK, titulado "A mid-range card on accelerated ComfyUI: RTX 5060 Ti, Blackwell and native FP4". El repositorio recoge notas, enlaces y fotogramas fijos del flujo de trabajo mostrado en un video, centrado en ejecutar una pila abierta de generacion de video e imagen sobre ComfyUI con una GPU de gama media (RTX 5060 Ti, arquitectura Blackwell) y cuantizacion nativa FP4.
+Este repositorio, `AI-KSK/ksk-video-64-comfyui-workflows`, no contiene un modelo de inteligencia artificial entrenado, sino la documentación escrita del episodio 64 de la serie AI-KSK, titulado "A mid-range card on accelerated ComfyUI: RTX 5060 Ti, Blackwell and native FP4". El autor, AI-KSK, publica aqui las notas del episodio, los enlaces al walkthrough en video (Bilibili) y su acompanante escrito en DEV.to, junto con los fotogramas que sobrevivieron al proceso de pruebas.
 
-El autor, AI-KSK, no entrena modelos ni redistribuye pesos: trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y lo que publica es el registro del proceso, incluidos los puntos de fallo. No se incluye ningun grafo ejecutable de ComfyUI en el repositorio; la construccion paso a paso se muestra en el video de Bilibili y en el articulo complementario de DEV.to. La licencia del contenido del repositorio (notas y fotogramas) es Apache-2.0.
+El material documenta una prueba end-to-end de un flujo de generacion de video e imagen en ComfyUI sobre una GPU de gama media (RTX 5060 Ti con arquitectura Blackwell y soporte nativo de FP4), empleando modelos abiertos de terceros y nodos personalizados de ComfyUI. El repositorio no redistribuye pesos, grafos ejecutables ni checkpoints: solo conserva el registro del stack utilizado, el cableado del pipeline y los puntos donde fallo.
 
-Su relevancia es documental: sirve como referencia practica para quienes quieran reproducir un pipeline de video con IA en hardware consumer Blackwell con FP4, conociendo de antemano las dependencias de version y los problemas encontrados.
+Su relevancia es documental y practica: sirve como referencia reproducible para quienes quieran reconstruir un pipeline de video con ComfyUI en hardware Blackwell de gama media, con las advertencias de deriva de versiones y dependencias de hardware que el propio autor senala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de documentacion, no es un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el episodio menciona FP4 nativo en la GPU RTX 5060 Ti, no cuantizacion del repositorio) |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
-| Formato de pesos | No aplica (no se distribuyen pesos; el repositorio contiene `README.md` y `episode.json`) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; documenta un pipeline de ComfyUI sobre modelos de terceros) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el episodio menciona FP4 nativo en la GPU RTX 5060 Ti, no una cuantizacion del modelo) |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo ni entrenamiento asociado: el repositorio es el registro escrito de un episodio de video. El episodio utiliza modelos abiertos de terceros y nodos personalizados de ComfyUI, sin que AI-KSK los entrene ni redistribuya sus pesos. Los ficheros incluidos son `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por maquina con video, articulo complementario en DEV.to y serie).
+No aplica: este repositorio no es un modelo entrenado ni contiene pesos. Segun la model card, el episodio trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, y AI-KSK declara explicitamente que no los entreno, no redistribuye sus pesos y no reclama autoria sobre ellos.
 
-El enfoque tecnico del episodio es la ejecucion de un pipeline de video e imagen en ComfyUI acelerado sobre una RTX 5060 Ti (Blackwell) con FP4 nativo. No se publica ningun grafo ejecutable, ni checkpoints, ni versiones fijadas de nodos; el autor advierte explicitamente de que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
+El contenido del repositorio se limita a dos activos: `README.md` (registro del episodio y orden de lectura) y `episode.json` (anclas legibles por maquina: video, acompanante en DEV y serie). No se incluye ningun grafo de ComfyUI; el build ejecutable se muestra en el walkthrough en video. El autor advierte que la deriva de versiones es la explicacion por defecto cuando una reconstruccion se comporta de forma distinta.
 
 ## Capacidades
 
-- Documentacion de un flujo de trabajo de generacion de video e imagen en ComfyUI.
-- Registro de la configuracion empleada, los puntos de fallo y los fotogramas fijos resultantes.
-- Anclas legibles por maquina (`episode.json`) para enlazar video, articulo complementario y serie.
-- Contenido en ingles y chino.
-- No incluye grafo ejecutable, pesos, checkpoints ni nodos personalizados.
-- No es un modelo: no genera texto, codigo, vision ni dispone de tool calling o modo agente.
+- Documentacion de un flujo de generacion de video e imagen en ComfyUI sobre GPU RTX 5060 Ti (Blackwell) con FP4 nativo.
+- Registro de la configuracion, los puntos de fallo y los fotogramas resultantes del episodio.
+- Enlaces al walkthrough en video (Bilibili, en chino) y al acompanante escrito en DEV.to (en ingles).
+- Metadatos legibles por maquina en `episode.json` con anclas del episodio.
+- No incluye grafo ejecutable, checkpoints, pesos ni nodos personalizados.
+- No ofrece capacidades de inferencia propias: no es un modelo.
 
 ## Casos de uso
 
-- Reproduccion de un pipeline de video con IA en hardware consumer: el repositorio sirve como guia de lectura para reconstruir en una instancia propia de ComfyUI el flujo mostrado en el video, ajustando rutas de modelos y versiones de nodos.
-- Evaluacion de FP4 nativo en Blackwell: util para quien quiera valorar el rendimiento de una RTX 5060 Ti con cuantizacion FP4 en cargas de video antes de invertir en el montaje.
-- Diagnostico de fallos en ComfyUI: la seccion de problemas conocidos actua como lista de comprobacion cuando una reconstruccion no coincide con lo mostrado.
-- Documentacion de referencia para equipos: el registro del episodio permite citar la configuracion exacta y las dependencias de version en informes internos.
-- Formacion y talleres: el par video (Bilibili) mas notas escritas (DEV.to) sirve como material didactico para introducir ComfyUI y nodos personalizados.
-- Seguimiento de la serie AI-KSK: `episode.json` facilita enlazar este episodio con el resto de la serie y con el articulo complementario.
+- Reconstruccion de un pipeline de video en ComfyUI sobre Blackwell: el lector puede seguir el walkthrough y replicar el cableado de nodos en su propia instancia, ajustando rutas de modelos y versiones de nodos.
+- Referencia de compatibilidad con FP4 nativo en RTX 5060 Ti: util para quienes evaluan si una GPU de gama media Blackwell es suficiente para flujos de video con modelos abiertos.
+- Diagnostico de fallos en pipelines de video: la lista de known issues del episodio sirve como atajo para identificar problemas habituales de version y hardware antes de invertir tiempo en depurar.
+- Documentacion de deriva de versiones: el registro de versiones y stack permite comparar comportamientos cuando una reconstruccion difiere del resultado original.
+- Base para articulos tecnicos o notas de laboratorio: el formato de episodio con notas, enlaces y fotogramas es reutilizable como plantilla de documentacion reproducible.
+- Seguimiento de la serie AI-KSK: el `episode.json` con anclas de serie y video facilita enlazar episodios relacionados y mantener un indice navegable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica ninguna medicion de tiempo de reloj porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y una cifra sin esos parametros careceria de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo real con el repositorio, y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- GPU de referencia del episodio: NVIDIA RTX 5060 Ti (arquitectura Blackwell) con soporte de FP4 nativo.
-- VRAM estimada para inferencia: no disponible (no se publican cifras).
-- GPU recomendadas: no disponible; el episodio se centra en una GPU de gama media concreta.
-- Cabe en GPU consumer: si, la RTX 5060 Ti es una GPU consumer; no se detallan otros modelos compatibles.
-- Opciones de despliegue: ComfyUI con nodos personalizados, segun el video; no se especifican versiones exactas.
-- Latencia y throughput estimados: no disponible.
+- GPU de referencia del episodio: NVIDIA RTX 5060 Ti (arquitectura Blackwell, soporte nativo de FP4).
+- VRAM estimada para inferencia: no disponible (no se distribuye modelo ni grafo; depende de los checkpoints de terceros usados en el walkthrough).
+- GPU recomendadas: no disponible; el episodio se centra en una GPU de gama media Blackwell.
+- Cabe en GPU de consumo: si, segun el propio episodio, que se ejecuta sobre una RTX 5060 Ti.
+- Opciones de despliegue: ComfyUI con nodos personalizados, segun el walkthrough; no se especifican otros backends.
+- Latencia y throughput estimados: no disponibles; el autor senala que un numero sin GPU, resolucion, pasos y offload carece de sentido.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no se han encontrado alternativas comparables en la informacion proporcionada.
+No disponible. El repositorio no contiene un modelo, por lo que no hay alternativas comparables en terminos de parametros, contexto o rendimiento. Como referencias documentales del mismo tipo (registros de episodios de la serie AI-KSK), podrian existir otros repositorios de la misma cuenta, pero no se dispone de datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no debe evaluarse como tal ni usarse como sustituto de uno.
-- No se distribuye ningun grafo de ComfyUI, por lo que el repositorio no se puede ejecutar ni comparar por diff con una instalacion local.
-- Todo lo mostrado en el video depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la causa por defecto de discrepancias.
-- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- Los modelos y herramientas discutidos son lanzamientos de terceros con sus propios terminos; el repositorio no redistribuye pesos ni reclama autoria sobre ellos.
-- El contenido incluye un enlace de afiliado a una plataforma de API (88API); conviene tenerlo en cuenta al citar el material.
-- Licencia Apache-2.0 aplicable solo al contenido del repositorio (notas y fotogramas), no a los modelos de terceros referenciados.
+- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no se puede ejecutar ni comparar directamente con una configuracion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones concretas utilizadas; la deriva de versiones es la causa por defecto de discrepancias.
+- Las direcciones de video, disco y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por otro episodio.
+- El repositorio no redistribuye pesos ni reclama autoria sobre los modelos y herramientas de terceros discutidos; cada uno se rige por sus propios terminos.
+- La licencia Apache-2.0 cubre unicamente los contenidos del repositorio (notas y fotogramas), no los modelos de terceros.
+- El walkthrough esta en chino (Bilibili) y el acompanante escrito en ingles (DEV.to); no hay version en castellano.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; debe considerarse contenido promocional.
+- No se publican benchmarks de tiempo real ni resultados medidos de rendimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-64-comfyui-workflows
-- Video tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1CZ4JZKEEW/
-- Articulo complementario en DEV.to: https://dev.to/ai-ksk/a-mid-range-card-on-accelerated-comfyui-rtx-5060-ti-blackwell-and-native-fp4-3b3k
-- Plataforma de API enlazada como afiliado: https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-64-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1cz4JzkEew/
+- Acompanante escrito en DEV.to: https://dev.to/ai-ksk/a-mid-range-card-on-accelerated-comfyui-rtx-5060-ti-blackwell-and-native-fp4-3b3k
+- Plataforma API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

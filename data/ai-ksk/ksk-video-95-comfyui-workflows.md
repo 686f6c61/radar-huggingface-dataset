@@ -2,77 +2,79 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-95-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación publicado por AI-KSK que recoge las notas del episodio 95 de su serie sobre flujos de trabajo de vídeo e imagen generativa con ComfyUI. El episodio se titula "MoCha character replacement and a FlashVSR upscale that got cheaper" y documenta un brief concreto ejecutado de principio a fin sobre un stack de modelos abiertos de terceros y nodos personalizados de ComfyUI.
+AI-KSK/ksk-video-95-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio documental publicado en Hugging Face que recoge las notas del episodio 95 de la serie AI-KSK. El episodio aborda un flujo de trabajo de video generativo con ComfyUI centrado en dos piezas concretas: el reemplazo de personajes mediante MoCha y un escalado con FlashVSR que, segun el autor, resulta mas economico que en iteraciones anteriores.
 
-El repositorio no redistribuye pesos, grafos ejecutables ni el vídeo de salida: contiene únicamente el README, un fichero `episode.json` con anclas legibles por máquina (vídeo, companion en DEV y serie) y fotogramas fijos que sobrevivieron al proceso. Su relevancia es documental: registra qué stack se usó, cómo se cableó el pipeline y en qué puntos falló, en lugar de presentar una demo limpia.
+El repositorio no contiene pesos, grafos ejecutables ni codigo de inferencia. Su contenido se limita a un README con el registro del episodio, un fichero `episode.json` con anclas legibles por maquina (video, companion en DEV y serie) y fotogramas fijos que el autor puede redistribuir. Los modelos y nodos personalizados empleados son desarrollos de terceros que el autor no entrena, no redistribuye y sobre los que no reclama autoria.
 
-Al no tratarse de un modelo, la mayoría de los parámetros técnicos solicitados en una ficha de modelo (arquitectura, parámetros, contexto, cuantización, benchmarks) no son aplicables y se marcan como no disponibles.
+Su relevancia es, por tanto, documental y de trazabilidad: sirve como cuaderno de bitacora reproducible para quienes siguen la serie y quieren reconstruir el pipeline en su propia instancia de ComfyUI, conociendo de antemano los puntos de fallo y las dependencias de version.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; es un repositorio de notas de episodio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (idiomas de la documentación del repositorio) |
+| Arquitectura | No aplica: repositorio documental, no es un modelo |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) y chino (zh) en la documentacion |
 | Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
+| Formato de pesos | No disponible: no se distribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene ningún modelo entrenado. El autor declara explícitamente que trabaja sobre modelos abiertos de terceros y nodos personalizados de ComfyUI, que no los ha entrenado, que no redistribuye sus pesos y que no reclama autoría sobre ellos.
+No existe arquitectura de red neuronal que describir. El repositorio es un registro escrito de un episodio de video en el que se ejecuta un pipeline de generacion y edicion de video sobre ComfyUI, apoyado en modelos abiertos de terceros y nodos personalizados. El autor declara explicitamente que no ha entrenado esos modelos, que no redistribuye sus pesos y que no reclama autoria sobre ellos.
 
-Lo que el repositorio aporta es el registro del episodio: el brief ejecutado, el stack nombrado en el título (MoCha para reemplazo de personaje y FlashVSR para escalado), el cableado del pipeline y los puntos donde dejó de funcionar. No se incluye ningún grafo de ComfyUI; la build ejecutable se muestra en el walkthrough en vídeo.
+El contenido tecnico se limita a documentar que stack se uso, como se cableo el pipeline y donde dejo de funcionar. No se publican datos de entrenamiento, tokens, composicion de dataset ni tecnicas de ajuste como RLHF o DPO, porque no hay entrenamiento propio implicado. Tampoco se incluye ningun grafo de ComfyUI en la release: el montaje ejecutable se muestra unicamente en el walkthrough en video.
 
 ## Capacidades
 
-- Documentación de un flujo de trabajo de vídeo generativo con ComfyUI, centrado en reemplazo de personaje (MoCha) y escalado (FlashVSR).
-- Registro de ajustes, puntos de fallo y fotogramas fijos resultantes del episodio.
-- Fichero `episode.json` con anclas legibles por máquina: vídeo, companion en DEV y serie.
-- Contenido en inglés y chino (notas y walkthrough en Bilibili).
-- No incluye grafo ejecutable, pesos ni salida de vídeo embebida.
-- No es un modelo: no tiene capacidades de generación de texto, código, visión ni tool calling.
+- Registro documental del brief ejecutado en el episodio 95: reemplazo de personajes con MoCha y escalado con FlashVSR.
+- Documentacion de la pila de software empleada (ComfyUI y nodos personalizados de terceros).
+- Publicacion de notas, enlaces y fotogramas fijos redistribuibles.
+- Fichero `episode.json` con anclas legibles por maquina para el video, el companion en DEV y la serie.
+- No incluye generacion de texto, codigo, vision, tool calling, agentes ni ninguna capacidad de inferencia propia.
+- No se distribuye ningun grafo ejecutable ni se declaran entradas o salidas cableables.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de reemplazo de personaje en vídeo: el lector puede seguir el walkthrough nodo a nodo y reconstruir en su propia instancia de ComfyUI las partes que necesite, ajustando rutas de modelos y versiones de nodos.
-- Diagnóstico de fallos en stacks de vídeo generativo: el repositorio documenta explícitamente los puntos donde el pipeline dejó de funcionar, lo que sirve como lista de comprobación previa antes de invertir tiempo en un montaje similar.
-- Referencia de compatibilidad de versiones: al tratar la deriva de versiones como explicación por defecto cuando una reconstrucción se comporta distinto, ayuda a anticipar problemas de reproducibilidad.
-- Estudio comparativo de coste en escalado de vídeo: el episodio aborda un upscale con FlashVSR "que resultó más barato", útil como punto de partida para evaluar alternativas de escalado.
-- Documentación de serie técnica: el fichero `episode.json` permite indexar el episodio dentro de la serie AI-KSK y enlazarlo con el vídeo y el companion escrito.
-- Material de formación para usuarios de ComfyUI: las notas y fotogramas fijos sirven como apoyo visual para entender el cableado sin depender únicamente del vídeo.
+- Seguimiento de la serie AI-KSK: el repositorio actua como companion escrito del episodio 95 y permite consultar el brief original sin volver a ver el video completo.
+- Reconstruccion del pipeline en ComfyUI: un desarrollador puede replicar el montaje mostrado en el walkthrough en su propia instancia, ajustando rutas de modelos y versiones de nodos.
+- Diagnostico de fallos conocidos: las notas de problemas documentadas sirven como atajo para identificar por que un rebuild se comporta distinto al episodio original.
+- Trazabilidad de versiones: al no incrustar nombres de ficheros de pesos, el repositorio recuerda que la deriva de versiones es la explicacion por defecto cuando un montaje falla.
+- Referencia para experimentos de reemplazo de personajes en video: el registro de la configuracion de MoCha y sus puntos de ruptura sirve como punto de partida para pruebas propias.
+- Evaluacion de coste de escalado: las notas sobre FlashVSR documentan una configuracion de upscale mas economica, util como referencia comparativa de recursos.
+- Material de formacion o divulgacion: el README y los fotogramas pueden citarse en articulos o talleres sobre pipelines abiertos de video generativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El propio repositorio indica que no publica ningún benchmark de tiempo de reloj, porque el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, y una cifra sin esos parámetros carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica expresamente que no publica ningun benchmark de tiempo de reloj porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y que una cifra sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se distribuyen pesos ni grafo; depende de los modelos de terceros usados en el walkthrough).
-- GPU recomendadas: no disponible en la información proporcionada; el autor señala que todo lo mostrado depende del hardware y de las versiones.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica al repositorio en sí; para seguir el episodio se usa una build de ComfyUI con los nodos personalizados mostrados en el walkthrough.
-- Latencia y throughput estimados: no disponible; el autor descarta publicar cifras sin parámetros de ejecución.
+- No aplica al repositorio: no contiene codigo ejecutable ni pesos, por lo que no tiene requisitos de VRAM propios.
+- Para reproducir el pipeline mostrado en el walkthrough se necesita una instalacion de ComfyUI con los nodos personalizados y los checkpoints de terceros indicados en el video.
+- El autor advierte que el consumo de recursos del pipeline es dependiente del hardware, la resolucion, el numero de pasos y el offload; no se proporcionan cifras concretas de VRAM ni GPU recomendadas.
+- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) porque no hay modelo que servir.
+- No se publican latencias ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-No disponible. No es un modelo, por lo que no hay alternativas comparables en términos de parámetros, contexto, rendimiento o licencia de pesos. Como referencias del mismo tipo de contenido (registros de episodios de flujos de trabajo con ComfyUI), cabría citar otros repositorios de la propia serie AI-KSK, pero no se dispone de datos de ellos en la información proporcionada.
+No disponible. El repositorio no es un modelo, sino un registro documental de un episodio, por lo que no existe una categoria de modelos comparables en la que encajarlo. Como referencias del ecosistema documental de ComfyUI, podrian citarse otros repositorios de notas de series o tutoriales, pero no se dispone de datos comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuye ningún grafo, por lo que la página no se puede ejecutar ni comparar por diferencias con un montaje local.
-- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de modelos y nodos; la deriva de versiones es la explicación por defecto ante comportamientos distintos al reconstruir.
-- Las direcciones de vídeo, disco y espejos se mantienen de forma dinámica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
-- La licencia Apache-2.0 cubre únicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas discutidos son releases de terceros bajo sus propios términos.
-- El repositorio incluye un bloque promocional con enlace de afiliado a una plataforma de API (88API); el autor declara que puede recibir comisión por compras realizadas a través de ese enlace.
-- No hay salida de vídeo embebida ni resultados medidos en el repositorio; el run grabado se documenta únicamente en el walkthrough enlazado.
+- No es un modelo: no puede ejecutarse, evaluarse ni compararse como si lo fuera.
+- No se distribuye ningun grafo de ComfyUI, por lo que la pagina no puede ejecutarse ni compararse por diff con una instalacion local.
+- Todo lo mostrado en el walkthrough depende del hardware y de las versiones de nodos y modelos; la deriva de versiones es la causa por defecto de discrepancias.
+- Las direcciones de video, drive y espejos se mantienen de forma dinamica y pueden cambiar; los enlaces ausentes se marcan en lugar de sustituirse por los de otro episodio.
+- La licencia Apache-2.0 cubre unicamente los contenidos del repositorio (notas y fotogramas); los modelos y herramientas de terceros se rigen por sus propios terminos.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; conviene tenerlo en cuenta al evaluar su neutralidad.
+- No hay garantia de que los fotogramas publicados sean representativos de todos los resultados posibles del pipeline.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-95-comfyui-workflows
-- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1NMSNZMEJI/
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-95-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1nmsnzMEJi/
 - Companion escrito en DEV.to: https://dev.to/ai-ksk/mocha-character-replacement-and-a-flashvsr-upscale-that-got-cheaper-17ea
-- Plataforma de API promocionada (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Plataforma de API 88API (enlace de afiliado declarado): https://88api.ai/sign-up?aff=usx3

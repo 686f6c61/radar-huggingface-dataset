@@ -2,96 +2,105 @@
 
 ## Resumen
 
-z1-v2-LeanVAE es un checkpoint de post-entrenamiento en alta resolución de LeanVAE, un autoencoder variacional (VAE) de vídeo compacto de 39,8 millones de parámetros y 4 canales latentes. Lo desarrolla Manish Kumar (zulense) y se publica bajo licencia Apache 2.0. El modelo parte del checkpoint base `LeanVAE-dim4` y se adapta a resolución 512 × 512 sobre clips de 17 fotogramas usando el dataset OpenVid-1M, con un presupuesto de entrenamiento de aproximadamente 48 horas de GPU A100.
+El repositorio `zulense/Compute-Efficient_High-Resolution_Post-Training_of_a_4-Channel_Video_VAE` publica los pesos de la etapa 2 (post-entrenamiento en alta resolucion) de un VAE de video de 4 canales denominado LeanVAE, con 39,8 millones de parametros. El modelo comprime clips de video de 512x512x17 con un factor espacio-temporal de 4x8x8 y esta adaptado al conjunto de datos OpenVid-1M. El autor del repositorio es zulense y el informe tecnico asociado esta firmado por Manish Kumar (diciembre de 2026).
 
-El problema que resuelve es la compresión eficiente de vídeo a un espacio latente de baja dimensionalidad (4 canales) manteniendo fidelidad de píxel, similitud estructural, nitidez perceptual y coherencia temporal. Es relevante para pipelines de generación de vídeo con modelos de difusión (DiT), donde el VAE determina la calidad de la reconstrucción y el coste computacional del espacio latente. Frente al checkpoint base, mejora simultáneamente PSNR, SSIM, LPIPS y parpadeo temporal sin sacrificar velocidad de inferencia.
+El problema que resuelve es el post-entrenamiento de un VAE de video en alta resolucion con un presupuesto de computo muy reducido: 48 horas-GPU A100. Frente al checkpoint base (`dim4`), el modelo mejora de forma simultanea la fidelidad de reconstruccion (PSNR +0,79 dB, SSIM +0,0187, LPIPS -11,6 %) y la coherencia temporal (parpadeo temporal tL1 -15,8 %), manteniendo una latencia de 48,1 ms por clip de 17 fotogramas y un pico de VRAM de 1,13 GB en una A100.
 
-La arquitectura LeanVAE combina parcheado espacio-temporal basado en wavelets con un cuello de botella latente ISTA (Iterative Shrinkage-Thresholding Algorithm). El modelo mantiene una velocidad de inferencia de 48,1 ms por clip de 17 fotogramas a 512 × 512 (unos 353 fps) y un pico de VRAM de 1,13 GB en bf16.
+Es relevante porque los VAE de video son la pieza que define el espacio latente sobre el que se entrenan los modelos de difusion de video (DiT); un VAE mas fiel y temporalmente estable a bajo coste de entrenamiento reduce directamente el coste y mejora la calidad de los modelos generativos posteriores. El repositorio incluye ademas el factor de reescalado del latente para entrenar DiT aguas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LeanVAE (VAE de vídeo con parcheado wavelet e ISTA) |
+| Arquitectura | LeanVAE de 4 canales (VAE espacio-temporal con DWT/IDWT y cuello de botella ISTA) |
 | Parametros totales | 39,8 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (VAE de vídeo); clips de 17 fotogramas, T ≡ 1 (mod 4) |
-| Tipos de cuantizacion | no disponible (pesos en bf16 para inferencia) |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Longitud de contexto | no disponible (no aplica; modelo de compresion de video) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante, inferencia en `bf16`) |
+| Idiomas soportados | no disponible (modelo de vision; la model card declara `en` en metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint PyTorch (`.ckpt`, Lightning o state_dict) |
+| Formato de pesos | checkpoint `.ckpt` de PyTorch (`stage2_epoch2_27300.ckpt`) |
 
 ## Arquitectura y entrenamiento
 
-LeanVAE emplea un `Patcher` (`self.dwt`) y un `UnPatcher` (`self.idwt`) que realizan descomposición wavelet discreta y reconstrucción inversa. Los backbones `Encoder_Arch` y `Decoder_Arch` procesan sub-bandas de baja frecuencia (`l_dim=128`) y alta frecuencia (`h_dim=384`) mediante `sep_num_layer=2` capas de separación y `fusion_num_layer=4` capas de fusión. El cuello de botella latente ISTA proyecta características de `embedding_dim=512` a `latent_dim=4` (`ista_iter_num=2`, `ista_layer_num=2`), junto con una capa lineal `std_layer` para la posterior `DiagonalGaussianDistribution`. La relación de compresión es 4 × 8 × 8 (T × H × W), mapeando `(B, 3, T, H, W)` a `(B, 4, (T-1)/4 + 1, H/8, W/8)`; para clips de 512 × 512 × 17 produce latentes de `(B, 4, 5, 64, 64)`.
+LeanVAE es un autoencoder variacional de video con compresion espacio-temporal de 4x8x8: un clip de 3 canales y 17 fotogramas a 512x512 se proyecta a un latente de 4 canales de forma (B, 5, 64, 64, 4). La arquitectura combina una transformada wavelet discreta (DWT) en la entrada y su inversa (IDWT) en la salida con un cuello de botella basado en ISTA (iterative shrinkage-thresholding algorithm), configurado con `ista_iter_num=2`, `ista_layer_num=2`, `sep_num_layer=2` y `fusion_num_layer=4`. La dimension de embedding es 512, con `l_dim=128` y `h_dim=384`.
 
-El post-entrenamiento se realizó sobre OpenVid-1M a 512 × 512 × 17, durante 2 épocas (27.300 pasos), con 8 GPU A100-SXM4 en precisión `bf16-mixed` y un presupuesto de unas 48 horas de GPU. La normalización de entrada es `[-0.5, 0.5]` (rango `m05`). Las estadísticas latentes de la época 2 son μ global = 0,0780 y σ global = 1,2862, con un factor de escala recomendado para DiT de 1/σ = 0,7775. Las medias por canal son [0,4344, -0,0128, -0,0674, -0,0423] y las desviaciones [1,2511, 1,3165, 1,2395, 1,2696]. La model card no detalla el uso de RLHF/DPO, al no tratarse de un modelo generativo de lenguaje.
+El post-entrenamiento de etapa 2 se realizo sobre OpenVid-1M a resolucion 512x512x17 con un presupuesto de 48 horas-GPU A100. La model card reporta la trayectoria de convergencia en tres checkpoints (epoca 1 en 13,1k pasos, epoca 1.10 en 15,0k pasos y epoca 2 en 27,3k pasos) evaluados sobre 512 clips de validacion con semilla determinista 1234 en `bf16`. No se detallan en la informacion disponible el numero total de tokens de video procesados, la composicion exacta del dataset ni el uso de tecnicas de alineacion como RLHF o DPO (no aplicables a un VAE). Como innovacion destacable, el repositorio documenta el desplazamiento del espacio latente inducido por el post-entrenamiento conjunto (desplazamiento relativo L2 del 33,2 % y similitud coseno de tokens de 0,9310) y proporciona un factor de reescalado recalibrado de 0,7775 (1/sigma) para entrenar DiT aguas abajo.
 
 ## Capacidades
 
-- Reconstrucción y compresión de vídeo a espacio latente de 4 canales con relación 4 × 8 × 8.
-- Codificación y decodificación de clips de 17 fotogramas a 512 × 512.
-- Inferencia determinista mediante la ruta `z_mean` para alineación exacta de 17 fotogramas (o 1 + 4k).
-- Soporte de inferencia por chunks (`chunksize_enc=5`, `chunksize_dec=5`) para streaming.
-- Modo de inferencia por tiles desactivado por defecto (`use_tile_inference=False`).
-- No soporta tool calling, agentes ni capacidades multilingües (es un componente de visión, no un modelo de lenguaje).
-- No dispone de modo thinking, visión general ni audio.
+- Compresion y reconstruccion de video: codifica clips de 17 fotogramas a 512x512 en latentes de 4 canales con forma (B, 5, 64, 64, 4) y los decodifica de vuelta a pixel.
+- Inferencia determinista de clip completo: la model card advierte que la ruta `encode()`/`decode()` en streaming o por chunks pierde un paso latente temporal (4 fotogramas, salida de 13 en lugar de 17) si no se gestiona explicitamente el estado del primer chunk; se recomienda la ruta forward determinista de clip completo.
+- Extraccion de latentes para entrenamiento de DiT: proporciona el factor de escala unit-variance (`DIT_SCALING_FACTOR = 0.7775`) y el reordenado a formato channel-first (B, 4, 5, 64, 64).
+- Eficiencia: 48,1 ms por clip de 17 fotogramas (aproximadamente 353 fps) con 1,13 GB de VRAM pico en A100.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues: es un componente de vision, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Compresión latente en pipelines de generación de vídeo con DiT: el VAE transforma vídeo 512 × 512 × 17 en latentes de `(B, 4, 5, 64, 64)`, reduciendo drásticamente el coste computacional del modelo de difusión aguas abajo.
-- Reconstrucción de vídeo en producción: con 48,1 ms por clip y 1,13 GB de VRAM en bf16, permite decodificar lotes grandes en una sola GPU para servir vídeo generado.
-- Evaluación de modelos de difusión de vídeo: el factor de escala 1/σ = 0,7775 y las estadísticas por canal permiten normalizar correctamente los latentes al entrenar o evaluar DiT.
-- Investigación en compresión de vídeo: la combinación de wavelet e ISTA ofrece una base reproducible para estudiar compromisos entre fidelidad espacial y coherencia temporal.
-- Prototipado en hardware limitado: al ocupar 1,13 GB de VRAM en bf16, cabe en GPU de consumo para pruebas de codificación y decodificación.
-- Streaming de vídeo por chunks: los parámetros `chunksize_enc` y `chunksize_dec` permiten procesar secuencias largas en fragmentos sin cargar el clip completo en memoria.
-- Post-entrenamiento de bajo presupuesto: el propio proceso (48 horas A100) sirve de referencia para adaptar VAEs compactos a resoluciones superiores con recursos limitados.
+- Entrenamiento de modelos de difusion de video (DiT): el VAE se usa como codificador congelado para cachear latentes de OpenVid-1M u otros datasets y entrenar un DiT sobre ellos; el factor de escala 0,7775 y las estadisticas por canal permiten normalizar correctamente los latentes.
+- Pipelines de generacion de video texto-a-video: el decodificador reconstruye latentes generados por un DiT a video 512x512x17 en 48,1 ms por clip, lo que permite servir generaciones de forma interactiva con poca VRAM.
+- Compresion de video para almacenamiento o transmision: la compresion 4x8x8 reduce el volumen de datos en un factor de 256 en espacio y tiempo, util para prototipos de codecs neuronales con reconstruccion de alta fidelidad (PSNR 26,14 dB).
+- Investigacion en post-entrenamiento eficiente: el repositorio documenta la trayectoria completa de convergencia y el presupuesto de 48 horas-GPU A100, por lo que sirve como referencia reproducible para experimentos de ajuste fino de VAE de video con recursos limitados.
+- Analisis del compromiso fidelidad-coherencia temporal: los datos de rFVD (46,02 en base frente a 72,47 en epoca 2) y tL1 permiten estudiar como el post-entrenamiento mejora la reconstruccion por fotograma a costa de la distribucion temporal, util en estudios de evaluacion de VAE.
+- Generacion de latentes para modelos de video condicionados: la extraccion de latentes channel-first (B, 4, 5, 64, 64) se integra en pipelines de difusion latente que requieran un espacio latente de 4 canales de bajo coste computacional.
+- Prototipado en GPU de consumo: con 1,13 GB de VRAM pico en A100 y 39,8 M de parametros, el modelo puede ejecutarse en tarjetas consumer para pruebas de reconstruccion y depuracion de pipelines antes de escalar.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base (LeanVAE-dim4) | z1-v2-LeanVAE | Variacion |
-|---|---|---|---|
-| PSNR | 25,35 dB | 26,14 dB | +0,79 dB |
-| SSIM | 0,7503 | 0,7690 | +0,0187 |
-| LPIPS (VGG-16) | 0,1753 | 0,1549 | -11,6 % |
-| Parpadeo temporal (tL1) | 0,0221 | 0,0186 | -15,8 % |
-| Velocidad de inferencia | no disponible | 48,1 ms por clip de 17 fotogramas (~353 fps) | no disponible |
-| Pico de VRAM (bf16) | no disponible | 1,13 GB | no disponible |
+Evaluacion sobre 512 clips de validacion de OpenVid-1M (512x512x17, `bf16`, semilla determinista 1234):
+
+| Checkpoint | PSNR (mayor mejor) | SSIM (mayor mejor) | LPIPS (menor mejor) | L1 (menor mejor) | tL1 (menor mejor) | rFVD (menor mejor) | Latencia / VRAM |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Base (`dim4`) | 25,35 +/- 4,12 | 0,7503 +/- 0,1070 | 0,1753 +/- 0,0476 | 0,0392 | 0,0221 | 46,02 | 49,7 ms / 1,13 GB |
+| Epoca 1 (13,1k) | 26,12 +/- 4,07 | 0,7678 +/- 0,1041 | 0,1559 +/- 0,0461 | 0,0358 | 0,0186 | 70,82 | 48,1 ms / 1,13 GB |
+| Epoca 1.10 (15,0k) | 26,13 +/- 4,05 | 0,7686 +/- 0,1036 | 0,1558 +/- 0,0459 | 0,0357 | 0,0186 | 70,39 | 48,1 ms / 1,13 GB |
+| Epoca 2 (27,3k) | 26,14 +/- 4,04 | 0,7690 +/- 0,1035 | 0,1549 +/- 0,0455 | 0,0356 | 0,0186 | 72,47 | 48,1 ms / 1,13 GB |
+| Delta (Ep. 2 vs. Base) | +0,79 dB | +0,0187 | -11,6 % | -9,2 % | -15,8 % | +26,45 | ~0 ms / 0,00 GB |
+
+Estadisticas del espacio latente y deriva frente al base:
+
+| Checkpoint | Media global | Desv. global | Escala DiT (1/std) | CosSim (mayor mejor) | L2 rel. (menor mejor) | Dif. abs. (menor mejor) | KL sim. (menor mejor) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Base (ref.) | 0,1405 | 1,3616 | 0,7344 | 1,0000 | 0,0000 | 0,0000 | 0,00000 |
+| Epoca 1 (13,1k) | 0,0838 | 1,3080 | 0,7645 | 0,9368 | 0,3234 | 0,2241 | 0,00435 |
+| Epoca 1.10 (15,0k) | 0,0838 | 1,3036 | 0,7671 | 0,9359 | 0,3239 | 0,2291 | 0,00491 |
+| Epoca 2 (27,3k) | 0,0780 | 1,2862 | 0,7775 | 0,9310 | 0,3318 | 0,2482 | 0,00714 |
+
+Medias por canal en epoca 2: [0,4344, -0,0128, -0,0674, -0,0423]. Las desviaciones por canal aparecen truncadas en la model card (no disponibles). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es un LLM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,13 GB de pico en bf16 para clips de 512 × 512 × 17.
-- GPU recomendadas: A100-SXM4 para entrenamiento (8 unidades, `bf16-mixed`); para inferencia basta una GPU con al menos 2 GB de VRAM.
-- Cabe en GPU de consumo: sí, cualquier GPU moderna con 2 GB o más (por ejemplo, RTX 3060 o superiores).
-- Opciones de despliegue: PyTorch nativo con el código `models.autoencoder.LeanVAE`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: 48,1 ms por clip de 17 fotogramas a 512 × 512, equivalente a unos 353 fps en la configuración medida.
-- Presupuesto de entrenamiento: 2 épocas (27.300 pasos) sobre OpenVid-1M, unas 48 horas de GPU A100.
+- VRAM estimada para inferencia: 1,13 GB pico en A100 con `bf16` (dato reportado por el autor para clips 512x512x17).
+- GPU recomendadas: A100 (entorno de evaluacion del autor); por el bajo consumo de VRAM, tambien es viable en GPU consumer de gama media-alta con soporte de `bf16`.
+- Cabe en GPU consumer: si, con 1,13 GB de pico el modelo cabe en practicamente cualquier GPU consumer moderna con al menos 2-4 GB de VRAM libre, siempre que soporte `bf16` (o se ajuste a `fp16`/`fp32`).
+- Opciones de despliegue: inferencia directa con PyTorch (`torch.load` + `LeanVAE` del modulo `autoencoder`); no hay soporte documentado en la informacion disponible para vLLM, llama.cpp, Ollama ni TGI, dado que es un VAE de vision y no un LLM.
+- Latencia y throughput estimados: 48,1 ms por clip de 17 fotogramas (aproximadamente 353 fps) en A100; el checkpoint base tarda 49,7 ms por clip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Canales latentes | Resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Compresion | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| z1-v2-LeanVAE | 39,8 M | 4 | 512 × 512 × 17 | Apache 2.0 | Hugging Face |
-| LeanVAE-dim4 (base) | 39,8 M | 4 | no disponible | no disponible | checkpoint previo del mismo autor |
-| Otros VAEs de vídeo (p. ej. de difusión) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LeanVAE 4-ch (este repo) | 39,8 M | 4x8x8 espacio-temporal | 512x512x17 | Apache 2.0 | Hugging Face |
+| LeanVAE 4-ch base (`dim4`) | 39,8 M | 4x8x8 espacio-temporal | 512x512x17 | Apache 2.0 (mismo linaje) | Referencia en el informe del autor |
+| Otros VAE de video (p. ej. los usados en pipelines de difusion de video) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion disponible no permite comparar con otros VAEs de vídeo de referencia (por ejemplo, los usados en pipelines de difusión abiertos), ya que no se aportan sus especificaciones ni resultados en la documentación proporcionada.
+No se dispone en la informacion proporcionada de datos de benchmarks de otros VAE de video comparables (parametros, contexto, rFVD, licencia), por lo que la comparativa con alternativas externas queda como no disponible. La unica comparacion cuantitativa documentada es la del checkpoint de epoca 2 frente al base `dim4` del mismo modelo, recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo de lenguaje: no soporta texto, tool calling, agentes ni capacidades multilingües.
-- `ae.inference(x)` con `use_tile_inference=False` sobre un clip de 17 fotogramas descarta un paso latente temporal (4 fotogramas, devolviendo 13); para alineación exacta hay que usar la ruta determinista `z_mean`.
-- La longitud temporal debe cumplir T ≡ 1 (mod 4); otros tamaños requieren adaptación.
-- La normalización de entrada debe ser `[-0.5, 0.5]`; un rango distinto degrada la reconstrucción.
-- El checkpoint incluye claves de `perceptual_model.` y `gan_loss.` que deben filtrarse al cargar el state_dict, y renombrado de `.dconv_layer.` a `.deconv_layer.` en el cuello de botella latente.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de la reconstrucción de vídeo.
-- Licencia Apache 2.0: permite uso comercial con atribución, pero no se detallan restricciones adicionales sobre los datos de entrenamiento (OpenVid-1M).
-- El modelo se publicó en diciembre de 2026 y no registra descargas ni likes, por lo que no hay validación externa de la comunidad.
+- No es un reemplazo directo (zero-shot) para DiT preentrenados congelados: el post-entrenamiento conjunto induce un desplazamiento relativo L2 del 33,2 % en las coordenadas latentes (similitud coseno de tokens 0,9310); es necesario reescalar con el factor 0,7775 y, en su caso, reentrenar o recalibrar el DiT.
+- Compromiso fidelidad-coherencia temporal: el rFVD empeora de 46,02 (base) a 72,47 (epoca 2), un incremento de 26,45 puntos, aunque las metricas por fotograma (PSNR, SSIM, LPIPS, L1) y el parpadeo temporal (tL1) mejoran.
+- Riesgo de desalineacion temporal en inferencia: usar la ruta `encode()`/`decode()` en streaming o por chunks sin gestionar el estado del primer chunk pierde un paso latente temporal (4 fotogramas, salida de 13 en lugar de 17). La model card exige la ruta forward determinista de clip completo para alinear con el entrenamiento.
+- Restriccion de forma de entrada: los clips deben tener T % 4 == 1 (17 fotogramas en el caso documentado) y normalizarse al rango [-0,5, 0,5]; no se documenta soporte para otras resoluciones o duraciones.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el modelo se entrena sobre OpenVid-1M y hereda la distribucion de ese dataset.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto; el riesgo equivalente es la perdida de detalle o artefactos de reconstruccion en escenas complejas, no cuantificado mas alla de las metricas agregadas.
+- Licencia Apache 2.0: permite uso comercial con atribucion, sin restricciones adicionales documentadas en la informacion disponible.
+- Caveat para produccion: la model card indica que el nombre del checkpoint (`stage2_epoch2_27300.ckpt`) debe verificarse contra el archivo real del repositorio; no se documentan versiones cuantizadas ni formatos alternativos de pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zulense/Compute-Efficient_High-Resolution_Post-Training_of_a_4-Channel_Video_VAE
-- Repositorio del autor: https://huggingface.co/zulense/z1-v2-LeanVAE
-- Web del autor: https://zulense.com
-- Contacto: manish@lab.zulense.com
-- Dataset: OpenVid-1M (referenciado en la model card, sin enlace directo disponible)
+- Repositorio en Hugging Face: https://huggingface.co/zulense/Compute-Efficient_High-Resolution_Post-Training_of_a_4-Channel_Video_VAE
+- Dataset OpenVid-1M: https://huggingface.co/datasets/nkp37/OpenVid-1M
+- Informe tecnico asociado: "Compute-Efficient High-Resolution Post-Training of a 4-Channel Video VAE: Fidelity, Temporal Trade-Offs, and Generalization Analysis" (Manish Kumar, diciembre de 2026); no se proporciona URL en la informacion disponible.
+- Repositorio de codigo de LeanVAE (modulo `autoencoder`): no disponible en la informacion proporcionada.
+- Resultados de busqueda web: los enlaces devueltos (moonpay.com, theblockverse.co, betanet.net) tratan sobre herramientas NFT y no guardan relacion con este modelo; se descartan.

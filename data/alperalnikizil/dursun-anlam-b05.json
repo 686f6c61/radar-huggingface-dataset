@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "alperalnikizil/dursun-anlam-b05",
+  "slug": "alperalnikizil-dursun-anlam-b05",
+  "author": "alperalnikizil",
+  "url": "https://huggingface.co/alperalnikizil/dursun-anlam-b05",
+  "created_at": "2026-12-19T18:02:19.000Z",
+  "updated_at": "2026-12-19T18:02:34.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "sentence-similarity",
+  "library": "onnx",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnx",
+    "turkish",
+    "beekeeping",
+    "built-with-bilge",
+    "sentence-similarity",
+    "tr",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 884132682,
+  "storage_human": "884 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

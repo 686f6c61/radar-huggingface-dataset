@@ -5,7 +5,7 @@
   "author": "stealth-model",
   "url": "https://huggingface.co/stealth-model/Qwen3.8-Flash-Next__Qwen4-news",
   "created_at": "2026-10-31T21:36:03.000Z",
-  "updated_at": "2026-12-08T19:15:08.000Z",
+  "updated_at": "2026-12-19T05:08:15.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 13,
-  "downloads_30d": 36049,
+  "downloads_30d": 36359,
   "trending_score": 0,
   "parameters": 176943899520,
   "parameters_human": "176.94B",

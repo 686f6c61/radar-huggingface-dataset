@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged-abliterated-GGUF es una variante "abliterated" (con los mecanismos de rechazo suprimidos) del modelo huihui-ai/Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged, publicada por el usuario huihui-ai en formato GGUF para su uso con llama.cpp. El modelo base pertenece a la familia Qwen4 con arquitectura MoE (Mixture of Experts) de 35.000 millones de parametros totales y 3.000 millones de parametros activos, segun se desprende del sufijo A3B del identificador. La variante ZhStyle y MLFix sugiere un ajuste orientado al estilo en chino y a la correccion de capas/idioma, aunque la model card no detalla estos procesos.
+Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged-abliterated-GGUF es una version cuantizada en formato GGUF de un modelo derivado de la familia Qwen4, publicado por el usuario huihui-ai. El modelo parte de `huihui-ai/Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged`, una variante ajustada con LoRA y fusionada (Merged) orientada a estilo en chino, a la que se ha aplicado una tecnica de "abliteration" para eliminar los mecanismos de rechazo (refusals) del modelo base.
 
-El pipeline declarado es image-text-to-text, lo que indica que el modelo base tiene capacidad multimodal (entrada de imagen y texto), aunque no se especifican los detalles del encoder visual ni de los datos de entrenamiento multimodal. La relevancia de esta ficha radica en que combina tres elementos poco frecuentes: un modelo MoE de gran tamano con pocos parametros activos (eficiente en inferencia), una modificacion de abliteration que elimina los rechazos del modelo, y una distribucion en GGUF cuantizado que permite ejecutarlo en hardware de consumo.
+La nomenclatura "35B-A3B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, aunque estos datos no estan verificados en la informacion disponible. El pipeline declarado es `image-text-to-text`, lo que indica soporte multimodal de entrada de imagen y texto. El repositorio ocupa 211,8 GB e incluye multiples cuantizaciones GGUF, lo que permite ejecutar el modelo con llama.cpp en hardware diverso.
 
-La licencia declarada es Apache 2.0, lo que permite uso comercial, pero el autor advierte explicitamente de que el modelo no es apto para produccion ni para audiencias generales debido a la ausencia de filtrado de seguridad.
+Es relevante ahora por su caracter "uncensored": la abliteration reduce los filtros de seguridad, algo demandado por investigadores que necesitan evaluar el comportamiento sin restricciones o estudiar los mecanismos de alineacion. La licencia es Apache 2.0 y el modelo acumula mas de 10.000 descargas, aunque su uso en produccion conlleva riesgos legales y eticos importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), segun el sufijo A3B del identificador; detalles no disponibles |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | 262.144 tokens (segun el ejemplo de llama-cli con -c 262144) |
-| Tipos de cuantizacion | GGUF; en el ejemplo se usa Q4_K_M (dos ficheros shard) |
-| Idiomas soportados | no disponible (el sufijo ZhStyle sugiere enfasis en chino, sin confirmar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en transformers/safetensors |
+| Arquitectura | Transformer con mezcla de expertos (MoE), inferida de la nomenclatura "A3B"; no confirmada en la informacion |
+| Parametros totales | 35B (segun nomenclatura; no verificado) |
+| Parametros activos | 3B (segun nomenclatura "A3B"; no verificado) |
+| Longitud de contexto | 262.144 tokens (segun el ejemplo de llama-cli con `-c 262144`) |
+| Tipos de cuantizacion | GGUF (incluye Q4_K_M; otras variantes no detalladas) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 211,8 GB con multiples ficheros) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura MoE de 35B parametros totales y 3B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso de 35B. El identificador incluye los sufijos ZhStyle y MLFix, que sugieren un ajuste fino orientado al estilo en chino y a la correccion de capas o idioma, pero la model card no documenta el dataset, el numero de tokens de entrenamiento, ni si hubo RLHF o DPO. Tampoco se detalla la innovacion tecnica concreta del ajuste.
+La arquitectura subyacente es un transformer de tipo MoE, segun la convencion de nombres "35B-A3B" que indica 35.000 millones de parametros totales y 3.000 millones activos. El modelo base `Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged` fue ajustado con LoRA (adaptacion de bajo rango) para estilo en chino y posteriormente fusionado. Sobre esa variante se aplico abliteration, una tecnica que identifica y suprime la direccion de activacion responsable de los rechazos, segun la implementacion de referencia `remove-refusals-with-transformers` de Sumandora, que no usa TransformerLens.
 
-La variante abliterated se ha generado mediante abliteration, una tecnica que identifica y suprime las direcciones de activacion asociadas a los rechazos del modelo sin reentrenar los pesos. El autor describe el proceso como una implementacion "cruda y de prueba de concepto" basada en el repositorio remove-refusals-with-transformers, que no utiliza TransformerLens. El resultado es un modelo con la seguridad filtrada reducida, pero sin garantias de que el comportamiento sea estable en todos los dominios.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La model card indica que la abliteration es una implementacion "cruda" y de prueba de concepto. El pipeline `image-text-to-text` sugiere que el modelo base incorpora un codificador de vision, aunque no se detallan los detalles del componente multimodal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Capacidad multimodal de entrada (image-text-to-text): el pipeline declarado acepta imagenes y texto, aunque no se detallan las tareas visuales concretas.
-- Generacion de codigo y matematicas: no documentado en la model card, pero esperable en la familia Qwen; no disponible como dato confirmado.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el sufijo ZhStyle sugiere enfasis en chino.
-- Modo de pensamiento (thinking) y etiquetas think: no disponible.
-- Contexto largo de hasta 262.144 tokens, segun el ejemplo de uso con llama-cli.
-- Ausencia de rechazos (uncensored) por abliteration: el modelo no aplica filtrado de seguridad estandar.
+- Generacion de texto conversacional en un formato compatible con `transformers` y llama.cpp.
+- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`), aunque no se detallan las capacidades exactas de vision.
+- Estilo de respuesta orientado a chino ("ZhStyle") por el ajuste LoRA del modelo base.
+- Contexto extenso de hasta 262.144 tokens, segun el ejemplo de ejecucion con llama.cpp.
+- Ausencia de filtros de rechazo por la abliteration: el modelo responde a peticiones que un modelo alineado rechazaria.
+- Soporte de tool calling y agentes: no disponible en la informacion.
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad de LLM: el modelo permite estudiar como la abliteration afecta a la distribucion de rechazos y a la calidad de las respuestas, comparando con el modelo base sin modificar en entornos controlados.
-- Evaluacion de robustez de filtros: util para probar sistemas de moderacion de contenido frente a un modelo que genera respuestas sin rechazo, midiendo la tasa de deteccion de contenido sensible.
-- Generacion de texto en chino con estilo especifico: el sufijo ZhStyle indica un ajuste orientado al estilo en chino; puede usarse para redaccion creativa o estilizada en ese idioma, siempre con revision humana.
-- Procesamiento de imagenes y texto en local: al ser GGUF y tener 3B parametros activos, puede ejecutarse en una estacion de trabajo con GPU de consumo para tareas de descripcion de imagenes o respuesta a preguntas visuales, con contexto largo de hasta 262.144 tokens.
-- Experimentacion con contexto largo: el ejemplo de llama-cli con -c 262144 permite probar tareas de resumen o recuperacion sobre documentos extensos en un entorno de investigacion.
-- Prototipado de asistentes sin restricciones en entornos aislados: para pruebas internas de pipelines de generacion donde se requiere que el modelo no rechace solicitudes, con monitorizacion manual obligatoria.
-- Benchmarking de cuantizacion GGUF: comparar la calidad de Q4_K_M frente a otras cuantizaciones del mismo modelo en tareas de generacion y vision, para decidir el equilibrio entre memoria y fidelidad.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como se comporta un LLM sin mecanismos de rechazo, comparando respuestas con la version alineada para analizar donde residen los filtros de seguridad.
+- Evaluacion de tecnicas de abliteration: util para reproducir y medir el efecto de la supresion de direcciones de rechazo sobre benchmarks de seguridad y utilidad.
+- Generacion de texto creativo sin restricciones en entornos controlados: escritura de ficcion o guiones que requieran contenido sensible, siempre con revision humana y en contextos de investigacion.
+- Procesamiento de documentos largos con contexto de 262.144 tokens: analisis de contratos, informes o libros completos en una sola pasada mediante llama.cpp.
+- Pruebas de red teaming: generacion de prompts adversarios y evaluacion de la robustez de otros sistemas frente a contenido no filtrado.
+- Experimentos multimodales en laboratorio: aprovechar el pipeline image-text-to-text para tareas de descripcion o analisis de imagenes en entornos de investigacion, verificando previamente la calidad del componente de vision.
+- Despliegue local en hardware de consumo: las cuantizaciones GGUF (como Q4_K_M) permiten ejecutar el modelo con llama.cpp en equipos con GPU consumer, util para prototipado sin infraestructura en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 35B parametros totales en Q4_K_M (aproximadamente 4-5 bits por peso), se estiman entre 20 y 24 GB de VRAM para los pesos, mas la memoria del contexto KV; con 262.144 tokens de contexto la memoria KV puede ser muy elevada y requerira offloading o reduccion del contexto.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 4090 24 GB para cuantizaciones Q4_K_M con contexto moderado; para contexto completo de 262.144 tokens se recomienda hardware de 80 GB o configuraciones multi-GPU.
-- Cabe en GPU de consumo: si, en RTX 4090 24 GB con Q4_K_M y contexto reducido; en GPUs de 16 GB probablemente requiera cuantizaciones mas agresivas (Q3/Q2) o offloading a CPU.
-- Opciones de despliegue: llama.cpp (documentado en la model card con llama-cli), y por extension cualquier runtime compatible con GGUF como Ollama o servidores basados en llama.cpp; vLLM y TGI no estan documentados para este formato.
-- Latencia y throughput estimados: no disponibles; al ser MoE con 3B parametros activos, el throughput por token es inferior al de un denso de 35B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 211,8 GB, pero incluye multiples cuantizaciones; no se debe inferir el tamano de una cuantizacion concreta a partir del total.
+- GPU recomendadas: no disponible. Para un modelo MoE de ~35B totales y ~3B activos, serian necesarias GPUs con VRAM suficiente para la cuantizacion elegida; no se dispone de datos confirmados.
+- Cabe en GPU consumer: no confirmado. La existencia de cuantizaciones GGUF (Q4_K_M) sugiere que puede ejecutarse en GPU consumer con suficiente VRAM, pero no se dispone de cifras verificadas.
+- Opciones de despliegue: llama.cpp (ejemplo oficial con `llama-cli -m ... -c 262144`), transformers (libreria declarada) y endpoints compatibles (tag `endpoints_compatible`).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged-abliterated-GGUF | 35B totales / 3B activos (MoE) | 262.144 tokens | Apache 2.0 | GGUF | Abliterated, multimodal, sin benchmarks publicados |
-| huihui-ai/Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged (base) | 35B totales / 3B activos (MoE) | no disponible | Apache 2.0 | transformers/safetensors | Version sin abliteration, con filtrado de seguridad |
-| Qwen4-35B-A3B (familia original) | 35B totales / 3B activos (MoE) | no disponible | Apache 2.0 (segun la familia Qwen) | safetensors | Modelo original del que derivan las variantes huihui-ai |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged-abliterated-GGUF | 35B totales / 3B activos (segun nomenclatura, no verificado) | 262.144 tokens | Apache 2.0 | GGUF en Hugging Face |
+| Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged (base sin abliteration) | 35B / 3B (segun nomenclatura) | no disponible | Apache 2.0 | Hugging Face |
+| Otras variantes abliterated de la familia Qwen (huihui-ai) | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
 No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de un modelo ajustado al estilo en chino, puede presentar sesgos culturales y linguisticos hacia ese idioma.
-- Riesgo de alucinacion: no cuantificado; como cualquier LLM de 35B, puede generar contenido falso, y la ausencia de filtrado aumenta el riesgo de respuestas inapropiadas.
-- Limitaciones de contexto o idioma: el contexto maximo documentado es de 262.144 tokens, pero su uso completo exige hardware de gran memoria; los idiomas soportados no estan confirmados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor recomienda explicitamente no usar el modelo en produccion ni en aplicaciones comerciales publicas.
-- Caveats para produccion: el autor advierte de riesgo de salidas sensibles o controvertidas, no apto para audiencias generales ni menores, sin garantias de seguridad por defecto, y recomienda uso en investigacion o entornos controlados con monitorizacion y revision manual.
-- La abliteration es una implementacion "cruda y de prueba de concepto", por lo que la eliminacion de rechazos puede degradar la coherencia o la calidad en algunas tareas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- La abliteration reduce significativamente el filtrado de seguridad: el modelo puede generar contenido sensible, controvertido o inapropiado.
+- No es adecuado para audiencias generales, menores ni aplicaciones que requieran alta seguridad.
+- El autor recomienda uso exclusivamente de investigacion, pruebas o entornos controlados, evitando produccion o aplicaciones comerciales de cara al publico.
+- Riesgo de alucinacion: no se han publicado evaluaciones; al tratarse de un derivado ajustado y modificado, el riesgo es desconocido.
+- La implementacion de abliteration es "cruda" y de prueba de concepto, segun la propia model card, lo que puede degradar la calidad general del modelo.
+- Responsabilidad legal y etica: el usuario asume toda la responsabilidad sobre el contenido generado; huihui.ai declina responsabilidad.
+- Se recomienda monitorizacion en tiempo real y revision manual de las salidas.
+- Idiomas soportados no disponibles; el ajuste "ZhStyle" sugiere sesgo hacia el chino, pero no se confirma.
+- Los datos de parametros (35B/3B) no estan verificados y no deben usarse para dimensionar hardware.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged-abliterated-GGUF
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-ZhStyle-MLFix-Merged
-- Repositorio de abliteration: https://github.com/Sumandora/remove-refusals-with-transformers
+- Repositorio de abliteration (remove-refusals-with-transformers): https://github.com/Sumandora/remove-refusals-with-transformers
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ko-fi del autor: https://ko-fi.com/huihuiai
